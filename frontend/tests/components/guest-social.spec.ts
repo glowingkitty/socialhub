@@ -4,43 +4,58 @@ import { openSettings } from '../settings';
 // In-app banners, the consent form and the legal pages, in bare
 // previews and the fixture app. The real two-browser flow is tests/real/guest-connect.spec.ts.
 
-test("banners stack in a polite live region and open, dismiss and swipe away", async ({ page }) => {
+test("only the front banner is interactive, and close and swipe advance the stack", async ({ page }) => {
   await page.clock.install();
   await page.goto("/dev/preview/NotificationBanner?chrome=0&variant=stack");
   const region = page.getByRole("region", { name: "Notifications" });
-  await expect(region.locator(".notification-banner").first()).toBeVisible();
+  const banner = region.locator(".notification-banner");
+  const peeks = region.locator(".notification-peek");
+  const count = region.locator(".notification-count");
+  await expect(banner).toBeVisible();
   await page.clock.pauseAt(Date.now() + 1000);
   await expect(region).toHaveAttribute("aria-live", "polite");
-  await expect(region.locator(".notification-banner")).toHaveCount(3);
-  await expect(region.getByRole("button", { name: /Connection request: river_jo says you’ve met/ })).toBeVisible();
-  // Inside the safe area at the top, never wider than the viewport.
-  const box = (await region.boundingBox())!;
+  await expect(region.getByRole("button")).toHaveCount(2);
+  await expect(peeks).toHaveCount(2);
+  await expect(count).toHaveText("3");
+  await expect(region.getByRole("button", { name: /Connection request: river_jo/ })).toBeVisible();
+  const box = (await banner.boundingBox())!;
+  const back = (await peeks.first().boundingBox())!;
+  expect(back.y).toBe(box.y);
+  expect(back.height - box.height).toBeCloseTo(12);
+  expect(back.width).toBeLessThan(box.width);
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y).toBeLessThan(40);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await region.getByRole("button", { name: "Dismiss notification" }).first().click();
-  await expect(region.locator(".notification-banner")).toHaveCount(2);
-  // Swipe up dismisses.
-  const banner = region.locator(".notification-banner").first();
+
+  await region.getByRole("button", { name: "Dismiss notification" }).click();
+  await expect(banner).toContainText("mika_42");
+  await expect(peeks).toHaveCount(1);
+  await expect(count).toHaveText("2");
   const b = (await banner.boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - 60, { steps: 4 });
   await page.mouse.up();
-  await expect(region.locator(".notification-banner")).toHaveCount(1);
+  await expect(banner).toContainText("sam accepted your request");
+  await expect(peeks).toHaveCount(0);
+  await expect(count).toHaveCount(0);
 });
 
-test("banners leave after five seconds unless hovered", async ({ page }) => {
+test("touch pauses the countdown and only the front banner spends its five seconds", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/dev/preview/NotificationBanner?chrome=0&variant=request");
+  await page.goto("/dev/preview/NotificationBanner?chrome=0&variant=stack");
   const banner = page.locator(".notification-banner");
-  await expect(banner).toHaveCount(1);
+  await expect(banner).toContainText("river_jo");
   await page.clock.pauseAt(Date.now() + 1000);
-  await banner.hover();
+  await banner.dispatchEvent("pointerdown", { pointerId: 7, pointerType: "touch", isPrimary: true, button: 0 });
   await page.clock.runFor(8000);
-  await expect(banner).toHaveCount(1);
-  await page.mouse.move(5, 800);
-  await page.clock.runFor(5200);
+  await expect(banner).toContainText("river_jo");
+  await banner.dispatchEvent("pointerup", { pointerId: 7, pointerType: "touch", isPrimary: true, button: 0 });
+  await page.clock.runFor(5000);
+  await expect(banner).toContainText("mika_42");
+  await page.clock.runFor(5000);
+  await expect(banner).toContainText("sam accepted your request");
+  await page.clock.runFor(5000);
   await expect(banner).toHaveCount(0);
 });
 

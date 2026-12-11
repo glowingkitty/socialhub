@@ -8,7 +8,7 @@ import {
 } from '../../src/lib/local-profile';
 import { SIGNUP_STEPS, nextSignupStep, signupProgress } from '../../src/lib/signup-steps';
 import { connectionQrText, parseConnectionQr } from '../../src/lib/connection-qr';
-import { MAX_BANNERS, banners, clearBanners, dismissBanner, pushBanner } from '../../src/lib/notifications';
+import { banners, clearBanners, dismissBanner, pushBanner } from '../../src/lib/notifications';
 import { errorCode, friendlyError } from '../../src/lib/backend/errors';
 
 const root = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
@@ -108,14 +108,15 @@ test('connection QR links keep the token, profile key and optional username in t
   }
 });
 
-test('banners stack up to the limit and dismiss individually', () => {
+test('banners keep their queue order and dismiss individually', () => {
   clearBanners();
-  for (let index = 0; index < MAX_BANNERS + 2; index++) pushBanner({ id: `b${index}`, kind: 'message', title: `m${index}` });
-  expect(banners.list.map(({ id }) => id)).toEqual(['b2', 'b3', 'b4']);
+  for (let index = 0; index < 5; index++) pushBanner({ id: `b${index}`, kind: 'message', title: `m${index}` });
+  expect(banners.list.map(({ id }) => id)).toEqual(['b0', 'b1', 'b2', 'b3', 'b4']);
   pushBanner({ id: 'b4', kind: 'message', title: 'duplicate' });
-  expect(banners.list).toHaveLength(3);
-  dismissBanner('b3');
-  expect(banners.list.map(({ id }) => id)).toEqual(['b2', 'b4']);
+  expect(banners.list).toHaveLength(5);
+  dismissBanner('b0');
+  expect(banners.list.map(({ id }) => id)).toEqual(['b1', 'b2', 'b3', 'b4']);
+  clearBanners();
 });
 
 test('rate-limit and permission errors read as friendly sentences', () => {

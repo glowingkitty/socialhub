@@ -308,3 +308,38 @@ fn a_paired_device_catches_up_on_more_chats_than_one_top_up() {
     }
     assert_eq!(left, 0, "the watch waits for {left} chats");
 }
+
+#[test]
+fn qr_acceptance_notice_is_delivered_once_across_devices_and_relaunch() {
+    let s = system();
+    let mut issuer = account(&s, "notice_issuer");
+    let mut second_device = pair(&s, &mut issuer);
+    let mut scanner = account(&s, "notice_scanner");
+    let code = ok(&mut issuer, "connection_code", json!({}));
+    let preview = ok(
+        &mut scanner,
+        "connection_preview",
+        json!({"token":code["token"]}),
+    );
+    let connected = ok(
+        &mut scanner,
+        "connection_redeem",
+        json!({"token":code["token"],"ticket":preview["ticket"],"peer":preview["peer"]}),
+    );
+    assert_eq!(connected["state"], "accepted");
+
+    let notices = "connection_acceptance_notices";
+    assert_eq!(ok(&mut scanner, notices, json!({})), json!([]));
+    let journal = issuer.take_journal().unwrap();
+    let master = issuer.master().unwrap();
+    let delivered = ok(&mut issuer, notices, json!({}));
+    assert_eq!(delivered.as_array().unwrap().len(), 1);
+    assert_eq!(delivered[0]["id"], connected["id"]);
+    assert_eq!(delivered[0]["direction"], "incoming");
+    assert_eq!(ok(&mut second_device, notices, json!({})), json!([]));
+
+    // Restore the pre-delivery journal: the receipt lives on the account, not the device.
+    let mut relaunched = AppleCore::new(&s.base).unwrap();
+    relaunched.restore(&journal, &master).unwrap();
+    assert_eq!(ok(&mut relaunched, notices, json!({})), json!([]));
+}

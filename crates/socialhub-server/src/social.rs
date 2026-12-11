@@ -295,6 +295,10 @@ pub fn router() -> Router<AppState> {
         .merge(scheduling::router())
         .route("/connections/request", post(request))
         .route("/connections/requests", get(requests))
+        .route(
+            "/connections/acceptance-notices",
+            get(acceptance_notices).post(claim_acceptance_notices),
+        )
         .route("/connections/{id}/accept", post(accept))
         .route("/connections/{id}/decline", post(decline))
         .route("/connections/cards", get(cards))
@@ -696,6 +700,57 @@ async fn requests(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>
     let r:Vec<Value>=sqlx::query_scalar("SELECT json_build_object('id',id,'sender_id',sender_id,'recipient_id',recipient_id,'state',CASE WHEN state='rejected' AND sender_id=$1 THEN 'pending' ELSE state END,'request',signed_request,'acceptance',signed_acceptance,'via',via,'intro',CASE WHEN recipient_id=$1 THEN intro END,'created_at',created_at)FROM connection_requests WHERE sender_id=$1 OR recipient_id=$1 ORDER BY created_at").bind(a.id).fetch_all(&s.pool).await?;
     Ok(Json(json!({"requests":r})))
 }
+// A signed acceptance is news for the requester. A scan or contact link connects immediately
+// and is news for the code/link owner. Both devices of that account see the same receipt.
+async fn acceptance_notices(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    let rows: Vec<Value> = sqlx::query_scalar(
+        "SELECT json_build_object('id',id,'sender_id',sender_id,'recipient_id',recipient_id,
+            'state',state,'via',via,'created_at',created_at,
+            'intro',CASE WHEN recipient_id=$1 THEN intro END)
+         FROM connection_requests r
+         WHERE NOT acceptance_notice_seen AND acceptance_notice_owner=$1
+           AND EXISTS (
+               SELECT 1 FROM connections c
+               WHERE c.owner_id=$1 AND c.active
+                 AND c.peer_id=CASE WHEN r.sender_id=$1 THEN r.recipient_id ELSE r.sender_id END
+           )
+         ORDER BY COALESCE(decided_at,created_at),id LIMIT 100",
+    )
+    .bind(a.id)
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(json!({"requests":rows})))
+}
+
+#[derive(Deserialize)]
+struct AcceptanceNoticeClaim {
+    ids: Vec<String>,
+}
+
+async fn claim_acceptance_notices(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(input): ApiJson<AcceptanceNoticeClaim>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    if input.ids.len() > 100 {
+        return Err(ApiError::invalid("too_many_acceptance_notices"));
+    }
+    // Concurrent polls on two devices may read the same candidates. Only the device that
+    // updates each row may enqueue it. A retry or a poll after relaunch claims nothing.
+    let ids: Vec<String> = sqlx::query_scalar(
+        "UPDATE connection_requests SET acceptance_notice_seen=true
+         WHERE NOT acceptance_notice_seen AND acceptance_notice_owner=$1 AND id=ANY($2)
+         RETURNING id",
+    )
+    .bind(a.id)
+    .bind(input.ids)
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(json!({"ids":ids})))
+}
+
 async fn accept(
     State(s): State<AppState>,
     h: HeaderMap,
@@ -732,7 +787,7 @@ async fn accept(
     let require_paid = r.get::<Option<i64>, _>("code_expires_at").is_none()
         && r.get::<Option<String>, _>("via").is_none();
     activate_connection(&s, &mut tx, &id, &sender, &a.id, require_paid).await?;
-    sqlx::query("UPDATE connection_requests SET state='accepted',signed_acceptance=$1,decided_at=$3 WHERE id=$2")
+    sqlx::query("UPDATE connection_requests SET state='accepted',signed_acceptance=$1,decided_at=$3,acceptance_notice_seen=false WHERE id=$2")
         .bind(d.value())
         .bind(&id)
         .bind(s.now())

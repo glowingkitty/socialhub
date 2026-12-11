@@ -1712,12 +1712,15 @@ const socialSource = {
     if (session.phase !== "signed_in") return { incoming: [], outgoing: [] };
     return messageRequestList();
   },
+  async acceptanceNotices() {
+    const rows = await core<CoreRequest[]>("connection_acceptance_notices");
+    if (rows.length) await refreshConnections().catch(() => {});
+    return rows.map((row) => ({ ...requestView(row), automatic: row.direction === "incoming" }));
+  },
   async requests() {
     const rows = await core<CoreRequest[]>("connection_requests");
     const map = requestView;
-    const direct = (await core<CoreRequest[]>("connection_requests", { scanned: true })).map(map);
     return {
-      direct,
       incoming: rows.filter((row) => (row.direction ?? "incoming") === "incoming").map(map),
       outgoing: rows.filter((row) => row.direction === "outgoing").map(map),
     };
@@ -1791,7 +1794,6 @@ const socialSource = {
       avatar: chat.group ? groupAvatar(chat) : sender ? avatarSrc(sender) : undefined,
     };
   },
-  connected: (id: string) => !!demo.people.find((person) => person.id === id)?.connected,
 };
 
 /** Sign out and clear this browser completely: the device key, the journal, the local username,
