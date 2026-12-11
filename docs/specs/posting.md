@@ -439,6 +439,17 @@ parent and root, and the next revision. It answers `{id, status, applied, revisi
 The shared client core exposes `edit_post` and `post_edit_history`. Web and Apple use the matching
 `post_edit` and `post_edit_history` operations.
 
+### Follow-up research on writing hints
+
+Apple’s `SystemLanguageModel` can return structured on-device suggestions when Apple
+Intelligence is available. UIKit’s `UITextChecker` and macOS’s `NSSpellChecker` are candidates for
+spelling hints without a generative model. Evaluate individual corrections against real short
+posts in the supported languages, with names, slang, dates and negation in the test set. Offer
+changes for explicit acceptance before saving. A web or small local model would need a separate
+quality and latency evaluation. [Apple Foundation Models](https://developer.apple.com/documentation/FoundationModels/generating-content-and-performing-tasks-with-foundation-models)
+[UIKit text checking](https://developer.apple.com/documentation/uikit/uitextchecker)
+[AppKit spell checking](https://developer.apple.com/documentation/appkit/nsspellchecker)
+
 ## Comments
 
 Comments (replies) inherit their post's audience:
