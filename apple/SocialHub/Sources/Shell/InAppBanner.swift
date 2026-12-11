@@ -1,13 +1,5 @@
-// In-app banners for connection requests, accepted connections, new chat messages and hidden
-// posts ("Moderation": opens the own post pinned or Moderation status and marks it seen): a stack
-// of at most three that slides in from the top inside the safe area. Each leaves after 5 s; a
-// touch or the Mac pointer over it pauses the countdown. Tapping opens its target, swiping up
-// (more than 32pt) or the × dismisses it. Reduce Motion fades instead of sliding. Each new
-// banner is announced once to VoiceOver (GuestSession.push) with a light haptic.
-//
-// System notifications (outside the app) are not part of this yet; see apple/README.md
-// "System notifications later".
-//
+// In-app notifications stack at the top inside the safe area. Only the front banner is
+// interactive and announced. It leaves after 5 s, with the timer paused during touch or hover.
 // Web counterparts: frontend/src/lib/components/NotificationBanner.tsx, NotificationBanner.css,
 // frontend/src/lib/notifications.ts, frontend/src/lib/moderation-notices.ts
 import SwiftUI
@@ -16,13 +8,34 @@ import SocialHubKit
 struct InAppBannerStack: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.theme) private var theme
+    @State private var claimedID: String?
 
     var body: some View {
         let list = model.guest.banners.list
-        VStack(spacing: 8) {
-            ForEach(list) { banner in
-                InAppBannerItem(banner: banner, open: { open(banner) }, dismiss: { dismiss(banner.id) })
+        let queued = list.first
+        let front = queued.flatMap { banner in
+            banner.acceptanceReceipt == nil || claimedID == banner.id ? banner : nil
+        }
+        ZStack {
+            if let front {
+                InAppBannerItem(banner: front, count: list.count, open: { open(front) }, dismiss: { dismiss(front.id) })
+                    .id(front.id)
                     .transition(reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .background {
+            ForEach([2, 1], id: \.self) { depth in
+                if front != nil, list.count > depth {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(theme.surfaceSoft)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(theme.line, lineWidth: 1)
+                        }
+                        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+                        .padding(.horizontal, CGFloat(depth) * 8)
+                        .padding(.bottom, CGFloat(depth) * -6)
+                }
             }
         }
         .frame(maxWidth: 420)
@@ -30,6 +43,23 @@ struct InAppBannerStack: View {
         .padding(.top, 10)
         .frame(maxWidth: .infinity, alignment: .top)
         .animation(reduced ? Motion.fade : .timingCurve(0.215, 0.61, 0.355, 1, duration: 0.28), value: list.map(\.id))
+        .task(id: queued?.id) {
+            guard let queued, let receipt = queued.acceptanceReceipt, let live = model.guest.live else { return }
+            while !Task.isCancelled {
+                do {
+                    let claimed = try await live.claimAcceptanceNotice(receipt)
+                    guard !Task.isCancelled else { return }
+                    if claimed { claimedID = queued.id }
+                    else { dismiss(queued.id) }
+                    return
+                } catch {
+                    try? await Task.sleep(for: .seconds(3))
+                }
+            }
+        }
+        .onChange(of: front?.id, initial: true) { _, _ in
+            if let front { GuestSession.announce(front) }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.Notifications.a11yRegion)
         .accessibilityIdentifier("in-app-banners")
@@ -40,6 +70,7 @@ struct InAppBannerStack: View {
     }
 
     private func open(_ banner: InAppBanner) {
+        guard model.guest.banners.list.first?.id == banner.id else { return }
         model.guest.dismissBanner(banner.id)
         model.openBannerTarget(banner.target, reduced: reduced)
     }
@@ -48,13 +79,14 @@ struct InAppBannerStack: View {
 struct InAppBannerItem: View {
     @Environment(\.theme) private var theme
     let banner: InAppBanner
+    let count: Int
     let open: () -> Void
     let dismiss: () -> Void
 
-    @State private var touching = false
+    @GestureState private var touching = false
+    @GestureState private var dragY: CGFloat = 0
     @State private var hovering = false
-    @State private var dragY: CGFloat = 0
-    @State private var remaining = BannerQueue.visibleSeconds
+    @State private var remaining = Duration.seconds(BannerQueue.visibleSeconds)
 
     private var paused: Bool { touching || hovering }
 
@@ -92,6 +124,18 @@ struct InAppBannerItem: View {
             .accessibilityLabel(banner.body.map { L10n.Notifications.a11yBannerOpenBody(kind: banner.kind.label, title: banner.title, body: $0) }
                 ?? L10n.Notifications.a11yBannerOpen(kind: banner.kind.label, title: banner.title))
             .accessibilityIdentifier("banner-open-\(banner.id)")
+            if count > 1 {
+                Text(L10nFormat.number(count))
+                    .font(.lexend(11.5, .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(theme.muted)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 3)
+                    .frame(minWidth: 22)
+                    .background(Capsule().fill(theme.surfaceSoft))
+                    .accessibilityLabel(L10n.Notifications.a11yStackCount(count: count))
+                    .accessibilityIdentifier("in-app-banner-count")
+            }
             Button(action: dismiss) {
                 Text("×").font(.lexendFixed(18)).foregroundStyle(theme.muted)
                     .frame(width: 32, height: 32)
@@ -110,29 +154,24 @@ struct InAppBannerItem: View {
         .offset(y: dragY)
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
-                .onChanged { value in
-                    touching = true
-                    dragY = min(0, value.translation.height)
-                }
+                .updating($touching) { _, touching, _ in touching = true }
+                .updating($dragY) { value, offset, _ in offset = min(0, value.translation.height) }
                 .onEnded { value in
-                    touching = false
-                    if value.translation.height < -32 {
-                        dismiss()
-                    } else {
-                        withAnimation(.easeOut(duration: 0.16)) { dragY = 0 }
-                    }
+                    if value.translation.height < -32 { dismiss() }
                 }
         )
         .onHover { hovering = $0 }
         // Auto-dismiss; a pause keeps what is left (at least 1.2 s), like the web.
         .task(id: paused) {
             guard !paused else { return }
-            let started = Date()
+            let clock = ContinuousClock()
+            let started = clock.now
             do {
-                try await Task.sleep(for: .seconds(remaining))
+                try await Task.sleep(for: remaining)
+                try Task.checkCancellation()
                 dismiss()
             } catch {
-                remaining = max(BannerQueue.minimumRemaining, remaining - Date().timeIntervalSince(started))
+                remaining = max(.seconds(BannerQueue.minimumRemaining), remaining - started.duration(to: clock.now))
             }
         }
         .accessibilityElement(children: .contain)

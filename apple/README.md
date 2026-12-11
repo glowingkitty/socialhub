@@ -205,6 +205,15 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Notification stack coverage in `GuestSocialUITests.testBannersDismissSwipeAutoDismissAndOpen`
+  and the kit's `LocalProfileTests` and `LiveSessionTests`. The shared-core QR acceptance
+  regression in `device_enrolment.rs` exercises two paired devices and a fresh bridge restored
+  from its pre-notice journal.
+- Notification stack parity review: iPhone, iPad and Mac share the SwiftUI stack. Its layout
+  follows the web `guest-banner-stack` reference with 8-point insets and 6-point vertical
+  steps, a front-only countdown and the same count. Native haptics and safe area positioning
+  are allowed differences. Simulator screenshots are pending execution of the named UI test.
+
 - Scheduled messages and posts. `ScheduleTests` covers the 30-day window, late/waiting status and
   scheduled post outcomes. `ScheduleUITests` covers hold-to-schedule, schedule list, edit and
   cancel for chats and posts, with named `message-schedule-date`, `message-schedule-list` and

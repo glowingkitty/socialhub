@@ -229,12 +229,23 @@ final class GuestSocialUITests: SocialHubUITestCase {
         XCTAssertTrue(message.waitForNonExistence(timeout: 9))
         auto.terminate()
 
-        // Swipe up dismisses; at most three show.
         let stack = guest("light", ["-SHGuestBanners", "stack"])
-        waitFor(stack.buttons["banner-open-accepted-preview-sam"])
-        XCTAssertEqual(stack.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'banner-open-'")).count, 3)
-        stack.buttons["banner-open-request-preview"].swipeUp()
-        XCTAssertTrue(stack.buttons["banner-open-request-preview"].waitForNonExistence(timeout: 3))
+        let front = stack.buttons["banner-open-request-preview"]
+        let next = stack.buttons["banner-open-message-preview"]
+        let last = stack.buttons["banner-open-accepted-preview-sam"]
+        waitFor(front)
+        let count = any(stack, "in-app-banner-count")
+        XCTAssertEqual(count.label, "3 notifications")
+        XCTAssertFalse(next.exists)
+        XCTAssertFalse(last.exists)
+        snapshot(stack, "\(device)-light-guest-banner-stack")
+        stack.buttons["banner-dismiss-request-preview"].tap()
+        waitFor(next)
+        XCTAssertEqual(count.label, "2 notifications")
+        next.swipeUp()
+        waitFor(last)
+        XCTAssertFalse(count.exists)
+        XCTAssertTrue(last.waitForNonExistence(timeout: 9))
         stack.terminate()
 
         // Tapping a request banner opens People with the request cards at the top.

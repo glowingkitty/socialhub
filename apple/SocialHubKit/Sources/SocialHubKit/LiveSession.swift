@@ -342,7 +342,7 @@ public final class LiveSession {
     public private(set) var connectionQRText: String?
     public private(set) var connectionCodeError: String?
 
-    /// A banner was shown (the app announces it and plays a haptic).
+    /// A banner was added to the queue.
     @ObservationIgnored public var onBanner: (@MainActor (InAppBanner) -> Void)?
     /// People, chats or messages changed (the app mirrors them into its `DemoState`).
     @ObservationIgnored public var onChange: (@MainActor () -> Void)?
@@ -531,7 +531,7 @@ public final class LiveSession {
 
     /// After a deletion: nothing of the identity stays in memory; the local profile is gone too.
     func forgetIdentity() {
-        seenDirectConnections.removeAll()
+        banners.clear()
         lastPeerImagePoll = .distantPast
         stopPolling()
         loadedChats = []
@@ -669,7 +669,6 @@ public final class LiveSession {
         try await setPrivateName(name)
     }
 
-    private var seenDirectConnections: Set<String> = []
     private var lastPeerImagePoll = Date.distantPast
     var peerPrivateImageVersions: [String: String] = [:]
     public var onContactsChanged: (() -> Void)?
@@ -730,14 +729,17 @@ public final class LiveSession {
             // The first poll learns the connections (later: after name changes and accepted requests).
             if !ready { try? await refreshConnections() }
             let (nextIncoming, nextOutgoing) = try await fetchRequests()
-            if let direct = try? await call("connection_requests", ["scanned": .bool(true)]) {
-                let fresh = (direct.array ?? []).compactMap(requestView).filter { seenDirectConnections.insert($0.id).inserted }
-                if !fresh.isEmpty {
-                    try? await refreshConnections()
-                    for request in fresh {
-                        push(InAppBanner(id: "connected-\(request.id)", kind: .accepted, title: L10n.Misc.connectedWithYou(name: request.name),
-                                         body: L10n.Notifications.bannerAcceptedBody, avatar: request.avatar, target: .person(request.personId), personId: request.personId))
-                    }
+            if let rows = try? await call("connection_acceptance_notices").array, !rows.isEmpty {
+                try? await refreshConnections()
+                for row in rows {
+                    guard let request = requestView(row) else { continue }
+                    var banner = row["direction"].string == "incoming"
+                        ? InAppBanner(id: "accepted-\(request.id)", kind: .accepted, title: L10n.Misc.connectedWithYou(name: request.name),
+                                      body: L10n.Notifications.bannerAcceptedBody, avatar: request.avatar,
+                                      target: .person(request.personId), personId: request.personId)
+                        : .accepted(id: request.id, name: request.name, personId: request.personId, avatar: request.avatar)
+                    banner.acceptanceReceipt = request.id
+                    push(banner)
                 }
             }
             if isSignedIn {
@@ -751,16 +753,6 @@ public final class LiveSession {
                 let known = Set(incoming.map(\.id))
                 for request in nextIncoming where !known.contains(request.id) {
                     push(.request(request))
-                }
-                let still = Set(nextOutgoing.map(\.id))
-                let gone = outgoing.filter { !still.contains($0.id) }
-                if !gone.isEmpty {
-                    // An outgoing request left the list: accepted (connected now) or declined.
-                    try? await refreshConnections()
-                    for request in gone where person(request.personId)?.connected == true {
-                        let name = displayName(String(request.personId.dropFirst(5)), fallback: request.name)
-                        push(.accepted(id: request.id, name: name, personId: request.personId, avatar: request.avatar))
-                    }
                 }
             }
             incoming = nextIncoming
@@ -806,6 +798,10 @@ public final class LiveSession {
 
     /// A banner the app raises itself (a hidden-post notice), shown once like the poll's.
     public func showBanner(_ banner: InAppBanner) { push(banner) }
+
+    public func claimAcceptanceNotice(_ id: String) async throws -> Bool {
+        try await call("connection_acceptance_notice_claim", ["id": .string(id)]).bool == true
+    }
 
     public func dismissBanner(_ id: String) { banners.dismiss(id) }
 
