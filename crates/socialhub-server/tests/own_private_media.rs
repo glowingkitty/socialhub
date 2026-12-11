@@ -6,6 +6,7 @@
 mod common;
 use common::*;
 use serde_json::{json, Value};
+use sha2::Digest;
 
 fn system() -> System {
     System::configured(|s| {
@@ -38,10 +39,12 @@ const SKY: [u8; 3] = [90, 150, 210];
 const FIELD: [u8; 3] = [60, 140, 60];
 const SKIN: [u8; 3] = [224, 172, 105]; // the mock's "face" marker
 
+/// Small, medium and large at the current sizes (short edges 160 and 1024; "Sizes" in
+/// docs/specs/profile-images.md), so no own device backfills them with newly encoded bytes.
 fn face(bg: [u8; 3], share: f64) -> [Vec<u8>; 3] {
     [
-        picture(160, 120, bg, SKIN, share),
-        picture(640, 480, bg, SKIN, share),
+        picture(213, 160, bg, SKIN, share),
+        picture(1365, 1024, bg, SKIN, share),
         picture(2048, 1536, bg, SKIN, share),
     ]
 }
@@ -70,7 +73,7 @@ fn a_second_own_device_shows_the_private_picture_and_background_replaced_on_anot
         .unwrap();
     let first = face(SKY, 0.2);
     phone
-        .set_profile_image_sizes("private", &first[0], &first[1], &first[2])
+        .set_private_profile_image_checked(&first[0], &first[1], &first[2])
         .unwrap();
     let (c1, h1) = landscape(SKY, FIELD);
     phone
@@ -106,7 +109,7 @@ fn a_second_own_device_shows_the_private_picture_and_background_replaced_on_anot
     // The phone replaces both; the server deletes the old encrypted blobs at once.
     let second = face([200, 60, 60], 0.25);
     phone
-        .set_profile_image_sizes("private", &second[0], &second[1], &second[2])
+        .set_private_profile_image_checked(&second[0], &second[1], &second[2])
         .unwrap();
     let (c2, h2) = landscape(FIELD, SKY);
     phone
@@ -164,7 +167,7 @@ fn a_second_own_device_shows_the_private_picture_and_background_replaced_on_anot
     // A replacement found by the status alone (no card in between) works the same way.
     let third = face([60, 60, 200], 0.3);
     phone
-        .set_profile_image_sizes("private", &third[0], &third[1], &third[2])
+        .set_private_profile_image_checked(&third[0], &third[1], &third[2])
         .unwrap();
     assert_eq!(ipad.profile_image_status("me").unwrap()["private"], true);
     assert_eq!(
@@ -196,7 +199,7 @@ fn a_private_picture_whose_keys_have_not_arrived_is_pending_not_public() {
         .unwrap();
     let first = face(SKY, 0.2);
     phone
-        .set_profile_image_sizes("private", &first[0], &first[1], &first[2])
+        .set_private_profile_image_checked(&first[0], &first[1], &first[2])
         .unwrap();
     phone.sync_peer_cards().unwrap();
     bob.sync_peer_cards().unwrap();
@@ -207,9 +210,12 @@ fn a_private_picture_whose_keys_have_not_arrived_is_pending_not_public() {
     // The server switches to a newer checked picture whose keys are in no record or card yet
     // (the uploading device saves the record right after the server).
     let newer = face([200, 60, 60], 0.25);
-    let wire: Vec<String> = newer.iter().map(socialhub_client_core::encoded).collect();
+    let digests: Vec<String> = newer
+        .iter()
+        .map(|bytes| format!("{:x}", sha2::Sha256::digest(bytes)))
+        .collect();
     let check = phone
-        .post_json("/images/check", json!({"kind":"private","variants":wire}))
+        .post_json("/images/private-check", json!({"sha256s":digests}))
         .unwrap();
     s.sql(&format!(
         "UPDATE profile_images SET check_id='{}' WHERE account_id='{me}' AND kind='private'",
