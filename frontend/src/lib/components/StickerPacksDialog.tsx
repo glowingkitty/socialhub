@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import "./StickerPacksDialog.css";
 import Modal from "#lib/Modal";
-import { STICKER_PACKS } from "#lib/stickers";
+import { STICKER_PACKS, stickerPackTitle } from "#lib/stickers";
+import { t, tRich } from "#lib/i18n";
 import { stickerSrc } from "#lib/media";
 import { useGuestAccount } from "#lib/backend/guest";
 import { OWN_STICKER_TYPES } from "#lib/sticker-convert";
@@ -37,8 +38,6 @@ interface Props {
 
 type View = { kind: "list" } | { kind: "pack"; id: string } | { kind: "create" } | { kind: "import"; link?: string };
 
-const RIGHTS = "Add only stickers you have the right to use. Your packs stay private in your library: they aren’t published or shared with anyone, except the stickers you send in your chats.";
-
 /** Manage packs: reorder, rename and delete own packs, create packs from images, import from Telegram. */
 export default function StickerPacksDialog({ onClose, onOpenPack, importLink }: Props) {
   const library = useStickerLibrary();
@@ -52,18 +51,18 @@ export default function StickerPacksDialog({ onClose, onOpenPack, importLink }: 
   }, []);
 
   const pack = view.kind === "pack" ? library.packs.find((p) => p.id === view.id) : undefined;
-  const title = view.kind === "pack" ? (pack?.title ?? "Pack") : view.kind === "create" ? "New sticker pack" : view.kind === "import" ? "Import from Telegram" : "Sticker packs";
+  const title = view.kind === "pack" ? (pack?.title ?? t("stickers.packFallback")) : view.kind === "create" ? t("stickers.newPackTitle") : view.kind === "import" ? t("stickers.importFromTelegram") : t("stickers.packsTitle");
 
   return (
     <Modal className="sticker-packs" aria-label={title} onClose={onClose} data-component="StickerPacksDialog">
       <header className="sticker-packs-header" data-component="StickerPacksDialog">
         {view.kind !== "list" ? (
-          <button type="button" className="sticker-packs-back" aria-label="Back to sticker packs" onClick={() => setView({ kind: "list" })} data-component="StickerPacksDialog">
+          <button type="button" className="sticker-packs-back" aria-label={t("stickers.a11yBackToPacks")} onClick={() => setView({ kind: "list" })} data-component="StickerPacksDialog">
             ‹
           </button>
         ) : null}
         <h2 data-component="StickerPacksDialog">{title}</h2>
-        <button type="button" className="sticker-packs-close" aria-label="Close" onClick={onClose} data-component="StickerPacksDialog">
+        <button type="button" className="sticker-packs-close" aria-label={t("common.close")} onClick={onClose} data-component="StickerPacksDialog">
           ×
         </button>
       </header>
@@ -78,7 +77,7 @@ export default function StickerPacksDialog({ onClose, onOpenPack, importLink }: 
       ) : pack ? (
         <PackDetail pack={pack} onDeleted={() => setView({ kind: "list" })} onUse={onOpenPack ? () => onOpenPack(pack.id) : undefined} />
       ) : (
-        <p className="sticker-packs-note" data-component="StickerPacksDialog">This pack was deleted.</p>
+        <p className="sticker-packs-note" data-component="StickerPacksDialog">{t("stickers.packDeleted")}</p>
       )}
     </Modal>
   );
@@ -87,10 +86,10 @@ export default function StickerPacksDialog({ onClose, onOpenPack, importLink }: 
 function GuestNotice({ onAccount }: { onAccount?: () => void }) {
   return (
     <div className="sticker-packs-guest" role="status" data-component="StickerPacksDialog">
-      <p data-component="StickerPacksDialog">Create an account to make your own sticker packs or import them from Telegram. As a guest you can send the built-in stickers.</p>
+      <p data-component="StickerPacksDialog">{t("stickers.guestNotice")}</p>
       {onAccount ? (
         <button type="button" className="button primary" onClick={onAccount} data-component="StickerPacksDialog">
-          Create an account
+          {t("stickers.createAccount")}
         </button>
       ) : null}
     </div>
@@ -119,10 +118,10 @@ function PackList({ packs, canEdit, error, onOpen, onCreate, onImport, onAccount
       {canEdit ? (
         <div className="sticker-packs-actions" data-component="StickerPacksDialog">
           <button type="button" className="button primary" onClick={onCreate} data-component="StickerPacksDialog">
-            New pack
+            {t("stickers.newPack")}
           </button>
           <button type="button" className="button outline" onClick={onImport} data-component="StickerPacksDialog">
-            Import from Telegram
+            {t("stickers.importFromTelegram")}
           </button>
         </div>
       ) : (
@@ -132,8 +131,8 @@ function PackList({ packs, canEdit, error, onOpen, onCreate, onImport, onAccount
         <p className="sticker-packs-error" role="alert" data-component="StickerPacksDialog">{failure ?? error}</p>
       ) : null}
       {canEdit ? (
-        <section aria-label="Your packs" data-component="StickerPacksDialog">
-          <h3 data-component="StickerPacksDialog">Your packs</h3>
+        <section aria-label={t("stickers.yourPacks")} data-component="StickerPacksDialog">
+          <h3 data-component="StickerPacksDialog">{t("stickers.yourPacks")}</h3>
           {packs.length ? (
             <ol className="sticker-pack-rows" data-component="StickerPacksDialog">
               {packs.map((p, index) => (
@@ -145,25 +144,24 @@ function PackList({ packs, canEdit, error, onOpen, onCreate, onImport, onAccount
                     <span className="sticker-pack-text" data-component="StickerPacksDialog">
                       <strong data-component="StickerPacksDialog">{p.title}</strong>
                       <small data-component="StickerPacksDialog">
-                        {p.stickers.length} {p.stickers.length === 1 ? "sticker" : "stickers"}
-                        {p.source.kind === "telegram" ? " · from Telegram" : ""}
+                        {p.source.kind === "telegram" ? t("stickers.packCountTelegram", { count: p.stickers.length }) : t("stickers.packCount", { count: p.stickers.length })}
                       </small>
                     </span>
                   </button>
                   <span className="sticker-pack-move" data-component="StickerPacksDialog">
-                    <button type="button" aria-label={`Move ${p.title} up`} disabled={busy || index === 0} onClick={() => void move(index, -1)} data-component="StickerPacksDialog">↑</button>
-                    <button type="button" aria-label={`Move ${p.title} down`} disabled={busy || index === packs.length - 1} onClick={() => void move(index, 1)} data-component="StickerPacksDialog">↓</button>
+                    <button type="button" aria-label={t("stickers.a11yMoveUp", { pack: p.title })} disabled={busy || index === 0} onClick={() => void move(index, -1)} data-component="StickerPacksDialog">↑</button>
+                    <button type="button" aria-label={t("stickers.a11yMoveDown", { pack: p.title })} disabled={busy || index === packs.length - 1} onClick={() => void move(index, 1)} data-component="StickerPacksDialog">↓</button>
                   </span>
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="sticker-packs-note" data-component="StickerPacksDialog">No packs yet. Make one from your own images, or import one from Telegram.</p>
+            <p className="sticker-packs-note" data-component="StickerPacksDialog">{t("stickers.noPacks")}</p>
           )}
         </section>
       ) : null}
-      <section aria-label="Built-in packs" data-component="StickerPacksDialog">
-        <h3 data-component="StickerPacksDialog">Built-in</h3>
+      <section aria-label={t("stickers.a11yBuiltinPacks")} data-component="StickerPacksDialog">
+        <h3 data-component="StickerPacksDialog">{t("stickers.builtin")}</h3>
         <ul className="sticker-pack-rows" data-component="StickerPacksDialog">
           {STICKER_PACKS.map((p) => (
             <li key={p.id} className="sticker-pack-row builtin" data-component="StickerPacksDialog">
@@ -171,8 +169,8 @@ function PackList({ packs, canEdit, error, onOpen, onCreate, onImport, onAccount
                 <img src={stickerSrc(p.stickers[0])} alt="" width="40" height="40" data-component="StickerPacksDialog" />
               </span>
               <span className="sticker-pack-text" data-component="StickerPacksDialog">
-                <strong data-component="StickerPacksDialog">{p.title}</strong>
-                <small data-component="StickerPacksDialog">{p.stickers.length} stickers · comes with the app</small>
+                <strong data-component="StickerPacksDialog">{stickerPackTitle(p)}</strong>
+                <small data-component="StickerPacksDialog">{t("stickers.builtinCount", { count: p.stickers.length })}</small>
               </span>
             </li>
           ))}
@@ -201,35 +199,39 @@ function CreatePack({ onCreated }: { onCreated: (id: string) => void }) {
   return (
     <form className="sticker-packs-body" onSubmit={submit} data-component="StickerPacksDialog">
       <label data-component="StickerPacksDialog">
-        Pack name
+        {t("stickers.packName")}
         <input value={name} maxLength={64} required autoFocus onChange={(e) => setName(e.currentTarget.value)} data-component="StickerPacksDialog" />
       </label>
-      <p className="sticker-packs-note" data-component="StickerPacksDialog">{RIGHTS}</p>
+      <p className="sticker-packs-note" data-component="StickerPacksDialog">{t("stickers.rights")}</p>
       {error ? <p className="sticker-packs-error" role="alert" data-component="StickerPacksDialog">{error}</p> : null}
       <button type="submit" className="button primary" disabled={busy || !name.trim()} data-component="StickerPacksDialog">
-        Create pack
+        {t("stickers.createPack")}
       </button>
     </form>
   );
 }
 
-function ProgressView({ progress, verb }: { progress: Progress; verb: string }) {
+function ProgressView({ progress, kind }: { progress: Progress; kind: "imported" | "added" }) {
   const finished = progress.done >= progress.total;
+  const counts = { done: progress.total - progress.failed.length, total: progress.total, failed: progress.failed.length, current: progress.done + 1 };
+  const imported = kind === "imported";
   return (
     <div className="sticker-progress" data-component="StickerPacksDialog">
       <p role="status" data-component="StickerPacksDialog">
         {finished
-          ? `${progress.total - progress.failed.length} of ${progress.total} ${verb}${progress.failed.length ? `, ${progress.failed.length} failed` : ""}.`
-          : `${verb[0].toUpperCase()}${verb.slice(1)} ${progress.done + 1} of ${progress.total}…`}
+          ? progress.failed.length
+            ? imported ? t("stickers.progressImportedFailed", counts) : t("stickers.progressAddedFailed", counts)
+            : imported ? t("stickers.progressImported", counts) : t("stickers.progressAdded", counts)
+          : imported ? t("stickers.progressImporting", counts) : t("stickers.progressAdding", counts)}
       </p>
-      <progress max={progress.total || 1} value={progress.done} aria-label={`${verb} progress`} data-component="StickerPacksDialog" />
+      <progress max={progress.total || 1} value={progress.done} aria-label={imported ? t("stickers.a11yProgressImported") : t("stickers.a11yProgressAdded")} data-component="StickerPacksDialog" />
       {progress.failed.length ? (
         <details open={finished} data-component="StickerPacksDialog">
-          <summary data-component="StickerPacksDialog">{progress.failed.length} couldn’t be added</summary>
+          <summary data-component="StickerPacksDialog">{t("stickers.failedCount", { count: progress.failed.length })}</summary>
           <ul data-component="StickerPacksDialog">
             {progress.failed.map((f, i) => (
               <li key={i} data-component="StickerPacksDialog">
-                {f.label}: {f.reason}
+                {t("stickers.failedLine", { label: f.label, reason: f.reason })}
               </li>
             ))}
           </ul>
@@ -281,33 +283,34 @@ function ImportPack({ initial, onDone }: { initial: string; onDone: (id: string)
       {!progress ? (
         <form onSubmit={look} className="sticker-import-form" data-component="StickerPacksDialog">
           <label data-component="StickerPacksDialog">
-            Telegram pack link
-            <input value={link} inputMode="url" autoComplete="off" spellCheck={false} placeholder="t.me/addstickers/name" required onChange={(e) => setLink(e.currentTarget.value)} data-component="StickerPacksDialog" />
+            {t("stickers.telegramLink")}
+            <input value={link} inputMode="url" autoComplete="off" spellCheck={false} placeholder="t.me/addstickers/name" /* i18n-ignore */ required onChange={(e) => setLink(e.currentTarget.value)} data-component="StickerPacksDialog" />
           </label>
           <button type="submit" className="button outline" disabled={busy || !link.trim()} data-component="StickerPacksDialog">
-            Find pack
+            {t("stickers.findPack")}
           </button>
         </form>
       ) : null}
       <p className="sticker-packs-note" data-component="StickerPacksDialog">
-        Paste a link like t.me/addstickers/name, or just the pack’s name. The pack is copied into your private library, end-to-end encrypted; nothing about it is kept on our server. {RIGHTS}
+        {t("stickers.importNote")} {t("stickers.rights")}
       </p>
       {error ? <p className="sticker-packs-error" role="alert" data-component="StickerPacksDialog">{error}</p> : null}
       {found && !progress ? (
         <div className="sticker-import-found" data-component="StickerPacksDialog">
           <p data-component="StickerPacksDialog">
-            <strong data-component="StickerPacksDialog">{found.title}</strong> · {found.stickers.length} stickers
-            {found.truncated ? ` (the first ${found.stickers.length} of ${found.total})` : ""}
+            <strong data-component="StickerPacksDialog">{found.title}</strong> · {found.truncated
+              ? t("stickers.foundCountTruncated", { count: found.stickers.length, total: found.total })
+              : t("stickers.foundCount", { count: found.stickers.length })}
           </p>
           <button type="button" className="button primary" disabled={busy} onClick={() => void start()} data-component="StickerPacksDialog">
-            Add to my stickers
+            {t("stickers.addToMyStickers")}
           </button>
         </div>
       ) : null}
-      {progress ? <ProgressView progress={progress} verb="imported" /> : null}
+      {progress ? <ProgressView progress={progress} kind="imported" /> : null}
       {pack && !busy ? (
         <button type="button" className="button primary" onClick={() => onDone(pack)} data-component="StickerPacksDialog">
-          Open pack
+          {t("stickers.openPack")}
         </button>
       ) : null}
     </div>
@@ -348,17 +351,17 @@ function PackDetail({ pack, onDeleted, onUse }: { pack: OwnPack; onDeleted: () =
         data-component="StickerPacksDialog"
       >
         <label data-component="StickerPacksDialog">
-          Name
+          {t("stickers.name")}
           <input value={name} maxLength={64} required onChange={(e) => setName(e.currentTarget.value)} data-component="StickerPacksDialog" />
         </label>
         <button type="submit" className="button outline" disabled={busy || !name.trim() || name.trim() === pack.title} data-component="StickerPacksDialog">
-          Rename
+          {t("stickers.rename")}
         </button>
       </form>
       {source ? (
         <div className="sticker-attribution" data-component="StickerPacksDialog">
           <p data-component="StickerPacksDialog">
-            Imported from Telegram: <strong data-component="StickerPacksDialog">{source.title}</strong> by its original artist. Stickers are the work of their artists; this copy is for your own chats.
+            {tRich("stickers.importedFrom", { title: source.title, b: (chunks) => <strong data-component="StickerPacksDialog">{chunks}</strong> })}
           </p>
           <a href={source.link} target="_blank" rel="noopener noreferrer" data-component="StickerPacksDialog">{source.link.replace(/^https:\/\//, "")}</a>
           <label className="sticker-share" data-component="StickerPacksDialog">
@@ -375,18 +378,18 @@ function PackDetail({ pack, onDeleted, onUse }: { pack: OwnPack; onDeleted: () =
               }}
               data-component="StickerPacksDialog"
             />
-            Send this pack’s link with its stickers, so people can add the pack too
+            {t("stickers.shareLink")}
           </label>
         </div>
       ) : null}
       {error ? <p className="sticker-packs-error" role="alert" data-component="StickerPacksDialog">{error}</p> : null}
       <div className="sticker-packs-actions" data-component="StickerPacksDialog">
         <button type="button" className="button primary" disabled={busy} onClick={() => files.current?.click()} data-component="StickerPacksDialog">
-          Add stickers
+          {t("stickers.addStickers")}
         </button>
         {onUse ? (
           <button type="button" className="button outline" onClick={onUse} data-component="StickerPacksDialog">
-            Show in picker
+            {t("stickers.showInPicker")}
           </button>
         ) : null}
         <input
@@ -395,7 +398,7 @@ function PackDetail({ pack, onDeleted, onUse }: { pack: OwnPack; onDeleted: () =
           accept={OWN_STICKER_TYPES}
           multiple
           hidden
-          aria-label="Choose images for stickers"
+          aria-label={t("stickers.a11yChooseImages")}
           onChange={(e) => {
             const list = [...(e.currentTarget.files ?? [])];
             e.currentTarget.value = "";
@@ -404,16 +407,16 @@ function PackDetail({ pack, onDeleted, onUse }: { pack: OwnPack; onDeleted: () =
           data-component="StickerPacksDialog"
         />
       </div>
-      <p className="sticker-packs-note" data-component="StickerPacksDialog">Photos, cut-outs, PNG, WebP or GIF. Each becomes a 512 px square sticker; transparency is kept.</p>
-      {progress ? <ProgressView progress={progress} verb="added" /> : null}
+      <p className="sticker-packs-note" data-component="StickerPacksDialog">{t("stickers.imageNote")}</p>
+      {progress ? <ProgressView progress={progress} kind="added" /> : null}
       {pack.stickers.length ? (
-        <ul className="sticker-edit-grid" aria-label="Stickers in this pack" data-component="StickerPacksDialog">
+        <ul className="sticker-edit-grid" aria-label={t("stickers.a11yStickersInPack")} data-component="StickerPacksDialog">
           {pack.stickers.map((sticker, index) => (
             <li key={sticker.id} className="sticker-edit-cell" data-component="StickerPacksDialog">
-              <StickerView source={ownStickerSource(sticker)} alt={`Sticker ${index + 1}${sticker.emoji ? ` ${sticker.emoji}` : ""}`} size={72} />
+              <StickerView source={ownStickerSource(sticker)} alt={sticker.emoji ? t("stickers.a11yStickerNumberEmoji", { number: index + 1, emoji: sticker.emoji }) : t("stickers.a11yStickerNumber", { number: index + 1 })} size={72} />
               <input
                 className="sticker-emoji"
-                aria-label={`Emoji for sticker ${index + 1}`}
+                aria-label={t("stickers.a11yEmojiFor", { number: index + 1 })}
                 placeholder="🙂"
                 defaultValue={sticker.emoji}
                 maxLength={8}
@@ -423,7 +426,7 @@ function PackDetail({ pack, onDeleted, onUse }: { pack: OwnPack; onDeleted: () =
                 }}
                 data-component="StickerPacksDialog"
               />
-              <button type="button" className="sticker-remove" aria-label={`Remove sticker ${index + 1}`} disabled={busy} onClick={() => void run(() => removeSticker(sticker.id))} data-component="StickerPacksDialog">
+              <button type="button" className="sticker-remove" aria-label={t("stickers.a11yRemove", { number: index + 1 })} disabled={busy} onClick={() => void run(() => removeSticker(sticker.id))} data-component="StickerPacksDialog">
                 ×
               </button>
             </li>
@@ -433,17 +436,17 @@ function PackDetail({ pack, onDeleted, onUse }: { pack: OwnPack; onDeleted: () =
       <div className="sticker-danger" data-component="StickerPacksDialog">
         {confirm ? (
           <>
-            <p data-component="StickerPacksDialog">Delete “{pack.title}” and its {pack.stickers.length} stickers on all your devices? Stickers you already sent stay in your chats.</p>
+            <p data-component="StickerPacksDialog">{t("stickers.deleteConfirm", { pack: pack.title, count: pack.stickers.length })}</p>
             <button type="button" className="button outline sticker-packs-danger" disabled={busy} onClick={() => void run(async () => { await deletePack(pack.id); onDeleted(); })} data-component="StickerPacksDialog">
-              Delete pack
+              {t("stickers.deletePack")}
             </button>
             <button type="button" className="button outline" onClick={() => setConfirm(false)} data-component="StickerPacksDialog">
-              Keep it
+              {t("stickers.keepIt")}
             </button>
           </>
         ) : (
           <button type="button" className="button outline sticker-packs-danger" onClick={() => setConfirm(true)} data-component="StickerPacksDialog">
-            Delete pack…
+            {t("stickers.deletePackEllipsis")}
           </button>
         )}
       </div>

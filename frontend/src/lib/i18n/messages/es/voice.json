@@ -1,0 +1,22 @@
+{
+  "readyToSend": "Tu mensaje de voz para {name} está listo para enviar en el chat.",
+  "a11yRecordingFor": "Grabando un mensaje de voz para {name}",
+  "a11yBackToRecording": "Volver a la grabación para {name}, {time}",
+  "a11yBackToRecordingPaused": "Volver a la grabación para {name}, {time}, en pausa",
+  "a11yRecordingTime": "Tiempo de grabación",
+  "resumeRecording": "Reanudar la grabación",
+  "pauseRecording": "Pausar la grabación",
+  "stopRecording": "Detener la grabación",
+  "cancelRecording": "Cancelar la grabación",
+  "blockTitle": "Primero termina tu mensaje de voz",
+  "blockBodyCall": "Estás grabando un mensaje de voz para {name}. Envíalo o cancélalo antes de iniciar una llamada.",
+  "blockBodyVoice": "Estás grabando un mensaje de voz para {name}. Envíalo o cancélalo antes de grabar otro.",
+  "notNow": "Ahora no",
+  "goToRecording": "Ir a la grabación",
+  "limitNote": "{minutes, plural, one {Los mensajes de voz pueden durar hasta # minuto. El tuyo está listo para enviar.} many {Los mensajes de voz pueden durar hasta # minutos. El tuyo está listo para enviar.} other {Los mensajes de voz pueden durar hasta # minutos. El tuyo está listo para enviar.}}",
+  "micNeeded": "Permite el micrófono para este sitio para grabar un mensaje de voz.",
+  "startFailed": "La grabación no se inició.",
+  "prepareFailed": "No se pudo preparar la grabación.",
+  "recoverFailed": "No se pudo recuperar un mensaje de voz que se estaba grabando aquí.",
+  "preview": "Mensaje de voz · {time}"
+}

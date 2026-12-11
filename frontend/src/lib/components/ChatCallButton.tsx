@@ -12,6 +12,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import CallIcon from "./CallIcons";
+import { t } from "#lib/i18n";
 // The button's look lives with the chat header (scoped `.sc-chatspage`); loaded here too so the
 // bare component preview matches the app.
 import "../pages/ChatsPage.css";
@@ -53,7 +54,7 @@ export default function ChatCallButton({ name, disabled = false, lockedReason, o
         <button
           type="button"
           className="sc-chatspage chat-call locked"
-          aria-label={`Call ${name}`}
+          aria-label={t("calls.a11yCallPerson", { name })}
           aria-disabled="true"
           aria-describedby="chat-call-hint"
           data-testid="chat-call"
@@ -90,9 +91,9 @@ export default function ChatCallButton({ name, disabled = false, lockedReason, o
     <button
       type="button"
       className={["sc-chatspage", "chat-call", held ? "held" : ""].filter(Boolean).join(" ")}
-      aria-label={`Call ${name}`}
-      aria-description="Tap for a voice call. Press and hold, or right-click, for a video call."
-      title="Voice call · hold for video"
+      aria-label={t("calls.a11yCallPerson", { name })}
+      aria-description={t("calls.a11yCallButtonHint")}
+      title={t("calls.callButtonTitle")}
       disabled={disabled}
       data-testid="chat-call"
       data-component="ChatCallButton"

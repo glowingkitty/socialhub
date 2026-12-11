@@ -4,6 +4,8 @@
  * audio, else this account's saved fallback; nothing is sent to a server for it. Same text as
  * core `notifications::voice_preview` and Apple `ChatMediaLogic.voicePreview`.
  */
+import { t } from "./i18n";
+
 /** "0:07", "1:13" (voice message lengths). */
 export function voiceClock(seconds = 0): string {
   const s = Math.round(seconds);
@@ -15,5 +17,5 @@ export function voiceClock(seconds = 0): string {
  */
 export function voicePreview(seconds: number | undefined, transcript?: string | null): string {
   const text = (transcript ?? "").split(/\s+/).filter(Boolean).join(" ");
-  return text ? `🎤 ${voiceClock(seconds)} · ${text}` : `Voice message · ${voiceClock(seconds)}`;
+  return text ? `🎤 ${voiceClock(seconds)} · ${text}` : t("voice.preview", { time: voiceClock(seconds) });
 }

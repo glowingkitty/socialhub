@@ -1,0 +1,22 @@
+{
+  "readyToSend": "Ton message vocal pour {name} est prêt à être envoyé dans la discussion.",
+  "a11yRecordingFor": "Enregistrement d’un message vocal pour {name}",
+  "a11yBackToRecording": "Revenir à l’enregistrement pour {name}, {time}",
+  "a11yBackToRecordingPaused": "Revenir à l’enregistrement pour {name}, {time}, en pause",
+  "a11yRecordingTime": "Durée d’enregistrement",
+  "resumeRecording": "Reprendre l’enregistrement",
+  "pauseRecording": "Mettre l’enregistrement en pause",
+  "stopRecording": "Arrêter l’enregistrement",
+  "cancelRecording": "Annuler l’enregistrement",
+  "blockTitle": "Termine d’abord ton message vocal",
+  "blockBodyCall": "Tu enregistres un message vocal pour {name}. Envoie-le ou annule-le avant de lancer un appel.",
+  "blockBodyVoice": "Tu enregistres un message vocal pour {name}. Envoie-le ou annule-le avant d’en enregistrer un autre.",
+  "notNow": "Pas maintenant",
+  "goToRecording": "Aller à l’enregistrement",
+  "limitNote": "{minutes, plural, one {Les messages vocaux durent # minute au maximum. Le tien est prêt à être envoyé.} many {Les messages vocaux durent # minutes au maximum. Le tien est prêt à être envoyé.} other {Les messages vocaux durent # minutes au maximum. Le tien est prêt à être envoyé.}}",
+  "micNeeded": "Autorise le micro pour ce site pour enregistrer un message vocal.",
+  "startFailed": "L’enregistrement n’a pas démarré.",
+  "prepareFailed": "L’enregistrement n’a pas pu être préparé.",
+  "recoverFailed": "Un message vocal en cours d’enregistrement ici n’a pas pu être récupéré.",
+  "preview": "Message vocal · {time}"
+}

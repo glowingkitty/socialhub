@@ -2,6 +2,11 @@
  * Local emoji set for the chat composer's emoji panel (UI prototype): categories with
  * names and search keywords, plus "recently used" kept in this browser only.
  */
+import type { MessageKey, MessageParams } from "#lib/i18n";
+
+/** A catalog key whose message takes no values (so `t(key)` needs no second argument). */
+export type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
+
 export interface EmojiItem {
   char: string;
   name: string;
@@ -9,17 +14,19 @@ export interface EmojiItem {
 }
 export interface EmojiCategory {
   id: string;
-  label: string;
+  /** The category's name in the catalog (`t(labelKey)` at render time). */
+  labelKey: PlainKey;
   /** Shown on the category tab. */
   icon: string;
   items: EmojiItem[];
 }
 
-// "emoji name; extra search words" per line.
-const RAW: [string, string, string, string][] = [
+// "emoji name; extra search words" per line. Names and search words stay English for now (the
+// emoji's accessible name and search); category names are translated.
+const RAW: [string, PlainKey, string, string][] = [
   [
     "smileys",
-    "Smileys & people",
+    "emoji.categorySmileys",
     "😀",
     `😀 grinning face; happy smile
 😃 grinning face with big eyes; happy joy
@@ -62,7 +69,7 @@ const RAW: [string, string, string, string][] = [
   ],
   [
     "hearts",
-    "Hearts & feelings",
+    "emoji.categoryHearts",
     "❤️",
     `❤️ red heart; love like
 🧡 orange heart; love
@@ -85,7 +92,7 @@ const RAW: [string, string, string, string][] = [
   ],
   [
     "animals",
-    "Animals & nature",
+    "emoji.categoryAnimals",
     "🐱",
     `🐶 dog face; puppy pet
 🐱 cat face; kitten pet
@@ -113,7 +120,7 @@ const RAW: [string, string, string, string][] = [
   ],
   [
     "food",
-    "Food & drink",
+    "emoji.categoryFood",
     "🍕",
     `🍎 red apple; fruit
 🍓 strawberry; fruit
@@ -138,7 +145,7 @@ const RAW: [string, string, string, string][] = [
   ],
   [
     "activities",
-    "Activities",
+    "emoji.categoryActivities",
     "⚽",
     `⚽ soccer ball; football sport
 🏀 basketball; sport
@@ -161,7 +168,7 @@ const RAW: [string, string, string, string][] = [
   ],
   [
     "travel",
-    "Travel & places",
+    "emoji.categoryTravel",
     "🚆",
     `🚆 train; travel
 🚇 metro; subway u-bahn
@@ -182,7 +189,7 @@ const RAW: [string, string, string, string][] = [
   ],
   [
     "objects",
-    "Objects & symbols",
+    "emoji.categoryObjects",
     "💡",
     `📱 mobile phone; phone
 💻 laptop; computer work
@@ -208,9 +215,9 @@ const RAW: [string, string, string, string][] = [
   ],
 ];
 
-export const EMOJI_CATEGORIES: EmojiCategory[] = RAW.map(([id, label, icon, lines]) => ({
+export const EMOJI_CATEGORIES: EmojiCategory[] = RAW.map(([id, labelKey, icon, lines]) => ({
   id,
-  label,
+  labelKey,
   icon,
   items: lines.split("\n").map((line) => {
     const space = line.indexOf(" ");

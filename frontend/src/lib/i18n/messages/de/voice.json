@@ -1,0 +1,22 @@
+{
+  "readyToSend": "Deine Sprachnachricht an {name} ist im Chat bereit zum Senden.",
+  "a11yRecordingFor": "Sprachnachricht an {name} wird aufgenommen",
+  "a11yBackToRecording": "Zurück zur Aufnahme für {name}, {time}",
+  "a11yBackToRecordingPaused": "Zurück zur Aufnahme für {name}, {time}, pausiert",
+  "a11yRecordingTime": "Aufnahmedauer",
+  "resumeRecording": "Aufnahme fortsetzen",
+  "pauseRecording": "Aufnahme pausieren",
+  "stopRecording": "Aufnahme stoppen",
+  "cancelRecording": "Aufnahme verwerfen",
+  "blockTitle": "Beende zuerst deine Sprachnachricht",
+  "blockBodyCall": "Du nimmst gerade eine Sprachnachricht an {name} auf. Sende oder verwirf sie, bevor du einen Anruf startest.",
+  "blockBodyVoice": "Du nimmst gerade eine Sprachnachricht an {name} auf. Sende oder verwirf sie, bevor du eine neue aufnimmst.",
+  "notNow": "Nicht jetzt",
+  "goToRecording": "Zur Aufnahme",
+  "limitNote": "{minutes, plural, one {Sprachnachrichten dürfen bis zu # Minute lang sein. Deine ist bereit zum Senden.} other {Sprachnachrichten dürfen bis zu # Minuten lang sein. Deine ist bereit zum Senden.}}",
+  "micNeeded": "Erlaube das Mikrofon für diese Website, um eine Sprachnachricht aufzunehmen.",
+  "startFailed": "Die Aufnahme hat nicht begonnen.",
+  "prepareFailed": "Die Aufnahme konnte nicht vorbereitet werden.",
+  "recoverFailed": "Eine Sprachnachricht, die hier aufgenommen wurde, konnte nicht wiederhergestellt werden.",
+  "preview": "Sprachnachricht · {time}"
+}
