@@ -20,6 +20,10 @@ export interface PendingRequest {
   photo?: string;
   /** How they asked: `qr` (scanned in person), `link` (your invite link), or a direct request. */
   via?: string;
+  /** Where they say you met, when the request names it (shown under the card). */
+  place?: string;
+  /** When they sent it (ISO time). */
+  sentAt?: string;
 }
 
 /**

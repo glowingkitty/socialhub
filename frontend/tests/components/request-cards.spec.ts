@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { test as motionTest } from "../motion";
 
-// "These people say you've met" (docs/specs/invite-links.md): one square card at a time, X left
-// (silent reject), check right ("We've met"), drag with a tilt, arrow keys, "N more requests".
+// "Says you've met" cards (docs/specs/invite-links.md): one square card at a time with the others
+// peeking behind it, X left (silent reject), check right ("We've met"), drag with a tilt, arrow
+// keys, "1 of N". The mixed stack with message requests: people-requests.spec.ts.
 
 const actions = (page: Page) => page.evaluate(() => (window as unknown as { __requestActions?: string[] }).__requestActions ?? []);
 
@@ -15,10 +16,10 @@ async function drag(page: Page, dx: number, steps = 8) {
   return { x, y };
 }
 
-test("the card shows the private name and photo, with the buttons outside it and the count below", async ({ page }) => {
+test("the card shows the private name and photo, with the buttons outside it and 1 of N below", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await page.goto("/dev/preview/RequestCards?chrome=0");
-  await expect(page.getByRole("heading", { name: "These people say you’ve met" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Says you’ve met" })).toBeVisible();
   const card = page.getByTestId("request-card");
   await expect(card).toHaveAccessibleName(/Amina says you’ve met. Scanned your code./);
   await expect(card.locator(".request-photo")).toHaveAttribute("src", /amina|data:|\.(jpg|webp|png)/);
@@ -38,10 +39,10 @@ test("accept and reject by button, one card after the other, with the count goin
   await page.goto("/dev/preview/RequestCards?chrome=0");
   await page.getByRole("button", { name: "We’ve met: accept Amina" }).click();
   await expect(page.getByTestId("request-card")).toHaveAccessibleName(/^Mika/);
-  await expect(page.getByText("1 more request")).toBeVisible();
+  await expect(page.getByTestId("request-position")).toContainText("1 of 2");
   await page.getByRole("button", { name: "Reject Mika" }).click();
   await expect(page.getByTestId("request-card")).toHaveAccessibleName(/^Sam/);
-  await expect(page.getByText(/more request/)).toHaveCount(0);
+  await expect(page.getByTestId("request-position")).toHaveCount(0);
   await expect(page.getByRole("status")).toHaveText("Rejected Mika. You can undo this in Settings.");
   expect(await actions(page)).toEqual(["accept:r1", "reject:r2"]);
   // Without a photo the card shows the generated avatar of their key.

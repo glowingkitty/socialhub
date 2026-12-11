@@ -4376,6 +4376,8 @@ export interface MessageParams {
   "pwa.installTitle": undefined;
   "pwa.update": undefined;
   "pwa.updateBody": undefined;
+  "requests.a11yOptions": { "name": string | number };
+  "requests.a11yPosition": { "index": string | number; "count": string | number };
   "requests.a11yUnblock": { "name": string | number };
   "requests.a11yUndoDecline": { "name": string | number };
   "requests.a11yUndoReject": { "name": string | number };
@@ -4412,6 +4414,8 @@ export interface MessageParams {
   "requests.errTooLong": { "count": string | number };
   "requests.errWaiting": undefined;
   "requests.failed": undefined;
+  "requests.followUpHint": undefined;
+  "requests.followUpLabel": { "name": string | number };
   "requests.meetAccept": undefined;
   "requests.meetAcceptLabel": { "name": string | number };
   "requests.meetAccepted": { "name": string | number };
@@ -4422,7 +4426,7 @@ export interface MessageParams {
   "requests.meetSwipeHint": undefined;
   "requests.meetTitle": undefined;
   "requests.message": undefined;
-  "requests.moreCount": { "count": number };
+  "requests.metAt": { "place": string | number };
   "requests.mrAcceptLabel": { "name": string | number };
   "requests.mrAccepted": { "name": string | number };
   "requests.mrAllow": undefined;
@@ -4446,6 +4450,7 @@ export interface MessageParams {
   "requests.mrTitle": undefined;
   "requests.mrUnreadable": undefined;
   "requests.pendingSaysMet": { "count": number };
+  "requests.position": { "index": string | number; "count": string | number };
   "requests.privacyPolicy": undefined;
   "requests.rejectLabel": { "name": string | number };
   "requests.rejectStamp": undefined;
@@ -4497,6 +4502,8 @@ export interface MessageParams {
   "requests.settingsLoadFailed": undefined;
   "requests.someone": { "id": string | number };
   "requests.someoneUnknown": undefined;
+  "requests.stackLabel": undefined;
+  "requests.stackSwipeHint": undefined;
   "requests.unblock": undefined;
   "requests.unblockFailed": undefined;
   "requests.unblocked": { "name": string | number };

@@ -77335,6 +77335,40 @@
         }
       }
     },
+    "requests.a11yOptions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More options for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Optionen für %1$@"
+          }
+        }
+      }
+    },
+    "requests.a11yPosition": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request %1$@ of %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfrage %1$@ von %2$@"
+          }
+        }
+      }
+    },
     "requests.a11yUnblock": {
       "extractionState": "manual",
       "localizations": {
@@ -77950,6 +77984,40 @@
         }
       }
     },
+    "requests.followUpHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also block or report them?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch blockieren oder melden?"
+          }
+        }
+      }
+    },
+    "requests.followUpLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block or report %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ blockieren oder melden"
+          }
+        }
+      }
+    },
     "requests.meetAccept": {
       "extractionState": "manual",
       "localizations": {
@@ -78094,13 +78162,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These people say you’ve met"
+            "value": "Says you’ve met"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Personen sagen, ihr habt euch getroffen"
+            "value": "Sagt, ihr habt euch getroffen"
           }
         }
       }
@@ -78123,43 +78191,19 @@
       },
       "comment": "Button on a profile: send a message"
     },
-    "requests.moreCount": {
+    "requests.metAt": {
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld more request"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld more requests"
-                }
-              }
-            }
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met at %1$@"
           }
         },
         "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld weitere Anfrage"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld weitere Anfragen"
-                }
-              }
-            }
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getroffen: %1$@"
           }
         }
       }
@@ -78576,6 +78620,23 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "requests.position": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ of %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ von %2$@"
           }
         }
       }
@@ -79450,6 +79511,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jemand"
+          }
+        }
+      }
+    },
+    "requests.stackLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfragen"
+          }
+        }
+      }
+    },
+    "requests.stackSwipeHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe right to accept, left to decline."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach rechts wischen zum Annehmen, nach links zum Ablehnen."
           }
         }
       }

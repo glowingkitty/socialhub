@@ -70,9 +70,15 @@ test("requests: accept opens where you met, reject is undone in Settings, the ci
   test.skip(info.project.name !== "phone");
   await page.goto("/people");
   const card = page.getByTestId("request-card");
-  await expect(page.getByRole("heading", { name: "These people say you’ve met" })).toBeVisible();
+  // One stack (docs/specs/message-requests.md "One request stack"): the demo's message request
+  // comes first; declining it offers Block and Report once.
+  await expect(page.getByTestId("request-position")).toContainText("1 of 4");
+  await page.getByRole("button", { name: /^Decline message request from/ }).click();
+  await expect(page.getByRole("group", { name: /^Block or report / })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Says you’ve met" })).toBeVisible();
   await expect(card).toHaveAccessibleName(/^Amina says you’ve met/);
-  await expect(page.getByText("2 more requests")).toBeVisible();
+  await expect(page.getByTestId("request-met-where")).toHaveText(/^Met at Mauerpark flea market · /);
+  await expect(page.getByTestId("request-position")).toContainText("1 of 3");
 
   // Accept: the contact form opens prefilled, with "where you met".
   await page.getByRole("button", { name: "We’ve met: accept Amina" }).click();

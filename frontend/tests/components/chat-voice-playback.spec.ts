@@ -105,3 +105,13 @@ test('a build without the transcriber says to open the app; a rough transcript i
   await expect(page.getByLabel('Transcript')).toHaveText('Bin gleich da, bring die Lampe mit.');
   await expect(page.getByText('Rough transcript')).toBeVisible();
 });
+
+test('a supplied AI summary has a decorative sparkle above the transcript', async ({ page }) => {
+  await preview(page, 'ChatFiles', 'summary');
+  const label = page.getByRole('heading', { name: 'AI summary' });
+  await expect(label.locator('svg')).toBeVisible();
+  await expect(label.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.getByText('Setup starts at five.')).toBeVisible();
+  const transcript = page.getByLabel('Transcript');
+  expect((await label.boundingBox())!.y).toBeLessThan((await transcript.boundingBox())!.y);
+});

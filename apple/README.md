@@ -221,6 +221,36 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `testRecordPostAudioAndPlayFromTheFeed`, and Mac `PostAudioUITests` name the `post-composer-audioClip` and
   `post-audio-recorder` and `post-audio-playback` screenshots for the web reference. The Foundation kit and test
   targets compile. App and simulator verification await the TestFlight and simulator runs.
+- One request stack on People (11 Dec 2026, docs/specs/message-requests.md "One request stack"; web
+  `PeopleRequests.tsx`, `RequestCards.tsx`): message requests and "says you've met" share one stack,
+  one card at a time with the others peeking behind it and "1 of N" under it, each card labelled
+  "Wants to message you" (+ first message) or "Says you've met" (+ "Met at <place> · <when>"), swipe
+  right accepts / left declines with ✓/✕ kept, a "…" menu (Report, Block) instead of the visible
+  Report/Block links, and a Block/Report follow-up right after a decline. App: `PeopleRequestsView.swift`
+  (was `MessageRequestCardsView.swift`), `RequestCardsView.swift` (per-card copy, pile, menu,
+  follow-up), `PeopleScreen.swift`. Kit: `PeopleRequestStack.swift`, `PendingRequest.place/sentAt`,
+  demo `DemoRequests.met`; `RequestCopy.more` and `MessageRequestCopy.more` removed. Kit tests:
+  `PeopleRequestStackTests` (`testMessageRequestsFirstThenMeet`, `testPositionOnlyWithMoreThanOne`,
+  `testEachCardNamesItsKind`, `testWhereAndWhen`, `testFollowUpAfterDecline`,
+  `testDemoMeetRequestsSayWhere`), `InviteLinksTests.testRequestWording` and
+  `MessageRequestsTests.testWording` updated; compiled on Linux (`swift build --build-tests`). UI:
+  `MessageRequestsUITests` (`testMessageRequestCardIsFirstInTheOneStackWithItsMessageAndCount`,
+  `testTheOptionsMenuHasReportAndBlock`, `testDeclineOffersBlockAndReportThenUndoInSettings`,
+  `testBlockFromTheMenuAsksFirstThenRemovesTheRequest`, `testBlockFromTheFollowUpAfterDeclining`,
+  `testReportFromTheMenuOpensTheReportDialogForTheMessage`), `InviteLinksUITests` (decline the demo
+  message request first, "Request 1 of 3", the follow-up after a reject;
+  `testRejectIsSilentOffersBlockAndReportAndUndoInSettings`), `GuestSocialUITests.testRequestCardsAndBadgeForIncomingRequests`
+  (position and follow-up); app and UI test files `swiftc -parse` only. Screenshot states (web
+  `frontend/scripts/apple-reference.mjs`): `people-message-request-card`, `people-requests-menu`,
+  `people-requests-follow-up`, `people-requests-says-met` (web only so far: the UI tests reach it
+  inside `people-requests-follow-up`), `people-request-cards`. Parity pass (web vs Apple code):
+  same order, labels, count, menu items, follow-up copy and identifiers. Differences: allowed —
+  haptics on accept/decline (native-only 2); the "…" menu opens in place under the button on Apple
+  without the web FocusMenu's blurred, dimmed backdrop (defect, follow-up in "Pending web changes":
+  move it to the shell's `AnchoredActionsMenu` layer); VoiceOver hears "Request 1 of N" as an
+  announcement when the next card arrives, the web through a polite live region (platform
+  convention).
+
 - CallKit, Recents and Picture in Picture (11 Dec 2026, docs/specs/calls.md "The system call
   screen"). Kit: `CallsTests.testVideoCallCameraScreenAndTheOtherSidesMedia` (PiP keeps the camera
   in the background, pauses it when PiP ends), `testTheSystemCallScreenHearsAboutInAppMute`,
@@ -1162,9 +1192,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   docs/specs/message-requests.md). Kit: `PublicDirectoryTests`, `LivePublicDirectoryTests`,
   `MessageRequestsTests` (incl. `testChatMessageCarriesTheRequestFlag`, `testReportKindAndBanner`),
   `LiveMessageRequestsTests` and the directory cases in `PeopleTests`. UI: `MessageRequestsUITests`
-  (`testMessageRequestCardIsDistinctAndShowsTheFirstMessage`,
-  `testAcceptOpensTheChatStartingWithTheRequest`, `testDeclineIsSilentAndUndoInSettings`,
-  `testBlockAsksFirstThenRemovesTheRequest`, `testReportOpensTheReportDialogForTheMessage`,
+  (`testMessageRequestCardIsFirstInTheOneStackWithItsMessageAndCount`,
+  `testAcceptOpensTheChatStartingWithTheRequest`, `testDeclineOffersBlockAndReportThenUndoInSettings`,
+  `testBlockFromTheMenuAsksFirstThenRemovesTheRequest`, `testReportFromTheMenuOpensTheReportDialogForTheMessage`
+  (renamed for the one request stack, 11 Dec 2026),
   `testMessageOnAStrangersProfileOpensARequestChat` (replaced the sheet test on 4 Dec 2026), `testSettingsTogglesSave`,
   `testEmailToggleForMessageRequests`). Screenshot states: `people-message-request-card`,
   `message-request-accepted-chat`, `message-request-block-confirm`, `request-chat-draft`,
@@ -3686,6 +3717,10 @@ private notice is triggered only on a device running a voice transcription engin
 display available transcripts and currently have no voice transcription engine.
 
 ## Pending web changes
+- People request stack "…" menu (11 Dec 2026): on Apple the Report/Block menu opens in place under
+  the card's "…" button without the blurred, dimmed backdrop of the web FocusMenu. Follow-up: present
+  it on the shell's `AnchoredActionsMenu` layer like the People plus menu.
+
 - Problem reports: macOS has no iOS screenshot notification or shake sensor. The Settings entry
   opens the same reporting flow on Mac. A macOS screenshot cue requires a separately approved
   platform mechanism that keeps screenshot directories and global keyboard activity private.

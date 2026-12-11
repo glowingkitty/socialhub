@@ -8765,6 +8765,10 @@ extension L10n {
     }
 
     public enum Requests {
+        /// More options for {name}
+        public static func a11yOptions(name: String) -> String { L10n.format("requests.a11yOptions", "More options for %1$@", [L10n.Arg.string(name)]) }
+        /// Request {index} of {count}
+        public static func a11yPosition(index: String, count: String) -> String { L10n.format("requests.a11yPosition", "Request %1$@ of %2$@", [L10n.Arg.string(index), L10n.Arg.string(count)]) }
         /// Unblock {name}
         public static func a11yUnblock(name: String) -> String { L10n.format("requests.a11yUnblock", "Unblock %1$@", [L10n.Arg.string(name)]) }
         /// Undo decline: {name}
@@ -8837,6 +8841,10 @@ extension L10n {
         public static var errWaiting: String { L10n.string("requests.errWaiting", "They already sent you a request. Look in People.") }
         /// That didn’t work. Try again.
         public static var failed: String { L10n.string("requests.failed", "That didn’t work. Try again.") }
+        /// Also block or report them?
+        public static var followUpHint: String { L10n.string("requests.followUpHint", "Also block or report them?") }
+        /// Block or report {name}
+        public static func followUpLabel(name: String) -> String { L10n.format("requests.followUpLabel", "Block or report %1$@", [L10n.Arg.string(name)]) }
         /// We’ve met
         public static var meetAccept: String { L10n.string("requests.meetAccept", "We’ve met") }
         /// We’ve met: accept {name}
@@ -8853,12 +8861,12 @@ extension L10n {
         public static var meetRole: String { L10n.string("requests.meetRole", "connection request") }
         /// Swipe right if you’ve met, left to reject.
         public static var meetSwipeHint: String { L10n.string("requests.meetSwipeHint", "Swipe right if you’ve met, left to reject.") }
-        /// These people say you’ve met
-        public static var meetTitle: String { L10n.string("requests.meetTitle", "These people say you’ve met") }
+        /// Says you’ve met
+        public static var meetTitle: String { L10n.string("requests.meetTitle", "Says you’ve met") }
         /// Message
         public static var message: String { L10n.string("requests.message", "Message") }
-        /// {count, plural, one {# more request} other {# more requests}}
-        public static func moreCount(count: Int) -> String { L10n.plural("requests.moreCount", count: count, english: L10n.Forms(one: "%1$lld more request", other: "%1$lld more requests"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Met at {place}
+        public static func metAt(place: String) -> String { L10n.format("requests.metAt", "Met at %1$@", [L10n.Arg.string(place)]) }
         /// Accept message request from {name}
         public static func mrAcceptLabel(name: String) -> String { L10n.format("requests.mrAcceptLabel", "Accept message request from %1$@", [L10n.Arg.string(name)]) }
         /// Chat with {name} opened.
@@ -8905,6 +8913,8 @@ extension L10n {
         public static var mrUnreadable: String { L10n.string("requests.mrUnreadable", "This message couldn’t be opened on this device.") }
         /// {count, plural, one {# person says you’ve met} other {# people say you’ve met}}
         public static func pendingSaysMet(count: Int) -> String { L10n.plural("requests.pendingSaysMet", count: count, english: L10n.Forms(one: "%1$lld person says you’ve met", other: "%1$lld people say you’ve met"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {index} of {count}
+        public static func position(index: String, count: String) -> String { L10n.format("requests.position", "%1$@ of %2$@", [L10n.Arg.string(index), L10n.Arg.string(count)]) }
         /// Privacy Policy
         public static var privacyPolicy: String { L10n.string("requests.privacyPolicy", "Privacy Policy") }
         /// Reject {name}
@@ -9007,6 +9017,10 @@ extension L10n {
         public static func someone(id: String) -> String { L10n.format("requests.someone", "Someone %1$@", [L10n.Arg.string(id)]) }
         /// Someone
         public static var someoneUnknown: String { L10n.string("requests.someoneUnknown", "Someone") }
+        /// Requests
+        public static var stackLabel: String { L10n.string("requests.stackLabel", "Requests") }
+        /// Swipe right to accept, left to decline.
+        public static var stackSwipeHint: String { L10n.string("requests.stackSwipeHint", "Swipe right to accept, left to decline.") }
         /// Unblock
         public static var unblock: String { L10n.string("requests.unblock", "Unblock") }
         /// Couldn’t unblock them. Try again.

@@ -42,8 +42,15 @@ struct VoiceSummaryView: View {
             switch availability {
             case .ready:
                 if !bullets.isEmpty {
-                    Text(L10n.Voice.summaryTitle).font(.lexend(12.8, .bold)).foregroundStyle(theme.ink)
-                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 5) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 12.8, weight: .semibold))
+                            .accessibilityHidden(true)
+                        Text(L10n.Voice.summaryTitle)
+                            .font(.lexend(12.8, .bold))
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    .foregroundStyle(theme.ink)
                     ForEach(bullets, id: \.self) { bullet in
                         HStack(alignment: .firstTextBaseline, spacing: 5) {
                             Text(verbatim: "•").accessibilityHidden(true)

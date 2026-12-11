@@ -5,7 +5,7 @@
 // the ops and maps their JSON.
 //
 // Web counterparts: frontend/src/lib/public-directory.ts (directory, requests, settings calls),
-// frontend/src/lib/components/MessageRequestCards.tsx (accept/decline/block),
+// frontend/src/lib/components/PeopleRequests.tsx (accept/decline/block),
 // frontend/src/lib/request-chats.ts (send), MessageRequestSettings.tsx,
 // PublicProfileForm.tsx, frontend/src/lib/components/EmailSettings.tsx (New message requests),
 // frontend/src/lib/own-profile.ts (updatePublic: only the keys passed)

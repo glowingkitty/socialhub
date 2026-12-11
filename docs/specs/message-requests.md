@@ -5,7 +5,7 @@ Owner request: Marco, 4 Dec 2026. Server and core first, then web, then Apple (p
 Code: server `crates/socialhub-server/src/directory.rs`, `message_requests.rs`, migration
 `0038_directory_message_requests.sql`; core `crates/socialhub-client-core/src/message_requests.rs`;
 ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). Web:
-`lib/public-directory.ts`, `components/MessageRequestCards.tsx`, `components/MessageRequestSheet.tsx`,
+`lib/public-directory.ts`, `components/PeopleRequests.tsx`, `components/MessageRequestSheet.tsx`,
 `components/MessageRequestSettings.tsx`, `components/PublicProfileForm.tsx`. Apple: see
 `apple/README.md`.
 
@@ -73,18 +73,16 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). W
   `grant_wrap`, context `message-request` with request id, sender and recipient) and a second copy
   to the sender's own receiving key, padded to 256-byte steps. The server stores only the two
   ciphertexts and routing data (ids, state, times).
-- The recipient sees requests at the top of People as a **separate section** above "These people
-  say you've met", with the same swipeable card stack: one card at a time, label "Wants to message
-  you", the public name, picture and city, and the first message on the card. X on the left
-  declines, a green check "Accept" on the right accepts; buttons outside the card; arrow keys and
-  screen-reader actions; "N more requests". Below the card: Report, Block.
+- The recipient sees requests at the top of People in the **one request stack** shared with
+  "says you've met" requests (below, "One request stack"): label "Wants to message you", the
+  public name, picture and city, and the first message under the card.
 - **Accept** opens a normal end-to-end encrypted 1:1 chat (MLS, like every chat) whose first
   message is the request message, shown as sent by the requester. It does **not** make them met:
   they stay in Other people. The server allows the 1:1 chat for a pair with an accepted request.
 - **Decline is silent**: the sender keeps seeing "waiting"; the recipient has no chat until accepting; sending again resolves to the
   same request. Settings → Privacy and security → **Declined message requests** lists them with
   Undo, which puts the card back.
-- **Report** uses the report flow and checks of other messages (the reporter discloses the text,
+- **Report** (in the card's "…" menu, or right after a decline) uses the report flow and checks of other messages (the reporter discloses the text,
   marked as disclosed by the recipient; the server can't verify it). **Block** stores a
   server-side block (`account_blocks`): the blocked person's requests disappear, they can't send
   new ones, and neither sees the other in the directory. Blocks still also live in the encrypted
@@ -102,6 +100,39 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). W
 - With someone's **profile link** (the code in their share link) anyone, guests included,
   messages them at once in a normal chat instead ([profile links](profile-links.md)); requests
   are for people found without it (People, search, posts).
+
+## One request stack
+
+Owner request: Marco, 11 Dec 2026 (before: a message request card with visible Report/Block
+links and, directly below it, a "These people say you've met" card, both at once).
+
+- Message requests and "says you've met" requests ([invite links](invite-links.md)) share **one
+  stack** at the top of People, one card at a time: message requests first, then connection
+  requests, each in arrival order. Guests see no message requests. The stack is a region named
+  "Requests".
+- Each card says what it is above it: **"Wants to message you"** with their first message under
+  the card, or **"Says you've met"** with where and when under it ("Met at <place> · 2 days ago",
+  when the request names them).
+- The next requests **peek out behind the card**, like the in-app notification banner stack, and
+  a small **"1 of N"** sits under it while more than one waits; screen readers hear "Request 1 of
+  N" (a polite live region on the web, an announcement on Apple when the next card comes).
+- **Swipe right accepts, swipe left declines**; the ✕ (left) and ✓ (right) buttons stay outside
+  the card, arrow keys on the focused card and screen-reader actions do the same. The next card
+  then moves forward from the pile (no motion with reduced motion).
+- No visible Report/Block links: a **"…" button** on the card ("More options for <name>") opens a
+  menu with **Report** and **Block** (Block asks first). A message request is reported with its
+  text (`message_request`), a connection request as the person's profile (`profile`).
+- Right **after a decline** the stack offers Block and Report once more for that person: the
+  decline's status ("Declined <name>. You can undo this in Settings. Also block or report them?")
+  with **Report** and **Block** buttons, in place of the status line; it stays after the last card.
+  Blocking from there doesn't decline again.
+- Contact import is not part of People's page content: it is reached only from the People plus
+  button ("Import contacts": phone contacts, Signal, Telegram, Instagram profile screenshots).
+- Code: web `components/PeopleRequests.tsx`, `components/RequestCards.tsx`; Apple
+  `PeopleRequestsView.swift`, `RequestCardsView.swift`, kit `PeopleRequestStack.swift`. Tests: web
+  `tests/components/people-requests.spec.ts`, `request-cards.spec.ts`, `tests/flows/invite-links.spec.ts`;
+  Apple `PeopleRequestStackTests`, `MessageRequestsUITests`, `InviteLinksUITests`. Proof:
+  `frontend/scripts/proof-steps/people-requests.mjs`.
 
 ## Block
 
@@ -163,6 +194,6 @@ the blocker knows, the blocked person is never told. When A blocks B:
   declined and refused, unblock never reconnects, groups unaffected).
 - Core unit tests in `message_requests.rs` (seal/open, padding, context binding, block rotates
   keys when the server asks).
-- Web: `tests/unit/public-directory.spec.ts`, `tests/components/message-request-cards.spec.ts`,
+- Web: `tests/unit/public-directory.spec.ts`, `tests/components/people-requests.spec.ts`,
   `tests/real/message-requests.spec.ts` (three browsers against the real server).
 - Apple: `apple/README.md` "Written but unrun".

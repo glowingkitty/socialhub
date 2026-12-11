@@ -877,7 +877,7 @@ STATES.push(
     click: ".header-right .share", steps: [...consentSteps.slice(0, -1), { ...consentSteps.at(-1), waitFor: ".qr-card img" }],
     measure: [".qr-card", "p.nfc", ".portrait-icon", 'h1[data-component="ShareProfile"]'] },
   { id: "people-request-cards", path: "/dev/preview/RequestCards", query: { chrome: "0" },
-    devices: guestSocialDevices, explicit: true, measure: [".request-cards", ".request-card", ".request-button.reject", ".request-button.accept", ".request-more"] },
+    devices: guestSocialDevices, explicit: true, measure: [".request-cards", ".request-card", ".request-button.reject", ".request-button.accept", ".request-position", ".request-peek"] },
   { id: "share-invite", hash: "people", devices: guestSocialDevices, explicit: true,
     click: ".header-right .share", measure: [".qr-card", ".invite-pill", ".invite-reset", ".portrait-wrap", 'h1[data-component="ShareProfile"]', ".pending-circle-button"] },
   { id: "guest-banner", path: "/dev/preview/NotificationBanner", query: { chrome: "0", variant: "request" },
@@ -968,8 +968,17 @@ STATES.push(
     steps: [openSettings, settingsGroup("data"), { click: 'role=button[name="Export my data"]', waitFor: ".privacy-dialog h2" }],
     measure: [".privacy-dialog", ".privacy-dialog h2", ".privacy-dialog p", ".privacy-actions .button"] },
   // Message requests and People (docs/specs/message-requests.md; native MessageRequestsUITests).
-  { id: "people-message-request-card", path: "/dev/preview/MessageRequestCards", query: { chrome: "0" },
-    devices: guestSocialDevices, explicit: true, measure: [".request-cards", ".request-card", ".request-button.reject", ".request-button.accept", ".message-request-text", ".message-request-tools", ".request-more"] },
+  // One request stack (docs/specs/message-requests.md "One request stack"; native PeopleRequestsView,
+  // MessageRequestsUITests): the message request first with "1 of 4", its "…" menu, the Block/Report
+  // follow-up right after a decline, and a "says you've met" card with where and when.
+  { id: "people-message-request-card", path: "/dev/preview/PeopleRequests", query: { chrome: "0" },
+    devices: guestSocialDevices, explicit: true, measure: [".request-cards", ".request-card", ".request-button.reject", ".request-button.accept", ".message-request-text", ".request-options", ".request-position", ".request-peek"] },
+  { id: "people-requests-menu", path: "/dev/preview/PeopleRequests", query: { chrome: "0" },
+    devices: guestSocialDevices, explicit: true, click: ".request-options", measure: [".request-card", ".request-options", ".focus-menu-list", ".focus-menu-item"] },
+  { id: "people-requests-follow-up", path: "/dev/preview/PeopleRequests", query: { chrome: "0" },
+    devices: guestSocialDevices, explicit: true, click: ".request-button.reject", measure: [".request-card", ".request-follow-up", ".request-follow-up .button", ".request-position"] },
+  { id: "people-requests-says-met", path: "/dev/preview/PeopleRequests", query: { chrome: "0", variant: "meet" },
+    devices: guestSocialDevices, explicit: true, measure: [".request-cards", ".request-card", ".request-met-where", ".request-options", ".request-position"] },
   { id: "request-chat-composer", path: "/dev/preview/RequestComposer", query: { chrome: "0" },
     devices: guestSocialDevices, explicit: true, measure: [".request-composer", ".request-composer-note"] },
   { id: "request-chat-waiting", path: "/dev/preview/RequestComposer", query: { chrome: "0", variant: "waiting" },
