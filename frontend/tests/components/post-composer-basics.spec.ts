@@ -16,7 +16,14 @@ test('Post is the clear main action, and its disabled state looks different', as
   await expect(post).toBeEnabled();
   const box = (await post.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(48);
-  expect(box.width).toBeGreaterThanOrEqual(96);
+  // The composer keeps one row (06bce903): Post is 96 px wide from a 368 px tools row, 62 px
+  // below it (54 px under 259 px).
+  const row = await form.locator('.composer-tools').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  });
+  expect(row).toBeGreaterThan(258);
+  expect(box.width).toBeGreaterThanOrEqual(row >= 368 ? 96 : 62);
   const style = await post.evaluate((element) => {
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
     const probe = document.createElement('span');

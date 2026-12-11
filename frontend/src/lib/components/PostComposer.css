@@ -173,6 +173,9 @@
 @media (max-width: 260px) {
   .posts-composer-slot { width: calc(100% - 10px); }
   .post-composer { gap: 7px; padding: 8px; }
+  /* One row (06bce903) needs about 250 px; on a Watch-size screen the tools wrap instead of
+     overflowing the page. */
+  .composer-tools { flex-wrap: wrap; }
 }
 .profile-post-compose-fab.sc-appshell {
   inset-inline-end: 12px;
