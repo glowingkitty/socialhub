@@ -66,7 +66,9 @@ const fn rules(
 }
 
 /// The platforms SocialHub posts to through Buffer (its `Service` values).
-pub const PLATFORMS: [Rules; 7] = [
+pub const PLATFORMS: [Rules; 9] = [
+    rules("discord", "Discord", 2000, 10, 10, true, false),
+    rules("telegram", "Telegram", 4096, 10, 10, true, false),
     rules("bluesky", "Bluesky", 300, 4, 1, false, false),
     rules("facebook", "Facebook", 5000, 10, 1, false, false),
     rules("instagram", "Instagram", 2196, 10, 1, true, true),
@@ -191,6 +193,11 @@ pub fn problems(channel: &Value, text: &str, media: &[&str]) -> Vec<Value> {
         .filter(|m| service == "mastodon" && *m > 0)
         .map(|m| (m as usize).min(20_000))
         .unwrap_or(rules.max_text);
+    let max = if service == "telegram" && !media.is_empty() {
+        1024
+    } else {
+        max
+    };
     let used = length(service, text);
     if used > max {
         let t = format!(
@@ -212,7 +219,13 @@ pub fn problems(channel: &Value, text: &str, media: &[&str]) -> Vec<Value> {
     if rules.needs_media && media.is_empty() {
         out.push(json!({"level":"block","text":format!("{} needs a photo or video.", rules.name),"constraint":"needs_media"}));
     }
-    if videos > rules.max_videos {
+    if matches!(service, "discord" | "telegram") && media.len() > 10 {
+        block(
+            &mut out,
+            format!("{} supports up to 10 attachments per post.", rules.name),
+        );
+    }
+    if videos > rules.max_videos && rules.max_videos == 1 {
         block(
             &mut out,
             format!("{} takes one video per post.", rules.name),
@@ -303,6 +316,9 @@ fn attachment_problem(service: &str, video: bool, media: &Value) -> Option<Strin
     let secs = media["duration"].as_f64();
     let limit_mb = match (video, service) {
         (true, "mastodon") => 99,
+        (true, "discord") => 10,
+        (true, "telegram") => 50,
+        (false, "discord" | "telegram") => 10,
         (true, _) => 300, // SocialHub's own forwarding cap
         (false, "instagram") => 8,
         (false, _) if mime == "image/gif" => 15,
@@ -340,7 +356,7 @@ fn attachment_problem(service: &str, video: bool, media: &Value) -> Option<Strin
     } else if mime == "image/gif"
         && !matches!(
             service,
-            "bluesky" | "facebook" | "linkedin" | "mastodon" | "twitter"
+            "bluesky" | "facebook" | "linkedin" | "mastodon" | "twitter" | "discord"
         )
     {
         return Some("doesn’t accept GIF attachments".into());
@@ -432,7 +448,9 @@ fn valid_choices(value: &Value) -> bool {
 }
 
 fn valid_account(value: &Value) -> bool {
-    api_key(&value["api_key"])
+    matches!(provider(value), "buffer" | "discord" | "telegram")
+        && short(&value["target"], 80)
+        && api_key(&value["api_key"])
         && short(&value["connected_at"], 40)
         && short(&value["checked_at"], 40)
         && value["channels"].as_array().is_some_and(|channels| {
@@ -488,6 +506,10 @@ fn normalize(value: &Value) -> Value {
         "mode": value["mode"].as_str().unwrap_or("now"), "selection_saved": value["selection_saved"] == true})
 }
 
+fn provider(account: &Value) -> &str {
+    account["provider"].as_str().unwrap_or("buffer")
+}
+
 fn accounts(setting: &Value) -> &[Value] {
     setting["accounts"]
         .as_array()
@@ -527,7 +549,9 @@ pub fn view(setting: &Value) -> Value {
                 .into_iter()
                 .rev()
                 .collect();
-            json!({"id": account["id"], "key_hint": hint, "connected_at": account["connected_at"],
+            json!({"id": account["id"], "provider": provider(account),
+                "key_hint": if provider(account) == "buffer" { hint } else { String::new() }, "name": account["channels"][0]["name"],
+                "connected_at": account["connected_at"],
             "checked_at": account["checked_at"]})
         })
         .collect();
@@ -539,7 +563,7 @@ pub fn view(setting: &Value) -> Value {
         for channel in &mut channels {
             if let Some(account) = account_views
                 .iter()
-                .find(|a| a["id"] == channel["account_id"])
+                .find(|a| a["id"] == channel["account_id"] && a["provider"] == "buffer")
             {
                 channel["account_hint"] = account["key_hint"].clone();
             }
@@ -607,8 +631,13 @@ impl<T: Transport> Client<T> {
         response.json.context("expected_json_response")
     }
 
-    fn fetch_channels(&mut self, key: &str) -> Result<Vec<Value>> {
-        let answer = self.with_key(key, "POST", "/crosspost/buffer/channels", json!({}))?;
+    fn fetch_channels(&mut self, key: &str, provider: &str, target: &str) -> Result<Vec<Value>> {
+        let answer = self.with_key(
+            key,
+            "POST",
+            "/crosspost/buffer/channels",
+            json!({"provider":provider,"target":target}),
+        )?;
         Ok(answer["channels"]
             .as_array()
             .into_iter()
@@ -627,19 +656,44 @@ impl<T: Transport> Client<T> {
     /// Check a personal Buffer API key, list its channels and keep it in the encrypted settings.
     /// All usable channels start enabled until the author saves a selection.
     pub fn buffer_connect(&mut self, key: &str) -> Result<Value> {
+        self.crosspost_connect(key, "buffer", "")
+    }
+
+    pub fn crosspost_connect(&mut self, key: &str, kind: &str, target: &str) -> Result<Value> {
         let key = key.trim();
-        ensure!(api_key(&json!(key)), "buffer_key_invalid");
-        let channels = self.fetch_channels(key)?;
+        ensure!(
+            matches!(kind, "buffer" | "discord" | "telegram"),
+            "crosspost_destination_invalid"
+        );
+        ensure!(
+            api_key(&json!(key)),
+            if kind == "buffer" {
+                "buffer_key_invalid"
+            } else {
+                "crosspost_destination_invalid"
+            }
+        );
+        let channels = self.fetch_channels(key, kind, target.trim())?;
+        let target = if kind == "buffer" {
+            ""
+        } else {
+            channels
+                .first()
+                .and_then(|channel| channel["organization_id"].as_str())
+                .context("crosspost_destination_invalid")?
+        };
         let at = stamp((self.wall_clock)());
         let id = uuid::Uuid::new_v4().to_string();
         self.update_buffer(|setting| {
             let accounts = setting["accounts"].as_array_mut().context("invalid_preference")?;
-            if let Some(account) = accounts.iter_mut().find(|account| account["api_key"] == key) {
+            if let Some(account) = accounts.iter_mut().find(|account| provider(account) == kind
+                && if kind == "buffer" { account["api_key"] == key } else { account["target"] == target }) {
+                account["api_key"] = json!(key);
                 account["channels"] = json!(channels);
                 account["checked_at"] = at.clone();
             } else {
                 ensure!(accounts.len() < MAX_ACCOUNTS, "buffer_account_limit");
-                accounts.push(json!({"id": id, "api_key": key, "channels": channels, "connected_at": at, "checked_at": at}));
+                accounts.push(json!({"id": id, "api_key": key, "provider": kind, "target": target, "channels": channels, "connected_at": at, "checked_at": at}));
             }
             prune_defaults(setting);
             Ok(())
@@ -660,7 +714,14 @@ impl<T: Transport> Client<T> {
             let key = account["api_key"]
                 .as_str()
                 .context("buffer_not_connected")?;
-            updates.push((account["id"].clone(), self.fetch_channels(key)?));
+            updates.push((
+                account["id"].clone(),
+                self.fetch_channels(
+                    key,
+                    provider(account),
+                    account["target"].as_str().unwrap_or_default(),
+                )?,
+            ));
         }
         ensure!(!updates.is_empty(), "buffer_not_connected");
         let at = stamp((self.wall_clock)());
@@ -746,7 +807,19 @@ impl<T: Transport> Client<T> {
                     .is_some_and(|id| channel_ids.iter().any(|chosen| chosen == id))
             })
             .collect();
-        Ok(check_prepared(&channels, text, media))
+        let mut problems = check_prepared(&channels, text, media);
+        if setting["mode"] == "queue" {
+            for channel in &channels {
+                if matches!(channel["service"].as_str(), Some("discord" | "telegram")) {
+                    if let Some(issues) =
+                        problems[channel["id"].as_str().unwrap_or_default()].as_array_mut()
+                    {
+                        issues.push(json!({"level":"block", "text":"This channel requires Post immediately in Connected accounts."}));
+                    }
+                }
+            }
+        }
+        Ok(problems)
     }
 
     /// After publishing a public post: record the chosen channels, then send at once when the
@@ -773,6 +846,11 @@ impl<T: Transport> Client<T> {
                 .find(|c| c["id"].as_str() == Some(id.as_str()))
                 .context("unknown_buffer_channel")?;
             ensure!(channel["supported"] == true, "unknown_buffer_channel");
+            ensure!(
+                mode == "now"
+                    || !matches!(channel["service"].as_str(), Some("discord" | "telegram")),
+                "crosspost_destination_now_only"
+            );
             let label = match (
                 channel["name"].as_str(),
                 platform(channel["service"].as_str().unwrap_or("")),
@@ -822,7 +900,7 @@ impl<T: Transport> Client<T> {
                     key,
                     "POST",
                     &format!("/posts/{post_id}/crossposts/send"),
-                    json!({"channels": batch, "pending_only": pending_only}),
+                    json!({"channels": batch, "pending_only": pending_only, "provider":provider(account), "target":account["target"].as_str().unwrap_or_default()}),
                 ) {
                     Ok(result) => answer = Some(result),
                     Err(error) => failure = Some(error),

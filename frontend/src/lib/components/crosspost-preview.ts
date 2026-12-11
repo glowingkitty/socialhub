@@ -19,6 +19,20 @@ export const previewConnected: BufferView = {
   channels: previewChannels.map((channel) => ({ ...channel, account_id: "original" })), defaults: ["ch_mastodon", "ch_bluesky"], mode: "now",
 };
 
+export const previewDirect: BufferView = {
+  ...previewConnected,
+  accounts: [
+    ...previewConnected.accounts!,
+    { id: "preview_discord", key_hint: "", provider: "discord", name: "Announcements" },
+    { id: "preview_telegram", key_hint: "", provider: "telegram", name: "@market_news" },
+  ],
+  channels: [
+    ...previewConnected.channels!,
+    { id: "preview_discord", account_id: "preview_discord", organization_id: "preview_discord", service: "discord", name: "Announcements", supported: true },
+    { id: "preview_telegram", account_id: "preview_telegram", organization_id: "preview_telegram", service: "telegram", name: "@market_news", supported: true },
+  ],
+};
+
 export const previewMultiAccount: BufferView = {
   ...previewConnected,
   accounts: [...previewConnected.accounts!, { id: "studio", key_hint: "3c2b" }],
@@ -37,7 +51,18 @@ export function previewApi(start: BufferView = { connected: false }, delay = 250
   const results = new Map<string, Crosspost[]>();
   return {
     get: () => wait(view),
-    connect(key) {
+    connect(key, provider = "buffer", target) {
+      if (provider !== "buffer") {
+        const name = provider === "discord" ? "Announcements" : target;
+        if (!name || key.length < 8) return fail("422: crosspost_destination_invalid");
+        const id = "preview_" + provider;
+        const accounts = (view.accounts ?? []).filter((account) => account.id !== id);
+        const channels = (view.channels ?? []).filter((channel) => channel.id !== id);
+        return wait(view = { ...view, connected: true,
+          accounts: [...accounts, { id, key_hint: "", provider, name }],
+          channels: [...channels, { id, account_id: id, organization_id: id, service: provider, name, supported: true }],
+        });
+      }
       if (key.startsWith("bad") || key.length < 8) return fail("422: buffer_key_invalid");
       const key_hint = key.slice(-4);
       if (!view.connected) {

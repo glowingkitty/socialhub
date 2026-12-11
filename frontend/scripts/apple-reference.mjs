@@ -81,6 +81,10 @@ const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "crosspost-direct-settings", path: "/dev/preview/BufferSettings", query: { chrome: "0", variant: "direct" },
+    devices: composerDevices, explicit: true, measure: [".buffer-account", ".buffer-actions"] },
+  { id: "crosspost-direct-audience", path: "/dev/preview/PostComposer", query: { chrome: "0", variant: "crosspostDirect" },
+    devices: composerDevices, explicit: true, measure: [".crosspost-picker", ".crosspost-channel"] },
   { id: "buffer-multi-audience", path: "/dev/preview/PostComposer", query: { chrome: "0", variant: "crosspostMultiAccount" },
     devices: composerDevices, explicit: true, measure: [".crosspost-picker", ".crosspost-channel"] },
   { id: "buffer-multi-account", path: "/dev/preview/BufferSettings", query: { chrome: "0", variant: "multiAccount" },

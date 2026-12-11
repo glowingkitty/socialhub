@@ -1606,7 +1606,7 @@ impl<T: Transport + Clone> Session<T> {
             "buffer" => self.authed(|c| c.buffer())?,
             "buffer_connect" => {
                 let key = arg(args, "key")?.to_owned();
-                self.authed(|c| c.buffer_connect(&key))?
+                self.authed(|c| c.crosspost_connect(&key, opt(args, "provider").unwrap_or("buffer"), opt(args, "target").unwrap_or("")))?
             }
             "buffer_refresh" => self.authed(|c| c.buffer_refresh_account(opt(args, "id")))?,
             "buffer_choose" => {

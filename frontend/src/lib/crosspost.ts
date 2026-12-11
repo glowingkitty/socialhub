@@ -35,9 +35,13 @@ export interface BufferChannel {
 
 export type CrosspostMode = "now" | "queue";
 
+export type CrosspostProvider = "buffer" | "discord" | "telegram";
+
 export interface BufferAccount {
   id: string;
   key_hint: string;
+  provider?: CrosspostProvider;
+  name?: string | null;
 }
 
 /** The connection as the core shows it (never the key). */
@@ -84,7 +88,7 @@ export interface CrosspostResult { crossposts: Crosspost[]; waiting?: boolean }
 
 export interface CrosspostBackend {
   get(): Promise<BufferView>;
-  connect(key: string): Promise<BufferView>;
+  connect(key: string, provider?: CrosspostProvider, target?: string): Promise<BufferView>;
   refresh(id?: string): Promise<BufferView>;
   choose(choice: { defaults?: string[]; mode?: CrosspostMode }): Promise<BufferView>;
   disconnect(id?: string): Promise<BufferView>;
@@ -99,10 +103,12 @@ export interface CrosspostBackend {
 
 /** Display names of Buffer's services (presentation only). */
 export const SERVICE_NAMES: Record<string, string> = {
+  buffer: "Buffer", discord: "Discord", telegram: "Telegram",
   bluesky: "Bluesky", facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn",
   mastodon: "Mastodon", threads: "Threads", twitter: "X", pinterest: "Pinterest", youtube: "YouTube",
   tiktok: "TikTok", googlebusiness: "Google Business", substack: "Substack", startPage: "Start Page", whatsapp: "WhatsApp",
 };
+export const isDirect = (service: string) => service === "discord" || service === "telegram";
 export const serviceName = (service: string) => SERVICE_NAMES[service] ?? service;
 export const channelName = (channel: BufferChannel) => channel.name || channel.handle || serviceName(channel.service);
 /** Channels the author can choose. */
@@ -177,7 +183,10 @@ export function bufferError(error: unknown, fallback = "Couldn’t reach Buffer.
   if (code.includes("buffer_key_invalid")) return "Buffer didn’t accept this API key. Check that you copied the whole key.";
   if (code.includes("buffer_key_scope")) return "This key lacks a permission. Create a key with the posts, assets and account permissions.";
   if (code.includes("buffer_rate_limited")) return "Buffer’s request limit is reached. Try again in a few minutes.";
-  if (code.includes("buffer_account_limit")) return "You can connect up to five Buffer accounts.";
+  if (code.includes("buffer_account_limit")) return "You can connect up to five accounts or channels.";
+  if (code.includes("crosspost_destination_invalid")) return "Check the webhook URL or bot token and channel’s posting permissions.";
+  if (code.includes("crosspost_destination_now_only")) return "Discord and Telegram require Post immediately in Connected accounts.";
+  if (code.includes("crosspost_destination_rate_limited")) return "This service is rate limiting the channel. Try again in a few minutes.";
   if (code.includes("buffer_not_connected")) return "Connect Buffer in Settings → Connected accounts first.";
   if (code.includes("account_required")) return "Buffer needs a SocialHub account.";
   if (code.includes("crosspost_public_only")) return "Only public posts can be sent to Buffer.";
@@ -188,7 +197,8 @@ export function bufferError(error: unknown, fallback = "Couldn’t reach Buffer.
 /** "Queued for 6 Dec, 09:00", "Sent", "Failed: …" for one result. */
 export function statusText(result: Crosspost): string {
   switch (result.status) {
-    case "sent": return result.mode === "now" ? "Sent to Buffer to post now" : "Sent";
+    case "sent": if (isDirect(result.service)) return "Sent";
+      return result.mode === "now" ? "Sent to Buffer to post now" : "Sent";
     case "queued": return result.message ?? (result.due_at
       ? `In your Buffer queue for ${new Date(result.due_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
       : result.mode === "now" ? "Buffer is publishing this post…" : "In your Buffer queue");
@@ -213,17 +223,19 @@ export async function sendCrossposts(
     const result = await api.send(postId, channels, mode);
     crosspostResults[postId] = result.crossposts;
     if (result.waiting) {
-      tell("Your post goes to Buffer once it’s published.");
+      tell("Your post will be cross-posted once it’s published.");
       return;
     }
     const failed = result.crossposts.filter((row) => row.status === "failed").length;
     const pending = result.crossposts.filter((row) => row.status === "queued" && row.mode === "now").length;
+    const waiting = result.crossposts.some((row) => row.status === "pending" || row.status === "sending");
     const count = result.crossposts.length;
     const channelsText = `${count} ${count === 1 ? "channel" : "channels"}`;
-    tell(failed
+    const direct = result.crossposts.some((row) => isDirect(row.service));
+    tell(waiting ? "Some channels are still waiting. See your post for the results." : failed
       ? `Buffer: ${failed} of ${channelsText} failed. See your post to retry.`
       : pending ? "Buffer is publishing your post. See your post for the result."
-      : mode === "queue" ? `Added to your Buffer queue for ${channelsText}.` : `Sent to Buffer for ${channelsText}.`);
+      : direct ? `Sent to ${channelsText}.` : mode === "queue" ? `Added to your Buffer queue for ${channelsText}.` : `Sent to Buffer for ${channelsText}.`);
   } catch (error) {
     tell(bufferError(error, "Couldn’t send to Buffer. You can retry from your post."));
   }

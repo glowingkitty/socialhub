@@ -1956,7 +1956,7 @@ const realBackend: Backend = {
       if (session.phase !== "signed_in") return { connected: false };
       return core<BufferView>("buffer");
     },
-    connect: (key) => core<BufferView>("buffer_connect", { key }),
+    connect: (key, provider, target) => core<BufferView>("buffer_connect", { key, provider, target }),
     refresh: (id) => core<BufferView>("buffer_refresh", { id }),
     choose: (choice) => core<BufferView>("buffer_choose", choice),
     disconnect: (id) => core<BufferView>("buffer_disconnect", { id }),

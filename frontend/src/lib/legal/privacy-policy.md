@@ -197,6 +197,10 @@ You can connect your own account at **Buffer** (Buffer Inc., USA), a service tha
 - **How to stop:** disconnect Buffer in Settings → Connected accounts. This removes the key from all your devices. Posts already published on other networks stay there; delete them there if you want. You can also revoke the key in your Buffer account at any time.
 - **Why we may do this:** to carry out what you asked for (Art. 6(1)(b) GDPR). Buffer receives the data as the service you chose, under your own agreement with Buffer, not as our processor. [For legal review: confirm this role split and the transfer basis to the USA.]
 
+### Managed Discord and Telegram channels
+
+You can also connect an incoming Discord webhook or a Telegram bot with posting rights in a channel you manage. We store the credential end-to-end encrypted with your settings. When you check a connection or send a chosen public post, our server passes the credential only to the corresponding service and does not keep it. The selected service receives the post and its attachments under its own terms. Disconnect the destination in Settings → Connected accounts to remove the credential from your devices. Previously published posts remain with the destination.
+
 ## Who helps us
 
 We don't sell your data and don't share it with advertisers. These companies help us run SocialHub and may only use your data for that:

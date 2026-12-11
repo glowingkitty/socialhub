@@ -111,6 +111,29 @@ test('Composer: an audience can include channels from different Buffer accounts'
     .toEqual([{ postId: 'preview-crosspost', channels: ['ch_mastodon', 'ch_bluesky', 'ch_studio'], mode: 'now' }]);
 });
 
+test('Settings: connect a managed Discord channel and a Telegram channel', async ({ page }) => {
+  await preview(page, 'BufferSettings', 'connected');
+  await page.getByRole('button', { name: 'Connect Discord channel' }).click();
+  await page.getByLabel('Discord webhook URL').fill('https://discord.com/api/webhooks/1234567890/synthetic-webhook-secret');
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: /Announcements.*Discord/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Connect Telegram channel' }).click();
+  await page.getByLabel('Telegram bot token').fill('123456789:synthetic_bot_token');
+  await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled();
+  await page.getByLabel('Telegram channel').fill('@market_news');
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: /@market_news.*Telegram/ })).toBeVisible();
+  await expect(page.getByText('synthetic_bot_token', { exact: false })).toHaveCount(0);
+});
+
+test('Composer: managed channels require immediate delivery', async ({ page }) => {
+  await preview(page, 'PostComposer', 'crosspostDirectQueue');
+  const dialog = page.getByRole('dialog', { name: 'Choose audience' });
+  await expect(dialog.getByRole('checkbox', { name: /Discord.*requires Post immediately/ })).toBeDisabled();
+  await expect(dialog.getByRole('checkbox', { name: /Telegram.*requires Post immediately/ })).toBeDisabled();
+  await expect(dialog.getByRole('checkbox', { name: /Ada on Mastodon/ })).toBeEnabled();
+});
+
 test('Settings: guests and the demo are told Buffer needs an account', async ({ page }) => {
   await preview(page, 'BufferSettings', 'guest');
   await expect(page.locator('[data-component=BufferSettings]')).toHaveAttribute('data-state', 'unavailable');
