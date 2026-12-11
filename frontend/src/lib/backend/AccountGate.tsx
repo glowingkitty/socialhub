@@ -9,6 +9,7 @@ import QRCode from "qrcode";
 import Modal from "../Modal";
 import { GuestAccount, type GuestAccountTab } from "./guest";
 import { observable, useStore } from "../store";
+import { ContactImportFlow } from "../pages/SignalImportPage";
 import ProfilePhotosStep from "../components/ProfilePhotosStep";
 import ProfileBackgroundsEditor from "../components/ProfileBackgroundsEditor";
 import ProfileInterestsStep from "../components/ProfileInterestsStep";
@@ -397,6 +398,11 @@ function SignupPhotos() {
   const step = signupPhotos.step;
   if (!step) return null;
   const next = () => (signupPhotos.step = nextSignupStep(step));
+  if (step === "people") return (
+    <Modal className="ag-card ag-guest-dialog ag-photos-dialog" aria-labelledby="signal-import-title" onClose={next}>
+      <ContactImportFlow onboarding onClose={next} />
+    </Modal>
+  );
   return (
     <Modal className="ag-card ag-guest-dialog ag-photos-dialog" aria-labelledby={step === "interests" ? "profile-interests-title" : "profile-photos-title"} onClose={() => (signupPhotos.step = null)}>
       {step === "interests"

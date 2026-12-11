@@ -276,11 +276,11 @@ One shared module, `frontend/src/lib/circle-order.ts` (Apple: `CircleOrder.swift
    ("Other people nearby" / "Other people"), always after every real connection. People you
    haven't met are placed by their public home city, never by a current presence.
 
-Each circle has one section per city (kicker = circle, title = city). Saved contacts count as
-people you've met (one card per home city and the city you met in). Inside a section People
-stay shuffled per visit and Posts keep their order. Sorting runs on the device over local
-data. Close-friend status is never sent to other people. In the real build the server
-still stores it today; see "Open points" below.
+Posts keep one section per city in each circle. From 11 December, the default People grid shows
+one **Close friends & people you met** section. Close friends come first, with no individual
+close-friend marker on the grid. Within each relationship, the existing nearby and interest order
+still applies. Saved contacts with a meeting appear once in the section. The remaining People
+groups retain their city headings. Sorting runs on the device over local data.
 
 **Demo filler** (the generated sample population and, in the live build, the fixture people,
 posts, events and spaces) is marked in `frontend/src/lib/demo-filler.ts` (Apple:

@@ -16,6 +16,10 @@ extension AppModel {
         alwaysRelayCalls = UserDefaults.standard.bool(forKey: Self.relayDefaultsKey)
         if let live = guest.live {
             let engine = CallEngine(core: live, media: { WebRTCCallMedia() })
+            // Group calls: a peer-to-peer mesh (docs/specs/calls.md "Group calls"; WebRTCGroupMedia.swift).
+            engine.makeGroupMedia = { WebRTCGroupMedia() }
+            engine.groupDevice = { WebRTCGroupMedia.deviceState() }
+            engine.onNotice = { [weak self] text in self?.notify(text) }
             engine.alwaysRelay = alwaysRelayCalls
             // Call transcription on this device (CallTranscription.swift); a fake one in UI tests.
             engine.transcriber = ProcessInfo.processInfo.arguments.contains("-SHTestTranscriber")
@@ -39,6 +43,11 @@ extension AppModel {
                       let person = chat.personIds.first else { return nil }
                 return (chat.title, person)
             }, record: { [weak self] call, record in self?.recordDemoCall(call, record) }, supportsScreenShare: Self.screenShareSupported)
+            demo.groupChat = { [weak self] id in
+                guard let self, let chat = self.state.conversations.first(where: { $0.id == id }), GroupChats.isGroup(chat) else { return nil }
+                let members: [(id: String, name: String)] = chat.personIds.filter { $0 != "me" }.map { (id: $0, name: self.person($0)?.name ?? "Someone") }
+                return (title: chat.title, members: members)
+            }
             demo.alwaysRelay = alwaysRelayCalls
             demo.recordTranscript = { [weak self] call, record in self?.recordDemoTranscript(call, record) }
             calls = demo
@@ -91,6 +100,19 @@ extension AppModel {
         }
     }
 
+    /// Join the group call running in a chat (its Join button; web `joinCall`).
+    func joinCall(_ chatId: String, media: CallMediaKind = .audio) {
+        guard let calls, voice.callAllowed() else { return }
+        Task {
+            await calls.join(chatId: chatId, media: media)
+            #if os(iOS)
+            if let engine = calls as? CallEngine, let view = engine.current, view.phase != .ended {
+                CallKitController.shared.startJoined(view)
+            }
+            #endif
+        }
+    }
+
     func setAlwaysRelayCalls(_ value: Bool, sync: Bool = true) {
         alwaysRelayCalls = value
         calls?.alwaysRelay = value
@@ -103,7 +125,7 @@ extension AppModel {
     private func recordDemoCall(_ call: CallView, _ record: CallRecord) {
         guard let index = state.conversations.firstIndex(where: { $0.id == call.chatId }) else { return }
         let now = Date()
-        var message = Message(id: "call-\(call.id)", authorId: call.incoming ? call.personId : "me",
+        var message = Message(id: "call-\(call.id)-\(record.outcome.rawValue)", authorId: call.incoming ? call.personId : "me",
                               text: CallText.line(record),
                               time: ChatMessages.clock(now, timeZone: .current), sentAt: now)
         message.call = record

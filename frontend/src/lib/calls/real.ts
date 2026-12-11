@@ -70,7 +70,15 @@ export function startRealCalls(options: {
     self: options.self,
     chat(chatId) {
       const chat = demo.conversations.find((c) => c.id === chatId);
-      return chat && !chat.group ? { title: chat.title, personId: chat.personIds[0], postQuantum: chat.postQuantum } : null;
+      if (!chat) return null;
+      if (chat.group) return { title: chat.title, personId: chat.personIds[0], postQuantum: chat.postQuantum, group: true };
+      return { title: chat.title, personId: chat.personIds[0], postQuantum: chat.postQuantum };
+    },
+    member(accountId) {
+      // App person ids of accounts are `acct:<id>` (backend/real.ts); this account is "me".
+      if (accountId === options.self()) return { personId: "me", name: "You" };
+      const personId = `acct:${accountId}`;
+      return { personId, name: demo.people.find((p) => p.id === personId)?.name ?? "Someone" };
     },
     refreshChat: options.refreshChat,
     notify,

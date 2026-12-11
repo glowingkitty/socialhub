@@ -88,6 +88,14 @@ export const STATES = [
     devices: composerDevices, steps: [{ fill: ".event-schedule input", value: "onesie" }, { click: ".event-schedule li button" }],
     measure: [".detail h1", ".detail .venue", ".conference-back"] },
 
+  { id: "people-combined", hash: "people", fresh: true, devices: composerDevices,
+    steps: [{ scroll: '[data-group="connections"] .group-title' }],
+    measure: ['[data-group="connections"] .group-title', '.people-grid', '.profile-card'] },
+  { id: "people-combined-map", hash: "people", fresh: true, devices: composerDevices, click: ".map-fab",
+    measure: [".people-map", ".people-map-legend", "[data-badge=current]"] },
+  { id: "people-current-city-hidden", hash: "people", fresh: true, devices: composerDevices,
+    click: [".map-fab", 'role=button[name="Current city"]'],
+    measure: [".people-map", ".people-map-legend"] },
   { id: "people-bars-top-restored", hash: "people", fresh: true, devices: ["iphone", "ipad"],
     steps: [{ wheel: ".people-grid .profile-card", deltaY: 220, waitFor: ".app-shell[data-chrome-hidden]" },
       { top: ".app-shell", waitFor: ".app-shell:not([data-chrome-hidden])" }],
@@ -185,6 +193,12 @@ export const STATES = [
   { id: "call-locked", path: "/dev/preview/ChatCallButton", query: { chrome: "0", variant: "notMetLink" }, devices: ["iphone", "ipad"],
     explicit: true, steps: [{ click: ".chat-call", waitFor: ".chat-call-hint.shown" }],
     measure: [".chat-call", ".chat-call-hint.shown"] },
+  // Group calls (docs/specs/calls.md "Group calls"): the grid, video seats, the incoming sheet and
+  // the full-video note. Apple: GroupCallViews.swift (`group-call-screen`, `group-call-incoming`);
+  // UI test GroupCallsUITests (group-call-active / -video / -incoming).
+  ...[["active", "active"], ["video", "video"], ["six", "six"], ["incoming", "incoming"], ["incoming-video-full", "incomingVideoFull"], ["audio-only", "audioOnly"]].map(([name, variant]) => ({
+    id: `group-call-${name}`, path: "/dev/preview/GroupCallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".group-grid", ".group-tile", ".call-controls", ".group-incoming-who", ".group-incoming-full", ".group-seat-note"] })),
   { id: "call-transcript", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "twoSections" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-transcript", ".call-transcript-head", ".call-transcript-section"] },
   { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,
@@ -583,6 +597,19 @@ export const STATES = [
       { click: 'role=button[name="Add Mastodon @robin@social.example.org"]' },
       { click: 'role=button[name="Mastodon linked: @robin@social.example.org"]' }],
     measure: [".contact-form .platforms", ".contact-form .platform-details"] },
+  { id: "contact-import-onboarding", path: "/profile", query: { view: "public" }, fresh: true,
+    steps: [
+      { click: 'role=button[name="Signup"s]' },
+      { fill: 'role=textbox[name="Name"s]', value: "Robin Example" },
+      { fill: 'role=textbox[name="Email"s]', value: "robin@example.test" },
+      { click: 'role=button[name="Create demo profile"s]' },
+      { click: 'role=button[name="Skip for now"s]', waitFor: 'dialog .signal-sources' },
+    ], measure: ["dialog .signal-import h1", "dialog .signal-sources", "dialog .contact-import-privacy"] },
+  { id: "contact-import-people", hash: "people", fresh: true,
+    click: ".people-import-link", measure: [".signal-import h1", ".signal-sources", ".contact-import-privacy"] },
+  { id: "profile-screenshot-import", hash: "people", fresh: true,
+    click: [".people-import-link", 'role=button[name="Profile screenshot"s]'],
+    measure: [".screenshot-import h1", ".screenshot-platform", ".screenshot-picker"] },
   { id: "contact-import-source", hash: "add_contact", fresh: true, click: ".scan-import-link",
     measure: [".signal-import h1", ".signal-sources"] },
   { id: "signal-import", hash: "add_contact", fresh: true, click: [".scan-import-link", 'role=button[name="Signal"s]'],

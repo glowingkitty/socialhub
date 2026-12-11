@@ -13,6 +13,8 @@ import {
 import { createDemoCallEngine } from "#lib/calls/demo";
 import { REAL_BACKEND } from "#lib/backend";
 import CallScreen from "./CallScreen";
+import GroupCallScreen from "./GroupCallScreen";
+import { groupAvatar } from "#lib/group-chats";
 import CallPill from "./CallPill";
 
 let demoEngine: ReturnType<typeof createDemoCallEngine> | null = null;
@@ -34,6 +36,7 @@ export default function CallLayer() {
     const params = new URLSearchParams(location.search);
     if (params.get("call") === "incoming" && demoEngine) {
       const caller = params.get("caller");
+      // `&chat=<id>` may name a group chat: the incoming group call sheet (demo-group.ts).
       const chat = params.get("chat") ?? demo.conversations.find((c) => !c.group && (!caller || c.title === caller))?.id;
       const options = { video: params.get("video") === "1", screen: params.get("screen") === "1", transcribe: Number(params.get("transcribe")) || 0 };
       if (chat) setTimeout(() => simulateIncomingCall(chat, options), 300);
@@ -46,6 +49,24 @@ export default function CallLayer() {
   const call = calls.current;
   if (!call) return null;
   if (calls.minimized) return <CallPill />;
+  if (call.group) {
+    const chat = demo.conversations.find((c) => c.id === call.chatId);
+    return (
+      <GroupCallScreen
+        call={call as typeof call & { group: NonNullable<typeof call.group> }}
+        groupAvatar={chat ? groupAvatar(chat) : avatarSrc(personById(call.personId))}
+        avatarOf={(personId) => avatarSrc(personById(personId))}
+        onAccept={(video) => void acceptCall(video)}
+        onDecline={() => void declineCall()}
+        onHangUp={() => void hangUp()}
+        onToggleMute={toggleMute}
+        onToggleCamera={() => void toggleCamera()}
+        onSwitchCamera={() => void switchCamera()}
+        onMinimize={minimizeCall}
+        onDismiss={dismissCall}
+      />
+    );
+  }
   return (
     <CallScreen
       call={call}

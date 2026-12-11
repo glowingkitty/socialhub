@@ -751,6 +751,16 @@ impl<T: Transport + Clone> Session<T> {
                 let id = self.client.contact_set_background(arg(args, "id")?, bytes)?;
                 self.client.contact_show(&id)?
             }
+            "contact_import" => {
+                self.signed_in()?;
+                let photo = bytes.map(|b| clean_media(b, false)).transpose()?;
+                let id = self.client.contact_import_form(
+                    opt(args, "id"),
+                    &args["form"],
+                    photo.as_deref(),
+                )?;
+                self.client.contact_show(&id)?
+            }
             "contact_save" => {
                 self.signed_in()?;
                 let photo = bytes.map(|b| clean_media(b, false)).transpose()?;
@@ -1167,13 +1177,23 @@ impl<T: Transport + Clone> Session<T> {
                 })?
             }
             "call_signal" => self.authed(|c| {
-                c.call_signal(
+                c.call_signal_to(
                     arg(args, "chat_id")?,
                     arg(args, "call_id")?,
                     arg(args, "epoch_id")?,
                     &args["signal"],
+                    opt(args, "to_account"),
                 )
             })?,
+            // Group calls (mesh): join or check in, and leave.
+            "call_join" => self.authed(|c| {
+                c.call_join(
+                    arg(args, "call_id")?,
+                    arg(args, "participant")?,
+                    arg(args, "media")?,
+                )
+            })?,
+            "call_leave" => self.authed(|c| c.call_leave(arg(args, "call_id")?))?,
             "call_poll" => self.authed(|c| {
                 c.call_poll(
                     args["after"].as_i64().unwrap_or(0),

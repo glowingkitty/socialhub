@@ -7,6 +7,7 @@ Update the text for every new version.
 
 <!-- what-to-test:start -->
 - Chat media stays on your devices (update all your devices): photos, videos, voice messages and files download by themselves and open offline. Settings > Storage & data: auto-download per type on Wi-Fi and mobile data, what each chat uses, the largest files, delete on this device only. Older media not on this device: "Request from your other device". Media from people you haven't accepted waits for "Tap to download". Sign in on a new device: "Transferring chats and media from your other device" with progress.
+- Group calls (new): call a group (hold: video), others Join; 3 with video, 6 per call; same emoji for all.
 - Meeting someone by QR (fixed; update both phones, open the app once): right after the scan you see their photo and name with "Connecting...", then their profile with private name, photo, background and About me for people met; their met posts appear seconds later, also for a guest. Never "Someone ...". Where we met: either side sets or edits it; the latest shows on both. An old connection that showed "Someone" fixes itself on app open.
 - Ways to reach me (fixed; always at the top of About me, + even when empty): with your account add Signal as your username link (signal.me/#eu/...), username (name.01) or number; also WhatsApp, Telegram, Instagram, Bluesky, Mastodon, phone, email, a link. A wrong value says why.
 - Posts: a person's picture or name on a post (or yours in "Your latest post") opens their profile on Posts; the photo opens the post. Also on Watch.

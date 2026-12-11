@@ -156,8 +156,9 @@ test('detail pages slide in as one piece; the fade sits behind the top bar', { t
     const header = document.querySelector('header.app-header')!;
     return { top: box.top, left: box.left, header: getComputedStyle(header).backgroundColor };
   });
-  // Phones: the page reaches the very top; desktop: the side panel's own inset.
-  expect(during.top).toBe(phone(page) ? 0 : 20);
+  // Phones: the page reaches the very top; desktop: the side panel's own inset, the one
+  // --pane-gap (14px) it keeps to the top, right and bottom edges (08d6118b).
+  expect(during.top).toBe(phone(page) ? 0 : 14);
   expect(during.header).toBe('rgba(0, 0, 0, 0)');
   if (phone(page)) expect(during.left, 'still sliding in').toBeGreaterThan(0);
   await expect.poll(() => pane.evaluate((element) => element.getBoundingClientRect().left)).toBe(phone(page) ? 0 : 430);
