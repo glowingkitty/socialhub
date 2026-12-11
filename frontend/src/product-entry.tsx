@@ -15,30 +15,35 @@ import { startRealBackend } from "socialhub-real-entry";
 import { mediaDemo } from "#lib/media-sync";
 import { ensureMediaDemo } from "#lib/demo-media-sync";
 
-// Playwright-only flag (playwright.config.ts): finish CSS motion at once under reduced motion.
-if (import.meta.env.VITE_SOCIALHUB_TEST) document.documentElement.dataset.testMotion = "off";
+/** Start the product app. Imported statically by main.tsx so the first frame renders before the
+ * page's load event (a dynamic import rendered it only afterwards: a blank page meanwhile). */
+export async function startProduct() {
+  // Playwright-only flag (playwright.config.ts): finish CSS motion at once under reduced motion.
+  if (import.meta.env.VITE_SOCIALHUB_TEST) document.documentElement.dataset.testMotion = "off";
 
-// First: a share link's key leaves the address bar before anything else reads the URL.
-captureShareLink();
-captureInviteLink();
-captureProfileLink();
-captureGroupInvite();
-if (REAL_BACKEND) captureConnectionScan();
+  // First: a share link's key leaves the address bar before anything else reads the URL.
+  captureShareLink();
+  captureInviteLink();
+  captureProfileLink();
+  captureGroupInvite();
+  if (REAL_BACKEND) captureConnectionScan();
 
-await initI18n();
+  // Translations for the first screen load before the first frame (docs/i18n.md).
+  await initI18n();
 
-// Restore fictional browser-local data before the first frame. This is not a
-// production client, authentication bootstrap, or shared-core WASM integration.
-initDemo();
-// The demo's media-sync fixtures (`?media-demo`; docs/specs/media-sync.md), off by default.
-if (!REAL_BACKEND && mediaDemo()) void ensureMediaDemo();
-installPinchNavigation();
-// Hidden test build only (VITE_BACKEND_MODE=real): start the WASM core worker. The constant is
-// false in the public demo, where `socialhub-real-entry` is an empty stub (vite.config.ts).
-if (REAL_BACKEND) void startRealBackend();
-createRoot(document.getElementById("root")!).render(
-  <RenderBoundary>
-    <App />
-    {REAL_BACKEND && !location.pathname.startsWith("/dev/") && <BrowserApp />}
-  </RenderBoundary>,
-);
+  // Restore fictional browser-local data before the first frame. This is not a
+  // production client, authentication bootstrap, or shared-core WASM integration.
+  initDemo();
+  // The demo's media-sync fixtures (`?media-demo`; docs/specs/media-sync.md), off by default.
+  if (!REAL_BACKEND && mediaDemo()) void ensureMediaDemo();
+  installPinchNavigation();
+  // Hidden test build only (VITE_BACKEND_MODE=real): start the WASM core worker. The constant is
+  // false in the public demo, where `socialhub-real-entry` is an empty stub (vite.config.ts).
+  if (REAL_BACKEND) void startRealBackend();
+  createRoot(document.getElementById("root")!).render(
+    <RenderBoundary>
+      <App />
+      {REAL_BACKEND && !location.pathname.startsWith("/dev/") && <BrowserApp />}
+    </RenderBoundary>,
+  );
+}
