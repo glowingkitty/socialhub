@@ -1,7 +1,7 @@
 import { recordHandsFree } from "./voice-hold.mjs";
 
 export default async function steps(page, { caption, checkpoint, armAudio, device }) {
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => {
       const context = new AudioContext();
       const tone = context.createOscillator();
@@ -14,6 +14,7 @@ export default async function steps(page, { caption, checkpoint, armAudio, devic
       return output.stream;
     };
   });
+  await page.reload();
   await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
   const button = (name) => page.getByRole("button", { name, exact: true });
   const dismiss = button("Not now");
