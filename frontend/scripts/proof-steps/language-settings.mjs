@@ -14,6 +14,9 @@ export default async function languageSettings(page, { caption, checkpoint }) {
   await expect(page.getByRole("group", { name: "Sprache", exact: true }).getByRole("button", { name: "Deutsch" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
   caption("The settings switch to German in place.");
+  await page.locator("[data-language-setting]").evaluate(async element => {
+    await Promise.allSettled(element.getAnimations({ subtree: true }).map(animation => animation.finished));
+  });
   await checkpoint("german");
 
   await page.reload();
