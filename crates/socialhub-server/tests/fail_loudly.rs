@@ -232,12 +232,20 @@ fn abuse_prone_limits_hold_in_process_while_dragonfly_is_unreachable() {
         alice.send_message_request(&field(&carol.account, "id"), "Hi"),
         "message_request_rate_limited",
     );
-    // Reports: one a day here.
+    // Reports: one a day here (a second report of the same target returns the first one, so
+    // the refused one is about someone else).
     let bob_id = field(&bob.account, "id");
     dave.report("profile", &bob_id, "spam", "", json!({"text":"bob"}))
         .unwrap();
+    let carol_id = field(&carol.account, "id");
     fail(
-        dave.report("profile", &bob_id, "harassment", "", json!({"text":"bob"})),
+        dave.report(
+            "profile",
+            &carol_id,
+            "harassment",
+            "",
+            json!({"text":"carol"}),
+        ),
         "429: report_rate_limited",
     );
     assert!(!s.state.local.fallback.is_empty(), "counted in-process");
