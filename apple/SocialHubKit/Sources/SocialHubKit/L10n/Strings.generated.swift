@@ -1344,12 +1344,12 @@ extension L10n {
         public static var disappearingTitle: String { L10n.string("chats.disappearingTitle", "Disappearing messages") }
         /// {count, plural, one {Disappears in # day} other {Disappears in # days}}
         public static func disappearsInDays(count: Int) -> String { L10n.plural("chats.disappearsInDays", count: count, english: L10n.Forms(one: "Disappears in %1$lld day", other: "Disappears in %1$lld days"), [L10n.Arg.int(count)], countIndex: 0) }
-        /// Disappears in {count} h
-        public static func disappearsInHours(count: String) -> String { L10n.format("chats.disappearsInHours", "Disappears in %1$@ h", [L10n.Arg.string(count)]) }
-        /// Disappears in {count} min
-        public static func disappearsInMinutes(count: String) -> String { L10n.format("chats.disappearsInMinutes", "Disappears in %1$@ min", [L10n.Arg.string(count)]) }
-        /// Disappears in {count} s
-        public static func disappearsInSeconds(count: String) -> String { L10n.format("chats.disappearsInSeconds", "Disappears in %1$@ s", [L10n.Arg.string(count)]) }
+        /// Disappears in {count, number} h
+        public static func disappearsInHours(count: Int) -> String { L10n.format("chats.disappearsInHours", "Disappears in %1$lld h", [L10n.Arg.int(count)]) }
+        /// Disappears in {count, number} min
+        public static func disappearsInMinutes(count: Int) -> String { L10n.format("chats.disappearsInMinutes", "Disappears in %1$lld min", [L10n.Arg.int(count)]) }
+        /// Disappears in {count, number} s
+        public static func disappearsInSeconds(count: Int) -> String { L10n.format("chats.disappearsInSeconds", "Disappears in %1$lld s", [L10n.Arg.int(count)]) }
         /// Document
         public static var documentFallback: String { L10n.string("chats.documentFallback", "Document") }
         /// document
@@ -1740,8 +1740,8 @@ extension L10n {
         public static var reqTitle: String { L10n.string("chats.reqTitle", "Wants to message you") }
         /// This message couldn’t be opened on this device.
         public static var reqUnreadable: String { L10n.string("chats.reqUnreadable", "This message couldn’t be opened on this device.") }
-        /// {name} hasn’t met you yet: your first message goes as a request (text only, up to {max} characters).
-        public static func requestHint(name: String, max: String) -> String { L10n.format("chats.requestHint", "%1$@ hasn’t met you yet: your first message goes as a request (text only, up to %2$@ characters).", [L10n.Arg.string(name), L10n.Arg.string(max)]) }
+        /// {name} hasn’t met you yet: your first message goes as a request (text only, up to {max, number} characters).
+        public static func requestHint(name: String, max: Int) -> String { L10n.format("chats.requestHint", "%1$@ hasn’t met you yet: your first message goes as a request (text only, up to %2$lld characters).", [L10n.Arg.string(name), L10n.Arg.int(max)]) }
         /// Request sent · waiting for {name}
         public static func requestPending(name: String) -> String { L10n.format("chats.requestPending", "Request sent · waiting for %1$@", [L10n.Arg.string(name)]) }
         /// Message requests are text only
@@ -1820,8 +1820,8 @@ extension L10n {
         public static var statusDelivered: String { L10n.string("chats.statusDelivered", "Delivered") }
         /// Read
         public static var statusRead: String { L10n.string("chats.statusRead", "Read") }
-        /// Read by {read} of {total}
-        public static func statusReadBy(read: String, total: String) -> String { L10n.format("chats.statusReadBy", "Read by %1$@ of %2$@", [L10n.Arg.string(read), L10n.Arg.string(total)]) }
+        /// Read by {read, number} of {total, number}
+        public static func statusReadBy(read: Int, total: Int) -> String { L10n.format("chats.statusReadBy", "Read by %1$lld of %2$lld", [L10n.Arg.int(read), L10n.Arg.int(total)]) }
         /// Sent
         public static var statusSent: String { L10n.string("chats.statusSent", "Sent") }
         /// {name} turned off disappearing messages
@@ -3506,22 +3506,22 @@ extension L10n {
         public static var expiryNever: String { L10n.string("groups.expiryNever", "Never") }
         /// Group invite links open in the live app.
         public static var fixtureOnly: String { L10n.string("groups.fixtureOnly", "Group invite links open in the live app.") }
-        /// Group is full ({count}/{max})
-        public static func full(count: String, max: String) -> String { L10n.format("groups.full", "Group is full (%1$@/%2$@)", [L10n.Arg.string(count), L10n.Arg.string(max)]) }
-        /// Group is full ({count}/{max}). They’re added when there’s room.
-        public static func fullAddedLater(count: String, max: String) -> String { L10n.format("groups.fullAddedLater", "Group is full (%1$@/%2$@). They’re added when there’s room.", [L10n.Arg.string(count), L10n.Arg.string(max)]) }
-        /// Group is full ({count}/{max}). Ask an admin to make room.
-        public static func fullAskAdmin(count: String, max: String) -> String { L10n.format("groups.fullAskAdmin", "Group is full (%1$@/%2$@). Ask an admin to make room.", [L10n.Arg.string(count), L10n.Arg.string(max)]) }
-        /// Group is full ({count}/{max}). The link admits no one until there’s room; requests wait.
-        public static func fullLinkWaits(count: String, max: String) -> String { L10n.format("groups.fullLinkWaits", "Group is full (%1$@/%2$@). The link admits no one until there’s room; requests wait.", [L10n.Arg.string(count), L10n.Arg.string(max)]) }
+        /// Group is full ({count, number}/{max, number})
+        public static func full(count: Int, max: Int) -> String { L10n.format("groups.full", "Group is full (%1$lld/%2$lld)", [L10n.Arg.int(count), L10n.Arg.int(max)]) }
+        /// Group is full ({count, number}/{max, number}). They’re added when there’s room.
+        public static func fullAddedLater(count: Int, max: Int) -> String { L10n.format("groups.fullAddedLater", "Group is full (%1$lld/%2$lld). They’re added when there’s room.", [L10n.Arg.int(count), L10n.Arg.int(max)]) }
+        /// Group is full ({count, number}/{max, number}). Ask an admin to make room.
+        public static func fullAskAdmin(count: Int, max: Int) -> String { L10n.format("groups.fullAskAdmin", "Group is full (%1$lld/%2$lld). Ask an admin to make room.", [L10n.Arg.int(count), L10n.Arg.int(max)]) }
+        /// Group is full ({count, number}/{max, number}). The link admits no one until there’s room; requests wait.
+        public static func fullLinkWaits(count: Int, max: Int) -> String { L10n.format("groups.fullLinkWaits", "Group is full (%1$lld/%2$lld). The link admits no one until there’s room; requests wait.", [L10n.Arg.int(count), L10n.Arg.int(max)]) }
         /// {count, plural, one {# member · Group info} other {# members · Group info}}
         public static func headerMembers(count: Int) -> String { L10n.plural("groups.headerMembers", count: count, english: L10n.Forms(one: "%1$lld member · Group info", other: "%1$lld members · Group info"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Group info
         public static var info: String { L10n.string("groups.info", "Group info") }
         /// Invite link
         public static var inviteLink: String { L10n.string("groups.inviteLink", "Invite link") }
-        /// Up to {max} people, you included. You can skip this and share the group’s invite link later.
-        public static func inviteNote(max: String) -> String { L10n.format("groups.inviteNote", "Up to %1$@ people, you included. You can skip this and share the group’s invite link later.", [L10n.Arg.string(max)]) }
+        /// Up to {max, number} people, you included. You can skip this and share the group’s invite link later.
+        public static func inviteNote(max: Int) -> String { L10n.format("groups.inviteNote", "Up to %1$lld people, you included. You can skip this and share the group’s invite link later.", [L10n.Arg.int(max)]) }
         /// Invite people
         public static var invitePeople: String { L10n.string("groups.invitePeople", "Invite people") }
         /// Invite via link
@@ -3538,8 +3538,8 @@ extension L10n {
         public static var joinNote: String { L10n.string("groups.joinNote", "You’ll see messages from when you join. No account needed.") }
         /// {count, plural, one {# person joined} other {# people joined}}
         public static func joinedCount(count: Int) -> String { L10n.plural("groups.joinedCount", count: count, english: L10n.Forms(one: "%1$lld person joined", other: "%1$lld people joined"), [L10n.Arg.int(count)], countIndex: 0) }
-        /// {count, plural, one {# person joined of {max}} other {# people joined of {max}}}
-        public static func joinedCountOf(count: Int, max: String) -> String { L10n.plural("groups.joinedCountOf", count: count, english: L10n.Forms(one: "%1$lld person joined of %2$@", other: "%1$lld people joined of %2$@"), [L10n.Arg.int(count), L10n.Arg.string(max)], countIndex: 0) }
+        /// {count, plural, one {# person joined of {max, number}} other {# people joined of {max, number}}}
+        public static func joinedCountOf(count: Int, max: Int) -> String { L10n.plural("groups.joinedCountOf", count: count, english: L10n.Forms(one: "%1$lld person joined of %2$lld", other: "%1$lld people joined of %2$lld"), [L10n.Arg.int(count), L10n.Arg.int(max)], countIndex: 0) }
         /// Joining…
         public static var joining: String { L10n.string("groups.joining", "Joining…") }
         /// You’ll stop getting messages from “{name}” and can’t send any. The messages you already have stay on this device.
@@ -3584,8 +3584,8 @@ extension L10n {
         public static func memberCount(count: Int) -> String { L10n.plural("groups.memberCount", count: count, english: L10n.Forms(one: "%1$lld member", other: "%1$lld members"), [L10n.Arg.int(count)], countIndex: 0) }
         /// {count, plural, one {# member · end-to-end encrypted} other {# members · end-to-end encrypted}}
         public static func membersEncrypted(count: Int) -> String { L10n.plural("groups.membersEncrypted", count: count, english: L10n.Forms(one: "%1$lld member · end-to-end encrypted", other: "%1$lld members · end-to-end encrypted"), [L10n.Arg.int(count)], countIndex: 0) }
-        /// {count} of {max} members
-        public static func membersOfMax(count: String, max: String) -> String { L10n.format("groups.membersOfMax", "%1$@ of %2$@ members", [L10n.Arg.string(count), L10n.Arg.string(max)]) }
+        /// {count, number} of {max, number} members
+        public static func membersOfMax(count: Int, max: Int) -> String { L10n.format("groups.membersOfMax", "%1$lld of %2$lld members", [L10n.Arg.int(count), L10n.Arg.int(max)]) }
         /// People you’ve met and close friends
         public static var metAndClose: String { L10n.string("groups.metAndClose", "People you’ve met and close friends") }
         /// Mute notifications
@@ -3696,8 +3696,8 @@ extension L10n {
         public static var settingError: String { L10n.string("groups.settingError", "That didn’t work. Try again.") }
         /// Share link
         public static var shareLink: String { L10n.string("groups.shareLink", "Share link") }
-        /// Share a link or QR code · {count}/{max} members
-        public static func shareLinkMembers(count: String, max: String) -> String { L10n.format("groups.shareLinkMembers", "Share a link or QR code · %1$@/%2$@ members", [L10n.Arg.string(count), L10n.Arg.string(max)]) }
+        /// Share a link or QR code · {count, number}/{max, number} members
+        public static func shareLinkMembers(count: Int, max: Int) -> String { L10n.format("groups.shareLinkMembers", "Share a link or QR code · %1$lld/%2$lld members", [L10n.Arg.int(count), L10n.Arg.int(max)]) }
         /// Join “{name}” on SocialHub
         public static func shareText(name: String) -> String { L10n.format("groups.shareText", "Join “%1$@” on SocialHub", [L10n.Arg.string(name)]) }
         /// Skip
@@ -3754,14 +3754,14 @@ extension L10n {
         public static var turnOffLink: String { L10n.string("groups.turnOffLink", "Turn off link") }
         /// Turning off…
         public static var turningOff: String { L10n.string("groups.turningOff", "Turning off…") }
-        /// Up to {count}
-        public static func upTo(count: String) -> String { L10n.format("groups.upTo", "Up to %1$@", [L10n.Arg.string(count)]) }
+        /// Up to {count, number}
+        public static func upTo(count: Int) -> String { L10n.format("groups.upTo", "Up to %1$lld", [L10n.Arg.int(count)]) }
         /// Asked to join. Waiting for an admin to accept you… You can leave this open.
         public static var waitingApproval: String { L10n.string("groups.waitingApproval", "Asked to join. Waiting for an admin to accept you… You can leave this open.") }
         /// Waiting for a member’s device to add you… This usually takes a few seconds.
         public static var waitingDevice: String { L10n.string("groups.waitingDevice", "Waiting for a member’s device to add you… This usually takes a few seconds.") }
-        /// Accepted. Group is full ({max}/{max}), so you’re added as soon as there’s room.
-        public static func waitingRoom(max: String) -> String { L10n.format("groups.waitingRoom", "Accepted. Group is full (%1$@/%1$@), so you’re added as soon as there’s room.", [L10n.Arg.string(max)]) }
+        /// Accepted. Group is full ({max, number}/{max, number}), so you’re added as soon as there’s room.
+        public static func waitingRoom(max: Int) -> String { L10n.format("groups.waitingRoom", "Accepted. Group is full (%1$lld/%1$lld), so you’re added as soon as there’s room.", [L10n.Arg.int(max)]) }
         /// <b>{name}</b> wants to join via invite link
         public static func wantsToJoin(name: String) -> String { L10n.format("groups.wantsToJoin", "<b>%1$@</b> wants to join via invite link", [L10n.Arg.string(name)]) }
         /// Who can join
@@ -4935,8 +4935,8 @@ extension L10n {
         public static var tapToDownload: String { L10n.string("mediaSync.tapToDownload", "Tap to download") }
         /// Transferring chats and media from your other device
         public static var transferring: String { L10n.string("mediaSync.transferring", "Transferring chats and media from your other device") }
-        /// Transferring chats and media from your other device · {percent} %
-        public static func transferringPercent(percent: String) -> String { L10n.format("mediaSync.transferringPercent", "Transferring chats and media from your other device · %1$@ %%", [L10n.Arg.string(percent)]) }
+        /// Transferring chats and media from your other device · {percent, number} %
+        public static func transferringPercent(percent: Int) -> String { L10n.format("mediaSync.transferringPercent", "Transferring chats and media from your other device · %1$lld %%", [L10n.Arg.int(percent)]) }
     }
 
     public enum Misc {

@@ -11791,13 +11791,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Disappears in %1$@ h"
+            "value": "Disappears in %1$lld h"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verschwindet in %1$@ Std."
+            "value": "Verschwindet in %1$lld Std."
           }
         }
       }
@@ -11808,13 +11808,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Disappears in %1$@ min"
+            "value": "Disappears in %1$lld min"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verschwindet in %1$@ Min."
+            "value": "Verschwindet in %1$lld Min."
           }
         }
       }
@@ -11825,13 +11825,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Disappears in %1$@ s"
+            "value": "Disappears in %1$lld s"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verschwindet in %1$@ s"
+            "value": "Verschwindet in %1$lld s"
           }
         }
       }
@@ -15330,13 +15330,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ hasn’t met you yet: your first message goes as a request (text only, up to %2$@ characters)."
+            "value": "%1$@ hasn’t met you yet: your first message goes as a request (text only, up to %2$lld characters)."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ hat dich noch nicht getroffen: Deine erste Nachricht geht als Anfrage raus (nur Text, bis zu %2$@ Zeichen)."
+            "value": "%1$@ hat dich noch nicht getroffen: Deine erste Nachricht geht als Anfrage raus (nur Text, bis zu %2$lld Zeichen)."
           }
         }
       }
@@ -16038,13 +16038,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read by %1$@ of %2$@"
+            "value": "Read by %1$lld of %2$lld"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gelesen von %1$@ von %2$@"
+            "value": "Gelesen von %1$lld von %2$lld"
           }
         }
       }
@@ -30709,13 +30709,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Group is full (%1$@/%2$@)"
+            "value": "Group is full (%1$lld/%2$lld)"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gruppe ist voll (%1$@/%2$@)"
+            "value": "Gruppe ist voll (%1$lld/%2$lld)"
           }
         }
       }
@@ -30726,13 +30726,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Group is full (%1$@/%2$@). They’re added when there’s room."
+            "value": "Group is full (%1$lld/%2$lld). They’re added when there’s room."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gruppe ist voll (%1$@/%2$@). Die Person wird hinzugefügt, sobald Platz ist."
+            "value": "Gruppe ist voll (%1$lld/%2$lld). Die Person wird hinzugefügt, sobald Platz ist."
           }
         }
       }
@@ -30743,13 +30743,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Group is full (%1$@/%2$@). Ask an admin to make room."
+            "value": "Group is full (%1$lld/%2$lld). Ask an admin to make room."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Gruppe ist voll (%1$@/%2$@). Bitte einen Admin, Platz zu machen."
+            "value": "Die Gruppe ist voll (%1$lld/%2$lld). Bitte einen Admin, Platz zu machen."
           }
         }
       }
@@ -30760,13 +30760,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Group is full (%1$@/%2$@). The link admits no one until there’s room; requests wait."
+            "value": "Group is full (%1$lld/%2$lld). The link admits no one until there’s room; requests wait."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gruppe ist voll (%1$@/%2$@). Über den Link kommt niemand rein, bis Platz ist; Anfragen warten."
+            "value": "Gruppe ist voll (%1$lld/%2$lld). Über den Link kommt niemand rein, bis Platz ist; Anfragen warten."
           }
         }
       }
@@ -30853,13 +30853,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Up to %1$@ people, you included. You can skip this and share the group’s invite link later."
+            "value": "Up to %1$lld people, you included. You can skip this and share the group’s invite link later."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bis zu %1$@ Leute, du eingeschlossen. Du kannst das überspringen und später den Einladungslink der Gruppe teilen."
+            "value": "Bis zu %1$lld Leute, du eingeschlossen. Du kannst das überspringen und später den Einladungslink der Gruppe teilen."
           }
         }
       }
@@ -31041,13 +31041,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg person joined of %2$@"
+                      "value": "%arg person joined of %2$lld"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg people joined of %2$@"
+                      "value": "%arg people joined of %2$lld"
                     }
                   }
                 }
@@ -31069,13 +31069,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg von %2$@ Person beigetreten"
+                      "value": "%arg von %2$lld Person beigetreten"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg von %2$@ Leuten beigetreten"
+                      "value": "%arg von %2$lld Leuten beigetreten"
                     }
                   }
                 }
@@ -31513,13 +31513,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ of %2$@ members"
+            "value": "%1$lld of %2$lld members"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ von %2$@ Mitgliedern"
+            "value": "%1$lld von %2$lld Mitgliedern"
           }
         }
       }
@@ -32469,13 +32469,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share a link or QR code · %1$@/%2$@ members"
+            "value": "Share a link or QR code · %1$lld/%2$lld members"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Link oder QR-Code teilen · %1$@/%2$@ Mitglieder"
+            "value": "Link oder QR-Code teilen · %1$lld/%2$lld Mitglieder"
           }
         }
       }
@@ -32962,13 +32962,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Up to %1$@"
+            "value": "Up to %1$lld"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bis zu %1$@"
+            "value": "Bis zu %1$lld"
           }
         }
       }
@@ -33013,13 +33013,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accepted. Group is full (%1$@/%1$@), so you’re added as soon as there’s room."
+            "value": "Accepted. Group is full (%1$lld/%1$lld), so you’re added as soon as there’s room."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Angenommen. Die Gruppe ist voll (%1$@/%1$@), du wirst hinzugefügt, sobald Platz ist."
+            "value": "Angenommen. Die Gruppe ist voll (%1$lld/%1$lld), du wirst hinzugefügt, sobald Platz ist."
           }
         }
       }
@@ -43401,13 +43401,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transferring chats and media from your other device · %1$@ %%"
+            "value": "Transferring chats and media from your other device · %1$lld %%"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chats und Medien werden von deinem anderen Gerät übertragen · %1$@ %%"
+            "value": "Chats und Medien werden von deinem anderen Gerät übertragen · %1$lld %%"
           }
         }
       }
