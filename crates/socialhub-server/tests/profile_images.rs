@@ -67,6 +67,29 @@ fn guests_cannot_upload_profile_images() {
 }
 
 #[test]
+fn legacy_private_profile_check_is_paused_before_decoding() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let (small, _) = pair(SKY, SKIN, 0.2);
+    for variant in [
+        "invalid base64".to_owned(),
+        socialhub_client_core::encoded(&small),
+    ] {
+        fail(
+            alice.post_json(
+                "/images/check",
+                json!({"kind":"private","variants":[variant]}),
+            ),
+            "image_check_paused",
+        );
+    }
+    assert_eq!(
+        s.count("SELECT count(*) FROM image_checks WHERE kind='private'"),
+        0
+    );
+}
+
+#[test]
 fn public_and_private_images_are_checked_stored_and_shared() {
     let s = system();
     let mut alice = s.user("alice", true);

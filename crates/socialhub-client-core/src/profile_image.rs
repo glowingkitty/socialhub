@@ -1,7 +1,7 @@
-//! Profile images (docs/specs/profile-images.md): accounts only. Both images are checked once by
-//! the server before they are saved (`POST /images/check`). The public image is uploaded in
-//! plaintext; the private one is encrypted on the device (one key per variant) and its keys
-//! travel only in peer cards to active connections and in the owner's encrypted record.
+//! Profile images (docs/specs/profile-images.md): accounts only. Public images are checked by
+//! the server before saving (`POST /images/check`). Private image changes are paused pending
+//! on-device checks. Existing private images are encrypted, one key per variant, with keys
+//! shared in peer cards to active connections and in the owner's encrypted record.
 use crate::{encoded, text, Client, Request, Transport};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
@@ -95,6 +95,8 @@ impl<T: Transport> Client<T> {
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(matches!(kind, "public" | "private"), "invalid_image_kind");
         ensure!(matches!(variants.len(), 2 | 3), "invalid_image");
+        // The legacy check uploads plaintext. Pause private changes until a local check is available.
+        ensure!(kind != "private", "503: image_check_paused");
         let wire: Vec<String> = variants.iter().map(encoded).collect();
         let check = self.post_json("/images/check", json!({"kind":kind,"variants":wire}))?;
         let check_id = text(&check["check_id"])?.to_owned();
