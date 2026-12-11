@@ -191,6 +191,16 @@ final class GroupCallsTests: XCTestCase {
         XCTAssertEqual(media.links["bob:bb"]?.relayOnly, true, "not met in person: relay only")
         XCTAssertNotNil(media.keys["bob:bb"])
 
+        let originalLink = try XCTUnwrap(media.links["bob:bb"])
+        core.poll = ["cursor": 1, "calls": [], "signals": [
+            ["seq": 1, "call_id": "gc-1", "conversation_id": "crew", "epoch_id": "e1", "sender_id": "bob",
+             "signal": ["kind": "hello", "from": "bob:bb", "to": "alice:aa"]],
+        ]]
+        await engine.poll()
+        XCTAssertEqual(core.signals("offer").count, 1)
+        XCTAssertTrue(media.links["bob:bb"] === originalLink)
+        XCTAssertFalse(originalLink.closed)
+
         // Bob answers; the connection comes up: active, the starter writes "started", same code.
         core.poll = ["cursor": 2, "calls": [], "signals": [
             ["seq": 2, "call_id": "gc-1", "conversation_id": "crew", "epoch_id": "e1", "sender_id": "bob",

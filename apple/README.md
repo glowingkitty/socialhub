@@ -223,6 +223,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   by owner decision. Voice autoplay, its highlight and the unread divider have web counterparts.
 
 
+- Group-call kit coverage checks that a hello received before the SDP answer preserves the in-flight offer. This test remains unrun.
+
 - CallKit, Recents and Picture in Picture (11 Dec 2026, docs/specs/calls.md "The system call
   screen"). Kit: `CallsTests.testVideoCallCameraScreenAndTheOtherSidesMedia` (PiP keeps the camera
   in the background, pauses it when PiP ends), `testTheSystemCallScreenHearsAboutInAppMute`,
