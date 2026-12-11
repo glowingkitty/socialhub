@@ -1,0 +1,85 @@
+import { expect, test, type Page } from '@playwright/test';
+import { account, acceptProfileSheet, enrollAuthenticator, guestName, logIn, opened, showToCamera, signUp, signedIn } from './backend';
+import { proofCaptions } from './proof';
+import { openSettings } from '../settings';
+
+// Device-owned chat history (Marco, 11 Dec 2026; docs/specs/chat-history.md), real WASM core +
+// server: a browser that logs in on an account asks for history, the signed-in browser compares the
+// code and sends it, sealed to the new browser's key; the new browser imports it and reports it.
+// Server rules (snapshots, acks, early deletion, backups): crates/socialhub-server/tests/chat_history.rs.
+
+const SYNC = { timeout: 45_000 };
+const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
+
+async function connectByQr(owner: Page, friend: Page, friendName: string) {
+  await owner.getByRole('button', { name: 'Share your profile' }).first().click();
+  const qr = owner.getByRole('img', { name: 'Your SocialHub connection QR code' });
+  await expect(qr).toBeVisible({ timeout: 30_000 });
+  const png = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
+  await friend.goto('/#people');
+  await opened(friend);
+  await showToCamera(friend, png);
+  await friend.getByRole('button', { name: 'Add contact', exact: true }).click();
+  await acceptProfileSheet(friend, friendName);
+  await friend.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
+  await showToCamera(friend, null);
+  await owner.goto('/#people');
+}
+
+test('a new browser brings its history from a signed-in browser after comparing the code', async ({ page: laptop, browser }, info) => {
+  test.setTimeout(300_000);
+  const captions = proofCaptions(info);
+  const a = account('history');
+  const friendName = guestName('history');
+  const friend = await browser.newPage();
+  const second = await (await browser.newContext()).newPage();
+  await signUp(laptop, a);
+  const secret = await enrollAuthenticator(laptop);
+  await connectByQr(laptop, friend, friendName);
+
+  await friend.goto('/#chats');
+  await friend.getByRole('button', { name: 'Start a new chat' }).click();
+  await friend.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(a.username) }).click({ timeout: 30_000 });
+  await messages(friend).waitFor();
+  for (const text of ['Saturday market at nine?', 'Bring the big basket']) {
+    await friend.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
+    await friend.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(messages(friend).getByText(text)).toBeVisible(SYNC);
+  }
+  await laptop.goto('/#chats');
+  await laptop.reload();
+  await opened(laptop);
+  await laptop.getByRole('button', { name: new RegExp(`^Open conversation with ${friendName}`) }).click({ timeout: 45_000 });
+  await expect(messages(laptop).getByText('Bring the big basket')).toBeVisible(SYNC);
+  captions.endStep('A friend writes; the signed-in browser stores the messages.');
+
+  // A second browser logs in: the chat list offers to bring history, never over the list.
+  await logIn(second, a, secret);
+  await signedIn(second, a);
+  await second.goto('/#chats');
+  const banner = second.getByRole('region', { name: 'Chat history' });
+  await expect(banner).toBeVisible(SYNC);
+  await banner.getByRole('button', { name: 'Choose' }).click();
+  const setup = second.getByRole('dialog', { name: 'Bring your chat history' });
+  await setup.getByRole('button', { name: /From another device/ }).click();
+  const waiting = second.getByRole('dialog', { name: 'Approve on your other device' });
+  const codeLabel = await waiting.getByLabel(/^Code \d{3} \d{3}$/).getAttribute('aria-label');
+  const code = codeLabel!.replace('Code ', '');
+  captions.endStep(`The new browser asks for history and shows code ${code}.`);
+
+  // The signed-in browser shows the same code and sends the history.
+  await openSettings(laptop, 'Storage & data');
+  const requests = laptop.getByRole('list', { name: 'Devices asking for your history' });
+  await expect(requests.getByText(code)).toBeVisible({ timeout: 30_000 });
+  await laptop.getByRole('button', { name: `Send history to the Browser, code ${code}` }).click();
+  await expect(laptop.getByText('History sent to the Browser.')).toBeVisible(SYNC);
+  captions.endStep('The signed-in browser compares the code and sends the history.');
+
+  await expect(second.getByText(/\d+ messages? moved to this device\./)).toBeVisible({ timeout: 60_000 });
+  await expect(waiting).toHaveCount(0);
+  await expect(banner).toHaveCount(0);
+  await second.getByRole('button', { name: new RegExp(`^Open conversation with ${friendName}`) }).click(SYNC);
+  await expect(messages(second).getByText('Saturday market at nine?')).toBeVisible(SYNC);
+  captions.endStep('The new browser imports the history; the chat opens with the earlier messages.');
+  await captions.save();
+});
