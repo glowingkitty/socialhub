@@ -43,6 +43,7 @@ final class VoiceSession {
 
     @ObservationIgnored private var source: VoiceSource?
     @ObservationIgnored private var transition: Task<Void, Never>?
+    @ObservationIgnored private var pendingCleanup: Task<Void, Never>?
     @ObservationIgnored private var previewTask: Task<Void, Never>?
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var interruption: NSObjectProtocol?
@@ -93,10 +94,14 @@ final class VoiceSession {
             return
         }
         live = Live(chatId: chatId, title: title, phase: .starting)
-        dropDraft(chatId)
+        let cleanup = pendingCleanup
+        pendingCleanup = nil
         let source: VoiceSource = synthetic ? SyntheticVoiceSource() : VoiceRecorder(url: audioURL(chatId))
         self.source = source
         transition = Task { @MainActor in
+            await cleanup?.value
+            guard self.source === source, !Task.isCancelled else { return }
+            dropDraft(chatId)
             do {
                 try await source.start()
             } catch {
@@ -178,10 +183,9 @@ final class VoiceSession {
                 again.interrupted = false
                 live = again
             } catch {
-                guard self.source === source, let again = live else { return }
-                current = again
-                current.phase = .paused
-                live = current
+                guard self.source === source, var again = live else { return }
+                again.phase = .paused
+                live = again
                 notify((error as? LocalizedError)?.errorDescription ?? L10n.Voice.continueFailed)
             }
         }
@@ -232,9 +236,19 @@ final class VoiceSession {
     /// Cancel: the recording is discarded (nothing kept).
     func cancel() {
         guard let current = live else { return }
+        let pending = current.phase == .starting ? transition : nil
         source?.cancel()
         endLive()
         dropDraft(current.chatId)
+        if let pending {
+            // Permission or setup can complete after Cancel. Wait for the old recorder to
+            // close before another recording reuses this chat's draft path.
+            pendingCleanup = Task { @MainActor in
+                await pending.value
+                try? await AudioSessionGate.run {}
+                dropDraft(current.chatId)
+            }
+        }
     }
 
     /// The preview was sent or deleted: forget it and its draft.
