@@ -74,6 +74,7 @@ async function createProject(page: Page, who: Account, photo: Buffer) {
   const composer = page.getByRole('form', { name: 'Create project' });
   await composer.getByLabel('Project name').fill(PROJECT);
   await composer.getByLabel('Description').fill('Fixing lamps and bikes together on Sundays.');
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
   await composer.getByRole('button', { name: 'Add photos or videos' }).click();
   await (await chooser).setFiles({ name: 'project.png', mimeType: 'image/png', buffer: photo });
