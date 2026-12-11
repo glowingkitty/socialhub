@@ -69,9 +69,6 @@ import { LegalDialog, LegalLinks, type LegalDoc } from "#lib/legal/LegalDocument
 import RemovalRequestForm from "./RemovalRequestForm";
 import { REMOVAL_REQUEST_PATH } from "#lib/report-reasons";
 import { DeleteAccountDialog, ExportDialog } from "./PrivacyDialogs";
-import { VerificationFlowHost } from "./VerificationFlow";
-import VerifiedBadge from "./VerifiedBadge";
-import { openVerification, verification } from "#lib/verification/state";
 import { allowNotifications, setReplyDelay, startChatReminders } from "#lib/chat-reminders";
 import { replySettings } from "#lib/reply-reminders";
 import { pushState, pushSupport } from "#lib/web-push";
@@ -883,11 +880,6 @@ export default function AppShell({
                 {
                   id: "privacy", label: "Privacy and security", icon: "privacy",
                   content: <>
-                    {backend().verification && backend().verification!.blocker() !== "account_required" ? (
-                      <button type="button" className="sc-appshell menu-item verify-menu-item" onClick={() => { state.menuOpen = false; openVerification(); }}>
-                        {verification.status?.state === "verified" ? <>Profile verified <VerifiedBadge /></> : "Verify your profile"}
-                      </button>
-                    ) : null}
                     {signedIn ? <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; openAccountSheet(); }}>
                       Passkeys, authenticator and devices</button> : null}
                     <p className="sc-appshell">Your contacts, close friends and private profile are end-to-end encrypted.</p>
@@ -1295,7 +1287,6 @@ export default function AppShell({
         <ConnectionScanSheet />
         <LocalProfileSheet />
         {legalDoc ? <LegalDialog doc={legalDoc} onClose={() => setLegalDoc(null)} /> : null}
-        <VerificationFlowHost />
         {privacyDialog === "export" || privacyDialog === "export-now" ? (
           <ExportDialog backend={backend().privacy} auto={privacyDialog === "export-now"} onClose={() => setPrivacyDialog(null)} />
         ) : null}

@@ -423,7 +423,7 @@ fn pictures_are_saved_during_an_outage_and_relabelled_later_and_csam_is_never_sk
         out.into_inner()
     };
     alice
-        .set_profile_image("private", &face(480, 360), &face(1280, 960))
+        .set_private_profile_image_checked(&face(160, 160), &face(640, 640), &face(1280, 960))
         .unwrap();
     assert_eq!(
         s.count(&format!(

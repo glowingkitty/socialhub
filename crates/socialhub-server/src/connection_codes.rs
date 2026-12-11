@@ -405,6 +405,8 @@ async fn redeem(
         .bind(id).bind(&actor.id).bind(&issuer).bind(input.request.value()).bind(&input.intro).bind(expiry)
         .execute(&mut *tx).await?;
     crate::social::activate_connection(&s, &mut tx, id, &actor.id, &issuer, false).await?;
+    crate::photo_confirmation::schedule(&mut tx, &actor.id, s.now()).await?;
+    crate::photo_confirmation::schedule(&mut tx, &issuer, s.now()).await?;
     sqlx::query("UPDATE connection_codes SET uses=$3 WHERE issuer_id=$1 AND expires_at=$2")
         .bind(&issuer)
         .bind(expiry)

@@ -39,7 +39,7 @@ public enum ProfileImageCopy {
     }
 
     public static func note(_ kind: ProfileImageKind) -> String {
-        kind == .private ? "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it."
+        kind == .private ? "Checked on this device, then end-to-end encrypted. Only people you’ve met can see it."
             : "Checked once when you upload it. Anyone can see it."
     }
 

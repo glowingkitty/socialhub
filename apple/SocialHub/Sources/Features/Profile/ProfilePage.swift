@@ -66,6 +66,7 @@ struct ProfilePage: View {
     @State private var nameScroll = 0
     @State private var reporting = false
     @State private var safetyBusy = false
+    @State private var photoConfirmation: ProfilePhotoConfirmation?
 
     private var own: Bool { personId == "me" }
     /// This profile's Posts tab as a list (post places open its own map; web ProfilePosts `scope`).
@@ -174,18 +175,6 @@ struct ProfilePage: View {
                         .overlay(alignment: .topLeading) {
                             if own && model.topRoute?.isOwnProfile != true { ownBack.padding(.leading, 20).padding(.top, 19) }
                         }
-                    // Profile verification: a gentle recommendation on the own profile (web ProfilePage).
-                    if own && model.showsVerifyCard {
-                        VerifyProfileCardView(expired: model.verificationStatus?.state == .expired,
-                                              replaced: model.verifyCardReplaced,
-                                              canRestore: model.verifyCardCanRestore,
-                                              restoring: model.restoringPreviousPicture,
-                                              restore: { Task { await model.restorePreviousPicture() } },
-                                              verify: { model.openVerification() },
-                                              hide: { model.hideVerifyCard() })
-                            .frame(width: contentWidth)
-                            .padding(.bottom, 12)
-                    }
                     if guestPerson(person) {
                         VStack(spacing: 12) {
                             Text("About me").font(.lexend(17, .semibold)).accessibilityAddTraits(.isHeader)
@@ -427,7 +416,16 @@ struct ProfilePage: View {
                           tag: guestPerson(person) ? GroupProfiles.guestTag : nil,
                           photo: person.avatar, personId: person.id,
                           dummy: !own && model.isFiller(person: person),
-                          badge: own ? model.ownVerifiedBadge : model.verifiedBadge(for: person),
+                          photoConfirmation: photoConfirmation.map { confirmation in
+                              PhotoConfirmationView(confirmation: confirmation, own: own, onAnswer: { check, yes in
+                                  guard let live = model.guest.live, let account = model.profileAccountId(person.id) else {
+                                      throw CoreError("404: profile_photo_unavailable")
+                                  }
+                                  try await live.confirmProfilePhoto(person: account, check: check, yes: yes)
+                                  photoConfirmation = try? await live.profilePhotoConfirmation(person: account)
+                              }, onUpdate: own && ownMediaEditable ? { openMediaSheet(.picture) } : nil)
+                          },
+                          photoConfirmed: photoConfirmation?.state == .verified,
                           photoAi: person.avatarAi == true,
                           lives: ProfileInfo.livesIn(person), metAt: ProfileInfo.metAt(person),
                           bio: person.tagline, topOffset: topOffset, wide: wide,
@@ -463,6 +461,15 @@ struct ProfilePage: View {
                     .accessibilityIdentifier("profile-get-socialhub-hint")
                 }
             }
+        }
+        .task(id: "\(person.id):\(person.avatar)") {
+            let account = own ? "me" : model.profileAccountId(person.id)
+            guard let account, let live = model.guest.live, live.isSignedIn || !own else {
+                photoConfirmation = nil
+                return
+            }
+            let value = try? await live.profilePhotoConfirmation(person: account)
+            if !Task.isCancelled { photoConfirmation = value }
         }
         .task(id: person.id) {
             externalBackground = nil

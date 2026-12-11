@@ -17,7 +17,6 @@ import { avatarSrc } from "../media";
 import { LOADING_AVATAR, pendingRetryMs } from "../private-media-loading";
 import { changed, observable } from "../store";
 import type { GroupJoinRequest } from "../group-invite";
-import { refreshVerification } from "../verification/state";
 import { ownPictureSizes } from "../profile-picture-sizes";
 import { forgetBackgrounds, profileBackgrounds, refreshOwnBackgrounds, refreshPeerBackgrounds } from "./real-backgrounds";
 import type { CallRecord, ChatReceipts, Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
@@ -34,7 +33,7 @@ import type { GroupBackend, GroupPhoto } from "./types";
 import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureVerification } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
-import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
+import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile } from "./types";
 import type { EventAttendee, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
@@ -404,7 +403,6 @@ async function refreshOwnImages() {
     for (const url of [privateUrl, publicUrl]) if (url) URL.revokeObjectURL(url);
     return;
   }
-  const hadPrivate = ownImages.private?.url ?? null;
   let pending = !!status.pending;
   if (!status.private) {
     setOwnImage("private", null);
@@ -431,7 +429,6 @@ async function refreshOwnImages() {
   ownRetry = undefined;
   if (pending) ownRetry = setTimeout(() => void refreshOwnImages().catch(() => {}), pendingRetryMs(ownRetryAttempt++));
   else ownRetryAttempt = 0;
-  if ((ownImages.private?.url ?? null) !== hadPrivate) void refreshVerification();
 }
 /** Own pictures and backgrounds again when due (`after` ms since the last check). */
 function refreshOwnMediaIfDue(after = OWN_IMAGE_MS) {
@@ -565,27 +562,31 @@ function base64(blob: Blob) {
     reader.readAsDataURL(blob);
   });
 }
+async function sha256Hex(bytes: ArrayBuffer) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 const profileImages: NonNullable<Backend["profileImages"]> = {
   available: () => session.phase === "signed_in",
   current: (kind) => ownImages[kind],
+  async confirmation(person) {
+    const meta = await core<{ confirmation?: import("./types").PhotoConfirmation | null }>(
+      "profile_image_status", { person: person === "me" ? person : person.replace(/^acct:/, "") },
+    );
+    return meta.confirmation ?? null;
+  },
+  async confirmPhoto(person, check, yes) {
+    await core("profile_photo_confirm", { person: person.replace(/^acct:/, ""), check_id: check, looks_like_them: yes });
+  },
   async set(kind, { small, medium, large }) {
     if (session.phase !== "signed_in") throw new Error("403: account_required");
-    // A verified person's new private picture: compare it with the verified one on this device
-    // first (docs/specs/profile-verification.md "Changing the picture"). Only a clear match keeps
-    // the badge; anything else removes it, and the upload goes ahead either way.
-    let samePerson: string | undefined;
-    if (kind === "private" && ownImages.private) {
-      const status = await verification.status().catch(() => null);
-      if (status?.state === "verified") {
-        const old = await verification.privatePhoto().catch(() => null);
-        if (old) {
-          const { comparePictures, METHOD } = await import("../verification/session");
-          if (await comparePictures(old.blob, large) === "same") samePerson = METHOD;
-        }
-      }
+    if (kind === "private") {
+      const { checkPrivatePhoto } = await import("../private-photo/check");
+      await checkPrivatePhoto(large);
     }
-    const r = await core<{ kind: string; ai?: boolean; version?: number; verification?: PictureVerification }>("profile_image_set",
-      { kind, small: await base64(small), medium: await base64(medium), ...(samePerson ? { same_person: samePerson } : {}) },
+    const r = await core<{ kind: string; ai?: boolean; version?: number; verification?: PictureVerification }>(
+      kind === "private" ? "private_profile_image_set_checked" : "profile_image_set",
+      { kind, small: await base64(small), medium: await base64(medium) },
       await large.arrayBuffer());
     const url = URL.createObjectURL(small);
     setOwnImage(kind, { url, ai: kind === "public" && !!r.ai, sizes: 3 });
@@ -598,7 +599,6 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
     sizedImages.set(`me|${url}|large`, Promise.resolve(URL.createObjectURL(large)));
     applyOwnAvatar();
     // The badge follows the picture only when it was the same file or clearly the same person.
-    if (kind === "private") void refreshVerification();
     return { ai: kind === "public" && !!r.ai, verification: r.verification };
   },
   async remove(kind) {
@@ -609,7 +609,6 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
       ownPrivateKey = null;
     } else ownPublicVersion = null;
     applyOwnAvatar();
-    if (kind === "private") void refreshVerification();
   },
   sized(person, shown, size) {
     const key = `${person}|${shown}|${size}`;
@@ -635,46 +634,6 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
   },
 };
 
-// ---- profile verification (accounts with a private photo) ------------------------------------
-
-type CoreVerification = {
-  state: "verified" | "expired" | "none"; verified_at?: number; expires_at?: number;
-  previous?: { until: number; verified: boolean } | null;
-};
-const fromCoreVerification = (v: CoreVerification): VerificationStatus =>
-  ({ state: v.state, verifiedAt: v.verified_at, expiresAt: v.expires_at, previous: v.previous ?? null });
-async function sha256Hex(bytes: ArrayBuffer) {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-const verification: NonNullable<Backend["verification"]> = {
-  mode: "live",
-  blocker: () => (session.phase !== "signed_in" ? "account_required" : ownImages.private ? null : "no_private_photo"),
-  async status() {
-    if (session.phase !== "signed_in") return { state: "none" };
-    return fromCoreVerification(await core<CoreVerification>("verification_status"));
-  },
-  async privatePhoto() {
-    if (session.phase !== "signed_in" || !ownImages.private) return null;
-    // The large variant, decrypted on this device; its hash is the one the server checked.
-    const bytes = await core<ArrayBuffer>("profile_image", { person: "me", kind: "private", size: "large" });
-    return { blob: new Blob([bytes], { type: "image/jpeg" }), sha256: await sha256Hex(bytes) };
-  },
-  async submit({ imageSha256, challenges }) {
-    const { METHOD } = await import("../verification/session");
-    const r = await core<CoreVerification>("verification_submit", { image_sha256: imageSha256, method: METHOD, challenges });
-    return fromCoreVerification(r);
-  },
-  async remove() {
-    await core("verification_remove");
-  },
-  async restorePrevious() {
-    await core("profile_image_restore_previous");
-    // The restored picture comes from the core (its keys are in the owner's record).
-    await refreshOwnImages();
-    return fromCoreVerification(await core<CoreVerification>("verification_status"));
-  },
-};
 type FeedPage = { posts: CorePost[]; pinned_posts?: CorePost[]; next_cursor: number | null };
 
 async function publicCatalog<T>(path: string): Promise<T> {
@@ -2330,7 +2289,6 @@ const realBackend: Backend = {
   profileImages,
   profileBackgrounds,
   interests,
-  verification,
   checkUsername: (name) => core<{ valid: boolean; available: boolean; suggestions: string[] }>("username_check", { username: name }),
   removalRequest: ({ about, reason, explanation, email, goodFaith }) =>
     core<RemovalReceipt>("removal_request", { about, reason, explanation, email, good_faith: goodFaith }),

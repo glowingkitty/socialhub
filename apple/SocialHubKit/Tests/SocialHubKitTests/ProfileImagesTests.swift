@@ -178,14 +178,14 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertEqual(ProfileImageCopy.title(.public), "Public photo")
         XCTAssertEqual(ProfileImageCopy.removeAccessibility(.private), "Remove private photo")
         XCTAssertEqual(ProfileImageCopy.chooseAccessibility(.public), "Choose a public photo")
-        XCTAssertEqual(ProfileImageCopy.note(.private), "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.")
+        XCTAssertEqual(ProfileImageCopy.note(.private), "Checked on this device, then end-to-end encrypted. Only people you’ve met can see it.")
         XCTAssertEqual(ProfileImageCopy.note(.public), "Checked once when you upload it. Anyone can see it.")
         // Step 1 asks for the private name with the private photo (web ProfilePhotosStep.tsx).
         XCTAssertEqual(ProfileImageCopy.stepTitle(.private), "Introduce yourself")
         XCTAssertEqual(ProfileImageCopy.stepTitle(.public), "Add a public photo")
         XCTAssertEqual(ProfileImageCopy.stepLead(.private), "Your private name and photo are for people you meet, so they know it’s really you.")
-        XCTAssertEqual(ProfileImageCopy.stepProgress(.private), "Step 1 of 4 · photo optional")
-        XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 2 of 4 · optional")
+        XCTAssertEqual(ProfileImageCopy.stepProgress(.private), "Step 1 of 5 · photo optional")
+        XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 2 of 5 · optional")
         XCTAssertEqual(ProfileImageCopy.skip, "Skip for now")
         XCTAssertEqual(ProfileImageCopy.next(.private), "Continue")
         XCTAssertEqual(ProfileImageCopy.next(.public), "Continue")
@@ -351,8 +351,10 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertEqual(store.data(large), Self.photo.large)
         XCTAssertEqual(bridge.ops().filter { $0 == "profile_image" }.count, fetches)
         bridge.imageSetResult = ["kind": "private", "ai": true]
+        live.privatePhotoEvidence = { _ in nil }
         let privateAi = try await live.setProfileImage(.private, Self.photo)
         XCTAssertFalse(privateAi, "only a public picture carries the AI label")
+        XCTAssertTrue(bridge.ops().contains("private_profile_image_set_checked"))
     }
 
     func testGuestsCannotSetProfileImages() async throws {

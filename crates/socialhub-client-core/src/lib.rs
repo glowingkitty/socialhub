@@ -2969,6 +2969,25 @@ mod tests {
         c.email = json!("alice@example.test");
         c
     }
+
+    #[test]
+    fn private_profile_check_is_paused_without_network_requests() {
+        let mut client = unlocked();
+        let photo = b"synthetic private photo";
+        let two_sizes = client.set_profile_image("private", photo, photo);
+        let three_sizes = client.set_profile_image_sizes("private", photo, photo, photo);
+        let same_person = client.set_private_image_same_person(
+            photo,
+            photo,
+            photo,
+            crate::verification::METHODS[0],
+        );
+        for result in [two_sizes, three_sizes, same_person] {
+            assert_eq!(result.unwrap_err().to_string(), "503: image_check_paused");
+        }
+        assert!(client.transport.requests.lock().unwrap().is_empty());
+    }
+
     #[test]
     fn imports_and_later_edits_stay_out_of_the_sync_queue() {
         let mut c = unlocked();

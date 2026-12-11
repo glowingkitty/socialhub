@@ -55,7 +55,7 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             XCTAssertEqual(element(app, "profile-image-picker-private").value as? String, "empty")
             XCTAssertTrue(text(app, containing: "Private photo").exists)
             XCTAssertTrue(app.buttons["Choose a private photo"].isEnabled)
-            XCTAssertTrue(text(app, containing: "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.").exists)
+            XCTAssertTrue(text(app, containing: "Checked on this device, then end-to-end encrypted. Only people you’ve met can see it.").exists)
             XCTAssertFalse(text(app, containing: "A clear photo of you").exists, "the intro is for the signup step only")
         }
         picker("publicEmpty") { app in
@@ -185,7 +185,7 @@ final class ProfileImagesUITests: SocialHubUITestCase {
 
     func testSignupPhotoStepsPrivateThenPublic() {
         step("default") { app in
-            XCTAssertTrue(text(app, containing: "Step 1 of 4 · photo optional").exists)
+            XCTAssertTrue(text(app, containing: "Step 1 of 5 · photo optional").exists)
             XCTAssertEqual(element(app, "profile-photos-title").label, "Introduce yourself")
             XCTAssertTrue(text(app, containing: "Your private name and photo are for people you meet, so they know it’s really you.").exists)
             XCTAssertTrue(text(app, containing: "You can change both any time in Edit profile.").exists)
@@ -218,7 +218,7 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             XCTAssertEqual(element(app, "preview-action").label, "continue")
         }
         step("public") { app in
-            XCTAssertTrue(text(app, containing: "Step 2 of 4 · optional").exists)
+            XCTAssertTrue(text(app, containing: "Step 2 of 5 · optional").exists)
             XCTAssertEqual(element(app, "profile-photos-title").label, "Add a public photo")
             XCTAssertTrue(text(app, containing: "Your public photo is what everyone sees. It can be anything that feels like you.").exists)
             let skip = app.buttons["profile-photos-skip"]

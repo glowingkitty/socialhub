@@ -1,0 +1,52 @@
+// The web implementation marks the local check unverified. Shared server verification is in
+// crates/socialhub-server/src/photo_app_attest.rs.
+import CryptoKit
+import DeviceCheck
+import Foundation
+import SocialHubKit
+
+@MainActor
+enum PrivatePhotoAttest {
+    static func evidence(for photo: PreparedProfilePicture, live: LiveSession) async throws -> JSONValue? {
+        guard #available(macOS 27, *), DCAppAttestService.shared.isSupported else { return nil }
+        guard let account = live.status?.accountId else { throw CoreError("403: account_required") }
+        let defaultsKey = "profilePhotoAttestKey.\(account)"
+        do {
+            return try await generate(for: photo, live: live, defaultsKey: defaultsKey)
+        } catch let error as DCError where error.code == .invalidKey {
+            UserDefaults.standard.removeObject(forKey: defaultsKey)
+            return try await generate(for: photo, live: live, defaultsKey: defaultsKey)
+        }
+    }
+
+    @available(macOS 27, *)
+    private static func generate(for photo: PreparedProfilePicture, live: LiveSession,
+                                 defaultsKey: String) async throws -> JSONValue {
+        let service = DCAppAttestService.shared
+        let keyID: String
+        if let saved = UserDefaults.standard.string(forKey: defaultsKey) {
+            keyID = saved
+        } else {
+            keyID = try await service.generateKey()
+            UserDefaults.standard.set(keyID, forKey: defaultsKey)
+        }
+        let response = try await live.privatePhotoAttestChallenge(keyID: keyID)
+        guard let id = response["id"].string, let nonce = response["challenge"].string else {
+            throw CoreError("503: image_check_unavailable")
+        }
+        var result: [String: JSONValue] = ["challenge_id": .string(id), "key_id": .string(keyID)]
+        if response["register"].bool == true {
+            let registration = SHA256.hash(data: Data("socialhub-app-attest-enrol-v1\n\(nonce)".utf8))
+            let attestation = try await service.attestKey(keyID, clientDataHash: Data(registration))
+            result["attestation"] = .string(attestation.base64EncodedString())
+        }
+        let digests = [photo.small, photo.medium, photo.large].map { bytes in
+            SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        }
+        let message = (["socialhub-private-photo-v1", nonce] + digests).joined(separator: "\n")
+        let hash = SHA256.hash(data: Data(message.utf8))
+        let assertion = try await service.generateAssertion(keyID, clientDataHash: Data(hash))
+        result["assertion"] = .string(assertion.base64EncodedString())
+        return .object(result)
+    }
+}

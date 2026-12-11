@@ -69,6 +69,7 @@ public struct NotificationPayload: Equatable, Sendable {
     public var post: String?
     public var call: String?
     public var comment: String?
+    public var person: String?
     /// A group chat's message (`"group": true`).
     public var group: Bool
     /// Calls: "voice" (or "audio") / "video".
@@ -78,9 +79,10 @@ public struct NotificationPayload: Equatable, Sendable {
     public var sealed: String?
 
     public init(kind: String, chat: String? = nil, post: String? = nil, call: String? = nil, comment: String? = nil,
-                group: Bool = false, media: String? = nil, count: Int = 1, sealed: String? = nil) {
+                group: Bool = false, media: String? = nil, count: Int = 1, sealed: String? = nil, person: String? = nil) {
         self.kind = kind; self.chat = chat; self.post = post; self.call = call; self.comment = comment
         self.group = group; self.media = media; self.count = count; self.sealed = sealed
+        self.person = person
     }
 
     /// From an APNs payload's keys (`kind` plus the ids at the top level). A nested object under
@@ -94,6 +96,7 @@ public struct NotificationPayload: Equatable, Sendable {
         post = fields["post"].text
         call = fields["call"].text ?? fields["c"].text ?? fields["id"].text
         comment = fields["comment"].text
+        person = fields["person"].text
         // `"g": 1` on a VoIP push: a group call.
         group = fields["group"].bool ?? (fields["g"].int == 1)
         media = fields["media"].text ?? fields["m"].text

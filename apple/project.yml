@@ -103,6 +103,10 @@ targets:
         product: Voz
       - package: DesertAntCore
         product: DesertAnt
+      - package: DesertAntCore
+        product: Face
+      - package: DesertAntCore
+        product: Moderator
       - package: ONNXRuntime
         product: onnxruntime
       - package: WhisperKit
@@ -183,6 +187,7 @@ targets:
       path: SocialHub/SocialHub.entitlements
       properties:
         com.apple.developer.nfc.readersession.formats: [TAG]
+        com.apple.developer.devicecheck.appattest-environment: production
         # Sensitive Content Warning (SensitiveContentAnalysis): incoming images from people who
         # aren't close friends are checked on the device when the person turned the system setting
         # on; nothing leaves the device (docs/specs/removal-requests.md).
@@ -330,6 +335,10 @@ targets:
         product: Voz
       - package: DesertAntCore
         product: DesertAnt
+      - package: DesertAntCore
+        product: Face
+      - package: DesertAntCore
+        product: Moderator
       - package: ONNXRuntime
         product: onnxruntime
       - package: WhisperKit
@@ -382,6 +391,7 @@ targets:
         com.apple.security.personal-information.location: true
         com.apple.security.personal-information.addressbook: true
         com.apple.security.files.user-selected.read-write: true
+        com.apple.developer.devicecheck.appattest-environment: production
         # Sensitive Content Warning on the Mac (see the iOS target).
         com.apple.developer.sensitivecontentanalysis.client: [analysis]
         # Connection request pushes (APNs alerts; App/AlertPushes.swift). Same App ID as iOS,

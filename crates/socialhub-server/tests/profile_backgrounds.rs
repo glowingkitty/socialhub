@@ -218,7 +218,7 @@ fn private_background_is_checked_once_encrypted_and_shared_with_connections_only
     // A card with a private picture and a private background still fits.
     let face = pair(SKY, [224, 172, 105], 0.2);
     alice
-        .set_profile_image("private", &face.0, &face.1)
+        .set_private_profile_image_checked(&face.0, &face.1, &face.1)
         .unwrap();
     alice.sync_peer_cards().unwrap();
     bob.sync_peer_cards().unwrap();

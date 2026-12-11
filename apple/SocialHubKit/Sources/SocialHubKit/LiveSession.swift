@@ -282,6 +282,7 @@ public final class LiveSession {
     /// (YuNet + SFace through the core); "same", "different" or "unsure". Nil: no comparison, so
     /// a verified person's badge is removed when they change the picture.
     @ObservationIgnored public var comparePictures: (@Sendable (Data, Data) async -> String)?
+    @ObservationIgnored public var privatePhotoEvidence: ((PreparedProfilePicture) async throws -> JSONValue?)?
     /// Called after a private picture upload with what happened to the badge.
     @ObservationIgnored public var onPictureReplaced: ((PictureVerification) -> Void)?
     /// After a new signup: the optional private, then public, photo step (nil: none open).

@@ -8,12 +8,24 @@ importers:
 
   .:
     dependencies:
+      '@desert-ant-labs/core':
+        specifier: 6.0.1
+        version: 6.0.1(@litertjs/core@2.6.0)(koffi@2.16.4)
+      '@desert-ant-labs/face':
+        specifier: 6.0.1
+        version: 6.0.1(@litertjs/core@2.6.0)
+      '@desert-ant-labs/moderator':
+        specifier: 6.0.1
+        version: 6.0.1(@litertjs/core@2.6.0)
       '@fontsource/inter':
         specifier: 5.3.0
         version: 5.3.0
       '@fontsource/lexend-deca':
         specifier: 5.3.0
         version: 5.3.0
+      '@litertjs/core':
+        specifier: 2.6.0
+        version: 2.6.0
       '@tesseract.js-data/eng':
         specifier: 1.0.0
         version: 1.0.0
@@ -90,11 +102,47 @@ importers:
 
 packages:
 
+  '@bjorn3/browser_wasi_shim@0.3.0':
+    resolution: {integrity: sha512-FlRBYttPRLcWORzBe6g8nmYTafBkOEFeOqMYM4tAHJzFsQy4+xJA94z85a9BCs8S+Uzfh9LrkpII7DXr2iUVFg==}
+
+  '@desert-ant-labs/core@6.0.1':
+    resolution: {integrity: sha512-NQEQv6r6iupDuIxH0Iizht+OzAvWpzYoeHx5XEAcoQ/sc5zLwT49NS+u/egCDeZnwdrF6SutKXmsE4q6a7wFuA==}
+    peerDependencies:
+      '@litertjs/core': 2.6.0
+      koffi: '>=2.16.3 <3 || >=3.2.0'
+    peerDependenciesMeta:
+      '@litertjs/core':
+        optional: true
+      koffi:
+        optional: true
+
+  '@desert-ant-labs/face@6.0.1':
+    resolution: {integrity: sha512-h1sfHV2TE+oiKQngBKewfsvx2aiDqLybbNOkb7oPMjhQZzd1pN4XMS5mIzZdzNsrs9c+7mt4cYHfBsl5A/5J0A==}
+    peerDependencies:
+      '@litertjs/core': 2.6.0
+    peerDependenciesMeta:
+      '@litertjs/core':
+        optional: true
+
+  '@desert-ant-labs/moderator@6.0.1':
+    resolution: {integrity: sha512-IWmf8pxHzanFZuc9ARbY3X4uxHJuLT8BADsRnzRy7FtusBS0vztYF9IV3dAILwc6HZBFVDFESWvRnhvbLwQgGA==}
+    peerDependencies:
+      '@litertjs/core': 2.6.0
+    peerDependenciesMeta:
+      '@litertjs/core':
+        optional: true
+
   '@fontsource/inter@5.3.0':
     resolution: {integrity: sha512-RofMylZmjlJEfELXeNHFWBRcSs75rGU/6bV2S2jfnvv/3rPXPGe0LgUJTklcHZ9lM4OZmAVFhcJPnACfb91A3g==}
 
   '@fontsource/lexend-deca@5.3.0':
     resolution: {integrity: sha512-qDIfyvRgiF5R/Op3vpFhEzONXliT1zFuun74K22FRMkGAxvPQr8F1VAEw3hQn9BtOZVcNu1qfGEZiJrwa1oUfg==}
+
+  '@litertjs/core@2.6.0':
+    resolution: {integrity: sha512-TH6/5zLq57YzyZH6q+vO8be1SvTH76uDFe+CiL0wWtRNTUDhc2GAWm2YCohhnyt4fPvefSNztg5PKFZGAYL0cw==}
+
+  '@litertjs/wasm-utils@2.6.0':
+    resolution: {integrity: sha512-rxARtl8owf+aPV2TsMiAClYDBaEDemML3PjrzBxIpGCvv6POswR7068Kt0sIkrK5XvKkY2Z+JLcm3a9CHmvuUg==}
 
   '@napi-rs/canvas-android-arm64@1.2.1':
     resolution: {integrity: sha512-CtM+0Xieqc8jMyIm6sPLbnvDut4/BmSAP+HQnbbwPcw3ZG+bY1NhwndtpOzAPcNbIPyWuiShSF99/Ja7vYeXbw==}
@@ -400,6 +448,9 @@ packages:
 
   kdbush@4.1.0:
     resolution: {integrity: sha512-e9vurzrXJQrFX6ckpHP3bvj5l+9CnYzkxDNnNQ1h2QTqdWsUAJgXiKdGNcOa1EY85dU8KbQ+z/FdQdB7P+9yfQ==}
+
+  koffi@2.16.4:
+    resolution: {integrity: sha512-EE31wJCADvsUntlzrbWvSh9Eii6hRJRWYSREWqWnKT+f3j0PWt7cFp7Gzb6FKtEk/yBIJu/HxfzfDl+FcDp1Sg==}
 
   leaflet@1.9.4:
     resolution: {integrity: sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA==}
@@ -710,9 +761,38 @@ packages:
 
 snapshots:
 
+  '@bjorn3/browser_wasi_shim@0.3.0': {}
+
+  '@desert-ant-labs/core@6.0.1(@litertjs/core@2.6.0)(koffi@2.16.4)':
+    optionalDependencies:
+      '@litertjs/core': 2.6.0
+      koffi: 2.16.4
+
+  '@desert-ant-labs/face@6.0.1(@litertjs/core@2.6.0)':
+    dependencies:
+      '@bjorn3/browser_wasi_shim': 0.3.0
+      '@desert-ant-labs/core': 6.0.1(@litertjs/core@2.6.0)(koffi@2.16.4)
+    optionalDependencies:
+      '@litertjs/core': 2.6.0
+      koffi: 2.16.4
+
+  '@desert-ant-labs/moderator@6.0.1(@litertjs/core@2.6.0)':
+    dependencies:
+      '@bjorn3/browser_wasi_shim': 0.3.0
+      '@desert-ant-labs/core': 6.0.1(@litertjs/core@2.6.0)(koffi@2.16.4)
+    optionalDependencies:
+      '@litertjs/core': 2.6.0
+      koffi: 2.16.4
+
   '@fontsource/inter@5.3.0': {}
 
   '@fontsource/lexend-deca@5.3.0': {}
+
+  '@litertjs/core@2.6.0':
+    dependencies:
+      '@litertjs/wasm-utils': 2.6.0
+
+  '@litertjs/wasm-utils@2.6.0': {}
 
   '@napi-rs/canvas-android-arm64@1.2.1':
     optional: true
@@ -915,6 +995,9 @@ snapshots:
   is-url@1.2.4: {}
 
   kdbush@4.1.0: {}
+
+  koffi@2.16.4:
+    optional: true
 
   leaflet@1.9.4: {}
 
