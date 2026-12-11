@@ -17,10 +17,10 @@ final class VoicePlaybackTests: XCTestCase {
         XCTAssertNil(VoicePlaybackRule.next(in: messages, after: slot("c")), "the end stops it")
     }
 
-    func testATextMessageStopsItAndSystemLinesDoNot() {
+    func testInterveningTextAndSystemLinesStopAutoplay() {
         XCTAssertNil(VoicePlaybackRule.next(in: [voice("a", "x"), text("t", "x"), voice("b", "x")], after: slot("a")))
         var joined = text("s", "system"); joined.system = GroupEvent(type: .joined, ids: ["y"])
-        XCTAssertEqual(VoicePlaybackRule.next(in: [voice("a", "x"), joined, voice("b", "x")], after: slot("a")), slot("b"))
+        XCTAssertNil(VoicePlaybackRule.next(in: [voice("a", "x"), joined, voice("b", "x")], after: slot("a")))
     }
 
     func testASecondVoiceInTheSameMessageComesFirst() {

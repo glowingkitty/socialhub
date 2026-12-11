@@ -144,7 +144,6 @@ final class AppModel: DemoStateHolder {
     /// The Chats filter (who, unread only; web `chatFilter` in lib/chat-filter.ts): kept while
     /// the app runs, back to All on every launch. Evaluated on this device only.
     var chatFilter = ChatFilter()
-    var readAloudUnread: [String: [String]] = [:]
     /// People's relationship tab, the selected interests per section (People, Events, Spaces)
     /// and Going/Saved only (Events/Spaces): the filter panels' state, kept for the app session
     /// like the web page state; the filter button counts them (AppModel+Interests.swift).

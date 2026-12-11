@@ -215,6 +215,13 @@ App Store Connect manages the distribution territories. For French App Store dis
 upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
+- Unread chat positioning and continuous playback. `ReadAloudTests` checks the unread boundary,
+  the mixed queue and original voice selection. `VoicePlaybackTests` checks sender boundaries,
+  intervening messages and pause. `ReadAloudUITests` and `VoicePlaybackUITests` cover
+  `chat-first-unread` and `chat-playing-voice` against the matching web reference.
+  Starting mixed read-aloud from a text message and managing the speech model are native-only
+  by owner decision. Voice autoplay, its highlight and the unread divider have web counterparts.
+
 
 - CallKit, Recents and Picture in Picture (11 Dec 2026, docs/specs/calls.md "The system call
   screen"). Kit: `CallsTests.testVideoCallCameraScreenAndTheOtherSidesMedia` (PiP keeps the camera

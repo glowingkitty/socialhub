@@ -93156,23 +93156,6 @@
         }
       }
     },
-    "voice.readNew": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Read new messages"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neue Nachrichten vorlesen"
-          }
-        }
-      }
-    },
     "voice.readyToSend": {
       "extractionState": "manual",
       "localizations": {

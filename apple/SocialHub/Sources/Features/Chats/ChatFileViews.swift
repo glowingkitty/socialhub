@@ -93,15 +93,49 @@ private struct ChatFilesUploadRow: View {
     private(set) var current: VoiceSlot?
     private(set) var auto = false
     private let rule = VoicePlayback.shared
+    private var sequence: (slot: VoiceSlot, continuation: CheckedContinuation<Bool, Never>)?
+
     private init() {
         rule.onChange = { [weak self] in
             guard let self else { return }
             self.current = self.rule.current; self.auto = self.rule.auto
         }
     }
+
     func playing(_ slot: VoiceSlot) { rule.playing(slot) }
-    func paused(_ slot: VoiceSlot) { rule.paused(slot) }
-    func ended(_ slot: VoiceSlot, messages: [Message]) { rule.ended(slot, messages: messages) }
+
+    func paused(_ slot: VoiceSlot) {
+        rule.paused(slot)
+        if sequence?.slot == slot { finishSequence(false) }
+    }
+
+    func ended(_ slot: VoiceSlot, messages: [Message]) {
+        guard current == slot else { return }
+        if sequence?.slot == slot {
+            rule.paused(slot)
+            finishSequence(true)
+        } else {
+            rule.ended(slot, messages: messages)
+        }
+    }
+
+    func playInSequence(_ slot: VoiceSlot) async -> Bool {
+        guard !Task.isCancelled else { return false }
+        return await withCheckedContinuation { continuation in
+            sequence = (slot, continuation)
+            rule.startAutomatically(slot)
+        }
+    }
+
+    func cancelSequence() {
+        if let slot = sequence?.slot { paused(slot) }
+    }
+
+    private func finishSequence(_ completed: Bool) {
+        let waiting = sequence
+        sequence = nil
+        waiting?.continuation.resume(returning: completed)
+    }
 }
 
 struct VoiceMessageView: View {
@@ -118,6 +152,7 @@ struct VoiceMessageView: View {
     @State private var time: TimeInterval = 0
     @State private var speed: Float = 1
     @State private var loading = false
+    @State private var starting: Task<Void, Never>?
     @State private var expired = false
     /// Media sync: "unavailable" or "requested".
     @State private var syncState: String?
@@ -194,20 +229,16 @@ struct VoiceMessageView: View {
         }
         // One at a time: another voice message started, so this one pauses; or this one is next
         // after the previous one ended, so it starts by itself.
-        .onChange(of: playback.current) { _, current in
+        .onChange(of: playback.current, initial: true) { _, current in
             if current != slot {
-                if playing { player?.pause(); playing = false }
+                stopLocally()
             } else if playback.auto, !playing {
+                guard !needsTap, !expired, syncState == nil else { playback.paused(slot); return }
                 time = 0
                 start()
             }
         }
-        .onDisappear { player?.stop(); playing = false; playback.paused(slot) }
-        // Received without a transcript: transcribed on this device automatically (no tap).
-        // Never for an unknown sender's voice message nobody tapped (nothing decodes by itself).
-        .onAppear { if !needsTap { model.ensureTranscript(for: message, index: index) } }
-        // Requested: it arrived from another device (or was deleted here).
-        .task(id: ChatMediaCache.shared.revisions[itemKey] ?? 0) { await refreshSyncState() }
+        .onDisappear { stopLocally(); playback.paused(slot) }
     }
 
     /// "Not available" / "Requested" from what is known about this item (no download).
@@ -328,61 +359,67 @@ struct VoiceMessageView: View {
     private func audio() async throws -> URL {
         if let audioURL { return audioURL }
         let data = try await model.chatMediaData(chat, message, index: index, part: .full)
+        try Task.checkCancellation()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(message.id)-\(index).m4a")
         try data.write(to: url)
         audioURL = url
         return url
     }
 
+    private func stopLocally() {
+        starting?.cancel()
+        starting = nil
+        player?.pause()
+        playing = false
+        loading = false
+    }
+
     private func toggle() {
-        if let player, player.isPlaying { player.pause(); playing = false; playback.paused(slot); return }
+        if playback.current == slot {
+            stopLocally()
+            playback.paused(slot)
+            return
+        }
+        ReadAloudPlayer.shared.stop()
+        playback.playing(slot)
         start()
     }
 
     private func start() {
-        ReadAloudPlayer.shared.stop()
-        playback.playing(slot)
-        finish.done = { [slot, model, chat] in
+        finish.done = { [slot, model, chat] succeeded in
+            guard playback.current == slot, playing else { return }
             playing = false
             time = 0
-            // Played to the end: the next voice message from the same sender starts (read from
-            // the chat as it is now: a message may have arrived while this one played).
-            let messages = model.state.conversations.first(where: { $0.id == chat.id })?.messages ?? chat.messages
-            VoicePlaybackModel.shared.ended(slot, messages: messages)
-        }
-        if let player {
-            playing = true
-            player.currentTime = time
-            Task { @MainActor in
-                // The recorder or a video may have released the session meanwhile.
-                await AudioSessionGate.prepare(.voice)
-                if playing { player.play() }
+            if succeeded {
+                let messages = model.conversation(chat.id)?.messages ?? chat.messages
+                playback.ended(slot, messages: messages)
+            } else {
+                playback.paused(slot)
             }
-            return
         }
-        // Optimistic: the button shows playing at once. The session is activated off the main
-        // thread before play(); doing it implicitly inside play() blocked the UI for ~1 s
-        // (Marco's hang report, 5 Dec 2026).
-        loading = true
         playing = true
-        Task { @MainActor in
-            defer { loading = false }
+        loading = player == nil
+        starting = Task { @MainActor in
             do {
                 async let session: Void = AudioSessionGate.prepare(.voice)
                 let url = try await audio()
                 await session
-                let player = try AVAudioPlayer(contentsOf: url)
-                player.enableRate = true
-                player.rate = speed
-                player.currentTime = time
-                player.delegate = finish
-                player.prepareToPlay()
-                self.player = player
-                guard playing else { return }
-                player.play()
+                try Task.checkCancellation()
+                guard playback.current == slot else { return }
+                let ready = try player ?? AVAudioPlayer(contentsOf: url)
+                ready.enableRate = true
+                ready.rate = speed
+                ready.currentTime = time
+                ready.delegate = finish
+                ready.prepareToPlay()
+                player = ready
+                loading = false
+                guard ready.play() else { throw URLError(.cannotDecodeContentData) }
                 await store.prepareTiming(message, index, audio: url)
             } catch {
-                playing = false
+                guard !Task.isCancelled, playback.current == slot else { return }
+                starting = nil
+                stopLocally()
                 playback.paused(slot)
                 let next = await ChatMediaTile.state(for: error, chat: chat, message: message, index: index, model: model)
                 if next == "expired" { expired = true }
@@ -401,9 +438,9 @@ struct VoiceMessageView: View {
 
 /// Tells the bubble its voice message played to the end (on the main thread).
 final class VoicePlayerFinish: NSObject, AVAudioPlayerDelegate {
-    @MainActor var done: (() -> Void)?
+    @MainActor var done: ((Bool) -> Void)?
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        Task { @MainActor in self.done?() }
+        Task { @MainActor in self.done?(flag) }
     }
 }
 

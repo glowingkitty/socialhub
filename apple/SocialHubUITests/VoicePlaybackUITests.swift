@@ -35,6 +35,7 @@ final class VoicePlaybackUITests: SocialHubUITestCase {
         // The first ends; the second starts without a tap, and the first shows Play again.
         XCTAssertTrue(second.wait(for: \.label, toEqual: "Pause voice message", timeout: 10))
         XCTAssertEqual(first.label, "Play voice message")
+        snapshot(app, "\(device)-light-chat-playing-voice")
         // The last one ends: nothing else plays.
         XCTAssertTrue(second.wait(for: \.label, toEqual: "Play voice message", timeout: 10))
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Pause voice message")).count, 0)

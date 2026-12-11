@@ -10576,8 +10576,6 @@ extension L10n {
         public static func preview(time: String) -> String { L10n.format("voice.preview", "Voice message · %1$@", [L10n.Arg.string(time)]) }
         /// Read aloud
         public static var readAloud: String { L10n.string("voice.readAloud", "Read aloud") }
-        /// Read new messages
-        public static var readNew: String { L10n.string("voice.readNew", "Read new messages") }
         /// Your voice message for {name} is ready to send in the chat.
         public static func readyToSend(name: String) -> String { L10n.format("voice.readyToSend", "Your voice message for %1$@ is ready to send in the chat.", [L10n.Arg.string(name)]) }
         /// A voice message that was being recorded here couldn’t be recovered.

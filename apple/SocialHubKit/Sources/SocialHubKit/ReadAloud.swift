@@ -2,20 +2,30 @@ import Foundation
 
 /// Selects locally visible text for native speech playback.
 public enum ReadAloud {
-    public static func text(_ message: Message, now: Date = Date()) -> String? {
-        guard message.system == nil, message.call == nil, message.callTranscript == nil,
-              message.details?.deleted != true, message.details?.expiry == nil,
-              message.expiresAt.map({ $0 > now }) ?? true else { return nil }
-        let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? nil : text
+    public enum Content: Equatable, Sendable {
+        case speech(String)
+        case voice([Int])
     }
 
-    /// Take the unread suffix before opening the chat clears its badge.
-    public static func unreadIDs(_ chat: Conversation) -> [String] {
-        chat.messages.filter { $0.authorId != "me" && $0.system == nil }
-            .suffix(max(0, chat.unread))
-            .filter { text($0) != nil }
-            .map(\.id)
+    public static func content(_ message: Message, now: Date = Date()) -> Content? {
+        guard message.system == nil, message.call == nil, message.callTranscript == nil,
+              message.details?.deleted != true,
+              message.details?.expiry.map({ $0.status == .opened && !$0.expired(at: now) }) ?? true,
+              message.expiresAt.map({ $0 > now }) ?? true else { return nil }
+        let audio = (message.media ?? []).indices.filter { message.media?[$0].kind == .audio }
+        if !audio.isEmpty { return .voice(audio) }
+        let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : .speech(text)
+    }
+
+    public static func text(_ message: Message, now: Date = Date()) -> String? {
+        guard case .speech(let text) = content(message, now: now) else { return nil }
+        return text
+    }
+
+    public static func messageIDs(in chat: Conversation, startingAt id: String) -> [String] {
+        guard let start = chat.messages.firstIndex(where: { $0.id == id }), text(chat.messages[start]) != nil else { return [] }
+        return chat.messages[start...].map(\.id)
     }
 
     /// Bound input into speakable pieces, retaining every character.

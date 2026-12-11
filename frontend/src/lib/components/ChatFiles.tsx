@@ -89,13 +89,14 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
       pausedNow(slot);
       return;
     }
-    if (!wanted) {
-      if (playback.auto) setTime(0);
-      setWanted(true);
-      return;
-    }
+    if (!wanted) { setWanted(true); return; }
     const element = audio.current;
-    if (element && source?.url) void element.play().catch(() => pausedNow(slot));
+    if (!element || !source?.url || !element.paused) return;
+    if (playback.auto) {
+      element.currentTime = 0;
+      setTime(0);
+    }
+    void element.play().catch(() => pausedNow(slot));
   }, [current, playback.auto, tap, wanted, source?.url, source?.state]);
   useEffect(() => () => pausedNow({ chatId: chat.id, messageId: message.id, index }), [chat.id, message.id, index]);
   useEffect(() => { if (audio.current) audio.current.playbackRate = speed; }, [speed, source?.url]);

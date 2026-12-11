@@ -235,6 +235,11 @@ export const STATES = [
     id, path: `/dev/preview/${component}`, query: { chrome: "0", variant },
     devices: composerDevices, measure: [selector],
   })),
+  { id: "chat-first-unread", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "unreadPlayback" },
+    devices: composerDevices, explicit: true, measure: [".chat-unread-divider", ".messages"] },
+  { id: "chat-playing-voice", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "unreadPlayback" },
+    devices: composerDevices, explicit: true, steps: [{ click: '[data-message-id="first-unread-voice"] .cf-play',
+      waitFor: '[data-message-id="second-unread-voice"][data-playback-current]' }], measure: ["[data-playback-current]", ".cf-play"] },
   { id: "chats-voice-preview", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "voiceList" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".chat-item", ".excerpt"] },
   // A rough transcript from the web's in-browser model, marked (docs/specs/voice-transcription.md "Web").

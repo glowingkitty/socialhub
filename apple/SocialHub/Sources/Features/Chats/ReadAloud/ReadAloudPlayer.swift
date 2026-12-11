@@ -8,7 +8,6 @@ final class ReadAloudPlayer {
         let chat: String
         let ids: [String]
         let message: (String) -> Message?
-        let finished: (String) -> Void
         let failed: () -> Void
     }
 
@@ -28,6 +27,7 @@ final class ReadAloudPlayer {
     private(set) var state: ModelState
     private(set) var error: String?
     var requestingChat: String? { queued?.chat }
+    var requestingMessage: String? { queued?.ids.first }
 
     private init() { state = model?.installed == nil ? .missing : .ready }
 
@@ -113,6 +113,7 @@ final class ReadAloudPlayer {
         generation += 1
         playbackTask?.cancel()
         playbackTask = nil
+        VoicePlaybackModel.shared.cancelSequence()
         player?.stop()
         player = nil
         currentChat = nil
@@ -124,6 +125,7 @@ final class ReadAloudPlayer {
         guard let request = queued, let directory = model?.installed else { return }
         queued = nil
         error = nil
+        if let voice = VoicePlaybackModel.shared.current { VoicePlaybackModel.shared.paused(voice) }
         currentChat = request.chat
         currentMessage = request.ids.first
         let id = generation
@@ -133,27 +135,35 @@ final class ReadAloudPlayer {
             do {
                 for messageID in request.ids {
                     try Task.checkCancellation()
-                    guard let message = request.message(messageID), let text = ReadAloud.text(message) else { continue }
+                    guard let message = request.message(messageID), let content = ReadAloud.content(message) else { continue }
                     self.currentMessage = messageID
-                    for chunk in ReadAloud.chunks(text) {
-                        let speech = try await self.runtime.synthesize(chunk, from: directory)
-                        try Task.checkCancellation()
-                        guard request.message(messageID).flatMap({ ReadAloud.text($0) }) == text else { break }
-                        if let voice = VoicePlaybackModel.shared.current { VoicePlaybackModel.shared.paused(voice) }
-                        await AudioSessionGate.prepare(.voice)
-                        try Task.checkCancellation()
-                        let player = try AVAudioPlayer(data: speech)
-                        self.player = player
-                        guard player.play() else { throw ReadAloudModel.ModelError.unavailable }
-                        while player.isPlaying {
-                            try await Task.sleep(for: .milliseconds(100))
-                            if request.message(messageID).flatMap({ ReadAloud.text($0) }) != text {
-                                player.stop()
-                                break
+                    switch content {
+                    case .voice(let indices):
+                        for index in indices {
+                            try Task.checkCancellation()
+                            let slot = VoiceSlot(chatId: request.chat, messageId: messageID, index: index)
+                            guard await VoicePlaybackModel.shared.playInSequence(slot) else { return }
+                        }
+                    case .speech(let text):
+                        for chunk in ReadAloud.chunks(text) {
+                            let speech = try await self.runtime.synthesize(chunk, from: directory)
+                            try Task.checkCancellation()
+                            guard request.message(messageID).flatMap({ ReadAloud.text($0) }) == text else { break }
+                            await AudioSessionGate.prepare(.voice)
+                            try Task.checkCancellation()
+                            let player = try AVAudioPlayer(data: speech)
+                            self.player = player
+                            guard player.play() else { throw ReadAloudModel.ModelError.unavailable }
+                            while player.isPlaying {
+                                try await Task.sleep(for: .milliseconds(100))
+                                if request.message(messageID).flatMap({ ReadAloud.text($0) }) != text {
+                                    player.stop()
+                                    break
+                                }
                             }
+                            self.player = nil
                         }
                     }
-                    if request.message(messageID).flatMap({ ReadAloud.text($0) }) == text { request.finished(messageID) }
                 }
             } catch {
                 if !Task.isCancelled { request.failed() }

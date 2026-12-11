@@ -1353,7 +1353,7 @@ interface WireReceipts {
 /** Delivered and read receipts (docs/specs/chat-receipts.md); the core opens the sealed records. */
 async function readReceipts(chat: Conversation) {
   const wire = await core<WireReceipts>("chat_receipts", { id: chat.id });
-  if (wire.device_read_through !== undefined && chat.deviceReadThrough !== wire.device_read_through) {
+  if (wire.device_read_through !== undefined && (chat.deviceReadThrough ?? -1) < wire.device_read_through) {
     chat.deviceReadThrough = wire.device_read_through;
   }
   if (!wire.known || !wire.setting) return;
