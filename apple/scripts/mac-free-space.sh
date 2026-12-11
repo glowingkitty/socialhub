@@ -288,6 +288,15 @@ if [[ "${SOCIALHUB_XCODE_LOCK_HELD:-}" == 1 ]]; then
     idle "$products" || { log "kept $products (changed in the last 6 hours)"; continue; }
     remove "$products" "simulator check build products"
   done
+  # The same ad-hoc checks can leave a complete, regenerable framework inside their
+  # worktree. Keep any unsaved source, screenshots and logs in that worktree.
+  for products in "$HOME"/.socialhub-simulator/*/src/apple/build/core/SocialHubCore.xcframework; do
+    [[ -d "$products" && "$(cd "$products" && pwd -P)" == "$products" ]] || continue
+    check_tree="${products%/apple/build/core/SocialHubCore.xcframework}"
+    git -C "$check_tree" check-ignore -q -- apple/build/core/SocialHubCore.xcframework || continue
+    idle "$products" || { log "kept $products (changed in the last 6 hours)"; continue; }
+    remove "$products" "simulator check generated framework"
+  done
 fi
 done_early
 
