@@ -181,6 +181,9 @@ export const STATES = [
     steps: [composerFocusDraft, { scroll: "#main-content article.post-card >> nth=3",
       waitFor: '#main-content .post-composer:not([data-expanded="true"])' }], measure: [...composerMeasure, ".post-card"] },
   { id: "posts-composer", hash: "posts", devices: composerDevices, fresh: true, measure: [...shell, ...composerMeasure] },
+  { id: "post-sketch-editor", hash: "posts", devices: composerDevices, fresh: true,
+    steps: [{ click: 'role=button[name="Add a sketch"]', waitFor: "dialog.sketch-editor" }],
+    measure: ["dialog.sketch-editor", ".drawing-surface", ".drawing-tools"] },
   { id: "posts-composer-attachment", hash: "posts", devices: composerDevices, fresh: true,
     steps: [postMediaUpload], measure: [...composerMeasure, ".composer-media-preview"] },
   { id: "posts-pinned-grid", hash: "posts", devices: composerDevices, fresh: true, click: ".app-shell > .grid-fab",
@@ -412,6 +415,10 @@ export const STATES = [
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [{ press: '[data-message-id="m3"]', key: "Shift+F10" }],
     measure: [".chat-message-menu", ".chat-quick-reactions", ".chat-message-row[data-menu-open] .bubble", ".chat-menu-actions"] },
+  { id: "chat-sketch-editor", hash: "chats", devices: composerDevices, fresh: true,
+    click: '.chat-item[aria-label*="Christopher"]',
+    steps: [{ click: 'role=button[name="Add a sketch"]', waitFor: "dialog.sketch-editor" }],
+    measure: ["dialog.sketch-editor", ".drawing-surface", ".drawing-tools"] },
   { id: "chat-media-composer", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [
@@ -432,7 +439,7 @@ export const STATES = [
       { upload: 'input[aria-label="Choose an attachment"]', generatedPost: true, waitFor: "dialog.chat-media-composer" },
       { click: 'role=button[name="Draw"]' },
     ],
-    measure: [".chat-media-stage", ".chat-pen-options", ".chat-media-strip"] },
+    measure: [".photo-editor", ".drawing-surface", ".drawing-tools"] },
   ...[
     ["chat-reply-draft", "Reply", [".chat-reply-draft", ".chat-quote", ".composer-wrap"]],
     ["chat-message-pin", "Pin", [".chat-pinned-message", ".chat-header", ".messages"]],
@@ -1078,6 +1085,14 @@ STATES.push(...["default", "publicEmpty", "signup", "preparing", "cropping", "re
   id: `profile-image-picker-${variant}`, path: "/dev/preview/ProfileImagePicker", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true, measure: profileImageMeasure,
 })));
+STATES.push(
+  { id: "public-profile-drawing", path: "/dev/preview/ProfileImagePicker", query: variantQuery("publicCropping"),
+    devices: composerDevices, explicit: true, steps: [{ click: 'role=button[name="Draw"]', waitFor: ".drawing-surface" }],
+    measure: [...profileImageMeasure, ".drawing-surface", ".drawing-tools"] },
+  { id: "profile-background-drawing", path: "/dev/preview/ProfileBackgroundPicker", query: variantQuery("cropping"),
+    devices: composerDevices, explicit: true, steps: [{ click: 'role=button[name="Draw"]', waitFor: ".drawing-surface" }],
+    measure: [...cropEditorMeasure, ".drawing-surface", ".drawing-tools"] },
+);
 // Private name (28 Nov 2026): signup step 1 asks for it with the private photo; Edit profile shows
 // it next to the username (ProfileNamesForm). Apple: `-SHProfilePhotosStepPreview <variant>` and
 // `-SHProfileNamesPreview <variant>` in ProfileImagesUITests / PrivateNameUITests, same names.

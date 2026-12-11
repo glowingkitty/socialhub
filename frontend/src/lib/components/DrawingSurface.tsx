@@ -114,7 +114,8 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
     }
   }
   function down(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || (pointers.current.size && (!zoomable || event.pointerType !== "touch"))) return;
+    if (event.button !== 0 || pointers.current.size >= 2 || (pointers.current.size && (!zoomable || event.pointerType !== "touch"))) return;
+    event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     const point = position(event);
     pointers.current.set(event.pointerId, point);
@@ -130,6 +131,7 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
   }
   function move(event: PointerEvent<HTMLDivElement>) {
     if (!pointers.current.has(event.pointerId)) return;
+    event.stopPropagation();
     const point = position(event);
     pointers.current.set(event.pointerId, point);
     if (pointers.current.size === 2 && pinch.current) {
@@ -138,7 +140,8 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
     } else if (active.current?.id === event.pointerId) add(point);
   }
   function end(event: PointerEvent<HTMLDivElement>, save: boolean) {
-    pointers.current.delete(event.pointerId);
+    if (!pointers.current.delete(event.pointerId)) return;
+    event.stopPropagation();
     if (pointers.current.size < 2) pinch.current = null;
     const current = active.current;
     if (current?.id !== event.pointerId) return;
@@ -159,7 +162,10 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
   return <div ref={stage} className="drawing-surface" role="group" aria-label="Drawing canvas" tabIndex={0} data-zoom={view.scale.toFixed(2)}
     onPointerDown={down} onPointerMove={move} onPointerUp={(event) => end(event, true)}
     onPointerCancel={(event) => end(event, false)} onLostPointerCapture={(event) => end(event, false)}
-    onWheel={zoomable ? (event) => zoom(viewRef.current.scale * Math.exp(-event.deltaY / 400), position(event)) : undefined}
+    onWheel={zoomable ? (event) => {
+      event.stopPropagation();
+      zoom(viewRef.current.scale * Math.exp(-event.deltaY / 400), position(event));
+    } : undefined}
     onKeyDown={zoomable ? (event) => {
       if (event.key !== "+" && event.key !== "-" && event.key !== "0") return;
       event.preventDefault();

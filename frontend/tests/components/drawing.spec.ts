@@ -40,3 +40,14 @@ test("photo drawing zoom is independent of the crop", async ({ page }) => {
   await page.getByRole("tab", { name: "Draw" }).click();
   await expect(board.locator("circle")).toHaveCount(1);
 });
+
+
+test("only the public profile picture crop offers drawing", async ({ page }) => {
+  await page.goto("/dev/preview/ProfileImagePicker?chrome=0&variant=cropping");
+  await expect(page.getByRole("group", { name: "Crop your private photo", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Draw", exact: true })).toHaveCount(0);
+  await page.goto("/dev/preview/ProfileImagePicker?chrome=0&variant=publicCropping");
+  await page.getByRole("button", { name: "Draw", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Drawing canvas" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Shape correction" })).toHaveAttribute("aria-pressed", "true");
+});
