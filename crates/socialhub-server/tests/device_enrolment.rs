@@ -150,11 +150,11 @@ fn a_paired_watch_is_added_to_every_chat_and_shows_the_accounts_private_profile(
     );
     let large = picture(2048, 1536);
     let set = ari.call(
-        "profile_image_set",
-        &json!({"kind":"private","small":b64(&picture(160, 120)),"medium":b64(&picture(1365, 1024))}),
+        "private_profile_image_set_checked",
+        &json!({"small":b64(&picture(213, 160)),"medium":b64(&picture(1365, 1024))}),
         Some(&large),
     );
-    set.unwrap_or_else(|e| panic!("profile_image_set: {e:#}"));
+    set.unwrap_or_else(|e| panic!("private_profile_image_set_checked: {e:#}"));
     let own_small = ari.profile_image("me", "private", "small").unwrap();
     let phone_key = ok(&mut ari, "connection_code", json!({}))["profile_key"].clone();
     assert!(phone_key.is_string(), "{phone_key}");

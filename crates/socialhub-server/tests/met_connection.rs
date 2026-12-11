@@ -144,16 +144,18 @@ const SKIN: [u8; 3] = [224, 172, 105]; // the mock's "face" marker
 const FIELD: [u8; 3] = [60, 140, 60];
 
 /// A private picture (a face for the mock check) and a private background; returns the bytes the
-/// other side must decrypt: (picture thumb, background card).
+/// other side must decrypt: (small picture, background card).
 fn private_media(core: &mut AppleCore, tint: u8) -> (Vec<u8>, Vec<u8>) {
     let bg = [tint, 150, 210];
-    let (thumb, large) = (jpeg(480, 360, bg, SKIN), jpeg(1280, 960, bg, SKIN));
+    let small = jpeg(213, 160, bg, SKIN);
+    let medium = jpeg(1365, 1024, bg, SKIN);
+    let large = jpeg(2048, 1536, bg, SKIN);
     core.call(
-        "profile_image_set",
-        &json!({"kind":"private","thumb":socialhub_client_core::encoded(&thumb)}),
+        "private_profile_image_set_checked",
+        &json!({"small":socialhub_client_core::encoded(&small),"medium":socialhub_client_core::encoded(&medium)}),
         Some(&large),
     )
-    .unwrap_or_else(|e| panic!("profile_image_set: {e:#}"));
+    .unwrap_or_else(|e| panic!("private_profile_image_set_checked: {e:#}"));
     let (card, header) = (jpeg(640, 400, bg, FIELD), jpeg(1600, 1000, bg, FIELD));
     core.call(
         "profile_background_set",
@@ -163,7 +165,7 @@ fn private_media(core: &mut AppleCore, tint: u8) -> (Vec<u8>, Vec<u8>) {
     )
     .unwrap_or_else(|e| panic!("profile_background_set: {e:#}"));
     // What the server keeps is the cleaned image (metadata stripped), so compare decoded pixels.
-    (thumb, card)
+    (small, card)
 }
 
 /// `viewer` decrypts `owner`'s private picture and background (pixels match what was set).
