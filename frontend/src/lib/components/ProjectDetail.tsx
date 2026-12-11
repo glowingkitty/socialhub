@@ -64,7 +64,9 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
   const gallery = posts.flatMap(({ post }) => {
     const attachments = postMedia(post);
     return attachments.length
-      ? attachments.map((attachment, index) => ({ post, index, image: attachment.feed || attachment.thumbnail, video: attachment.kind === "video" }))
+      ? attachments.flatMap((attachment, index) => attachment.document ? [] : [
+        { post, index, image: attachment.feed || attachment.thumbnail, video: attachment.kind === "video" },
+      ])
       : post.image ? [{ post, index: 0, image: pictureSrc(`post/${post.id}`, post.image), video: !!post.video }] : [];
   });
   const events = (project?.eventIds ?? []).flatMap((id) => {

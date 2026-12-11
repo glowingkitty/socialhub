@@ -95,7 +95,7 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
     await expect.poll(() => voice.getByRole('slider').getAttribute('aria-valuenow').then(Number), { timeout: 30_000 }).toBeGreaterThan(0);
 
     // Files of 50 MB and 100 MB, chunked; Bob downloads the 50 MB one identically.
-    const fifty = await bigFile(info.outputPath('fifty.pdf'), 50 * 1024 * 1024, '%PDF-1.4 fifty');
+    const fifty = await bigFile(info.outputPath('fifty.bin'), 50 * 1024 * 1024, 'bin-file fifty');
     const hundred = await bigFile(info.outputPath('hundred.zip'), 100 * 1024 * 1024, 'PK\x03\x04 hundred');
     await page.getByLabel('Choose an attachment').setInputFiles([fifty, hundred]);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -104,16 +104,14 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
     await expect(messages(page).locator('.cf-upload')).toHaveCount(0, { timeout: 420_000 });
     const rows = messages(bobPage).locator('.cf-file');
     await expect(rows.filter({ hasText: 'hundred.zip' })).toContainText('100 MB', { timeout: 60_000 });
-    await expect(rows.filter({ hasText: 'fifty.pdf' })).toContainText('50 MB');
+    await expect(rows.filter({ hasText: 'fifty.bin' })).toContainText('50 MB');
     const pending = bobPage.waitForEvent('download', { timeout: 120_000 });
-    await bobPage.getByRole('button', { name: 'Open fifty.pdf, 50 MB' }).click();
-    await bobPage.getByRole('dialog', { name: 'Fullscreen chat media' }).getByRole('button', { name: 'Download' }).click();
+    await bobPage.getByRole('button', { name: 'Download fifty.bin', exact: true }).click();
     const saved = await pending;
-    expect(saved.suggestedFilename()).toBe('fifty.pdf');
+    expect(saved.suggestedFilename()).toBe('fifty.bin');
     const path = (await saved.path())!;
     expect((await stat(path)).size).toBe(50 * 1024 * 1024);
-    expect((await readFile(path)).subarray(0, 14).toString()).toBe('%PDF-1.4 fifty');
-    await bobPage.keyboard.press('Escape');
+    expect((await readFile(path)).subarray(0, 14).toString()).toBe('bin-file fifty');
     // The archive warns before it is saved.
     await bobPage.getByRole('button', { name: 'Download hundred.zip', exact: true }).click();
     await expect(bobPage.getByRole('alertdialog', { name: 'Open this file?' })).toContainText('is an archive');
@@ -151,7 +149,7 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
 
     // Nothing readable left the browsers: no file names, no PDF or ZIP headers, no waveform.
     for (const { url, body } of bodies) {
-      for (const marker of ['fifty.pdf', 'hundred.zip', 'Voice message.', '%PDF-1.4 fifty', 'PK\x03\x04 hundred', '"waveform"'])
+      for (const marker of ['fifty.bin', 'hundred.zip', 'Voice message.', 'bin-file fifty', 'PK\x03\x04 hundred', '"waveform"'])
         expect(body.includes(Buffer.from(marker)), `${marker} in a request to ${url}`).toBe(false);
     }
   } finally {

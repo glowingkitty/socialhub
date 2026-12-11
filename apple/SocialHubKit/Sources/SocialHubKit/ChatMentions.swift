@@ -163,6 +163,15 @@ public enum ChatMentions {
                            startsAt: event.startsAt ?? labelStart(event, now: now), area: area?.isEmpty == false ? area : nil)
     }
 
+    public static func namesProject(_ title: String, in text: String) -> Bool {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return false }
+        let compact = name.filter { !$0.isWhitespace }
+        let forms = [name, compact].map { NSRegularExpression.escapedPattern(for: $0) }
+        let pattern = #"(?:^|[^\p{L}\p{N}_.])@(?:"# + forms.joined(separator: "|") + #")(?![\p{L}\p{N}_])"#
+        return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     public static func mention(_ project: Project) -> ChatMention {
         ChatMention(kind: .project, id: project.id, name: project.title.trimmingCharacters(in: .whitespaces),
                     startsAt: project.body?.startsAt, area: project.body?.location)

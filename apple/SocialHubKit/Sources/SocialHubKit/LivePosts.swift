@@ -248,16 +248,17 @@ public struct LivePostMedia: Codable, Hashable, Sendable {
     public var feed: Bool
     /// Videos: has a full-size poster.
     public var poster: Bool
+    public var document: PostDocument?
     public var isVideo: Bool { mime.hasPrefix("video/") }
 
-    public init(index: Int, mime: String, size: Int, preview: Bool, feed: Bool = false, poster: Bool = false) {
-        self.index = index; self.mime = mime; self.size = size; self.preview = preview; self.feed = feed; self.poster = poster
+    public init(index: Int, mime: String, size: Int, preview: Bool, feed: Bool = false, poster: Bool = false, document: PostDocument? = nil) {
+        self.index = index; self.mime = mime; self.size = size; self.preview = preview; self.feed = feed; self.poster = poster; self.document = document
     }
 }
 
 /// The part of a post's media item `sh_core_post_media` returns.
 public enum PostMediaPart: String, Sendable {
-    case thumb, feed, poster, full
+    case thumb, feed, poster, full, document
 }
 
 /// What the app loads for a live post's media item, in order (web demo-post-store.ts
@@ -370,7 +371,9 @@ public enum LivePosts {
             guard let index = item["index"].int else { return nil }
             return LivePostMedia(index: index, mime: item["mime"].string ?? "", size: item["size"].int ?? 0,
                                  preview: item["preview"].bool ?? false, feed: item["feed"].bool ?? false,
-                                 poster: item["poster"].bool ?? false)
+                                 poster: item["poster"].bool ?? false, document: item["document"]["filename"].text.map {
+                                     PostDocument(filename: $0, size: item["document"]["size"].int ?? 0, mime: item["document"]["mime"].text ?? "", pages: item["document"]["pages"].int)
+                                 })
         }
     }
 

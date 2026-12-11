@@ -266,6 +266,15 @@ struct PostCard: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mediaHeight = $0 }
             if PostAI.hasAi(item) { aiNote(item) }
+            if !shared || item.audience == "public" {
+                ForEach(model.state.projects.filter { project in
+                    ChatMentions.namesProject(project.title, in: gatherings.text) &&
+                        !gatherings.links.contains { SharedPostLink.gathering(from: $0)?.id == project.id }
+                }) { project in
+                    MentionCard(mention: ChatMentions.mention(project)) { _ in model.show(.project(project.id)) }
+                        .padding(.horizontal, 12).padding(.bottom, 6)
+                }
+            }
             ForEach(gatherings.links, id: \.self) { url in
                 if let target = SharedPostLink.gathering(from: url) {
                     if let mention = model.gatheringMention(kind: target.kind, id: target.id), !shared || item.audience == "public" {

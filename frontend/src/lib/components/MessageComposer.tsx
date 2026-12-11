@@ -11,7 +11,7 @@ import { easeInOut, reducedMotion } from "#lib/motion";
 import type { ChatMediaPolicy, LinkPreview, MessageMention, MessageSticker } from "#lib/types";
 import { canFetchLinkPreview, fetchLinkPreview, standaloneChatLink } from "#lib/link-preview";
 import { ownMessageSticker } from "#lib/sticker-library";
-import { formatBytes, MAX_CHAT_FILE_BYTES, MAX_VOICE_SECONDS, VOICE_WARN_SECONDS, type PreparedChatFile } from "#lib/chat-files";
+import { chatFileSizeError, MAX_VOICE_SECONDS, VOICE_WARN_SECONDS, type PreparedChatFile } from "#lib/chat-files";
 import {
   cancelRecording, clearPreview, pauseRecording, restoreVoiceDraft, resumeRecording, showingChat, startRecording, stopRecording, useVoice,
   voiceState, type VoiceLive, type VoicePreview,
@@ -428,8 +428,9 @@ export default function MessageComposer(props: Props) {
     const added: Attachment[] = [];
     for (const file of files) {
       const kind = isChatMediaFile(file) ? (/^video\//.test(file.type) || /\.(mp4|webm|mov|m4v)$/i.test(file.name) ? "video" : "image") : "file";
-      if (kind === "file" && file.size > MAX_CHAT_FILE_BYTES) {
-        notify(`“${file.name}” is ${formatBytes(file.size)}. Files can be up to 100 MB.`);
+      const sizeError = kind === "file" ? chatFileSizeError(file) : undefined;
+      if (sizeError) {
+        notify(sizeError);
         continue;
       }
       if (++count > room) {

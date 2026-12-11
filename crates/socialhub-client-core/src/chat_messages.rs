@@ -549,6 +549,9 @@ impl<T: Transport> Client<T> {
             ));
         }
         if let Some(items) = body["media"].as_array_mut() {
+            for item in items.iter() {
+                super::check_document_send_size(item)?;
+            }
             for item in items {
                 item["file"] = self.copy_chat_media(&item["file"], destination)?;
             }

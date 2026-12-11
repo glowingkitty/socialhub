@@ -41,7 +41,7 @@ final class ChatFilesLogicTests: XCTestCase {
         XCTAssertThrowsError(try ChatFilesLogic.check(name: "huge.zip", bytes: ChatFilesLogic.maxBytes + 1)) {
             XCTAssertEqual(($0 as? LocalizedError)?.errorDescription, "“huge.zip” is 100 MB. Files can be up to 100 MB.")
         }
-        XCTAssertNoThrow(try ChatFilesLogic.check(name: "ok.pdf", bytes: ChatFilesLogic.maxBytes))
+        XCTAssertNoThrow(try ChatFilesLogic.check(name: "ok.zip", bytes: ChatFilesLogic.maxBytes))
         XCTAssertEqual(ChatFilesLogic.risk("setup.sh"), .app)
         XCTAssertEqual(ChatFilesLogic.risk("tools.ZIP"), .archive)
         XCTAssertNil(ChatFilesLogic.risk("Plan.pdf"))
@@ -185,4 +185,14 @@ extension LiveSessionTests {
         XCTAssertNil(ChatList.lastVoiceIndex(chat))
         XCTAssertEqual(ChatList.preview(chat, transcript: { _, _ in "never" }), "See you")
     }
+
+    func testDocumentLimitAndPublicFormatPolicy() throws {
+        let max = ChatFilesLogic.maxDocumentBytes
+        XCTAssertNoThrow(try ChatFilesLogic.check(name: "plan.pdf", bytes: max))
+        XCTAssertThrowsError(try ChatFilesLogic.check(name: "plan.pdf", bytes: max + 1))
+        XCTAssertNoThrow(try ChatFilesLogic.check(name: "backup.zip", bytes: max + 1))
+        XCTAssertTrue(PostDocument(filename: "schedule.xlsx", size: 12, mime: "").allowsPublic)
+        XCTAssertFalse(PostDocument(filename: "schedule.xlsm", size: 12, mime: "").allowsPublic)
+    }
+
 }

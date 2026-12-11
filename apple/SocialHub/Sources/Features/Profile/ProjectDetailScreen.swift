@@ -207,7 +207,7 @@ struct ProjectDetailScreen: View {
         let posts = model.state.posts.filter { post in
             guard post.status == nil || post.status == "published" else { return false }
             let links = SharedPostLink.gatheringReferences(in: post.text).links
-            return project.postIds?.contains(post.id) == true || links.contains { url in
+            return project.postIds?.contains(post.id) == true || ChatMentions.namesProject(project.title, in: post.text) || links.contains { url in
                 guard let target = SharedPostLink.gathering(from: url) else { return false }
                 return target.kind == "project" && target.id == project.id
             }
@@ -215,12 +215,17 @@ struct ProjectDetailScreen: View {
             guard let author = model.person(post.authorId) else { return false }
             return PostCircles.canViewPost(post, author: author, own: author.id == model.state.me.id)
         }.sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
-        if posts.contains(where: { $0.attachments?.isEmpty == false || $0.image != nil || $0.video != nil }) {
+        if posts.contains(where: { post in
+            post.attachments?.contains(where: { $0.document == nil }) == true ||
+                (post.attachments?.isEmpty != false && (post.image != nil || post.video != nil))
+        }) {
             ItemHeading(text: "Project updates")
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 95), spacing: 8)], spacing: 8) {
                 ForEach(posts) { post in
-                    let count = post.attachments?.count ?? 0
-                    ForEach(0..<max(count, post.image != nil || post.video != nil ? 1 : 0), id: \.self) { index in
+                    let attachments = post.attachments ?? []
+                    let indices = attachments.indices.filter { attachments[$0].document == nil }
+                    let legacyMedia = attachments.isEmpty && (post.image != nil || post.video != nil)
+                    ForEach(legacyMedia ? [0] : indices, id: \.self) { index in
                         let attachment = post.attachments?.indices.contains(index) == true ? post.attachments?[index] : nil
                         Button {
                             attachmentIndex = index

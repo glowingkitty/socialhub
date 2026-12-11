@@ -37,6 +37,7 @@ enum PostAttachSource: Sendable {
     case photo(Data)
     case drawnPhoto(Data, DrawingVectors, filename: String? = nil)
     case rasterSVG(Data, filename: String)
+    case document(Data, filename: String)
     /// A video file the app owns until it is prepared: picked with the file importer (chats) or
     /// recorded with the system camera (composer), already copied to a temporary file.
     case videoFile(URL)
@@ -51,7 +52,7 @@ enum PostAttachSource: Sendable {
 
     var filename: String? {
         switch self {
-        case .rasterSVG(_, let filename): return filename
+        case .rasterSVG(_, let filename), .document(_, let filename): return filename
         case .drawnPhoto(_, _, let filename): return filename
         default: return nil
         }
@@ -63,7 +64,7 @@ enum PostAttachSource: Sendable {
             let kinds = item.supportedContentTypes
             return !kinds.contains { $0.conforms(to: .image) } && kinds.contains { $0.conforms(to: .movie) }
         case .testVideo, .videoFile: return true
-        case .photo, .drawnPhoto, .rasterSVG, .testPhoto: return false
+        case .photo, .drawnPhoto, .rasterSVG, .document, .testPhoto: return false
         }
     }
 }
@@ -539,6 +540,9 @@ final class PostComposerModel {
             defer { try? FileManager.default.removeItem(at: file.url) }
             sourceHash = ContentHash.hex(fileAt: file.url)
             prepared = try await PostMediaProcessing.video(file.url, id: id, files: files, progress: progress)
+        case .document(let data, _):
+            sourceHash = ContentHash.hex(data)
+            prepared = try await process(source, id: id, files: files, progress: progress)
         case .videoFile(let url):
             sourceHash = ContentHash.hex(fileAt: url)
             prepared = try await process(source, id: id, files: files, progress: progress)
@@ -559,6 +563,8 @@ final class PostComposerModel {
             var prepared = try PostMediaProcessing.photo(data, id: id, files: files)
             prepared.drawing = vectors
             return prepared
+        case .document(let bytes, let filename):
+            return try await DocumentAttachment.preparePost(bytes, filename: filename, id: id, files: files)
         case .videoFile(let url):
             defer { try? FileManager.default.removeItem(at: url) }
             return try await PostMediaProcessing.video(url, id: id, files: files, progress: progress)
@@ -762,6 +768,10 @@ final class PostComposerModel {
 
     /// Press Post (web `publish`) with the chosen location.
     func publish(onPublished: @escaping (Bool) -> Void) async {
+        if audience == "public", media.contains(where: { $0.document?.allowsPublic == false }) {
+            error = PostDocument.publicError
+            return
+        }
         guard hasDraft, !overText, !publishing, locating.isEmpty, !suspended, paidQuestion == nil, overQuota == nil, !hasFlags,
               let app else { return }
         if audience == "public" && paused {
@@ -858,7 +868,7 @@ final class PostComposerModel {
                     let fresh = await loadQuota()
                     self.error = QuotaCopy.limitMessage(name, quota: fresh, hasVideo: hasVideo)
                 } else {
-                    self.error = ComposerCopy.failure(error)
+                    self.error = CoreErrors.code(error) == "unsupported_public_document" ? PostDocument.publicError : ComposerCopy.failure(error)
                 }
                 background.finish(shared: false)
                 return

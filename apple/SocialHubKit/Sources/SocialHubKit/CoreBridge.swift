@@ -65,6 +65,8 @@ public enum CoreErrors {
         ("invalid_public_about", "Keep the public text to 500 characters."),
         ("invalid_public_link", "That link can’t be shown publicly. Use an https:// link."),
         ("too_many_public_links", "You can show up to 8 ways to reach you publicly."),
+        ("document_too_large", "Documents can be up to 10 MB."),
+        ("unsupported_public_document", PostDocument.publicError),
         ("private_profile_too_large", "That’s too much text for your profile. Shorten it a little."),
         // Ways to reach you, as the core checks them (contact_model::validate_account).
         ("invalid_account", "That way to reach you can’t be saved. Check the username, number or link."),

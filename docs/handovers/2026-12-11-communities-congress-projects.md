@@ -17,7 +17,7 @@ The gentrification meetup is a catalog draft while a matching entry is absent fr
 
 ## Verification and follow-ups
 
-- The project gallery can page through older posts the reader can already see. Dedicated indexing across the whole public catalogue is still open, as is native support for automatically resolving older plain-text project handles.
+- The project gallery can page through older posts the reader can already see. Dedicated indexing across the whole public catalogue is still open. Older plain-text project handles resolve against projects already available to the client.
 - The web imports the same public Congress snapshot as the native app. The snapshot needs refreshing when the Hub changes.
 - The Foundation package built. Native app archive and simulator evidence are pending. Pending parity and allowed differences are recorded in Apple’s README.
 - The coordinated chats are Events and Spaces map thumbnails, Signup and Shared Tags, and Space and Event Mentions. Their existing map behavior and mention wire IDs remain compatible.

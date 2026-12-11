@@ -223,6 +223,15 @@ export const STATES = [
   { id: "post-sketch-editor", hash: "posts", devices: composerDevices, fresh: true,
     steps: [{ click: 'role=button[name="Add a sketch"]', waitFor: "dialog.sketch-editor" }],
     measure: ["dialog.sketch-editor", ".drawing-surface", ".drawing-tools"] },
+  { id: "post-document-viewer", hash: "posts", devices: composerDevices, fresh: true,
+    steps: [
+      { click: 'role=button[name="Create post"s]', waitFor: '[data-post-composer] input[type=file][multiple]' },
+      { upload: '[data-post-composer] input[type=file][multiple]', postDocument: true, waitFor: '[data-post-composer] img[alt="Photo preview"]' },
+      { fill: '[data-post-composer] textarea', value: "Workshop files" },
+      { click: '[data-post-composer] button:text-is("Post")', waitFor: '[data-pinned-post] [data-latest-thumb]' },
+      { click: '[data-pinned-post] [data-latest-thumb]', waitFor: '.viewer-document' }
+    ],
+    measure: [...viewerMeasure, ".viewer-document"], },
   { id: "posts-composer-attachment", hash: "posts", devices: composerDevices, fresh: true,
     steps: [postMediaUpload], measure: [...composerMeasure, ".composer-media-preview"] },
   { id: "posts-pinned-grid", hash: "posts", devices: composerDevices, fresh: true, click: ".app-shell > .grid-fab",
@@ -1377,6 +1386,7 @@ async function main() {
               }
               else if (step.pinch) await target.dispatchEvent("wheel", { ctrlKey: true, deltaY: 60, bubbles: true, cancelable: true });
               else if (step.scroll) await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
+              else if (step.upload && step.postDocument) await target.setInputFiles(documentFiles[0]);
               else if (step.upload && step.documents) await target.setInputFiles([...documentFiles, svgFile]);
               else if (step.upload && step.chatVideo) {
                 await page.evaluate(() => Reflect.deleteProperty(crypto, "randomUUID"));

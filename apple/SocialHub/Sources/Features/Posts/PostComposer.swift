@@ -120,7 +120,7 @@ struct PostComposer: View {
     @State private var composer = PostComposerModel()
     @State private var choosePhotos = false
     @State private var sketch = false
-    @State private var chooseSVG = false
+    @State private var chooseFile = false
     @State private var chooseAttachment = false
     /// iPhone and iPad: the system camera for a photo or a video (web `capture` input).
     @State private var systemCamera = false
@@ -224,9 +224,9 @@ struct PostComposer: View {
                         chooseAttachment = false
                         choosePhotos = true
                     }
-                    Button("SVG from Files") {
+                    Button("Documents and SVG") {
                         chooseAttachment = false
-                        chooseSVG = true
+                        chooseFile = true
                     }
                 }
                 .buttonStyle(.pressable)
@@ -310,14 +310,26 @@ struct PostComposer: View {
                 composer.attach([.drawnPhoto(image, vectors)])
             }
         }
-        .fileImporter(isPresented: $chooseSVG, allowedContentTypes: [.svg]) { result in
+        .fileImporter(isPresented: $chooseFile, allowedContentTypes: [.item]) { result in
             guard case .success(let url) = result else { return }
             Task { @MainActor in
                 do {
-                    let raster = try await DocumentAttachment.rasterSVG(at: url)
-                    composer.attach([.photo(raster)])
+                    let name = url.lastPathComponent
+                    if url.pathExtension.lowercased() == "svg" {
+                        let raster = try await DocumentAttachment.rasterSVG(at: url)
+                        composer.attach([.rasterSVG(raster, filename: name)])
+                    } else if ChatFilesLogic.isDocument(name) {
+                        let document = PostDocument(filename: name, size: 0, mime: "")
+                        guard composer.audience != "public" || document.allowsPublic else {
+                            composer.error = PostDocument.publicError
+                            return
+                        }
+                        composer.attach([.document(try await DocumentAttachment.readPostDocument(at: url), filename: name)])
+                    } else {
+                        composer.error = "Choose a document or SVG image."
+                    }
                 } catch {
-                    composer.error = SVGAttachment.Failure.unreadable.errorDescription ?? "This SVG couldn’t be opened."
+                    composer.error = (error as? LocalizedError)?.errorDescription ?? "This file couldn’t be opened."
                 }
             }
         }
@@ -372,7 +384,7 @@ struct PostComposer: View {
         .accessibilityLabel("Create a post")
         .accessibilityValue(pickerTrace)
         .accessibilityIdentifier("post-composer")
-        .holdsShellControls(when: textFocused || picker != nil || choosePhotos || chooseSVG || systemCamera || composer.viewing != nil)
+        .holdsShellControls(when: textFocused || picker != nil || choosePhotos || chooseFile || systemCamera || composer.viewing != nil)
     }
 
     // MARK: Parts
@@ -689,7 +701,7 @@ struct PostComposer: View {
             }
             .buttonStyle(.pressable)
             .disabled(composer.working || composer.suspended)
-            .accessibilityLabel("Add photos or a video")
+            .accessibilityLabel("Add photos or a video or document")
             .accessibilityIdentifier("post-add-media")
             if hasCamera {
                 Button(action: openCamera) { chip(icon: "camera.fill", active: picker == .camera || systemCamera) }
@@ -1125,6 +1137,9 @@ struct PostComposer: View {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-SHUITest"), args.contains("-SHTestPostPhoto") {
             composer.attach([.testPhoto])
+        } else if args.contains("-SHUITest"), args.contains("-SHTestPostDocument"),
+                  let item = DocumentAttachmentFixtures.files.first {
+            composer.attach([.document(item.data, filename: item.filename)])
         } else if args.contains("-SHUITest"), args.contains("-SHTestPostVideo") {
             composer.attach([.testVideo])
         } else {

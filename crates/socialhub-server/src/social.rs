@@ -3,16 +3,16 @@ use crate::{
     error::{ApiError, Result},
     limits::ClientIp,
     security::*,
-    state::{Account, AppState, paid, public},
+    state::{paid, public, Account, AppState},
 };
 use axum::{
-    Json, Router,
     extract::{Path, State},
     http::HeaderMap,
     routing::{delete, get, post, put},
+    Json, Router,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use sqlx::{FromRow, PgConnection, Row};
 use std::collections::{HashMap, HashSet};
 #[derive(Deserialize, Serialize)]
@@ -1182,12 +1182,10 @@ async fn own(
             .bind(&a.id)
             .fetch_all(&mut *c)
             .await?;
-        body["missing"] = json!(
-            missing
-                .into_iter()
-                .map(|(e, p)| json!({"epoch_id":e,"recipient_id":p}))
-                .collect::<Vec<_>>()
-        );
+        body["missing"] = json!(missing
+            .into_iter()
+            .map(|(e, p)| json!({"epoch_id":e,"recipient_id":p}))
+            .collect::<Vec<_>>());
     }
     Ok(Json(body))
 }
@@ -1649,6 +1647,7 @@ async fn post_create(
         if !o.contains_key("media") && !d.media_refs.is_empty() {
             return Err(ApiError::invalid("invalid_public_body"));
         }
+        crate::moderation_flow::validate_public_documents(&s, &d.payload["media"]).await?;
         if s.settings.allow_development_fixtures && s.settings.moderation.provider == "none" {
             // Development fixtures without a moderation provider stay unchecked fixtures.
             "development_fixture"
@@ -2385,6 +2384,9 @@ async fn post_edit(
         "edit_rate_limited",
     )
     .await?;
+    if public {
+        crate::moderation_flow::validate_public_documents(&s, &d.payload["media"]).await?;
+    }
     let stale: Vec<String> = old_refs
         .iter()
         .filter(|r| !d.media_refs.contains(r))
@@ -2575,6 +2577,7 @@ async fn post_audience(
         if old.visibility == "public" {
             return Err(ApiError::new(409, "audience_unchanged"));
         }
+        crate::moderation_flow::validate_public_documents(&s, &d.payload["media"]).await?;
         let usage = post_usage(&d, true, &s.settings.limits.quotas);
         crate::quota::charge(&mut tx, &s, &a, &usage).await?;
     } else {

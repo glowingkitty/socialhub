@@ -324,7 +324,7 @@ extension AppModel {
         }
     }
 
-    private func postMediaBytes(post: String, index: Int, part: PostMediaPart) async throws -> Data {
+    func postMediaBytes(post: String, index: Int, part: PostMediaPart) async throws -> Data {
         if let live = guest.live, live.isSignedIn, live.postMediaItems[post] != nil {
             return try await live.postMedia(post: post, index: index, part: part)
         }
