@@ -84,14 +84,22 @@ test('manual entry: photo, nearby place, derived home city, phone, then saved vi
   });
   expect(data.contacts[0].photoId).toBeTruthy();
 
-  // In the square People grid: first in Berlin (home city) and in a new Lisbon grid.
+  // In the square People grid: close friends and people you met share one section (6c2327f3),
+  // close friends first; the new contact (met, not a close friend) leads the people you met, once.
   await pane.getByRole('button', { name: 'Back to people', exact: true }).click();
-  const berlin = page.locator('[data-group="circle-b:city:berlin"]');
-  await expect(berlin.locator('[data-person-id]').first()).toHaveAttribute('data-person-id', `contact:${data.contacts[0].id}`);
-  await expect(page.locator('[data-group="circle-d:city:lisbon"]').getByRole('button', { name: "View Robin Lee's profile" })).toBeVisible();
+  const connections = page.locator('[data-group="connections"]');
+  const contactId = `contact:${data.contacts[0].id}`;
+  await expect(connections.locator(`[data-person-id="${contactId}"]`)).toHaveCount(1);
+  await expect(page.getByRole('button', { name: "View Robin Lee's profile" })).toHaveCount(1);
+  const order = await connections.locator('[data-person-id]').evaluateAll((cards) => cards.map((card) => card.getAttribute('data-person-id')!));
+  const close = new Set((data.people as { id: string; closeFriend?: boolean }[]).filter((person) => person.closeFriend).map(({ id }) => id));
+  const at = order.indexOf(contactId);
+  expect(at).toBeGreaterThanOrEqual(0);
+  expect(order.slice(0, at).every((id) => close.has(id)), order.join()).toBe(true);
+  expect(order.slice(at + 1).some((id) => close.has(id)), order.join()).toBe(false);
   // Cold start: contact and its IndexedDB photo survive a reload.
   await page.reload();
-  await berlin.getByRole('button', { name: "View Robin Lee's profile" }).click();
+  await connections.getByRole('button', { name: "View Robin Lee's profile" }).click();
   await expect(page.getByRole('region', { name: 'Contact details' }).getByRole('img', { name: 'Photo of Robin Lee' })).toBeVisible();
   await healthy(page);
 });
