@@ -6,7 +6,7 @@ const baseline = process.env.SH_GATHERING_BASELINE === "1";
 const tile = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAAACXBIWXMAAAABAAAAAQBPJcTWAAADzklEQVR4nO3asQmAMBRF0ew/obiAUwi2dpJCA97zuAP8IqfL2I8t1Tm55Qfr1cbyCz4OAN0DAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOnG7IMw+9MAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPR8hnvY8oP1agAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQLoL7hQpDsE4wUUAAAAASUVORK5CYII=", "base64");
 
 for (const section of ["events", "spaces"]) {
-  test(`${section} 500-card scroll`, async ({ page }) => {
+  test(`${section} 500-card scroll`, async ({ page, browserName }) => {
     test.setTimeout(60_000);
     const errors: string[] = [];
     page.on("crash", () => errors.push("Page crashed"));
@@ -30,9 +30,9 @@ for (const section of ["events", "spaces"]) {
     await expect(cards).toHaveCount(count);
     await expect(page.locator(".section-map-wrap .leaflet-container")).toHaveCount(1);
 
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("HeapProfiler.collectGarbage");
-    const heapBefore = await cdp.send("Runtime.getHeapUsage");
+    const cdp = browserName === "chromium" ? await page.context().newCDPSession(page) : undefined;
+    await cdp?.send("HeapProfiler.collectGarbage");
+    const heapBefore = await cdp?.send("Runtime.getHeapUsage");
     const result = await cards.first().evaluate(async (card) => {
       let owner: HTMLElement | null = card.parentElement;
       while (owner && !["auto", "scroll"].includes(getComputedStyle(owner).overflowY)) owner = owner.parentElement;
@@ -56,9 +56,9 @@ for (const section of ["events", "spaces"]) {
         cardMaps: document.querySelectorAll(".gathering .map-preview, .gathering .leaflet-container").length,
       };
     });
-    await cdp.send("HeapProfiler.collectGarbage");
-    const heapAfter = await cdp.send("Runtime.getHeapUsage");
-    const dom = await cdp.send("Memory.getDOMCounters");
+    await cdp?.send("HeapProfiler.collectGarbage");
+    const heapAfter = await cdp?.send("Runtime.getHeapUsage");
+    const dom = await cdp?.send("Memory.getDOMCounters");
     console.log(JSON.stringify({ section, baseline, heapBefore, heapAfter, dom, ...result }));
     expect(result.scrollPx).toBeGreaterThan(result.totalPx * 0.95);
     expect(errors).toEqual([]);
