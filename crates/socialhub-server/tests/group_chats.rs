@@ -730,3 +730,41 @@ fn group_read_receipts_are_on_or_off_for_everyone() {
     bob.chat_mark_read(&chat, sent).unwrap();
     assert!(seen(&mut alice, &chat, &bob).1.is_null());
 }
+
+#[test]
+fn community_channels_keep_the_community_id_and_private_membership() {
+    let s = system();
+    let mut alice = s.user_adapter("alice", false, "openmls");
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobby", "openmls", &mut alice);
+    let community = socialhub_client_core::uid();
+    alice
+        .post_json("/spaces", json!({"id":community,"title":"Workshop"}))
+        .unwrap();
+    bob.post_json(&format!("/spaces/{community}/save"), json!({}))
+        .unwrap();
+    fail(
+        bob.create_community_channel(&community, "Impostor channel", &[]),
+        "404",
+    );
+    let channel = alice
+        .create_community_channel(&community, "Woodworking", &[])
+        .unwrap();
+    assert_eq!(
+        alice.group_info(&channel).unwrap()["community_id"],
+        community
+    );
+    fail(bob.get(&format!("/chats/{channel}")), "404");
+
+    alice.group_add(&channel, &[id(&bob.account)]).unwrap();
+    bob.sync_chat(&channel).unwrap();
+    let chat = bob.group_info(&channel).unwrap();
+    assert_eq!(chat["community_id"], community);
+    assert_eq!(chat["name"], "Woodworking");
+    let list = bob.get("/chats?details=true").unwrap();
+    assert!(list["chats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|chat| chat["id"] == channel && chat["community_id"] == community));
+}

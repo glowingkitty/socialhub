@@ -140,6 +140,8 @@ pub(crate) struct Conversation {
     epoch_id: Option<String>,
     /// `direct` or `group`.
     pub(crate) kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    community_id: Option<String>,
     /// Groups: the name and photo, sealed with the current epoch's archive key (never plaintext).
     info: Option<Value>,
     info_version: i32,
@@ -529,6 +531,7 @@ struct ChatCreate {
     /// `group` for a group chat; omitted or `direct` otherwise.
     #[serde(default)]
     kind: Option<String>,
+    community_id: Option<String>,
 }
 async fn chat_create(
     State(s): State<AppState>,
@@ -543,6 +546,12 @@ async fn chat_create(
         return Err(ApiError::invalid("invalid_chat_kind"));
     }
     let group = kind == "group";
+    if let Some(community_id) = &d.community_id {
+        opaque_id(community_id)?;
+        if !group {
+            return Err(ApiError::invalid("community_channel_requires_group"));
+        }
+    }
     let cap = s.settings.limits.group_members;
     // A group can start with only its creator (people join later by link; owner, 5 Dec 2026).
     if (d.members.is_empty() && !group) || d.members.len() > cap {
@@ -566,10 +575,25 @@ async fn chat_create(
         .fetch_optional(&mut *tx)
         .await?;
     if let Some(c) = old {
-        if c.owner_id != a.id || c.adapter != d.adapter || c.kind != kind {
+        if c.owner_id != a.id
+            || c.adapter != d.adapter
+            || c.kind != kind
+            || c.community_id != d.community_id
+        {
             return Err(ApiError::new(409, "idempotency_conflict"));
         }
         return Ok(Json(json!({"id":d.id,"sequence":c.sequence})));
+    }
+    if let Some(community_id) = &d.community_id {
+        let owner: Option<String> =
+            sqlx::query_scalar("SELECT id FROM spaces WHERE id=$1 AND owner_id=$2 FOR KEY SHARE")
+                .bind(community_id)
+                .bind(&a.id)
+                .fetch_optional(&mut *tx)
+                .await?;
+        if owner.is_none() {
+            return Err(ApiError::unavailable());
+        }
     }
     check_new_members(&mut tx, &s.settings, &a.id, &ids, None, group, false).await?;
     if group {
@@ -585,12 +609,13 @@ async fn chat_create(
         .await?;
     }
     sqlx::query(
-        "INSERT INTO conversations (id,owner_id,adapter,sequence,kind) VALUES ($1,$2,$3,0,$4)",
+        "INSERT INTO conversations (id,owner_id,adapter,sequence,kind,community_id) VALUES ($1,$2,$3,0,$4,$5)",
     )
     .bind(&d.id)
     .bind(&a.id)
     .bind(d.adapter)
     .bind(kind)
+    .bind(&d.community_id)
     .execute(&mut *tx)
     .await?;
     for id in ids {
