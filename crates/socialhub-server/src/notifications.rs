@@ -846,8 +846,12 @@ mod tests {
         );
         assert!(alert_payload(&alert, "en", None).get("sealed").is_none());
         assert_eq!(
-            alert_payload(&alert, "fr", None)["aps"]["alert"]["title"],
-            "Nouveau message"
+            alert_payload(&alert, "de", None)["aps"]["alert"]["title"],
+            "Neue Nachricht"
+        );
+        assert_eq!(
+            alert_payload(&alert, "xx", None)["aps"]["alert"]["title"],
+            "New message"
         );
     }
 }
