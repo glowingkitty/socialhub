@@ -33,10 +33,9 @@ fn the_account_language_is_validated_stored_and_used_for_emails() {
     // A regional tag is stored as its language.
     let set = put(&mut ada, "/settings/language", json!({"language":"de-AT"})).unwrap();
     assert_eq!(set["language"], "de");
-    let languages = set["languages"].as_array().unwrap();
-    for code in ["en", "de", "es", "fr"] {
-        assert!(languages.contains(&json!(code)), "{code}");
-    }
+    let mut languages = set["languages"].as_array().unwrap().clone();
+    languages.sort_by(|a, b| a.as_str().cmp(&b.as_str()));
+    assert_eq!(languages, vec![json!("de"), json!("en")]);
     assert_eq!(ada.get("/settings/language").unwrap()["language"], "de");
     fail(
         put(&mut ada, "/settings/language", json!({"language":"tlh"})),
@@ -59,7 +58,9 @@ fn the_account_language_is_validated_stored_and_used_for_emails() {
         .starts_with("Dein Code, um eine Sicherheitsänderung in SocialHub zu bestätigen: "));
 
     // The core's setter stores it too; `null` is English again.
-    assert_eq!(ada.set_language("fr").unwrap()["language"], "fr");
+    assert_eq!(ada.set_language("en").unwrap()["language"], "en");
+    fail(ada.set_language("fr"), "invalid_language");
+    assert_eq!(ada.language, "en");
     let set = put(&mut ada, "/settings/language", json!({"language":null})).unwrap();
     assert_eq!(set["language"], Value::Null);
     let sent = ada
@@ -86,10 +87,10 @@ fn the_signup_code_email_uses_the_requests_language() {
     let s = System::new();
     // The core sends the app's language as Accept-Language before there is an account.
     let mut c = s.client();
-    assert_eq!(c.set_language("es").unwrap(), json!({}));
-    let sent = c.request_email_code(&email(&s, "nuevo")).unwrap();
+    assert_eq!(c.set_language("de").unwrap(), json!({}));
+    let sent = c.request_email_code(&email(&s, "neu")).unwrap();
     let m = mail(&field(&sent, "verification_id"));
-    assert_eq!(m["subject"], "Tu código de verificación de SocialHub");
+    assert_eq!(m["subject"], "Dein SocialHub-Bestätigungscode");
     assert!(m["body"]
         .as_str()
         .unwrap()
@@ -99,15 +100,15 @@ fn the_signup_code_email_uses_the_requests_language() {
     let sent = c
         .post_json(
             "/auth/email/request",
-            json!({"email": email(&s, "nouveau"), "language": "fr"}),
+            json!({"email": email(&s, "explicit"), "language": "en"}),
         )
         .unwrap();
     let m = mail(&field(&sent, "verification_id"));
-    assert_eq!(m["subject"], "Ton code de vérification SocialHub");
+    assert_eq!(m["subject"], "SocialHub verification code");
 
     // An unsupported language writes English, byte for byte as before.
     let mut other = s.client();
-    other.language = "nl".into();
+    other.language = "es".into();
     let sent = other.request_email_code(&email(&s, "nieuw")).unwrap();
     let m = mail(&field(&sent, "verification_id"));
     assert_eq!(m["subject"], "SocialHub verification code");
@@ -144,12 +145,12 @@ fn the_apps_language_op_reaches_the_account() {
     )
     .unwrap();
     let set = core
-        .call("language", &json!({"language":"es"}), None)
+        .call("language", &json!({"language":"en"}), None)
         .unwrap();
-    assert_eq!(set["language"], "es");
+    assert_eq!(set["language"], "en");
     assert_eq!(
         s.json("SELECT to_json(language) FROM accounts WHERE username='lena'"),
-        json!("es")
+        json!("en")
     );
     assert!(core
         .call("language", &json!({"language":"not a language"}), None)

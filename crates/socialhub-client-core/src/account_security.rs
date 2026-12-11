@@ -94,16 +94,18 @@ impl<T: Transport> Client<T> {
     /// (`PUT /settings/language`). Returns `{language, languages}` or `{}` when not signed in.
     pub fn set_language(&mut self, language: &str) -> Result<Value> {
         ensure!(valid_language(language), "invalid_language");
+        let result = if self.token.is_null() {
+            json!({})
+        } else {
+            self.call(
+                "PUT",
+                "/settings/language",
+                Some(json!({"language": language})),
+                BTreeMap::new(),
+            )?
+        };
         self.language = language.to_owned();
-        if self.token.is_null() {
-            return Ok(json!({}));
-        }
-        self.call(
-            "PUT",
-            "/settings/language",
-            Some(json!({"language": language})),
-            BTreeMap::new(),
-        )
+        Ok(result)
     }
     /// `{devices:[{id,label,platform,created_at,last_seen_at,current}], reauth_until}`.
     pub fn security_devices(&mut self) -> Result<Value> {

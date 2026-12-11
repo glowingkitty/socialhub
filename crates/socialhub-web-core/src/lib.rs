@@ -646,8 +646,9 @@ impl<T: Transport + Clone> Session<T> {
             // when signed in so emails and pushes use it. Sent on start and on every change.
             "language" => {
                 let language = arg(args, "language")?.to_owned();
-                self.language = language.clone();
-                self.client.set_language(&language)?
+                let result = self.client.set_language(&language)?;
+                self.language = language;
+                result
             }
             "security_devices" => self.authed(|c| c.security_devices())?,
             "security_device_sign_out" => {
