@@ -97,7 +97,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
 
   // The optional backgrounds step: a private and a public one, each cropped to the header shape.
   const step = page.getByRole('dialog', { name: 'Add a background' });
-  await expect(step.getByText('Step 3 of 4 · optional')).toBeVisible();
+  await expect(step.getByText('Step 3 of 5 · optional')).toBeVisible();
   const priv = await chooseBackground(page, step, 'private', 'landscape');
   await expect(priv.getByRole('status')).toHaveText('Saved.', { timeout: 30_000 });
   const pub = await chooseBackground(page, step, 'public', 'sea');

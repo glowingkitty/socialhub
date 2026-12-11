@@ -5,6 +5,7 @@ import signalSample from "#lib/signal-import/sample.jsonl?raw";
 import type { ImportContact, ImportOutcome, ImportResult, ImportSource, ImportWorkerMessage, Match } from "#lib/signal-import/types";
 import { initials } from "#lib/contact-cards";
 import PlatformIcon from "./PlatformIcon";
+import ProfileScreenshotImport from "./ProfileScreenshotImport";
 import "./SignalImport.css";
 
 export interface SignalImportProps {
@@ -28,6 +29,7 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
   const file = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState(initialSource);
+  const [screenshot, setScreenshot] = useState(false);
   const signal = source === "signal";
   const sourceName = signal ? "Signal" : "Telegram";
   const filename = signal ? "main.jsonl" : "result.json";
@@ -141,6 +143,7 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
     }
   }
 
+  if (screenshot) return <ProfileScreenshotImport onboarding={onboarding} onClose={onClose} onBack={() => setScreenshot(false)} />;
   return (
     <section className="signal-import contact-import" aria-labelledby="signal-import-title">
       <header>
@@ -162,6 +165,11 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
             <button type="button" aria-label="Telegram" onClick={() => setSource("telegram")}>
               <PlatformIcon platform="telegram" />
               <span><strong>Telegram</strong><small>Import a contacts export from Telegram Desktop</small></span>
+              <span className="contact-import-chevron" aria-hidden="true">›</span>
+            </button>
+            <button type="button" aria-label="Profile screenshot" onClick={() => setScreenshot(true)}>
+              <PlatformIcon platform="instagram" />
+              <span><strong>Profile screenshot</strong><small>Read a profile from Instagram or TikTok</small></span>
               <span className="contact-import-chevron" aria-hidden="true">›</span>
             </button>
           </div>

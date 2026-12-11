@@ -2,8 +2,10 @@ import { expect } from "@playwright/test";
 
 export default async function (page, { checkpoint, caption }) {
   await page.getByRole("link", { name: "Add your people", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Add your people" })).toBeVisible();
+  await expect(page.locator(".contact-import").getByRole("heading", { name: "Add your people" })).toBeVisible();
   caption("Open Add your people from the People page.");
+  await expect(page.getByRole("button", { name: "Telegram", exact: true })).toBeVisible();
+  await page.waitForTimeout(425);
   await checkpoint("sources");
 
   await page.getByRole("button", { name: "Signal", exact: true }).click();

@@ -47,15 +47,17 @@ function contactIndex(countryCode: number) {
   function plan(contact: ImportContact) {
     const matches = contact.phones.map((phone) => owners.get(phoneKey(phone, countryCode)));
     const matched = matches.filter((owner): owner is SavedContact => !!owner);
-    const conflict = matches.includes(null) || new Set(matched.map((owner) => owner.id)).size > 1;
-    const fallback = matched[0];
-    if (conflict || !fallback) return { existing: false, conflict, updates: [] };
     const signal = "signalLinks" in contact;
     const platform = signal ? "signal" : "telegram";
     const links = signal ? contact.signalLinks : contact.telegramLinks;
+    const present = contact.phones.map((phone) => linksByPlatform[platform].has(phoneKey(phone, countryCode)));
+    if (links.length && present.every(Boolean)) return { existing: true, conflict: false, updates: [] };
+    const conflict = matches.includes(null) || new Set(matched.map((owner) => owner.id)).size > 1;
+    const fallback = matched[0];
+    if (conflict || !fallback) return { existing: false, conflict, updates: [] };
     const updates = links.flatMap((link, index) => {
       const owner = matches[index] ?? fallback;
-      return linksByPlatform[platform].has(phoneKey(contact.phones[index], countryCode)) ? [] : [{ owner, link }];
+      return present[index] ? [] : [{ owner, link }];
     });
     return { existing: true, conflict: false, updates };
   }

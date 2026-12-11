@@ -425,7 +425,7 @@ export default function AppShell({
   // back button sits top left, labelled with where it goes; the ••• menu stays on wide screens.
   const phoneDetail = covered && !!panel && panel.kind !== "chat" && panel.kind !== "share";
   const contactTaskOpen = section === "add_contact" &&
-    ((!guestAccount && ["contacts", "signal", "telegram"].includes(page.url.searchParams.get("import") ?? "")) ||
+    (["contacts", "signal", "telegram"].includes(page.url.searchParams.get("import") ?? "") ||
       (!REAL_BACKEND && page.url.searchParams.get("recover") === "contacts"));
   // An open chat never hides its bars while scrolling (Marco, 29 Nov 2026: the header, the field
   // and the tab bar stay); People, Posts, Events, Spaces and profiles keep the scroll-hide.
