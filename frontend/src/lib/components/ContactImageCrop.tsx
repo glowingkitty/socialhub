@@ -5,9 +5,10 @@ import { CENTER, type CropShape } from "#lib/profile-crop";
 import ProfileCropEditor from "./ProfileCropEditor";
 import "./ContactImageCrop.css";
 
-export default function ContactImageCrop({ file, shape, onCancel, onSave }: {
+export default function ContactImageCrop({ file, shape, label = "Crop contact photo", onCancel, onSave }: {
   file: File;
   shape: CropShape;
+  label?: string;
   onCancel: () => void;
   onSave: (photo: Blob) => void | Promise<void>;
 }) {
@@ -45,7 +46,7 @@ export default function ContactImageCrop({ file, shape, onCancel, onSave }: {
   return <Modal aria-label="Crop photo" className="contact-image-crop" onClose={() => { if (!saving) onCancel(); }}>
     <h2>Crop photo</h2>
     {source ? <ProfileCropEditor src={source.preview} shape={shape} point={point} onChange={setPoint}
-      label="Crop contact photo" alt="Contact photo" /> : error ? null : <p role="status">Preparing photo…</p>}
+      label={label} alt="Selected photo" /> : error ? null : <p role="status">Preparing photo…</p>}
     {error ? <p role="alert">{error}</p> : null}
     <div className="contact-image-crop-actions">
       <button type="button" className="button outline" onClick={onCancel} disabled={saving}>Cancel</button>

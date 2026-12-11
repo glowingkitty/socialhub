@@ -1,4 +1,5 @@
 import { forwardRef, type ReactNode } from "react";
+import "./ImageUpload.css";
 import { PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
 
 export function UploadIcon() {
@@ -22,14 +23,15 @@ export const ImageFileInput = forwardRef<HTMLInputElement, {
     }} />;
 });
 
-export default function ImageUpload({ label, children, className = "button outline", disabled, onChoose }: {
+export default function ImageUpload({ label, children, className = "button outline", disabled, onChoose, component }: {
   label: string;
   children?: ReactNode;
+  component?: string;
   className?: string;
   disabled?: boolean;
   onChoose: (file: File) => void;
 }) {
-  return <label className={className}>
+  return <label className={`image-upload ${className}`} data-component={component}>
     <UploadIcon />
     {children ? <span aria-hidden="true">{children}</span> : null}
     <ImageFileInput label={label} disabled={disabled} onChoose={onChoose} />

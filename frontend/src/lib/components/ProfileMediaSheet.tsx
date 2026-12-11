@@ -146,7 +146,7 @@ function PictureSlot({ kind }: { kind: ProfileImageKind }) {
             <button type="button" className="button outline" onClick={picker.reset} data-component="ProfileMediaSheet">Cancel</button>
           </>
         ) : (
-          <ImageUpload className={["button", state.step === "empty" ? "primary" : "outline", busy ? "disabled" : ""].filter(Boolean).join(" ")} label={kind === "private" ? "Choose a private photo" : "Choose a public photo"} disabled={busy} onChoose={(file) => void picker.choose(file)}>{state.step === "done" ? "Replace" : state.step === "rejected" ? "Choose another" : "Add"}</ImageUpload>
+          <ImageUpload component="ProfileMediaSheet" className={["button", state.step === "empty" ? "primary" : "outline", busy ? "disabled" : ""].filter(Boolean).join(" ")} label={kind === "private" ? "Choose a private photo" : "Choose a public photo"} disabled={busy} onChoose={(file) => void picker.choose(file)}>{state.step === "done" ? "Replace" : state.step === "rejected" ? "Choose another" : "Add"}</ImageUpload>
         )}
         {state.step === "done" ? (
           <>

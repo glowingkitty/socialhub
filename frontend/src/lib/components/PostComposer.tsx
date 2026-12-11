@@ -1,3 +1,4 @@
+import { UploadIcon } from "./ImageUpload";
 import { flushSync } from "react-dom";
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import AudienceIcon from "./AudienceIcon";
@@ -1105,7 +1106,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
         {/* Photo and video: iOS Safari opens the camera with both modes for this accept list. */}
         <input ref={camera} hidden type="file" accept="image/*,video/*" capture="environment" onChange={chooseFiles} />
         <button type="button" aria-label="Add photos or a video" title="Add photos or a video" disabled={working || suspended}
-          aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><Icon name="attachment" width={20} height={20} /></button>
+          aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><UploadIcon /></button>
         <button type="button" className="composer-camera" data-available={hasCamera || undefined}
           aria-label="Take a photo or video" title="Take a photo or video" disabled={working || suspended} aria-expanded={state.picker === "camera"}
           onClick={() => {

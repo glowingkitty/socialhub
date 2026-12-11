@@ -36,7 +36,7 @@ export default function MessageBubble(props: Props) {
   const { animateSend } = props;
   useLayoutEffect(() => {
     if (!animateSend?.() || !bubble.current || reducedMotion()) return;
-    bubble.current.animate([{ scale: ".94", opacity: .7 }, { scale: "1", opacity: 1 }],
+    bubble.current.animate([{ scale: ".94", transformOrigin: "right bottom" }, { scale: "1", transformOrigin: "right bottom" }],
       { duration: 210, easing: "cubic-bezier(.2,.7,.3,1)" });
   }, [animateSend]);
   const author = own ? undefined : authorName;

@@ -16,7 +16,7 @@ async function openScanner(page: Page) {
   await expect(page.getByRole('heading', { name: 'Tap via NFC or scan QR code' })).toBeVisible();
 }
 
-test('manual entry: photo, nearby place, prefilled home city, phone, then saved view and grid', async ({ page }) => {
+test('manual entry: photo, nearby place, derived home city, phone, then saved view and grid', async ({ page }) => {
   const calls = await mockPlaces(page);
   await trackGeolocation(page);
   await openScanner(page);
@@ -121,7 +121,7 @@ test('nearby places fall back to Photon when Overpass is unavailable', async ({ 
 
 test.describe('without location permission', () => {
   test.use({ permissions: [] });
-  test('denied location falls back to typing; meeting place prefills the home city', async ({ page, context }) => {
+  test('denied location falls back to typing; meeting place saves without a home address', async ({ page, context }) => {
     await context.clearPermissions();
     await page.addInitScript(() => {
       (window as unknown as { __geoCalls: number }).__geoCalls = 0;

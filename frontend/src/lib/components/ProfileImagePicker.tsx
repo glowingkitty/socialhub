@@ -104,7 +104,7 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
           {state.step === "done" && onReposition ? (
             <button type="button" className="button outline" onClick={onReposition} aria-label={`Reposition ${copy.title.toLowerCase()}`} data-component="ProfileImagePicker">Reposition</button>
           ) : null}
-          {state.step !== "cropping" ? <ImageUpload className={["button", state.step === "empty" ? "primary" : "outline", "pip-choose", busy ? "disabled" : ""].filter(Boolean).join(" ")} label={kind === "private" ? "Choose a private photo" : "Choose a public photo"} disabled={busy} onChoose={onChoose}>{chooseLabel}</ImageUpload> : null}
+          {state.step !== "cropping" ? <ImageUpload component="ProfileImagePicker" className={["button", state.step === "empty" ? "primary" : "outline", "pip-choose", busy ? "disabled" : ""].filter(Boolean).join(" ")} label={kind === "private" ? "Choose a private photo" : "Choose a public photo"} disabled={busy} onChoose={onChoose}>{chooseLabel}</ImageUpload> : null}
           {state.step === "rejected" && onCancel ? (
             <button type="button" className="button outline" onClick={onCancel} data-component="ProfileImagePicker">Cancel</button>
           ) : null}

@@ -100,7 +100,7 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
           <button type="button" className="button primary" onClick={() => onSave(point)} data-component="ProfileBackgroundPicker">Try again</button>
         ) : null}
         {state.step !== "cropping" ? (
-          <ImageUpload className={["button", state.step === "empty" ? "primary" : "outline", "pbp-choose", busy ? "disabled" : ""].filter(Boolean).join(" ")} label={`Choose a ${kind} background`} disabled={busy} onChoose={onChoose}>{chooseLabel}</ImageUpload>
+          <ImageUpload component="ProfileBackgroundPicker" className={["button", state.step === "empty" ? "primary" : "outline", "pbp-choose", busy ? "disabled" : ""].filter(Boolean).join(" ")} label={`Choose a ${kind} background`} disabled={busy} onChoose={onChoose}>{chooseLabel}</ImageUpload>
         ) : null}
         {state.step === "done" ? (
           <>

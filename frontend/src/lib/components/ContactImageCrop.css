@@ -17,9 +17,3 @@
   gap: .5rem;
   margin-top: 1rem;
 }
-[data-component="ProfileImagePicker"] label.button,
-[data-component="ProfileBackgroundPicker"] label.button,
-[data-component="ProfileMediaSheet"] label.button,
-.profile-media-tabs label.button {
-  gap: .5rem;
-}

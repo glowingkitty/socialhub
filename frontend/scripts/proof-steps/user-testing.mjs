@@ -12,16 +12,17 @@ export default async function (page, { checkpoint, caption }) {
   caption("Pinch inward to see twice as many profiles per row.");
   await checkpoint("people-compact");
 
-  await page.goto("/people?person=marco");
+  await page.goto(new URL("/people?person=marco", page.url()).href);
   await page.getByRole("tab", { name: "About me", exact: true }).click();
-  const block = page.getByRole("button", { name: "Block", exact: true });
+  const panel = page.getByRole("region", { name: "Profile details" });
+  const block = panel.getByRole("button", { name: "Block", exact: true });
   await block.scrollIntoViewIfNeeded();
   await expect(block).toBeVisible();
-  await expect(page.getByRole("button", { name: "Report", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Report", exact: true })).toBeVisible();
   caption("Block and Report sit at the end of About me.");
   await checkpoint("profile-about");
 
-  await page.goto("/#add_contact");
+  await page.goto(new URL("/#add_contact", page.url()).href);
   await page.getByRole("button", { name: "Add a contact manually" }).click();
   const form = page.getByRole("region", { name: "Enter a contact" });
   await form.getByLabel("Name", { exact: true }).fill("Robin Lee");
@@ -41,7 +42,7 @@ export default async function (page, { checkpoint, caption }) {
   await expect(details.getByRole("img", { name: "Photo of Robin Lee" })).toHaveAttribute("src", /^blob:/);
   await checkpoint("contact-photo");
 
-  await page.goto("/#chats");
+  await page.goto(new URL("/#chats", page.url()).href);
   await page.getByRole("button", { name: /^Open conversation with Friday Makers/ }).first().click();
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("See you at the workshop!");
   await page.getByRole("button", { name: "Send", exact: true }).click();

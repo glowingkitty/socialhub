@@ -131,3 +131,13 @@ test('scanner screen variants in light and dark', async ({ page }, info) => {
   await healthy(page);
   await shot(page, 'form-dark', info.project.name);
 });
+
+test('meeting date precision preserves the year without inventing a month', async ({ page }) => {
+  await preview(page, 'ContactForm', 'monthAndYear');
+  const precision = page.getByRole('combobox', { name: 'When you met', exact: true });
+  const month = page.getByRole('combobox', { name: 'Month', exact: true });
+  await expect(month).toHaveValue('06');
+  await precision.selectOption('year');
+  await expect(page.getByRole('textbox', { name: 'Year', exact: true })).toHaveValue('2024');
+  await expect(month).toHaveCount(0);
+});
