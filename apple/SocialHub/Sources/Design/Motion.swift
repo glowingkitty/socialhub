@@ -5,22 +5,21 @@
 // Web counterparts: frontend/src/lib/motion.ts, frontend/src/App.tsx (AnimatedSections),
 // frontend/src/lib/styles.css (button press feedback)
 import SwiftUI
+import SocialHubKit
 
 enum Motion {
-    /// cubic-bezier(0.65, 0, 0.35, 1), 360 ms: detail pages and panels sliding in/out.
-    static let page = Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.36)
-    /// Section switch: 300 ms, 28pt slide plus fade.
-    static let section = Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.30)
-    static let sectionShift: CGFloat = 28
-    /// 220 ms: FAB show/hide, small reveals.
-    static let small = Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.22)
-    static let chrome = Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.25)
-    /// Reduced-motion replacement: 200 ms crossfade.
-    static let fade = Animation.easeInOut(duration: 0.2)
-    /// cubic-bezier(.2,.8,.2,1) 140 ms: button press scale.
-    static let press = Animation.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.14)
-    /// cubic-bezier(0.22, 1, 0.36, 1): continuing a finger movement.
-    static let easeOut = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.36)
+    static let page = animation(DesignTokens.easeInOut, milliseconds: DesignTokens.durationPage)
+    static let section = animation(DesignTokens.easeInOut, milliseconds: DesignTokens.durationSection)
+    static let sectionShift: CGFloat = DesignTokens.sectionShift
+    static let small = animation(DesignTokens.easeInOut, milliseconds: DesignTokens.durationSmall)
+    static let chrome = animation(DesignTokens.easeInOut, milliseconds: DesignTokens.durationChrome)
+    static let fade = Animation.easeInOut(duration: DesignTokens.durationFade / 1000)
+    static let press = animation(DesignTokens.easePress, milliseconds: DesignTokens.durationPress)
+    static let easeOut = animation(DesignTokens.easeOut, milliseconds: DesignTokens.durationPage)
+
+    private static func animation(_ curve: DesignTokens.Curve, milliseconds: Double) -> Animation {
+        .timingCurve(curve.x1, curve.y1, curve.x2, curve.y2, duration: milliseconds / 1000)
+    }
 
     /// True when the system or the test launch argument asks for reduced motion.
     static var forcedReduced: Bool { ProcessInfo.processInfo.arguments.contains("-SHReduceMotion") }

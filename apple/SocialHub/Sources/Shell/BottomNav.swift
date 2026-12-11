@@ -24,7 +24,7 @@ struct BottomNav: View {
                 let current = item == active
                 let count = item == .people ? model.guest.requests.count : 0
                 Button { select(item) } label: {
-                    VStack(spacing: 2) {
+                    VStack(spacing: DesignTokens.space2) {
                         IconView(icon(for: item), size: 28)
                         Text(item.title)
                             .font(current ? TextRole.navLabelActive : TextRole.navLabel)
@@ -57,7 +57,7 @@ struct BottomNav: View {
                 .accessibilityIdentifier("tab-\(item.rawValue)")
             }
         }
-        .padding(4)
+        .padding(DesignTokens.navInset)
         .frame(maxWidth: widthLimit)
         .frame(height: Self.height)
         .background(Capsule().fill(theme.navBg).background(.ultraThinMaterial, in: Capsule()))

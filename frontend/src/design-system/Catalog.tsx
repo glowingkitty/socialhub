@@ -110,7 +110,7 @@ export default function Catalog({ title, defaultPalette, initialTheme = "light",
   }
 
   return (
-    <div className="design-catalog" data-token-scope="" data-palette={paletteId} data-theme={mode} style={overrides}>
+    <main className="design-catalog" data-token-scope="" data-palette={paletteId} data-theme={mode} style={overrides}>
       <div className="design-shell">
         <header className="design-header">
           <div>
@@ -225,6 +225,6 @@ export default function Catalog({ title, defaultPalette, initialTheme = "light",
           </div>
         </section>
       </div>
-    </div>
+    </main>
   );
 }

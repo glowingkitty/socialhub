@@ -1114,7 +1114,7 @@ struct MessageBubble: View {
             } else if let attachment = message.attachment {
                 GridRow {
                     Text(message.text.isEmpty ? "File: \(attachment)" : "\(message.text)\nFile: \(attachment)")
-                        .font(.lexend(16)).foregroundStyle(theme.ink)
+                        .font(.lexend(DesignTokens.fontBody)).foregroundStyle(theme.ink)
                 }
             } else if message.callTranscript == nil, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
 
@@ -1123,7 +1123,7 @@ struct MessageBubble: View {
                         ChatLinkCard(url: linkAddress, preview: message.details?.linkPreview)
                     } else {
                         Text(messageText)
-                            .font(.lexend(16))
+                            .font(.lexend(DesignTokens.fontBody))
                             .lineSpacing(2.4)
                             .foregroundStyle(theme.ink)
                             .tint(theme.ink)
@@ -1154,7 +1154,7 @@ struct MessageBubble: View {
             }
         }
         .padding(.top, 10.4)
-        .padding(.horizontal, 12.8)
+        .padding(.horizontal, DesignTokens.bubblePaddingInline)
         .padding(.bottom, 5.6)
         .background(bubbleShape.fill(own ? theme.accentSoft : theme.surface))
         .shadow(color: theme.ink.opacity(0.08), radius: 0.5, x: 0, y: 1)
@@ -1228,8 +1228,8 @@ struct MessageBubble: View {
     }
 
     private var bubbleShape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: own ? 16 : 3.2,
-                               bottomTrailingRadius: own ? 3.2 : 16, topTrailingRadius: 16, style: .continuous)
+        UnevenRoundedRectangle(topLeadingRadius: DesignTokens.radiusBubble, bottomLeadingRadius: own ? DesignTokens.radiusBubble : DesignTokens.radiusBubbleTail,
+                               bottomTrailingRadius: own ? DesignTokens.radiusBubbleTail : DesignTokens.radiusBubble, topTrailingRadius: DesignTokens.radiusBubble, style: .continuous)
     }
 
     private func stickerView(_ sticker: MessageSticker) -> some View {

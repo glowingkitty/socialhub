@@ -205,6 +205,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Design system. `DesignTokensTests` checks palette fallback, appearance values and aliases.
+  `DesignCatalogUITests` covers both appearances on iPhone, iPad and Mac and the report error on
+  iPhone and iPad. Reference states use `design-foundations`, `design-sheet` and `design-sheet-error`.
+
 - Document attachments. `SVGAttachmentTests` checks the static SVG allowlist, canvas limits and
   thumbnail storage acknowledgements. `ChatFilesUITests.testDocumentPreviewsAndRasterizedSVG`
   covers PDF, DOCX, XLSX and SVG through the synthetic file-picker seam. Reference states match
@@ -3428,6 +3432,13 @@ The web and iPhone recordings show the same two seeded conversations. TestFlight
 UI cases are listed under "Written but unrun".
 
 ## Pending web changes
+
+- Design system parity review. The hidden native catalog opens with `socialhub://design` and
+  uses the same palette roles, typography scale, fixtures and report states as `/design`. The
+  browser-local editor is an allowed browser-only workflow. Native safe areas, Close and link
+  handling follow platform conventions. Native palette controls and specimen spacing still differ
+  visually, and the native catalog needs a rendered comparison of the named screenshots on the
+  supported Apple platforms.
 - Compare named native screenshots to the web reference on iPhone and iPad simulators. Check
   in particular Quick Look's DOCX/XLSX thumbnail coverage and document text layout against the
   browser's bounded text/cell snapshot. The App Store/TestFlight batch builds iOS and macOS.

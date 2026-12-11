@@ -245,7 +245,7 @@ struct PostCard: View {
                         .foregroundStyle(theme.accent)
                 }
             }
-                .font(.lexend(16, .medium))
+                .font(.lexend(DesignTokens.fontBody, .medium))
                 .lineSpacing(metrics.wide ? 6 : 0)
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -285,9 +285,9 @@ struct PostCard: View {
             if visiblePanel == nil { cardHeight = height }
         }
         .background(theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: DesignTokens.radius, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+        .shadow(color: theme.shadow, radius: DesignTokens.shadow.blur / 2, x: DesignTokens.shadow.x, y: DesignTokens.shadow.y)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("post-\(item.id)")
         .onAppear {

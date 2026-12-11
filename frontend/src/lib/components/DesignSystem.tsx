@@ -11,7 +11,6 @@ import chips from "./InterestChips.preview";
 import message, { variants as messageStates } from "./MessageBubble.preview";
 import post, { variants as postStates } from "./PostCard.preview";
 import profile, { variants as profileStates } from "./ProfileHeader.preview";
-import report from "./ReportSheet.preview";
 import type { Section } from "#lib/types";
 import "./DesignSystem.css";
 
@@ -25,7 +24,7 @@ function ReportSample() {
     <div className="design-sample-row">
       <button type="button" className="button primary" onClick={() => setSample("report")}>Open report sheet</button>
       <button type="button" className="button outline" onClick={() => setSample("error")}>Try report error</button>
-      {sample && <ReportSheet {...report} noun="post" onClose={() => setSample(null)} report={async (category) => {
+      {sample && <ReportSheet noun="post" encrypted={false} authorName="Rowan" humanReview={async () => {}} hide={async () => {}} block={() => {}} onClose={() => setSample(null)} report={async (category) => {
         await new Promise((resolve) => setTimeout(resolve, 750));
         if (sample === "error") throw new Error("Sample request failed");
         return { id: "design-sample", result: "allowed", category };
@@ -45,19 +44,10 @@ const typography = tokens.groups.find(({ name }) => name === "typography")!.toke
     </div>
   ));
 
-const rules = [
-  { title: "Wide and narrow layouts", body: "From 900 px on web, keep the section list visible beside its detail pane. A detail covers the list on narrower screens. Preserve the selected detail on a wide-screen tab switch." },
-  { title: "Sheets and dialogs", body: "Use a bottom sheet on narrow screens and a centred card on wide screens. Scroll the sheet as a single surface when its content exceeds the viewport. Close with the close control, Escape on web, or a supported downward swipe. Return focus to the opener." },
-  { title: "Scroll ownership", body: "Give the list and the detail pane independent scroll positions. Keep the underlying position when opening a sheet, menu or detail. Keep scroll affordances near the surface they control." },
-  { title: "Menus and navigation", body: "Anchor an action menu to its trigger, keep it in the viewport, and dismiss it when an action is chosen or focus returns to the trigger. Keep the active tab visible and label its selected state." },
-  { title: "Control states", body: "Give every interactive control a visible keyboard focus state. Hover previews the action, press confirms contact, and disabled controls cannot activate. Show loading in place and explain errors next to the affected control." },
-  { title: "Motion", body: "Use position and opacity for navigation transitions. With reduced motion, use brief opacity changes or immediate feedback without movement." },
-];
-
 export default function DesignSystem({ initialTheme }: Props) {
   const [active, setActive] = useState<Section>("people");
   const [chip, setChip] = useState(false);
-  return <Catalog {...tokens} title="SocialHub" initialTheme={initialTheme} rules={rules} typography={typography} sections={[
+  return <Catalog {...tokens} title="SocialHub" initialTheme={initialTheme} typography={<><p className="design-font-family">{tokens.groups.find(({ name }) => name === "typography")?.tokens.find(({ id }) => id === "font-family")?.css.split(",")[0].replaceAll('"', "")}</p>{typography}</>} sections={[
     { title: "Atoms", specimens: [
       { title: "Buttons", states: "Default, hover, pressed, disabled, loading and error", children:
         <div className="design-sample-row">

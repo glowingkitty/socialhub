@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 
 const check = process.argv.includes("--check");
 const [source, web, swift] = process.argv.slice(2).filter((arg) => arg !== "--check");
-const { defaultPalette, palettes, tokens } = JSON.parse(await readFile(source, "utf8"));
+const { defaultPalette, palettes, tokens, rules = [] } = JSON.parse(await readFile(source, "utf8"));
 const all = Object.fromEntries(Object.values(tokens).flatMap(Object.entries));
 const variable = (name) => `var(--${name})`;
 const cssValue = ({ type, value }) => {
@@ -55,7 +55,7 @@ async function emit(path, content) {
 }
 
 await emit(join(web, "tokens.css"), css);
-await emit(join(web, "catalog.json"), JSON.stringify({ defaultPalette, palettes, groups }, null, 2) + "\n");
+await emit(join(web, "catalog.json"), JSON.stringify({ defaultPalette, palettes, groups, rules }, null, 2) + "\n");
 
 if (swift) {
   const camel = (id) => id.replace(/-(\w)/g, (_, c) => c.toUpperCase());
@@ -83,6 +83,13 @@ if (swift) {
     `        case ("${id}", ${index === 1}): return Colors(${argumentsFor(colors)})`)).join("\n");
   const info = palettes.map(({ id, name, description, swatch }) =>
     `        Palette(id: ${JSON.stringify(id)}, name: ${JSON.stringify(name)}, description: ${JSON.stringify(description)}, swatch: ${rgba(swatch)})`).join(",\n");
+  const catalogGroups = groups.map(({ name, tokens }) =>
+    `        TokenGroup(name: ${JSON.stringify(name)}, tokens: [
+${tokens.map(({ id, css, type }) =>
+      `            Sample(id: ${JSON.stringify(id)}, css: ${JSON.stringify(css)}, type: ${JSON.stringify(type)})`).join(",\n")}
+        ])`).join(",\n");
+  const catalogRules = rules.map(({ title, body }) =>
+    `        Rule(title: ${JSON.stringify(title)}, body: ${JSON.stringify(body)})`).join(",\n");
   await emit(swift, `// ${header}
 public enum DesignTokens {
     public struct Colors: Sendable {
@@ -103,7 +110,33 @@ ${names.map((name) => `        public let ${camel(name)}: UInt32`).join("\n")}
         public let opacity: Double
     }
 
+    public struct Sample: Sendable, Identifiable {
+        public let id, css, type: String
+    }
+    public struct TokenGroup: Sendable, Identifiable {
+        public var id: String { name }
+        public let name: String
+        public let tokens: [Sample]
+    }
+    public struct Rule: Sendable, Identifiable {
+        public var id: String { title }
+        public let title, body: String
+    }
+
+    public static let catalogGroups = [
+${catalogGroups}
+    ]
+    public static let catalogRules: [Rule] = [
+${catalogRules}
+    ]
+
     public static let defaultPalette = ${JSON.stringify(defaultPalette)}
+    public static func colorSamples(palette: String, dark: Bool) -> [(String, UInt32)] {
+        let values = colors(palette: palette, dark: dark)
+        return [
+${names.map((name) => `            ("${name}", values.${camel(name)})`).join(",\n")}
+        ]
+    }
     public static let palettes = [
 ${info}
     ]

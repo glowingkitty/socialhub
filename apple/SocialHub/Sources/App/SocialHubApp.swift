@@ -179,6 +179,7 @@ struct RootView: View {
     @Environment(\.colorScheme) private var systemScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showsDesign = ProcessInfo.processInfo.arguments.contains("-SHDesign")
 
     private var dark: Bool {
         switch model.settings.appearance {
@@ -207,6 +208,11 @@ struct RootView: View {
             }
             .animation(Motion.fade, value: model.guest.signupOpen)
             .animation(Motion.fade, value: model.deviceApprovalCode)
+            .overlay {
+                if showsDesign {
+                    DesignCatalogView(dark: dark) { showsDesign = false }
+                }
+            }
             // App lock (Features/Security/AppLock.swift): over everything, off by default.
             .overlay {
                 if model.appLock.locked {
@@ -262,7 +268,13 @@ struct RootView: View {
             // author's profile with the post pinned) and invite links `/i/<token>#f=…&n=…` (the
             // invite sheet over People); universal links arrive as a browsing activity whose
             // webpageURL keeps the fragment.
-            .onOpenURL { model.openPostURL($0) }
+            .onOpenURL { url in
+                if url.scheme == "socialhub", url.host == "design", url.path.isEmpty || url.path == "/" {
+                    showsDesign = true
+                } else {
+                    model.openPostURL(url)
+                }
+            }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL { model.openPostURL(url) }
             }
