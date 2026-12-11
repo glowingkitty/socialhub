@@ -197,7 +197,7 @@ test('readers open previous end-to-end encrypted post versions', async ({ page, 
     await edit.getByRole('textbox', { name: 'Post text' }).fill(edited);
     await edit.getByRole('button', { name: 'Save' }).click();
     await expect(edit).toHaveCount(0);
-    captions.endStep('The author edits a met-only post after publishing it.');
+    captions.endStep('The reader signs in and connects with the author, who edits a met-only post.');
 
     await page.goto('/#posts');
     await article(page, edited).getByRole('button', { name: 'Post options' }).click();
@@ -208,6 +208,7 @@ test('readers open previous end-to-end encrypted post versions', async ({ page, 
     await settled(page);
     await page.screenshot({ path: info.outputPath('private-post-edit-history.png'), scale: 'css' });
     captions.endStep('The reader opens edit history and sees the original signed, encrypted version.');
+    await captions.save();
   } finally {
     await context.close();
   }
