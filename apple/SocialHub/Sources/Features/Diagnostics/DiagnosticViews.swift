@@ -40,7 +40,10 @@ struct ProblemReportView: View {
                     if hasCrashes {
                         diagnosticButton(L10n.Settings.diagnosticsIncludeCrashes, primary: false) {
                             includeCrashes.toggle()
+                            id = UUID()
+                            failed = false
                         }
+                        .disabled(busy)
                         .accessibilityAddTraits(includeCrashes ? [.isSelected] : [])
                     }
                     DiagnosticEntries(entries: reviewedEntries)
@@ -132,13 +135,18 @@ struct ProblemReportView: View {
     }
 
     private func send() {
+        guard !busy else { return }
+        let reference = id.uuidString.lowercased()
+        let text = description
+        let logs = reviewedEntries
+        let image = screenshot
         busy = true
         failed = false
         Task {
             defer { busy = false }
             do {
-                receipt = try await Diagnostics.shared.send(id: id.uuidString.lowercased(),
-                    description: description, entries: reviewedEntries, screenshot: screenshot)
+                receipt = try await Diagnostics.shared.send(id: reference,
+                    description: text, entries: logs, screenshot: image)
             } catch { failed = true }
         }
     }
