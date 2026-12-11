@@ -5,6 +5,7 @@ import {
   type OwnInterest,
 } from "#lib/interests";
 import { friendlyError } from "#lib/backend/errors";
+import { t, useLanguage } from "#lib/i18n";
 import { GlobeGlyph, LockGlyph } from "./InterestGlyphs";
 import "./InterestPicker.css";
 
@@ -31,6 +32,7 @@ interface Props {
  * tags, each checked against the community guidelines before it is added.
  */
 export default function InterestPicker({ value, onChange, mode = "profile", allowPublic = true, checkTag, initialQuery = "", initialCategory }: Props) {
+  useLanguage();
   const id = useId();
   const gathering = mode === "gathering";
   const categories = interestCategories();
@@ -57,25 +59,25 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
       return;
     }
     if (gathering && value.length >= limit) {
-      setMessage({ text: `You can add up to ${limit} interests.`, alert: true });
+      setMessage({ text: t("interests.limitGathering", { count: limit }), alert: true });
       return;
     }
     const next = addInterest(value, key, defaultVisibility);
     if (next.problem) setMessage({ text: next.problem, alert: true });
     else {
       onChange(next.list);
-      setMessage({ text: `${interestLabel(key)} added.`, alert: false });
+      setMessage({ text: t("interests.added", { label: interestLabel(key) }), alert: false });
     }
   }
 
   async function addCustom() {
     const problem = tagProblem(trimmed);
     if (problem) return setMessage({ text: problem, alert: true });
-    if (customCount >= MAX_CUSTOM_TAGS) return setMessage({ text: `You can add up to ${MAX_CUSTOM_TAGS} of your own tags.`, alert: true });
+    if (customCount >= MAX_CUSTOM_TAGS) return setMessage({ text: t("interests.tooManyCustomTags", { count: MAX_CUSTOM_TAGS }), alert: true });
     // Your own tags start private: only people you've met see them until you make one public.
     const visibility: OwnInterest["visibility"] = "private";
     setBusy(trimmed);
-    setMessage({ text: "Checking your tag…", alert: false });
+    setMessage({ text: t("interests.checkingTag"), alert: false });
     try {
       const result = await checkTag!(trimmed, visibility);
       if (!result.ok) return setMessage({ text: result.reason, alert: true });
@@ -84,9 +86,9 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
       if (next.problem) return setMessage({ text: next.problem, alert: true });
       onChange(next.list);
       setQuery("");
-      setMessage({ text: `${interestLabel(key)} added${result.curated ? "" : " as your own tag"}.`, alert: false });
+      setMessage({ text: t(result.curated ? "interests.added" : "interests.addedOwnTag", { label: interestLabel(key) }), alert: false });
     } catch (error) {
-      setMessage({ text: friendlyError(error, "Your tag couldn’t be checked. Try again."), alert: true });
+      setMessage({ text: friendlyError(error, t("interests.checkFailed")), alert: true });
     } finally {
       setBusy("");
     }
@@ -101,13 +103,13 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
         const result = await checkTag(customText(item.key), "public");
         if (!result.ok) return setMessage({ text: result.reason, alert: true });
       } catch (error) {
-        return setMessage({ text: friendlyError(error, "Your tag couldn’t be checked. Try again."), alert: true });
+        return setMessage({ text: friendlyError(error, t("interests.checkFailed")), alert: true });
       } finally {
         setBusy("");
       }
     }
     onChange(value.map((entry) => (entry.key === item.key ? { ...entry, visibility } : entry)));
-    setMessage({ text: `${interestLabel(item.key)} is now ${visibility === "public" ? "public" : "private: only people you’ve met see it"}.`, alert: false });
+    setMessage({ text: t(visibility === "public" ? "interests.nowPublic" : "interests.nowPrivate", { label: interestLabel(item.key) }), alert: false });
   }
 
   const option = (key: string, via?: string) => {
@@ -116,7 +118,7 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
       <li key={key}>
         <button type="button" className="ip-option" aria-pressed={on} onClick={() => toggle(key)} data-interest={key} data-component="InterestPicker">
           <span>{interestLabel(key)}</span>
-          {via ? <small>matches “{via}”</small> : null}
+          {via ? <small>{t("interests.matchesSynonym", { text: via })}</small> : null}
         </button>
       </li>
     );
@@ -125,45 +127,45 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
   return (
     <div className={["interest-picker", gathering ? "gathering" : ""].filter(Boolean).join(" ")} data-component="InterestPicker">
       <p className="ip-count" data-component="InterestPicker">
-        {gathering ? `${value.length} of ${limit} interests`
-          : `${curatedCount} of ${MAX_INTERESTS} interests · ${customCount} of ${MAX_CUSTOM_TAGS} own tags`}
+        {gathering ? t("interests.countGathering", { count: value.length, limit })
+          : t("interests.countProfile", { count: curatedCount, limit: MAX_INTERESTS, custom: customCount, customLimit: MAX_CUSTOM_TAGS })}
       </p>
       {value.length ? (
-        <ul className="ip-selected" aria-label={gathering ? "Chosen interests" : "Your interests"} data-component="InterestPicker">
+        <ul className="ip-selected" aria-label={gathering ? t("interests.a11yChosen") : t("interests.a11yYours")} data-component="InterestPicker">
           {value.map((item) => {
             const label = interestLabel(item.key);
             const isPublic = item.visibility === "public";
             return (
               <li key={item.key} className="ip-item" data-interest={item.key} data-visibility={gathering ? undefined : item.visibility} data-component="InterestPicker">
-                <span className="ip-item-label">{label}{isCustom(item.key) ? <small> · your tag</small> : null}</span>
+                <span className="ip-item-label">{label}{isCustom(item.key) ? <small> {t("interests.yourTagMarker")}</small> : null}</span>
                 {gathering ? null : (
                   <button type="button" className="ip-visibility" disabled={!!busy || (!isPublic && !allowPublic)}
-                    aria-label={`${label}: ${isPublic ? "public" : "private"}. Make it ${isPublic ? "private" : "public"}`}
-                    title={!allowPublic ? "Public interests need an account" : undefined}
+                    aria-label={t(isPublic ? "interests.a11yMakePrivate" : "interests.a11yMakePublic", { label })}
+                    title={!allowPublic ? t("interests.publicNeedsAccount") : undefined}
                     onClick={() => void setVisibility(item, isPublic ? "private" : "public")} data-component="InterestPicker">
                     {isPublic ? <GlobeGlyph /> : <LockGlyph />}
-                    <span>{busy === item.key ? "Checking…" : isPublic ? "Public" : "Private"}</span>
+                    <span>{busy === item.key ? t("interests.checking") : isPublic ? t("interests.public") : t("interests.private")}</span>
                   </button>
                 )}
-                <button type="button" className="ip-remove" aria-label={`Remove ${label}`} disabled={!!busy}
-                  onClick={() => { onChange(value.filter((entry) => entry.key !== item.key)); setMessage({ text: `${label} removed.`, alert: false }); }}
+                <button type="button" className="ip-remove" aria-label={t("interests.a11yRemove", { label })} disabled={!!busy}
+                  onClick={() => { onChange(value.filter((entry) => entry.key !== item.key)); setMessage({ text: t("interests.removed", { label }), alert: false }); }}
                   data-component="InterestPicker">×</button>
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="ip-empty" data-component="InterestPicker">{gathering ? "No interests yet." : "No interests yet. Pick a few so people can find what you have in common."}</p>
+        <p className="ip-empty" data-component="InterestPicker">{gathering ? t("interests.emptyGathering") : t("interests.emptyProfile")}</p>
       )}
       {gathering ? null : (
         <p className="ip-legend" data-component="InterestPicker">
-          <span><GlobeGlyph /> Public: on your public profile, for everyone.</span>
-          <span><LockGlyph /> Private: end-to-end encrypted, only for people you’ve met.</span>
+          <span><GlobeGlyph /> {t("interests.legendPublic")}</span>
+          <span><LockGlyph /> {t("interests.legendPrivate")}</span>
         </p>
       )}
       <label className="ip-search" data-component="InterestPicker">
-        <span>Search interests</span>
-        <input type="search" value={query} maxLength={60} placeholder={gathering ? "Search, e.g. cycling" : "Search, e.g. bouldering"}
+        <span>{t("interests.searchLabel")}</span>
+        <input type="search" value={query} maxLength={60} placeholder={gathering ? t("interests.searchPlaceholderGathering") : t("interests.searchPlaceholder")}
           aria-describedby={`${id}-status`} autoComplete="off" enterKeyHint="done"
           onChange={(event) => { setQuery(event.currentTarget.value); setMessage(null); }}
           onKeyDown={(event) => {
@@ -178,25 +180,25 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
       </p>
       {trimmed ? (
         <>
-          <ul className="ip-options" aria-label={`Interests matching “${trimmed}”`} data-component="InterestPicker">
+          <ul className="ip-options" aria-label={t("interests.a11yMatching", { query: trimmed })} data-component="InterestPicker">
             {results.map(({ id: key, via }) => option(key, via))}
           </ul>
-          {!results.length && !canAddCustom ? <p className="ip-empty" data-component="InterestPicker">No interest matches “{trimmed}”.</p> : null}
+          {!results.length && !canAddCustom ? <p className="ip-empty" data-component="InterestPicker">{t("interests.noMatch", { query: trimmed })}</p> : null}
           {canAddCustom ? (
             <button type="button" className="button outline ip-add-custom" disabled={!!busy || customCount >= MAX_CUSTOM_TAGS} onClick={() => void addCustom()} data-component="InterestPicker">
-              {busy === trimmed ? "Checking…" : `Add “${trimmed}” as your own tag`}
+              {busy === trimmed ? t("interests.checking") : t("interests.addOwnTag", { tag: trimmed })}
             </button>
           ) : null}
           {canAddCustom ? (
             <p className="ip-hint" data-component="InterestPicker">
-              {customCount >= MAX_CUSTOM_TAGS ? `You already have ${MAX_CUSTOM_TAGS} own tags. Remove one to add another.`
-                : "Your own tags are checked against the community guidelines before they’re added, and start private."}
+              {customCount >= MAX_CUSTOM_TAGS ? t("interests.ownTagsFull", { count: MAX_CUSTOM_TAGS })
+                : t("interests.ownTagsHint")}
             </p>
           ) : null}
         </>
       ) : (
         <>
-          <div className="ip-categories" role="group" aria-label="Interest categories" data-component="InterestPicker">
+          <div className="ip-categories" role="group" aria-label={t("interests.a11yCategories")} data-component="InterestPicker">
             {categories.map((entry) => (
               <button key={entry.id} type="button" aria-pressed={category === entry.id} onClick={() => setCategory(entry.id)} data-component="InterestPicker">
                 {entry.label}

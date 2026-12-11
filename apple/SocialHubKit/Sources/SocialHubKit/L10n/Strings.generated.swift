@@ -83,6 +83,1069 @@ extension L10n {
         public static var yes: String { L10n.string("common.yes", "Yes") }
     }
 
+    public enum Interests {
+        /// {label}, also yours
+        public static func a11yAlsoYours(label: String) -> String { L10n.format("interests.a11yAlsoYours", "%1$@, also yours", [L10n.Arg.string(label)]) }
+        /// , also yours
+        public static var a11yAlsoYoursSuffix: String { L10n.string("interests.a11yAlsoYoursSuffix", ", also yours") }
+        /// , you both like this
+        public static var a11yBothLikeSuffix: String { L10n.string("interests.a11yBothLikeSuffix", ", you both like this") }
+        /// Interest categories
+        public static var a11yCategories: String { L10n.string("interests.a11yCategories", "Interest categories") }
+        /// {label}, private: only people you’ve met see it
+        public static func a11yChipPrivate(label: String) -> String { L10n.format("interests.a11yChipPrivate", "%1$@, private: only people you’ve met see it", [L10n.Arg.string(label)]) }
+        /// {label}, you both like this
+        public static func a11yChipShared(label: String) -> String { L10n.format("interests.a11yChipShared", "%1$@, you both like this", [L10n.Arg.string(label)]) }
+        /// Chosen interests
+        public static var a11yChosen: String { L10n.string("interests.a11yChosen", "Chosen interests") }
+        /// {label}: public. Make it private
+        public static func a11yMakePrivate(label: String) -> String { L10n.format("interests.a11yMakePrivate", "%1$@: public. Make it private", [L10n.Arg.string(label)]) }
+        /// {label}: private. Make it public
+        public static func a11yMakePublic(label: String) -> String { L10n.format("interests.a11yMakePublic", "%1$@: private. Make it public", [L10n.Arg.string(label)]) }
+        /// {label} matches “{text}”
+        public static func a11yMatchesSynonym(label: String, text: String) -> String { L10n.format("interests.a11yMatchesSynonym", "%1$@ matches “%2$@”", [L10n.Arg.string(label), L10n.Arg.string(text)]) }
+        /// Interests matching “{query}”
+        public static func a11yMatching(query: String) -> String { L10n.format("interests.a11yMatching", "Interests matching “%1$@”", [L10n.Arg.string(query)]) }
+        /// , private: only people you’ve met see it
+        public static var a11yPrivateSuffix: String { L10n.string("interests.a11yPrivateSuffix", ", private: only people you’ve met see it") }
+        /// Remove {label}
+        public static func a11yRemove(label: String) -> String { L10n.format("interests.a11yRemove", "Remove %1$@", [L10n.Arg.string(label)]) }
+        /// private
+        public static var a11yValuePrivate: String { L10n.string("interests.a11yValuePrivate", "private") }
+        /// public
+        public static var a11yValuePublic: String { L10n.string("interests.a11yValuePublic", "public") }
+        /// shared
+        public static var a11yValueShared: String { L10n.string("interests.a11yValueShared", "shared") }
+        /// Your interests
+        public static var a11yYours: String { L10n.string("interests.a11yYours", "Your interests") }
+        /// Add “{tag}” as your own tag
+        public static func addOwnTag(tag: String) -> String { L10n.format("interests.addOwnTag", "Add “%1$@” as your own tag", [L10n.Arg.string(tag)]) }
+        /// {label} added.
+        public static func added(label: String) -> String { L10n.format("interests.added", "%1$@ added.", [L10n.Arg.string(label)]) }
+        /// {label} added as your own tag.
+        public static func addedOwnTag(label: String) -> String { L10n.format("interests.addedOwnTag", "%1$@ added as your own tag.", [L10n.Arg.string(label)]) }
+        /// Causes
+        public static var categoryCauses: String { L10n.string("interests.categoryCauses", "Causes") }
+        /// Community
+        public static var categoryCommunity: String { L10n.string("interests.categoryCommunity", "Community") }
+        /// Crafts
+        public static var categoryCrafts: String { L10n.string("interests.categoryCrafts", "Crafts") }
+        /// Creative
+        public static var categoryCreative: String { L10n.string("interests.categoryCreative", "Creative") }
+        /// Culture
+        public static var categoryCulture: String { L10n.string("interests.categoryCulture", "Culture") }
+        /// Family & pets
+        public static var categoryFamily: String { L10n.string("interests.categoryFamily", "Family & pets") }
+        /// Fitness
+        public static var categoryFitness: String { L10n.string("interests.categoryFitness", "Fitness") }
+        /// Food & drink
+        public static var categoryFood: String { L10n.string("interests.categoryFood", "Food & drink") }
+        /// Games
+        public static var categoryGames: String { L10n.string("interests.categoryGames", "Games") }
+        /// Learning
+        public static var categoryLearning: String { L10n.string("interests.categoryLearning", "Learning") }
+        /// Lifestyle & wellbeing
+        public static var categoryLifestyle: String { L10n.string("interests.categoryLifestyle", "Lifestyle & wellbeing") }
+        /// Music
+        public static var categoryMusic: String { L10n.string("interests.categoryMusic", "Music") }
+        /// Outdoors
+        public static var categoryOutdoors: String { L10n.string("interests.categoryOutdoors", "Outdoors") }
+        /// Sports
+        public static var categorySports: String { L10n.string("interests.categorySports", "Sports") }
+        /// Tech
+        public static var categoryTech: String { L10n.string("interests.categoryTech", "Tech") }
+        /// You can change them any time in Edit profile.
+        public static var changeLater: String { L10n.string("interests.changeLater", "You can change them any time in Edit profile.") }
+        /// Your tag couldn’t be checked. Try again.
+        public static var checkFailed: String { L10n.string("interests.checkFailed", "Your tag couldn’t be checked. Try again.") }
+        /// Checking…
+        public static var checking: String { L10n.string("interests.checking", "Checking…") }
+        /// Checking your tag…
+        public static var checkingTag: String { L10n.string("interests.checkingTag", "Checking your tag…") }
+        /// {count, number} of {limit, number} interests
+        public static func countGathering(count: Int, limit: Int) -> String { L10n.format("interests.countGathering", "%1$lld of %2$lld interests", [L10n.Arg.int(count), L10n.Arg.int(limit)]) }
+        /// {count, number} of {limit, number} interests · {custom, number} of {customLimit, number} own tags
+        public static func countProfile(count: Int, limit: Int, custom: Int, customLimit: Int) -> String { L10n.format("interests.countProfile", "%1$lld of %2$lld interests · %3$lld of %4$lld own tags", [L10n.Arg.int(count), L10n.Arg.int(limit), L10n.Arg.int(custom), L10n.Arg.int(customLimit)]) }
+        /// No interests yet.
+        public static var emptyGathering: String { L10n.string("interests.emptyGathering", "No interests yet.") }
+        /// No interests yet. Pick a few so people can find what you have in common.
+        public static var emptyProfile: String { L10n.string("interests.emptyProfile", "No interests yet. Pick a few so people can find what you have in common.") }
+        /// Match any selected interest.
+        public static var filterHint: String { L10n.string("interests.filterHint", "Match any selected interest.") }
+        /// {count, plural, one {# interest in common} other {# interests in common}}
+        public static func inCommon(count: Int) -> String { L10n.plural("interests.inCommon", count: count, english: L10n.Forms(one: "%1$lld interest in common", other: "%1$lld interests in common"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Private: end-to-end encrypted, only for people you’ve met.
+        public static var legendPrivate: String { L10n.string("interests.legendPrivate", "Private: end-to-end encrypted, only for people you’ve met.") }
+        /// Public: on your public profile, for everyone.
+        public static var legendPublic: String { L10n.string("interests.legendPublic", "Public: on your public profile, for everyone.") }
+        /// You can add up to {count, number} interests.
+        public static func limitGathering(count: Int) -> String { L10n.format("interests.limitGathering", "You can add up to %1$lld interests.", [L10n.Arg.int(count)]) }
+        /// matches “{text}”
+        public static func matchesSynonym(text: String) -> String { L10n.format("interests.matchesSynonym", "matches “%1$@”", [L10n.Arg.string(text)]) }
+        /// 3D art
+        public static var name3dArt: String { L10n.string("interests.name3dArt", "3D art") }
+        /// 3D printing
+        public static var name3dPrinting: String { L10n.string("interests.name3dPrinting", "3D printing") }
+        /// Acroyoga
+        public static var nameAcroyoga: String { L10n.string("interests.nameAcroyoga", "Acroyoga") }
+        /// Acting
+        public static var nameActing: String { L10n.string("interests.nameActing", "Acting") }
+        /// Aerial arts
+        public static var nameAerialArts: String { L10n.string("interests.nameAerialArts", "Aerial arts") }
+        /// African food
+        public static var nameAfricanFood: String { L10n.string("interests.nameAfricanFood", "African food") }
+        /// Artificial intelligence
+        public static var nameAi: String { L10n.string("interests.nameAi", "Artificial intelligence") }
+        /// Alcohol-free drinks
+        public static var nameAlcoholFreeDrinks: String { L10n.string("interests.nameAlcoholFreeDrinks", "Alcohol-free drinks") }
+        /// Amateur radio
+        public static var nameAmateurRadio: String { L10n.string("interests.nameAmateurRadio", "Amateur radio") }
+        /// Animal welfare
+        public static var nameAnimalWelfare: String { L10n.string("interests.nameAnimalWelfare", "Animal welfare") }
+        /// Animation
+        public static var nameAnimation: String { L10n.string("interests.nameAnimation", "Animation") }
+        /// Anime
+        public static var nameAnime: String { L10n.string("interests.nameAnime", "Anime") }
+        /// Anti-racism
+        public static var nameAntiRacism: String { L10n.string("interests.nameAntiRacism", "Anti-racism") }
+        /// App development
+        public static var nameAppDevelopment: String { L10n.string("interests.nameAppDevelopment", "App development") }
+        /// Aquariums
+        public static var nameAquariums: String { L10n.string("interests.nameAquariums", "Aquariums") }
+        /// Arabic
+        public static var nameArabic: String { L10n.string("interests.nameArabic", "Arabic") }
+        /// Archery
+        public static var nameArchery: String { L10n.string("interests.nameArchery", "Archery") }
+        /// Architecture
+        public static var nameArchitecture: String { L10n.string("interests.nameArchitecture", "Architecture") }
+        /// Art
+        public static var nameArt: String { L10n.string("interests.nameArt", "Art") }
+        /// Art galleries
+        public static var nameArtGalleries: String { L10n.string("interests.nameArtGalleries", "Art galleries") }
+        /// Astronomy
+        public static var nameAstronomy: String { L10n.string("interests.nameAstronomy", "Astronomy") }
+        /// Athletics
+        public static var nameAthletics: String { L10n.string("interests.nameAthletics", "Athletics") }
+        /// Audiobooks
+        public static var nameAudiobooks: String { L10n.string("interests.nameAudiobooks", "Audiobooks") }
+        /// Babies
+        public static var nameBabies: String { L10n.string("interests.nameBabies", "Babies") }
+        /// Backpacking
+        public static var nameBackpacking: String { L10n.string("interests.nameBackpacking", "Backpacking") }
+        /// Backyard chickens
+        public static var nameBackyardChickens: String { L10n.string("interests.nameBackyardChickens", "Backyard chickens") }
+        /// Badminton
+        public static var nameBadminton: String { L10n.string("interests.nameBadminton", "Badminton") }
+        /// Baking
+        public static var nameBaking: String { L10n.string("interests.nameBaking", "Baking") }
+        /// Ballet
+        public static var nameBallet: String { L10n.string("interests.nameBallet", "Ballet") }
+        /// Ballroom dancing
+        public static var nameBallroomDancing: String { L10n.string("interests.nameBallroomDancing", "Ballroom dancing") }
+        /// Playing in a band
+        public static var nameBand: String { L10n.string("interests.nameBand", "Playing in a band") }
+        /// Barbecue
+        public static var nameBarbecue: String { L10n.string("interests.nameBarbecue", "Barbecue") }
+        /// Barre
+        public static var nameBarre: String { L10n.string("interests.nameBarre", "Barre") }
+        /// Basketball
+        public static var nameBasketball: String { L10n.string("interests.nameBasketball", "Basketball") }
+        /// Basketry
+        public static var nameBasketry: String { L10n.string("interests.nameBasketry", "Basketry") }
+        /// Bass guitar
+        public static var nameBassGuitar: String { L10n.string("interests.nameBassGuitar", "Bass guitar") }
+        /// Beach days
+        public static var nameBeachDays: String { L10n.string("interests.nameBeachDays", "Beach days") }
+        /// Beekeeping
+        public static var nameBeekeeping: String { L10n.string("interests.nameBeekeeping", "Beekeeping") }
+        /// Pool and billiards
+        public static var nameBilliards: String { L10n.string("interests.nameBilliards", "Pool and billiards") }
+        /// Biology
+        public static var nameBiology: String { L10n.string("interests.nameBiology", "Biology") }
+        /// Birdwatching
+        public static var nameBirdwatching: String { L10n.string("interests.nameBirdwatching", "Birdwatching") }
+        /// Blood donation
+        public static var nameBloodDonation: String { L10n.string("interests.nameBloodDonation", "Blood donation") }
+        /// Blues
+        public static var nameBlues: String { L10n.string("interests.nameBlues", "Blues") }
+        /// Board games
+        public static var nameBoardGames: String { L10n.string("interests.nameBoardGames", "Board games") }
+        /// Book swaps
+        public static var nameBookSwaps: String { L10n.string("interests.nameBookSwaps", "Book swaps") }
+        /// Bookbinding
+        public static var nameBookbinding: String { L10n.string("interests.nameBookbinding", "Bookbinding") }
+        /// Outdoor bootcamp
+        public static var nameBootcamp: String { L10n.string("interests.nameBootcamp", "Outdoor bootcamp") }
+        /// Boxing
+        public static var nameBoxing: String { L10n.string("interests.nameBoxing", "Boxing") }
+        /// Brass instruments
+        public static var nameBrass: String { L10n.string("interests.nameBrass", "Brass instruments") }
+        /// Bread baking
+        public static var nameBreadBaking: String { L10n.string("interests.nameBreadBaking", "Bread baking") }
+        /// Breathwork
+        public static var nameBreathwork: String { L10n.string("interests.nameBreathwork", "Breathwork") }
+        /// Brunch
+        public static var nameBrunch: String { L10n.string("interests.nameBrunch", "Brunch") }
+        /// Bushcraft
+        public static var nameBushcraft: String { L10n.string("interests.nameBushcraft", "Bushcraft") }
+        /// Calisthenics
+        public static var nameCalisthenics: String { L10n.string("interests.nameCalisthenics", "Calisthenics") }
+        /// Calligraphy
+        public static var nameCalligraphy: String { L10n.string("interests.nameCalligraphy", "Calligraphy") }
+        /// Camping
+        public static var nameCamping: String { L10n.string("interests.nameCamping", "Camping") }
+        /// Candle making
+        public static var nameCandleMaking: String { L10n.string("interests.nameCandleMaking", "Candle making") }
+        /// Canoeing
+        public static var nameCanoeing: String { L10n.string("interests.nameCanoeing", "Canoeing") }
+        /// Card games
+        public static var nameCardGames: String { L10n.string("interests.nameCardGames", "Card games") }
+        /// Cars
+        public static var nameCars: String { L10n.string("interests.nameCars", "Cars") }
+        /// Cats
+        public static var nameCats: String { L10n.string("interests.nameCats", "Cats") }
+        /// Caving
+        public static var nameCaving: String { L10n.string("interests.nameCaving", "Caving") }
+        /// Ceramics
+        public static var nameCeramics: String { L10n.string("interests.nameCeramics", "Ceramics") }
+        /// Chess
+        public static var nameChess: String { L10n.string("interests.nameChess", "Chess") }
+        /// Chinese food
+        public static var nameChineseFood: String { L10n.string("interests.nameChineseFood", "Chinese food") }
+        /// Choir
+        public static var nameChoir: String { L10n.string("interests.nameChoir", "Choir") }
+        /// Cities
+        public static var nameCities: String { L10n.string("interests.nameCities", "Cities") }
+        /// City breaks
+        public static var nameCityBreaks: String { L10n.string("interests.nameCityBreaks", "City breaks") }
+        /// Classical music
+        public static var nameClassicalMusic: String { L10n.string("interests.nameClassicalMusic", "Classical music") }
+        /// Climate action
+        public static var nameClimateAction: String { L10n.string("interests.nameClimateAction", "Climate action") }
+        /// Climbing
+        public static var nameClimbing: String { L10n.string("interests.nameClimbing", "Climbing") }
+        /// Clothes swaps
+        public static var nameClothesSwaps: String { L10n.string("interests.nameClothesSwaps", "Clothes swaps") }
+        /// Cocktails
+        public static var nameCocktails: String { L10n.string("interests.nameCocktails", "Cocktails") }
+        /// Coffee
+        public static var nameCoffee: String { L10n.string("interests.nameCoffee", "Coffee") }
+        /// Cohousing
+        public static var nameCohousing: String { L10n.string("interests.nameCohousing", "Cohousing") }
+        /// Comedy
+        public static var nameComedy: String { L10n.string("interests.nameComedy", "Comedy") }
+        /// Comics
+        public static var nameComics: String { L10n.string("interests.nameComics", "Comics") }
+        /// Community
+        public static var nameCommunityBuilding: String { L10n.string("interests.nameCommunityBuilding", "Community") }
+        /// Community gardens
+        public static var nameCommunityGardens: String { L10n.string("interests.nameCommunityGardens", "Community gardens") }
+        /// Community kitchens
+        public static var nameCommunityKitchens: String { L10n.string("interests.nameCommunityKitchens", "Community kitchens") }
+        /// Community radio
+        public static var nameCommunityRadio: String { L10n.string("interests.nameCommunityRadio", "Community radio") }
+        /// Console gaming
+        public static var nameConsoleGaming: String { L10n.string("interests.nameConsoleGaming", "Console gaming") }
+        /// Contemporary art
+        public static var nameContemporaryArt: String { L10n.string("interests.nameContemporaryArt", "Contemporary art") }
+        /// Contemporary dance
+        public static var nameContemporaryDance: String { L10n.string("interests.nameContemporaryDance", "Contemporary dance") }
+        /// Cooking
+        public static var nameCooking: String { L10n.string("interests.nameCooking", "Cooking") }
+        /// Cooperatives
+        public static var nameCooperatives: String { L10n.string("interests.nameCooperatives", "Cooperatives") }
+        /// Cosplay
+        public static var nameCosplay: String { L10n.string("interests.nameCosplay", "Cosplay") }
+        /// Country
+        public static var nameCountry: String { L10n.string("interests.nameCountry", "Country") }
+        /// Coworking
+        public static var nameCoworking: String { L10n.string("interests.nameCoworking", "Coworking") }
+        /// Cozy games
+        public static var nameCozyGames: String { L10n.string("interests.nameCozyGames", "Cozy games") }
+        /// Craft beer
+        public static var nameCraftBeer: String { L10n.string("interests.nameCraftBeer", "Craft beer") }
+        /// Crafts
+        public static var nameCrafts: String { L10n.string("interests.nameCrafts", "Crafts") }
+        /// Creative coding
+        public static var nameCreativeCoding: String { L10n.string("interests.nameCreativeCoding", "Creative coding") }
+        /// Creative writing
+        public static var nameCreativeWriting: String { L10n.string("interests.nameCreativeWriting", "Creative writing") }
+        /// Cricket
+        public static var nameCricket: String { L10n.string("interests.nameCricket", "Cricket") }
+        /// Crime fiction
+        public static var nameCrimeFiction: String { L10n.string("interests.nameCrimeFiction", "Crime fiction") }
+        /// Crochet
+        public static var nameCrochet: String { L10n.string("interests.nameCrochet", "Crochet") }
+        /// Crosswords
+        public static var nameCrosswords: String { L10n.string("interests.nameCrosswords", "Crosswords") }
+        /// Cultural exchange
+        public static var nameCulturalExchange: String { L10n.string("interests.nameCulturalExchange", "Cultural exchange") }
+        /// Cybersecurity
+        public static var nameCybersecurity: String { L10n.string("interests.nameCybersecurity", "Cybersecurity") }
+        /// Cycling
+        public static var nameCycling: String { L10n.string("interests.nameCycling", "Cycling") }
+        /// Cycling advocacy
+        public static var nameCyclingAdvocacy: String { L10n.string("interests.nameCyclingAdvocacy", "Cycling advocacy") }
+        /// Dance
+        public static var nameDance: String { L10n.string("interests.nameDance", "Dance") }
+        /// Dance fitness
+        public static var nameDanceFitness: String { L10n.string("interests.nameDanceFitness", "Dance fitness") }
+        /// Darts
+        public static var nameDarts: String { L10n.string("interests.nameDarts", "Darts") }
+        /// Data science
+        public static var nameDataScience: String { L10n.string("interests.nameDataScience", "Data science") }
+        /// Debate
+        public static var nameDebate: String { L10n.string("interests.nameDebate", "Debate") }
+        /// Democracy
+        public static var nameDemocracy: String { L10n.string("interests.nameDemocracy", "Democracy") }
+        /// Design
+        public static var nameDesign: String { L10n.string("interests.nameDesign", "Design") }
+        /// Desserts
+        public static var nameDesserts: String { L10n.string("interests.nameDesserts", "Desserts") }
+        /// DevOps
+        public static var nameDevops: String { L10n.string("interests.nameDevops", "DevOps") }
+        /// Digital art
+        public static var nameDigitalArt: String { L10n.string("interests.nameDigitalArt", "Digital art") }
+        /// Digital detox
+        public static var nameDigitalDetox: String { L10n.string("interests.nameDigitalDetox", "Digital detox") }
+        /// Digital rights
+        public static var nameDigitalRights: String { L10n.string("interests.nameDigitalRights", "Digital rights") }
+        /// Disability rights
+        public static var nameDisabilityRights: String { L10n.string("interests.nameDisabilityRights", "Disability rights") }
+        /// DJing
+        public static var nameDjing: String { L10n.string("interests.nameDjing", "DJing") }
+        /// Documentaries
+        public static var nameDocumentaries: String { L10n.string("interests.nameDocumentaries", "Documentaries") }
+        /// Dog training
+        public static var nameDogTraining: String { L10n.string("interests.nameDogTraining", "Dog training") }
+        /// Dogs
+        public static var nameDogs: String { L10n.string("interests.nameDogs", "Dogs") }
+        /// Drawing
+        public static var nameDrawing: String { L10n.string("interests.nameDrawing", "Drawing") }
+        /// Drones
+        public static var nameDrones: String { L10n.string("interests.nameDrones", "Drones") }
+        /// Drums
+        public static var nameDrums: String { L10n.string("interests.nameDrums", "Drums") }
+        /// Economics
+        public static var nameEconomics: String { L10n.string("interests.nameEconomics", "Economics") }
+        /// Education
+        public static var nameEducation: String { L10n.string("interests.nameEducation", "Education") }
+        /// Electronic music
+        public static var nameElectronicMusic: String { L10n.string("interests.nameElectronicMusic", "Electronic music") }
+        /// Electronics
+        public static var nameElectronics: String { L10n.string("interests.nameElectronics", "Electronics") }
+        /// Embroidery
+        public static var nameEmbroidery: String { L10n.string("interests.nameEmbroidery", "Embroidery") }
+        /// English
+        public static var nameEnglish: String { L10n.string("interests.nameEnglish", "English") }
+        /// Entrepreneurship
+        public static var nameEntrepreneurship: String { L10n.string("interests.nameEntrepreneurship", "Entrepreneurship") }
+        /// Horse riding
+        public static var nameEquestrian: String { L10n.string("interests.nameEquestrian", "Horse riding") }
+        /// Escape rooms
+        public static var nameEscapeRooms: String { L10n.string("interests.nameEscapeRooms", "Escape rooms") }
+        /// Esports
+        public static var nameEsports: String { L10n.string("interests.nameEsports", "Esports") }
+        /// Organising events
+        public static var nameEventOrganising: String { L10n.string("interests.nameEventOrganising", "Organising events") }
+        /// Fair trade
+        public static var nameFairTrade: String { L10n.string("interests.nameFairTrade", "Fair trade") }
+        /// Family history
+        public static var nameFamilyHistory: String { L10n.string("interests.nameFamilyHistory", "Family history") }
+        /// Family outings
+        public static var nameFamilyOutings: String { L10n.string("interests.nameFamilyOutings", "Family outings") }
+        /// Fantasy
+        public static var nameFantasy: String { L10n.string("interests.nameFantasy", "Fantasy") }
+        /// Fashion
+        public static var nameFashion: String { L10n.string("interests.nameFashion", "Fashion") }
+        /// Felting
+        public static var nameFelting: String { L10n.string("interests.nameFelting", "Felting") }
+        /// Fermentation
+        public static var nameFermentation: String { L10n.string("interests.nameFermentation", "Fermentation") }
+        /// Field hockey
+        public static var nameFieldHockey: String { L10n.string("interests.nameFieldHockey", "Field hockey") }
+        /// Film
+        public static var nameFilm: String { L10n.string("interests.nameFilm", "Film") }
+        /// Film festivals
+        public static var nameFilmFestivals: String { L10n.string("interests.nameFilmFestivals", "Film festivals") }
+        /// Film photography
+        public static var nameFilmPhotography: String { L10n.string("interests.nameFilmPhotography", "Film photography") }
+        /// Filmmaking
+        public static var nameFilmmaking: String { L10n.string("interests.nameFilmmaking", "Filmmaking") }
+        /// First aid
+        public static var nameFirstAid: String { L10n.string("interests.nameFirstAid", "First aid") }
+        /// Fishing
+        public static var nameFishing: String { L10n.string("interests.nameFishing", "Fishing") }
+        /// Folk dance
+        public static var nameFolkDance: String { L10n.string("interests.nameFolkDance", "Folk dance") }
+        /// Folk music
+        public static var nameFolkMusic: String { L10n.string("interests.nameFolkMusic", "Folk music") }
+        /// Food
+        public static var nameFood: String { L10n.string("interests.nameFood", "Food") }
+        /// Food banks
+        public static var nameFoodBanks: String { L10n.string("interests.nameFoodBanks", "Food banks") }
+        /// Football
+        public static var nameFootball: String { L10n.string("interests.nameFootball", "Football") }
+        /// Foraging
+        public static var nameForaging: String { L10n.string("interests.nameForaging", "Foraging") }
+        /// Foster parenting
+        public static var nameFosterParenting: String { L10n.string("interests.nameFosterParenting", "Foster parenting") }
+        /// French
+        public static var nameFrenchLanguage: String { L10n.string("interests.nameFrenchLanguage", "French") }
+        /// Frugal living
+        public static var nameFrugalLiving: String { L10n.string("interests.nameFrugalLiving", "Frugal living") }
+        /// Functional fitness
+        public static var nameFunctionalFitness: String { L10n.string("interests.nameFunctionalFitness", "Functional fitness") }
+        /// Fundraising
+        public static var nameFundraising: String { L10n.string("interests.nameFundraising", "Fundraising") }
+        /// Furniture restoration
+        public static var nameFurnitureRestoration: String { L10n.string("interests.nameFurnitureRestoration", "Furniture restoration") }
+        /// Gadgets
+        public static var nameGadgets: String { L10n.string("interests.nameGadgets", "Gadgets") }
+        /// Game design
+        public static var nameGameDesign: String { L10n.string("interests.nameGameDesign", "Game design") }
+        /// Game development
+        public static var nameGameDevelopment: String { L10n.string("interests.nameGameDevelopment", "Game development") }
+        /// Game nights
+        public static var nameGameNights: String { L10n.string("interests.nameGameNights", "Game nights") }
+        /// Gardening
+        public static var nameGardening: String { L10n.string("interests.nameGardening", "Gardening") }
+        /// Gender equality
+        public static var nameGenderEquality: String { L10n.string("interests.nameGenderEquality", "Gender equality") }
+        /// Geocaching
+        public static var nameGeocaching: String { L10n.string("interests.nameGeocaching", "Geocaching") }
+        /// Geography
+        public static var nameGeography: String { L10n.string("interests.nameGeography", "Geography") }
+        /// German
+        public static var nameGerman: String { L10n.string("interests.nameGerman", "German") }
+        /// Glass art
+        public static var nameGlassArt: String { L10n.string("interests.nameGlassArt", "Glass art") }
+        /// Go
+        public static var nameGoGame: String { L10n.string("interests.nameGoGame", "Go") }
+        /// Golf
+        public static var nameGolf: String { L10n.string("interests.nameGolf", "Golf") }
+        /// Grandparenting
+        public static var nameGrandparenting: String { L10n.string("interests.nameGrandparenting", "Grandparenting") }
+        /// Graphic design
+        public static var nameGraphicDesign: String { L10n.string("interests.nameGraphicDesign", "Graphic design") }
+        /// Group fitness
+        public static var nameGroupFitness: String { L10n.string("interests.nameGroupFitness", "Group fitness") }
+        /// Guitar
+        public static var nameGuitar: String { L10n.string("interests.nameGuitar", "Guitar") }
+        /// Gym
+        public static var nameGym: String { L10n.string("interests.nameGym", "Gym") }
+        /// Hackathons
+        public static var nameHackathons: String { L10n.string("interests.nameHackathons", "Hackathons") }
+        /// Hand spinning
+        public static var nameHandSpinning: String { L10n.string("interests.nameHandSpinning", "Hand spinning") }
+        /// Handball
+        public static var nameHandball: String { L10n.string("interests.nameHandball", "Handball") }
+        /// Healthy eating
+        public static var nameHealthyEating: String { L10n.string("interests.nameHealthyEating", "Healthy eating") }
+        /// Heritage
+        public static var nameHeritage: String { L10n.string("interests.nameHeritage", "Heritage") }
+        /// HIIT
+        public static var nameHiit: String { L10n.string("interests.nameHiit", "HIIT") }
+        /// Hiking
+        public static var nameHiking: String { L10n.string("interests.nameHiking", "Hiking") }
+        /// Hip-hop
+        public static var nameHipHop: String { L10n.string("interests.nameHipHop", "Hip-hop") }
+        /// Hip-hop dance
+        public static var nameHipHopDance: String { L10n.string("interests.nameHipHopDance", "Hip-hop dance") }
+        /// History
+        public static var nameHistory: String { L10n.string("interests.nameHistory", "History") }
+        /// Home automation
+        public static var nameHomeAutomation: String { L10n.string("interests.nameHomeAutomation", "Home automation") }
+        /// Home decor
+        public static var nameHomeDecor: String { L10n.string("interests.nameHomeDecor", "Home decor") }
+        /// Home education
+        public static var nameHomeEducation: String { L10n.string("interests.nameHomeEducation", "Home education") }
+        /// Home workouts
+        public static var nameHomeWorkouts: String { L10n.string("interests.nameHomeWorkouts", "Home workouts") }
+        /// Homebrewing
+        public static var nameHomebrewing: String { L10n.string("interests.nameHomebrewing", "Homebrewing") }
+        /// Homelessness support
+        public static var nameHomelessnessSupport: String { L10n.string("interests.nameHomelessnessSupport", "Homelessness support") }
+        /// Horses
+        public static var nameHorses: String { L10n.string("interests.nameHorses", "Horses") }
+        /// Hosting gatherings
+        public static var nameHosting: String { L10n.string("interests.nameHosting", "Hosting gatherings") }
+        /// Houseplants
+        public static var nameHouseplants: String { L10n.string("interests.nameHouseplants", "Houseplants") }
+        /// Human rights
+        public static var nameHumanRights: String { L10n.string("interests.nameHumanRights", "Human rights") }
+        /// Ice skating
+        public static var nameIceSkating: String { L10n.string("interests.nameIceSkating", "Ice skating") }
+        /// Illustration
+        public static var nameIllustration: String { L10n.string("interests.nameIllustration", "Illustration") }
+        /// Improv
+        public static var nameImprov: String { L10n.string("interests.nameImprov", "Improv") }
+        /// Indian food
+        public static var nameIndianFood: String { L10n.string("interests.nameIndianFood", "Indian food") }
+        /// Indie
+        public static var nameIndie: String { L10n.string("interests.nameIndie", "Indie") }
+        /// Indie games
+        public static var nameIndieGames: String { L10n.string("interests.nameIndieGames", "Indie games") }
+        /// Indoor cycling
+        public static var nameIndoorCycling: String { L10n.string("interests.nameIndoorCycling", "Indoor cycling") }
+        /// Inline skating
+        public static var nameInlineSkating: String { L10n.string("interests.nameInlineSkating", "Inline skating") }
+        /// Intergenerational projects
+        public static var nameIntergenerational: String { L10n.string("interests.nameIntergenerational", "Intergenerational projects") }
+        /// Interior design
+        public static var nameInteriorDesign: String { L10n.string("interests.nameInteriorDesign", "Interior design") }
+        /// Italian food
+        public static var nameItalianFood: String { L10n.string("interests.nameItalianFood", "Italian food") }
+        /// Italian
+        public static var nameItalianLanguage: String { L10n.string("interests.nameItalianLanguage", "Italian") }
+        /// Japanese food
+        public static var nameJapaneseFood: String { L10n.string("interests.nameJapaneseFood", "Japanese food") }
+        /// Japanese
+        public static var nameJapaneseLanguage: String { L10n.string("interests.nameJapaneseLanguage", "Japanese") }
+        /// Jazz
+        public static var nameJazz: String { L10n.string("interests.nameJazz", "Jazz") }
+        /// Jewellery making
+        public static var nameJewelleryMaking: String { L10n.string("interests.nameJewelleryMaking", "Jewellery making") }
+        /// Journaling
+        public static var nameJournaling: String { L10n.string("interests.nameJournaling", "Journaling") }
+        /// Jump rope
+        public static var nameJumpRope: String { L10n.string("interests.nameJumpRope", "Jump rope") }
+        /// K-pop
+        public static var nameKPop: String { L10n.string("interests.nameKPop", "K-pop") }
+        /// Karaoke
+        public static var nameKaraoke: String { L10n.string("interests.nameKaraoke", "Karaoke") }
+        /// Kayaking
+        public static var nameKayaking: String { L10n.string("interests.nameKayaking", "Kayaking") }
+        /// Kettlebells
+        public static var nameKettlebells: String { L10n.string("interests.nameKettlebells", "Kettlebells") }
+        /// Kids' activities
+        public static var nameKidsActivities: String { L10n.string("interests.nameKidsActivities", "Kids' activities") }
+        /// Knitting
+        public static var nameKnitting: String { L10n.string("interests.nameKnitting", "Knitting") }
+        /// Korean food
+        public static var nameKoreanFood: String { L10n.string("interests.nameKoreanFood", "Korean food") }
+        /// Language exchange
+        public static var nameLanguageExchange: String { L10n.string("interests.nameLanguageExchange", "Language exchange") }
+        /// Languages
+        public static var nameLanguages: String { L10n.string("interests.nameLanguages", "Languages") }
+        /// LARP
+        public static var nameLarp: String { L10n.string("interests.nameLarp", "LARP") }
+        /// Latin dance
+        public static var nameLatinDance: String { L10n.string("interests.nameLatinDance", "Latin dance") }
+        /// Leatherwork
+        public static var nameLeatherwork: String { L10n.string("interests.nameLeatherwork", "Leatherwork") }
+        /// LGBTQ+ rights
+        public static var nameLgbtqRights: String { L10n.string("interests.nameLgbtqRights", "LGBTQ+ rights") }
+        /// Libraries
+        public static var nameLibraries: String { L10n.string("interests.nameLibraries", "Libraries") }
+        /// Linguistics
+        public static var nameLinguistics: String { L10n.string("interests.nameLinguistics", "Linguistics") }
+        /// Literacy
+        public static var nameLiteracy: String { L10n.string("interests.nameLiteracy", "Literacy") }
+        /// Literary events
+        public static var nameLiteraryEvents: String { L10n.string("interests.nameLiteraryEvents", "Literary events") }
+        /// Litter picking
+        public static var nameLitterPicking: String { L10n.string("interests.nameLitterPicking", "Litter picking") }
+        /// Live music
+        public static var nameLiveMusic: String { L10n.string("interests.nameLiveMusic", "Live music") }
+        /// Local events
+        public static var nameLocalEvents: String { L10n.string("interests.nameLocalEvents", "Local events") }
+        /// Local food
+        public static var nameLocalFood: String { L10n.string("interests.nameLocalFood", "Local food") }
+        /// Local history
+        public static var nameLocalHistory: String { L10n.string("interests.nameLocalHistory", "Local history") }
+        /// Local politics
+        public static var nameLocalPolitics: String { L10n.string("interests.nameLocalPolitics", "Local politics") }
+        /// Macramé
+        public static var nameMacrame: String { L10n.string("interests.nameMacrame", "Macramé") }
+        /// Magic
+        public static var nameMagic: String { L10n.string("interests.nameMagic", "Magic") }
+        /// Makerspaces
+        public static var nameMakerspaces: String { L10n.string("interests.nameMakerspaces", "Makerspaces") }
+        /// Making
+        public static var nameMaking: String { L10n.string("interests.nameMaking", "Making") }
+        /// Mandarin Chinese
+        public static var nameMandarin: String { L10n.string("interests.nameMandarin", "Mandarin Chinese") }
+        /// Marathon training
+        public static var nameMarathonTraining: String { L10n.string("interests.nameMarathonTraining", "Marathon training") }
+        /// Martial arts
+        public static var nameMartialArts: String { L10n.string("interests.nameMartialArts", "Martial arts") }
+        /// Maths
+        public static var nameMaths: String { L10n.string("interests.nameMaths", "Maths") }
+        /// Mechanical keyboards
+        public static var nameMechanicalKeyboards: String { L10n.string("interests.nameMechanicalKeyboards", "Mechanical keyboards") }
+        /// Meditation
+        public static var nameMeditation: String { L10n.string("interests.nameMeditation", "Meditation") }
+        /// Mental health
+        public static var nameMentalHealth: String { L10n.string("interests.nameMentalHealth", "Mental health") }
+        /// Mental health awareness
+        public static var nameMentalHealthAwareness: String { L10n.string("interests.nameMentalHealthAwareness", "Mental health awareness") }
+        /// Mentoring
+        public static var nameMentoring: String { L10n.string("interests.nameMentoring", "Mentoring") }
+        /// Metal
+        public static var nameMetal: String { L10n.string("interests.nameMetal", "Metal") }
+        /// Metalwork
+        public static var nameMetalwork: String { L10n.string("interests.nameMetalwork", "Metalwork") }
+        /// Mexican food
+        public static var nameMexicanFood: String { L10n.string("interests.nameMexicanFood", "Mexican food") }
+        /// Middle Eastern food
+        public static var nameMiddleEasternFood: String { L10n.string("interests.nameMiddleEasternFood", "Middle Eastern food") }
+        /// Minimalism
+        public static var nameMinimalism: String { L10n.string("interests.nameMinimalism", "Minimalism") }
+        /// MMOs
+        public static var nameMmos: String { L10n.string("interests.nameMmos", "MMOs") }
+        /// Model building
+        public static var nameModelBuilding: String { L10n.string("interests.nameModelBuilding", "Model building") }
+        /// Model railways
+        public static var nameModelRailways: String { L10n.string("interests.nameModelRailways", "Model railways") }
+        /// Mosaic
+        public static var nameMosaic: String { L10n.string("interests.nameMosaic", "Mosaic") }
+        /// Motorcycles
+        public static var nameMotorcycles: String { L10n.string("interests.nameMotorcycles", "Motorcycles") }
+        /// Mountain biking
+        public static var nameMountainBiking: String { L10n.string("interests.nameMountainBiking", "Mountain biking") }
+        /// Mountaineering
+        public static var nameMountaineering: String { L10n.string("interests.nameMountaineering", "Mountaineering") }
+        /// Museums
+        public static var nameMuseums: String { L10n.string("interests.nameMuseums", "Museums") }
+        /// Music
+        public static var nameMusic: String { L10n.string("interests.nameMusic", "Music") }
+        /// Music festivals
+        public static var nameMusicFestivals: String { L10n.string("interests.nameMusicFestivals", "Music festivals") }
+        /// Music production
+        public static var nameMusicProduction: String { L10n.string("interests.nameMusicProduction", "Music production") }
+        /// Musicals
+        public static var nameMusicals: String { L10n.string("interests.nameMusicals", "Musicals") }
+        /// Mutual aid
+        public static var nameMutualAid: String { L10n.string("interests.nameMutualAid", "Mutual aid") }
+        /// Mythology
+        public static var nameMythology: String { L10n.string("interests.nameMythology", "Mythology") }
+        /// Natural dyeing
+        public static var nameNaturalDyeing: String { L10n.string("interests.nameNaturalDyeing", "Natural dyeing") }
+        /// Nature conservation
+        public static var nameNatureConservation: String { L10n.string("interests.nameNatureConservation", "Nature conservation") }
+        /// Neighbourhood
+        public static var nameNeighbourhood: String { L10n.string("interests.nameNeighbourhood", "Neighbourhood") }
+        /// Meeting newcomers
+        public static var nameNewcomers: String { L10n.string("interests.nameNewcomers", "Meeting newcomers") }
+        /// Nightlife
+        public static var nameNightlife: String { L10n.string("interests.nameNightlife", "Nightlife") }
+        /// Non-fiction
+        public static var nameNonfiction: String { L10n.string("interests.nameNonfiction", "Non-fiction") }
+        /// Nordic walking
+        public static var nameNordicWalking: String { L10n.string("interests.nameNordicWalking", "Nordic walking") }
+        /// Ocean conservation
+        public static var nameOceanConservation: String { L10n.string("interests.nameOceanConservation", "Ocean conservation") }
+        /// Online courses
+        public static var nameOnlineCourses: String { L10n.string("interests.nameOnlineCourses", "Online courses") }
+        /// Open data
+        public static var nameOpenData: String { L10n.string("interests.nameOpenData", "Open data") }
+        /// Open mic nights
+        public static var nameOpenMic: String { L10n.string("interests.nameOpenMic", "Open mic nights") }
+        /// Open source
+        public static var nameOpenSource: String { L10n.string("interests.nameOpenSource", "Open source") }
+        /// Opera
+        public static var nameOpera: String { L10n.string("interests.nameOpera", "Opera") }
+        /// Orienteering
+        public static var nameOrienteering: String { L10n.string("interests.nameOrienteering", "Orienteering") }
+        /// Outdoors
+        public static var nameOutdoors: String { L10n.string("interests.nameOutdoors", "Outdoors") }
+        /// Padel
+        public static var namePadel: String { L10n.string("interests.namePadel", "Padel") }
+        /// Painting
+        public static var namePainting: String { L10n.string("interests.namePainting", "Painting") }
+        /// Paper crafts
+        public static var namePaperCrafts: String { L10n.string("interests.namePaperCrafts", "Paper crafts") }
+        /// Paragliding
+        public static var nameParagliding: String { L10n.string("interests.nameParagliding", "Paragliding") }
+        /// Parenting
+        public static var nameParenting: String { L10n.string("interests.nameParenting", "Parenting") }
+        /// Parkour
+        public static var nameParkour: String { L10n.string("interests.nameParkour", "Parkour") }
+        /// Party games
+        public static var namePartyGames: String { L10n.string("interests.namePartyGames", "Party games") }
+        /// PC building
+        public static var namePcBuilding: String { L10n.string("interests.namePcBuilding", "PC building") }
+        /// PC gaming
+        public static var namePcGaming: String { L10n.string("interests.namePcGaming", "PC gaming") }
+        /// Peace
+        public static var namePeace: String { L10n.string("interests.namePeace", "Peace") }
+        /// Personal finance
+        public static var namePersonalFinance: String { L10n.string("interests.namePersonalFinance", "Personal finance") }
+        /// Personal growth
+        public static var namePersonalGrowth: String { L10n.string("interests.namePersonalGrowth", "Personal growth") }
+        /// Personal training
+        public static var namePersonalTraining: String { L10n.string("interests.namePersonalTraining", "Personal training") }
+        /// Pet adoption
+        public static var namePetAdoption: String { L10n.string("interests.namePetAdoption", "Pet adoption") }
+        /// Pet birds
+        public static var namePetBirds: String { L10n.string("interests.namePetBirds", "Pet birds") }
+        /// Pet fostering
+        public static var namePetFostering: String { L10n.string("interests.namePetFostering", "Pet fostering") }
+        /// Philosophy
+        public static var namePhilosophy: String { L10n.string("interests.namePhilosophy", "Philosophy") }
+        /// Photography
+        public static var namePhotography: String { L10n.string("interests.namePhotography", "Photography") }
+        /// Physics
+        public static var namePhysics: String { L10n.string("interests.namePhysics", "Physics") }
+        /// Piano
+        public static var namePiano: String { L10n.string("interests.namePiano", "Piano") }
+        /// Picnics
+        public static var namePicnics: String { L10n.string("interests.namePicnics", "Picnics") }
+        /// Pilates
+        public static var namePilates: String { L10n.string("interests.namePilates", "Pilates") }
+        /// Podcasts
+        public static var namePodcasts: String { L10n.string("interests.namePodcasts", "Podcasts") }
+        /// Poetry
+        public static var namePoetry: String { L10n.string("interests.namePoetry", "Poetry") }
+        /// Politics
+        public static var namePolitics: String { L10n.string("interests.namePolitics", "Politics") }
+        /// Pop
+        public static var namePop: String { L10n.string("interests.namePop", "Pop") }
+        /// Portuguese
+        public static var namePortuguese: String { L10n.string("interests.namePortuguese", "Portuguese") }
+        /// Potlucks
+        public static var namePotlucks: String { L10n.string("interests.namePotlucks", "Potlucks") }
+        /// Powerlifting
+        public static var namePowerlifting: String { L10n.string("interests.namePowerlifting", "Powerlifting") }
+        /// Pregnancy
+        public static var namePregnancy: String { L10n.string("interests.namePregnancy", "Pregnancy") }
+        /// Preserving
+        public static var namePreserving: String { L10n.string("interests.namePreserving", "Preserving") }
+        /// Printmaking
+        public static var namePrintmaking: String { L10n.string("interests.namePrintmaking", "Printmaking") }
+        /// Privacy
+        public static var namePrivacy: String { L10n.string("interests.namePrivacy", "Privacy") }
+        /// Productivity
+        public static var nameProductivity: String { L10n.string("interests.nameProductivity", "Productivity") }
+        /// Programming
+        public static var nameProgramming: String { L10n.string("interests.nameProgramming", "Programming") }
+        /// Psychology
+        public static var namePsychology: String { L10n.string("interests.namePsychology", "Psychology") }
+        /// Pub quizzes
+        public static var namePubQuizzes: String { L10n.string("interests.namePubQuizzes", "Pub quizzes") }
+        /// Public speaking
+        public static var namePublicSpeaking: String { L10n.string("interests.namePublicSpeaking", "Public speaking") }
+        /// Public transport
+        public static var namePublicTransport: String { L10n.string("interests.namePublicTransport", "Public transport") }
+        /// Punk
+        public static var namePunk: String { L10n.string("interests.namePunk", "Punk") }
+        /// Puzzles
+        public static var namePuzzles: String { L10n.string("interests.namePuzzles", "Puzzles") }
+        /// Qigong
+        public static var nameQigong: String { L10n.string("interests.nameQigong", "Qigong") }
+        /// Quilting
+        public static var nameQuilting: String { L10n.string("interests.nameQuilting", "Quilting") }
+        /// Rabbits
+        public static var nameRabbits: String { L10n.string("interests.nameRabbits", "Rabbits") }
+        /// Reading
+        public static var nameReading: String { L10n.string("interests.nameReading", "Reading") }
+        /// Refugee support
+        public static var nameRefugeeSupport: String { L10n.string("interests.nameRefugeeSupport", "Refugee support") }
+        /// Reggae
+        public static var nameReggae: String { L10n.string("interests.nameReggae", "Reggae") }
+        /// Renewable energy
+        public static var nameRenewableEnergy: String { L10n.string("interests.nameRenewableEnergy", "Renewable energy") }
+        /// Repair
+        public static var nameRepair: String { L10n.string("interests.nameRepair", "Repair") }
+        /// Reptiles
+        public static var nameReptiles: String { L10n.string("interests.nameReptiles", "Reptiles") }
+        /// Restaurants
+        public static var nameRestaurants: String { L10n.string("interests.nameRestaurants", "Restaurants") }
+        /// Retro computing
+        public static var nameRetroComputing: String { L10n.string("interests.nameRetroComputing", "Retro computing") }
+        /// Retro gaming
+        public static var nameRetroGaming: String { L10n.string("interests.nameRetroGaming", "Retro gaming") }
+        /// Road trips
+        public static var nameRoadTrips: String { L10n.string("interests.nameRoadTrips", "Road trips") }
+        /// Robotics
+        public static var nameRobotics: String { L10n.string("interests.nameRobotics", "Robotics") }
+        /// Rock
+        public static var nameRock: String { L10n.string("interests.nameRock", "Rock") }
+        /// Rowing
+        public static var nameRowing: String { L10n.string("interests.nameRowing", "Rowing") }
+        /// RPG video games
+        public static var nameRpgVideoGames: String { L10n.string("interests.nameRpgVideoGames", "RPG video games") }
+        /// Rugby
+        public static var nameRugby: String { L10n.string("interests.nameRugby", "Rugby") }
+        /// Running
+        public static var nameRunning: String { L10n.string("interests.nameRunning", "Running") }
+        /// Sailing
+        public static var nameSailing: String { L10n.string("interests.nameSailing", "Sailing") }
+        /// Sauna
+        public static var nameSauna: String { L10n.string("interests.nameSauna", "Sauna") }
+        /// Science
+        public static var nameScience: String { L10n.string("interests.nameScience", "Science") }
+        /// Science fiction
+        public static var nameScienceFiction: String { L10n.string("interests.nameScienceFiction", "Science fiction") }
+        /// Scuba diving
+        public static var nameScubaDiving: String { L10n.string("interests.nameScubaDiving", "Scuba diving") }
+        /// Sculpture
+        public static var nameSculpture: String { L10n.string("interests.nameSculpture", "Sculpture") }
+        /// Self-care
+        public static var nameSelfCare: String { L10n.string("interests.nameSelfCare", "Self-care") }
+        /// Self-hosting
+        public static var nameSelfHosting: String { L10n.string("interests.nameSelfHosting", "Self-hosting") }
+        /// Sewing
+        public static var nameSewing: String { L10n.string("interests.nameSewing", "Sewing") }
+        /// Shooter games
+        public static var nameShooterGames: String { L10n.string("interests.nameShooterGames", "Shooter games") }
+        /// Sign language
+        public static var nameSignLanguage: String { L10n.string("interests.nameSignLanguage", "Sign language") }
+        /// Simulation games
+        public static var nameSimulationGames: String { L10n.string("interests.nameSimulationGames", "Simulation games") }
+        /// Singing
+        public static var nameSinging: String { L10n.string("interests.nameSinging", "Singing") }
+        /// Single parenting
+        public static var nameSingleParenting: String { L10n.string("interests.nameSingleParenting", "Single parenting") }
+        /// Skateboarding
+        public static var nameSkateboarding: String { L10n.string("interests.nameSkateboarding", "Skateboarding") }
+        /// Skiing
+        public static var nameSkiing: String { L10n.string("interests.nameSkiing", "Skiing") }
+        /// Skill sharing
+        public static var nameSkillSharing: String { L10n.string("interests.nameSkillSharing", "Skill sharing") }
+        /// Skincare
+        public static var nameSkincare: String { L10n.string("interests.nameSkincare", "Skincare") }
+        /// Slow living
+        public static var nameSlowLiving: String { L10n.string("interests.nameSlowLiving", "Slow living") }
+        /// Small pets
+        public static var nameSmallPets: String { L10n.string("interests.nameSmallPets", "Small pets") }
+        /// Snorkelling
+        public static var nameSnorkelling: String { L10n.string("interests.nameSnorkelling", "Snorkelling") }
+        /// Snowboarding
+        public static var nameSnowboarding: String { L10n.string("interests.nameSnowboarding", "Snowboarding") }
+        /// Snowshoeing
+        public static var nameSnowshoeing: String { L10n.string("interests.nameSnowshoeing", "Snowshoeing") }
+        /// Sober living
+        public static var nameSoberLiving: String { L10n.string("interests.nameSoberLiving", "Sober living") }
+        /// Social clubs
+        public static var nameSocialClubs: String { L10n.string("interests.nameSocialClubs", "Social clubs") }
+        /// Solo travel
+        public static var nameSoloTravel: String { L10n.string("interests.nameSoloTravel", "Solo travel") }
+        /// Songwriting
+        public static var nameSongwriting: String { L10n.string("interests.nameSongwriting", "Songwriting") }
+        /// Soul and R&B
+        public static var nameSoul: String { L10n.string("interests.nameSoul", "Soul and R&B") }
+        /// Spanish
+        public static var nameSpanish: String { L10n.string("interests.nameSpanish", "Spanish") }
+        /// Speedcubing
+        public static var nameSpeedcubing: String { L10n.string("interests.nameSpeedcubing", "Speedcubing") }
+        /// Speedrunning
+        public static var nameSpeedrunning: String { L10n.string("interests.nameSpeedrunning", "Speedrunning") }
+        /// Spicy food
+        public static var nameSpicyFood: String { L10n.string("interests.nameSpicyFood", "Spicy food") }
+        /// Spirituality
+        public static var nameSpirituality: String { L10n.string("interests.nameSpirituality", "Spirituality") }
+        /// Squash
+        public static var nameSquash: String { L10n.string("interests.nameSquash", "Squash") }
+        /// Stand-up paddling
+        public static var nameStandUpPaddling: String { L10n.string("interests.nameStandUpPaddling", "Stand-up paddling") }
+        /// Stargazing
+        public static var nameStargazing: String { L10n.string("interests.nameStargazing", "Stargazing") }
+        /// Startups
+        public static var nameStartups: String { L10n.string("interests.nameStartups", "Startups") }
+        /// Strategy games
+        public static var nameStrategyGames: String { L10n.string("interests.nameStrategyGames", "Strategy games") }
+        /// Street art
+        public static var nameStreetArt: String { L10n.string("interests.nameStreetArt", "Street art") }
+        /// Street food
+        public static var nameStreetFood: String { L10n.string("interests.nameStreetFood", "Street food") }
+        /// Street parties
+        public static var nameStreetParties: String { L10n.string("interests.nameStreetParties", "Street parties") }
+        /// Strength training
+        public static var nameStrengthTraining: String { L10n.string("interests.nameStrengthTraining", "Strength training") }
+        /// Stretching
+        public static var nameStretching: String { L10n.string("interests.nameStretching", "Stretching") }
+        /// Supper clubs
+        public static var nameSupperClubs: String { L10n.string("interests.nameSupperClubs", "Supper clubs") }
+        /// Supporting older people
+        public static var nameSupportingOlderPeople: String { L10n.string("interests.nameSupportingOlderPeople", "Supporting older people") }
+        /// Surfing
+        public static var nameSurfing: String { L10n.string("interests.nameSurfing", "Surfing") }
+        /// Sustainability
+        public static var nameSustainability: String { L10n.string("interests.nameSustainability", "Sustainability") }
+        /// Swimming
+        public static var nameSwimming: String { L10n.string("interests.nameSwimming", "Swimming") }
+        /// Swing dancing
+        public static var nameSwingDance: String { L10n.string("interests.nameSwingDance", "Swing dancing") }
+        /// Table tennis
+        public static var nameTableTennis: String { L10n.string("interests.nameTableTennis", "Table tennis") }
+        /// Tabletop RPGs
+        public static var nameTabletopRpgs: String { L10n.string("interests.nameTabletopRpgs", "Tabletop RPGs") }
+        /// Tai chi
+        public static var nameTaiChi: String { L10n.string("interests.nameTaiChi", "Tai chi") }
+        /// Tango
+        public static var nameTango: String { L10n.string("interests.nameTango", "Tango") }
+        /// Tea
+        public static var nameTea: String { L10n.string("interests.nameTea", "Tea") }
+        /// Tech ethics
+        public static var nameTechEthics: String { L10n.string("interests.nameTechEthics", "Tech ethics") }
+        /// Technology
+        public static var nameTechnology: String { L10n.string("interests.nameTechnology", "Technology") }
+        /// Tennis
+        public static var nameTennis: String { L10n.string("interests.nameTennis", "Tennis") }
+        /// Textiles
+        public static var nameTextiles: String { L10n.string("interests.nameTextiles", "Textiles") }
+        /// Thai food
+        public static var nameThaiFood: String { L10n.string("interests.nameThaiFood", "Thai food") }
+        /// Theatre
+        public static var nameTheatre: String { L10n.string("interests.nameTheatre", "Theatre") }
+        /// Toddler groups
+        public static var nameToddlerGroups: String { L10n.string("interests.nameToddlerGroups", "Toddler groups") }
+        /// Tool libraries
+        public static var nameToolLibraries: String { L10n.string("interests.nameToolLibraries", "Tool libraries") }
+        /// Trail running
+        public static var nameTrailRunning: String { L10n.string("interests.nameTrailRunning", "Trail running") }
+        /// Travel
+        public static var nameTravel: String { L10n.string("interests.nameTravel", "Travel") }
+        /// Tree planting
+        public static var nameTreePlanting: String { L10n.string("interests.nameTreePlanting", "Tree planting") }
+        /// Triathlon
+        public static var nameTriathlon: String { L10n.string("interests.nameTriathlon", "Triathlon") }
+        /// Tutoring
+        public static var nameTutoring: String { L10n.string("interests.nameTutoring", "Tutoring") }
+        /// TV series
+        public static var nameTvSeries: String { L10n.string("interests.nameTvSeries", "TV series") }
+        /// Ukulele
+        public static var nameUkulele: String { L10n.string("interests.nameUkulele", "Ukulele") }
+        /// Ultimate frisbee
+        public static var nameUltimateFrisbee: String { L10n.string("interests.nameUltimateFrisbee", "Ultimate frisbee") }
+        /// Upcycling
+        public static var nameUpcycling: String { L10n.string("interests.nameUpcycling", "Upcycling") }
+        /// Urban gardening
+        public static var nameUrbanGardening: String { L10n.string("interests.nameUrbanGardening", "Urban gardening") }
+        /// Urban sketching
+        public static var nameUrbanSketching: String { L10n.string("interests.nameUrbanSketching", "Urban sketching") }
+        /// UX design
+        public static var nameUxDesign: String { L10n.string("interests.nameUxDesign", "UX design") }
+        /// Van life
+        public static var nameVanLife: String { L10n.string("interests.nameVanLife", "Van life") }
+        /// Vegan food
+        public static var nameVeganFood: String { L10n.string("interests.nameVeganFood", "Vegan food") }
+        /// Vegetarian food
+        public static var nameVegetarianFood: String { L10n.string("interests.nameVegetarianFood", "Vegetarian food") }
+        /// Via ferrata
+        public static var nameViaFerrata: String { L10n.string("interests.nameViaFerrata", "Via ferrata") }
+        /// Video games
+        public static var nameVideoGames: String { L10n.string("interests.nameVideoGames", "Video games") }
+        /// Vietnamese food
+        public static var nameVietnameseFood: String { L10n.string("interests.nameVietnameseFood", "Vietnamese food") }
+        /// Vintage fashion
+        public static var nameVintageFashion: String { L10n.string("interests.nameVintageFashion", "Vintage fashion") }
+        /// Vinyl records
+        public static var nameVinyl: String { L10n.string("interests.nameVinyl", "Vinyl records") }
+        /// Violin
+        public static var nameViolin: String { L10n.string("interests.nameViolin", "Violin") }
+        /// Virtual reality
+        public static var nameVirtualReality: String { L10n.string("interests.nameVirtualReality", "Virtual reality") }
+        /// Visible mending
+        public static var nameVisibleMending: String { L10n.string("interests.nameVisibleMending", "Visible mending") }
+        /// Volleyball
+        public static var nameVolleyball: String { L10n.string("interests.nameVolleyball", "Volleyball") }
+        /// Volunteering
+        public static var nameVolunteering: String { L10n.string("interests.nameVolunteering", "Volunteering") }
+        /// Walking
+        public static var nameWalking: String { L10n.string("interests.nameWalking", "Walking") }
+        /// Wargaming
+        public static var nameWargaming: String { L10n.string("interests.nameWargaming", "Wargaming") }
+        /// Watercolour
+        public static var nameWatercolour: String { L10n.string("interests.nameWatercolour", "Watercolour") }
+        /// Weaving
+        public static var nameWeaving: String { L10n.string("interests.nameWeaving", "Weaving") }
+        /// Web development
+        public static var nameWebDevelopment: String { L10n.string("interests.nameWebDevelopment", "Web development") }
+        /// Wild swimming
+        public static var nameWildSwimming: String { L10n.string("interests.nameWildSwimming", "Wild swimming") }
+        /// Wildlife watching
+        public static var nameWildlifeWatching: String { L10n.string("interests.nameWildlifeWatching", "Wildlife watching") }
+        /// Wine
+        public static var nameWine: String { L10n.string("interests.nameWine", "Wine") }
+        /// Wood carving
+        public static var nameWoodCarving: String { L10n.string("interests.nameWoodCarving", "Wood carving") }
+        /// Woodwind
+        public static var nameWoodwind: String { L10n.string("interests.nameWoodwind", "Woodwind") }
+        /// Woodwork
+        public static var nameWoodworking: String { L10n.string("interests.nameWoodworking", "Woodwork") }
+        /// World music
+        public static var nameWorldMusic: String { L10n.string("interests.nameWorldMusic", "World music") }
+        /// Yoga
+        public static var nameYoga: String { L10n.string("interests.nameYoga", "Yoga") }
+        /// Youth work
+        public static var nameYouthWork: String { L10n.string("interests.nameYouthWork", "Youth work") }
+        /// Zero waste
+        public static var nameZeroWaste: String { L10n.string("interests.nameZeroWaste", "Zero waste") }
+        /// Zines
+        public static var nameZines: String { L10n.string("interests.nameZines", "Zines") }
+        /// No interest matches “{query}”.
+        public static func noMatch(query: String) -> String { L10n.format("interests.noMatch", "No interest matches “%1$@”.", [L10n.Arg.string(query)]) }
+        /// {label} is now private: only people you’ve met see it.
+        public static func nowPrivate(label: String) -> String { L10n.format("interests.nowPrivate", "%1$@ is now private: only people you’ve met see it.", [L10n.Arg.string(label)]) }
+        /// {label} is now public.
+        public static func nowPublic(label: String) -> String { L10n.format("interests.nowPublic", "%1$@ is now public.", [L10n.Arg.string(label)]) }
+        /// Optional
+        public static var optional: String { L10n.string("interests.optional", "Optional") }
+        /// You already have {count, number} own tags. Remove one to add another.
+        public static func ownTagsFull(count: Int) -> String { L10n.format("interests.ownTagsFull", "You already have %1$lld own tags. Remove one to add another.", [L10n.Arg.int(count)]) }
+        /// Your own tags are checked against the community guidelines before they’re added, and start private.
+        public static var ownTagsHint: String { L10n.string("interests.ownTagsHint", "Your own tags are checked against the community guidelines before they’re added, and start private.") }
+        /// Private
+        public static var `private`: String { L10n.string("interests.private", "Private") }
+        /// Public
+        public static var `public`: String { L10n.string("interests.public", "Public") }
+        /// Public interests need an account
+        public static var publicNeedsAccount: String { L10n.string("interests.publicNeedsAccount", "Public interests need an account") }
+        /// {label} removed.
+        public static func removed(label: String) -> String { L10n.format("interests.removed", "%1$@ removed.", [L10n.Arg.string(label)]) }
+        /// Save interests
+        public static var save: String { L10n.string("interests.save", "Save interests") }
+        /// Save and finish
+        public static var saveAndFinish: String { L10n.string("interests.saveAndFinish", "Save and finish") }
+        /// Interests saved.
+        public static var saved: String { L10n.string("interests.saved", "Interests saved.") }
+        /// Saving…
+        public static var saving: String { L10n.string("interests.saving", "Saving…") }
+        /// Search interests
+        public static var searchLabel: String { L10n.string("interests.searchLabel", "Search interests") }
+        /// Search, e.g. bouldering
+        public static var searchPlaceholder: String { L10n.string("interests.searchPlaceholder", "Search, e.g. bouldering") }
+        /// Search, e.g. cycling
+        public static var searchPlaceholderGathering: String { L10n.string("interests.searchPlaceholderGathering", "Search, e.g. cycling") }
+        /// Skip and finish
+        public static var skipAndFinish: String { L10n.string("interests.skipAndFinish", "Skip and finish") }
+        /// Pick a few interests so people can see what you have in common. Choose for each one whether everyone or only people you’ve met see it.
+        public static var stepLead: String { L10n.string("interests.stepLead", "Pick a few interests so people can see what you have in common. Choose for each one whether everyone or only people you’ve met see it.") }
+        /// Step {index, number} of {total, number} · optional
+        public static func stepProgress(index: Int, total: Int) -> String { L10n.format("interests.stepProgress", "Step %1$lld of %2$lld · optional", [L10n.Arg.int(index), L10n.Arg.int(total)]) }
+        /// What are you into?
+        public static var stepTitle: String { L10n.string("interests.stepTitle", "What are you into?") }
+        /// Use letters, numbers, spaces and & ' - + . # / only.
+        public static var tagInvalidCharacters: String { L10n.string("interests.tagInvalidCharacters", "Use letters, numbers, spaces and & ' - + . # / only.") }
+        /// This tag can’t be used on SocialHub.
+        public static var tagRejected: String { L10n.string("interests.tagRejected", "This tag can’t be used on SocialHub.") }
+        /// This tag can’t be used on SocialHub: it looks like hate against people for who they are.
+        public static var tagRejectedHate: String { L10n.string("interests.tagRejectedHate", "This tag can’t be used on SocialHub: it looks like hate against people for who they are.") }
+        /// This tag can’t be used on SocialHub: it may sexualize minors.
+        public static var tagRejectedMinors: String { L10n.string("interests.tagRejectedMinors", "This tag can’t be used on SocialHub: it may sexualize minors.") }
+        /// This tag can’t be used on SocialHub: it looks like explicit sexual content.
+        public static var tagRejectedSexual: String { L10n.string("interests.tagRejectedSexual", "This tag can’t be used on SocialHub: it looks like explicit sexual content.") }
+        /// This tag can’t be used on SocialHub: it looks like illegal trade.
+        public static var tagRejectedTrade: String { L10n.string("interests.tagRejectedTrade", "This tag can’t be used on SocialHub: it looks like illegal trade.") }
+        /// This tag can’t be used on SocialHub: it looks like it promotes violence.
+        public static var tagRejectedViolence: String { L10n.string("interests.tagRejectedViolence", "This tag can’t be used on SocialHub: it looks like it promotes violence.") }
+        /// Use at most 40 characters.
+        public static var tagTooLong: String { L10n.string("interests.tagTooLong", "Use at most 40 characters.") }
+        /// Use at least 2 characters.
+        public static var tagTooShort: String { L10n.string("interests.tagTooShort", "Use at least 2 characters.") }
+        /// Interests
+        public static var title: String { L10n.string("interests.title", "Interests") }
+        /// You can add up to {count, number} of your own tags.
+        public static func tooManyCustomTags(count: Int) -> String { L10n.format("interests.tooManyCustomTags", "You can add up to %1$lld of your own tags.", [L10n.Arg.int(count)]) }
+        /// You can pick up to {count, number} interests.
+        public static func tooManyInterests(count: Int) -> String { L10n.format("interests.tooManyInterests", "You can pick up to %1$lld interests.", [L10n.Arg.int(count)]) }
+        /// · your tag
+        public static var yourTagMarker: String { L10n.string("interests.yourTagMarker", "· your tag") }
+    }
+
     public enum Language {
         /// Changes the app’s menus and buttons. Posts and chats stay as people wrote them.
         public static var hint: String { L10n.string("language.hint", "Changes the app’s menus and buttons. Posts and chats stay as people wrote them.") }
@@ -92,5 +1155,80 @@ extension L10n {
         public static var system: String { L10n.string("language.system", "System default") }
         /// System default ({language})
         public static func systemWithCurrent(language: String) -> String { L10n.format("language.systemWithCurrent", "System default (%1$@)", [L10n.Arg.string(language)]) }
+    }
+
+    public enum Story {
+        /// I’m always up for…
+        public static var promptAlwaysUpFor: String { L10n.string("story.promptAlwaysUpFor", "I’m always up for…") }
+        /// Ask me about…
+        public static var promptAskMeAbout: String { L10n.string("story.promptAskMeAbout", "Ask me about…") }
+        /// You can ask me for help with…
+        public static var promptAskMeForHelp: String { L10n.string("story.promptAskMeForHelp", "You can ask me for help with…") }
+        /// My best time of day…
+        public static var promptBestTimeOfDay: String { L10n.string("story.promptBestTimeOfDay", "My best time of day…") }
+        /// A cause I give my time to…
+        public static var promptCauseIGiveTime: String { L10n.string("story.promptCauseIGiveTime", "A cause I give my time to…") }
+        /// I recently changed my mind about…
+        public static var promptChangedMyMind: String { L10n.string("story.promptChangedMyMind", "I recently changed my mind about…") }
+        /// What I’d cook for you…
+        public static var promptCookForYou: String { L10n.string("story.promptCookForYou", "What I’d cook for you…") }
+        /// My current obsession…
+        public static var promptCurrentObsession: String { L10n.string("story.promptCurrentObsession", "My current obsession…") }
+        /// My favourite spot in town…
+        public static var promptFavouriteSpot: String { L10n.string("story.promptFavouriteSpot", "My favourite spot in town…") }
+        /// You’ll find me at…
+        public static var promptFindMeAt: String { L10n.string("story.promptFindMeAt", "You’ll find me at…") }
+        /// For a first meet-up I suggest…
+        public static var promptFirstMeetup: String { L10n.string("story.promptFirstMeetup", "For a first meet-up I suggest…") }
+        /// My friends would say I’m…
+        public static var promptFriendsWouldSay: String { L10n.string("story.promptFriendsWouldSay", "My friends would say I’m…") }
+        /// I know we’ll get along if…
+        public static var promptGetAlongIf: String { L10n.string("story.promptGetAlongIf", "I know we’ll get along if…") }
+        /// A good conversation for me is…
+        public static var promptGoodConversation: String { L10n.string("story.promptGoodConversation", "A good conversation for me is…") }
+        /// I’m happiest when…
+        public static var promptHappiestWhen: String { L10n.string("story.promptHappiestWhen", "I’m happiest when…") }
+        /// I could teach you…
+        public static var promptICouldTeachYou: String { L10n.string("story.promptICouldTeachYou", "I could teach you…") }
+        /// My ideal Sunday…
+        public static var promptIdealSunday: String { L10n.string("story.promptIdealSunday", "My ideal Sunday…") }
+        /// In a group I’m usually the one who…
+        public static var promptInAGroup: String { L10n.string("story.promptInAGroup", "In a group I’m usually the one who…") }
+        /// A book, film or album I keep recommending…
+        public static var promptKeepRecommending: String { L10n.string("story.promptKeepRecommending", "A book, film or album I keep recommending…") }
+        /// The last great event I went to…
+        public static var promptLastGreatEvent: String { L10n.string("story.promptLastGreatEvent", "The last great event I went to…") }
+        /// Lately I’ve been learning…
+        public static var promptLearningLately: String { L10n.string("story.promptLearningLately", "Lately I’ve been learning…") }
+        /// Let’s meet for…
+        public static var promptLetsMeetFor: String { L10n.string("story.promptLetsMeetFor", "Let’s meet for…") }
+        /// I’m looking for people who…
+        public static var promptLookingForPeople: String { L10n.string("story.promptLookingForPeople", "I’m looking for people who…") }
+        /// Something I made with my own hands…
+        public static var promptMadeWithHands: String { L10n.string("story.promptMadeWithHands", "Something I made with my own hands…") }
+        /// In my neighbourhood I love…
+        public static var promptMyNeighbourhood: String { L10n.string("story.promptMyNeighbourhood", "In my neighbourhood I love…") }
+        /// My perfect evening…
+        public static var promptPerfectEvening: String { L10n.string("story.promptPerfectEvening", "My perfect evening…") }
+        /// A project I care about…
+        public static var promptProjectICareAbout: String { L10n.string("story.promptProjectICareAbout", "A project I care about…") }
+        /// Something I’m proud of…
+        public static var promptProudOf: String { L10n.string("story.promptProudOf", "Something I’m proud of…") }
+        /// If you see me around, say hi and…
+        public static var promptSayHiAnd: String { L10n.string("story.promptSayHiAnd", "If you see me around, say hi and…") }
+        /// A small thing that makes my day…
+        public static var promptSmallJoy: String { L10n.string("story.promptSmallJoy", "A small thing that makes my day…") }
+        /// Something I’m starting soon…
+        public static var promptStartingSoon: String { L10n.string("story.promptStartingSoon", "Something I’m starting soon…") }
+        /// I’d love someone to teach me…
+        public static var promptTeachMe: String { L10n.string("story.promptTeachMe", "I’d love someone to teach me…") }
+        /// A trip I’d love to take…
+        public static var promptTripIdLove: String { L10n.string("story.promptTripIdLove", "A trip I’d love to take…") }
+        /// A skill people don’t expect from me…
+        public static var promptUnexpectedSkill: String { L10n.string("story.promptUnexpectedSkill", "A skill people don’t expect from me…") }
+        /// Something I’ve never tried but want to…
+        public static var promptWantToTry: String { L10n.string("story.promptWantToTry", "Something I’ve never tried but want to…") }
+        /// Where I grew up…
+        public static var promptWhereIGrewUp: String { L10n.string("story.promptWhereIGrewUp", "Where I grew up…") }
     }
 }
