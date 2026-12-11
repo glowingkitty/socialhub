@@ -1,3 +1,6 @@
+import { postGatherings } from "#lib/post-gatherings";
+import { savePostFile } from "#lib/post-download";
+import { formatBytes } from "#lib/chat-files";
 import DummyLabel from "./DummyLabel";
 import AudienceIcon from "./AudienceIcon";
 import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
@@ -11,6 +14,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
@@ -21,6 +25,7 @@ import { backend } from "#lib/backend";
 import { useGuestAccount } from "#lib/backend/guest";
 import { postAuthorName } from "#lib/display-name";
 import { avatarSrc, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
+import type { TranscriptWord } from "#lib/whistle/engine";
 import Icon from "./Icon";
 import { AiLabel } from "./MediaBadges";
 import { mediaIsAi } from "#lib/post-ai";
@@ -49,6 +54,7 @@ export interface DraftViewerMedia {
 interface Props {
   dummy?: boolean;
   draft?: DraftViewerMedia;
+  initialAttachment?: number;
   post: Post;
   author?: Person;
   guestPublic?: boolean;
@@ -98,7 +104,7 @@ export default function PostMediaViewer(props: Props) {
   const direction = useRef(0);
   const scroll = useRef({ time: -Infinity, delta: 0, used: false }).current;
   const opener = useRef(document.activeElement);
-  const [selection, select] = useState({ postId: props.post.id, index: props.draft?.index ?? 0 });
+  const [selection, select] = useState({ postId: props.post.id, index: props.draft?.index ?? props.initialAttachment ?? 0 });
   // Hidden controls stay hidden while moving to the next or previous item, until a tap shows them.
   const [chromeHidden, setChromeHidden] = useState(false);
   const attachments = props.draft?.items ?? postMedia(props.post);
@@ -203,7 +209,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
   const clip = attachment?.kind === "video" ? attachment.source || undefined : post.video && !videoOff(post.video) ? post.video : undefined;
   // The full photo or the video loads only now; the feed size stays underneath until it is ready.
   useEffect(() => { if (attachment && !draft) void loadFullMedia(post.id); }, [post.id, attachment, draft]);
-  const caption = post.text.trim();
+  const caption = postGatherings(post.text).text.trim();
   const captionId = useId();
   const video = useRef<HTMLVideoElement>(null);
   const [panel, setPanel] = useState<"comments" | "share" | null>(null);
@@ -507,6 +513,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
         </aside>}
         {captionOpen && <button className="viewer-caption-shade" type="button" aria-label="Dismiss caption" tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
         <div className="viewer-bottom">
+          {clip && !draft ? <PostAudioCaption key={clip} clip={clip} player={video} time={sessionTime.time} playing={playing} hidden={captionOpen} /> : null}
           {clip && (
             <div className="viewer-playback" inert={captionOpen} aria-hidden={captionOpen}>
               {error && <p role="status" className="play-error">{error}</p>}
@@ -568,6 +575,18 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
                 </button> : null}
               </div>
             )}
+            {attachment?.document ? (
+              <div className="viewer-document">
+                <span><strong>{attachment.document.filename}</strong><small>{formatBytes(attachment.document.size)}{attachment.document.pages
+                  ? ` · ${attachment.document.pages} ${attachment.document.pages === 1 ? "page" : "pages"}` : ""}</small></span>
+                <button type="button" className="viewer-post-link" onClick={async () => {
+                  const document = attachment.document;
+                  if (!document) return;
+                  try { savePostFile(await document.download(), document.filename); }
+                  catch { notify("Couldn’t download the document. Try again."); }
+                }}>Download document</button>
+              </div>
+            ) : null}
             <div className="viewer-author-row">
               <button className="author" type="button" onClick={() => dismiss(() => onAuthor(author.id))}>
                 <img src={avatarSrc(author)} alt="" width={44} height={44} className="avatar" />
@@ -603,4 +622,59 @@ function Chevron({ up = false }: { up?: boolean }) {
       <path d={up ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />
     </svg>
   );
+}
+
+/** Captions generated from the audio already available to this viewer. */
+function PostAudioCaption({ clip, player, time, playing, hidden }: {
+  clip: string; player: RefObject<HTMLVideoElement | null>; time: number; playing: boolean; hidden: boolean;
+}) {
+  const [words, setWords] = useState<TranscriptWord[]>([]);
+  const [status, setStatus] = useState<"idle" | "loading" | "missing" | "failed">("idle");
+  const [shown, setShown] = useState(false);
+  const [playingTime, setPlayingTime] = useState(0);
+
+  useEffect(() => {
+    if (!shown || !playing || hidden) return;
+    let frame = 0;
+    const update = () => {
+      if (player.current) setPlayingTime(player.current.currentTime);
+      frame = requestAnimationFrame(update);
+    };
+    update();
+    return () => cancelAnimationFrame(frame);
+  }, [shown, playing, hidden, player]);
+
+  async function toggle() {
+    if (words.length) { setShown(!shown); return; }
+    setStatus("loading");
+    try {
+      const [{ roughTranscript }, response] = await Promise.all([import("#lib/whistle/engine"), fetch(clip)]);
+      if (!response.ok) throw new Error("Audio unavailable");
+      const transcript = await roughTranscript(await response.blob());
+      setWords(transcript.words ?? []);
+      setStatus(transcript.words?.length ? "idle" : "missing");
+      setShown(!!transcript.words?.length);
+    } catch {
+      setStatus("failed");
+    }
+  }
+
+  const currentTime = playing ? playingTime : time;
+  const index = words.findIndex((word) => word.end > currentTime);
+  const lineStart = Math.floor(index / 6) * 6;
+  return <div className="viewer-audio-captions" hidden={hidden}>
+    {shown && index >= 0 ? <p aria-label="Spoken words">
+      {words.slice(lineStart, lineStart + 6).map((word, i) => <span key={lineStart + i}>
+        {i === 0 ? "" : " "}
+        {playing && lineStart + i === index && word.start <= currentTime ? <mark>{word.word}</mark> : word.word}
+      </span>)}
+    </p> : null}
+    <button type="button" className="viewer-post-link" disabled={status === "loading"}
+      aria-pressed={shown} onClick={() => void toggle()}>
+      {status === "loading" ? "Transcribing audio…" : shown ? "Hide subtitles" : "Show subtitles"}
+    </button>
+    {status === "missing" || status === "failed" ? <span role="status">
+      {status === "missing" ? "No speech found." : "Couldn't transcribe audio."}
+    </span> : null}
+  </div>;
 }

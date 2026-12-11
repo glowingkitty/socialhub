@@ -1,3 +1,4 @@
+import { postGatherings } from "#lib/post-gatherings";
 /**
  * "Your latest post" above the feed (owner decision, 5 Dec 2026). The heading has the same large
  * style as the city heading below it.
@@ -42,7 +43,8 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed }: { post: Post
   const video = first?.kind === "video" || !!post.video;
   const time = created === undefined ? post.time : formatPostTime(created, now);
   const meta = [time, post.location ? locationText(post.location) : ""].filter(Boolean).join(" · ");
-  const text = post.text.trim() || (video ? "Video" : media ? "Photo" : "");
+  const visibleText = postGatherings(post.text).text;
+  const text = visibleText.trim() || (video ? "Video" : media ? "Photo" : "");
   return (
     <section className="latest-own-post" aria-labelledby={id} data-latest-own="list" data-component="LatestOwnPost">
       <Heading id={id} />
@@ -56,7 +58,7 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed }: { post: Post
           <img className="latest-own-avatar" src={avatarSrc(author)} alt="" width={47} height={47} data-component="LatestOwnPost" />
         </button>
         <button type="button" className="latest-own-open"
-          aria-label={`Open your latest post${post.text ? `: ${post.text}` : ""}`}
+          aria-label={`Open your latest post${visibleText ? `: ${visibleText}` : ""}`}
           onClick={onOpen} data-component="LatestOwnPost">
           <span className="latest-own-body" data-component="LatestOwnPost">
             <span className="latest-own-text" data-component="LatestOwnPost">{text}</span>

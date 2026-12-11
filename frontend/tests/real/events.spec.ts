@@ -49,11 +49,13 @@ async function createEvent(page: Page, who: Account, e: { title: string; address
   await composer.getByLabel('Start time').fill('15:00');
   await composer.getByLabel('End date').fill(date);
   await composer.getByLabel('End time').fill('17:00');
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await composer.getByLabel('Address', { exact: true }).fill(e.address);
   if (e.external) {
     await composer.getByLabel('This event is on an external platform').check();
     await composer.getByLabel('Link to the event page').fill(e.external);
   }
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await composer.getByRole('radio', { name: e.audience }).check();
   // Public events: these tests show the address to everyone (the sign-up test below hides it).
   if (String(e.audience) === String(/^Everyone/)) await composer.getByRole('radio', { name: /^Show it to everyone/ }).check();
@@ -178,9 +180,11 @@ test('three people: public and private events, RSVP and connections going, notic
       return canvas.toDataURL('image/png').split(',')[1];
     }), 'base64');
     const chooser = page.waitForEvent('filechooser');
+    await composer.getByRole('button', { name: 'Continue', exact: true }).click();
     await composer.getByRole('button', { name: 'Add photos or videos' }).click();
     await (await chooser).setFiles({ name: 'seeds.png', mimeType: 'image/png', buffer: photo });
     await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible();
+    await composer.getByRole('button', { name: 'Continue', exact: true }).click();
     const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
     await composer.getByRole('button', { name: 'Create project', exact: true }).click();
     const project = (await request).postDataJSON();
@@ -279,9 +283,11 @@ test('a house party: the address only for people who sign up, a sign-up form, th
     await composer.getByLabel('Start time').fill('19:00');
     await composer.getByLabel('End date').fill(date);
     await composer.getByLabel('End time').fill('23:00');
+    await composer.getByRole('button', { name: 'Continue', exact: true }).click();
     await composer.getByLabel('Address', { exact: true }).fill('Kastanienallee 12');
     await composer.getByRole('button', { name: 'Find on the map' }).click();
     await composer.getByRole('button', { name: 'Kastanienallee 12, Berlin' }).click();
+    await composer.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(composer.getByRole('radio', { name: /^Only people who sign up/ })).toBeChecked();
     await composer.getByLabel('Approve each sign-up').check();
     await composer.getByRole('button', { name: 'Add a question' }).click();

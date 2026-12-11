@@ -1,16 +1,16 @@
 use crate::{
     error::{ApiError, Result},
     security::*,
-    state::{Account, AppState, paid, public},
+    state::{paid, public, Account, AppState},
 };
 use axum::{
-    Json, Router,
     extract::{FromRequest, FromRequestParts, Path, State},
     http::HeaderMap,
     routing::{get, post, put},
+    Json, Router,
 };
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use serde_json::{Value, json};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde_json::{json, Value};
 use sqlx::Row;
 /// Preserve the API's stable validation response, including malformed JSON and unknown fields.
 pub struct ApiJson<T>(pub T);
@@ -162,6 +162,7 @@ struct PublicPostRow {
     photo_version: Option<i64>,
     labels: Option<Value>,
     crosspost_links: Value,
+    profile_pinned_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 fn public_post_view(row: PublicPostRow) -> Value {
@@ -175,6 +176,9 @@ fn public_post_view(row: PublicPostRow) -> Value {
                 "index": index, "mime": item["mime"], "size": item["size"],
                 "preview": item["preview"].is_object(), "feed": item["feed"].is_object(),
                 "poster": item["poster"].is_object(),
+                "document": if item["document"].is_object() {
+                    json!({"filename":item["document"]["filename"],"size":item["document"]["size"],"mime":item["document"]["mime"],"pages":item["document"]["pages"]})
+                } else { Value::Null },
             })
         })
         .collect();
@@ -183,13 +187,13 @@ fn public_post_view(row: PublicPostRow) -> Value {
         "text": row.payload["text"], "created_at": row.created_at,
         "signing_public_key": row.signing_public_key, "photo_version": row.photo_version,
         "location": row.payload["location"], "media": media, "labels": row.labels,
-        "crosspost_links": row.crosspost_links,
+        "crosspost_links": row.crosspost_links, "profile_pinned_at": row.profile_pinned_at,
     })
 }
 
 const PUBLIC_POST_SELECT: &str =
     "SELECT p.id, p.author_id, a.username, p.payload, p.created_at, a.signing_public_key,
-            image.version AS photo_version, p.labels, ({links}) AS crosspost_links
+            image.version AS photo_version, p.labels, p.profile_pinned_at, ({links}) AS crosspost_links
      FROM posts p JOIN accounts a ON a.id = p.author_id
      LEFT JOIN profile_images image ON image.account_id=a.id AND image.kind='public'
      WHERE p.kind = 'post' AND p.parent_id IS NULL AND p.visibility = 'public' AND p.status = 'published'
@@ -231,7 +235,7 @@ async fn public_author_posts(
 ) -> Result<Json<Value>> {
     opaque_id(&id)?;
     let posts: Vec<PublicPostRow> = sqlx::query_as(&format!(
-        "{} AND p.author_id=$1 ORDER BY p.sequence DESC LIMIT 50",
+        "{} AND p.author_id=$1 ORDER BY p.profile_pinned_at DESC NULLS LAST, p.sequence DESC LIMIT 50",
         public_post_select()
     ))
     .bind(&id)
@@ -279,9 +283,17 @@ async fn public_post_media(
         "thumb" => &item["preview"],
         "feed" => &item["feed"],
         "poster" => &item["poster"],
+        "document" => &item["document"],
         _ => return Err(ApiError::unavailable()),
     };
-    crate::media::public_media(s, &id, manifest, headers.get(axum::http::header::RANGE)).await
+    crate::media::public_media(
+        s,
+        &id,
+        manifest,
+        headers.get(axum::http::header::RANGE),
+        part == "document",
+    )
+    .await
 }
 
 async fn public_replies(State(s): State<AppState>, Path(id): Path<String>) -> Result<Json<Value>> {
@@ -479,8 +491,8 @@ pub(crate) async fn deliver_email(
             })?;
     } else if let Some(host) = &s.settings.smtp_host {
         use lettre::{
-            AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
-            transport::smtp::authentication::Credentials,
+            transport::smtp::authentication::Credentials, AsyncSmtpTransport, AsyncTransport,
+            Message, Tokio1Executor,
         };
         let message = Message::builder()
             .from(

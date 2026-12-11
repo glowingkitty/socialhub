@@ -7,6 +7,7 @@
  */
 import init, { Transcriber } from "socialhub-whistle-wasm";
 import wasmUrl from "socialhub-whistle-wasm-binary?url";
+import type { RoughTranscript } from "./engine";
 import { MODEL_BYTES, MODEL_CACHE, MODEL_SHA256 } from "./model";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -58,11 +59,12 @@ self.onmessage = async (event: MessageEvent<Incoming>) => {
     })();
     const transcriber = await engine.catch((error) => { engine = null; throw error; });
     self.postMessage({ id: m.id, type: "progress", share: 1 });
-    const result = JSON.parse(transcriber.transcribe(m.samples, m.language)) as { text: string; language: string };
-    m.samples.fill(0);
-    self.postMessage({ id: m.id, type: "done", text: result.text, language: result.language || undefined });
+    const result = JSON.parse(transcriber.transcribe(m.samples, m.language)) as RoughTranscript;
+    self.postMessage({ id: m.id, type: "done", text: result.text, language: result.language || undefined, words: result.words });
   } catch (error) {
     const text = (error as Error)?.message ?? String(error);
     self.postMessage({ id: m.id, type: "error", error: /^transcriber_/.test(text) ? text : "transcriber_failed" });
+  } finally {
+    m.samples.fill(0);
   }
 };

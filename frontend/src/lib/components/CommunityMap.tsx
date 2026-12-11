@@ -42,7 +42,7 @@ export default function CommunityMap({ kind, items, selectedId = "", onSelect, o
     return () => element.removeEventListener(pinchExpandEvent, onExpand);
   }, [onExpand, expanded]);
   if (REAL_BACKEND) items = items.filter((item) => item.latitude !== undefined && item.longitude !== undefined);
-  const label = kind === "event" ? "Map of events" : "Map of community spaces";
+  const label = kind === "event" ? "Map of events" : "Map of communities";
   const single = !onExpand && items.length === 1 ? items[0] : null;
   const point = single ? gatheringPoint(single) : null;
   // A hidden address has no spot to open in a maps app (the circle's centre is not the place).

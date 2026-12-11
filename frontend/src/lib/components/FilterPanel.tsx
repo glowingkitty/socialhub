@@ -29,6 +29,7 @@ interface Props {
  */
 export default function FilterPanel({ section, active = false, activeCount, count, onReset, children, local }: Props) {
   useStore();
+  const label = section === "spaces" ? "communities" : section;
   const id = local?.id ?? filterPanelId(section);
   const panel = useRef<HTMLDivElement>(null);
   // Map sections also sort their list here; a non-default sort counts as a filter.
@@ -73,7 +74,7 @@ export default function FilterPanel({ section, active = false, activeCount, coun
         panel.current?.hidePopover();
       }}
       role="dialog"
-      aria-label={`Filter ${section}`}
+      aria-label={`Filter ${label}`}
       className="filter-panel"
       onToggle={(event) => {
         const expanded = event.currentTarget.matches(":popover-open");
@@ -82,15 +83,15 @@ export default function FilterPanel({ section, active = false, activeCount, coun
       }}
     >
       <header className="filter-panel-header">
-        <h2>Filter {section}</h2>
+        <h2>Filter {label}</h2>
         <button aria-label="Close filters" onClick={() => panel.current?.hidePopover()}>×</button>
       </header>
       <label className="filter-search">
-        Search {section}
+        Search {label}
         <input
           type="text"
-          aria-label={`Search ${section}`}
-          placeholder={`Search ${section}…`}
+          aria-label={`Search ${label}`}
+          placeholder={`Search ${label}…`}
           value={local?.query ?? ui.search}
           onChange={(event) => search(event.currentTarget.value)}
         />

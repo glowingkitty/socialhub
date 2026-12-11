@@ -231,6 +231,7 @@ pub(crate) struct Post {
     pub(crate) updated_at: Option<chrono::DateTime<chrono::Utc>>,
     /// When the current text was written by an edit (the "edited" mark); `None` if never edited.
     pub(crate) edited_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub(crate) profile_pinned_at: Option<chrono::DateTime<chrono::Utc>>,
     /// Public posts: the paid partnership label (`None`: the author has not said).
     pub(crate) paid_partnership: Option<bool>,
 }
@@ -314,6 +315,7 @@ pub fn router() -> Router<AppState> {
         .route("/posts/{post}/comments/{id}", delete(comment_delete))
         .route("/posts/{id}/paid-partnership", put(paid_partnership_set))
         .route("/posts/{id}/audience", put(post_audience))
+        .route("/posts/{id}/profile-pin", put(profile_pin))
         .route("/people/{id}/posts", get(author_posts))
         .route("/posts/{id}/replies", get(replies))
         .route("/feed", get(feed))
@@ -418,7 +420,7 @@ pub(crate) async fn body(c: &mut PgConnection, p: &Post, reader: &str) -> Result
     // A private event for invited connections: an invite packet for this reader.
     crate::gatherings::invited(c, &p.id, reader).await
 }
-async fn context(c: &mut PgConnection, p: &Post, reader: &str) -> Result<bool> {
+pub(crate) async fn context(c: &mut PgConnection, p: &Post, reader: &str) -> Result<bool> {
     let mut seen = HashSet::new();
     let mut parent = p.parent_id.clone();
     for _ in 0..32 {
@@ -478,6 +480,9 @@ pub(crate) async fn projection(
         }
         if let Some(at) = p.edited_at {
             view["edited_at"] = json!(timestamp(at));
+        }
+        if let Some(at) = p.profile_pinned_at.filter(|_| published(p)) {
+            view["profile_pinned_at"] = json!(timestamp(at));
         }
         if p.visibility == "public" && p.kind == "post" {
             view["paid_partnership"] = json!(p.paid_partnership == Some(true));
@@ -1650,6 +1655,7 @@ async fn post_create(
         if !o.contains_key("media") && !d.media_refs.is_empty() {
             return Err(ApiError::invalid("invalid_public_body"));
         }
+        crate::moderation_flow::validate_public_documents(&s, &d.payload["media"]).await?;
         if s.settings.allow_development_fixtures && s.settings.moderation.provider == "none" {
             // Development fixtures without a moderation provider stay unchecked fixtures.
             "development_fixture"
@@ -1814,7 +1820,7 @@ const ROOTS: &str = "SELECT p.* FROM posts p WHERE p.parent_id IS NULL
     AND (p.author_id=$1 OR p.visibility='public' OR p.id IN(SELECT post_id FROM post_invites WHERE recipient_id=$1) OR p.epoch_id IN(SELECT e.id FROM audience_epochs e JOIN audience_grants g ON g.epoch_id=e.id JOIN connections c ON c.owner_id=e.owner_id AND c.peer_id=$1 WHERE g.recipient_id=$1 AND c.active AND((e.kind='met' AND e.version>=c.min_met_version)OR(e.kind='close' AND e.version>=c.min_close_version))))
     AND NOT EXISTS(SELECT 1 FROM post_hides h WHERE h.account_id=$1 AND h.post_id=p.id)
     AND p.kind=$6
-    AND ($2::bigint IS NULL OR $2=0 OR p.sequence<$2) ORDER BY p.sequence DESC LIMIT $3";
+    AND ($2::bigint IS NULL OR $2=0 OR p.sequence<$2)";
 pub(crate) async fn roots(
     c: &mut PgConnection,
     reader: &str,
@@ -1822,10 +1828,27 @@ pub(crate) async fn roots(
     kind: &str,
     q: &Page,
 ) -> Result<Value> {
+    root_page(c, reader, author, kind, q, false).await
+}
+
+async fn root_page(
+    c: &mut PgConnection,
+    reader: &str,
+    author: Option<&str>,
+    kind: &str,
+    q: &Page,
+    pinned: bool,
+) -> Result<Value> {
     if !(1..=100).contains(&q.limit) {
         return Err(ApiError::invalid("invalid_page"));
     }
-    let rows: Vec<Post> = sqlx::query_as(ROOTS)
+    let query = if pinned {
+        format!("{ROOTS} AND p.profile_pinned_at IS NOT NULL AND p.status IN('published','development_fixture')
+                         ORDER BY p.profile_pinned_at DESC, p.sequence DESC LIMIT $3")
+    } else {
+        format!("{ROOTS} ORDER BY p.sequence DESC LIMIT $3")
+    };
+    let rows: Vec<Post> = sqlx::query_as(&query)
         .bind(reader)
         .bind(q.before)
         .bind(q.limit)
@@ -1901,8 +1924,42 @@ async fn author_posts(
     let a = current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut c = s.pool.acquire().await?;
-    Ok(Json(roots(&mut c, &a.id, Some(&id), "post", &q).await?))
+    let mut page = roots(&mut c, &a.id, Some(&id), "post", &q).await?;
+    if q.before.is_none_or(|before| before == 0) {
+        let pinned = root_page(&mut c, &a.id, Some(&id), "post", &q, true).await?;
+        page["pinned_posts"] = pinned["posts"].clone();
+    }
+    Ok(Json(page))
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProfilePin {
+    pinned: bool,
+}
+
+async fn profile_pin(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    ApiJson(input): ApiJson<ProfilePin>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&id)?;
+    let timestamp: Option<Option<chrono::DateTime<chrono::Utc>>> = sqlx::query_scalar(
+        "UPDATE posts SET profile_pinned_at=CASE WHEN $3 THEN COALESCE(profile_pinned_at,now()) ELSE NULL END
+         WHERE id=$1 AND author_id=$2 AND kind='post' AND parent_id IS NULL
+           AND status IN('published','development_fixture') RETURNING profile_pinned_at",
+    )
+    .bind(&id)
+    .bind(&a.id)
+    .bind(input.pinned)
+    .fetch_optional(&s.pool)
+    .await?;
+    let timestamp = timestamp.ok_or_else(ApiError::unavailable)?;
+    Ok(Json(json!({"id":id,"profile_pinned_at":timestamp.map(self::timestamp)})))
+}
+
 pub(crate) async fn hidden(c: &mut PgConnection, reader: &str, post: &str) -> Result<bool> {
     Ok(sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM post_hides WHERE account_id=$1 AND post_id=$2)",
@@ -2335,6 +2392,9 @@ async fn post_edit(
         "edit_rate_limited",
     )
     .await?;
+    if public {
+        crate::moderation_flow::validate_public_documents(&s, &d.payload["media"]).await?;
+    }
     let stale: Vec<String> = old_refs
         .iter()
         .filter(|r| !d.media_refs.contains(r))
@@ -2525,6 +2585,7 @@ async fn post_audience(
         if old.visibility == "public" {
             return Err(ApiError::new(409, "audience_unchanged"));
         }
+        crate::moderation_flow::validate_public_documents(&s, &d.payload["media"]).await?;
         let usage = post_usage(&d, true, &s.settings.limits.quotas);
         crate::quota::charge(&mut tx, &s, &a, &usage).await?;
     } else {

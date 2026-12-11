@@ -206,6 +206,31 @@ math is shared by both (web `lib/profile-crop.ts`, Apple kit `ProfileCrop`):
   that its SHA-256 is one the server checked (`GET /images/checks/{id}`, owner and connections
   only). Unreferenced profile media expire after a day.
 
+### Own devices (bug fix, 7 Dec 2026)
+
+Marco's iPad showed his public picture and background while his iPhone showed the new private
+ones. An own device took the private keys from the owner's record only once per app start or
+when it had none at all, so a device that was already running kept the replaced keys. The
+replaced private background's blobs are deleted at once and a replaced picture's a day later,
+and the apps then quietly showed the public picture. The stale device could also send the
+replaced keys to connections in its next peer card.
+
+- `GET /people/{id}/profile-image/meta` names the current private checks (`private_check`,
+  `private_background_check`; null for none). Only the owner and active connections get them.
+- The core compares what the device holds with them in the own `profile_image_status` and
+  `profile_background_status`, once per start (healing the owner's record if it lags behind
+  this device), and before peer cards go out (once per card version). On a mismatch it takes the
+  keys from the owner's encrypted record and bumps the card version, so connections get the
+  current keys. Card heal generation 2 sends every connection one fresh card.
+- If the newer keys are not in the record yet (the uploading device saves the record right after
+  the server), or a connection's card still carries replaced keys, the status says
+  `pending: true` (`private: false`). Web and Apple then show a **loading** picture and
+  background, never the public ones, and ask again with backoff (5 s doubling to 1 min) until
+  they arrive. A private picture that fails to download is treated the same way.
+- Web and Apple re-check the own status every few minutes and when the app comes back to the
+  foreground; `private_key` (private picture) and `private.key` (background) say whether the
+  shown picture changed, so nothing is downloaded otherwise.
+
 ## Known CSAM (owner decision: hash matching)
 
 `csam.rs`. Microsoft PhotoDNA and Arachnid Shield (C3P) hash matching on every image the server

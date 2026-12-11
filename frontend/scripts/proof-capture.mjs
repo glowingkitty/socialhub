@@ -85,7 +85,41 @@ try {
       await page.screenshot({ path: shot, scale: "css" });
       files.push(shot);
     };
-    if (steps) await steps(page, { device, ...size, caption, checkpoint });
+    const audioClips = [];
+    const armAudio = async (selector) => {
+      await page.evaluate((selector) => {
+        window.__proofAudio = new Promise((resolve, reject) => {
+          function begin(event) {
+            const element = event.target;
+            if (!(element instanceof HTMLMediaElement) || !element.matches(selector)) return;
+            document.removeEventListener("playing", begin, true);
+            try {
+              const stream = element.captureStream();
+              const audio = new MediaStream(stream.getAudioTracks());
+              const recorder = new MediaRecorder(audio, { mimeType: "audio/webm" });
+              const startedAt = performance.timeOrigin + performance.now();
+              const pieces = [];
+              recorder.ondataavailable = ({ data }) => pieces.push(data);
+              recorder.onerror = () => reject(new Error("Browser audio recording failed"));
+              recorder.onstop = () => {
+                const reader = new FileReader();
+                reader.onload = () => resolve({ startedAt, base64: reader.result.split(",")[1] });
+                reader.onerror = reject;
+                reader.readAsDataURL(new Blob(pieces, { type: "audio/webm" }));
+              };
+              recorder.start();
+              element.addEventListener("ended", () => { if (recorder.state === "recording") recorder.stop(); }, { once: true });
+            } catch (error) { reject(error); }
+          }
+          document.addEventListener("playing", begin, true);
+        });
+      }, selector);
+      return async () => {
+        const clip = await page.evaluate(() => window.__proofAudio);
+        audioClips.push({ base64: clip.base64, delay: Math.max(0, Math.round(clip.startedAt - (performance.timeOrigin + started))) });
+      };
+    };
+    if (steps) await steps(page, { device, ...size, caption, checkpoint, armAudio });
     await page.waitForTimeout(600);
     const shot = path.join(out, `${name}-${device}.png`);
     await page.screenshot({ path: shot, scale: "css" });
@@ -95,8 +129,19 @@ try {
     if (!video) throw new Error("The walkthrough page did not record video.");
     const webm = await video.path();
     const mp4 = path.join(out, `${name}-${device}.mp4`);
-    const encoded = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-i", webm, "-c:v", "libx264",
-      "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", mp4], { stdio: "inherit" });
+    const inputs = [];
+    const filters = [];
+    for (const [index, clip] of audioClips.entries()) {
+      const file = path.join(videoDir, `audio-${index}.webm`);
+      await writeFile(file, Buffer.from(clip.base64, "base64"));
+      inputs.push("-i", file);
+      filters.push(`[${index + 1}:a]adelay=${clip.delay}:all=1[a${index}]`);
+    }
+    const audio = filters.length ? ["-filter_complex",
+      [...filters, `${audioClips.map((_, i) => `[a${i}]`).join("")}amix=inputs=${filters.length}:normalize=0[audio]`].join(";"),
+      "-map", "0:v", "-map", "[audio]", "-c:a", "aac"] : ["-an"];
+    const encoded = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-i", webm, ...inputs, ...audio, "-c:v", "libx264",
+      "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4], { stdio: "inherit" });
     let recording = mp4;
     if (encoded.status !== 0) {
       recording = path.join(out, `${name}-${device}.webm`);

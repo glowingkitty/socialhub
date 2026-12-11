@@ -11,7 +11,7 @@ import { easeInOut, reducedMotion } from "#lib/motion";
 import type { ChatMediaPolicy, LinkPreview, MessageMention, MessageSticker } from "#lib/types";
 import { canFetchLinkPreview, fetchLinkPreview, standaloneChatLink } from "#lib/link-preview";
 import { ownMessageSticker } from "#lib/sticker-library";
-import { formatBytes, MAX_CHAT_FILE_BYTES, MAX_VOICE_SECONDS, VOICE_WARN_SECONDS, type PreparedChatFile } from "#lib/chat-files";
+import { chatFileSizeError, MAX_VOICE_SECONDS, VOICE_WARN_SECONDS, type PreparedChatFile } from "#lib/chat-files";
 import {
   cancelRecording, clearPreview, pauseRecording, restoreVoiceDraft, resumeRecording, showingChat, startRecording, stopRecording, useVoice,
   voiceState, type VoiceLive, type VoicePreview,
@@ -21,6 +21,8 @@ import { demo, notify } from "#lib/demo";
 import ChatMediaComposer from "./ChatMediaComposer";
 import ChatCamera, { cameraAvailability, type CameraAvailability } from "./ChatCamera";
 import ChatLinkCard from "./ChatLinkCard";
+import { congressEvents } from "#lib/conference-schedule";
+import { itemProjects } from "#lib/gatherings";
 import MentionPicker from "./MentionPicker";
 import MentionCard from "./MentionCard";
 import { backend } from "#lib/backend";
@@ -137,10 +139,15 @@ export default function MessageComposer(props: Props) {
   const [mentionActive, setMentionActive] = useState(0);
   const chosenMentions = useRef<MessageMention[]>([]);
   const mentionListId = useId();
+  const selectedMentions = mentionsInText(draftRef.current, chosenMentions.current);
+  const available = (kind: MessageMention["kind"], id: string) => !selectedMentions.some((item) => item.kind === kind && item.id === id);
   const mentionResults = mention && props.mentions ? mentionCandidates(mention.query, {
-    spaces: demo.spaces, events: demo.events, meId: demo.me.id, here: knownCity(circleContext(demo.me).city),
+    spaces: demo.spaces.filter(({ id }) => available("space", id)),
+    events: [...demo.events, ...congressEvents].filter(({ id }) => available("event", id)),
+    projects: [...demo.projects, ...itemProjects.values()].filter(({ id }) => available("project", id)),
+    meId: demo.me.id, here: knownCity(circleContext(demo.me).city),
   }) : null;
-  const mentionRows: MentionCandidate[] = mentionResults ? [...mentionResults.spaces, ...mentionResults.events] : [];
+  const mentionRows: MentionCandidate[] = mentionResults ? [...mentionResults.spaces, ...mentionResults.events, ...mentionResults.projects] : [];
   const mentionsLoaded = useRef(false);
   useEffect(() => {
     // The picker searches this device's lists; load them once if this session hasn't yet
@@ -149,6 +156,7 @@ export default function MessageComposer(props: Props) {
     mentionsLoaded.current = true;
     if (!demo.spaces.length) void backend().spaces?.refresh().catch(() => undefined);
     if (!demo.events.length) void backend().events?.refresh().catch(() => undefined);
+    void backend().projects?.of("me").catch(() => undefined);
   }, [mention]);
   function trackMention(field: HTMLTextAreaElement) {
     if (!props.mentions) return;
@@ -420,8 +428,9 @@ export default function MessageComposer(props: Props) {
     const added: Attachment[] = [];
     for (const file of files) {
       const kind = isChatMediaFile(file) ? (/^video\//.test(file.type) || /\.(mp4|webm|mov|m4v)$/i.test(file.name) ? "video" : "image") : "file";
-      if (kind === "file" && file.size > MAX_CHAT_FILE_BYTES) {
-        notify(`“${file.name}” is ${formatBytes(file.size)}. Files can be up to 100 MB.`);
+      const sizeError = kind === "file" ? chatFileSizeError(file) : undefined;
+      if (sizeError) {
+        notify(sizeError);
         continue;
       }
       if (++count > room) {
@@ -535,7 +544,7 @@ export default function MessageComposer(props: Props) {
   return (
     <div className="composer-wrap" data-component="MessageComposer" onKeyDown={wrapKeys}>
       {!disabled && mention && mentionResults && !voice && (
-        <MentionPicker id={mentionListId} query={mention.query} spaces={mentionResults.spaces} events={mentionResults.events}
+        <MentionPicker id={mentionListId} query={mention.query} spaces={mentionResults.spaces} events={mentionResults.events} projects={mentionResults.projects}
           active={Math.min(mentionActive, Math.max(0, mentionRows.length - 1))} onPick={pickMention} onHover={setMentionActive} />
       )}
       {!disabled && !mention && draftMentions.length > 0 && !voice && (

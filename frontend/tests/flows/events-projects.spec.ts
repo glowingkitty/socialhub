@@ -20,14 +20,15 @@ test('create an external event: address required, online nudge, link never fetch
   await composer.getByLabel('Description').fill('Gloves and bags provided.');
   await composer.getByLabel('Start time').fill('10:00');
   await composer.getByLabel('End time').fill('12:30');
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   // The address is required by default.
-  await composer.getByRole('button', { name: 'Create event', exact: true }).click();
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(composer.getByRole('alert')).toHaveText('Add the address where you’ll meet. Events are about meeting in person.');
   // Online first suggests meeting in person, then asks for a link instead.
   await composer.getByRole('radio', { name: 'Online', exact: true }).check();
   const nudge = composer.getByRole('note', { name: 'Events work noticeably better in person' });
   await expect(nudge).toContainText('People who meet face to face get to know each other far better.');
-  await composer.getByRole('button', { name: 'Create event', exact: true }).click();
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(composer.getByRole('alert')).toHaveText('Add the link people use to join online (starting with https://).');
   await nudge.getByRole('button', { name: 'Meet in person instead' }).click();
   await expect(composer.getByRole('radio', { name: 'At an address', exact: true })).toBeChecked();
@@ -36,6 +37,7 @@ test('create an external event: address required, online nudge, link never fetch
   await composer.getByLabel('This event is on an external platform').check();
   await composer.getByLabel('Link to the event page').fill('https://lu.ma/riverside');
   await expect(composer.getByText('SocialHub never opens or copies that page')).toBeVisible();
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(composer.getByRole('radio', { name: /^Everyone/ })).toBeChecked();
   await composer.getByRole('button', { name: 'Create event', exact: true }).click();
   await expect(composer).toHaveCount(0);
@@ -89,7 +91,9 @@ test('create an external event: address required, online nudge, link never fetch
 test('an invited-only event lists connections to pick and needs at least one', async ({ page }) => {
   const composer = await openComposer(page);
   await composer.getByLabel('Event name').fill('Birthday dinner');
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await composer.getByLabel('Address', { exact: true }).fill('Oranienstraße 10, Berlin');
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await composer.getByRole('radio', { name: /^Only people I invite/ }).check();
   const invite = composer.getByRole('group', { name: 'Invite' });
   await expect(invite.getByRole('checkbox').first()).toBeVisible();
@@ -125,12 +129,14 @@ test('create, edit and delete a project on the own profile', async ({ page }) =>
   const composer = page.getByRole('form', { name: 'Create project' });
   await composer.getByLabel('Project name').fill('Repair café');
   await composer.getByLabel('Description').fill('Fixing things together every month.');
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await composer.getByRole('button', { name: 'Add a link' }).click();
   await composer.getByLabel('Link 1', { exact: true }).fill('http://example.org');
-  await composer.getByRole('button', { name: 'Create project', exact: true }).click();
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(composer.getByRole('alert')).toHaveText('Links have to start with https://.');
   await composer.getByLabel('Link 1', { exact: true }).fill('https://example.org/repair');
   await composer.getByLabel('Label', { exact: true }).fill('Plan');
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await composer.getByRole('radio', { name: /^Close friends/ }).check();
   await composer.getByRole('button', { name: 'Create project', exact: true }).click();
   await page.getByRole('button', { name: 'View project Repair café', exact: true }).click();
@@ -172,7 +178,9 @@ test('creating an event suggests existing ones: picking opens it to join, or cre
   await expect(similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' })).toBeVisible();
   await similar.getByRole('button', { name: 'None of these, create mine' }).click();
   await expect(similar).toHaveCount(0);
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await composer.getByLabel('Address', { exact: true }).fill('Grünberger Straße 16, Berlin');
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await composer.getByRole('button', { name: 'Create event', exact: true }).click();
   await expect(composer).toHaveCount(0);
   await expect(pane.getByRole('heading', { name: 'Crafting night', exact: true })).toBeVisible();

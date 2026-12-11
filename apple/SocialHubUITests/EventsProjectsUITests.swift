@@ -28,6 +28,13 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         waitFor(element)
     }
 
+    private func advance(_ app: XCUIApplication, _ composer: String) {
+        let button = app.buttons["\(composer)-save"]
+        reveal(app, button)
+        XCTAssertEqual(button.label, "Continue")
+        button.tap()
+    }
+
     /// Scrolls back up until the element is hittable (fields above an error at the bottom).
     private func revealAbove(_ app: XCUIApplication, _ element: XCUIElement) {
         let scroller = app.scrollViews.firstMatch
@@ -57,9 +64,11 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         waitFor(fresh.buttons["event-similar-crafting"])
         fresh.buttons["event-similar-dismiss"].tap()
         XCTAssertTrue(any(fresh, "event-similar").waitForNonExistence(timeout: 2))
+        advance(fresh, "event")
         let address = fresh.textFields["event-address"]
         reveal(fresh, address)
         typeText(into: address, "Grünberger Straße 16, Berlin")
+        advance(fresh, "event")
         let save = fresh.buttons["event-save"]
         reveal(fresh, save)
         save.tap()
@@ -72,6 +81,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         let app = launch(section: "events")
         openComposer(app)
         typeText(into: app.textFields["event-title"], "Board games")
+        advance(app, "event")
         let save = app.buttons["event-save"]
         reveal(app, save)
         save.tap()
@@ -110,6 +120,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         let app = launch(section: "events")
         openComposer(app)
         typeText(into: app.textFields["event-title"], "Riverside clean-up")
+        advance(app, "event")
         typeText(into: app.textFields["event-address"], "Spreeufer, Berlin")
         let external = app.buttons["event-external"]
         reveal(app, external)
@@ -118,6 +129,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         reveal(app, link)
         typeText(into: link, "https://www.lu.ma/riverside")
         waitFor(app.staticTexts["Add the link to the event page. SocialHub never opens or copies that page: you enter the details here yourself."])
+        advance(app, "event")
         let save = app.buttons["event-save"]
         reveal(app, save)
         save.tap()
@@ -164,7 +176,9 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         let app = launch(section: "events")
         openComposer(app)
         typeText(into: app.textFields["event-title"], "House party")
+        advance(app, "event")
         typeText(into: app.textFields["event-address"], "Kastanienallee 12, Berlin")
+        advance(app, "event")
         let hidden = app.buttons["event-address-attendees"]
         reveal(app, hidden)
         XCTAssertTrue(hidden.isSelected, "new events keep the address for people who sign up")
@@ -243,6 +257,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         waitFor(app.staticTexts["Share what you’re making"])
         typeText(into: app.textFields["project-title"], "Repair café")
         typeText(into: app.textFields["project-description"], "Fixing things together every month.")
+        advance(app, "project")
         let add = app.buttons["project-add-link"]
         reveal(app, add)
         add.tap()
@@ -256,6 +271,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         reveal(app, add)
         add.tap()
         typeText(into: app.textFields["project-link-1"], "https://example.org/repair")
+        advance(app, "project")
         reveal(app, save)
         save.tap()
         waitFor(app.staticTexts["Project created."])
@@ -281,13 +297,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
                 openComposer(app)
                 switch variant {
                 case "online": reveal(app, any(app, "event-online-nudge"))
-                case "external":
-                    reveal(app, app.buttons["audience-public"])
-                    // The one audience icon language in the composer (globe, people, star).
-                    XCTAssertEqual(app.buttons["audience-public"].value as? String, "glyph:globe")
-                    XCTAssertEqual(app.buttons["audience-met"].value as? String, "glyph:people")
-                    XCTAssertEqual(app.buttons["audience-close"].value as? String, "glyph:star")
-                    XCTAssertFalse((app.buttons["audience-invited"].value as? String ?? "").hasPrefix("glyph:"))
+                case "external": reveal(app, app.textFields["event-external-url"])
                 case "invited": reveal(app, any(app, "event-invitees"))
                 case "similar": waitFor(any(app, "event-similar"))
                 default: break
@@ -316,6 +326,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
             openComposer(app)
             typeText(into: app.textFields["event-title"], "Riverside clean-up")
             typeText(into: app.textFields["event-description"], "Gloves and bags provided.")
+            advance(app, "event")
             typeText(into: app.textFields["event-address"], "Spreeufer, Berlin")
             let external = app.buttons["event-external"]
             reveal(app, external)
@@ -323,6 +334,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
             let link = app.textFields["event-external-url"]
             reveal(app, link)
             typeText(into: link, "https://lu.ma/riverside")
+            advance(app, "event")
             let save = app.buttons["event-save"]
             reveal(app, save)
             save.tap()
@@ -351,10 +363,12 @@ final class EventsProjectsUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-project-composer")
             typeText(into: app.textFields["project-title"], "Repair café")
             typeText(into: app.textFields["project-description"], "Fixing things together every month.")
+            advance(app, "project")
             let add = app.buttons["project-add-link"]
             reveal(app, add)
             add.tap()
             typeText(into: app.textFields["project-link-1"], "https://example.org/repair")
+            advance(app, "project")
             let save = app.buttons["project-save"]
             reveal(app, save)
             save.tap()

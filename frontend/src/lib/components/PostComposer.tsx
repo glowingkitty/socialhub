@@ -1,3 +1,11 @@
+import { insertMention, mentionCandidates, mentionQuery, mentionsInText, projectMention, type MentionCandidate } from "#lib/chat-mentions";
+import { gatheringLink, projectOptions } from "#lib/post-gatherings";
+import { congressEvents } from "#lib/conference-schedule";
+import type { MessageMention } from "#lib/types";
+import MentionIcon from "./MentionIcon";
+import MentionPicker from "./MentionPicker";
+import { isDocumentFile } from "#lib/chat-files";
+import { isPublicDocumentName, preparePostDocument, PUBLIC_DOCUMENT_ERROR } from "#lib/document-preview";
 import { rasterAttachment } from "#lib/svg-attachments";
 import { UploadIcon } from "./ImageUpload";
 import { withDrawing } from "#lib/drawing";
@@ -564,7 +572,31 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const locked = state.publishing || suspended;
   const audiences = ALL_AUDIENCES.filter(([value]) => value !== "public" || REAL_BACKEND || preview?.publicAudience);
   const audienceLabel = state.audience === "met" ? "Met" : audiences.find(([value]) => value === state.audience)?.[1] ?? "Met";
-  const hasDraft = !!(state.text.trim() || state.media.length || state.preparing.length);
+  const [choosingProject, setChoosingProject] = useState(false);
+  const [project, setProject] = useState<MessageMention | null>(null);
+  const [pickedMentions, setPickedMentions] = useState<MessageMention[]>([]);
+  const [caret, setCaret] = useState<number | null>(null);
+  const [activeMention, setActiveMention] = useState(0);
+  const ownProjects = projectOptions().filter((item) => item.own || item.ownerId === demo.me.id || (!item.body && item.memberIds.includes(demo.me.id)));
+  const mention = caret === null ? null : mentionQuery(state.text, caret, pickedMentions.map(({ name }) => name));
+  const results = mention && mentionCandidates(mention.query, {
+    spaces: demo.spaces, events: [...demo.events, ...congressEvents], projects: projectOptions(), meId: demo.me.id,
+  });
+  const mentionRows = results ? [...results.spaces, ...results.events, ...results.projects] : [];
+  function pickMention(candidate: MentionCandidate) {
+    if (!mention || caret === null) return;
+    const picked = insertMention(state.text, mention.start, caret, candidate.mention.name);
+    state.text = picked.text;
+    setPickedMentions((items) => [...items, candidate.mention]);
+    setCaret(null);
+    requestAnimationFrame(() => field.current?.setSelectionRange(picked.caret, picked.caret));
+  }
+  function textWithReferences() {
+    const references = mentionsInText(state.text, pickedMentions);
+    if (project && !references.some(({ kind, id }) => kind === project.kind && id === project.id)) references.unshift(project);
+    return [state.text.trim(), ...references.slice(0, 10).map(({ kind, id }) => gatheringLink(kind, id))].filter(Boolean).join("\n");
+  }
+  const hasDraft = !!(state.text.trim() || state.media.length || state.preparing.length || project);
   const uploadState = (mediaId: string) => preview?.uploads?.[mediaId] ?? uploads?.state(mediaId);
   // AI check only while the draft is public: the server sees public media anyway. Met and
   // close-friends media never go to the check; switching to them drops the label.
@@ -597,6 +629,9 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   }
 
   function reset() {
+    setProject(null);
+    setPickedMentions([]);
+    setCaret(null);
     for (const controller of controllers.current.values()) controller.abort();
     controllers.current.clear();
     state.text = "";
@@ -650,7 +685,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     for (const index of flagged?.media ?? []) {
       const item = media[index];
       if (!item) continue;
-      const source = originals.current.get(item.id)?.source;
+      const source = item.document?.file ?? originals.current.get(item.id)?.source;
       const list = await Promise.all([contentHash(item.file), source && source !== item.file ? contentHash(source) : Promise.resolve("")]).catch(() => [] as string[]);
       added.push({ hashes: list.filter(Boolean), ids: [item.id], category, reason });
     }
@@ -685,7 +720,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         markPostPublished(question.id);
         // Published now: send the cross-posts that waited for the answer.
         if (!state.held && crossApi) void crossApi.resume().catch(() => {});
-      } else if (!await addDemoPost(state.text.trim(), state.media, paid)) return;
+      } else if (!await addDemoPost(textWithReferences(), state.media, paid)) return;
       if (!mounted.current) return;
       finished(state.held ? "" : paid ? "Post shared with the Paid partnership label." : "Post shared.", hadMedia);
     } catch {
@@ -794,7 +829,12 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     state.held = false;
     const errors = new Set<string>();
     for (const file of files) {
-      const video = isPostVideo(file);
+      const document = isDocumentFile(file.name, file.type);
+      if (document && state.audience === "public" && !isPublicDocumentName(file.name)) {
+        errors.add(PUBLIC_DOCUMENT_ERROR);
+        continue;
+      }
+      const video = !document && isPostVideo(file);
       const count = state.media.length + state.preparing.length;
       if (state.media.some(({ kind }) => kind === "video") || state.preparing.some(({ kind }) => kind === "video") || (video && count)) {
         errors.add("Choose up to eight photos or one video per post.");
@@ -809,9 +849,9 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       controllers.current.set(tile.id, controller);
       state.preparing = [...state.preparing, tile];
       try {
-        const source = video ? file : await rasterAttachment(file);
-        const gps = !video ? await photoGPS(source) : undefined;
-        const prepared = await preparePostMedia(source, {
+        const source = video || document ? file : await rasterAttachment(file);
+        const gps = !video && !document ? await photoGPS(source) : undefined;
+        const prepared = document ? await preparePostDocument(file, tile.id) : await preparePostMedia(source, {
           id: tile.id,
           signal: controller.signal,
           keepWebm: !REAL_BACKEND,
@@ -821,7 +861,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
           },
         });
         if (!mounted.current || controller.signal.aborted) continue;
-        originals.current.set(prepared.id, { source, edit: null, kept: true });
+        if (!document) originals.current.set(prepared.id, { source, edit: null, kept: true });
         // Known content hashes first: an item the check flagged in this draft is never uploaded.
         await hashItem(prepared);
         if (!mounted.current || controller.signal.aborted) continue;
@@ -902,6 +942,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     if (/public_posting_paused/.test(message)) return "Public posting is paused for now. Choose Met or Close friends, or post publicly later. Your draft is still here.";
     if (/account_suspended/.test(message)) return "";
     if (/post_rate_limited|429/.test(message)) return "You’re posting a lot right now. Try again in a few minutes. Your draft is still here.";
+    if (/unsupported_public_document/.test(message)) return PUBLIC_DOCUMENT_ERROR;
+    if (/document_too_large/.test(message)) return "Documents can be up to 10 MB.";
     if (/upload|media/.test(message)) return "Couldn’t upload your media. Check your connection and press Post to try again.";
     return "Couldn’t share this post. Your draft is still here.";
   }
@@ -933,9 +975,14 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         await (processing.current ?? Promise.all(edits.current));
       }
       if (!mounted.current) return;
-      const text = state.text.trim();
+      const text = textWithReferences();
       const media = state.media;
       if (state.error || (!text && !media.length)) return;
+      if ([...text].length > POST_TEXT_LIMIT) { state.error = "Shorten your post to leave room for its links."; return; }
+      if (state.audience === "public" && media.some((item) => item.document && !isPublicDocumentName(item.document.filename))) {
+        state.error = PUBLIC_DOCUMENT_ERROR;
+        return;
+      }
       // Attachments finished preparing meanwhile: check them against the quota too.
       if (exceeded(state.quota, state.quota ? draftCost(state.audience, media, state.quota) : {})) return;
       let targets: string[] = [];
@@ -1094,10 +1141,33 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
           state.textEngaged = true;
           if (live && !state.standing) void loadStanding();
         }}
+        aria-controls={mention ? id + "-mentions" : undefined}
+        onBlur={() => setCaret(null)}
+        onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+        onKeyDown={(event) => {
+          if (!mention) return;
+          if (event.key === "Escape") { event.stopPropagation(); setCaret(null); return; }
+          if (!mentionRows.length) return;
+          const index = Math.min(activeMention, mentionRows.length - 1);
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            setActiveMention((index + (event.key === "ArrowDown" ? 1 : mentionRows.length - 1)) % mentionRows.length);
+          } else if (event.key === "Enter" || event.key === "Tab") {
+            event.preventDefault();
+            pickMention(mentionRows[index]);
+          }
+        }}
         readOnly={state.publishing} value={state.text} onChange={(event) => {
           state.text = event.currentTarget.value;
           state.held = false;
+          setCaret(event.currentTarget.selectionStart);
+          setActiveMention(0);
         }} />
+      {mention && results && <MentionPicker id={id + "-mentions"} query={mention.query}
+        spaces={results.spaces} events={results.events} projects={results.projects}
+        active={activeMention} onHover={setActiveMention} onPick={pickMention} />}
+      {project && <button type="button" className="button outline" onClick={() => setProject(null)} disabled={locked}
+        aria-label={`Remove project ${project.name}`}>{project.name} ×</button>}
       {textFlagged && <p id={id + "-text-flag"} className="composer-flag-note" data-flag-note="text">
         <strong>This text breaks the community guidelines: {flagLabel(state.flaggedText!.category)}.</strong>{" "}
         {state.flaggedText!.reason} Change it to post.
@@ -1117,7 +1187,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         <input ref={input} hidden type="file" accept={POST_MEDIA_ACCEPT} multiple onChange={chooseFiles} />
         {/* Photo and video: iOS Safari opens the camera with both modes for this accept list. */}
         <input ref={camera} hidden type="file" accept="image/*,video/*" capture="environment" onChange={chooseFiles} />
-        <button type="button" aria-label="Add photos or a video" title="Add photos or a video" disabled={working || suspended}
+        <button type="button" aria-label="Add photos or a video or document" title="Add photos, video or documents" disabled={working || suspended}
           aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><UploadIcon /></button>
         <button type="button" className="composer-camera" data-available={hasCamera || undefined}
           aria-label="Take a photo or video" title="Take a photo or video" disabled={working || suspended} aria-expanded={state.picker === "camera"}
@@ -1128,6 +1198,11 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         <button type="button" aria-label="Add a sketch" title="Add a sketch"
           disabled={working || suspended || state.media.length >= MAX_POST_IMAGES || state.media.some(({ kind }) => kind === "video")}
           onClick={() => setSketch(true)}><EditorIconSvg name="draw" size={20} /></button>
+        <button type="button" aria-label="Reference a project" title="Reference a project" disabled={locked}
+          aria-expanded={choosingProject} onClick={() => {
+            setChoosingProject(!choosingProject);
+            if (!choosingProject) void backend().projects?.of("me").catch(() => undefined);
+          }}><MentionIcon kind="project" /></button>
         <button type="button" aria-label="Add location" title="Add location" aria-controls={state.picker === "location" ? id + "-picker" : undefined}
           aria-expanded={state.picker === "location"} data-active={!!location || undefined} disabled={locked}
           onClick={() => { state.picker = state.picker === "location" ? "" : "location"; }}><Icon name="spaces" width={18} height={20} /></button>
@@ -1191,6 +1266,13 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         <p><strong>Public posting is paused for your account. You can post publicly again on {formatDate(state.standing?.public_posts_until)}.</strong></p>
         <p>Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status.</p>
       </div>}
+      {choosingProject && <section className="composer-picker" aria-label="Your projects">
+        {ownProjects.length ? ownProjects.map((item) =>
+          <button type="button" className="button outline" key={item.id} onClick={() => {
+            setProject(projectMention(item)); setChoosingProject(false);
+          }}>{item.title}</button>
+        ) : <p>No projects yet.</p>}
+      </section>}
       {location && <span className="composer-location-chip">
         <button type="button" className="composer-location" aria-label={`Change location ${location.label}`} disabled={locked}
           aria-expanded={state.picker === "location"} aria-controls={state.picker === "location" ? id + "-picker" : undefined}
@@ -1253,7 +1335,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     {viewing >= 0 && state.media.length > 0 && <ComposerMediaPreview media={state.media} index={viewing} applying={applying}
       original={(mediaId) => originals.current.get(mediaId) ?? (() => {
         const item = state.media.find(({ id }) => id === mediaId);
-        return item && { source: item.file, edit: null };
+        return item && !item.document ? { source: item.file, edit: null } : undefined;
       })()}
       onEdit={locked ? undefined : editMedia} onClose={() => setViewing(-1)} />}
     </>

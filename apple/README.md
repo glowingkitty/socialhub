@@ -211,6 +211,28 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `PhotoConfirmationUITests` exercises the question and captures these three states.
   A signed supported build is required to exercise Apple's App Attest grant. Simulator and older
   macOS builds show an unverified local check.
+- `CongressScheduleTests` checks the Hamburg time conversion, unscheduled room handling and legacy place identity.
+- `CongressScheduleUITests` searches the schedule, opens a session and saves the named `congress-schedule` and `congress-session` screenshots.
+- Public and private post documents. `PostComposerUITests.testDocumentPostShowsPreviewAndDownload`
+  covers selecting the synthetic PDF, publishing it, and reaching its preview and download.
+  `ChatFilesLogicTests.testDocumentLimitAndPublicFormatPolicy` covers the 10 MiB limit and
+  destination format policy. The corresponding web state is `post-document-viewer`.
+
+- Profile pins. `ProfileUITests.testPinAndUnpinOwnPost` checks the owner’s menu and the pinned
+  profile section. Its `profile-post-pinned` screenshot has a matching web reference.
+
+- Report receipts. `ModerationTests` checks the stable report ID and timestamp, and
+  `PostActionsUITests.testReportPostSendsAndHidesThePost` reopens the report before hiding its post.
+  The named `post-report-sheet-receipt` reference shows the date, result and follow-up actions.
+
+- Video playback. `ChatMediaUITests.testChatVideoStartsMutedAndResetsBetweenItems` exercises
+  a newly sent video, the sound control and the mute reset after browsing to another item and
+  back. The `chat-video-loop` screenshots match the corresponding web reference state.
+
+
+- Spoken words during playback. `ChatFilesLogicTests.testSpokenWordRangesPreserveSpacingAndRejectDifferentText`
+  covers alignment against the displayed text. `TranscriptionUITests.testTimedTranscriptFollowsVoicePlayback`
+  and `PostMediaViewerUITests.testVideoOffersOnDeviceSubtitles` capture the chat and post playback controls.
 
 - **Combined People and map layers (11 December).** `PeopleTests` checks private ordering, one card per
   met contact, current-city eligibility, and layer migration. The iPhone/iPad and Mac collection UI
@@ -389,6 +411,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `ModerationTests` (appeal state with the decision date, `appeal_decided_at` parsed); UI test
   `GuestSocialUITests.acceptConsent` checks the checkbox label. Web: `guest-name-signup.spec.ts`,
   `moderation-ui.spec.ts` (`StatementOfReasons` preview `appealDecided`).
+
+- Private pictures on every own device (7 Dec 2026, Marco: the iPad showed the public picture and
+  background after the iPhone replaced the private ones; docs/specs/profile-images.md "Own
+  devices"). The core keeps own devices on the server's current private picture and background
+  and reports `pending`; the app shows a loading fill (never the public one) and asks again with
+  backoff; own media are re-checked every 3 minutes and when the app becomes active. New: kit
+  `ProfileImagesTests.testAPendingPrivatePictureShowsNothingYetNeverThePublicOne`,
+  `testThePendingOwnAvatarIsLoading`, `testPendingRetriesBackOffFromFiveSecondsToAMinute`,
+  `testAPictureReplacedOnAnotherOwnDeviceShowsLoadingThenTheNewOneNeverThePublicOne`,
+  `testAConnectionsNewerPrivatePictureOnItsWayShowsLoading`; UI
+  `ProfileImagesUITests.testPrivatePictureAndBackgroundOnTheirWayShowLoading` (web reference states
+  `profile-header-ownPrivateLoading`, `profile-header-connectedPrivateLoading`). Kit and kit tests
+  compiled on Linux; the Linux test runner still crashes while listing the tests (as on main), so
+  they did not run. No Apple tests on the Mac.
 - Voice message transcript shows two lines in the bubble (7 Dec 2026, Marco), "Show more" only
   when longer (app `VoiceMessageView`, Watch `WatchVoiceTranscript`; web `chat-voice-playback.spec.ts`).
   `TranscriptionUITests.testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically` now
@@ -3469,6 +3505,22 @@ UI cases are listed under "Written but unrun".
 
 ## Pending web changes
 
+- 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
+- Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.
+- Follow-up parity work: Apple still needs native keyboard navigation for the post mention picker, full project mention discovery beyond the current account and locally loaded items, and verification of multi-place Communities on the native map. Watch shows project mentions as readable chips.
+- Video playback. The `chat-video-loop` web reference and the SwiftUI source both start
+  playback muted, repeat the clip and reset sound on navigation. Both expose play and pause,
+  elapsed time, seeking, duration and a sound toggle above the caption. The native slider
+  appearance and side navigation on phone still need comparison in the simulator. The system
+  share sheet is an allowed platform difference.
+
+- Spoken words during playback. Chat transcripts follow the player when the local engine supplies
+  timing for the displayed words. The fullscreen post player generates subtitles on request.
+  The web uses Whistle, and Apple uses the installed Voz or WhisperKit engine. Availability and
+  recognized words can differ, especially on browsers without a cached model for old chat transcripts.
+  Compare matched real audio on Apple simulators after the batched build. This remains a parity
+  defect until the same test clip produces matching subtitle behavior.
+
 - Contact import parity review used browser captures and the SwiftUI source. Apple Contacts
   and system file and permission pickers are allowed platform differences. Verify the native
   review layouts and real Contacts authorization on iPhone and iPad simulators. The Apple
@@ -3484,9 +3536,10 @@ UI cases are listed under "Written but unrun".
 - Compare named native screenshots to the web reference on iPhone and iPad simulators. Check
   in particular Quick Look's DOCX/XLSX thumbnail coverage and document text layout against the
   browser's bounded text/cell snapshot. The App Store/TestFlight batch builds iOS and macOS.
-- The post attachment pipeline supports rasterized SVG alongside existing photos and videos.
-  PDF and Office attachments in posts need an audience policy and a moderation design before
-  using the post delivery path.
+- Post documents use the same preview-only presentation and explicit download for public and
+  private audiences. Capture the native `post-document-viewer` state and compare it with the
+  web reference. The system file chooser and save picker are allowed platform differences.
+  Apple Quick Look and web text/cell snapshots can differ in layout.
 
 
 - User-testing fixes. Compared the web references for People density, profile safety, contact crop
@@ -3505,6 +3558,10 @@ UI cases are listed under "Written but unrun".
   and system photo pickers are native input differences. The Apple views and Pencil input still
   need runtime confirmation from the batched build and simulator proof. Persisted vectors support
   future editing; this change adds no editor for already published attachments.
+- Chat message states (7 Dec 2026). TestFlight build `202612071310` contains the initial
+  implementation. On iPhone and iPad simulators the media and deleted-preview checks passed.
+  The unsent long-press and first-transcription notice cases failed. Retest both on the
+  simulator after applying the message-gesture and transcription-fixture fixes.
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
   through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.
@@ -4006,3 +4063,22 @@ UI cases are listed under "Written but unrun".
   `NWPathMonitor` here and `navigator.onLine` on the web (platform API); the sealed record lives in
   the Keychain-keyed file here and IndexedDB on the web (browser storage). Kit and kit tests compiled
   on Linux (`swift build`); app files compile only on the Mac (TestFlight batch).
+
+## Private pictures on every own device (7 Dec 2026)
+
+Bug (Marco): same account on iPhone and iPad; the iPad showed the private name but the PUBLIC
+picture and background. Cause: an own device took the private keys from the owner's record only
+at app start or when it had none, so a running device kept the replaced keys; their blobs go (the
+background's at once, the picture's after a day), the download failed and the app quietly showed
+the public picture. A stale device could also send connections the replaced keys in its card.
+Fix in the shared core (server `meta` names the current private checks; own status, start and
+card publishing compare and take the record's keys; `pending` while they're not there) and the
+same handling on web and Apple (loading fill, backoff, re-check every 3 min and on foreground;
+connections' pending pictures too; the Watch shows the loading fill for the own picture).
+Parity pass against web `ProfileHeader.preview.ts` `ownPrivateLoading` / `connectedPrivateLoading`
+and `real.ts` / `real-backgrounds.ts`: same states, same backoff (5 s doubling to 60 s), same
+re-check interval and foreground threshold (web: window focus). Allowed differences used: the
+web's fill is an SVG pulse with a spinner arc, Apple's the theme's strong surface breathing with a
+system `ProgressView` (platform convention), "app becomes active" instead of window focus.
+Remaining difference: the Watch shows no own background (it has no profile header).
+

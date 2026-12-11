@@ -8,7 +8,7 @@
  */
 import { foldSearch } from "./search-text";
 import { metres } from "./gathering-geo";
-import type { EventItem, GeoPoint, MessageMention, SpaceItem } from "./types";
+import type { EventItem, GeoPoint, MessageMention, Project, SpaceItem } from "./types";
 
 /** At most this many mentions per message (the core drops the rest). */
 export const MAX_MENTIONS = 10;
@@ -120,8 +120,8 @@ export function eventMention(event: EventItem): MessageMention {
 
 /** What a mention card shows under the name: the date (events) or the area (spaces). */
 export function mentionDetail(mention: MessageMention): string {
-  if (mention.kind === "space") return mention.area ?? "Space";
-  return [mentionDate(mention.startsAt), mention.area].filter(Boolean).join(" · ") || "Event";
+  if (mention.kind === "space") return mention.area ?? "Community";
+  return [mentionDate(mention.startsAt), mention.area].filter(Boolean).join(" · ") || (mention.kind === "project" ? "Project" : "Event");
 }
 
 interface Ranked { candidate: MentionCandidate; tier: number; match: number; distance: number; when: number; name: string }
@@ -135,10 +135,15 @@ function order(a: Ranked, b: Ranked) {
  * interested, been there), then the rest by how well the name matches and by distance from
  * `here`; events by date. Past events come last in their section.
  */
+export function projectMention(project: Project): MessageMention {
+  return { kind: "project", id: project.id, name: project.title.trim(),
+    startsAt: project.body?.starts_at, area: project.body?.location };
+}
+
 export function mentionCandidates(
   query: string,
-  data: { spaces: SpaceItem[]; events: EventItem[]; meId: string; here?: GeoPoint; now?: number; limit?: number },
-): { spaces: MentionCandidate[]; events: MentionCandidate[] } {
+  data: { spaces: SpaceItem[]; events: EventItem[]; projects?: Project[]; meId: string; here?: GeoPoint; now?: number; limit?: number },
+): { spaces: MentionCandidate[]; events: MentionCandidate[]; projects: MentionCandidate[] } {
   const now = data.now ?? Date.now();
   // Before anything is typed, fewer per section so both sections show at once.
   const limit = data.limit ?? (query.trim() ? PICKER_LIMIT : 3);
@@ -183,7 +188,21 @@ export function mentionCandidates(
       when: Number.isNaN(start) ? 0 : past ? -start : start, name: event.title,
     });
   }
+  const projects: Ranked[] = [];
+  for (const project of data.projects ?? []) {
+    if (!project.title.trim() || seen.has(`p:${project.id}`) || (project.status && project.status !== "published")) continue;
+    const match = matchRank(query, project.title, project.interests ?? []);
+    if (match === null) continue;
+    seen.add(`p:${project.id}`);
+    const mine = project.own || project.ownerId === data.meId || project.memberIds.includes(data.meId);
+    const mention = projectMention(project);
+    projects.push({
+      candidate: { mention, mine, past: false, detail: mentionDetail(mention) },
+      tier: mine ? 0 : 1, match, distance: 0, when: 0, name: project.title,
+    });
+  }
   return {
+    projects: projects.sort(order).slice(0, limit).map((entry) => entry.candidate),
     spaces: spaces.sort(order).slice(0, limit).map((entry) => entry.candidate),
     events: events.sort(order).slice(0, limit).map((entry) => entry.candidate),
   };

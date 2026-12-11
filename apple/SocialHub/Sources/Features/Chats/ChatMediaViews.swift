@@ -4,13 +4,13 @@
 // this device" with "Request from your other device", then "Requested · waiting for your other
 // device"; an unknown sender's photo or video blurred with "Tap to download"; view-once and timed
 // media keep "Expired") and the full-screen viewer (pinch and double-tap zoom, swipe up and down through every photo and video of the chat;
-// past either end or a swipe to the right closes it, like the post viewer; videos play with sound,
+// past either end or a swipe to the right closes it, like the post viewer; videos autoplay muted and loop,
 // and the share sheet with Save Image/Video to Photos and Save to Files).
 //
 // Web counterparts: frontend/src/lib/components/ChatMediaGrid.tsx (+ .css),
 // frontend/src/lib/components/ChatMediaViewer.tsx (+ .css, PostMediaViewer.css),
 // frontend/src/lib/media-sync.ts (copy)
-import AVKit
+import AVFoundation
 import SwiftUI
 import SocialHubKit
 
@@ -347,16 +347,19 @@ struct ChatMediaViewerTarget: Identifiable, Hashable {
 /// (owner, 5 Dec 2026): swipe up and down through every photo and video of this chat, yours and
 /// theirs, in chat order from the tapped one; past the first or the last item, or a swipe from
 /// left to right, pulls the viewer closed (SocialHubKit `PostViewerFlow.shouldDismiss`, the same
-/// release rule as PostMediaViewer.swift). Videos play with sound.
+/// release rule as PostMediaViewer.swift). Videos autoplay muted and loop.
 struct ChatMediaViewer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.theme) private var theme
     let chatId: String
     let start: ChatMediaViewerTarget
     let close: () -> Void
     /// The item in view (nil: the one it was opened on).
     @State private var chosen: Int?
     @State private var chromeHidden = false
+    @State private var muted = true
+    @State private var activePlayer: AVQueuePlayer?
     @State private var exportURL: URL?
     @State private var busy = false
     /// The live swipe: the strip follows the finger vertically; past the ends (or to the right)
@@ -506,7 +509,11 @@ struct ChatMediaViewer: View {
         ChatMediaPage(chat: chat, message: entry.message, index: entry.index,
                       toggleChrome: { withAnimation(.easeInOut(duration: 0.2)) { chromeHidden.toggle() } },
                       close: close, startScale: position == startPosition ? openingScale : 1,
-                      current: position == self.position,
+                      current: position == self.position, muted: muted,
+                      playerChanged: { player, isActive in
+                          if isActive { activePlayer = player }
+                          else if activePlayer === player { activePlayer = nil }
+                      },
                       zoomChanged: { if position == self.position { zoomed = $0 } })
     }
 
@@ -515,6 +522,7 @@ struct ChatMediaViewer: View {
         let next = position + step
         guard all.indices.contains(next) else { return }
         zoomed = false
+        muted = true
         animate(reduced, Motion.small(reduced:)) {
             chosen = next
             swipe = .zero
@@ -535,6 +543,9 @@ struct ChatMediaViewer: View {
             }
             .padding(16)
             Spacer()
+            if let activePlayer, entry.message.media?[safe: entry.index]?.kind == .video {
+                playbackControls(activePlayer).padding(.horizontal, 16)
+            }
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2.4) {
                     Text(entry.message.authorId == "me" ? "You" : model.person(entry.message.authorId)?.name ?? "Someone")
@@ -583,6 +594,48 @@ struct ChatMediaViewer: View {
         .onChange(of: position) { _, _ in exportURL = nil }
     }
 
+    private func playbackControls(_ player: AVQueuePlayer) -> some View {
+        TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+            let playing = player.timeControlStatus != .paused
+            let time = player.currentTime().seconds
+            let length = player.currentItem?.duration.seconds ?? 0
+            let duration = length.isFinite && length > 0 ? length : 0
+            let elapsed = time.isFinite ? min(max(0, time), duration) : 0
+            HStack(spacing: 6) {
+                Button {
+                    if playing { player.pause() } else { player.play() }
+                } label: {
+                    Image(systemName: playing ? "pause.fill" : "play.fill")
+                        .foregroundStyle(.white).frame(width: 42, height: 42)
+                        .background(.white.opacity(0.18), in: Circle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(playing ? "Pause video" : "Play video")
+                .accessibilityIdentifier("chat-media-play")
+                Text(ChatMediaLogic.clock(elapsed.rounded(.down)))
+                Slider(value: Binding(get: { elapsed }, set: { seconds in
+                    player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
+                }), in: 0...max(duration, 0.01))
+                .tint(.white).disabled(duration == 0)
+                .accessibilityLabel("Video progress")
+                Text(ChatMediaLogic.clock(duration))
+                Button { muted.toggle() } label: {
+                    Text(muted ? "Sound off" : "Sound on").font(.lexend(11, .semibold))
+                        .foregroundStyle(theme.accent).padding(.horizontal, 11)
+                        .frame(minHeight: 42).background(theme.surface, in: Capsule())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(muted ? "Unmute video" : "Mute video")
+                .accessibilityIdentifier("chat-media-mute")
+            }
+            .foregroundStyle(.white)
+            .font(.lexend(12))
+            .monospacedDigit()
+        }
+        .frame(maxWidth: 720)
+        .frame(maxWidth: .infinity)
+    }
+
     private func mediaArrow(_ step: Int) -> some View {
         Button { move(step) } label: {
             Image(systemName: step < 0 ? "chevron.up" : "chevron.down")
@@ -614,6 +667,7 @@ struct ChatMediaViewer: View {
 private struct ChatMediaPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.scenePhase) private var scenePhase
     let chat: Conversation
     let message: Message
     let index: Int
@@ -622,11 +676,15 @@ private struct ChatMediaPage: View {
     var startScale: CGFloat = 1
     /// The page in view (the pager keeps its neighbours alive): only it plays its video.
     var current = true
+    var muted = true
+    var playerChanged: (AVQueuePlayer, Bool) -> Void = { _, _ in }
     /// Zoomed in or back at fit: the viewer's swipes pause while zoomed.
     var zoomChanged: (Bool) -> Void = { _ in }
     @State private var preview: Data?
     @State private var full: Data?
-    @State private var player: AVPlayer?
+    @State private var player: AVQueuePlayer?
+    @State private var looper: AVPlayerLooper?
+    @State private var videoLayer = AVPlayerLayer()
     @State private var videoFile: URL?
     @State private var expired = false
     /// Media sync: "unavailable", "requested" or "tap" (ChatMediaTile.state).
@@ -659,18 +717,31 @@ private struct ChatMediaPage: View {
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("chat-media-viewer-tap")
             } else if item?.kind == .video, let player {
-                VideoPlayer(player: player)
-                    .onDisappear { player.pause() }
-                    // Only the page in view plays, with sound (playback session, like the post
-                    // viewer); a neighbour page the pager keeps alive stays paused. The session
-                    // switch runs off the main thread (AudioSessionGate), then play.
-                    .task(id: "\(ObjectIdentifier(player).hashValue)-\(current)") {
-                        guard current else { player.pause(); return }
+                let playing = current && scenePhase == .active
+                let sound = playing && !muted
+                ZStack {
+                    if let image = PlatformImage.image(preview) {
+                        image.resizable().aspectRatio(contentMode: .fit)
+                    }
+                    PostVideoSurface(playerLayer: videoLayer)
+                }
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: toggleChrome)
+                    .onDisappear {
+                        player.pause()
+                        playerChanged(player, false)
+                    }
+                    .onChange(of: playing, initial: true) { _, active in
+                        if active { player.play() } else { player.pause() }
+                        playerChanged(player, active)
+                    }
+                    .task(id: sound) {
+                        guard sound else { player.isMuted = true; return }
                         await AudioSessionGate.prepare(.video)
                         guard !Task.isCancelled else { return }
                         player.isMuted = false
-                        player.play()
                     }
+                    .id(ObjectIdentifier(player))
             } else if let image = PlatformImage.image(full ?? preview) {
                 GeometryReader { proxy in
                     let fitted = fittedSize(proxy.size)
@@ -721,7 +792,9 @@ private struct ChatMediaPage: View {
         }
         .onDisappear {
             player?.pause()
+            looper = nil
             player = nil
+            videoLayer.player = nil
             if let videoFile { try? FileManager.default.removeItem(at: videoFile) }
             videoFile = nil
             full = nil
@@ -751,8 +824,15 @@ private struct ChatMediaPage: View {
             if item.kind == .video {
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent("chat-video-\(UUID().uuidString).mp4")
                 try data.write(to: url)
+                player?.pause()
+                if let videoFile { try? FileManager.default.removeItem(at: videoFile) }
                 videoFile = url
-                player = AVPlayer(url: url)
+                let queue = AVQueuePlayer()
+                queue.isMuted = true
+                looper = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url))
+                videoLayer.videoGravity = .resizeAspect
+                videoLayer.player = queue
+                player = queue
             } else {
                 full = data
             }

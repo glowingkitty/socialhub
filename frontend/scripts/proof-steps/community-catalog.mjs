@@ -18,7 +18,7 @@ export default async function steps(page, { caption, checkpoint }) {
   caption("A community listing: no creator, a link to its source");
   await pause(page, 1800);
   await checkpoint?.("event-detail");
-  await open(page, "Spaces");
+  await open(page, "Communities");
   caption("Spaces: hackerspaces, makerspaces, fab labs and queer centres nearby");
   await pause(page, 1600);
   await checkpoint?.("spaces");

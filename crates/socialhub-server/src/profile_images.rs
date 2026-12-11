@@ -622,16 +622,20 @@ async fn meta(
 ) -> Result<Json<Value>> {
     let viewer = current_device(&s, &h).await?;
     opaque_id(&id)?;
-    type Row = (String, i64, bool, Option<f64>, Option<Value>, i32);
+    type Row = (String, i64, bool, Option<f64>, Option<Value>, i32, String);
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT kind,version,ai,ai_generated,crop,coalesce(cardinality(objects),0) FROM profile_images WHERE account_id=$1",
+        "SELECT kind,version,ai,ai_generated,crop,coalesce(cardinality(objects),0),check_id FROM profile_images WHERE account_id=$1",
     )
     .bind(&id)
     .fetch_all(&s.pool)
     .await?;
     let mut out =
         json!({"public":null,"private":false,"background":null,"private_background":false});
-    for (kind, version, ai, score, crop, sizes) in rows {
+    // The check ids of the current private picture and background: an own device or a
+    // connection holding older keys (another device replaced them; the old blobs are gone)
+    // knows it must take the newer keys first instead of showing something else.
+    let mut checks = json!({"private_check":null,"private_background_check":null});
+    for (kind, version, ai, score, crop, sizes, check_id) in rows {
         if kind == BACKGROUND {
             out["background"] = json!({"version":version,"ai":ai,"crop":crop});
         }
@@ -641,22 +645,36 @@ async fn meta(
                 out["public"] =
                     json!({"version":version,"ai":ai,"ai_generated":score,"sizes":sizes})
             }
-            "private" => out["private"] = json!(true),
-            PRIVATE_BACKGROUND => out["private_background"] = json!(true),
+            "private" => {
+                out["private"] = json!(true);
+                checks["private_check"] = json!(check_id);
+            }
+            PRIVATE_BACKGROUND => {
+                out["private_background"] = json!(true);
+                checks["private_background_check"] = json!(check_id);
+            }
             _ => {}
         }
     }
     // Profile verification belongs to the private image: only the owner and active connections
     // (the people who can see that image) learn about it.
     out["verified"] = Value::Null;
-    if out["private"] == true {
+    if out["private"] == true || out["private_background"] == true {
         let allowed = viewer.id == id || {
             let mut c = s.pool.acquire().await?;
             crate::social::connected(&mut c, &id, &viewer.id).await?
         };
         if allowed {
-            out["confirmation"] = crate::photo_confirmation::profile(&s, &id, &viewer.id).await?;
+            if out["private"] == true {
+                out["confirmation"] = crate::photo_confirmation::profile(&s, &id, &viewer.id).await?;
+            }
+            out["private_check"] = checks["private_check"].take();
+            out["private_background_check"] = checks["private_background_check"].take();
         }
+    } else if viewer.id == id {
+        // The owner always learns that there is none (a removal on another device).
+        out["private_check"] = Value::Null;
+        out["private_background_check"] = Value::Null;
     }
     Ok(Json(out))
 }

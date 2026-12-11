@@ -26,6 +26,7 @@ public struct PublicPost: Codable, Hashable, Sendable {
     public var username: String
     public var text: String
     public var createdAt: String
+    public var profilePinnedAt: String?
     /// The author's public signing key: their generated avatar.
     public var signingPublicKey: String?
     public var authorId: String?
@@ -54,6 +55,7 @@ public struct PublicPost: Codable, Hashable, Sendable {
     enum CodingKeys: String, CodingKey {
         case id, username, text, media, location, labels
         case createdAt = "created_at", signingPublicKey = "signing_public_key"
+        case profilePinnedAt = "profile_pinned_at"
         case authorId = "author_id", photoVersion = "photo_version", crosspostLinks = "crosspost_links"
     }
     public init(id: String, username: String, text: String, createdAt: String, signingPublicKey: String? = nil) {
@@ -134,6 +136,7 @@ public enum PublicPreviewAPI {
         post.mediaCount = item.media?.count
         post.crosspostLinks = item.crosspostLinks
         post.createdAt = LivePosts.date(item.createdAt)
+        post.profilePinnedAt = item.profilePinnedAt.flatMap(SharedFormatters.parseISO)
         return post
     }
 

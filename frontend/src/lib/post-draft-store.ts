@@ -4,6 +4,7 @@
  * mid-post loses nothing. Its own database, separate from the demo's local posts.
  */
 import type { PublishAudience } from "./backend/types";
+import { packPostMedia, unpackPostMedia, type StoredPostMedia } from "./stored-post-media";
 import type { PreparedPostMedia } from "./demo-post-media";
 import type { LocationChoice } from "./post-location";
 import type { GeoPoint, MeetingPlace, PostLocation } from "./types";
@@ -44,8 +45,9 @@ const KEY = "current";
 export const POST_DRAFT_DISCARDED = "socialhub:post-draft-discarded";
 let pending: Promise<unknown> = Promise.resolve();
 
-function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>, prepare?: () => Promise<void>): Promise<T> {
   const result = pending.then(async () => {
+    await prepare?.();
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, 1);
       request.onupgradeneeded = () => request.result.createObjectStore(STORE);
@@ -69,15 +71,19 @@ function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) =
 
 export async function loadPostDraft(): Promise<StoredPostDraft | null> {
   try {
-    const draft = await transact<StoredPostDraft | undefined>("readonly", (store) => store.get(KEY));
-    return draft && (draft.text || draft.media?.length) ? draft : null;
+    const draft = await transact<(Omit<StoredPostDraft, "media"> & { media: StoredPostMedia[] }) | undefined>("readonly", (store) => store.get(KEY));
+    return draft && (draft.text || draft.media?.length) ? { ...draft, media: (draft.media ?? []).map(unpackPostMedia) } : null;
   } catch {
     return null;
   }
 }
 
 export function savePostDraft(draft: Omit<StoredPostDraft, "savedAt">) {
-  return transact("readwrite", (store) => store.put({ ...draft, savedAt: new Date().toISOString() }, KEY)).catch(() => {});
+  let media: StoredPostMedia[] = draft.media;
+  const prepare = draft.media.some((item) => item.document)
+    ? async () => { media = await Promise.all(draft.media.map(packPostMedia)); }
+    : undefined;
+  return transact("readwrite", (store) => store.put({ ...draft, media, savedAt: new Date().toISOString() }, KEY), prepare).catch(() => {});
 }
 
 export function clearPostDraft() {

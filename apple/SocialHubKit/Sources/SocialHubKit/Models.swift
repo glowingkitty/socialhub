@@ -186,13 +186,15 @@ public struct PostAttachment: Codable, Hashable, Identifiable, Sendable {
     public let width: Int
     public let height: Int
     public let duration: Double?
+    public var document: PostDocument?
 
-    public init(id: UUID = UUID(), fileExtension: String, width: Int, height: Int, duration: Double? = nil) {
+    public init(id: UUID = UUID(), fileExtension: String, width: Int, height: Int, duration: Double? = nil, document: PostDocument? = nil) {
         self.id = id
         self.fileExtension = fileExtension
         self.width = width
         self.height = height
         self.duration = duration
+        self.document = document
     }
 
     public var isVideo: Bool { duration != nil }
@@ -235,6 +237,7 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     /// Edits (docs/specs/posting.md "Editing"): the revision (0 = original) and when it was edited.
     public var revision: Int? = nil
     public var editedAt: Date? = nil
+    public var profilePinnedAt: Date? = nil
     /// The "Paid partnership" label under the author row (web `paidPartnership`).
     public var paidPartnership: Bool? = nil
     /// Own posts: the statement of reasons for a removal or hold, and the appeal against it.
@@ -314,6 +317,7 @@ public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     /// map shows `area` instead (web `addressHidden`, `area`).
     public var addressHidden: Bool? = nil
     public var area: EventAreaCircle? = nil
+    public var parentEventId: String? = nil
 }
 
 /// The circle shown instead of a hidden address: a randomly offset centre and its radius.
@@ -323,6 +327,25 @@ public struct EventAreaCircle: Codable, Hashable, Sendable {
     public var radiusM: Double
     public init(latitude: Double, longitude: Double, radiusM: Double) {
         self.latitude = latitude; self.longitude = longitude; self.radiusM = radiusM
+    }
+}
+
+public struct CommunityPlace: Codable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let address: String
+    public let city: String?
+    public let latitude: Double?
+    public let longitude: Double?
+
+    public init(address: String, city: String? = nil, latitude: Double? = nil, longitude: Double? = nil) {
+        func normalized(_ value: String) -> String {
+            value.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+        }
+        id = normalized(city ?? "") + "\n" + normalized(address)
+        self.address = address
+        self.city = city
+        self.latitude = latitude
+        self.longitude = longitude
     }
 }
 
@@ -351,6 +374,13 @@ public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
     /// The official website of a community listing.
     public var website: String? = nil
     public var live: Bool? = nil
+    public var meetingPlaces: [CommunityPlace]? = nil
+    public var communityPlaces: [CommunityPlace] {
+        if let meetingPlaces { return meetingPlaces }
+        guard !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        return [CommunityPlace(address: address, city: city, latitude: latitude, longitude: longitude)]
+    }
+
 }
 
 /// A sticker, sent as its own message (no bubble): built-in (drawn from the app's packs by id)
@@ -696,15 +726,16 @@ public struct EventBody: Codable, Hashable, Sendable {
     public var external: ItemLink?
     public var interests: [String]?
     public var signup: EventSignup?
+    public var parentEventId: String?
     enum CodingKeys: String, CodingKey {
         case title, text, timezone, place, online, external, interests, signup
-        case startsAt = "starts_at", endsAt = "ends_at"
+        case startsAt = "starts_at", endsAt = "ends_at", parentEventId = "parent_event_id"
     }
     public init(title: String, text: String, startsAt: String, endsAt: String, timezone: String,
                 place: EventPlace? = nil, online: ItemLink? = nil, external: ItemLink? = nil, interests: [String]? = nil,
-                signup: EventSignup? = nil) {
+                signup: EventSignup? = nil, parentEventId: String? = nil) {
         self.title = title; self.text = text; self.startsAt = startsAt; self.endsAt = endsAt; self.timezone = timezone
-        self.place = place; self.online = online; self.external = external; self.interests = interests; self.signup = signup
+        self.place = place; self.online = online; self.external = external; self.interests = interests; self.signup = signup; self.parentEventId = parentEventId
     }
 }
 
@@ -713,8 +744,13 @@ public struct ProjectBody: Codable, Hashable, Sendable {
     public var text: String
     public var links: [ItemLink]?
     public var interests: [String]?
-    public init(title: String, text: String, links: [ItemLink]? = nil, interests: [String]? = nil) {
+    public var startsAt: String?
+    public var location: String?
+    enum CodingKeys: String, CodingKey { case title, text, links, interests, location; case startsAt = "starts_at" }
+    public init(title: String, text: String, links: [ItemLink]? = nil, interests: [String]? = nil,
+                startsAt: String? = nil, location: String? = nil) {
         self.title = title; self.text = text; self.links = links; self.interests = interests
+        self.startsAt = startsAt; self.location = location
     }
 }
 
@@ -808,7 +844,7 @@ public enum AppSection: String, Codable, Hashable, Sendable, CaseIterable, Ident
         case .people: "People"
         case .posts: "Posts"
         case .events: "Events"
-        case .spaces: "Spaces"
+        case .spaces: "Communities"
         case .chats: "Chats"
         case .addContact: "Add contact"
         case .profile: "Profile"

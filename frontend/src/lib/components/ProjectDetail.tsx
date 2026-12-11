@@ -1,3 +1,8 @@
+import { mentionDetail, projectMention } from "#lib/chat-mentions";
+import { postGatherings, projectNamedInPost } from "#lib/post-gatherings";
+import { ownMatchKeys } from "#lib/interests";
+import InterestChips from "./InterestChips";
+import PostMediaViewer from "./PostMediaViewer";
 import { useEffect, useReducer, useState } from "react";
 import { demo, notify, personById, saveDemo } from "#lib/demo";
 import { backend } from "#lib/backend";
@@ -25,8 +30,10 @@ interface Props {
 export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
   useStore();
   const [, refresh] = useReducer((n: number) => n + 1, 0);
+  const [viewing, setViewing] = useState<{ post: Post; index: number } | null>(null);
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [loadingUpdates, setLoadingUpdates] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const project = demo.projects.find(({ id }) => id === projectId) ?? itemProjects.get(projectId);
   // Real build: a project page opened from a link or after a reload isn't in this session's
@@ -47,11 +54,20 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
   }, [projectId, known]);
   const media = project?.mediaCount ? postMedia({ id: project.id } as Post) : [];
   const real = !!project?.body;
-  const posts = (project?.postIds ?? []).flatMap((id) => {
-    const post = demo.posts.find((item) => item.id === id);
-    if (!post) return [];
+  const posts = project ? demo.posts.flatMap((post) => {
+    const linked = project.postIds?.includes(post.id) || projectNamedInPost(post.text, project.title)
+      || postGatherings(post.text).links.some((item) => item.kind === "project" && item.id === project.id);
+    if (!linked || post.dummy || (post.status && post.status !== "published")) return [];
     const author = personById(post.authorId);
     return canViewPost(post, author, demo.me.id) ? [{ post, author }] : [];
+  }).sort((a, b) => (b.post.createdAt ?? "").localeCompare(a.post.createdAt ?? "")) : [];
+  const gallery = posts.flatMap(({ post }) => {
+    const attachments = postMedia(post);
+    return attachments.length
+      ? attachments.flatMap((attachment, index) => attachment.document ? [] : [
+        { post, index, image: attachment.feed || attachment.thumbnail, video: attachment.kind === "video" },
+      ])
+      : post.image ? [{ post, index: 0, image: pictureSrc(`post/${post.id}`, post.image), video: !!post.video }] : [];
   });
   const events = (project?.eventIds ?? []).flatMap((id) => {
     const event = demo.events.find((item) => item.id === id);
@@ -86,7 +102,32 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
             </button>)}
           </header>
           <GatheringShare kind="project" id={project.id} audience={project.audience} authorId={project.ownerId} own={project.own || project.ownerId === demo.me.id} />
+          {(project.body?.starts_at || project.body?.location) && <p>{mentionDetail(projectMention(project))}</p>}
           <p className="project-description">{project.description}</p>
+          <InterestChips items={(project.interests ?? []).map((key) => ({ key, private: false }))} mine={ownMatchKeys(demo.me)} />
+          {!!gallery.length && <section className="project-related" aria-label="Project updates">
+            <h2>Project updates</h2>
+            <ul className="project-updates-grid" aria-label="Photos and videos from posts">
+              {gallery.map(({ post, index, image, video }) => (
+                <li key={`${post.id}:${index}`}>
+                  <button type="button" className="project-update-media" aria-label={video ? "Open project update video" : "Open project update photo"}
+                    onClick={() => setViewing({ post, index })}>
+                    <img src={image} alt="" loading="lazy" decoding="async" />
+                    {video && <span aria-hidden="true">▶</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>}
+          {backend().posts.hasOlder?.() && <button className="button outline" type="button" disabled={loadingUpdates}
+            onClick={async () => {
+              setLoadingUpdates(true);
+              try { await backend().posts.loadOlder?.(); }
+              catch { notify("Couldn’t load older posts. Try again."); }
+              finally { setLoadingUpdates(false); }
+            }}>{loadingUpdates ? "Loading older posts…" : "Look for older updates"}</button>}
+          {viewing && <PostMediaViewer post={viewing.post} initialAttachment={viewing.index}
+            onAuthor={(id) => { setViewing(null); onOpen("profile", id); }} onClose={() => setViewing(null)} />}
           {media.length > 1 ? (
             <ul className="project-media" aria-label="Photos and videos">
               {media.slice(1).map((view, index) => <li key={index}><img src={view.thumbnail} alt={view.kind === "video" ? "Video" : "Photo"} /></li>)}
@@ -132,7 +173,7 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
           ) : null}
           {!real && space && (
             <button className="project-space" onClick={() => onOpen("space", space.id)}>
-              Explore the project’s space
+              Explore the project’s community
             </button>
           )}
           {!real ? <><section>
@@ -154,7 +195,7 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
             {posts.map(({ post, author }) => (
               <button key={post.id} className="project-post" onClick={() => onOpen("post", post.id)}>
                 <strong>{author.name}</strong>
-                <span>{post.text}</span>
+                <span>{postGatherings(post.text).text}</span>
               </button>
             ))}
             {!posts.length && <p>No related posts to show yet.</p>}

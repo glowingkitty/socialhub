@@ -55,6 +55,7 @@ async function publishPhoto(page: Page, text: string, audience: 'public' | 'met'
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
   await composer.getByRole('button', { name: 'Add photos or a video' }).click();
   await (await chooser).setFiles({ name: 'story.png', mimeType: 'image/png', buffer: photo });
@@ -77,6 +78,7 @@ async function createProject(page: Page, who: Account, photo: Buffer) {
   await composer.getByRole('button', { name: 'Add photos or videos' }).click();
   await (await chooser).setFiles({ name: 'project.png', mimeType: 'image/png', buffer: photo });
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 120_000 });
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await composer.getByRole('radio', { name: /^Everyone/ }).check();
   await composer.getByRole('button', { name: 'Create project', exact: true }).click();
   await expect(page.getByText('Project created.')).toBeVisible({ timeout: 60_000 });

@@ -6,13 +6,13 @@ import { listingAttribution } from '../../src/lib/listing-attribution';
 test('empty texts depend on an active search or filter', () => {
   const none = { search: '', filter: 'all' as const, interests: [] };
   expect(gatheringEmptyText('event', none)).toBe('There are no events yet.');
-  expect(gatheringEmptyText('space', none)).toBe('There are no spaces yet.');
+  expect(gatheringEmptyText('space', none)).toBe('There are no communities yet.');
   expect(gatheringEmptyText('event', { ...none, search: '   ' })).toBe('There are no events yet.');
   expect(gatheringEmptyText('event', { ...none, search: 'xyz' })).toBe('No events match your search.');
-  expect(gatheringEmptyText('space', { ...none, interests: ['3d-printing'] })).toBe('No spaces match your search.');
+  expect(gatheringEmptyText('space', { ...none, interests: ['3d-printing'] })).toBe('No communities match your search.');
   expect(gatheringEmptyText('event', { ...none, filter: 'interested' })).toBe('No events match your search.');
   expect(gatheringEmptyText('event', { ...none, filter: 'going' })).toBe('You haven’t joined any matching events yet.');
-  expect(gatheringEmptyText('space', { ...none, filter: 'saved' })).toBe('You haven’t saved any matching spaces yet.');
+  expect(gatheringEmptyText('space', { ...none, filter: 'saved' })).toBe('You haven’t saved any matching communities yet.');
   expect(gatheringEmptyText('event', { ...none, nothingText: 'No events yet on this profile.' })).toBe('No events yet on this profile.');
   expect(gatheringEmptyText('event', { ...none, search: 'x', nothingText: 'No events yet on this profile.' })).toBe('No events match your search.');
 });

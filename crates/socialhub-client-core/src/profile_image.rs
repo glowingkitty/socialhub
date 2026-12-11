@@ -47,7 +47,130 @@ pub(crate) fn valid_private_image(image: &Value) -> bool {
         && (image["medium"].is_null() || crate::media::validate_manifest(&image["medium"]).is_ok())
 }
 
+/// The check id of a valid private picture or background (`field` `image`/`background`), else
+/// None: what the server's `private_check` / `private_background_check` is compared with.
+fn private_check_of(field: &str, value: &Value) -> Option<String> {
+    let valid = match field {
+        "image" => valid_private_image(value),
+        _ => valid_private_background(value),
+    };
+    valid
+        .then(|| value["check_id"].as_str().map(str::to_owned))
+        .flatten()
+}
+
+/// The own private media fields and the meta keys naming the server's current check of each.
+const OWN_MEDIA: [(&str, &str); 2] = [
+    ("image", "private_check"),
+    ("background", "private_background_check"),
+];
+
+/// Which own private media this device cannot show yet: the server has a newer picture or
+/// background than this device holds and the owner's record does not carry its keys yet (the
+/// uploading device saves the record right after the server). Never a reason to show the
+/// public picture instead: the platforms show a loading state and ask again.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct OwnMediaPending {
+    pub image: bool,
+    pub background: bool,
+}
+
 impl<T: Transport> Client<T> {
+    /// Keep this device's own private picture and background on the server's current ones
+    /// (docs/specs/profile-images.md "Own devices"). Another own device may have replaced
+    /// them; the server deletes the replaced encrypted blobs at once, so older keys can never
+    /// be shown. When the server's check (`meta` from `/people/{me}/profile-image/meta`)
+    /// differs from what this device holds, the keys come from the owner's encrypted record;
+    /// a new card version then carries them to connections. With `repair`, a record that lags
+    /// behind this device (the upload finished here but the record was not saved) is written
+    /// again, so the other devices find the keys. Servers without the check ids: the earlier
+    /// restore of a missing picture.
+    pub(crate) fn sync_own_private_media(
+        &mut self,
+        meta: &Value,
+        repair: bool,
+    ) -> Result<OwnMediaPending> {
+        let mut pending = OwnMediaPending::default();
+        if OWN_MEDIA.iter().all(|(_, key)| meta.get(*key).is_none()) {
+            if (meta["private"] == true && self.state["profile"]["image"].is_null())
+                || (meta["private_background"] == true
+                    && self.state["profile"]["background"].is_null())
+            {
+                self.restore_profile_image()?;
+            }
+            return Ok(pending);
+        }
+        let stale: Vec<(&str, Option<String>)> = OWN_MEDIA
+            .iter()
+            .filter(|(_, key)| meta.get(*key).is_some())
+            .map(|(field, key)| (*field, meta[*key].as_str().map(str::to_owned)))
+            .filter(|(field, server)| {
+                repair || private_check_of(field, &self.state["profile"][*field]) != *server
+            })
+            .collect();
+        if stale.is_empty() {
+            return Ok(pending);
+        }
+        let record = self.records(PRIVATE_PROFILE)?;
+        let data = record
+            .as_array()
+            .and_then(|r| r.first())
+            .map(|r| r["data"].clone())
+            .unwrap_or(json!({}));
+        let mut adopted = false;
+        for (field, server) in stale {
+            let local = private_check_of(field, &self.state["profile"][field]);
+            let saved = private_check_of(field, &data[field]);
+            if local == server {
+                // This device is current; the record lags behind it (repair only).
+                if saved != server {
+                    let value = self.state["profile"][field].clone();
+                    self.store_private_field(field, value)?;
+                }
+            } else if saved == server {
+                self.state["profile"][field] = if server.is_some() {
+                    data[field].clone()
+                } else {
+                    Value::Null
+                };
+                if field == "image" {
+                    self.state["profile"]["previous_image"] = data["previous_image"].clone();
+                }
+                adopted = true;
+            } else if server.is_some() {
+                match field {
+                    "image" => pending.image = true,
+                    _ => pending.background = true,
+                }
+            }
+        }
+        if adopted {
+            // Connections get the current keys with the next peer cards.
+            self.bump_card_version();
+            self.persist()?;
+        }
+        Ok(pending)
+    }
+
+    /// The own private media check before peer cards go out: once per card version, so a
+    /// device that missed a change on another own device never sends the replaced keys.
+    pub(crate) fn check_own_media_before_cards(&mut self) {
+        if self.is_anonymous() || self.token.is_null() {
+            return;
+        }
+        let version = self.state["profile"]["version"].clone();
+        if version.is_null() || self.state["own_media_checked"] == version {
+            return;
+        }
+        let me = self.account["id"].as_str().unwrap_or("").to_owned();
+        let Ok(meta) = self.get(&format!("/people/{me}/profile-image/meta")) else {
+            return;
+        };
+        if self.sync_own_private_media(&meta, false).is_ok() {
+            self.state["own_media_checked"] = self.state["profile"]["version"].clone();
+        }
+    }
+
     /// Check and save a profile picture in the three sizes (small ≈160, medium ≈640, large
     /// ≈2048 px), all already processed on the device. A rejected picture fails with the
     /// server's reason (`422: image_no_face`, `image_ai_generated`, `image_explicit`, …).
@@ -402,21 +525,39 @@ impl<T: Transport> Client<T> {
         };
         let meta = self.get(&format!("/people/{id}/profile-image/meta"))?;
         let own = person == "me";
-        // The server keeps a private picture (or background) this device lost track of (an
-        // older device state, a username sync that dropped it): take it back from the owner's
-        // encrypted record, which holds its keys. Best effort; the status stays honest.
-        if own
-            && ((meta["private"] == true && self.state["profile"]["image"].is_null())
-                || (meta["private_background"] == true
-                    && self.state["profile"]["background"].is_null()))
-        {
-            let _ = self.restore_profile_image();
+        // Own: another device may have replaced the private picture (the old blobs are gone)
+        // or this device lost track of it: take the current keys from the owner's encrypted
+        // record. A newer picture whose keys are not there yet is `pending`.
+        let mut pending = false;
+        if own {
+            match self.sync_own_private_media(&meta, false) {
+                Ok(p) => pending = p.image,
+                // Record not reachable now: pending only if this device's keys are outdated.
+                Err(_) => {
+                    pending = meta.get("private_check").is_some()
+                        && private_check_of("image", &self.state["profile"]["image"]).as_deref()
+                            != meta["private_check"].as_str()
+                }
+            }
         }
-        let private_image = if own {
+        let mut private_image = if own {
             self.state["profile"]["image"].clone()
         } else {
             self.state["peer_images"][&id].clone()
         };
+        // A connection's card that carries a replaced picture (its blobs are gone), or no card
+        // yet while they have one: their newer card is on its way. Pending, not their public
+        // picture.
+        if !own && meta["private_check"].is_string() {
+            if private_check_of("image", &private_image).as_deref()
+                != meta["private_check"].as_str()
+            {
+                private_image = Value::Null;
+                pending = self.active_connection_ids().contains(&id);
+            }
+        } else if own && pending {
+            private_image = Value::Null;
+        }
         let private_local = !private_image.is_null();
         // Profile verification: only for the private image this device shows (see verification.rs).
         let verified = self.verified_for(&id, own, &meta);
@@ -450,6 +591,12 @@ impl<T: Transport> Client<T> {
             "public":meta["public"],
             "private":private_local,
             "private_revision":private_image["thumb"]["object_id"],
+            // The private picture exists for this viewer but this device can't show it yet
+            // (keys still on their way): show a loading state, never the public picture.
+            "pending":pending,
+            // Changes with the private picture this device shows (platforms download it again
+            // only then); null without one.
+            "private_key":if private_local { private_image["thumb"]["sha256"].clone() } else { Value::Null },
             "verified":verified,
             "confirmation":confirmation,
             "sizes":{"public":public_sizes,"private":private_sizes},
@@ -652,14 +799,38 @@ impl<T: Transport> Client<T> {
             person.to_owned()
         };
         let meta = self.get(&format!("/people/{id}/profile-image/meta"))?;
+        let mut pending = false;
+        if own {
+            match self.sync_own_private_media(&meta, false) {
+                Ok(p) => pending = p.background,
+                Err(_) => {
+                    pending = meta.get("private_background_check").is_some()
+                        && private_check_of("background", &self.state["profile"]["background"])
+                            .as_deref()
+                            != meta["private_background_check"].as_str()
+                }
+            }
+        }
+        let connected = !own && self.active_connection_ids().contains(&id);
         // A card from someone this device is no longer connected to is not shown.
-        let b = if own {
+        let mut b = if own {
             self.state["profile"]["background"].clone()
-        } else if self.active_connection_ids().contains(&id) {
+        } else if connected {
             self.state["peer_backgrounds"][&id].clone()
         } else {
             Value::Null
         };
+        if !own && meta["private_background_check"].is_string() {
+            // Their card carries a replaced background (or none yet): the newer card is coming.
+            if private_check_of("background", &b).as_deref()
+                != meta["private_background_check"].as_str()
+            {
+                b = Value::Null;
+                pending = connected;
+            }
+        } else if own && pending {
+            b = Value::Null;
+        }
         let private = if valid_private_background(&b) {
             let ai = if own {
                 b["ai"] == true
@@ -672,7 +843,7 @@ impl<T: Transport> Client<T> {
         } else {
             Value::Null
         };
-        Ok(json!({"public":meta["background"],"private":private}))
+        Ok(json!({"public":meta["background"],"private":private,"pending":pending}))
     }
 }
 

@@ -24,7 +24,7 @@ pub(crate) fn manifest_ids(m: &Value, out: &mut Vec<String>) {
     if let Some(id) = m["object_id"].as_str() {
         out.push(id.to_owned());
     }
-    for field in ["preview", "feed", "poster"] {
+    for field in ["preview", "feed", "poster", "document"] {
         if m[field].is_object() {
             manifest_ids(&m[field], out);
         }
@@ -34,7 +34,7 @@ pub(crate) fn manifest_ids(m: &Value, out: &mut Vec<String>) {
     }
 }
 
-fn plain_manifest(m: &Value) -> bool {
+fn manifest_shape(m: &Value) -> bool {
     m.is_object()
         && m["object_id"]
             .as_str()
@@ -43,21 +43,79 @@ fn plain_manifest(m: &Value) -> bool {
         && m["prefix"].is_string()
         && m["size"].is_u64()
         && m["context"]["object_id"] == m["object_id"]
+}
+
+fn plain_manifest(m: &Value) -> bool {
+    manifest_shape(m)
         && m["mime"]
             .as_str()
             .is_some_and(|t| t.starts_with("image/") || t.starts_with("video/"))
+}
+
+fn document_shape(m: &Value) -> bool {
+    manifest_shape(m)
+        && m["scope"] == "post"
+        && m["size"]
+            .as_u64()
+            .is_some_and(|size| size > 0 && size <= socialhub_media_meta::files::MAX_DOCUMENT_BYTES)
+        && m["filename"].as_str().is_some_and(|name| {
+            name.chars().count() <= 120
+                && !name.starts_with('.')
+                && !name
+                    .chars()
+                    .any(|c| c.is_control() || ['/', '\\', ':', '"'].contains(&c))
+        })
+        && ["preview", "feed", "poster", "document", "keyframes"]
+            .iter()
+            .all(|field| m[field].is_null())
+}
+
+/// Run before a public post can publish, including development fixtures and audience changes.
+pub(crate) async fn validate_public_documents(state: &AppState, media: &Value) -> Result<()> {
+    use socialhub_media_meta::files::{public_document_mime, MAX_DOCUMENT_BYTES};
+    for doc in media
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|m| &m["document"])
+        .filter(|d| !d.is_null())
+    {
+        if !document_shape(doc) {
+            return Err(crate::error::ApiError::invalid(
+                "invalid_document_attachment",
+            ));
+        }
+        let bytes = crate::media::decrypt_disclosed(state, doc, MAX_DOCUMENT_BYTES).await?;
+        let mime = public_document_mime(doc["filename"].as_str().unwrap_or_default(), &bytes);
+        if mime.is_none() || mime != doc["mime"].as_str() {
+            return Err(crate::error::ApiError::invalid(
+                "unsupported_public_document",
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Public media: up to eight photos or one video, each a plaintext manifest (the key is
 /// public like the text), exactly matching the referenced uploads. A video brings a poster
 /// frame and up to eight keyframes, all images, so it can be checked without decoding video.
 pub fn valid_public_media(media: &Value, refs: &[String]) -> bool {
-    valid_public_media_with(media, refs, 8, false)
+    valid_public_media_kind(media, refs, 8, false, true)
 }
 
 /// The same checks with an item limit; `mixed`: photos and videos together (projects, up to
 /// ten; docs/specs/events-projects.md). Posts carry photos or one video.
 pub fn valid_public_media_with(media: &Value, refs: &[String], max: usize, mixed: bool) -> bool {
+    valid_public_media_kind(media, refs, max, mixed, false)
+}
+
+fn valid_public_media_kind(
+    media: &Value,
+    refs: &[String],
+    max: usize,
+    mixed: bool,
+    documents: bool,
+) -> bool {
     let Some(items) = media.as_array() else {
         return false;
     };
@@ -74,6 +132,12 @@ pub fn valid_public_media_with(media: &Value, refs: &[String], max: usize, mixed
             return false;
         }
         let video = m["mime"].as_str().is_some_and(|t| t.starts_with("video/"));
+        if !m["document"].is_null()
+            && (!documents || m["mime"] != "image/jpeg" || !document_shape(&m["document"]))
+        {
+            return false;
+        }
+
         for field in ["preview", "feed", "poster"] {
             if m[field].is_object()
                 && (!plain_manifest(&m[field])
@@ -385,7 +449,16 @@ pub async fn moderate_post_nudged(
         let mut c = state.pool.acquire().await?;
         crate::gatherings::with_place(&mut c, id, &stored_payload).await?
     };
-    let text_owned = crate::gatherings::moderation_text(&payload);
+    let mut text_owned = crate::gatherings::moderation_text(&payload);
+    for filename in payload["media"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["document"]["filename"].as_str())
+    {
+        text_owned.push('\n');
+        text_owned.push_str(filename);
+    }
     let text = text_owned.as_str();
     let collected = collect(state, &payload["media"]).await;
     if collected.as_ref().is_some_and(|c| c.mismatch) {

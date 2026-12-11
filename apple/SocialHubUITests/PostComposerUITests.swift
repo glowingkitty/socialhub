@@ -460,4 +460,24 @@ final class PostComposerUITests: SocialHubUITestCase {
             XCTAssertEqual(alarming.count, 0)
         }
     }
+
+    func testDocumentPostShowsPreviewAndDownload() {
+        let app = launch(section: "posts", extra: ["-SHTestPostDocument"])
+        if app.buttons["Create post"].exists { app.buttons["Create post"].tap() }
+        let add = app.buttons["post-add-media"]
+        waitFor(add)
+        add.tap()
+        let post = app.buttons["share-post"]
+        waitFor(post)
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: post)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 20), .completed)
+        post.tap()
+        let latest = app.buttons["latest-own-row"].firstMatch
+        waitFor(latest, timeout: 30)
+        latest.tap()
+        waitFor(app.buttons["post-download-document"])
+        XCTAssertTrue(app.staticTexts["Workshop plan.pdf"].exists)
+        snapshot(app, "post-document-viewer")
+    }
+
 }

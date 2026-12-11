@@ -67,7 +67,7 @@ struct FloatingButtons: View {
         case .people: "Add a contact"
         case .posts: "Write a post"
         case .events: "Add event"
-        case .spaces: "Add space"
+        case .spaces: "Add community"
         case .chats: "Start a chat"
         default: "Add"
         }

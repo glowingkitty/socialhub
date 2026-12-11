@@ -81,7 +81,9 @@ final class EventsUITests: SocialHubUITestCase {
         let title = app.textFields["event-title"]
         waitFor(title)
         typeText(into: title, "Picnic in the park")
+        app.buttons["event-save"].tap()
         typeText(into: app.textFields["event-address"], "Tempelhofer Feld, Berlin")
+        app.buttons["event-save"].tap()
         app.buttons["event-save"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "event-composer").firstMatch.waitForNonExistence(timeout: 4))
         waitFor(app.staticTexts["Event created."])

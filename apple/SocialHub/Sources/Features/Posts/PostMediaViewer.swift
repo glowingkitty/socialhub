@@ -33,6 +33,7 @@ struct PostMediaViewer: View {
     var onPost: ((String) -> Void)? = nil
     /// Composer attachments that are not posted yet (web `DraftViewerMedia`).
     var draft: DraftViewerMedia? = nil
+    var openingAttachment = 0
     /// Past the last post the viewer closes (eased) and the list shows what follows (web `onEnd`).
     var closesPastEnd = false
     /// Closing (not by the author or "View post"): the post last viewed, and whether it closed
@@ -160,7 +161,7 @@ struct PostMediaViewer: View {
             return .handled
         }
         .onAppear {
-            if let draft { attachmentIndex = min(max(0, draft.index), max(0, draft.items.count - 1)) }
+            attachmentIndex = min(max(0, draft?.index ?? openingAttachment), max(0, attachmentCount(post) - 1))
             loadMedia()
             DispatchQueue.main.async {
                 keyboardFocused = true
@@ -775,6 +776,7 @@ struct PostMediaViewer: View {
     private func footer(_ item: Post, height: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if playback.active {
+                if draft == nil, !captionOpen { audioSubtitles }
                 playbackControls
             }
             if playback.failed {
@@ -783,8 +785,24 @@ struct PostMediaViewer: View {
             if let draft {
                 draftRow(draft)
             } else {
-                if !item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if !SharedPostLink.gatheringReferences(in: item.text).text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     caption(item, height: height)
+                }
+                if let document = local?.document {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(document.filename).font(.lexend(14, .semibold)).lineLimit(1).truncationMode(.middle)
+                            Text([ChatFilesLogic.format(document.size), document.pages.map { "\($0) \($0 == 1 ? "page" : "pages")" }]
+                                 .compactMap { $0 }.joined(separator: " · ")).font(.lexend(12))
+                        }
+                        Spacer(minLength: 0)
+                        Button("Download document") {
+                            let position = attachmentIndex
+                            Task { await model.downloadPostDocument(item, position: position, document: document) }
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityIdentifier("post-download-document")
+                    }
                 }
                 authorRow(item)
             }
@@ -797,6 +815,48 @@ struct PostMediaViewer: View {
             LinearGradient(colors: [captionOpen ? .black.opacity(0.93) : .black.opacity(0.62), .black.opacity(0.94)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    private var audioSubtitles: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if playback.subtitlesShown {
+                TimelineView(.animation(paused: !playback.playing)) { _ in
+                    let current = playback.currentTime
+                    if let index = playback.subtitleWords.firstIndex(where: { $0.end > current }) {
+                        let start = (index / 6) * 6
+                        let line = playback.subtitleWords.dropFirst(start).prefix(6)
+                        let caption = line.enumerated().reduce(into: AttributedString()) { caption, entry in
+                            if entry.offset > 0 { caption += AttributedString(" ") }
+                            var word = AttributedString(entry.element.text.trimmingCharacters(in: .whitespacesAndNewlines))
+                            if playback.playing, start + entry.offset == index, entry.element.start <= current {
+                                word.backgroundColor = Color.white.opacity(0.3)
+                            }
+                            caption += word
+                        }
+                        Text(caption)
+                            .font(.lexend(13))
+                            .accessibilityIdentifier("post-spoken-subtitles")
+                    }
+                }
+            }
+            HStack(spacing: 6) {
+                if let status = playback.subtitleStatus {
+                    Text(status).font(.lexend(13))
+                }
+                Spacer(minLength: 0)
+                Button {
+                    playback.toggleSubtitles()
+                } label: {
+                    Text(playback.preparingSubtitles ? "Transcribing audio…" : playback.subtitlesShown ? "Hide subtitles" : "Show subtitles")
+                        .font(.lexend(13, .semibold)).foregroundStyle(theme.ink)
+                        .padding(.horizontal, 13).frame(minHeight: 42)
+                        .background(theme.surface, in: Capsule())
+                }
+                .buttonStyle(.pressable)
+                .disabled(playback.preparingSubtitles)
+                .accessibilityIdentifier("post-subtitle-toggle")
+            }
         }
     }
 
@@ -869,7 +929,7 @@ struct PostMediaViewer: View {
 
     @ViewBuilder
     private func caption(_ item: Post, height: CGFloat) -> some View {
-        let text = SearchHighlight.text(item.text, query: query, theme: theme)
+        let text = SearchHighlight.text(SharedPostLink.gatheringReferences(in: item.text).text, query: query, theme: theme)
         let toggle = PostViewerCaption.showsToggle(truncated: captionCut[item.id] ?? false, captionOpen: captionOpen,
                                                    commentsOpen: commentsOpen, commentsClosing: commentsClosing)
         if captionOpen {
@@ -914,7 +974,7 @@ struct PostMediaViewer: View {
                     .accessibilityIdentifier("media-draft-status")
             }
             Spacer(minLength: 0)
-            if let item, item.kind == .image, let onEdit = draft.onEdit {
+            if let item, item.kind == .image, item.document == nil, let onEdit = draft.onEdit {
                 Button { onEdit(item.id) } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "pencil").font(.system(size: 15, weight: .semibold))
