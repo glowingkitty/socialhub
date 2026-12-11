@@ -5,6 +5,7 @@ import {
   ACTION_LABEL,
   ACTION_WIDTH,
   OPEN_WIDTH,
+  isUnread,
   SIDE_ACTIONS,
   lockInPoint,
   releaseTarget,
@@ -13,6 +14,7 @@ import {
   type ChatAction,
 } from "#lib/chat-actions";
 import type { Conversation } from "#lib/types";
+import { t } from "#lib/i18n";
 import "./ChatSwipeRow.css";
 
 /** Spring-like settle with a small overshoot (snap open), and a soft ease-out (close). */
@@ -36,8 +38,9 @@ const ICONS: Record<ChatAction, ReactNode> = {
 };
 /** Accessible names of the action buttons. */
 export function actionName(action: ChatAction, chat: Conversation, now: Date) {
-  const label = ACTION_LABEL(action, chat, now);
-  return { Read: "Mark as read", Unread: "Mark as unread", Remind: "Set a reminder" }[label] ?? label;
+  if (action === "unread") return isUnread(chat) ? t("chats.markRead") : t("chats.markUnread");
+  if (action === "remind") return t("chats.setReminder");
+  return ACTION_LABEL(action, chat, now);
 }
 
 interface Props {
@@ -290,7 +293,7 @@ export default function ChatSwipeRow({ chat, now, onAction, onMenu, children }: 
         <button
           type="button"
           className="row-more"
-          aria-label={`More actions for ${chat.title}`}
+          aria-label={t("chats.a11yMoreActions", { name: chat.title })}
           aria-haspopup="menu"
           onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect();

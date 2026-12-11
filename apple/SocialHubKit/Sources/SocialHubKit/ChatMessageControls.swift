@@ -155,7 +155,7 @@ extension Conversation {
             }
         case let .delete(id):
             update(id) { message, detail in
-                message.text = "This message was deleted"; message.media = nil; message.sticker = nil
+                message.text = L10n.Chats.thisMessageDeleted; message.media = nil; message.sticker = nil
                 detail.deleted = true; detail.expiry = nil; detail.pinnedAt = nil; detail.reactions = nil
             }
         case let .pin(id, value):

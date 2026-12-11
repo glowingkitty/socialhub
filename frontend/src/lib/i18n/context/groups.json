@@ -1,0 +1,18 @@
+{
+  "headerMembers": "Group chat header subtitle",
+  "checking": "Busy state while a name or photo is checked",
+  "creatorAdmin": "Role of the group's creator",
+  "adminRole": "Group member role",
+  "privacyNote": "encryption: e.g. 'end-to-end encrypted' (from the encryption label)",
+  "addCount": "Only used for 2 or more people",
+  "youObject": "'you' inside a list of people in a system line, e.g. 'Lena added Noah and you'",
+  "namesAnd": "The end of a list of names: rest is 'A, B', last is 'C'",
+  "expiry1d": "Invite link expiry choice",
+  "expiry7d": "Invite link expiry choice",
+  "expiry30d": "Invite link expiry choice",
+  "expiryNever": "Invite link expiry choice",
+  "expired": "Invite link state",
+  "expiresInDays": "Only used for 2 days or more",
+  "namePlaceholder": "Example group name",
+  "noAccountYet": "Appended after the join request line; starts with a space and a dot"
+}

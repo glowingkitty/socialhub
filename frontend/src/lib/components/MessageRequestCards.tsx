@@ -17,20 +17,25 @@ import { social, type MessageRequest } from "#lib/social";
 import { useStore } from "#lib/store";
 import ReportDialog from "./ReportDialog";
 import RequestCards, { type RequestCardsCopy } from "./RequestCards";
+import { t, useLanguage } from "#lib/i18n";
 
+/** The card copy; the getters read the current language when the cards render. */
 export const MESSAGE_COPY: RequestCardsCopy = {
   id: "message-request-card",
-  title: "Wants to message you",
-  roleDescription: "message request",
-  detail: (request) => (request as unknown as MessageRequest).city ? `Message request · ${(request as unknown as MessageRequest).city}` : "Message request",
-  label: (request) => `${request.name} wants to message you.`,
-  accept: "Reply",
-  acceptLabel: (request) => `Accept message request from ${request.name}`,
-  rejectLabel: (request) => `Decline message request from ${request.name}`,
-  rejectTitle: "Decline (they aren’t told)",
-  rejectStamp: "Decline",
-  accepted: (request) => `Chat with ${request.name} opened.`,
-  rejected: (request) => `Declined ${request.name}. You can undo this in Settings.`,
+  get title() { return t("chats.reqTitle"); },
+  get roleDescription() { return t("chats.reqRole"); },
+  detail: (request) => {
+    const city = (request as unknown as MessageRequest).city;
+    return city ? t("chats.reqDetailCity", { city }) : t("chats.messageRequest");
+  },
+  label: (request) => t("chats.reqLabel", { name: request.name }),
+  get accept() { return t("chats.reqReply"); },
+  acceptLabel: (request) => t("chats.reqAcceptLabel", { name: request.name }),
+  rejectLabel: (request) => t("chats.reqDeclineLabel", { name: request.name }),
+  get rejectTitle() { return t("chats.reqDeclineTitle"); },
+  get rejectStamp() { return t("chats.reqDecline"); },
+  accepted: (request) => t("chats.reqAccepted", { name: request.name }),
+  rejected: (request) => t("chats.reqDeclined", { name: request.name }),
 };
 
 interface Props {
@@ -42,6 +47,7 @@ interface Props {
 
 export default function MessageRequestCards({ requests: given, onAccept, onDecline }: Props) {
   useStore();
+  useLanguage();
   const [reporting, setReporting] = useState<MessageRequest | null>(null);
   const [blockAsk, setBlockAsk] = useState<{ request: MessageRequest; hide: () => void } | null>(null);
   const [status, setStatus] = useState("");
@@ -67,7 +73,7 @@ export default function MessageRequestCards({ requests: given, onAccept, onDecli
     if (api) await api.decline(request.id).catch(() => {});
     else declineDemoMessageRequest(request.id);
     hide();
-    setStatus(`${request.name} is blocked. They can’t send you requests anymore.`);
+    setStatus(t("chats.reqBlocked", { name: request.name }));
     setBlockAsk(null);
   }
 
@@ -82,23 +88,23 @@ export default function MessageRequestCards({ requests: given, onAccept, onDecli
           onReject={decline}
           body={(request) => (
             <blockquote className="message-request-text" data-testid="message-request-text" data-component="MessageRequestCards">
-              {request.text ?? "This message couldn’t be opened on this device."}
+              {request.text ?? t("chats.reqUnreadable")}
             </blockquote>
           )}
           footer={(request, hide) => (
             <div className="message-request-tools" data-component="MessageRequestCards">
-              <button type="button" className="text-button" onClick={() => setReporting(request)}>Report</button>
-              <button type="button" className="text-button" onClick={() => setBlockAsk({ request, hide })}>Block</button>
+              <button type="button" className="text-button" onClick={() => setReporting(request)}>{t("chats.report")}</button>
+              <button type="button" className="text-button" onClick={() => setBlockAsk({ request, hide })}>{t("chats.block")}</button>
             </div>
           )}
         />
       ) : null}
       {blockAsk ? (
-        <div className="message-request-confirm" role="group" aria-label={`Block ${blockAsk.request.name}?`} data-component="MessageRequestCards">
-          <p>{blockAsk.request.name} can’t send you message requests or see you in People anymore. They aren’t told.</p>
+        <div className="message-request-confirm" role="group" aria-label={t("chats.blockTitle", { name: blockAsk.request.name })} data-component="MessageRequestCards">
+          <p>{t("chats.reqBlockBody", { name: blockAsk.request.name })}</p>
           <div>
-            <button type="button" className="button" onClick={() => setBlockAsk(null)}>Cancel</button>
-            <button type="button" className="button primary" onClick={() => void block(blockAsk.request, blockAsk.hide)}>Block</button>
+            <button type="button" className="button" onClick={() => setBlockAsk(null)}>{t("common.cancel")}</button>
+            <button type="button" className="button primary" onClick={() => void block(blockAsk.request, blockAsk.hide)}>{t("chats.block")}</button>
           </div>
         </div>
       ) : null}
@@ -106,7 +112,7 @@ export default function MessageRequestCards({ requests: given, onAccept, onDecli
       {reporting ? (
         <ReportDialog kind="message_request" encrypted onClose={() => setReporting(null)} onSend={async (reason, note) => {
           await backend().posts?.report?.({ kind: "message_request", id: reporting.id, reason, note, text: reporting.text ?? "" });
-          setStatus("Thanks for reporting. A person will look at it.");
+          setStatus(t("chats.reportThanks"));
         }} />
       ) : null}
     </div>

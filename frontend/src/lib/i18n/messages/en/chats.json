@@ -486,5 +486,11 @@
   "camVideo": "Video",
   "a11yStartRecording": "Start recording",
   "a11yTakePhoto": "Take a photo",
-  "a11ySwitchCamera": "Switch camera"
+  "a11ySwitchCamera": "Switch camera",
+  "markRead": "Mark as read",
+  "markUnread": "Mark as unread",
+  "setReminder": "Set a reminder",
+  "requestHint": "{name} hasn’t met you yet: your first message goes as a request (text only, up to {max} characters).",
+  "requestWaiting": "Request sent · waiting for {name}. You can write more once they accept.",
+  "requestTextOnly": "Message requests are text only"
 }

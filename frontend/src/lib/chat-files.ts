@@ -9,6 +9,9 @@
  * Transcripts exist only in the native apps (on-device model; the browser's speech recognition
  * would send audio away, so the web never uses it).
  */
+import { t } from "./i18n";
+import { formatNumber } from "./i18n/format";
+
 /** Largest file or voice message (server `limits.chat_file_bytes`, core `MAX_CHAT_FILE`). */
 export const MAX_CHAT_FILE_BYTES = 100 * 1024 * 1024;
 /** Bars in a voice message's waveform. */
@@ -35,15 +38,17 @@ export interface PreparedChatFile {
   waveform?: number[];
 }
 
-export const formatBytes = (bytes: number) =>
-  bytes < 1024 ? `${bytes} B`
-    : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB`
-    : `${(bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
+export const formatBytes = (bytes: number) => {
+  if (bytes < 1024) return t("chats.bytesB", { size: formatNumber(bytes) });
+  if (bytes < 1024 * 1024) return t("chats.bytesKB", { size: formatNumber(Math.round(bytes / 1024)) });
+  const digits = bytes < 10 * 1024 * 1024 ? 1 : 0;
+  return t("chats.bytesMB", { size: formatNumber(bytes / (1024 * 1024), { minimumFractionDigits: digits, maximumFractionDigits: digits }) });
+};
 
 /** A file chosen in the composer, ready to upload (nothing to prepare but its name). */
 export function prepareChatFile(file: File): PreparedChatFile {
-  if (file.size > MAX_CHAT_FILE_BYTES) throw new Error(`“${file.name}” is ${formatBytes(file.size)}. Files can be up to 100 MB.`);
-  if (!file.size) throw new Error(`“${file.name}” is empty.`);
+  if (file.size > MAX_CHAT_FILE_BYTES) throw new Error(t("chats.fileTooLarge", { file: file.name, size: formatBytes(file.size) }));
+  if (!file.size) throw new Error(t("chats.fileEmpty", { file: file.name }));
   const filename = file.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").trim().slice(0, 120) || "file";
   return { id: crypto.randomUUID(), kind: "file", file, filename, mime: file.type || mimeFromName(filename), size: file.size };
 }
@@ -65,8 +70,8 @@ export function riskyFile(name: string): null | "app" | "archive" {
 }
 export const riskyWarning = (name: string) =>
   riskyFile(name) === "archive"
-    ? `“${name}” is an archive. Archives can contain apps or scripts that harm your device. SocialHub can't check encrypted files. Only open it if you trust the sender and expected it.`
-    : `“${name}” can run code on your device (an app, script, installer or web page). SocialHub can't check encrypted files. Only open it if you trust the sender and expected it.`;
+    ? t("chats.riskyArchive", { file: name })
+    : t("chats.riskyApp", { file: name });
 
 /** What a file bubble shows as its icon. */
 export function fileKind(name: string, mime = ""): "pdf" | "doc" | "sheet" | "slides" | "archive" | "audio" | "code" | "file" {
@@ -163,12 +168,13 @@ export async function prepareVoice(chunks: Blob[], mime: string, fallbackSeconds
   const file = new Blob(chunks, { type });
   const { duration, waveform } = await analyseVoice(file);
   const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+  // i18n-ignore: a file name stored with the message, not UI text
   return { id: crypto.randomUUID(), kind: "audio", file, filename: `Voice message.${ext}`, mime: type, size: file.size,
     duration: duration && Number.isFinite(duration) ? duration : fallbackSeconds, waveform };
 }
 
 export async function startVoice(options: VoiceOptions = {}): Promise<VoiceRecording> {
-  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") throw new Error("This browser can't record audio.");
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") throw new Error(t("chats.recordUnsupported"));
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   const mime = voiceMime();
   const recorder = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 48_000 } : undefined);
@@ -209,7 +215,7 @@ export async function startVoice(options: VoiceOptions = {}): Promise<VoiceRecor
     pause,
     resume() {
       if (recorder.state !== "paused") return;
-      if (stream.getAudioTracks().some((track) => track.readyState === "ended")) throw new Error("The microphone was turned off. Send what was recorded, or start again.");
+      if (stream.getAudioTracks().some((track) => track.readyState === "ended")) throw new Error(t("chats.micTurnedOff"));
       recorder.resume();
       if (pausedAt !== null) pausedTotal += performance.now() - pausedAt;
       pausedAt = null;

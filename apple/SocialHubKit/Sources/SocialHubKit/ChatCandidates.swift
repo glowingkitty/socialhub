@@ -22,7 +22,7 @@ public enum ChatCandidates {
     public static func parseDate(_ value: String?) -> Date? {
         guard let value, !value.isEmpty else { return nil }
         if value.count == 10, value.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil {
-            return SharedFormatters.parseISO("\(value)T00:00:00Z")
+            return SharedFormatters.parseISO("\(value)T00:00:00Z") // i18n-ignore: date parsing
         }
         return SharedFormatters.parseISO(value)
     }
@@ -58,7 +58,7 @@ public enum ChatCandidates {
         let shown = people.filter { person in
             person.id != "me" && person.connected && !DemoFiller.isDemoFiller(person)
                 && (!live || person.id.hasPrefix(livePrefix))
-                && (needle.isEmpty || "\(person.name) \(person.handle)".lowercased().contains(needle))
+                && (needle.isEmpty || "\(person.name) \(person.handle)".lowercased().contains(needle)) // i18n-ignore: search text
         }
         var fresh: [(person: Person, connected: Date?)] = []
         var regular: [(person: Person, chatted: Date)] = []

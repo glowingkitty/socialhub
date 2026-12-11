@@ -1,3 +1,4 @@
+import { t, useLanguage } from "#lib/i18n";
 import "./MessageStatus.css";
 
 /** Where an own message is (docs/specs/chat-sending.md, chat-receipts.md). */
@@ -17,17 +18,18 @@ interface Props {
  * has it (under the newest own message only), then "Delivered" and "Read" (receipts), or "Not sent · Retry". Apple `MessageStatusLine`.
  */
 export default function MessageStatus({ state, reason, onRetry, label }: Props) {
+  useLanguage();
   if (state === "failed") {
     return (
       <p className="message-status failed" role="status" data-component="MessageStatus">
-        <button type="button" onClick={onRetry} data-component="MessageStatus">Not sent · Retry</button>
+        <button type="button" onClick={onRetry} data-component="MessageStatus">{t("chats.notSentRetry")}</button>
         {reason ? <small data-component="MessageStatus">{reason}</small> : null}
       </p>
     );
   }
   return (
     <p className={`message-status ${state}`} data-component="MessageStatus">
-      {state === "sending" ? "Sending…" : label ?? "Sent"}
+      {state === "sending" ? t("chats.sending") : label ?? t("chats.statusSent")}
     </p>
   );
 }

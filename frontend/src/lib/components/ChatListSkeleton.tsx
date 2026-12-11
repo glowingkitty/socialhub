@@ -1,3 +1,4 @@
+import { t } from "#lib/i18n";
 import "./ChatListSkeleton.css";
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
 export default function ChatListSkeleton({ rows = 6 }: Props) {
   return (
     <div className="chat-skeleton" role="status" aria-live="polite" aria-busy="true" data-component="ChatListSkeleton">
-      <span className="chat-skeleton-label" data-component="ChatListSkeleton">Loading your chats…</span>
+      <span className="chat-skeleton-label" data-component="ChatListSkeleton">{t("chats.loadingChats")}</span>
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className="chat-skeleton-row" aria-hidden="true" data-component="ChatListSkeleton">
           <span className="chat-skeleton-portrait" data-component="ChatListSkeleton" />

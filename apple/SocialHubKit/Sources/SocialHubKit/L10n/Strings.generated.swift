@@ -604,6 +604,10 @@ extension L10n {
         public static func localAttachmentFile(file: String) -> String { L10n.format("chats.localAttachmentFile", "Local attachment: %1$@", [L10n.Arg.string(file)]) }
         /// Local attachment: {file} (file contents are not uploaded)
         public static func localAttachmentText(file: String) -> String { L10n.format("chats.localAttachmentText", "Local attachment: %1$@ (file contents are not uploaded)", [L10n.Arg.string(file)]) }
+        /// Mark as read
+        public static var markRead: String { L10n.string("chats.markRead", "Mark as read") }
+        /// Mark as unread
+        public static var markUnread: String { L10n.string("chats.markUnread", "Mark as unread") }
         /// Media
         public static var media: String { L10n.string("chats.media", "Media") }
         /// Media expired
@@ -860,8 +864,14 @@ extension L10n {
         public static var reqTitle: String { L10n.string("chats.reqTitle", "Wants to message you") }
         /// This message couldn’t be opened on this device.
         public static var reqUnreadable: String { L10n.string("chats.reqUnreadable", "This message couldn’t be opened on this device.") }
+        /// {name} hasn’t met you yet: your first message goes as a request (text only, up to {max} characters).
+        public static func requestHint(name: String, max: String) -> String { L10n.format("chats.requestHint", "%1$@ hasn’t met you yet: your first message goes as a request (text only, up to %2$@ characters).", [L10n.Arg.string(name), L10n.Arg.string(max)]) }
         /// Request sent · waiting for {name}
         public static func requestPending(name: String) -> String { L10n.format("chats.requestPending", "Request sent · waiting for %1$@", [L10n.Arg.string(name)]) }
+        /// Message requests are text only
+        public static var requestTextOnly: String { L10n.string("chats.requestTextOnly", "Message requests are text only") }
+        /// Request sent · waiting for {name}. You can write more once they accept.
+        public static func requestWaiting(name: String) -> String { L10n.format("chats.requestWaiting", "Request sent · waiting for %1$@. You can write more once they accept.", [L10n.Arg.string(name)]) }
         /// You’re already connected. Open your chat instead.
         public static var requestsConnected: String { L10n.string("chats.requestsConnected", "You’re already connected. Open your chat instead.") }
         /// They don’t take message requests right now.
@@ -914,6 +924,8 @@ extension L10n {
         public static func sendTo(name: String) -> String { L10n.format("chats.sendTo", "Send to %1$@", [L10n.Arg.string(name)]) }
         /// Sending…
         public static var sending: String { L10n.string("chats.sending", "Sending…") }
+        /// Set a reminder
+        public static var setReminder: String { L10n.string("chats.setReminder", "Set a reminder") }
         /// Sign up
         public static var signUp: String { L10n.string("chats.signUp", "Sign up") }
         /// Slide to cancel
@@ -2229,6 +2241,375 @@ extension L10n {
         public static var yourAnswer: String { L10n.string("events.yourAnswer", "Your answer") }
         /// You’re going
         public static var youreGoing: String { L10n.string("events.youreGoing", "You’re going") }
+    }
+
+    public enum Groups {
+        /// Accept {name}
+        public static func a11yAccept(name: String) -> String { L10n.format("groups.a11yAccept", "Accept %1$@", [L10n.Arg.string(name)]) }
+        /// Asking to join
+        public static var a11yAskingToJoin: String { L10n.string("groups.a11yAskingToJoin", "Asking to join") }
+        /// Back to group info
+        public static var a11yBackToInfo: String { L10n.string("groups.a11yBackToInfo", "Back to group info") }
+        /// Back to the group name
+        public static var a11yBackToName: String { L10n.string("groups.a11yBackToName", "Back to the group name") }
+        /// Close group info
+        public static var a11yCloseInfo: String { L10n.string("groups.a11yCloseInfo", "Close group info") }
+        /// Close invite people
+        public static var a11yCloseInvite: String { L10n.string("groups.a11yCloseInvite", "Close invite people") }
+        /// Close new group
+        public static var a11yCloseNewGroup: String { L10n.string("groups.a11yCloseNewGroup", "Close new group") }
+        /// Decline {name}
+        public static func a11yDecline(name: String) -> String { L10n.format("groups.a11yDecline", "Decline %1$@", [L10n.Arg.string(name)]) }
+        /// Group info for {name}
+        public static func a11yInfoFor(name: String) -> String { L10n.format("groups.a11yInfoFor", "Group info for %1$@", [L10n.Arg.string(name)]) }
+        /// Manage {name}
+        public static func a11yManage(name: String) -> String { L10n.format("groups.a11yManage", "Manage %1$@", [L10n.Arg.string(name)]) }
+        /// Options for {name}
+        public static func a11yOptionsFor(name: String) -> String { L10n.format("groups.a11yOptionsFor", "Options for %1$@", [L10n.Arg.string(name)]) }
+        /// People
+        public static var a11yPeople: String { L10n.string("groups.a11yPeople", "People") }
+        /// Group photo
+        public static var a11yPhoto: String { L10n.string("groups.a11yPhoto", "Group photo") }
+        /// Reset the link
+        public static var a11yResetLink: String { L10n.string("groups.a11yResetLink", "Reset the link") }
+        /// Turn off the link
+        public static var a11yTurnOffLink: String { L10n.string("groups.a11yTurnOffLink", "Turn off the link") }
+        /// Accept
+        public static var accept: String { L10n.string("groups.accept", "Accept") }
+        /// Accepted
+        public static var accepted: String { L10n.string("groups.accepted", "Accepted") }
+        /// Add a photo
+        public static var addAPhoto: String { L10n.string("groups.addAPhoto", "Add a photo") }
+        /// Add {count} people
+        public static func addCount(count: String) -> String { L10n.format("groups.addCount", "Add %1$@ people", [L10n.Arg.string(count)]) }
+        /// They couldn’t be added. Try again.
+        public static var addError: String { L10n.string("groups.addError", "They couldn’t be added. Try again.") }
+        /// Add people
+        public static var addPeople: String { L10n.string("groups.addPeople", "Add people") }
+        /// Add photo
+        public static var addPhoto: String { L10n.string("groups.addPhoto", "Add photo") }
+        /// Adding…
+        public static var adding: String { L10n.string("groups.adding", "Adding…") }
+        /// Admin
+        public static var adminRole: String { L10n.string("groups.adminRole", "Admin") }
+        /// Anyone with the link can join
+        public static var anyoneCanJoin: String { L10n.string("groups.anyoneCanJoin", "Anyone with the link can join") }
+        /// An admin approves each person who joins.
+        public static var approvalNote: String { L10n.string("groups.approvalNote", "An admin approves each person who joins.") }
+        /// Approve each person who joins
+        public static var approveEach: String { L10n.string("groups.approveEach", "Approve each person who joins") }
+        /// Change photo
+        public static var changePhoto: String { L10n.string("groups.changePhoto", "Change photo") }
+        /// Checking…
+        public static var checking: String { L10n.string("groups.checking", "Checking…") }
+        /// Choose a group photo
+        public static var choosePhoto: String { L10n.string("groups.choosePhoto", "Choose a group photo") }
+        /// I’m 16 or older and accept the <terms>Terms of Use</terms> and the <privacy>Privacy Policy</privacy>
+        public static var consent: String { L10n.string("groups.consent", "I’m 16 or older and accept the <terms>Terms of Use</terms> and the <privacy>Privacy Policy</privacy>") }
+        /// Accept the Terms of Use and the Privacy Policy to join.
+        public static var consentMissing: String { L10n.string("groups.consentMissing", "Accept the Terms of Use and the Privacy Policy to join.") }
+        /// Copy link
+        public static var copyLink: String { L10n.string("groups.copyLink", "Copy link") }
+        /// The group couldn’t be created. Try again.
+        public static var createError: String { L10n.string("groups.createError", "The group couldn’t be created. Try again.") }
+        /// Create group
+        public static var createGroup: String { L10n.string("groups.createGroup", "Create group") }
+        /// Creating…
+        public static var creating: String { L10n.string("groups.creating", "Creating…") }
+        /// Creator · admin
+        public static var creatorAdmin: String { L10n.string("groups.creatorAdmin", "Creator · admin") }
+        /// The creator stays an admin.
+        public static var creatorStaysAdmin: String { L10n.string("groups.creatorStaysAdmin", "The creator stays an admin.") }
+        /// Crop group photo
+        public static var cropPhoto: String { L10n.string("groups.cropPhoto", "Crop group photo") }
+        /// Decline
+        public static var decline: String { L10n.string("groups.decline", "Decline") }
+        /// This device is being added to the group. Open SocialHub on one of your other devices, or wait for an admin.
+        public static var devicePending: String { L10n.string("groups.devicePending", "This device is being added to the group. Open SocialHub on one of your other devices, or wait for an admin.") }
+        /// Expired
+        public static var expired: String { L10n.string("groups.expired", "Expired") }
+        /// {count, plural, one {Expires in # days} other {Expires in # days}}
+        public static func expiresInDays(count: Int) -> String { L10n.plural("groups.expiresInDays", count: count, english: L10n.Forms(one: "Expires in %1$lld days", other: "Expires in %1$lld days"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Expires today
+        public static var expiresToday: String { L10n.string("groups.expiresToday", "Expires today") }
+        /// Expires tomorrow
+        public static var expiresTomorrow: String { L10n.string("groups.expiresTomorrow", "Expires tomorrow") }
+        /// 1 day
+        public static var expiry1d: String { L10n.string("groups.expiry1d", "1 day") }
+        /// 30 days
+        public static var expiry30d: String { L10n.string("groups.expiry30d", "30 days") }
+        /// 7 days
+        public static var expiry7d: String { L10n.string("groups.expiry7d", "7 days") }
+        /// Never
+        public static var expiryNever: String { L10n.string("groups.expiryNever", "Never") }
+        /// Group invite links open in the live app.
+        public static var fixtureOnly: String { L10n.string("groups.fixtureOnly", "Group invite links open in the live app.") }
+        /// Group is full ({count}/{max})
+        public static func full(count: String, max: String) -> String { L10n.format("groups.full", "Group is full (%1$@/%2$@)", [L10n.Arg.string(count), L10n.Arg.string(max)]) }
+        /// Group is full ({count}/{max}). They’re added when there’s room.
+        public static func fullAddedLater(count: String, max: String) -> String { L10n.format("groups.fullAddedLater", "Group is full (%1$@/%2$@). They’re added when there’s room.", [L10n.Arg.string(count), L10n.Arg.string(max)]) }
+        /// Group is full ({count}/{max}). Ask an admin to make room.
+        public static func fullAskAdmin(count: String, max: String) -> String { L10n.format("groups.fullAskAdmin", "Group is full (%1$@/%2$@). Ask an admin to make room.", [L10n.Arg.string(count), L10n.Arg.string(max)]) }
+        /// Group is full ({count}/{max}). The link admits no one until there’s room; requests wait.
+        public static func fullLinkWaits(count: String, max: String) -> String { L10n.format("groups.fullLinkWaits", "Group is full (%1$@/%2$@). The link admits no one until there’s room; requests wait.", [L10n.Arg.string(count), L10n.Arg.string(max)]) }
+        /// {count, plural, one {# member · Group info} other {# members · Group info}}
+        public static func headerMembers(count: Int) -> String { L10n.plural("groups.headerMembers", count: count, english: L10n.Forms(one: "%1$lld member · Group info", other: "%1$lld members · Group info"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Group info
+        public static var info: String { L10n.string("groups.info", "Group info") }
+        /// Invite link
+        public static var inviteLink: String { L10n.string("groups.inviteLink", "Invite link") }
+        /// Up to {max} people, you included. You can skip this and share the group’s invite link later.
+        public static func inviteNote(max: String) -> String { L10n.format("groups.inviteNote", "Up to %1$@ people, you included. You can skip this and share the group’s invite link later.", [L10n.Arg.string(max)]) }
+        /// Invite people
+        public static var invitePeople: String { L10n.string("groups.invitePeople", "Invite people") }
+        /// Invite via link
+        public static var inviteViaLink: String { L10n.string("groups.inviteViaLink", "Invite via link") }
+        /// Added to the group
+        public static var joinAccepted: String { L10n.string("groups.joinAccepted", "Added to the group") }
+        /// Request declined
+        public static var joinDeclined: String { L10n.string("groups.joinDeclined", "Request declined") }
+        /// You couldn’t join. Try again.
+        public static var joinError: String { L10n.string("groups.joinError", "You couldn’t join. Try again.") }
+        /// Join group
+        public static var joinGroup: String { L10n.string("groups.joinGroup", "Join group") }
+        /// You’ll see messages from when you join. No account needed.
+        public static var joinNote: String { L10n.string("groups.joinNote", "You’ll see messages from when you join. No account needed.") }
+        /// {count, plural, one {# person joined} other {# people joined}}
+        public static func joinedCount(count: Int) -> String { L10n.plural("groups.joinedCount", count: count, english: L10n.Forms(one: "%1$lld person joined", other: "%1$lld people joined"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# person joined of {max}} other {# people joined of {max}}}
+        public static func joinedCountOf(count: Int, max: String) -> String { L10n.plural("groups.joinedCountOf", count: count, english: L10n.Forms(one: "%1$lld person joined of %2$@", other: "%1$lld people joined of %2$@"), [L10n.Arg.int(count), L10n.Arg.string(max)], countIndex: 0) }
+        /// Joining…
+        public static var joining: String { L10n.string("groups.joining", "Joining…") }
+        /// You’ll stop getting messages from “{name}” and can’t send any. The messages you already have stay on this device.
+        public static func leaveBody(name: String) -> String { L10n.format("groups.leaveBody", "You’ll stop getting messages from “%1$@” and can’t send any. The messages you already have stay on this device.", [L10n.Arg.string(name)]) }
+        /// You couldn’t leave the group. Try again.
+        public static var leaveError: String { L10n.string("groups.leaveError", "You couldn’t leave the group. Try again.") }
+        /// Leave group
+        public static var leaveGroup: String { L10n.string("groups.leaveGroup", "Leave group") }
+        /// Leave group?
+        public static var leaveTitle: String { L10n.string("groups.leaveTitle", "Leave group?") }
+        /// Leaving…
+        public static var leaving: String { L10n.string("groups.leaving", "Leaving…") }
+        /// You left “{name}”
+        public static func left(name: String) -> String { L10n.format("groups.left", "You left “%1$@”", [L10n.Arg.string(name)]) }
+        /// Invite link copied
+        public static var linkCopied: String { L10n.string("groups.linkCopied", "Invite link copied") }
+        /// Couldn’t copy. Select the link and copy it.
+        public static var linkCopyError: String { L10n.string("groups.linkCopyError", "Couldn’t copy. Select the link and copy it.") }
+        /// The link couldn’t be made. Try again.
+        public static var linkCreateError: String { L10n.string("groups.linkCreateError", "The link couldn’t be made. Try again.") }
+        /// Anyone with this link can ask to join “{name}”, also without an account. They see messages from when they join.
+        public static func linkLead(name: String) -> String { L10n.format("groups.linkLead", "Anyone with this link can ask to join “%1$@”, also without an account. They see messages from when they join.", [L10n.Arg.string(name)]) }
+        /// The invite link couldn’t be loaded. Try again.
+        public static var linkLoadError: String { L10n.string("groups.linkLoadError", "The invite link couldn’t be loaded. Try again.") }
+        /// Make invite link
+        public static var linkMake: String { L10n.string("groups.linkMake", "Make invite link") }
+        /// Making link…
+        public static var linkMaking: String { L10n.string("groups.linkMaking", "Making link…") }
+        /// The invite link is off. Anyone with a new link can join without an account.
+        public static var linkOff: String { L10n.string("groups.linkOff", "The invite link is off. Anyone with a new link can join without an account.") }
+        /// Preparing the invite link…
+        public static var linkPreparing: String { L10n.string("groups.linkPreparing", "Preparing the invite link…") }
+        /// The link’s key stays in the link and on members’ devices, so the server can’t read the group’s name or let anyone in by itself. A member’s device checks each person who joins and adds them. Guests can send text and stickers and join calls; photos, videos, voice messages and files need a free account.
+        public static var linkPrivacy: String { L10n.string("groups.linkPrivacy", "The link’s key stays in the link and on members’ devices, so the server can’t read the group’s name or let anyone in by itself. A member’s device checks each person who joins and adds them. Guests can send text and stickers and join calls; photos, videos, voice messages and files need a free account.") }
+        /// This link has stopped working
+        public static var linkStopped: String { L10n.string("groups.linkStopped", "This link has stopped working") }
+        /// Link works for
+        public static var linkWorksFor: String { L10n.string("groups.linkWorksFor", "Link works for") }
+        /// Make admin
+        public static var makeAdmin: String { L10n.string("groups.makeAdmin", "Make admin") }
+        /// {count, plural, one {# member} other {# members}}
+        public static func memberCount(count: Int) -> String { L10n.plural("groups.memberCount", count: count, english: L10n.Forms(one: "%1$lld member", other: "%1$lld members"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# member · end-to-end encrypted} other {# members · end-to-end encrypted}}
+        public static func membersEncrypted(count: Int) -> String { L10n.plural("groups.membersEncrypted", count: count, english: L10n.Forms(one: "%1$lld member · end-to-end encrypted", other: "%1$lld members · end-to-end encrypted"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count} of {max} members
+        public static func membersOfMax(count: String, max: String) -> String { L10n.format("groups.membersOfMax", "%1$@ of %2$@ members", [L10n.Arg.string(count), L10n.Arg.string(max)]) }
+        /// People you’ve met and close friends
+        public static var metAndClose: String { L10n.string("groups.metAndClose", "People you’ve met and close friends") }
+        /// Mute notifications
+        public static var muteNotifications: String { L10n.string("groups.muteNotifications", "Mute notifications") }
+        /// How the group sees you. End-to-end encrypted; it stays on this device until you create an account.
+        public static var nameHelp: String { L10n.string("groups.nameHelp", "How the group sees you. End-to-end encrypted; it stays on this device until you create an account.") }
+        /// Group name
+        public static var nameLabel: String { L10n.string("groups.nameLabel", "Group name") }
+        /// Give the group a name.
+        public static var nameMissing: String { L10n.string("groups.nameMissing", "Give the group a name.") }
+        /// The name and photo are end-to-end encrypted: only members see them. They’re checked against the community guidelines first.
+        public static var nameNote: String { L10n.string("groups.nameNote", "The name and photo are end-to-end encrypted: only members see them. They’re checked against the community guidelines first.") }
+        /// Supper club
+        public static var namePlaceholder: String { L10n.string("groups.namePlaceholder", "Supper club") }
+        /// e.g. Anna
+        public static var namePlaceholderPerson: String { L10n.string("groups.namePlaceholderPerson", "e.g. Anna") }
+        /// {rest} and {last}
+        public static func namesAnd(rest: String, last: String) -> String { L10n.format("groups.namesAnd", "%1$@ and %2$@", [L10n.Arg.string(rest), L10n.Arg.string(last)]) }
+        /// Groups are for people you’ve met. Add a connection first.
+        public static var needConnection: String { L10n.string("groups.needConnection", "Groups are for people you’ve met. Add a connection first.") }
+        /// Never expires
+        public static var neverExpires: String { L10n.string("groups.neverExpires", "Never expires") }
+        /// New group
+        public static var newGroup: String { L10n.string("groups.newGroup", "New group") }
+        /// Chat with several people you’ve met
+        public static var newGroupHint: String { L10n.string("groups.newGroupHint", "Chat with several people you’ve met") }
+        /// Create an account to start group chats. You can still join groups you’re added to.
+        public static var newGroupLocked: String { L10n.string("groups.newGroupLocked", "Create an account to start group chats. You can still join groups you’re added to.") }
+        /// New members see messages from when they join, not earlier ones.
+        public static var newMembersNote: String { L10n.string("groups.newMembersNote", "New members see messages from when they join, not earlier ones.") }
+        ///  · no account yet
+        public static var noAccountYet: String { L10n.string("groups.noAccountYet", " · no account yet") }
+        /// No limit
+        public static var noLimit: String { L10n.string("groups.noLimit", "No limit") }
+        /// No recent chats yet. Search for people, or skip and invite them by link later.
+        public static var noRecentChats: String { L10n.string("groups.noRecentChats", "No recent chats yet. Search for people, or skip and invite them by link later.") }
+        /// Not now
+        public static var notNow: String { L10n.string("groups.notNow", "Not now") }
+        /// This invite link couldn’t be opened. Check your connection and try again.
+        public static var openError: String { L10n.string("groups.openError", "This invite link couldn’t be opened. Check your connection and try again.") }
+        /// Opening the invite…
+        public static var openingInvite: String { L10n.string("groups.openingInvite", "Opening the invite…") }
+        /// Opening invite link
+        public static var openingInviteLink: String { L10n.string("groups.openingInviteLink", "Opening invite link") }
+        /// People who can join
+        public static var peopleWhoCanJoin: String { L10n.string("groups.peopleWhoCanJoin", "People who can join") }
+        /// The photo couldn’t be removed.
+        public static var photoRemoveError: String { L10n.string("groups.photoRemoveError", "The photo couldn’t be removed.") }
+        /// The photo couldn’t be saved.
+        public static var photoSaveError: String { L10n.string("groups.photoSaveError", "The photo couldn’t be saved.") }
+        /// Preparing…
+        public static var preparing: String { L10n.string("groups.preparing", "Preparing…") }
+        /// The group’s name, photo and messages are {encryption}. To deliver messages, the server knows who is in the group and who are admins.
+        public static func privacyNote(encryption: String) -> String { L10n.format("groups.privacyNote", "The group’s name, photo and messages are %1$@. To deliver messages, the server knows who is in the group and who are admins.", [L10n.Arg.string(encryption)]) }
+        /// An admin of the group declined your request to join.
+        public static var problemDeclined: String { L10n.string("groups.problemDeclined", "An admin of the group declined your request to join.") }
+        /// This invite link has expired. Ask an admin of the group for a new one.
+        public static var problemExpired: String { L10n.string("groups.problemExpired", "This invite link has expired. Ask an admin of the group for a new one.") }
+        /// Group is full (20/20). Ask an admin to make room.
+        public static var problemGroupFull: String { L10n.string("groups.problemGroupFull", "Group is full (20/20). Ask an admin to make room.") }
+        /// This invite link has reached its limit of people who can join. Ask an admin for a new one.
+        public static var problemLinkFull: String { L10n.string("groups.problemLinkFull", "This invite link has reached its limit of people who can join. Ask an admin for a new one.") }
+        /// Too many people are joining right now. Try again in a few minutes.
+        public static var problemRateLimited: String { L10n.string("groups.problemRateLimited", "Too many people are joining right now. Try again in a few minutes.") }
+        /// This invite link couldn’t be checked. Ask an admin of the group for a new one.
+        public static var problemRefused: String { L10n.string("groups.problemRefused", "This invite link couldn’t be checked. Ask an admin of the group for a new one.") }
+        /// An admin removed you from this group, so the link can’t add you again.
+        public static var problemRemoved: String { L10n.string("groups.problemRemoved", "An admin removed you from this group, so the link can’t add you again.") }
+        /// This invite link doesn’t work anymore. It was reset or turned off by an admin. Ask them for a new one.
+        public static var problemUnavailable: String { L10n.string("groups.problemUnavailable", "This invite link doesn’t work anymore. It was reset or turned off by an admin. Ask them for a new one.") }
+        /// QR code to join {name}
+        public static func qrAlt(name: String) -> String { L10n.format("groups.qrAlt", "QR code to join %1$@", [L10n.Arg.string(name)]) }
+        /// Preparing QR code…
+        public static var qrPreparing: String { L10n.string("groups.qrPreparing", "Preparing QR code…") }
+        /// Recent chats
+        public static var recentChats: String { L10n.string("groups.recentChats", "Recent chats") }
+        /// Remove as admin
+        public static var removeAdmin: String { L10n.string("groups.removeAdmin", "Remove as admin") }
+        /// They couldn’t be removed. Try again.
+        public static var removeError: String { L10n.string("groups.removeError", "They couldn’t be removed. Try again.") }
+        /// Remove from group
+        public static var removeFromGroup: String { L10n.string("groups.removeFromGroup", "Remove from group") }
+        /// Remove photo
+        public static var removePhoto: String { L10n.string("groups.removePhoto", "Remove photo") }
+        /// Rename
+        public static var rename: String { L10n.string("groups.rename", "Rename") }
+        /// The group couldn’t be renamed.
+        public static var renameError: String { L10n.string("groups.renameError", "The group couldn’t be renamed.") }
+        /// The current link stops working at once. People who haven’t joined yet need the new one.
+        public static var resetConfirm: String { L10n.string("groups.resetConfirm", "The current link stops working at once. People who haven’t joined yet need the new one.") }
+        /// The link couldn’t be reset. Try again.
+        public static var resetError: String { L10n.string("groups.resetError", "The link couldn’t be reset. Try again.") }
+        /// Reset link
+        public static var resetLink: String { L10n.string("groups.resetLink", "Reset link") }
+        /// Resetting…
+        public static var resetting: String { L10n.string("groups.resetting", "Resetting…") }
+        /// The link stops working at once. You can make a new one later.
+        public static var revokeConfirm: String { L10n.string("groups.revokeConfirm", "The link stops working at once. You can make a new one later.") }
+        /// The link couldn’t be turned off. Try again.
+        public static var revokeError: String { L10n.string("groups.revokeError", "The link couldn’t be turned off. Try again.") }
+        /// That didn’t work. Try again.
+        public static var roleError: String { L10n.string("groups.roleError", "That didn’t work. Try again.") }
+        /// Search for more people
+        public static var searchMorePeople: String { L10n.string("groups.searchMorePeople", "Search for more people") }
+        /// {count} selected
+        public static func selectedCount(count: String) -> String { L10n.format("groups.selectedCount", "%1$@ selected", [L10n.Arg.string(count)]) }
+        /// That didn’t work. Try again.
+        public static var settingError: String { L10n.string("groups.settingError", "That didn’t work. Try again.") }
+        /// Share link
+        public static var shareLink: String { L10n.string("groups.shareLink", "Share link") }
+        /// Share a link or QR code · {count}/{max} members
+        public static func shareLinkMembers(count: String, max: String) -> String { L10n.format("groups.shareLinkMembers", "Share a link or QR code · %1$@/%2$@ members", [L10n.Arg.string(count), L10n.Arg.string(max)]) }
+        /// Join “{name}” on SocialHub
+        public static func shareText(name: String) -> String { L10n.format("groups.shareText", "Join “%1$@” on SocialHub", [L10n.Arg.string(name)]) }
+        /// Skip
+        public static var skip: String { L10n.string("groups.skip", "Skip") }
+        /// {name} added {people}
+        public static func sysAdded(name: String, people: String) -> String { L10n.format("groups.sysAdded", "%1$@ added %2$@", [L10n.Arg.string(name), L10n.Arg.string(people)]) }
+        /// You added {people}
+        public static func sysAddedYou(people: String) -> String { L10n.format("groups.sysAddedYou", "You added %1$@", [L10n.Arg.string(people)]) }
+        /// {name} cleared the chat
+        public static func sysCleared(name: String) -> String { L10n.format("groups.sysCleared", "%1$@ cleared the chat", [L10n.Arg.string(name)]) }
+        /// You cleared the chat
+        public static var sysClearedYou: String { L10n.string("groups.sysClearedYou", "You cleared the chat") }
+        /// {name} created the group
+        public static func sysCreated(name: String) -> String { L10n.format("groups.sysCreated", "%1$@ created the group", [L10n.Arg.string(name)]) }
+        /// {name} created the group “{group}”
+        public static func sysCreatedNamed(name: String, group: String) -> String { L10n.format("groups.sysCreatedNamed", "%1$@ created the group “%2$@”", [L10n.Arg.string(name), L10n.Arg.string(group)]) }
+        /// You created the group “{group}”
+        public static func sysCreatedNamedYou(group: String) -> String { L10n.format("groups.sysCreatedNamedYou", "You created the group “%1$@”", [L10n.Arg.string(group)]) }
+        /// You created the group
+        public static var sysCreatedYou: String { L10n.string("groups.sysCreatedYou", "You created the group") }
+        /// {name} joined via invite link
+        public static func sysJoined(name: String) -> String { L10n.format("groups.sysJoined", "%1$@ joined via invite link", [L10n.Arg.string(name)]) }
+        /// You joined via invite link
+        public static var sysJoinedYou: String { L10n.string("groups.sysJoinedYou", "You joined via invite link") }
+        /// {name} left
+        public static func sysLeft(name: String) -> String { L10n.format("groups.sysLeft", "%1$@ left", [L10n.Arg.string(name)]) }
+        /// You left
+        public static var sysLeftYou: String { L10n.string("groups.sysLeftYou", "You left") }
+        /// {name} made {people} an admin
+        public static func sysMadeAdmin(name: String, people: String) -> String { L10n.format("groups.sysMadeAdmin", "%1$@ made %2$@ an admin", [L10n.Arg.string(name), L10n.Arg.string(people)]) }
+        /// You made {people} an admin
+        public static func sysMadeAdminYou(people: String) -> String { L10n.format("groups.sysMadeAdminYou", "You made %1$@ an admin", [L10n.Arg.string(people)]) }
+        /// {name} made {people} a member
+        public static func sysMadeMember(name: String, people: String) -> String { L10n.format("groups.sysMadeMember", "%1$@ made %2$@ a member", [L10n.Arg.string(name), L10n.Arg.string(people)]) }
+        /// You made {people} a member
+        public static func sysMadeMemberYou(people: String) -> String { L10n.format("groups.sysMadeMemberYou", "You made %1$@ a member", [L10n.Arg.string(people)]) }
+        /// {name} changed the group photo
+        public static func sysPhoto(name: String) -> String { L10n.format("groups.sysPhoto", "%1$@ changed the group photo", [L10n.Arg.string(name)]) }
+        /// {name} removed the group photo
+        public static func sysPhotoRemoved(name: String) -> String { L10n.format("groups.sysPhotoRemoved", "%1$@ removed the group photo", [L10n.Arg.string(name)]) }
+        /// You removed the group photo
+        public static var sysPhotoRemovedYou: String { L10n.string("groups.sysPhotoRemovedYou", "You removed the group photo") }
+        /// You changed the group photo
+        public static var sysPhotoYou: String { L10n.string("groups.sysPhotoYou", "You changed the group photo") }
+        /// {name} removed {people}
+        public static func sysRemoved(name: String, people: String) -> String { L10n.format("groups.sysRemoved", "%1$@ removed %2$@", [L10n.Arg.string(name), L10n.Arg.string(people)]) }
+        /// You removed {people}
+        public static func sysRemovedYou(people: String) -> String { L10n.format("groups.sysRemovedYou", "You removed %1$@", [L10n.Arg.string(people)]) }
+        /// {name} renamed the group to “{group}”
+        public static func sysRenamed(name: String, group: String) -> String { L10n.format("groups.sysRenamed", "%1$@ renamed the group to “%2$@”", [L10n.Arg.string(name), L10n.Arg.string(group)]) }
+        /// You renamed the group to “{group}”
+        public static func sysRenamedYou(group: String) -> String { L10n.format("groups.sysRenamedYou", "You renamed the group to “%1$@”", [L10n.Arg.string(group)]) }
+        /// Turn off link
+        public static var turnOffLink: String { L10n.string("groups.turnOffLink", "Turn off link") }
+        /// Turning off…
+        public static var turningOff: String { L10n.string("groups.turningOff", "Turning off…") }
+        /// Up to {count}
+        public static func upTo(count: String) -> String { L10n.format("groups.upTo", "Up to %1$@", [L10n.Arg.string(count)]) }
+        /// Asked to join. Waiting for an admin to accept you… You can leave this open.
+        public static var waitingApproval: String { L10n.string("groups.waitingApproval", "Asked to join. Waiting for an admin to accept you… You can leave this open.") }
+        /// Waiting for a member’s device to add you… This usually takes a few seconds.
+        public static var waitingDevice: String { L10n.string("groups.waitingDevice", "Waiting for a member’s device to add you… This usually takes a few seconds.") }
+        /// Accepted. Group is full ({max}/{max}), so you’re added as soon as there’s room.
+        public static func waitingRoom(max: String) -> String { L10n.format("groups.waitingRoom", "Accepted. Group is full (%1$@/%1$@), so you’re added as soon as there’s room.", [L10n.Arg.string(max)]) }
+        /// <b>{name}</b> wants to join via invite link
+        public static func wantsToJoin(name: String) -> String { L10n.format("groups.wantsToJoin", "<b>%1$@</b> wants to join via invite link", [L10n.Arg.string(name)]) }
+        /// Who can join
+        public static var whoCanJoin: String { L10n.string("groups.whoCanJoin", "Who can join") }
+        /// you
+        public static var youObject: String { L10n.string("groups.youObject", "you") }
+        /// Your name
+        public static var yourName: String { L10n.string("groups.yourName", "Your name") }
+        /// Your people
+        public static var yourPeople: String { L10n.string("groups.yourPeople", "Your people") }
     }
 
     public enum Language {

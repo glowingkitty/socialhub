@@ -4,6 +4,7 @@ import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState, ty
 import { isChatMediaFile, mediaClock, MAX_CHAT_MEDIA, type PreparedChatMedia } from "#lib/chat-media";
 import { isSvgFile } from "#lib/svg-attachments";
 import { useStore } from "#lib/store";
+import { t, useLanguage } from "#lib/i18n";
 import { useLocalValue } from "./component-state";
 import "./MessageComposer.css";
 import Icon from "./Icon";
@@ -68,8 +69,8 @@ function VoiceTimer({ elapsed }: { elapsed: number }) {
   const left = MAX_VOICE_SECONDS - elapsed;
   const warn = left <= VOICE_WARN_SECONDS;
   return (
-    <span className="voice-time" role="timer" aria-label="Recording time" data-warn={warn || undefined} data-component="MessageComposer">
-      {warn ? `${mediaClock(Math.max(0, left))} left` : mediaClock(elapsed)}
+    <span className="voice-time" role="timer" aria-label={t("chats.a11yRecordingTime")} data-warn={warn || undefined} data-component="MessageComposer">
+      {warn ? t("chats.voiceTimeLeft", { time: mediaClock(Math.max(0, left)) }) : mediaClock(elapsed)}
     </span>
   );
 }
@@ -96,6 +97,7 @@ interface Attachment {
 
 export default function MessageComposer(props: Props) {
   useStore();
+  useLanguage();
   const { onSend, onSendFile, onSticker, disabled = false, attachLockedReason, prepareMedia, onSendVoice, voiceChat } = props;
   const voices = useVoice();
   const voiceChatId = voiceChat?.id;
@@ -340,7 +342,7 @@ export default function MessageComposer(props: Props) {
     }
     const text = [
       draftRef.current.trim(),
-      !onSendFile && attachmentRef.current ? `Local attachment: ${attachmentRef.current} (file contents are not uploaded)` : null,
+      !onSendFile && attachmentRef.current ? t("chats.localAttachmentText", { file: attachmentRef.current }) : null,
     ]
       .filter(Boolean)
       .join("\n");
@@ -421,11 +423,11 @@ export default function MessageComposer(props: Props) {
     for (const file of files) {
       const kind = isChatMediaFile(file) ? (/^video\//.test(file.type) || /\.(mp4|webm|mov|m4v)$/i.test(file.name) ? "video" : "image") : "file";
       if (kind === "file" && file.size > MAX_CHAT_FILE_BYTES) {
-        notify(`“${file.name}” is ${formatBytes(file.size)}. Files can be up to 100 MB.`);
+        notify(t("chats.fileTooLarge", { file: file.name, size: formatBytes(file.size) }));
         continue;
       }
       if (++count > room) {
-        notify(`You can send up to ${MAX_CHAT_MEDIA} photos, videos and files at once.`);
+        notify(t("chats.tooManyAttachments", { max: MAX_CHAT_MEDIA }));
         break;
       }
       if (kind !== "file" && props.mediaSettings) {
@@ -539,26 +541,26 @@ export default function MessageComposer(props: Props) {
           active={Math.min(mentionActive, Math.max(0, mentionRows.length - 1))} onPick={pickMention} onHover={setMentionActive} />
       )}
       {!disabled && !mention && draftMentions.length > 0 && !voice && (
-        <div className="mention-composer-chips" aria-label="Mentioned" data-component="MessageComposer">
+        <div className="mention-composer-chips" aria-label={t("chats.a11yMentioned")} data-component="MessageComposer">
           {draftMentions.map((m) => <MentionCard key={`${m.kind}:${m.id}`} mention={m} />)}
         </div>
       )}
       {!disabled && draftAddress && canFetchLinkPreview(draftAddress) && (
         <div className="chat-link-draft">
           {currentPreview?.data && <ChatLinkCard text={draftAddress.href} preview={currentPreview.data} draft />}
-          {currentPreview?.data ? <button type="button" className="button outline chat-link-remove" aria-label="Remove link preview" onClick={() => setLinkPreview(undefined)}>
+          {currentPreview?.data ? <button type="button" className="button outline chat-link-remove" aria-label={t("chats.a11yRemoveLinkPreview")} onClick={() => setLinkPreview(undefined)}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <path d="m6 6 12 12M18 6 6 18" />
               </svg>
             </button>
             : <button type="button" className="button outline" disabled={currentPreview?.loading} onClick={() => void addLinkPreview(draftAddress)}>
-              {currentPreview?.loading ? "Loading link preview…" : "Add link preview"}
+              {currentPreview?.loading ? t("chats.linkPreviewLoading") : t("chats.linkPreviewAdd")}
             </button>}
-          {currentPreview && !currentPreview.loading && !currentPreview.data && <span role="status">Preview unavailable. The link can still be sent.</span>}
+          {currentPreview && !currentPreview.loading && !currentPreview.data && <span role="status">{t("chats.linkPreviewUnavailable")}</span>}
         </div>
       )}
       {mediaDraft && onSendFile && props.mediaSettings && <ChatMediaComposer
-        chatName={voiceChat?.title ?? "chat"}
+        chatName={voiceChat?.title ?? t("chats.chatFallbackName")}
         initialFiles={mediaDraft}
         initialCaption={draftRef.current}
         limit={MAX_CHAT_MEDIA - attachments.length}
@@ -572,7 +574,7 @@ export default function MessageComposer(props: Props) {
         }}
       />}
       {attachments.length ? (
-        <ul className="attachments" aria-label="Attachments" data-component="MessageComposer">
+        <ul className="attachments" aria-label={t("chats.a11yAttachments")} data-component="MessageComposer">
           {attachments.map((item, index) => (
             <li key={item.id} className="attachment-tile" data-kind={item.kind} data-status={item.status} data-component="MessageComposer">
               {item.thumb ? <img src={item.thumb} alt="" draggable={false} data-component="MessageComposer" /> : null}
@@ -589,13 +591,13 @@ export default function MessageComposer(props: Props) {
                 </span>
               ) : null}
               {item.status === "preparing" ? (
-                <span className="tile-progress" role="progressbar" aria-label={`Preparing ${item.kind === "video" ? "video" : "photo"} ${index + 1}`}
+                <span className="tile-progress" role="progressbar" aria-label={item.kind === "video" ? t("chats.a11yPreparingVideo", { number: index + 1 }) : t("chats.a11yPreparingPhoto", { number: index + 1 })}
                   aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(item.progress * 100)}
                   style={{ ["--progress" as string]: `${Math.round(item.progress * 100)}%` }} data-component="MessageComposer" />
               ) : null}
               {item.status === "failed" ? <span className="tile-failed" aria-hidden="true" data-component="MessageComposer">!</span> : null}
               <button type="button" className="tile-remove"
-                aria-label={`Remove ${item.kind === "video" ? "video" : item.kind === "image" ? "photo" : "file"} ${index + 1}`}
+                aria-label={t(item.kind === "video" ? "chats.a11yRemoveVideo" : item.kind === "image" ? "chats.a11yRemovePhoto" : "chats.a11yRemoveFile", { number: index + 1 })}
                 onClick={() => remove(item.id)} data-component="MessageComposer">
                 ×
               </button>
@@ -605,19 +607,19 @@ export default function MessageComposer(props: Props) {
       ) : null}
       {attachmentRef.current ? (
         <div className="attachment" data-component="MessageComposer">
-          <span data-component="MessageComposer">{onSendFile ? "Attached" : "Local attachment"}: {attachmentRef.current}</span>
+          <span data-component="MessageComposer">{onSendFile ? t("chats.attachedFile", { file: attachmentRef.current }) : t("chats.localAttachmentFile", { file: attachmentRef.current })}</span>
           <button
             type="button"
-            aria-label="Remove attachment"
+            aria-label={t("chats.a11yRemoveAttachment")}
             onClick={() => {
               attachmentRef.current = "";
               if (fileInputRef.current) fileInputRef.current.value = "";
             }}
             data-component="MessageComposer"
           >
-            Remove
+            {t("common.remove")}
           </button>
-          <small data-component="MessageComposer">{onSendFile ? "Photos and videos are prepared and end-to-end encrypted on this device." : "File contents stay on your device."}</small>
+          <small data-component="MessageComposer">{onSendFile ? t("chats.attachmentEncryptedNote") : t("chats.attachmentLocalNote")}</small>
         </div>
       ) : null}
       <form
@@ -633,7 +635,7 @@ export default function MessageComposer(props: Props) {
           ref={fileInputRef}
           type="file"
           multiple={!!onSendFile}
-          aria-label={onSendFile ? "Choose an attachment" : "Choose a local attachment"}
+          aria-label={onSendFile ? t("chats.a11yChooseAttachment") : t("chats.a11yChooseLocalAttachment")}
           onChange={attach}
           disabled={disabled || sendingRef.current || !!attachLockedReason}
           className="file"
@@ -641,12 +643,12 @@ export default function MessageComposer(props: Props) {
         />
         {/* Phones without a live camera view: the system camera (photo or video). */}
         <input ref={cameraInputRef} type="file" accept="image/*,video/*" capture="environment" hidden
-          aria-label="System camera" onChange={attach} data-component="MessageComposer" />
+          aria-label={t("chats.a11ySystemCamera")} onChange={attach} data-component="MessageComposer" />
         {sketch && <SketchEditor onCancel={() => setSketch(false)} onDone={(file) => { setSketch(false); addFiles([file]); }} />}
         {cameraOpen ? <ChatCamera onClose={() => setCameraOpen(false)} onCapture={(file) => addFiles([file])} /> : null}
         <button
           type="button"
-          aria-label={onSendFile ? "Attach a file" : "Attach a local file"}
+          aria-label={onSendFile ? t("chats.a11yAttachFile") : t("chats.a11yAttachLocalFile")}
           aria-disabled={attachLockedReason ? true : undefined}
           aria-describedby={attachLockedReason ? "composer-attach-hint" : undefined}
           {...hintHover}
@@ -663,7 +665,7 @@ export default function MessageComposer(props: Props) {
         >
           <Icon name="attachment"></Icon>
         </button>
-        {onSendFile && <button type="button" aria-label="Add a sketch" title="Add a sketch" className="icon-button"
+        {onSendFile && <button type="button" aria-label={t("chats.a11yAddSketch")} title={t("chats.a11yAddSketch")} className="icon-button"
           data-component="MessageComposer" disabled={disabled || sendingRef.current || !!attachLockedReason || attachments.length >= MAX_CHAT_MEDIA}
           onClick={() => setSketch(true)}><EditorIconSvg name="draw" size={20} /></button>}
         {attachLockedReason ? (
@@ -672,7 +674,7 @@ export default function MessageComposer(props: Props) {
           </span>
         ) : null}
         {micHint ? (
-          <span id="composer-mic-hint" role="status" className="attach-hint shown mic-hint" data-component="MessageComposer">Hold to record</span>
+          <span id="composer-mic-hint" role="status" className="attach-hint shown mic-hint" data-component="MessageComposer">{t("chats.holdToRecord")}</span>
         ) : null}
         {holding ? (
           // Under the finger: the lock above (slide up), the enlarged microphone following the slide.
@@ -699,19 +701,19 @@ export default function MessageComposer(props: Props) {
             <VoiceTimer elapsed={voice.elapsed} />
             <span className="voice-slide" aria-hidden="true" data-component="MessageComposer"
               style={{ translate: `${Math.max(hold.dx, -HOLD_CANCEL_PX) * 0.6}px 0`, opacity: 1 - Math.min(1, -hold.dx / HOLD_CANCEL_PX) * 0.8 }}>
-              ‹ Slide to cancel
+              ‹ {t("chats.slideToCancel")}
             </span>
-            <span className="sr-only" role="status">Recording. Release to send, slide left to cancel, slide up to lock.</span>
+            <span className="sr-only" role="status">{t("chats.recordingStatus")}</span>
           </div>
         ) : voice ? (
           <div className="voice-strip" data-phase={voice.phase} data-component="MessageComposer">
-            <button type="button" className="voice-cancel" aria-label={voice.phase === "preview" ? "Delete recording" : "Cancel recording"}
+            <button type="button" className="voice-cancel" aria-label={voice.phase === "preview" ? t("chats.a11yDeleteRecording") : t("chats.a11yCancelRecording")}
               onClick={discardVoice} data-component="MessageComposer">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2m-6 0 1 12h6l1-12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
             {voice.phase === "preview" ? (
               <>
-                <button type="button" className="voice-play" aria-label={previewPlaying ? "Pause recording" : "Play recording"}
+                <button type="button" className="voice-play" aria-label={previewPlaying ? t("chats.a11yPauseRecording") : t("chats.a11yPlayRecording")}
                   onClick={() => { const a = previewAudio.current; if (a) { if (a.paused) void a.play(); else a.pause(); } }} data-component="MessageComposer">
                   {previewPlaying ? "❚❚" : "▶"}
                 </button>
@@ -719,29 +721,29 @@ export default function MessageComposer(props: Props) {
                   {(voice.prepared.waveform ?? []).map((bar, i) => <span key={i} style={{ height: `${12 + (bar / 255) * 88}%` }} />)}
                 </span>
                 <span className="voice-time" data-component="MessageComposer">{mediaClock(voice.prepared.duration ?? 0)}</span>
-                {voice.recovered ? <span className="voice-recovered" role="status" data-component="MessageComposer">Recovered</span> : null}
+                {voice.recovered ? <span className="voice-recovered" role="status" data-component="MessageComposer">{t("chats.voiceRecovered")}</span> : null}
                 <audio ref={previewAudio} src={voice.url} onPlay={() => setPreviewPlaying(true)} onPause={() => setPreviewPlaying(false)} onEnded={() => setPreviewPlaying(false)} />
               </>
             ) : (
               <>
                 <span className="voice-dot" aria-hidden="true" data-paused={voice.phase === "paused" || undefined} data-component="MessageComposer" />
                 {voice.phase === "paused" ? (
-                  <span className="voice-paused" role="status" data-component="MessageComposer">{voice.interrupted ? "Paused: microphone interrupted" : "Paused"}</span>
+                  <span className="voice-paused" role="status" data-component="MessageComposer">{voice.interrupted ? t("chats.voicePausedInterrupted") : t("chats.voicePaused")}</span>
                 ) : (
-                  <span className="voice-bars live" role="img" aria-label="Recording level" data-component="MessageComposer">
+                  <span className="voice-bars live" role="img" aria-label={t("chats.a11yRecordingLevel")} data-component="MessageComposer">
                     {voice.levels.map((level, i) => <span key={i} style={{ height: `${12 + level * 88}%` }} />)}
                   </span>
                 )}
                 <VoiceTimer elapsed={voice.elapsed} />
                 {voice.phase === "recording" || voice.phase === "paused" ? (
-                  <button type="button" className="voice-pause" aria-label={voice.phase === "paused" ? "Resume recording" : "Pause recording"}
+                  <button type="button" className="voice-pause" aria-label={voice.phase === "paused" ? t("chats.a11yResumeRecording") : t("chats.a11yPauseRecording")}
                     onClick={voice.phase === "paused" ? resumeRecording : pauseRecording} data-component="MessageComposer">
                     {voice.phase === "paused"
                       ? <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="6" fill="#d33" /></svg>
                       : <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>}
                   </button>
                 ) : null}
-                <button type="button" className="voice-stop" aria-label="Stop recording" disabled={voice.phase !== "recording" && voice.phase !== "paused"}
+                <button type="button" className="voice-stop" aria-label={t("chats.a11yStopRecording")} disabled={voice.phase !== "recording" && voice.phase !== "paused"}
                   onClick={() => void stopRecording()} data-component="MessageComposer">
                   <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>
                 </button>
@@ -752,8 +754,9 @@ export default function MessageComposer(props: Props) {
         <div className="input-wrap" hidden={!!voice} data-component="MessageComposer">
           <textarea
             ref={inputRef}
-            aria-label="Message"
-            placeholder="Write a message…"
+            aria-label={t("chats.a11yMessage")}
+            placeholder={t("chats.composerPlaceholder")}
+            data-composer-input
             rows={1}
             onKeyDown={keydown}
             disabled={disabled || sendingRef.current}
@@ -775,7 +778,7 @@ export default function MessageComposer(props: Props) {
           ></textarea>
           <button
             type="button"
-            aria-label={panelOpen ? "Show keyboard" : "Show emoji and stickers"}
+            aria-label={panelOpen ? t("chats.a11yShowKeyboard") : t("chats.a11yShowEmoji")}
             aria-expanded={panelOpen}
             aria-controls={panelMountedRef.current ? panelId : undefined}
             onMouseDown={(event) => {
@@ -797,7 +800,7 @@ export default function MessageComposer(props: Props) {
             )}
           </button>
           {onSendFile && cameraKind !== "none" && !voice && !draftRef.current.trim() ? (
-            <button type="button" className="camera" aria-label="Take a photo or video"
+            <button type="button" className="camera" aria-label={t("chats.a11yTakePhotoVideo")}
               aria-disabled={attachLockedReason ? true : undefined}
               aria-describedby={attachLockedReason ? "composer-attach-hint" : undefined}
               {...hintHover}
@@ -816,7 +819,7 @@ export default function MessageComposer(props: Props) {
             </button>
           ) : null}
           {onSendVoice ? (
-            <button type="button" className="mic" aria-label="Record a voice message"
+            <button type="button" className="mic" aria-label={t("chats.a11yRecordVoice")}
               aria-disabled={attachLockedReason ? true : undefined}
               aria-describedby={attachLockedReason ? "composer-attach-hint" : micHint ? "composer-mic-hint" : undefined}
               {...hintHover}
@@ -844,7 +847,7 @@ export default function MessageComposer(props: Props) {
             className="send"
             data-component="MessageComposer"
           >
-            Send
+            {t("common.send")}
           </button>
         </div>
       </form>

@@ -8,6 +8,8 @@ import type { PhotoEdit } from "#lib/photo-edit";
 import { EditorIconSvg } from "./PhotoEditorIcons";
 import PhotoEditor from "./PhotoEditor";
 import SketchEditor from "./SketchEditor";
+import { t, useLanguage } from "#lib/i18n";
+import type { PlainKey } from "#lib/chat-actions";
 import "./ChatMediaComposer.css";
 
 interface Props {
@@ -21,7 +23,7 @@ interface Props {
 }
 
 type Draft = { id: string; source: File; file: File; edit?: PhotoEdit | null };
-const choices = [[10, "10 seconds"], [60, "1 minute"], [3600, "1 hour"], [86400, "1 day"]] as const;
+const choices: readonly (readonly [number, PlainKey])[] = [[10, "chats.keepFor10s"], [60, "chats.keepFor1m"], [3600, "chats.keepFor1h"], [86400, "chats.keepFor1d"]];
 const video = (file: File) => /^video\//.test(file.type) || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
 const draft = (file: File): Draft => ({ id: crypto.randomUUID(), source: file, file });
 
@@ -40,11 +42,12 @@ function Asset({ file, thumbnail = false }: { file: File; thumbnail?: boolean })
   }, [file]);
   if (!url) return null;
   return video(file)
-    ? <video src={url} aria-label={thumbnail ? undefined : "Video preview"} aria-hidden={thumbnail || undefined} controls={!thumbnail} preload="metadata" playsInline muted={thumbnail} />
-    : <img src={url} draggable={false} alt={thumbnail ? "" : "Photo preview"} />;
+    ? <video src={url} aria-label={thumbnail ? undefined : t("chats.a11yVideoPreview")} aria-hidden={thumbnail || undefined} controls={!thumbnail} preload="metadata" playsInline muted={thumbnail} />
+    : <img src={url} draggable={false} alt={thumbnail ? "" : t("chats.photoPreview")} />;
 }
 
 export default function ChatMediaComposer({ chatName, initialFiles, initialCaption, limit, canExpire, onClose, onSend }: Props) {
+  useLanguage();
   const [items, setItems] = useState(() => initialFiles.map(draft));
   const [index, setIndex] = useState(0);
   const [caption, setCaption] = useState(initialCaption);
@@ -71,7 +74,7 @@ export default function ChatMediaComposer({ chatName, initialFiles, initialCapti
     try {
       setEditing({ item, tab, source: await rasterAttachment(item.source) });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Couldn’t open the photo editor.");
+      setError(failure instanceof Error ? failure.message : t("chats.photoEditorError"));
     } finally { setBusy(false); }
   }
   async function send() {
@@ -81,15 +84,15 @@ export default function ChatMediaComposer({ chatName, initialFiles, initialCapti
       const files = await Promise.all(items.map(({ file }) => rasterAttachment(file)));
       await onSend(caption.trim(), files, canExpire ? policy : undefined);
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Couldn’t send the media.");
+      setError(error instanceof Error ? error.message : t("chats.mediaSendError"));
     } finally { setBusy(false); }
   }
   if (!item) return null;
-  const label = policy?.kind === "once" ? "View once" : policy?.kind === "timed"
-    ? `Keep for ${choices.find(([seconds]) => seconds === policy.seconds)?.[1]} after opening` : "Kept in the chat";
+  const timed = policy?.kind === "timed" ? choices.find(([seconds]) => seconds === policy.seconds)?.[1] : undefined;
+  const label = policy?.kind === "once" ? t("chats.viewOnce") : timed ? t(timed) : t("chats.keptInChat");
   return <>
-    <Modal aria-label={`Send to ${chatName}`} className="chat-media-composer" onClose={() => { if (!busy) onClose(); }}>
-      <header><button type="button" aria-label="Close media composer" disabled={busy} onClick={onClose}>×</button><h2>Send to {chatName}</h2></header>
+    <Modal aria-label={t("chats.sendTo", { name: chatName })} className="chat-media-composer" onClose={() => { if (!busy) onClose(); }}>
+      <header><button type="button" aria-label={t("chats.a11yCloseMediaComposer")} disabled={busy} onClick={onClose}>×</button><h2>{t("chats.sendTo", { name: chatName })}</h2></header>
       <div className="chat-media-stage" onPointerDown={(event) => {
         if (event.pointerType !== "mouse" && !(event.target instanceof HTMLVideoElement)) swipe.current = event.clientX;
       }} onPointerCancel={() => { swipe.current = null; }} onPointerUp={(event) => {
@@ -104,29 +107,29 @@ export default function ChatMediaComposer({ chatName, initialFiles, initialCapti
       </div>
       <div className="chat-media-tools">
         {!video(item.file) && <>
-          <button type="button" aria-label="Crop and rotate" disabled={busy} onClick={() => void openEditor(item, "crop")}><EditorIconSvg name="crop" /></button>
-          <button type="button" aria-label="Draw" disabled={busy} onClick={() => void openEditor(item, "draw")}><EditorIconSvg name="draw" /></button>
+          <button type="button" aria-label={t("chats.a11yCropRotate")} disabled={busy} onClick={() => void openEditor(item, "crop")}><EditorIconSvg name="crop" /></button>
+          <button type="button" aria-label={t("chats.a11yDraw")} disabled={busy} onClick={() => void openEditor(item, "draw")}><EditorIconSvg name="draw" /></button>
         </>}
-        {items.length < limit && <button type="button" aria-label="Add a sketch" disabled={busy} onClick={() => setSketch(true)}><EditorIconSvg name="draw" /></button>}
-        {canExpire && <button type="button" aria-label="Media timer" aria-expanded={timer} disabled={busy} onClick={() => setTimer(!timer)}><span aria-hidden="true">◷</span></button>}
+        {items.length < limit && <button type="button" aria-label={t("chats.a11yAddSketch")} disabled={busy} onClick={() => setSketch(true)}><EditorIconSvg name="draw" /></button>}
+        {canExpire && <button type="button" aria-label={t("chats.a11yMediaTimer")} aria-expanded={timer} disabled={busy} onClick={() => setTimer(!timer)}><span aria-hidden="true">◷</span></button>}
         <span>{label}</span>
       </div>
-      {timer && <div className="chat-media-options" aria-label="Media retention">
-        <button type="button" onClick={() => { setPolicy(undefined); setTimer(false); }}>Kept in the chat</button>
-        <button type="button" onClick={() => { setPolicy({ kind: "once" }); setTimer(false); }}>View once</button>
-        {choices.map(([seconds, duration]) => <button key={seconds} type="button" onClick={() => { setPolicy({ kind: "timed", seconds }); setTimer(false); }}>Keep for {duration} after opening</button>)}
+      {timer && <div className="chat-media-options" aria-label={t("chats.a11yMediaRetention")}>
+        <button type="button" onClick={() => { setPolicy(undefined); setTimer(false); }}>{t("chats.keptInChat")}</button>
+        <button type="button" onClick={() => { setPolicy({ kind: "once" }); setTimer(false); }}>{t("chats.viewOnce")}</button>
+        {choices.map(([seconds, key]) => <button key={seconds} type="button" onClick={() => { setPolicy({ kind: "timed", seconds }); setTimer(false); }}>{t(key)}</button>)}
       </div>}
-      {policy?.kind === "once" && <p className="chat-media-warning">People can still take screenshots or screen recordings in a browser.</p>}
-      <div className="chat-media-strip" aria-label="Attachments">
+      {policy?.kind === "once" && <p className="chat-media-warning">{t("chats.screenshotWarning")}</p>}
+      <div className="chat-media-strip" aria-label={t("chats.a11yAttachments")}>
         {items.map((entry, i) => <div key={entry.id}>
-          <button type="button" aria-pressed={i === index} aria-label={`Preview attachment ${i + 1}`} onClick={() => move(i)}><Asset file={entry.file} thumbnail /></button>
-          <button type="button" className="chat-media-remove" aria-label={`Remove attachment ${i + 1}`} disabled={busy} onClick={() => {
+          <button type="button" aria-pressed={i === index} aria-label={t("chats.a11yPreviewAttachment", { number: i + 1 })} onClick={() => move(i)}><Asset file={entry.file} thumbnail /></button>
+          <button type="button" className="chat-media-remove" aria-label={t("chats.a11yRemoveAttachmentNumber", { number: i + 1 })} disabled={busy} onClick={() => {
             if (items.length === 1) { onClose(); return; }
             setItems(items.filter(({ id }) => id !== entry.id));
             move(Math.min(i < index ? index - 1 : index, items.length - 2));
           }}>×</button>
         </div>)}
-        <button type="button" disabled={busy || items.length >= limit} aria-label="Add more media" onClick={() => adding.current?.click()}>+</button>
+        <button type="button" disabled={busy || items.length >= limit} aria-label={t("chats.a11yAddMoreMedia")} onClick={() => adding.current?.click()}>+</button>
         <input ref={adding} type="file" accept="image/*,video/*" multiple hidden onChange={(event) => {
           const files = [...event.currentTarget.files ?? []].filter(isChatMediaFile).slice(0, limit - items.length);
           event.currentTarget.value = "";
@@ -134,8 +137,8 @@ export default function ChatMediaComposer({ chatName, initialFiles, initialCapti
         }} />
       </div>
       <footer>
-        <textarea aria-label="Caption" value={caption} onChange={(event) => setCaption(event.target.value)} rows={1} placeholder="Add a caption" disabled={busy} />
-        <button type="button" disabled={busy} onClick={() => void send()}>{busy ? "Preparing…" : "Send"}</button>
+        <textarea aria-label={t("chats.a11yCaption")} value={caption} onChange={(event) => setCaption(event.target.value)} rows={1} placeholder={t("chats.captionPlaceholder")} disabled={busy} />
+        <button type="button" disabled={busy} onClick={() => void send()}>{busy ? t("chats.preparing") : t("common.send")}</button>
       </footer>
       {error && <p role="alert">{error}</p>}
     </Modal>
@@ -145,7 +148,7 @@ export default function ChatMediaComposer({ chatName, initialFiles, initialCapti
       const exported = result ? exportEdit(editing.source, result) : Promise.resolve(editing.source);
       void exported.then(
         (file) => patch(editing.item.id, (value) => ({ ...value, file, edit: result })),
-        () => setError("Couldn’t apply the photo edits."),
+        () => setError(t("chats.photoEditsError")),
       ).finally(() => setBusy(false));
     }} />}
     {sketch && <SketchEditor onCancel={() => setSketch(false)} onDone={(file) => {

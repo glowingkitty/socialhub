@@ -5,21 +5,23 @@
  * rules in SocialHubKit `ChatInfoLogic` (tested with the same cases).
  */
 import type { Conversation, Message } from "./types";
+import type { PlainKey } from "./chat-actions";
 
 export type ChatInfoTab = "media" | "files" | "voice" | "links";
 
-export const CHAT_INFO_TABS: { id: ChatInfoTab; label: string }[] = [
-  { id: "media", label: "Media" },
-  { id: "files", label: "Files" },
-  { id: "voice", label: "Voice messages" },
-  { id: "links", label: "Links" },
+/** Labels and empty states are message keys, translated when shown. */
+export const CHAT_INFO_TABS: { id: ChatInfoTab; labelKey: PlainKey }[] = [
+  { id: "media", labelKey: "chats.infoTabMedia" },
+  { id: "files", labelKey: "chats.infoTabFiles" },
+  { id: "voice", labelKey: "chats.infoTabVoice" },
+  { id: "links", labelKey: "chats.infoTabLinks" },
 ];
 
-export const CHAT_INFO_EMPTY: Record<ChatInfoTab, { title: string; body: string }> = {
-  media: { title: "No photos or videos yet", body: "Photos and videos you send each other in this chat show up here." },
-  files: { title: "No files yet", body: "Documents and other files from this chat show up here." },
-  voice: { title: "No voice messages yet", body: "Voice messages from this chat show up here." },
-  links: { title: "No links yet", body: "Links you send each other in this chat show up here." },
+export const CHAT_INFO_EMPTY: Record<ChatInfoTab, { titleKey: PlainKey; bodyKey: PlainKey }> = {
+  media: { titleKey: "chats.infoEmptyMediaTitle", bodyKey: "chats.infoEmptyMediaBody" },
+  files: { titleKey: "chats.infoEmptyFilesTitle", bodyKey: "chats.infoEmptyFilesBody" },
+  voice: { titleKey: "chats.infoEmptyVoiceTitle", bodyKey: "chats.infoEmptyVoiceBody" },
+  links: { titleKey: "chats.infoEmptyLinksTitle", bodyKey: "chats.infoEmptyLinksBody" },
 };
 
 type Entry = { message: Message; index: number };

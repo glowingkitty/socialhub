@@ -3,12 +3,13 @@
  * count, the name and terms when this device has no identity yet, "Join group", waiting and
  * link problems. Apple: `GroupJoinSheet.swift`.
  */
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import type { GroupInvitePreview, JoinWaiting } from "#lib/group-invite";
 import { LegalDialog, legalHref, type LegalDoc } from "#lib/legal/LegalDocument";
 import { avatarPlaceholder } from "#lib/media";
 import { PRIVATE_NAME_MAX, privateNameProblem } from "./PrivateNameField";
 import "./LocalProfileSheet.css";
+import { t, tRich, useLanguage } from "#lib/i18n";
 import "./GroupJoinSheet.css";
 
 export type JoinStage = "loading" | "ready" | "joining" | "waiting" | "error";
@@ -28,6 +29,7 @@ interface PanelProps {
 
 /** The sheet's content (also the component preview). */
 export default function GroupJoinPanel({ preview, stage, waiting, error, needsProfile, initialName = "", onJoin, onClose }: PanelProps) {
+  useLanguage();
   const [name, setName] = useState(initialName);
   const [agreed, setAgreed] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -40,16 +42,16 @@ export default function GroupJoinPanel({ preview, stage, waiting, error, needsPr
     if (busy || (needsProfile && (problem || !agreed))) return;
     onJoin(name.trim());
   }
-  const link = (target: LegalDoc, text: string) => (
-    <a href={legalHref(target)} onClick={(event) => { event.preventDefault(); setDoc(target); }}>{text}</a>
+  const link = (target: LegalDoc) => (chunks: ReactNode[]) => (
+    <a href={legalHref(target)} onClick={(event) => { event.preventDefault(); setDoc(target); }}>{chunks}</a>
   );
   if (stage === "error") {
     return (
       <div className="local-profile-form gj" data-component="GroupJoinSheet">
-        <h2 id="group-join-title">{preview ? preview.name : "Invite link"}</h2>
+        <h2 id="group-join-title">{preview ? preview.name : t("groups.inviteLink")}</h2>
         <p role="alert" className="gj-problem">{error}</p>
         <div className="local-profile-actions">
-          <button type="button" className="button primary" onClick={onClose}>Close</button>
+          <button type="button" className="button primary" onClick={onClose}>{t("common.close")}</button>
         </div>
       </div>
     );
@@ -57,51 +59,51 @@ export default function GroupJoinPanel({ preview, stage, waiting, error, needsPr
   if (!preview) {
     return (
       <div className="local-profile-form gj" data-component="GroupJoinSheet">
-        <h2 id="group-join-title" className="sr-only">Opening invite link</h2>
-        <p role="status" className="local-profile-note">Opening the invite…</p>
+        <h2 id="group-join-title" className="sr-only">{t("groups.openingInviteLink")}</h2>
+        <p role="status" className="local-profile-note">{t("groups.openingInvite")}</p>
       </div>
     );
   }
   return (
     <form className="local-profile-form gj" onSubmit={submit} aria-labelledby="group-join-title" noValidate data-component="GroupJoinSheet">
       <div className="gj-head">
-        <img className="gj-photo" src={preview.photo || avatarPlaceholder(`group/${preview.chatId}`, preview.name)} alt={preview.photo ? "Group photo" : ""} />
+        <img className="gj-photo" src={preview.photo || avatarPlaceholder(`group/${preview.chatId}`, preview.name)} alt={preview.photo ? t("groups.a11yPhoto") : ""} />
         <h2 id="group-join-title">{preview.name}</h2>
-        <p className="local-profile-note">{preview.members === 1 ? "1 member" : `${preview.members} members`} · end-to-end encrypted</p>
+        <p className="local-profile-note">{t("groups.membersEncrypted", { count: preview.members })}</p>
       </div>
-      <p className="local-profile-note">You’ll see messages from when you join. No account needed.</p>
+      <p className="local-profile-note">{t("groups.joinNote")}</p>
       {needsProfile ? (
         <>
           <label className="local-profile-field">
-            <span>Your name</span>
-            <input name="name" autoComplete="given-name" autoCapitalize="words" maxLength={PRIVATE_NAME_MAX} placeholder="e.g. Anna"
+            <span>{t("groups.yourName")}</span>
+            <input name="name" autoComplete="given-name" autoCapitalize="words" maxLength={PRIVATE_NAME_MAX} placeholder={t("groups.namePlaceholderPerson")}
               required value={name} disabled={busy} aria-invalid={touched && !!problem} aria-describedby="group-join-name-help"
               onChange={(event) => setName(event.currentTarget.value)} />
           </label>
           <p id="group-join-name-help" className={touched && problem ? "local-profile-error" : "local-profile-help"} role={touched && problem ? "alert" : undefined}>
-            {touched && problem ? problem : "How the group sees you. End-to-end encrypted; it stays on this device until you create an account."}
+            {touched && problem ? problem : t("groups.nameHelp")}
           </p>
           <label className="local-profile-consent">
             <input type="checkbox" required checked={agreed} disabled={busy} aria-invalid={touched && !agreed} onChange={(event) => setAgreed(event.currentTarget.checked)} />
-            <span>I’m 16 or older and accept the {link("terms", "Terms of Use")} and the {link("privacy", "Privacy Policy")}</span>
+            <span>{tRich("groups.consent", { terms: link("terms"), privacy: link("privacy") })}</span>
           </label>
-          {touched && !agreed ? <p className="local-profile-error" role="alert">Accept the Terms of Use and the Privacy Policy to join.</p> : null}
+          {touched && !agreed ? <p className="local-profile-error" role="alert">{t("groups.consentMissing")}</p> : null}
         </>
       ) : null}
-      {preview.full ? <p className="local-profile-error" role="alert">Group is full ({preview.members}/{preview.capacity}). Ask an admin to make room.</p> : null}
-      {preview.approval && stage !== "waiting" && !preview.full ? <p className="local-profile-note">An admin approves each person who joins.</p> : null}
+      {preview.full ? <p className="local-profile-error" role="alert">{t("groups.fullAskAdmin", { count: preview.members, max: preview.capacity })}</p> : null}
+      {preview.approval && stage !== "waiting" && !preview.full ? <p className="local-profile-note">{t("groups.approvalNote")}</p> : null}
       {error ? <p className="local-profile-error" role="alert">{error}</p> : null}
       {stage === "waiting" ? (
         <p role="status" className="local-profile-note gj-waiting">
-          {waiting === "approval" ? "Asked to join. Waiting for an admin to accept you… You can leave this open."
-            : waiting === "room" ? `Accepted. Group is full (${preview.capacity}/${preview.capacity}), so you’re added as soon as there’s room.`
-            : "Waiting for a member’s device to add you… This usually takes a few seconds."}
+          {waiting === "approval" ? t("groups.waitingApproval")
+            : waiting === "room" ? t("groups.waitingRoom", { max: preview.capacity })
+            : t("groups.waitingDevice")}
         </p>
       ) : null}
       <div className="local-profile-actions">
-        <button type="button" className="button outline" onClick={onClose}>{busy ? "Cancel" : "Not now"}</button>
+        <button type="button" className="button outline" onClick={onClose}>{busy ? t("common.cancel") : t("groups.notNow")}</button>
         <button type="submit" className="button primary" disabled={busy || preview.full} data-incomplete={(needsProfile && (!!problem || !agreed)) || undefined}>
-          {stage === "joining" ? "Joining…" : stage === "waiting" ? "Joining…" : "Join group"}
+          {stage === "joining" || stage === "waiting" ? t("groups.joining") : t("groups.joinGroup")}
         </button>
       </div>
       {doc ? <LegalDialog doc={doc} onClose={() => setDoc(null)} /> : null}

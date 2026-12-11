@@ -677,7 +677,8 @@
             "value": "Zurück zu %1$@"
           }
         }
-      }
+      },
+      "comment": "name: the screen the chat was opened from"
     },
     "chats.a11yBackToChatWith": {
       "extractionState": "manual",
@@ -983,7 +984,8 @@
             "value": "Unterhaltungen"
           }
         }
-      }
+      },
+      "comment": "Label of the chat list region"
     },
     "chats.a11yCropRotate": {
       "extractionState": "manual",
@@ -1323,7 +1325,8 @@
             "value": "Erwähnt"
           }
         }
-      }
+      },
+      "comment": "Spaces and events mentioned in the draft"
     },
     "chats.a11yMessage": {
       "extractionState": "manual",
@@ -1340,7 +1343,8 @@
             "value": "Nachricht"
           }
         }
-      }
+      },
+      "comment": "Label of the message input (noun)"
     },
     "chats.a11yMessageSelection": {
       "extractionState": "manual",
@@ -1459,7 +1463,8 @@
             "value": "Unterhaltung mit %1$@ öffnen"
           }
         }
-      }
+      },
+      "comment": "Start of the chat row label; the parts below are appended"
     },
     "chats.a11yOpenEvent": {
       "extractionState": "manual",
@@ -1493,7 +1498,8 @@
             "value": "%1$@ öffnen, %2$@"
           }
         }
-      }
+      },
+      "comment": "size: e.g. '3.1 MB', or the word for 'file' when unknown"
     },
     "chats.a11yOpenProfile": {
       "extractionState": "manual",
@@ -1843,7 +1849,8 @@
             }
           }
         }
-      }
+      },
+      "comment": "English keeps the plural form for one (tests read it); translate the singular normally"
     },
     "chats.a11yRecordVoice": {
       "extractionState": "manual",
@@ -2064,7 +2071,8 @@
             "value": ", Anruf läuft"
           }
         }
-      }
+      },
+      "comment": "Appended to the chat row label; starts with a comma"
     },
     "chats.a11yRowGroup": {
       "extractionState": "manual",
@@ -2081,7 +2089,8 @@
             "value": ", Gruppe"
           }
         }
-      }
+      },
+      "comment": "Appended to the chat row label; starts with a comma"
     },
     "chats.a11yRowMet": {
       "extractionState": "manual",
@@ -2098,7 +2107,8 @@
             "value": ", getroffen bei %1$@"
           }
         }
-      }
+      },
+      "comment": "Appended to the chat row label; starts with a comma"
     },
     "chats.a11yRowMuted": {
       "extractionState": "manual",
@@ -2115,7 +2125,8 @@
             "value": ", stummgeschaltet"
           }
         }
-      }
+      },
+      "comment": "Appended to the chat row label; starts with a comma"
     },
     "chats.a11yRowPinned": {
       "extractionState": "manual",
@@ -2132,7 +2143,8 @@
             "value": ", angeheftet"
           }
         }
-      }
+      },
+      "comment": "Appended to the chat row label; starts with a comma"
     },
     "chats.a11yRowUnread": {
       "extractionState": "manual",
@@ -2173,7 +2185,8 @@
             }
           }
         }
-      }
+      },
+      "comment": "Appended to the chat row label; starts with a comma. English keeps the plural for one (tests read it)."
     },
     "chats.a11yRowWaiting": {
       "extractionState": "manual",
@@ -2190,7 +2203,8 @@
             "value": ", wartet auf deine Antwort"
           }
         }
-      }
+      },
+      "comment": "Appended to the chat row label; starts with a comma"
     },
     "chats.a11ySelectMessage": {
       "extractionState": "manual",
@@ -2241,7 +2255,8 @@
             "value": "Chats anzeigen mit"
           }
         }
-      }
+      },
+      "comment": "Label of the who-filter tabs (All, Close friends, …)"
     },
     "chats.a11yShowEmoji": {
       "extractionState": "manual",
@@ -2496,7 +2511,8 @@
             "value": "Archivieren"
           }
         }
-      }
+      },
+      "comment": "Chat action (verb)"
     },
     "chats.actionMute": {
       "extractionState": "manual",
@@ -2513,7 +2529,8 @@
             "value": "Stumm"
           }
         }
-      }
+      },
+      "comment": "Chat action (verb, short swipe button)"
     },
     "chats.actionPin": {
       "extractionState": "manual",
@@ -2530,7 +2547,8 @@
             "value": "Anheften"
           }
         }
-      }
+      },
+      "comment": "Chat action (verb)"
     },
     "chats.actionRead": {
       "extractionState": "manual",
@@ -2547,7 +2565,8 @@
             "value": "Gelesen"
           }
         }
-      }
+      },
+      "comment": "Chat action: mark as read"
     },
     "chats.actionRemind": {
       "extractionState": "manual",
@@ -2564,7 +2583,8 @@
             "value": "Erinnern"
           }
         }
-      }
+      },
+      "comment": "Chat action: set a reminder (short, swipe button)"
     },
     "chats.actionReply": {
       "extractionState": "manual",
@@ -2581,7 +2601,8 @@
             "value": "Antworten"
           }
         }
-      }
+      },
+      "comment": "Message action (verb)"
     },
     "chats.actionSelect": {
       "extractionState": "manual",
@@ -2598,7 +2619,8 @@
             "value": "Auswählen"
           }
         }
-      }
+      },
+      "comment": "Message action: select several messages"
     },
     "chats.actionUnarchive": {
       "extractionState": "manual",
@@ -2615,7 +2637,8 @@
             "value": "Zurückholen"
           }
         }
-      }
+      },
+      "comment": "Chat action (verb)"
     },
     "chats.actionUnmute": {
       "extractionState": "manual",
@@ -2632,7 +2655,8 @@
             "value": "Ton an"
           }
         }
-      }
+      },
+      "comment": "Chat action (verb, short swipe button)"
     },
     "chats.actionUnpin": {
       "extractionState": "manual",
@@ -2649,7 +2673,8 @@
             "value": "Lösen"
           }
         }
-      }
+      },
+      "comment": "Chat action (verb)"
     },
     "chats.actionUnread": {
       "extractionState": "manual",
@@ -2666,7 +2691,8 @@
             "value": "Ungelesen"
           }
         }
-      }
+      },
+      "comment": "Chat action: mark as unread"
     },
     "chats.archived": {
       "extractionState": "manual",
@@ -2802,7 +2828,8 @@
             "value": "Chat"
           }
         }
-      }
+      },
+      "comment": "Back button label on the chat info page"
     },
     "chats.block": {
       "extractionState": "manual",
@@ -2819,7 +2846,8 @@
             "value": "Blockieren"
           }
         }
-      }
+      },
+      "comment": "Confirm button (verb)"
     },
     "chats.blockBody": {
       "extractionState": "manual",
@@ -2938,7 +2966,8 @@
             "value": "Blockiert"
           }
         }
-      }
+      },
+      "comment": "State of a blocked person"
     },
     "chats.browserScreenshots": {
       "extractionState": "manual",
@@ -2972,7 +3001,8 @@
             "value": "%1$@ B"
           }
         }
-      }
+      },
+      "comment": "File size in bytes"
     },
     "chats.bytesKB": {
       "extractionState": "manual",
@@ -2989,7 +3019,8 @@
             "value": "%1$@ KB"
           }
         }
-      }
+      },
+      "comment": "File size in kilobytes"
     },
     "chats.bytesMB": {
       "extractionState": "manual",
@@ -3006,7 +3037,8 @@
             "value": "%1$@ MB"
           }
         }
-      }
+      },
+      "comment": "File size in megabytes"
     },
     "chats.camBusy": {
       "extractionState": "manual",
@@ -3159,7 +3191,8 @@
             "value": "Chat"
           }
         }
-      }
+      },
+      "comment": "Used in 'Send to {name}' when the chat has no name"
     },
     "chats.checkBeforeOpening": {
       "extractionState": "manual",
@@ -3278,7 +3311,8 @@
             "value": "Zurücksetzen"
           }
         }
-      }
+      },
+      "comment": "Button: clear the chat filter"
     },
     "chats.clearForEveryone": {
       "extractionState": "manual",
@@ -3353,7 +3387,8 @@
             }
           }
         }
-      }
+      },
+      "comment": "English keeps the plural form for one (existing text); translate the singular normally"
     },
     "chats.copyError": {
       "extractionState": "manual",
@@ -3625,7 +3660,8 @@
             "value": "1 Tag"
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer"
     },
     "chats.disappear1dShort": {
       "extractionState": "manual",
@@ -3642,7 +3678,8 @@
             "value": "1 Tag"
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer, short"
     },
     "chats.disappear1h": {
       "extractionState": "manual",
@@ -3659,7 +3696,8 @@
             "value": "1 Stunde"
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer"
     },
     "chats.disappear1hShort": {
       "extractionState": "manual",
@@ -3676,7 +3714,8 @@
             "value": "1 Std."
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer, short"
     },
     "chats.disappear1w": {
       "extractionState": "manual",
@@ -3693,7 +3732,8 @@
             "value": "1 Woche"
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer"
     },
     "chats.disappear1wShort": {
       "extractionState": "manual",
@@ -3710,7 +3750,8 @@
             "value": "1 Woche"
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer, short"
     },
     "chats.disappear30s": {
       "extractionState": "manual",
@@ -3727,7 +3768,8 @@
             "value": "30 Sekunden"
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer"
     },
     "chats.disappear30sShort": {
       "extractionState": "manual",
@@ -3744,7 +3786,8 @@
             "value": "30 s"
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer, short"
     },
     "chats.disappear4w": {
       "extractionState": "manual",
@@ -3761,7 +3804,8 @@
             "value": "4 Wochen"
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer"
     },
     "chats.disappear4wShort": {
       "extractionState": "manual",
@@ -3778,7 +3822,8 @@
             "value": "4 Wochen"
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer, short"
     },
     "chats.disappear5m": {
       "extractionState": "manual",
@@ -3795,7 +3840,8 @@
             "value": "5 Minuten"
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer"
     },
     "chats.disappear5mShort": {
       "extractionState": "manual",
@@ -3812,7 +3858,8 @@
             "value": "5 Min."
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer, short"
     },
     "chats.disappear8h": {
       "extractionState": "manual",
@@ -3829,7 +3876,8 @@
             "value": "8 Stunden"
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer"
     },
     "chats.disappear8hShort": {
       "extractionState": "manual",
@@ -3846,7 +3894,8 @@
             "value": "8 Std."
           }
         }
-      }
+      },
+      "comment": "Disappearing messages timer, short"
     },
     "chats.disappearAdminsOnly": {
       "extractionState": "manual",
@@ -3921,7 +3970,8 @@
             }
           }
         }
-      }
+      },
+      "comment": "A timer that isn't one of the choices (English keeps the plural form)"
     },
     "chats.disappearTopOff": {
       "extractionState": "manual",
@@ -3955,7 +4005,8 @@
             "value": "Nachrichten verschwinden %1$@ nach dem Senden."
           }
         }
-      }
+      },
+      "comment": "duration: e.g. '1 hour' (chats.disappear1h)"
     },
     "chats.disappearingError": {
       "extractionState": "manual",
@@ -4149,7 +4200,8 @@
             "value": "Dokument"
           }
         }
-      }
+      },
+      "comment": "Stands in for a file name in 'Preview of {file}'"
     },
     "chats.download": {
       "extractionState": "manual",
@@ -4166,7 +4218,8 @@
             "value": "%1$@ herunterladen"
           }
         }
-      }
+      },
+      "comment": "file: attachment file name"
     },
     "chats.downloadAnyway": {
       "extractionState": "manual",
@@ -4411,7 +4464,8 @@
             }
           }
         }
-      }
+      },
+      "comment": "Only used for 2 or more files"
     },
     "chats.fileDownloadError": {
       "extractionState": "manual",
@@ -4479,7 +4533,8 @@
             "value": "Datei"
           }
         }
-      }
+      },
+      "comment": "A file without a name"
     },
     "chats.fileGone": {
       "extractionState": "manual",
@@ -4547,7 +4602,8 @@
             "value": "Datei"
           }
         }
-      }
+      },
+      "comment": "Stands in for an unknown file size in 'Open {file}, {size}'"
     },
     "chats.filterAll": {
       "extractionState": "manual",
@@ -4564,7 +4620,8 @@
             "value": "Alle"
           }
         }
-      }
+      },
+      "comment": "Chat filter: all chats"
     },
     "chats.filterClose": {
       "extractionState": "manual",
@@ -4581,7 +4638,8 @@
             "value": "Enge Freunde"
           }
         }
-      }
+      },
+      "comment": "Chat filter"
     },
     "chats.filterGroups": {
       "extractionState": "manual",
@@ -4598,7 +4656,8 @@
             "value": "Gruppen"
           }
         }
-      }
+      },
+      "comment": "Chat filter"
     },
     "chats.filterMet": {
       "extractionState": "manual",
@@ -4615,7 +4674,8 @@
             "value": "Getroffene Leute"
           }
         }
-      }
+      },
+      "comment": "Chat filter: people you met in person"
     },
     "chats.filterUnanswered": {
       "extractionState": "manual",
@@ -4632,7 +4692,8 @@
             "value": "Unbeantwortet"
           }
         }
-      }
+      },
+      "comment": "Chat filter: waiting for your reply"
     },
     "chats.filterUnread": {
       "extractionState": "manual",
@@ -4649,7 +4710,8 @@
             "value": "Ungelesen"
           }
         }
-      }
+      },
+      "comment": "Active chat filter name in the 'Filtered: …' hint"
     },
     "chats.filterUnreadOnly": {
       "extractionState": "manual",
@@ -4666,7 +4728,8 @@
             "value": "Nur ungelesene"
           }
         }
-      }
+      },
+      "comment": "Chat filter toggle"
     },
     "chats.filteredHint": {
       "extractionState": "manual",
@@ -4683,7 +4746,8 @@
             "value": "Gefiltert: %1$@"
           }
         }
-      }
+      },
+      "comment": "filters: e.g. 'Close friends · Unread'"
     },
     "chats.forward": {
       "extractionState": "manual",
@@ -4700,7 +4764,8 @@
             "value": "Weiterleiten"
           }
         }
-      }
+      },
+      "comment": "Button: forward messages (verb)"
     },
     "chats.forwardMessages": {
       "extractionState": "manual",
@@ -4972,7 +5037,8 @@
             "value": "Dateien"
           }
         }
-      }
+      },
+      "comment": "Chat info tab"
     },
     "chats.infoTabLinks": {
       "extractionState": "manual",
@@ -4989,7 +5055,8 @@
             "value": "Links"
           }
         }
-      }
+      },
+      "comment": "Chat info tab"
     },
     "chats.infoTabMedia": {
       "extractionState": "manual",
@@ -5006,7 +5073,8 @@
             "value": "Medien"
           }
         }
-      }
+      },
+      "comment": "Chat info tab: photos and videos"
     },
     "chats.infoTabVoice": {
       "extractionState": "manual",
@@ -5023,7 +5091,8 @@
             "value": "Sprachnachrichten"
           }
         }
-      }
+      },
+      "comment": "Chat info tab"
     },
     "chats.keepFor10s": {
       "extractionState": "manual",
@@ -5193,7 +5262,8 @@
             "value": "Neue Chats aus\nder letzten Woche"
           }
         }
-      }
+      },
+      "comment": "Chat list heading; the line break is kept"
     },
     "chats.loadingChats": {
       "extractionState": "manual",
@@ -5246,6 +5316,40 @@
         }
       }
     },
+    "chats.markRead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark as read"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als gelesen markieren"
+          }
+        }
+      }
+    },
+    "chats.markUnread": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark as unread"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als ungelesen markieren"
+          }
+        }
+      }
+    },
     "chats.media": {
       "extractionState": "manual",
       "localizations": {
@@ -5261,7 +5365,8 @@
             "value": "Medien"
           }
         }
-      }
+      },
+      "comment": "Stands for a message that has only photos or videos"
     },
     "chats.mediaExpired": {
       "extractionState": "manual",
@@ -5414,7 +5519,8 @@
             "value": "Angesehen"
           }
         }
-      }
+      },
+      "comment": "A view-once photo or video that was opened"
     },
     "chats.mentionNoMatch": {
       "extractionState": "manual",
@@ -5499,7 +5605,8 @@
             "value": "Nachricht"
           }
         }
-      }
+      },
+      "comment": "Stands for a quoted message without text"
     },
     "chats.messageRequest": {
       "extractionState": "manual",
@@ -5567,7 +5674,8 @@
             "value": "Getroffen bei %1$@"
           }
         }
-      }
+      },
+      "comment": "Where you met this person in person; place is written by people"
     },
     "chats.metAtTitle": {
       "extractionState": "manual",
@@ -5669,7 +5777,8 @@
             "value": "1 Stunde"
           }
         }
-      }
+      },
+      "comment": "Mute duration choice"
     },
     "chats.mute1w": {
       "extractionState": "manual",
@@ -5686,7 +5795,8 @@
             "value": "1 Woche"
           }
         }
-      }
+      },
+      "comment": "Mute duration choice"
     },
     "chats.mute8h": {
       "extractionState": "manual",
@@ -5703,7 +5813,8 @@
             "value": "8 Stunden"
           }
         }
-      }
+      },
+      "comment": "Mute duration choice"
     },
     "chats.muteAlways": {
       "extractionState": "manual",
@@ -5720,7 +5831,8 @@
             "value": "Immer"
           }
         }
-      }
+      },
+      "comment": "Mute duration choice: until unmuted"
     },
     "chats.muteSaveError": {
       "extractionState": "manual",
@@ -5754,7 +5866,8 @@
             "value": "%1$@ stummschalten"
           }
         }
-      }
+      },
+      "comment": "name: chat title (person or group)"
     },
     "chats.muted": {
       "extractionState": "manual",
@@ -5771,7 +5884,8 @@
             "value": "Chat stummgeschaltet"
           }
         }
-      }
+      },
+      "comment": "Toast after muting a chat"
     },
     "chats.mutedFor1h": {
       "extractionState": "manual",
@@ -5839,7 +5953,8 @@
             "value": "Neu"
           }
         }
-      }
+      },
+      "comment": "Shown in place of the time for a chat with no messages"
     },
     "chats.newGroupHello": {
       "extractionState": "manual",
@@ -5992,7 +6107,8 @@
             "value": "Chats aus dem letzten Monat.\nVielleicht Zeit, dich mal wieder zu melden?"
           }
         }
-      }
+      },
+      "comment": "Heading above older chats; the line break is kept"
     },
     "chats.openAppToTranscribe": {
       "extractionState": "manual",
@@ -6210,7 +6326,8 @@
             }
           }
         }
-      }
+      },
+      "comment": "Only used for 2 or more videos"
     },
     "chats.photoCount": {
       "extractionState": "manual",
@@ -6251,7 +6368,8 @@
             }
           }
         }
-      }
+      },
+      "comment": "Chat list summary of a message with photos"
     },
     "chats.photoEditorError": {
       "extractionState": "manual",
@@ -6428,7 +6546,8 @@
             }
           }
         }
-      }
+      },
+      "comment": "Only used for 2 or more photos"
     },
     "chats.photosAndVideos": {
       "extractionState": "manual",
@@ -6445,7 +6564,8 @@
             "value": "%1$@ Fotos und %2$@ Videos"
           }
         }
-      }
+      },
+      "comment": "Both counts are 2 or more"
     },
     "chats.pinnedMessage": {
       "extractionState": "manual",
@@ -6581,7 +6701,8 @@
             "value": "Herz"
           }
         }
-      }
+      },
+      "comment": "Reaction emoji name"
     },
     "chats.reactionLaugh": {
       "extractionState": "manual",
@@ -6598,7 +6719,8 @@
             "value": "Lachen"
           }
         }
-      }
+      },
+      "comment": "Reaction emoji name"
     },
     "chats.reactionSad": {
       "extractionState": "manual",
@@ -6615,7 +6737,8 @@
             "value": "Traurig"
           }
         }
-      }
+      },
+      "comment": "Reaction emoji name"
     },
     "chats.reactionThumbsUp": {
       "extractionState": "manual",
@@ -6632,7 +6755,8 @@
             "value": "Daumen hoch"
           }
         }
-      }
+      },
+      "comment": "Reaction emoji name"
     },
     "chats.reactionWow": {
       "extractionState": "manual",
@@ -6649,7 +6773,8 @@
             "value": "Wow"
           }
         }
-      }
+      },
+      "comment": "Reaction emoji name"
     },
     "chats.reactions": {
       "extractionState": "manual",
@@ -6938,7 +7063,8 @@
             "value": "Heute Abend"
           }
         }
-      }
+      },
+      "comment": "Reminder time choice (18:00)"
     },
     "chats.remindIn1h": {
       "extractionState": "manual",
@@ -6955,7 +7081,8 @@
             "value": "In 1 Stunde"
           }
         }
-      }
+      },
+      "comment": "Reminder time choice"
     },
     "chats.remindMorning": {
       "extractionState": "manual",
@@ -6972,7 +7099,8 @@
             "value": "Morgen früh"
           }
         }
-      }
+      },
+      "comment": "Reminder time choice (09:00)"
     },
     "chats.remindNextWeek": {
       "extractionState": "manual",
@@ -6989,7 +7117,8 @@
             "value": "Nächste Woche"
           }
         }
-      }
+      },
+      "comment": "Reminder time choice (next Monday 09:00)"
     },
     "chats.remindTitle": {
       "extractionState": "manual",
@@ -7006,7 +7135,8 @@
             "value": "Erinnere mich an %1$@"
           }
         }
-      }
+      },
+      "comment": "name: chat title"
     },
     "chats.reminderCancel": {
       "extractionState": "manual",
@@ -7074,7 +7204,8 @@
             "value": "%1$@ %2$@"
           }
         }
-      }
+      },
+      "comment": "A reminder later than tomorrow: formatted short date and time"
     },
     "chats.reminderPast": {
       "extractionState": "manual",
@@ -7108,7 +7239,8 @@
             "value": "Erinnerung für %1$@ gesetzt"
           }
         }
-      }
+      },
+      "comment": "when: e.g. 'Today 18:00' (chats.reminderToday)"
     },
     "chats.reminderSetButton": {
       "extractionState": "manual",
@@ -7142,7 +7274,8 @@
             "value": "Gesetzt für %1$@."
           }
         }
-      }
+      },
+      "comment": "when: e.g. 'Today 18:00'"
     },
     "chats.reminderSyncError": {
       "extractionState": "manual",
@@ -7176,7 +7309,8 @@
             "value": "Heute %1$@"
           }
         }
-      }
+      },
+      "comment": "When a chat reminder is due; time is formatted, e.g. 18:00"
     },
     "chats.reminderTomorrow": {
       "extractionState": "manual",
@@ -7227,7 +7361,8 @@
             "value": "Antwort an %1$@"
           }
         }
-      }
+      },
+      "comment": "Above the quoted message while writing a reply"
     },
     "chats.replyToYou": {
       "extractionState": "manual",
@@ -7244,7 +7379,8 @@
             "value": "Antwort an dich"
           }
         }
-      }
+      },
+      "comment": "Replying to your own message"
     },
     "chats.report": {
       "extractionState": "manual",
@@ -7363,7 +7499,8 @@
             "value": "Ablehnen"
           }
         }
-      }
+      },
+      "comment": "Stamp shown on the card while swiping left"
     },
     "chats.reqDeclineLabel": {
       "extractionState": "manual",
@@ -7482,7 +7619,8 @@
             "value": "Nachrichtenanfrage"
           }
         }
-      }
+      },
+      "comment": "Screen reader role description of the card"
     },
     "chats.reqTitle": {
       "extractionState": "manual",
@@ -7518,6 +7656,23 @@
         }
       }
     },
+    "chats.requestHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hasn’t met you yet: your first message goes as a request (text only, up to %2$@ characters)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat dich noch nicht getroffen: Deine erste Nachricht geht als Anfrage raus (nur Text, bis zu %2$@ Zeichen)."
+          }
+        }
+      }
+    },
     "chats.requestPending": {
       "extractionState": "manual",
       "localizations": {
@@ -7531,6 +7686,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anfrage gesendet · wartet auf %1$@"
+          }
+        }
+      }
+    },
+    "chats.requestTextOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message requests are text only"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichtenanfragen sind nur Text"
+          }
+        }
+      }
+    },
+    "chats.requestWaiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request sent · waiting for %1$@. You can write more once they accept."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfrage gesendet · wartet auf %1$@. Du kannst mehr schreiben, sobald die Anfrage angenommen ist."
           }
         }
       }
@@ -7931,7 +8120,8 @@
             }
           }
         }
-      }
+      },
+      "comment": "Number of selected messages"
     },
     "chats.sendError": {
       "extractionState": "manual",
@@ -8001,6 +8191,23 @@
         }
       }
     },
+    "chats.setReminder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set a reminder"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnerung setzen"
+          }
+        }
+      }
+    },
     "chats.signUp": {
       "extractionState": "manual",
       "localizations": {
@@ -8050,7 +8257,8 @@
             "value": "Jemand"
           }
         }
-      }
+      },
+      "comment": "Author name when the person is unknown"
     },
     "chats.soundOff": {
       "extractionState": "manual",
@@ -8135,7 +8343,8 @@
             "value": "Zugestellt"
           }
         }
-      }
+      },
+      "comment": "Message status"
     },
     "chats.statusRead": {
       "extractionState": "manual",
@@ -8152,7 +8361,8 @@
             "value": "Gelesen"
           }
         }
-      }
+      },
+      "comment": "Message status: the other person read it"
     },
     "chats.statusReadBy": {
       "extractionState": "manual",
@@ -8186,7 +8396,8 @@
             "value": "Gesendet"
           }
         }
-      }
+      },
+      "comment": "Message status under your own message"
     },
     "chats.sysTimerOff": {
       "extractionState": "manual",
@@ -8373,7 +8584,8 @@
             "value": "%1$@, abgelaufen"
           }
         }
-      }
+      },
+      "comment": "label: e.g. 'Photo 1 of 3'"
     },
     "chats.tileOpenPhoto": {
       "extractionState": "manual",
@@ -8492,7 +8704,8 @@
             "value": "Zeitlich begrenzt"
           }
         }
-      }
+      },
+      "comment": "A photo or video that disappears after a time"
     },
     "chats.tooManyAttachments": {
       "extractionState": "manual",
@@ -8713,7 +8926,8 @@
             "value": "Rückgängig"
           }
         }
-      }
+      },
+      "comment": "Toast action that reverts the last action"
     },
     "chats.uploading": {
       "extractionState": "manual",
@@ -8771,7 +8985,8 @@
             }
           }
         }
-      }
+      },
+      "comment": "Chat list summary of a message with videos"
     },
     "chats.videoExpired": {
       "extractionState": "manual",
@@ -8907,7 +9122,8 @@
             "value": "Pausiert"
           }
         }
-      }
+      },
+      "comment": "Recording state"
     },
     "chats.voicePausedInterrupted": {
       "extractionState": "manual",
@@ -8958,7 +9174,8 @@
             "value": "Wiederhergestellt"
           }
         }
-      }
+      },
+      "comment": "A voice recording restored after the app closed"
     },
     "chats.voiceRequested": {
       "extractionState": "manual",
@@ -8992,7 +9209,8 @@
             "value": "noch %1$@"
           }
         }
-      }
+      },
+      "comment": "time: clock value like 0:30 before the voice message limit"
     },
     "chats.waitingConfirm": {
       "extractionState": "manual",
@@ -9111,7 +9329,8 @@
             "value": "Du"
           }
         }
-      }
+      },
+      "comment": "Stands for yourself as the author of a message or reaction"
     },
     "chats.youMetAt": {
       "extractionState": "manual",
@@ -9128,7 +9347,8 @@
             "value": "Ihr habt euch bei %1$@ getroffen"
           }
         }
-      }
+      },
+      "comment": "place: a venue or city people saved"
     },
     "chats.youMetAtWhen": {
       "extractionState": "manual",
@@ -9145,7 +9365,8 @@
             "value": "Ihr habt euch bei %1$@ getroffen · %2$@"
           }
         }
-      }
+      },
+      "comment": "when: a formatted date"
     },
     "common.add": {
       "extractionState": "manual",
@@ -19265,6 +19486,3297 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du bist dabei"
+          }
+        }
+      }
+    },
+    "groups.a11yAccept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accept %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ annehmen"
+          }
+        }
+      }
+    },
+    "groups.a11yAskingToJoin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asking to join"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Möchten beitreten"
+          }
+        }
+      }
+    },
+    "groups.a11yBackToInfo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to group info"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück zur Gruppeninfo"
+          }
+        }
+      }
+    },
+    "groups.a11yBackToName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the group name"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück zum Gruppennamen"
+          }
+        }
+      }
+    },
+    "groups.a11yCloseInfo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close group info"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppeninfo schließen"
+          }
+        }
+      }
+    },
+    "groups.a11yCloseInvite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close invite people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladen schließen"
+          }
+        }
+      }
+    },
+    "groups.a11yCloseNewGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close new group"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Gruppe schließen"
+          }
+        }
+      }
+    },
+    "groups.a11yDecline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decline %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ablehnen"
+          }
+        }
+      }
+    },
+    "groups.a11yInfoFor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group info for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppeninfo für %1$@"
+          }
+        }
+      }
+    },
+    "groups.a11yManage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ verwalten"
+          }
+        }
+      }
+    },
+    "groups.a11yOptionsFor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optionen für %1$@"
+          }
+        }
+      }
+    },
+    "groups.a11yPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute"
+          }
+        }
+      }
+    },
+    "groups.a11yPhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppenfoto"
+          }
+        }
+      }
+    },
+    "groups.a11yResetLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset the link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link zurücksetzen"
+          }
+        }
+      }
+    },
+    "groups.a11yTurnOffLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off the link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link ausschalten"
+          }
+        }
+      }
+    },
+    "groups.accept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accept"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annehmen"
+          }
+        }
+      }
+    },
+    "groups.accepted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepted"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angenommen"
+          }
+        }
+      }
+    },
+    "groups.addAPhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto hinzufügen"
+          }
+        }
+      }
+    },
+    "groups.addCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add %1$@ people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ Leute hinzufügen"
+          }
+        }
+      },
+      "comment": "Only used for 2 or more people"
+    },
+    "groups.addError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They couldn’t be added. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinzufügen hat nicht geklappt. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "groups.addPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute hinzufügen"
+          }
+        }
+      }
+    },
+    "groups.addPhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto hinzufügen"
+          }
+        }
+      }
+    },
+    "groups.adding": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird hinzugefügt…"
+          }
+        }
+      }
+    },
+    "groups.adminRole": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Admin"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Admin"
+          }
+        }
+      },
+      "comment": "Group member role"
+    },
+    "groups.anyoneCanJoin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone with the link can join"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle mit dem Link können beitreten"
+          }
+        }
+      }
+    },
+    "groups.approvalNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An admin approves each person who joins."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Admin bestätigt jede Person, die beitritt."
+          }
+        }
+      }
+    },
+    "groups.approveEach": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve each person who joins"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jede Person bestätigen, die beitritt"
+          }
+        }
+      }
+    },
+    "groups.changePhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto ändern"
+          }
+        }
+      }
+    },
+    "groups.checking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird geprüft…"
+          }
+        }
+      },
+      "comment": "Busy state while a name or photo is checked"
+    },
+    "groups.choosePhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a group photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppenfoto auswählen"
+          }
+        }
+      }
+    },
+    "groups.consent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I’m 16 or older and accept the <terms>Terms of Use</terms> and the <privacy>Privacy Policy</privacy>"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich bin mindestens 16 und akzeptiere die <terms>Nutzungsbedingungen</terms> und die <privacy>Datenschutzerklärung</privacy>"
+          }
+        }
+      }
+    },
+    "groups.consentMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accept the Terms of Use and the Privacy Policy to join."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung, um beizutreten."
+          }
+        }
+      }
+    },
+    "groups.copyLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link kopieren"
+          }
+        }
+      }
+    },
+    "groups.createError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The group couldn’t be created. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Gruppe konnte nicht erstellt werden. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "groups.createGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create group"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppe erstellen"
+          }
+        }
+      }
+    },
+    "groups.creating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creating…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird erstellt…"
+          }
+        }
+      }
+    },
+    "groups.creatorAdmin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creator · admin"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersteller · Admin"
+          }
+        }
+      },
+      "comment": "Role of the group's creator"
+    },
+    "groups.creatorStaysAdmin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The creator stays an admin."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer die Gruppe erstellt hat, bleibt Admin."
+          }
+        }
+      }
+    },
+    "groups.cropPhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crop group photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppenfoto zuschneiden"
+          }
+        }
+      }
+    },
+    "groups.decline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decline"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ablehnen"
+          }
+        }
+      }
+    },
+    "groups.devicePending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device is being added to the group. Open SocialHub on one of your other devices, or wait for an admin."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Gerät wird gerade zur Gruppe hinzugefügt. Öffne SocialHub auf einem deiner anderen Geräte oder warte auf einen Admin."
+          }
+        }
+      }
+    },
+    "groups.expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expired"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abgelaufen"
+          }
+        }
+      },
+      "comment": "Invite link state"
+    },
+    "groups.expiresInDays": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Expires in %1$lld days"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Expires in %1$lld days"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Läuft in %1$lld Tag ab"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Läuft in %1$lld Tagen ab"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "Only used for 2 days or more"
+    },
+    "groups.expiresToday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expires today"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Läuft heute ab"
+          }
+        }
+      }
+    },
+    "groups.expiresTomorrow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expires tomorrow"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Läuft morgen ab"
+          }
+        }
+      }
+    },
+    "groups.expiry1d": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 day"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Tag"
+          }
+        }
+      },
+      "comment": "Invite link expiry choice"
+    },
+    "groups.expiry30d": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 days"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 Tage"
+          }
+        }
+      },
+      "comment": "Invite link expiry choice"
+    },
+    "groups.expiry7d": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 days"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 Tage"
+          }
+        }
+      },
+      "comment": "Invite link expiry choice"
+    },
+    "groups.expiryNever": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie"
+          }
+        }
+      },
+      "comment": "Invite link expiry choice"
+    },
+    "groups.fixtureOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group invite links open in the live app."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladungslinks für Gruppen öffnen sich in der Live-App."
+          }
+        }
+      }
+    },
+    "groups.full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group is full (%1$@/%2$@)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppe ist voll (%1$@/%2$@)"
+          }
+        }
+      }
+    },
+    "groups.fullAddedLater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group is full (%1$@/%2$@). They’re added when there’s room."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppe ist voll (%1$@/%2$@). Die Person wird hinzugefügt, sobald Platz ist."
+          }
+        }
+      }
+    },
+    "groups.fullAskAdmin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group is full (%1$@/%2$@). Ask an admin to make room."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Gruppe ist voll (%1$@/%2$@). Bitte einen Admin, Platz zu machen."
+          }
+        }
+      }
+    },
+    "groups.fullLinkWaits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group is full (%1$@/%2$@). The link admits no one until there’s room; requests wait."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppe ist voll (%1$@/%2$@). Über den Link kommt niemand rein, bis Platz ist; Anfragen warten."
+          }
+        }
+      }
+    },
+    "groups.headerMembers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld member · Group info"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld members · Group info"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Mitglied · Gruppeninfo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Mitglieder · Gruppeninfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "Group chat header subtitle"
+    },
+    "groups.info": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group info"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppeninfo"
+          }
+        }
+      }
+    },
+    "groups.inviteLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladungslink"
+          }
+        }
+      }
+    },
+    "groups.inviteNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %1$@ people, you included. You can skip this and share the group’s invite link later."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis zu %1$@ Leute, du eingeschlossen. Du kannst das überspringen und später den Einladungslink der Gruppe teilen."
+          }
+        }
+      }
+    },
+    "groups.invitePeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute einladen"
+          }
+        }
+      }
+    },
+    "groups.inviteViaLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite via link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per Link einladen"
+          }
+        }
+      }
+    },
+    "groups.joinAccepted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added to the group"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zur Gruppe hinzugefügt"
+          }
+        }
+      }
+    },
+    "groups.joinDeclined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request declined"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfrage abgelehnt"
+          }
+        }
+      }
+    },
+    "groups.joinError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You couldn’t join. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitreten hat nicht geklappt. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "groups.joinGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join group"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppe beitreten"
+          }
+        }
+      }
+    },
+    "groups.joinNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll see messages from when you join. No account needed."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du siehst Nachrichten ab deinem Beitritt. Kein Konto nötig."
+          }
+        }
+      }
+    },
+    "groups.joinedCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld person joined"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld people joined"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Person beigetreten"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Leute beigetreten"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "groups.joinedCountOf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg person joined of %2$@"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg people joined of %2$@"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg von %2$@ Person beigetreten"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg von %2$@ Leuten beigetreten"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "groups.joining": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joining…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitritt läuft…"
+          }
+        }
+      }
+    },
+    "groups.leaveBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll stop getting messages from “%1$@” and can’t send any. The messages you already have stay on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bekommst keine Nachrichten mehr aus „%1$@“ und kannst keine senden. Die Nachrichten, die du schon hast, bleiben auf diesem Gerät."
+          }
+        }
+      }
+    },
+    "groups.leaveError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You couldn’t leave the group. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du konntest die Gruppe nicht verlassen. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "groups.leaveGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave group"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppe verlassen"
+          }
+        }
+      }
+    },
+    "groups.leaveTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave group?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppe verlassen?"
+          }
+        }
+      }
+    },
+    "groups.leaving": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaving…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird verlassen…"
+          }
+        }
+      }
+    },
+    "groups.left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You left “%1$@”"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast „%1$@“ verlassen"
+          }
+        }
+      }
+    },
+    "groups.linkCopied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite link copied"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladungslink kopiert"
+          }
+        }
+      }
+    },
+    "groups.linkCopyError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t copy. Select the link and copy it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopieren hat nicht geklappt. Markier den Link und kopier ihn."
+          }
+        }
+      }
+    },
+    "groups.linkCreateError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The link couldn’t be made. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Link konnte nicht erstellt werden. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "groups.linkLead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone with this link can ask to join “%1$@”, also without an account. They see messages from when they join."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit diesem Link kann jede Person fragen, ob sie „%1$@“ beitreten darf, auch ohne Konto. Sie sieht Nachrichten ab ihrem Beitritt."
+          }
+        }
+      }
+    },
+    "groups.linkLoadError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The invite link couldn’t be loaded. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Einladungslink konnte nicht geladen werden. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "groups.linkMake": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make invite link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladungslink erstellen"
+          }
+        }
+      }
+    },
+    "groups.linkMaking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Making link…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link wird erstellt…"
+          }
+        }
+      }
+    },
+    "groups.linkOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The invite link is off. Anyone with a new link can join without an account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Einladungslink ist aus. Wer einen neuen Link hat, kann ohne Konto beitreten."
+          }
+        }
+      }
+    },
+    "groups.linkPreparing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the invite link…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladungslink wird vorbereitet…"
+          }
+        }
+      }
+    },
+    "groups.linkPrivacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The link’s key stays in the link and on members’ devices, so the server can’t read the group’s name or let anyone in by itself. A member’s device checks each person who joins and adds them. Guests can send text and stickers and join calls; photos, videos, voice messages and files need a free account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Schlüssel des Links bleibt im Link und auf den Geräten der Mitglieder. Der Server kann also weder den Gruppennamen lesen noch selbst jemanden hereinlassen. Das Gerät eines Mitglieds prüft jede Person, die beitritt, und fügt sie hinzu. Gäste können Text und Sticker senden und an Anrufen teilnehmen; für Fotos, Videos, Sprachnachrichten und Dateien braucht es ein kostenloses Konto."
+          }
+        }
+      }
+    },
+    "groups.linkStopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This link has stopped working"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Link funktioniert nicht mehr"
+          }
+        }
+      }
+    },
+    "groups.linkWorksFor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link works for"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link gültig für"
+          }
+        }
+      }
+    },
+    "groups.makeAdmin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make admin"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Admin machen"
+          }
+        }
+      }
+    },
+    "groups.memberCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld member"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld members"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Mitglied"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Mitglieder"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "groups.membersEncrypted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld member · end-to-end encrypted"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld members · end-to-end encrypted"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Mitglied · Ende-zu-Ende-verschlüsselt"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Mitglieder · Ende-zu-Ende-verschlüsselt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "groups.membersOfMax": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ of %2$@ members"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ von %2$@ Mitgliedern"
+          }
+        }
+      }
+    },
+    "groups.metAndClose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People you’ve met and close friends"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getroffene Leute und enge Freunde"
+          }
+        }
+      }
+    },
+    "groups.muteNotifications": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mute notifications"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen stummschalten"
+          }
+        }
+      }
+    },
+    "groups.nameHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How the group sees you. End-to-end encrypted; it stays on this device until you create an account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So sieht dich die Gruppe. Ende-zu-Ende-verschlüsselt; bleibt auf diesem Gerät, bis du ein Konto erstellst."
+          }
+        }
+      }
+    },
+    "groups.nameLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group name"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppenname"
+          }
+        }
+      }
+    },
+    "groups.nameMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give the group a name."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib der Gruppe einen Namen."
+          }
+        }
+      }
+    },
+    "groups.nameNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The name and photo are end-to-end encrypted: only members see them. They’re checked against the community guidelines first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name und Foto sind Ende-zu-Ende-verschlüsselt: Nur Mitglieder sehen sie. Vorher werden sie mit den Community-Richtlinien abgeglichen."
+          }
+        }
+      }
+    },
+    "groups.namePlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supper club"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kochclub"
+          }
+        }
+      },
+      "comment": "Example group name"
+    },
+    "groups.namePlaceholderPerson": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Anna"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "z. B. Anna"
+          }
+        }
+      }
+    },
+    "groups.namesAnd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ und %2$@"
+          }
+        }
+      },
+      "comment": "The end of a list of names: rest is 'A, B', last is 'C'"
+    },
+    "groups.needConnection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groups are for people you’ve met. Add a connection first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppen sind für Leute, die du getroffen hast. Füg zuerst einen Kontakt hinzu."
+          }
+        }
+      }
+    },
+    "groups.neverExpires": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never expires"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Läuft nie ab"
+          }
+        }
+      }
+    },
+    "groups.newGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New group"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Gruppe"
+          }
+        }
+      }
+    },
+    "groups.newGroupHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat with several people you’ve met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chatte mit mehreren Leuten, die du getroffen hast"
+          }
+        }
+      }
+    },
+    "groups.newGroupLocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create an account to start group chats. You can still join groups you’re added to."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstell ein Konto, um Gruppenchats zu starten. Gruppen, zu denen du hinzugefügt wirst, kannst du trotzdem beitreten."
+          }
+        }
+      }
+    },
+    "groups.newMembersNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New members see messages from when they join, not earlier ones."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Mitglieder sehen Nachrichten ab ihrem Beitritt, keine älteren."
+          }
+        }
+      }
+    },
+    "groups.noAccountYet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · no account yet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · noch kein Konto"
+          }
+        }
+      },
+      "comment": "Appended after the join request line; starts with a space and a dot"
+    },
+    "groups.noLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No limit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unbegrenzt"
+          }
+        }
+      }
+    },
+    "groups.noRecentChats": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recent chats yet. Search for people, or skip and invite them by link later."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine letzten Chats. Such nach Leuten oder überspring das und lade sie später per Link ein."
+          }
+        }
+      }
+    },
+    "groups.notNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht jetzt"
+          }
+        }
+      }
+    },
+    "groups.openError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite link couldn’t be opened. Check your connection and try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Einladungslink konnte nicht geöffnet werden. Prüf deine Verbindung und versuch es noch mal."
+          }
+        }
+      }
+    },
+    "groups.openingInvite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening the invite…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladung wird geöffnet…"
+          }
+        }
+      }
+    },
+    "groups.openingInviteLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening invite link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladungslink wird geöffnet"
+          }
+        }
+      }
+    },
+    "groups.peopleWhoCanJoin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People who can join"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie viele beitreten können"
+          }
+        }
+      }
+    },
+    "groups.photoRemoveError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo couldn’t be removed."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Foto konnte nicht entfernt werden."
+          }
+        }
+      }
+    },
+    "groups.photoSaveError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo couldn’t be saved."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Foto konnte nicht gespeichert werden."
+          }
+        }
+      }
+    },
+    "groups.preparing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird vorbereitet…"
+          }
+        }
+      }
+    },
+    "groups.privacyNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The group’s name, photo and messages are %1$@. To deliver messages, the server knows who is in the group and who are admins."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name, Foto und Nachrichten der Gruppe sind %1$@. Um Nachrichten zuzustellen, weiß der Server, wer in der Gruppe ist und wer Admin ist."
+          }
+        }
+      },
+      "comment": "encryption: e.g. 'end-to-end encrypted' (from the encryption label)"
+    },
+    "groups.problemDeclined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An admin of the group declined your request to join."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Admin der Gruppe hat deine Beitrittsanfrage abgelehnt."
+          }
+        }
+      }
+    },
+    "groups.problemExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite link has expired. Ask an admin of the group for a new one."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Einladungslink ist abgelaufen. Frag einen Admin der Gruppe nach einem neuen."
+          }
+        }
+      }
+    },
+    "groups.problemGroupFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group is full (20/20). Ask an admin to make room."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Gruppe ist voll (20/20). Bitte einen Admin, Platz zu machen."
+          }
+        }
+      }
+    },
+    "groups.problemLinkFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite link has reached its limit of people who can join. Ask an admin for a new one."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über diesen Einladungslink können keine weiteren Leute beitreten. Frag einen Admin nach einem neuen."
+          }
+        }
+      }
+    },
+    "groups.problemRateLimited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many people are joining right now. Try again in a few minutes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerade treten zu viele Leute bei. Versuch es in ein paar Minuten noch mal."
+          }
+        }
+      }
+    },
+    "groups.problemRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite link couldn’t be checked. Ask an admin of the group for a new one."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Einladungslink konnte nicht geprüft werden. Frag einen Admin der Gruppe nach einem neuen."
+          }
+        }
+      }
+    },
+    "groups.problemRemoved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An admin removed you from this group, so the link can’t add you again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Admin hat dich aus dieser Gruppe entfernt, deshalb kann dich der Link nicht wieder hinzufügen."
+          }
+        }
+      }
+    },
+    "groups.problemUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite link doesn’t work anymore. It was reset or turned off by an admin. Ask them for a new one."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Einladungslink funktioniert nicht mehr. Ein Admin hat ihn zurückgesetzt oder ausgeschaltet. Frag nach einem neuen."
+          }
+        }
+      }
+    },
+    "groups.qrAlt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR code to join %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR-Code zum Beitreten von %1$@"
+          }
+        }
+      }
+    },
+    "groups.qrPreparing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing QR code…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR-Code wird vorbereitet…"
+          }
+        }
+      }
+    },
+    "groups.recentChats": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent chats"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte Chats"
+          }
+        }
+      }
+    },
+    "groups.removeAdmin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove as admin"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Admin entfernen"
+          }
+        }
+      }
+    },
+    "groups.removeError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They couldn’t be removed. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernen hat nicht geklappt. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "groups.removeFromGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from group"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus der Gruppe entfernen"
+          }
+        }
+      }
+    },
+    "groups.removePhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto entfernen"
+          }
+        }
+      }
+    },
+    "groups.rename": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Umbenennen"
+          }
+        }
+      }
+    },
+    "groups.renameError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The group couldn’t be renamed."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Gruppe konnte nicht umbenannt werden."
+          }
+        }
+      }
+    },
+    "groups.resetConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The current link stops working at once. People who haven’t joined yet need the new one."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der aktuelle Link funktioniert sofort nicht mehr. Wer noch nicht beigetreten ist, braucht den neuen."
+          }
+        }
+      }
+    },
+    "groups.resetError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The link couldn’t be reset. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Link konnte nicht zurückgesetzt werden. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "groups.resetLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link zurücksetzen"
+          }
+        }
+      }
+    },
+    "groups.resetting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resetting…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird zurückgesetzt…"
+          }
+        }
+      }
+    },
+    "groups.revokeConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The link stops working at once. You can make a new one later."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Link funktioniert sofort nicht mehr. Du kannst später einen neuen erstellen."
+          }
+        }
+      }
+    },
+    "groups.revokeError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The link couldn’t be turned off. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Link konnte nicht ausgeschaltet werden. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "groups.roleError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That didn’t work. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das hat nicht geklappt. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "groups.searchMorePeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search for more people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach weiteren Leuten suchen"
+          }
+        }
+      }
+    },
+    "groups.selectedCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ selected"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ausgewählt"
+          }
+        }
+      }
+    },
+    "groups.settingError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That didn’t work. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das hat nicht geklappt. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "groups.shareLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link teilen"
+          }
+        }
+      }
+    },
+    "groups.shareLinkMembers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share a link or QR code · %1$@/%2$@ members"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link oder QR-Code teilen · %1$@/%2$@ Mitglieder"
+          }
+        }
+      }
+    },
+    "groups.shareText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join “%1$@” on SocialHub"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tritt „%1$@“ auf SocialHub bei"
+          }
+        }
+      }
+    },
+    "groups.skip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überspringen"
+          }
+        }
+      }
+    },
+    "groups.sysAdded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ added %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat %2$@ hinzugefügt"
+          }
+        }
+      }
+    },
+    "groups.sysAddedYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You added %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast %1$@ hinzugefügt"
+          }
+        }
+      }
+    },
+    "groups.sysCleared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ cleared the chat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat den Chat geleert"
+          }
+        }
+      }
+    },
+    "groups.sysClearedYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You cleared the chat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast den Chat geleert"
+          }
+        }
+      }
+    },
+    "groups.sysCreated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ created the group"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat die Gruppe erstellt"
+          }
+        }
+      }
+    },
+    "groups.sysCreatedNamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ created the group “%2$@”"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat die Gruppe „%2$@“ erstellt"
+          }
+        }
+      }
+    },
+    "groups.sysCreatedNamedYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You created the group “%1$@”"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast die Gruppe „%1$@“ erstellt"
+          }
+        }
+      }
+    },
+    "groups.sysCreatedYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You created the group"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast die Gruppe erstellt"
+          }
+        }
+      }
+    },
+    "groups.sysJoined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ joined via invite link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ist über den Einladungslink beigetreten"
+          }
+        }
+      }
+    },
+    "groups.sysJoinedYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You joined via invite link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist über den Einladungslink beigetreten"
+          }
+        }
+      }
+    },
+    "groups.sysLeft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ left"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat die Gruppe verlassen"
+          }
+        }
+      }
+    },
+    "groups.sysLeftYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You left"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast die Gruppe verlassen"
+          }
+        }
+      }
+    },
+    "groups.sysMadeAdmin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ made %2$@ an admin"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat %2$@ zum Admin gemacht"
+          }
+        }
+      }
+    },
+    "groups.sysMadeAdminYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You made %1$@ an admin"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast %1$@ zum Admin gemacht"
+          }
+        }
+      }
+    },
+    "groups.sysMadeMember": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ made %2$@ a member"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat %2$@ zum Mitglied gemacht"
+          }
+        }
+      }
+    },
+    "groups.sysMadeMemberYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You made %1$@ a member"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast %1$@ zum Mitglied gemacht"
+          }
+        }
+      }
+    },
+    "groups.sysPhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ changed the group photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat das Gruppenfoto geändert"
+          }
+        }
+      }
+    },
+    "groups.sysPhotoRemoved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ removed the group photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat das Gruppenfoto entfernt"
+          }
+        }
+      }
+    },
+    "groups.sysPhotoRemovedYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You removed the group photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast das Gruppenfoto entfernt"
+          }
+        }
+      }
+    },
+    "groups.sysPhotoYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You changed the group photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast das Gruppenfoto geändert"
+          }
+        }
+      }
+    },
+    "groups.sysRemoved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ removed %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat %2$@ entfernt"
+          }
+        }
+      }
+    },
+    "groups.sysRemovedYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You removed %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast %1$@ entfernt"
+          }
+        }
+      }
+    },
+    "groups.sysRenamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ renamed the group to “%2$@”"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat die Gruppe in „%2$@“ umbenannt"
+          }
+        }
+      }
+    },
+    "groups.sysRenamedYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You renamed the group to “%1$@”"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast die Gruppe in „%1$@“ umbenannt"
+          }
+        }
+      }
+    },
+    "groups.turnOffLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link ausschalten"
+          }
+        }
+      }
+    },
+    "groups.turningOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turning off…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird ausgeschaltet…"
+          }
+        }
+      }
+    },
+    "groups.upTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis zu %1$@"
+          }
+        }
+      }
+    },
+    "groups.waitingApproval": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asked to join. Waiting for an admin to accept you… You can leave this open."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitritt angefragt. Wartet darauf, dass ein Admin dich annimmt… Du kannst das offen lassen."
+          }
+        }
+      }
+    },
+    "groups.waitingDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for a member’s device to add you… This usually takes a few seconds."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wartet darauf, dass das Gerät eines Mitglieds dich hinzufügt… Das dauert meist nur ein paar Sekunden."
+          }
+        }
+      }
+    },
+    "groups.waitingRoom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepted. Group is full (%1$@/%1$@), so you’re added as soon as there’s room."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angenommen. Die Gruppe ist voll (%1$@/%1$@), du wirst hinzugefügt, sobald Platz ist."
+          }
+        }
+      }
+    },
+    "groups.wantsToJoin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "<b>%1$@</b> wants to join via invite link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "<b>%1$@</b> möchte über den Einladungslink beitreten"
+          }
+        }
+      }
+    },
+    "groups.whoCanJoin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who can join"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer beitreten kann"
+          }
+        }
+      }
+    },
+    "groups.youObject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dich"
+          }
+        }
+      },
+      "comment": "'you' inside a list of people in a system line, e.g. 'Lena added Noah and you'"
+    },
+    "groups.yourName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your name"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Name"
+          }
+        }
+      }
+    },
+    "groups.yourPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Leute"
           }
         }
       }

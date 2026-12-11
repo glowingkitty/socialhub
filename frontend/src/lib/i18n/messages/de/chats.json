@@ -486,5 +486,11 @@
   "camVideo": "Video",
   "a11yStartRecording": "Aufnahme starten",
   "a11yTakePhoto": "Foto aufnehmen",
-  "a11ySwitchCamera": "Kamera wechseln"
+  "a11ySwitchCamera": "Kamera wechseln",
+  "markRead": "Als gelesen markieren",
+  "markUnread": "Als ungelesen markieren",
+  "setReminder": "Erinnerung setzen",
+  "requestHint": "{name} hat dich noch nicht getroffen: Deine erste Nachricht geht als Anfrage raus (nur Text, bis zu {max} Zeichen).",
+  "requestWaiting": "Anfrage gesendet · wartet auf {name}. Du kannst mehr schreiben, sobald die Anfrage angenommen ist.",
+  "requestTextOnly": "Nachrichtenanfragen sind nur Text"
 }
