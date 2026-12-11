@@ -30,17 +30,20 @@ struct ProblemReportView: View {
                 Text(L10n.Settings.diagnosticsReceived(receipt: receipt))
                     .accessibilityIdentifier("diagnostics-received")
             } else {
-                Text(L10n.Settings.diagnosticsDisclosure)
-                    .fixedSize(horizontal: false, vertical: true)
                 if entries != nil {
                     Text(L10n.Settings.diagnosticsReview).font(.lexend(16, .bold))
                         .accessibilityAddTraits(.isHeader)
+                    Text(L10n.Settings.diagnosticsReviewDisclosure)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(description).fixedSize(horizontal: false, vertical: true)
                     screenshotPreview
                     if hasCrashes {
                         diagnosticButton(L10n.Settings.diagnosticsIncludeCrashes, primary: false) {
                             includeCrashes.toggle()
+                            id = UUID()
+                            failed = false
                         }
+                        .disabled(busy)
                         .accessibilityAddTraits(includeCrashes ? [.isSelected] : [])
                     }
                     DiagnosticEntries(entries: reviewedEntries)
@@ -57,6 +60,8 @@ struct ProblemReportView: View {
                     }
                     .disabled(busy)
                 } else {
+                    Text(L10n.Settings.diagnosticsDisclosure)
+                        .fixedSize(horizontal: false, vertical: true)
                     editor
                 }
             }
@@ -126,19 +131,24 @@ struct ProblemReportView: View {
     @ViewBuilder private var screenshotPreview: some View {
         if let screenshot, let image = PlatformImage.image(screenshot) {
             image
-                .resizable().scaledToFit().frame(maxHeight: 190)
+                .resizable().scaledToFit().frame(maxHeight: 136)
                 .accessibilityLabel(L10n.Settings.diagnosticsScreenshot)
         }
     }
 
     private func send() {
+        guard !busy else { return }
+        let reference = id.uuidString.lowercased()
+        let text = description
+        let logs = reviewedEntries
+        let image = screenshot
         busy = true
         failed = false
         Task {
             defer { busy = false }
             do {
-                receipt = try await Diagnostics.shared.send(id: id.uuidString.lowercased(),
-                    description: description, entries: reviewedEntries, screenshot: screenshot)
+                receipt = try await Diagnostics.shared.send(id: reference,
+                    description: text, entries: logs, screenshot: image)
             } catch { failed = true }
         }
     }

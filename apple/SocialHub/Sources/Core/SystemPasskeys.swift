@@ -206,6 +206,7 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
             if cancelled {
                 finish(.failure(CoreError("passkey_cancelled")))
             } else {
+                Diagnostics.record(.console, [2])
                 Self.logger.error("Passkey \(self.stage, privacy: .public) failed with \(domain, privacy: .public) code \(code, privacy: .public)") // i18n-ignore
                 finish(.failure(PasskeySystemFailure(stage: stage, domain: domain, code: code)))
             }

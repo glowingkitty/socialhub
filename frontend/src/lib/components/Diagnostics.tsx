@@ -1,5 +1,5 @@
 import { demo } from "#lib/demo";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "#lib/i18n";
 import { collectStorage, deleteLogs, events, logs, record, retention, retentionOptions, setRetention, type LogEntry, type Retention } from "#lib/diagnostics/log";
 import "./Diagnostics.css";
@@ -41,6 +41,13 @@ export default function ReportProblem({ send }: { send: (report: DiagnosticRepor
   const [failure, setFailure] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [receipt, setReceipt] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reviewing = entries !== null;
+  useEffect(() => {
+    if (!reviewing) return;
+    heading.current?.closest(".settings-menu")?.scrollTo({ top: 0 });
+    heading.current?.focus({ preventScroll: true });
+  }, [reviewing]);
 
   async function review() {
     setBusy(true);
@@ -74,9 +81,9 @@ export default function ReportProblem({ send }: { send: (report: DiagnosticRepor
 
   if (receipt) return <p role="status">{t("settings.diagnosticsReceived", { receipt })}</p>;
   return <div className="diagnostics">
-    <p>{t("settings.diagnosticsDisclosure")}</p>
     {entries ? <>
-      <h3>{t("settings.diagnosticsReview")}</h3>
+      <h3 ref={heading} tabIndex={-1}>{t("settings.diagnosticsReview")}</h3>
+      <p>{t("settings.diagnosticsReviewDisclosure")}</p>
       <p className="diagnostic-description">{description}</p>
       {screenshot && <img className="diagnostic-screenshot" src={screenshot} alt={t("settings.diagnosticsScreenshot")} />}
       <Entries entries={entries} />
@@ -86,6 +93,7 @@ export default function ReportProblem({ send }: { send: (report: DiagnosticRepor
         <button type="button" className="button" disabled={busy} onClick={() => void submit()}>{t("settings.diagnosticsSend")}</button>
       </div>
     </> : <>
+      <p>{t("settings.diagnosticsDisclosure")}</p>
       <label>{t("settings.diagnosticsDescription")}
         <textarea maxLength={2000} rows={4} value={description} onChange={(event) => setDescription(event.currentTarget.value)} />
       </label>

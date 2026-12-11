@@ -80963,6 +80963,23 @@
         }
       }
     },
+    "settings.diagnosticsReviewDisclosure": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages and files are excluded from the logs below."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichten und Dateien sind in den folgenden Protokollen ausgeschlossen."
+          }
+        }
+      }
+    },
     "settings.diagnosticsScreenshot": {
       "extractionState": "manual",
       "localizations": {

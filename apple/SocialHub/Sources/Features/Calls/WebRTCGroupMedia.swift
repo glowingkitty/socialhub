@@ -339,8 +339,16 @@ final class WebRTCGroupMedia: NSObject, GroupCallMedia {
             let pair = pairId.flatMap { all[$0] }
                 ?? all.values.first { $0.type == "candidate-pair" && ($0.values["nominated"] as? NSNumber)?.boolValue == true }
             out.available = (pair?.values["availableOutgoingBitrate"] as? NSNumber)?.doubleValue
-            if let local = pair?.values["localCandidateId"] as? String, let type = all[local]?.values["candidateType"] as? String {
-                out.relayed = type == "relay"
+            if let pair {
+                let local = (pair.values["localCandidateId"] as? String).flatMap { all[$0] }
+                let type = local?.values["candidateType"] as? String
+                out.relayed = type.map { $0 == "relay" }
+                Diagnostics.recordRTC(
+                    rtt: (pair.values["currentRoundTripTime"] as? NSNumber)?.doubleValue ?? 0,
+                    sent: (pair.values["bytesSent"] as? NSNumber)?.uint64Value ?? 0,
+                    received: (pair.values["bytesReceived"] as? NSNumber)?.uint64Value ?? 0,
+                    candidate: type
+                )
             }
             return out
         }

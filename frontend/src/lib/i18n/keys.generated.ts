@@ -4672,6 +4672,7 @@ export interface MessageParams {
   "settings.diagnosticsRemove": undefined;
   "settings.diagnosticsRetention": undefined;
   "settings.diagnosticsReview": undefined;
+  "settings.diagnosticsReviewDisclosure": undefined;
   "settings.diagnosticsScreenshot": undefined;
   "settings.diagnosticsScreenshotHint": undefined;
   "settings.diagnosticsSend": undefined;

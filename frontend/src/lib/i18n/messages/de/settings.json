@@ -203,6 +203,7 @@
   "diagnostics": "Diagnosedaten",
   "diagnosticsDisclosure": "Nachrichten und Dateien werden nie für die Diagnose erfasst. Prüfe vor dem Senden die Beschreibung, den optionalen Screenshot und die letzten Geräteprotokolle. Hänge nur einen Screenshot an, den du teilen möchtest.",
   "diagnosticsReceived": "Meldung erhalten. Referenz: {receipt}",
+  "diagnosticsReviewDisclosure": "Nachrichten und Dateien sind in den folgenden Protokollen ausgeschlossen.",
   "diagnosticsReview": "Meldung prüfen",
   "diagnosticsFailed": "Der Empfang konnte nicht bestätigt werden. Versuche es erneut.",
   "diagnosticsEdit": "Meldung bearbeiten",

@@ -90,6 +90,19 @@ final class Diagnostics: NSObject, MXMetricManagerSubscriber, @unchecked Sendabl
         }
     }
 
+    static func recordRTC(rtt: Double, sent: UInt64, received: UInt64, candidate: String?) {
+        let type = ["host", "srflx", "prflx", "relay"].firstIndex(of: candidate ?? "").map { UInt64($0 + 1) } ?? 0
+        let milliseconds = rtt.isFinite && rtt >= 0 && rtt < 300 ? UInt64((rtt * 1000).rounded()) : 0
+        record(.rtc, [milliseconds, sent, received, type])
+    }
+
+    static func modelLoaded(id: UInt64, version: UInt64, bytes: UInt64, backend: UInt64,
+                            start: Date, residentBefore: UInt64) {
+        let after = residentBytes()
+        record(.model, [id, version, bytes, backend, UInt64(max(0, Date().timeIntervalSince(start) * 1000)),
+                        after > residentBefore ? after - residentBefore : 0, 2])
+    }
+
     static func residentBytes() -> UInt64 {
         var info = mach_task_basic_info()
         var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<integer_t>.size)

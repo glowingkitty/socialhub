@@ -9189,6 +9189,8 @@ extension L10n {
         public static var diagnosticsRetention: String { L10n.string("settings.diagnosticsRetention", "Keep logs on this device") }
         /// Review report
         public static var diagnosticsReview: String { L10n.string("settings.diagnosticsReview", "Review report") }
+        /// Messages and files are excluded from the logs below.
+        public static var diagnosticsReviewDisclosure: String { L10n.string("settings.diagnosticsReviewDisclosure", "Messages and files are excluded from the logs below.") }
         /// Screenshot (optional)
         public static var diagnosticsScreenshot: String { L10n.string("settings.diagnosticsScreenshot", "Screenshot (optional)") }
         /// Report this?

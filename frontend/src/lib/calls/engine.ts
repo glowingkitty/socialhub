@@ -1,4 +1,4 @@
-import { events, record as recordDiagnostic } from "#lib/diagnostics/log";
+import { events, record as recordDiagnostic, recordRTC } from "#lib/diagnostics/log";
 /**
  * Calls for accounts (docs/specs/calls.md): WebRTC peer to peer (or through the TURN relay)
  * with every audio and video frame encrypted end to end in `frame-worker.ts`.
@@ -321,8 +321,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     });
     let type: string | undefined;
     report.forEach((e) => { if (pair && e.id === pair.localCandidateId) type = e.candidateType; });
-    if (pair) recordDiagnostic(events.rtc, Math.round((pair.currentRoundTripTime ?? 0) * 1000),
-      pair.bytesSent ?? 0, pair.bytesReceived ?? 0, ["host", "srflx", "prflx", "relay"].indexOf(type ?? "") + 1);
+    if (pair) recordRTC(pair, type);
     return { pair, type };
   }
   async function relayed(s: Session) {

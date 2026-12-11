@@ -56,8 +56,8 @@ public actor DiagnosticLog {
 
     public func setRetention(_ retention: DiagnosticRetention, now: Date = Date()) throws {
         if retention == .off {
-            try delete()
             defaults.set(retention.rawValue, forKey: key)
+            try delete()
         } else {
             defaults.set(retention.rawValue, forKey: key)
             try flush(now: now)

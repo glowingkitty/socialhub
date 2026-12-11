@@ -31,7 +31,7 @@
 }
 .diagnostic-screenshot {
   max-width: 100%;
-  max-height: 12rem;
+  max-height: 8.5rem;
   object-fit: contain;
   justify-self: start;
 }
