@@ -141,7 +141,7 @@ struct MentionCard: View {
         if let onOpen {
             Button { onOpen(mention) } label: { label }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Open \(mention.kind.rawValue) \(mention.name)")
+                .accessibilityLabel("Open \(mention.kind == .space ? "community" : mention.kind.rawValue) \(mention.name)")
                 .accessibilityIdentifier("mention-card-\(mention.kind.rawValue)-\(mention.id)")
         } else {
             label.accessibilityElement(children: .combine)

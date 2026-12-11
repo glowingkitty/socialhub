@@ -39,7 +39,7 @@ struct AroundYouSection: View {
                     }
                 }
                 if !picks.spaces.isEmpty {
-                    row("spaces", title: "Spaces nearby", link: "See spaces", section: .spaces) {
+                    row("spaces", title: "Communities nearby", link: "See communities", section: .spaces) {
                         ForEach(picks.spaces) { space in gathering(model.gatheringCard(space), route: .space(space.id)) }
                     }
                 }

@@ -60,7 +60,7 @@ struct SpaceDetailScreen: View {
                 DummyHint(DemoFiller.Hint.space).padding(.bottom, websiteInfo ? 16 : 32)
             }
             if websiteInfo && space.listingSource == nil {
-                Text("No website is provided for this sample space.")
+                Text("No website is provided for this sample community.")
                     .font(.lexend(12))
                     .foregroundStyle(theme.muted)
                     .padding(.bottom, 16)
