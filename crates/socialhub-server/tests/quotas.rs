@@ -13,9 +13,16 @@ use socialhub_server::limits::{Limits, Window};
 fn system(limits: &str) -> System {
     let limits: Limits = serde_json::from_str(limits).unwrap();
     System::configured(move |s| {
-        let namespace = s.limits.namespace.clone();
-        s.limits = limits;
-        s.limits.namespace = namespace;
+        // Only the given limits replace the harness's: keep its namespace and its per-address
+        // signup, proof-of-work spike and lookup settings (off), which count on the wall clock and
+        // are tested in tests/rate_limits.rs. Otherwise the default 3 signups a minute refuses a
+        // test's fourth account whenever all four fall in one minute (shift_days moves only the
+        // development clock).
+        let harness = std::mem::replace(&mut s.limits, limits);
+        s.limits.namespace = harness.namespace;
+        s.limits.signups_per_ip = harness.signups_per_ip;
+        s.limits.guest_pow = harness.guest_pow;
+        s.limits.lookups = harness.lookups;
         // Only the plan quotas are under test; the short-window post limit stays out of the way.
         s.limits.account.posts = Window::default();
         s.anonymous_pow_bits = 0;
