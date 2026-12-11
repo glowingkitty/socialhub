@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
-export default async (page, { caption, checkpoint }) => {
+export default async (page, { caption, checkpoint, armAudio }) => {
   const clip = process.env.SOCIALHUB_PROOF_SPEECH;
   if (!clip) throw new Error("SOCIALHUB_PROOF_SPEECH: the speech clip is missing (run through scripts/e2b.sh proof)");
   await page.route("**/dev/proof-speech.wav", (route) => route.fulfill({ body: readFileSync(clip), contentType: "audio/wav" }));
@@ -21,11 +21,13 @@ export default async (page, { caption, checkpoint }) => {
   caption("The rough transcript, marked; the app replaces it with its own");
   await page.waitForTimeout(1500);
   await checkpoint("rough");
+  const voiceAudio = await armAudio(".cf-voice audio");
   await page.getByRole("button", { name: "Play voice message" }).click();
   const spoken = page.getByLabel("Transcript").locator("mark");
   await spoken.waitFor();
   caption("The highlighted word follows the playback position.");
   await checkpoint("spoken-word");
+  await voiceAudio();
   const video = execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x304459:s=480x270:r=24",
     "-i", clip, "-shortest", "-codec:v", "libx264", "-pix_fmt", "yuv420p", "-codec:a", "aac",
     "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"]);
@@ -34,9 +36,13 @@ export default async (page, { caption, checkpoint }) => {
   await page.getByRole("button", { name: "Show subtitles" }).click();
   await page.getByRole("button", { name: "Hide subtitles" }).waitFor();
   const playVideo = page.getByRole("button", { name: "Play video" });
-  if (await playVideo.isVisible()) await playVideo.click();
+  const pauseVideo = page.getByRole("button", { name: "Pause video" });
+  if (await pauseVideo.isVisible()) await pauseVideo.click();
   await page.getByLabel("Video progress").fill("0");
+  const postAudio = await armAudio(".viewer-media video");
+  await playVideo.click();
   await page.getByLabel("Spoken words").locator("mark").waitFor();
   caption("The post video uses the same on-device word timing.");
   await checkpoint("post-spoken-word");
+  await postAudio();
 };

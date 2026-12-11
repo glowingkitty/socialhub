@@ -267,9 +267,13 @@ struct VoiceMessageView: View {
     @ViewBuilder private var transcript: some View {
         if let found = model.transcript(for: message, index: index) {
             let trimmed = found.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let words = store.words(message.id, index)
+            let ranges = playing ? SpokenWord.alignedRanges(in: trimmed, words: words) : nil
+            let active = ranges == nil ? nil : words.firstIndex { $0.start <= time && time < $0.end }
             VStack(alignment: .leading, spacing: 4) {
-                Text(trimmed).font(.lexend(13.6)).foregroundStyle(theme.ink)
-                    .lineLimit(showAll ? nil : 2).truncationMode(.tail)
+                Text(highlighted(trimmed, range: active.flatMap { ranges?[$0] }))
+                    .font(.lexend(13.6)).foregroundStyle(theme.ink)
+                    .lineLimit(showAll || ranges != nil ? nil : 2).truncationMode(.tail)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
@@ -280,7 +284,7 @@ struct VoiceMessageView: View {
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("voice-transcript")
-                if showAll || fullHeight > shownHeight + 1 {
+                if ranges == nil && (showAll || fullHeight > shownHeight + 1) {
                     Button(showAll ? "Show less" : "Show more") { withAnimation(.easeInOut(duration: 0.2)) { showAll.toggle() } }
                         .font(.lexend(12.8, .bold)).foregroundStyle(theme.accent)
                         .buttonStyle(.pressableFlat)
@@ -299,6 +303,14 @@ struct VoiceMessageView: View {
         } else if store.isBusy(chat.id, message.id, index) {
             HStack(spacing: 6) { ProgressView(); Text("Transcribing on this device…").font(.lexend(12)).foregroundStyle(theme.muted) }
         }
+    }
+
+    private func highlighted(_ transcript: String, range: Range<String.Index>?) -> AttributedString {
+        guard let range else { return AttributedString(transcript) }
+        var word = AttributedString(String(transcript[range]))
+        word.backgroundColor = theme.accent.opacity(0.25)
+        return AttributedString(String(transcript[..<range.lowerBound])) + word
+            + AttributedString(String(transcript[range.upperBound...]))
     }
 
     private func audio() async throws -> URL {
@@ -355,6 +367,7 @@ struct VoiceMessageView: View {
                 self.player = player
                 guard playing else { return }
                 player.play()
+                await store.prepareTiming(message, index, audio: url)
             } catch {
                 playing = false
                 playback.paused(slot)
