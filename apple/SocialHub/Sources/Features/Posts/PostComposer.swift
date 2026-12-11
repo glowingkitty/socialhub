@@ -164,6 +164,8 @@ struct PostComposer: View {
 
     @State private var choosingProject = false
     @State private var showingMore = false
+    @State private var moreButtonFrame = CGRect.zero
+    @State private var moreSelection: String?
     private var postMentions: some View {
         Group {
             if textFocused,
@@ -279,29 +281,11 @@ struct PostComposer: View {
                 .ignoresSafeArea()
         }
         #endif
-        .postViewerPresentation(isPresented: $showingMore) {
-            PostDialogCard(label: L10n.Common.more, identifier: "post-more-options", close: { showingMore = false }) {
-                VStack(alignment: .leading, spacing: 6) {
-                    ItemButton(title: L10n.Composer.a11yAddMedia, identifier: "post-add-media") {
-                        showingMore = false
-                        pickMedia()
-                    }
-                    .disabled(composer.working || composer.suspended)
-                    ItemButton(title: L10n.Composer.a11yAddSketch, identifier: "post-add-sketch") {
-                        showingMore = false
-                        textFocused = false
-                        sketch = true
-                    }
-                    .disabled(composer.working || composer.suspended || composer.media.count >= PostMediaLimits.maxImages || composer.media.contains(where: \.isVideo))
-                    ItemButton(title: L10n.Composer.referenceProject, identifier: "post-projects") {
-                        showingMore = false
-                        choosingProject = true
-                        model.loadProjects(of: "me")
-                    }
-                    .disabled(composer.locked)
-                }
-            } actions: {
-                ChatDialogButton(title: L10n.Common.close, identifier: "post-more-close") { showingMore = false }
+        .postViewerPresentation(isPresented: $showingMore, onDismiss: runMoreSelection) {
+            AnchoredActionsMenu(buttonFrame: moreButtonFrame, label: L10n.Common.more, identifier: "post-more-options",
+                                items: moreItems, close: { showingMore = false }) { item in
+                moreSelection = item.id
+                showingMore = false
             }
             .presentationBackground(.clear)
             .environment(model)
@@ -749,6 +733,7 @@ struct PostComposer: View {
             .disabled(composer.locked)
             .accessibilityLabel(L10n.Common.more)
             .accessibilityIdentifier("post-more")
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { moreButtonFrame = $0 }
             Spacer(minLength: 0)
             // The main action (web `.composer-submit`): larger, filled accent, semibold, a soft
             // accent shadow; disabled it is plainly different (soft surface, muted text, no shadow).
@@ -767,6 +752,30 @@ struct PostComposer: View {
             .disabled(!canPost)
             .accessibilityLabel(composer.publishing ? ComposerCopy.posting : ComposerCopy.post)
             .accessibilityIdentifier("share-post")
+        }
+    }
+
+    private var moreItems: [PostMenuItem] {
+        var items: [PostMenuItem] = []
+        if !composer.working && !composer.suspended {
+            items.append(PostMenuItem(id: "post-add-media", title: L10n.Composer.a11yAddMedia))
+            if composer.media.count < PostMediaLimits.maxImages && !composer.media.contains(where: \.isVideo) {
+                items.append(PostMenuItem(id: "post-add-sketch", title: L10n.Composer.a11yAddSketch))
+            }
+        }
+        items.append(PostMenuItem(id: "post-projects", title: L10n.Composer.referenceProject))
+        return items
+    }
+
+    private func runMoreSelection() {
+        defer { moreSelection = nil }
+        switch moreSelection {
+        case "post-add-media": pickMedia()
+        case "post-add-sketch": textFocused = false; sketch = true
+        case "post-projects":
+            choosingProject = true
+            model.loadProjects(of: "me")
+        default: break
         }
     }
 

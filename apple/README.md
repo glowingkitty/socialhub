@@ -3622,10 +3622,9 @@ locale formatters. Apple's Reply button now shows its word next to the icon, lik
 - User-testing follow-up. Reviewed phone and desktop web captures against the shared
   SwiftUI views for the composer, People import, post details, feed sequence and QR.
   System camera, Contacts permission, file pickers and macOS presentation are allowed
-  platform differences. The native source uses a centered dialog for the People and
-  composer menus. Comparing its placement with the web trigger-anchored menus,
-  confirming iPhone, iPad and Mac runtime parity, and measuring Watch launch on the
-  simulator are pending. Composer audio clips remain with the post-audio follow-up.
+  platform differences. The People and composer menus use the button position to
+  place their options. Confirming iPhone, iPad and Mac runtime parity and measuring
+  Watch launch on the simulator are pending. Composer audio clips remain with the post-audio follow-up.
 
 - Localization. The `settings-language-german` web references and SwiftUI Appearance source use
   wrap-capable choice buttons. Confirm the named German state in the iPhone and iPad simulators

@@ -22,6 +22,7 @@ struct FloatingButtons: View {
     let expand: () -> Void
     var addVisible = true
     var onAdd: () -> Void
+    var onAddFrame: ((CGRect) -> Void)? = nil
 
     private var showsMapToggle: Bool { [.people, .posts, .events, .spaces].contains(section) }
     private var mapOn: Bool { model.mapMode.contains(section) }
@@ -47,6 +48,7 @@ struct FloatingButtons: View {
             .padding(.bottom, wide ? 9.5 : 0)
             Spacer(minLength: 0)
             FloatingAddButton(label: addLabel, action: onAdd)
+                .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { onAddFrame?($0) }
                 .padding(.trailing, wide ? 24 : 12)
                 .fabVisibility(visible && addVisible)
         }

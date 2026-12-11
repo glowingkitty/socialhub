@@ -106,6 +106,7 @@ struct AppShell: View {
     @State private var collapsedControls: AppSection?
     @State private var chromeHidden = false
     @State private var peopleAddOpen = false
+    @State private var peopleAddFrame = CGRect.zero
     @State private var keyboardOpen = false
     @State private var activeSearch: AppModel.SearchScope?
     @State private var pointerAtEdge = false
@@ -362,19 +363,13 @@ struct AppShell: View {
                         .zIndex(31)
                 }
                 if peopleAddOpen {
-                    PostDialogCard(label: L10n.A11y.addContact, identifier: "people-add-options", close: { peopleAddOpen = false }) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            ItemButton(title: L10n.A11y.addContact, identifier: "people-add-scan") {
-                                peopleAddOpen = false
-                                go(.addContact)
-                            }
-                            ItemButton(title: L10n.AddContact.importContacts, identifier: "people-contact-import") {
-                                peopleAddOpen = false
-                                model.contactImportOpen = true
-                            }
-                        }
-                    } actions: {
-                        ChatDialogButton(title: L10n.Common.close, identifier: "people-add-close") { peopleAddOpen = false }
+                    AnchoredActionsMenu(buttonFrame: peopleAddFrame, label: L10n.A11y.addContact, identifier: "people-add-options",
+                                        items: [PostMenuItem(id: "people-add-scan", title: L10n.A11y.addContact),
+                                                PostMenuItem(id: "people-contact-import", title: L10n.AddContact.importContacts)],
+                                        above: true, close: { peopleAddOpen = false }) { item in
+                        peopleAddOpen = false
+                        if item.id == "people-add-scan" { go(.addContact) }
+                        else { model.contactImportOpen = true }
                     }
                     .zIndex(140)
                 }
@@ -631,7 +626,7 @@ struct AppShell: View {
             FloatingButtons(section: model.section, visible: showFabs, collapsed: collapsed,
                             wide: wide, split: paneOpen,
                             expand: revealControls, addVisible: model.section != .posts || model.topRoute?.hasProfileControls != true,
-                            onAdd: add)
+                            onAdd: add, onAddFrame: { if model.section == .people { peopleAddFrame = $0 } })
                 .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12)
                 .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
         }
