@@ -532,6 +532,10 @@ final class AppModel: DemoStateHolder {
         let profileImagesChanged = next.people.map(\.avatar) != state.people.map(\.avatar)
         if next != state { state = next }
         if profileImagesChanged { scheduleFeedCacheSave() }
+        #if os(iOS)
+        // The paired watch gets the real People list with thumbnails (WatchCompanion.sendPeople).
+        WatchCompanion.shared.peopleChanged()
+        #endif
         ChatMediaCache.shared.prune(state.conversations)
         scheduleChatListSave()
         // This device was just added to a chat: what failed while it waited is sent now.

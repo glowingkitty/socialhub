@@ -60,7 +60,25 @@ private enum EncryptedWatchCache {
 
     static func clear() {
         try? FileManager.default.removeItem(at: file)
+        try? FileManager.default.removeItem(at: peopleFile)
         SecItemDelete(keyQuery as CFDictionary)
+    }
+
+    // The iPhone's People snapshot (SocialHubKit WatchPeopleSync.swift), sealed with the same key.
+    private static var peopleFile: URL { URL.applicationSupportDirectory.appendingPathComponent("socialhub-watch-people.sealed") }
+
+    static func readPeople() -> WatchPeopleSnapshot? {
+        guard let data = try? Data(contentsOf: peopleFile), let box = try? AES.GCM.SealedBox(combined: data),
+              let key = try? key(create: false), let plain = try? AES.GCM.open(box, using: key) else { return nil }
+        return WatchPeopleSnapshot.decoded(plain)
+    }
+
+    static func writePeople(_ snapshot: WatchPeopleSnapshot) {
+        guard let plain = try? snapshot.encoded(), let key = try? key(create: true),
+              let boxed = try? AES.GCM.seal(plain, using: key), let data = boxed.combined else { return }
+        try? FileManager.default.createDirectory(at: peopleFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: peopleFile, options: [.atomic, .completeFileProtection])
+        DeviceFiles.excludeFromBackup(peopleFile.deletingLastPathComponent())
     }
 }
 
@@ -145,6 +163,21 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     @ObservationIgnored private var cachedChatAccount: String?
     @ObservationIgnored private var ownIdentityLoaded = false
     @ObservationIgnored private let fallbackPosts: [Post]
+    /// The iPhone's People list (sealed on this watch) and where its thumbnails are drawn from.
+    @ObservationIgnored private var phonePeople: WatchPeopleSnapshot? {
+        didSet {
+            for path in phonePictures.values { ProfileImageStore.shared.remove(path) }
+            phonePictures = [:]
+            for entry in phonePeople?.people ?? [] {
+                if let thumb = entry.thumb { phonePictures[entry.person.id] = ProfileImageStore.shared.add(thumb, name: "phone") }
+            }
+        }
+    }
+    @ObservationIgnored private var phonePictures: [String: String] = [:]
+    /// The first sync of People (connections and the public directory) has finished.
+    var peopleSettled = false
+    /// People shows a short loading state instead of an empty list (never sample people).
+    var peopleLoading: Bool { !fixtureMode && !peopleSettled && peopleEntries.isEmpty }
     @ObservationIgnored private let fallbackEvents: [EventItem]
 
     override init() {
@@ -159,6 +192,9 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         var initial = repository.loadState()
         // A guest has no posts of their own yet (the sample person's posts are not theirs; iOS).
         if !fixtureMode { initial.posts.removeAll { $0.authorId == initial.me.id } }
+        // Real builds never show sample people, contacts or chats (Marco, 12 Dec 2026): People
+        // shows the iPhone's list or a short loading state until the core has synced.
+        if !fixtureMode { Self.dropSamples(&initial) }
         fallbackPosts = initial.posts.filter { $0.authorId != initial.me.id }
         fallbackEvents = initial.events
         state = initial
@@ -171,6 +207,13 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         if testing, arguments.contains("-SHChatExtras") { Self.seedChatExtras(&state) }
         switcherOpen = arguments.contains("-SHSwitcher")
         if let id = Self.value("-SHViewer") { viewer = ViewerState(start: id) }
+    }
+
+    /// Only real accounts' people stay (sample people, contacts and chats come from demo.json).
+    static func dropSamples(_ state: inout DemoState) {
+        state.people.removeAll { !$0.id.hasPrefix(LiveMirror.personPrefix) }
+        state.contacts = []
+        state.conversations.removeAll { $0.request == nil && !$0.personIds.allSatisfy { $0.hasPrefix(LiveMirror.personPrefix) } }
     }
 
     static func value(_ name: String) -> String? {
@@ -277,6 +320,8 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         session.devicePlatform = .watch
         session.onChange = { [weak self] in self?.mirrorLive() }
         session.onAccountDeleted = { [weak self] in self?.forgetAccount() }
+        // The iPhone's People list of the last visit at once (only for the account of the last visit).
+        phonePeople = EncryptedWatchCache.readPeople()
         // The chats of the last visit at once, before the core opens (the phone does the same).
         if let plain = chatListVault.load(), let snapshot = ChatListSnapshot.decoded(plain),
            let rows = session.restoreChatList(snapshot, expectedAccount: nil) {
@@ -292,8 +337,12 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             cachedChatAccount = nil
             chatListSaved = nil
         }
-        if let account = session.status?.accountId, session.isSignedIn, let cached = EncryptedWatchCache.read(account: account) {
+        if let account = session.status?.accountId, session.isSignedIn, var cached = EncryptedWatchCache.read(account: account) {
+            Self.dropSamples(&cached)
             state = cached
+        }
+        if session.phase != .starting, let snapshot = phonePeople, snapshot.account != session.status?.accountId {
+            phonePeople = nil
         }
         mirrorLive()
         await refresh()
@@ -319,6 +368,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             notice = CoreErrors.message(error, fallback: L10n.Watch.offlineSaved)
         }
         await loadDirectory()
+        peopleSettled = true
         if spaces == nil { await refreshSpaces() }
         if tab == .events && !signedIn { await refreshPublicEvents() }
     }
@@ -369,6 +419,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         var next = state
         LiveMirror.apply(people: live.people, chats: live.chats, openChatId: live.openChatId,
                          reminders: live.isSignedIn ? live.reminders.mapValues(\.at) : nil, to: &next)
+        applyPhonePeople(to: &next)
         LiveMirror.apply(posts: live.isSignedIn ? (live.posts ?? []) : nil, fixtures: fallbackPosts, to: &next)
         LiveMirror.apply(events: live.isSignedIn ? (live.events ?? []) : nil, fixtures: fallbackEvents, to: &next)
         for (id, messages) in phoneHistory {
@@ -469,7 +520,8 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     var allPeople: [Person] {
         let ids = Set(state.people.map(\.id))
         let edits = Dictionary(state.populationEdits.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
-        let pool = (DemoFiller.enabled ? fixtures.population.prefix(settings.nearbyPeople) : [])
+        // Sample people only in previews and tests (`-SHFixtures`, UI tests), never in real builds.
+        let pool = (DemoFiller.enabled && fixtureMode ? fixtures.population.prefix(settings.nearbyPeople) : [])
             .filter { !ids.contains($0.id) }
             .map { edits[$0.id] ?? $0 }
         return state.people + pool
@@ -542,7 +594,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             return PeopleDirectory.contactPerson(contact)
         }
         return state.people.first { $0.id == id }
-            ?? fixtures.population.first { $0.id == id }
+            ?? (fixtureMode ? fixtures.population.first { $0.id == id } : nil)
             ?? directoryProfiles.first { $0.id == id }
     }
 
@@ -1177,8 +1229,10 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         chatListSaved = nil
         cachedChatAccount = nil
         ownIdentityLoaded = false
+        phonePeople = nil
         state = repository.loadState()
         state.posts.removeAll { $0.authorId == state.me.id }
+        if !fixtureMode { Self.dropSamples(&state) }
         mirrorLive()
     }
 
@@ -1209,6 +1263,30 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         if let sort = preferences["posts"].flatMap(ListSort.init(rawValue:)) { postSort = sort }
         if let sort = preferences["events"].flatMap(ListSort.init(rawValue:)) { eventSort = sort }
         if let sort = preferences["spaces"].flatMap(ListSort.init(rawValue:)) { spaceSort = sort }
+    }
+
+    /// The iPhone's People snapshot (WatchCompanion.sendPeople): sealed on this watch, shown now.
+    nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
+        guard file.metadata?["kind"] as? String == "people", let data = try? Data(contentsOf: file.fileURL),
+              let snapshot = WatchPeopleSnapshot.decoded(data) else { return }
+        Task { @MainActor in self.usePhonePeople(snapshot) }
+    }
+
+    func usePhonePeople(_ snapshot: WatchPeopleSnapshot) {
+        if let account = live?.status?.accountId, account != snapshot.account { return }
+        EncryptedWatchCache.writePeople(snapshot)
+        phonePeople = snapshot
+        // The iPhone's People filter and sort, so both lists are in the same order.
+        if let filters = snapshot.filters { peopleFilters = filters }
+        if live != nil { mirrorLive() } else { applyPhonePeople(to: &state) }
+    }
+
+    /// The phone's people before the core has them; its thumbnails where a picture is missing.
+    func applyPhonePeople(to next: inout DemoState) {
+        guard let snapshot = phonePeople else { return }
+        if let account = live?.status?.accountId ?? cachedChatAccount, account != snapshot.account { return }
+        next.people = snapshot.merged(into: next.people, pictures: phonePictures,
+                                      hasPicture: { ProfileImageStore.shared.data($0) != nil })
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {

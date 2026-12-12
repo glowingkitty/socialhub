@@ -36,9 +36,77 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
         try? session.updateApplicationContext(context)
     }
 
+    // MARK: People on the watch (SocialHubKit WatchPeopleSync.swift)
+
+    private var peopleTask: Task<Void, Never>?
+    private var sentPeople: Data?
+
+    /// Called after every live update: the snapshot goes out a few seconds later, only when it
+    /// changed. Sent as a file (queued by the system, delivered when the watch can take it).
+    func peopleChanged() {
+        peopleTask?.cancel()
+        peopleTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            self?.sendPeople()
+        }
+    }
+
+    func sendPeople() {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled,
+              let model, let live = model.guest.live, live.isSignedIn, let account = live.status?.accountId else { return }
+        let relation = model.peopleFilterPreferences.relation
+        let ordered = model.peopleListing(filter: relation, interests: model.peopleFilterPreferences.interests)
+            .groups.flatMap(\.items).map(\.person)
+        // Real people the list doesn't show right now (another filter) come after, so every
+        // filter works on the watch too.
+        let shown = Set(ordered.map(\.id))
+        let people = ordered + model.state.people.filter { !shown.contains($0.id) }
+        let snapshot = WatchPeopleSnapshot.make(account: account, people: people, filters: model.peopleFilterPreferences) { person in
+            ProfileImageStore.shared.data(person.avatar).flatMap(Self.thumbnail)
+        }
+        guard let data = try? snapshot.encoded() else { return }
+        // Unchanged except for the time: nothing to send.
+        var unchanged = snapshot
+        unchanged.sentAt = .distantPast
+        let key = try? unchanged.encoded()
+        guard key != sentPeople else { return }
+        sentPeople = key
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("watch-people-\(UUID().uuidString).json")
+        do {
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+        } catch { return }
+        for transfer in session.outstandingFileTransfers where transfer.file.metadata?["kind"] as? String == "people" {
+            transfer.cancel()
+        }
+        session.transferFile(url, metadata: ["kind": "people"])
+    }
+
+    /// A small JPEG of an already decrypted profile picture (longest edge `thumbSize` px).
+    static func thumbnail(_ data: Data) -> Data? {
+        guard let image = UIImage(data: data) else { return nil }
+        let edge = CGFloat(WatchPeopleSnapshot.thumbSize)
+        let scale = min(1, edge / max(image.size.width, image.size.height, 1))
+        let size = CGSize(width: max(1, image.size.width * scale), height: max(1, image.size.height * scale))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        return small.jpegData(compressionQuality: 0.7)
+    }
+
+    nonisolated func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
+        try? FileManager.default.removeItem(at: fileTransfer.file.fileURL)
+        if error != nil { Task { @MainActor in self.sentPeople = nil } }
+    }
+
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         guard activationState == .activated else { return }
-        Task { @MainActor in self.sendPreferences() }
+        Task { @MainActor in
+            self.sendPreferences()
+            self.sendPeople()
+        }
     }
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
     nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }
