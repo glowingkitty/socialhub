@@ -399,6 +399,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 - December 11 user testing: `PeopleTests.testMapCameraSpanStaysWithinWorldBounds`,
   `PeopleUITests.testMapToggleShowsPeopleMap`,
+  `ContactPhotoUITests.testSavedContactPhotoShowsOnTheGridCardAndTheMapPin` (reopens the map
+  with a saved contact portrait),
   `LandscapeUITests.testWideTabSwitchKeepsOpenChat`,
   `PostComposerUITests.testScrollingPastThePostInputDismissesTheKeyboardAndKeepsDraft`,
   `AccountProtectionTests.testPasswordLoginWithEmailCodeSignsInWhenChatRefreshFails`, and
@@ -3812,8 +3814,11 @@ display available transcripts and currently have no voice transcription engine.
 
 - December 11 user testing: compare the new Simulator captures with the web references
   `landscape-chat-pane-across-tabs`, `post-composer-scrolled`, and `people-map` when the Mac
-  is reachable. The original iOS map exception and new-user login failure still need a native
-  reproduction. The SocialHub voice-call report and its reproduction remain outstanding.
+  is available for authorized checks. The archived iOS crash shows a SwiftUI environment
+  assertion. Contact portrait annotations now receive the model explicitly and can still
+  render if the annotation host has no model. The exact crash and reported new-user login
+  failure still need a native reproduction. The December 10 voice-call report is tracked in
+  the direct-call investigation.
 - Drawing parity. Shared tools, local shape snapping, gesture zoom, the post and chat attachment
   paths, and the profile photo eligibility rules were checked against the web states. Apple Pencil
   and system photo pickers are native input differences. The Apple views and Pencil input still
