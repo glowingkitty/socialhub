@@ -387,7 +387,8 @@ Like FaceTime: when you call and nobody answers, the call screen offers to leave
 ## When a call can't connect (owner, 12 Dec 2026)
 
 Marco's call on 12 Dec rang, was answered and then sat on "Connecting…" until someone hung up
-("Call cancelled"). Cause: the staging host dropped UDP to the relay on 3478, so neither
+("Call cancelled"). Cause: the Hetzner Cloud Firewall in front of staging dropped UDP to the relay
+on 3478 (ufw already allowed it; rules in `docs/specs/staging-deploy.md` "Calls relay"), so neither
 relay-only browser nor app gathered a relay route (STUN from outside got no answer, and 4,000
 probe packets never reached the host's UDP stack, while public STUN servers answered the same
 sandbox). Now:
@@ -410,6 +411,8 @@ sandbox). Now:
 - **Post-deploy check**: `scripts/staging-call-check.sh` (run by `scripts/staging-deploy.sh` after
   a server deploy) checks from an E2B sandbox that the relay answers STUN on UDP 3478 and relays
   20 messages between two outside TURN clients with none lost: the media path of a relayed call.
+  On a failure it says whether the relay answers on the host (then the Hetzner Cloud Firewall or
+  ufw blocks it) or is down.
 - Tests: `tests/flows/call-network-failure.spec.ts` (demo `?callAnswer=unreachable`),
   `tests/real/calls.spec.ts` "a relay this device cannot reach" (real server, WASM core, one side
   given a dead relay address), kit `CallNetworkTests`, UI test `CallNetworkFailureUITests`
