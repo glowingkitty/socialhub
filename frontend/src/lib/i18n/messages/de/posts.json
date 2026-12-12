@@ -119,6 +119,8 @@
   "onlyYou": "Nur du kannst ihn sehen.",
   "openOriginal": "Original öffnen",
   "a11yLoadingMedia": "Medien werden geladen",
+  "mediaUnavailable": "Foto oder Video nicht verfügbar",
+  "mediaUnavailableShort": "Nicht verfügbar",
   "a11yOpenPhotoFullscreen": "Foto im Vollbild öffnen",
   "a11yOpenVideoFullscreen": "Video im Vollbild öffnen",
   "a11yOpenPhotoFullscreenAi": "Foto im Vollbild öffnen, KI-generiert",

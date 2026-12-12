@@ -119,6 +119,8 @@
   "onlyYou": "Only you can see it.",
   "openOriginal": "Open original",
   "a11yLoadingMedia": "Loading media",
+  "mediaUnavailable": "Photo or video not available",
+  "mediaUnavailableShort": "Not available",
   "a11yOpenPhotoFullscreen": "Open photo fullscreen",
   "a11yOpenVideoFullscreen": "Open video fullscreen",
   "a11yOpenPhotoFullscreenAi": "Open photo fullscreen, AI generated",

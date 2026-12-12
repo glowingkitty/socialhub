@@ -120,7 +120,8 @@ function revoke(view: PostMediaView) {
 export interface RemoteMediaItem { index: number; mime: string; size: number; preview: boolean; feed?: boolean; poster?: boolean; duration?: number; transcript?: PostAudioTranscript; document?: Omit<DocumentAttachment, "download"> | null }
 export type RemoteMediaPart = "thumb" | "feed" | "poster" | "full" | "document";
 const remoteLoading = new Set<string>();
-const remoteFull = new Map<string, { items: RemoteMediaItem[]; load: (index: number, part: RemoteMediaPart) => Promise<ArrayBuffer>; loading?: Promise<void> }>();
+const remoteFull = new Map<string, { items: RemoteMediaItem[]; load: (index: number, part: RemoteMediaPart) => Promise<ArrayBuffer>;
+  publicVideo?: (index: number) => string; loading?: Promise<void> }>();
 
 async function measure(blob: Blob) {
   try {
@@ -145,8 +146,61 @@ export function registerRemoteMedia(postId: string, items: RemoteMediaItem[], lo
   if (audio) registerAudio(postId, audio.duration ?? 0, audio.transcript ?? { text: "" },
     async () => new Blob([await load(audio.index, "full")], { type: audio.mime }));
   items = items.filter((item) => !item.mime.startsWith("audio/"));
+  // A refreshed feed (or a reopened profile) registers the post again: a failed post tries once more.
+  if (remoteFailed.delete(postId)) changed();
+  remoteFull.set(postId, { items, load, publicVideo });
+  loadRemoteThumbs(postId);
+}
+
+/**
+ * Media that could not be loaded is never left as a silent placeholder (Marco, 12 Dec 2026): a
+ * failure is tried again twice (2 s, then 8 s), then the card says "not available" with
+ * Try again. A post whose media the server no longer has (gone, expired) says so at once.
+ */
+const RETRY_DELAYS = [2_000, 8_000];
+const remoteFailed = new Set<string>();
+const remoteAttempts = new Map<string, number>();
+const retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** The error says the media is gone for good (deleted, expired, unknown or damaged). */
+export function mediaGone(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error);
+  return /\b(?:404|410)\b|expired|unavailable|not_found|unknown_media|integrity_failed/.test(text);
+}
+
+function remoteFailedOnce(postId: string, error: unknown) {
+  const attempt = (remoteAttempts.get(postId) ?? 0) + 1;
+  remoteAttempts.set(postId, attempt);
+  const delay = RETRY_DELAYS[attempt - 1];
+  if (delay === undefined || mediaGone(error)) {
+    remoteFailed.add(postId);
+    changed();
+    return;
+  }
+  clearTimeout(retryTimers.get(postId));
+  retryTimers.set(postId, setTimeout(() => {
+    retryTimers.delete(postId);
+    loadRemoteThumbs(postId);
+  }, delay));
+}
+
+/** The card's Try again: start over (three more attempts). */
+export function retryRemoteMedia(postId: string) {
+  remoteAttempts.delete(postId);
+  if (remoteFailed.delete(postId)) changed();
+  loadRemoteThumbs(postId);
+}
+
+/** A real post whose media could not be loaded after its retries: the card says so. */
+export function mediaUnavailable(post: Pick<Post, "id">): boolean {
+  return remoteFailed.has(post.id) && !mediaByPost.has(post.id);
+}
+
+function loadRemoteThumbs(postId: string) {
+  const remote = remoteFull.get(postId);
+  if (!remote || mediaByPost.has(postId) || remoteLoading.has(postId)) return;
+  const { items, load, publicVideo } = remote;
   remoteLoading.add(postId);
-  remoteFull.set(postId, { items, load });
   void (async () => {
     const views: PostMediaView[] = [];
     for (const item of items) {
@@ -164,7 +218,13 @@ export function registerRemoteMedia(postId: string, items: RemoteMediaItem[], lo
       } : undefined;
       views.push({ kind, source, feed: thumbnail, thumbnail, width, height, document });
     }
+    if (remoteFull.get(postId) !== remote) {
+      views.forEach(revoke);
+      return;
+    }
     mediaByPost.set(postId, views);
+    remoteAttempts.delete(postId);
+    remoteFailed.delete(postId);
     changed();
     // Feed sizes replace the thumbs in the cards (the thumb stays underneath as the blur-up).
     for (const [position, item] of items.entries()) {
@@ -176,7 +236,12 @@ export function registerRemoteMedia(postId: string, items: RemoteMediaItem[], lo
       mediaByPost.set(postId, [...current]);
       changed();
     }
-  })().catch(() => {}).finally(() => remoteLoading.delete(postId));
+  })().then(() => remoteLoading.delete(postId), (error) => {
+    remoteLoading.delete(postId);
+    // The thumbs failed: try again (or say "not available"); a feed size that failed after the
+    // thumbs showed keeps the thumb.
+    if (!mediaByPost.has(postId) && remoteFull.get(postId) === remote) remoteFailedOnce(postId, error);
+  });
 }
 
 /** The viewer opened this post: fetch the full photos (or the video and its full poster). */
@@ -216,6 +281,14 @@ export function forgetRemoteMedia(postId?: string) {
     media.forEach(revoke);
     mediaByPost.delete(id);
     remoteFull.delete(id);
+  }
+  for (const id of [...remoteFull.keys(), ...remoteFailed, ...retryTimers.keys()]) {
+    if (postId && id !== postId) continue;
+    remoteFull.delete(id);
+    remoteFailed.delete(id);
+    remoteAttempts.delete(id);
+    clearTimeout(retryTimers.get(id));
+    retryTimers.delete(id);
   }
 }
 

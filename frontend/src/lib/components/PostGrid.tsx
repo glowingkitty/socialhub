@@ -3,7 +3,7 @@ import MediaThumbnail from "./MediaThumbnail";
 import DummyLabel from "./DummyLabel";
 import MediaBadges from "./MediaBadges";
 import type { Post } from "#lib/types";
-import { pendingMediaCount, postMedia } from "#lib/demo-post-store";
+import { mediaUnavailable, pendingMediaCount, postMedia } from "#lib/demo-post-store";
 import { mediaDuration } from "#lib/demo-post-media";
 import { postHasAi } from "#lib/post-ai";
 import { ui } from "#lib/demo";
@@ -60,7 +60,8 @@ export default function PostGrid({ posts, latestId, dummy, windowing, onOpen }: 
               onOpen={() => onOpen(post)}
             >
               {!shown ? null : <>
-                {pending ? <span className="post-grid-pending" aria-hidden="true" /> : media ? <img
+                {pending && mediaUnavailable(post) ? <span className="post-grid-pending post-grid-unavailable">{t("posts.mediaUnavailableShort")}</span>
+                  : pending ? <span className="post-grid-pending" aria-hidden="true" /> : media ? <img
                   src={gridImageSrc(post)}
                   alt={post.imageAlt || ""}
                   loading="lazy"

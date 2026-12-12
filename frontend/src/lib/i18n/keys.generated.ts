@@ -3852,6 +3852,8 @@ export interface MessageParams {
   "posts.makingLink": undefined;
   "posts.mapOfPosts": undefined;
   "posts.mediaPhoto": undefined;
+  "posts.mediaUnavailable": undefined;
+  "posts.mediaUnavailableShort": undefined;
   "posts.mediaVideo": undefined;
   "posts.moreNames": { "count": number };
   "posts.noLongerAvailable": undefined;
