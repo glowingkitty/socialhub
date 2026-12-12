@@ -80,7 +80,7 @@ final class CallTranscribeTests: XCTestCase {
         XCTAssertEqual(t.toggleAction(canTranscribe: false), .decline)
         XCTAssertEqual(CallTranscribeText.toggleLabel(CallTranscribe(participants: ["me", "peer"]), canTranscribe: false), "Transcribe, not available here")
         XCTAssertEqual(CallTranscribeText.toggleLabel(t, canTranscribe: false), "Decline transcription")
-        XCTAssertTrue(CallTranscribeText.status(t, me: "b", name: name)?.hasPrefix("Lena wants to transcribe this call on their device.") == true)
+        XCTAssertTrue(CallTranscribeText.status(t, me: "b", name: name)?.hasPrefix("Lena wants to transcribe this call.") == true)
         t = t.step(.allow(by: "b", section: "s1"), me: "b").state
         XCTAssertTrue(t.on)
         XCTAssertEqual(CallTranscribeText.status(t, me: "b", name: name), "Transcribing on Lena’s device · AI summary at the end")
@@ -94,7 +94,7 @@ final class CallTranscribeTests: XCTestCase {
         t = t.step(.stop(by: "b", section: "s1"), me: "b").state
         XCTAssertEqual(CallTranscribeText.status(t, me: "b", name: name), "You stopped transcription · what was transcribed is kept")
         XCTAssertEqual(CallTranscribeText.prompt, "Allow this call to be transcribed on device?")
-        XCTAssertEqual(CallTranscribeText.webOnly, "Open the app to transcribe calls")
+        XCTAssertEqual(CallTranscribeText.webOnly, "Transcription runs offline in the SocialHub app. Get the app to transcribe calls.")
         XCTAssertEqual(CallTranscriptRecord.heading, "Call transcript")
         XCTAssertTrue(CallTranscribe.newSection().allSatisfy { $0.isLetter || $0.isNumber })
     }

@@ -709,9 +709,12 @@ public final class CallEngine: CallSurface {
             s.connectTask?.cancel()
             if s.view.phase != .active {
                 let participants = [s.me] + (s.peer.map { [$0] } ?? [])
+                // Keep what the other side already said it can do (its cap may arrive with the answer).
+                var fresh = CallTranscribe(participants: participants)
+                fresh.caps = s.view.transcribe?.caps ?? [:]
                 update(s) {
                     $0.phase = .active; $0.startedAt = Date()
-                    $0.me = s.me; $0.canTranscribe = false; $0.transcribe = CallTranscribe(participants: participants)
+                    $0.me = s.me; $0.canTranscribe = false; $0.transcribe = fresh
                 }
                 await announceCap(s)
                 onConnected?(s.view)

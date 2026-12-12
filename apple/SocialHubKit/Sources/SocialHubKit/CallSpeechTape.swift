@@ -33,6 +33,9 @@ public struct CallSpeechTape: Sendable {
     private var start = 0.0
     private var quietRun = 0
     private var voiced = false
+    /// The last piece was cut for length, so the next samples continue it without a gap: the next
+    /// piece starts where that one ended (timed by samples, not by jittery arrival).
+    private var continues = false
 
     public init(minSeconds: Double = 45, maxSeconds: Double = 90, quietSeconds: Double = 0.3, quietLevel: Float = 0.01, gapSeconds: Double = 0.5) {
         self.minSeconds = minSeconds; self.maxSeconds = maxSeconds; self.quietSeconds = quietSeconds
@@ -44,8 +47,15 @@ public struct CallSpeechTape: Sendable {
         guard !chunk.isEmpty, rate > 0 else { return [] }
         var done: [Piece] = []
         let expected = start + Double(samples.count) / Double(max(1, sampleRate))
-        if !samples.isEmpty, rate != sampleRate || abs(time - expected) > gapSeconds, let piece = cut() { done.append(piece) }
-        if samples.isEmpty { sampleRate = rate; start = time; quietRun = 0; voiced = false }
+        if !samples.isEmpty || continues, rate != sampleRate || abs(time - expected) > gapSeconds {
+            if let piece = cut() { done.append(piece) }
+            continues = false
+        }
+        if samples.isEmpty {
+            if !continues { sampleRate = rate; start = time }
+            quietRun = 0; voiced = false
+        }
+        continues = false
         var sum: Float = 0
         samples.reserveCapacity(samples.count + chunk.count)
         for value in chunk {
@@ -59,12 +69,13 @@ public struct CallSpeechTape: Sendable {
         let seconds = Double(samples.count) / Double(rate)
         if seconds >= maxSeconds || (seconds >= minSeconds && Double(quietRun) >= quietSeconds * Double(rate)), let piece = cut() {
             done.append(piece)
+            continues = true
         }
         return done
     }
 
     /// The rest, when the stream ends.
-    public mutating func finish() -> Piece? { cut() }
+    public mutating func finish() -> Piece? { continues = false; return cut() }
 
     private mutating func cut() -> Piece? {
         guard !samples.isEmpty else { return nil }
