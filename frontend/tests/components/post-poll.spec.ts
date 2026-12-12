@@ -6,6 +6,8 @@ test("a poll follows keyboard selection and saves one answer for each question",
   const button = poll.getByRole("button", { name: "Submit answers" });
   await expect(button).toBeDisabled();
   const first = poll.getByRole("radio", { name: /The Harbour/ });
+  const radioWidth = await first.evaluate((input) => input.getBoundingClientRect().width);
+  expect(radioWidth).toBeLessThan(32);
   await first.focus();
   await page.keyboard.press("Space");
   await expect(button).toBeDisabled();
