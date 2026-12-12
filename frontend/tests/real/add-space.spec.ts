@@ -17,7 +17,7 @@ test('Add space saves the new space to the signed-in account after a reload', as
   const form = page.getByRole('dialog', { name: 'Add space' });
   await expect(form).not.toContainText('browser demo');
   await form.getByRole('textbox', { name: 'Space name' }).fill(title);
-  await form.getByRole('textbox', { name: 'Location', exact: true }).fill('Workshop Lane 19');
+  await form.getByRole('searchbox', { name: 'Location', exact: true }).fill('Workshop Lane 19');
   await form.getByRole('textbox', { name: 'City', exact: true }).fill('Berlin');
   if (process.env.SOCIALHUB_EXPORT_PROOF === '1') await page.screenshot({ path: info.outputPath('add-space-form.png') });
   caption.endStep('Enter the new space while signed in.');
