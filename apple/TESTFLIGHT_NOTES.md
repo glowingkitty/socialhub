@@ -6,7 +6,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
-- Drafts (new): … → Drafts in the post composer; encrypted, synced to your devices and the web.
+- Drafts (new): + → Drafts in the post composer; encrypted, synced to your devices and the web.
 - Private background and group photos: checked for nudity on your device only, uploaded encrypted, no AI label. Saving them or a private picture should work.
 - Swipe back (new): swipe from the left edge on a chat, profile, post, event, community or project; the page follows your finger. Past halfway goes back.
 - Hold Send or Post to schedule. Open Scheduled messages or Scheduled posts to edit or cancel.

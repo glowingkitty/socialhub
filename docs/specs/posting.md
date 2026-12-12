@@ -177,7 +177,7 @@ everyone who already had their key (a removed person may have kept old keys and 
 
 ## Drafts
 
-People can keep several unfinished posts. The composer's "…" menu lists Drafts. The list opens a
+People can keep several unfinished posts. The composer's + row has a Drafts button. The list opens a
 draft, starts a new one (the open draft stays stored) or deletes one after a confirmation step.
 The open draft is stored about a second after each change. Posting removes it.
 

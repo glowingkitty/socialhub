@@ -3942,7 +3942,7 @@ display available transcripts and currently have no voice transcription engine.
 
 ## Several encrypted post drafts (12 Dec 2026)
 
-The composer's "…" menu has Drafts on iPhone, iPad and Mac, as on the web. The `PostDraftsSheet`
+The composer's + row has Drafts on iPhone, iPad and Mac, as on the web. The `PostDraftsSheet`
 lists drafts (excerpt, relative time, attachment count, Audio, Poll) and offers Open (the open
 draft shows "Open now"), Delete with a confirmation step, Close and New draft. An account's drafts
 go through the same core ops as the web build:
