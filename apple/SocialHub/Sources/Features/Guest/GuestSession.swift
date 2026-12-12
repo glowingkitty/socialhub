@@ -62,6 +62,13 @@ final class GuestSession {
     var privacySheet: PrivacySheetKind?
     /// The compact account sheet (signup) opened from a guest-only action.
     var signupOpen = false
+    /// The account login route presented over the local profile draft.
+    var profileLoginOpen = false
+
+    func closeProfileLogin() {
+        if !active { dismissPrompt() }
+        profileLoginOpen = false
+    }
     /// The tab the account sheet opens on (Settings → Account and profile → Log in opens "Log in").
     var signupTab = "Sign up" // i18n-ignore
     /// Own profile: the Profile pictures or Backgrounds sheet opened by tapping them.
