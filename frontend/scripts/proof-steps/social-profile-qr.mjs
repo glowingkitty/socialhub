@@ -25,7 +25,7 @@ export async function scanProfile(page, { caption, checkpoint }, { platform, raw
   }, qr);
   caption(`Open Add contact and scan a ${platform} profile QR code.`);
   await page.getByRole("button", { name: "Add contact", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Add contact", exact: true }).click();
+
   const form = page.getByRole("region", { name: "Enter a contact" });
   const linked = form.getByRole("button", { name: `${platform} linked: ${label}` });
   await expect(linked).toBeVisible();

@@ -27,7 +27,7 @@ struct CommunityCreateView: View {
     }
 
     var body: some View {
-        CompactSheet(label: L10n.Groups.newCommunity, maxWidth: 544, bottomAnchored: true, onClose: dismiss) {
+        CommunitySheetFrame(title: L10n.Groups.newCommunity, close: dismiss) {
             CommunitySheetHeader(title: L10n.Groups.newCommunity, close: dismiss)
             communityField(L10n.Groups.communityName, text: $title, limit: 60, identifier: "community-name")
             HStack(spacing: 12) {
@@ -143,6 +143,27 @@ struct CommunityCreateView: View {
     }
 }
 
+struct CommunitySheetFrame<Content: View>: View {
+    let title: String
+    let close: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        BottomSheet(close: close) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12, content: content)
+                    .padding(20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(title)
+        }
+    }
+}
+
 private struct CommunitySheetHeader: View {
     @Environment(\.theme) private var theme
     let title: String
@@ -185,7 +206,7 @@ struct CommunityDetailView: View {
     }
 
     var body: some View {
-        CompactSheet(label: shortTitle, maxWidth: 544, bottomAnchored: true, onClose: close) {
+        CommunitySheetFrame(title: shortTitle, close: close) {
             CommunitySheetHeader(title: shortTitle, close: close)
             if let description = detail["description"].text, !description.isEmpty { Text(description).font(.lexend(16)) }
             if let error { Text(error).font(.lexend(14)).foregroundStyle(theme.accent) }

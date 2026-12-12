@@ -556,9 +556,7 @@ struct PictureLikedByPanel: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.45).ignoresSafeArea()
-                .onTapGesture(perform: close)
-                .accessibilityHidden(true)
+            OverlayBackdrop(tint: Color.black.opacity(0.45), close: close)
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text(ProfilePictureCopy.likedBy).font(.lexend(18.4, .bold)).accessibilityAddTraits(.isHeader)

@@ -4,7 +4,7 @@ export default async function telegramImport(page, { caption }) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error));
   await page.locator(".add-fab").click();
-  await page.getByRole("menuitem", { name: "Import contacts", exact: true }).click();
+  await page.getByRole("link", { name: "Import instead", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Import contacts" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeHidden();
   caption("Add contact opens the shared source picker.");

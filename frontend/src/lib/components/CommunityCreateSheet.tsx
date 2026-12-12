@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import Modal from "#lib/Modal";
+import BottomSheet from "./BottomSheet";
 import { friendlyError } from "#lib/backend/errors";
 import type { CommunityDraft, GroupPhoto } from "#lib/backend/types";
 import { prepareProfilePhoto } from "#lib/demo-post-media";
@@ -64,7 +64,7 @@ export default function CommunityCreateSheet({ spaces, initialSpace, onCreate, o
   }
 
   return (
-    <Modal className="community-create-sheet" aria-labelledby={heading} onClose={() => { if (!busy) onClose(); }}>
+    <BottomSheet className="community-create-sheet" aria-labelledby={heading} onClose={() => { if (!busy) onClose(); }}>
       <header>
         <h2 id={heading}>{t("groups.newCommunity")}</h2>
         <button type="button" className="utility-circle" aria-label={t("groups.a11yCloseNewGroup")} disabled={busy} onClick={onClose}>
@@ -110,6 +110,6 @@ export default function CommunityCreateSheet({ spaces, initialSpace, onCreate, o
             setFile(undefined);
           }
         }} />}
-    </Modal>
+    </BottomSheet>
   );
 }

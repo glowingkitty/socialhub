@@ -1,3 +1,4 @@
+import ActionIcon from "./ActionIcon";
 import { t } from "#lib/i18n";
 import { meetingSummary } from "#lib/meeting-date";
 import VerifiedBadge from "./VerifiedBadge";
@@ -176,7 +177,8 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
     (items().find((item) => item.getAttribute("aria-checked") === "true") ?? items()[0])?.focus();
     const outside = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (!wrap.current?.contains(target) && !document.getElementById(menuId)?.contains(target)) setOpen(false);
+      if (!(target instanceof Element && target.closest(".relation-menu-backdrop")) &&
+          !wrap.current?.contains(target) && !document.getElementById(menuId)?.contains(target)) setOpen(false);
     };
     document.addEventListener("pointerdown", outside, true);
     return () => {
@@ -244,6 +246,8 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
       </button>
       {open
         ? createPortal(
+        <>
+        <div aria-hidden="true" className="relation-menu-backdrop" onClick={() => close()} />
         <div id={menuId} role="menu" aria-label={t("profile.connectionMenu")} className="relation-menu" style={place ? { top: place.top, right: place.right } : undefined} data-component="ProfileHeader">
           {(["met", "close-friend"] as Relation[]).map((value) => (
             <button
@@ -277,11 +281,12 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
                 data-component="ProfileHeader"
               >
                 <span className="relation-check" data-component="ProfileHeader" />
-                {t("profile.removeConnection")}
+                <ActionIcon name="unlink" size={16} />{t("profile.removeConnection")}
               </button>
             </>
           ) : null}
-        </div>,
+        </div>
+        </>,
             document.body,
           )
         : null}

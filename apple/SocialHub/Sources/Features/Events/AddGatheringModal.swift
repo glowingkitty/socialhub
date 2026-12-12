@@ -12,7 +12,6 @@ import SocialHubKit
 struct AddGatheringModal: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @Environment(\.reducedMotion) private var reduced
     let kind: GatheringKind
     let close: () -> Void
 
@@ -21,7 +20,6 @@ struct AddGatheringModal: View {
     @State private var otherPlaces = ""
     @State private var date = Gatherings.defaultNewEventDate
     @State private var time = Gatherings.defaultNewTime
-    @State private var shown = false
     @State private var interests: [OwnInterest] = []
     @FocusState private var focused: Bool
     @FocusState private var locationFocused: Bool
@@ -29,32 +27,15 @@ struct AddGatheringModal: View {
     private var isEvent: Bool { kind == .event }
 
     var body: some View {
-        ZStack {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(Color.hex(0x17231f, alpha: 0x66))
-                .ignoresSafeArea()
-                .onTapGesture(perform: close)
-                .accessibilityHidden(true)
+        BottomSheet(maxWidth: 560, close: close) {
             ScrollView {
-                card
-                    .frame(maxWidth: 520)
-                    .padding(18)
-                    .frame(maxWidth: .infinity)
+                card.frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .defaultScrollAnchor(.center)
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown || reduced ? 0 : 8)
-            .scaleEffect(shown || reduced ? 1 : 0.985)
+            .scrollDismissesKeyboard(.interactively)
         }
         .onDisappear { model.sectionModalOpen = false }
-        .onAppear {
-            model.sectionModalOpen = true
-            withAnimation(reduced ? nil : .timingCurve(0.215, 0.61, 0.355, 1, duration: 0.14)) { shown = true }
-            // No auto-focus: the web dialog focuses its close button, so no keyboard covers the
-            // form until a field is tapped.
-        }
+        .onAppear { model.sectionModalOpen = true }
     }
 
     private var card: some View {

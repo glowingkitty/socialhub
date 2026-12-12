@@ -32,7 +32,8 @@ final class SignalImportUITests: SocialHubUITestCase {
 
     func testPeopleEntryAndDeviceContactsReview() {
         let app = launch(extra: ["-SHDeviceContactsFixture"])
-        let entry = app.buttons["people-contact-import"]
+        app.buttons["add-fab"].tap()
+        let entry = app.buttons["signal-open"]
         waitFor(entry)
         entry.tap()
         waitFor(app.staticTexts["Add your people"])
@@ -56,7 +57,9 @@ final class SignalImportUITests: SocialHubUITestCase {
 
     func testScreenshotSourceOpensFromTheSamePicker() {
         let app = launch()
-        app.buttons["people-contact-import"].tap()
+        app.buttons["add-fab"].tap()
+        waitFor(app.buttons["signal-open"])
+        app.buttons["signal-open"].tap()
         app.buttons["Profile screenshot"].tap()
         waitFor(app.buttons["Choose screenshot"])
         snapshot(app, "\(device)-light-profile-screenshot-import")
@@ -68,7 +71,9 @@ final class SignalImportUITests: SocialHubUITestCase {
         for theme in ["light", "dark"] {
             let app = launch(appearance: theme)
             app.buttons["open-menu"].tap()
-            tapMenuItem(app, "Import contacts")
+            tapMenuItem(app, "menu-add-contact")
+            waitFor(app.buttons["signal-open"])
+            app.buttons["signal-open"].tap()
             waitFor(app.buttons["Signal"])
             snapshot(app, "\(device)-\(theme)-contact-import-source")
             app.buttons["Signal"].tap()
@@ -98,7 +103,7 @@ final class SignalImportUITests: SocialHubUITestCase {
             app.buttons["signal-save"].tap()
             waitFor(app.staticTexts["3 contacts added."])
             app.buttons["Done"].tap()
-            app.buttons["Close add contact"].tap()
+            app.buttons["task-back"].tap()
             app.buttons["open-menu"].tap()
             tapMenuItem(app, "Contact data recovery")
             let repair = app.buttons["Repair data"]

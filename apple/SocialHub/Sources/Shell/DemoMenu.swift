@@ -334,9 +334,6 @@ struct DemoMenu: View {
                 MenuRow(title: L10n.Settings.addContact, trailing: "+") { goToAddContact() }
                     .accessibilityIdentifier("menu-add-contact")
                 if !model.guest.isLive {
-                    MenuRow(title: L10n.Settings.importContacts, trailing: "") {
-                        goToAddContact { AddContactLaunch.shared.importSignal = true }
-                    }
                     MenuRow(title: L10n.Settings.contactRecovery, trailing: "") {
                         goToAddContact { AddContactLaunch.shared.recoverContacts = true }
                     }

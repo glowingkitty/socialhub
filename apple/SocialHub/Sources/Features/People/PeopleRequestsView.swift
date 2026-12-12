@@ -55,8 +55,8 @@ struct PeopleRequestsView: View {
                                  try await decline(model, item)
                              },
                              menu: { item, hide in
-                                 [RequestMenuItem(id: "report", title: MessageRequestCopy.report) { status = ""; reporting = item },
-                                  RequestMenuItem(id: "block", title: MessageRequestCopy.block, danger: true) {
+                                 [RequestMenuItem(id: "report", title: MessageRequestCopy.report, icon: .report) { status = ""; reporting = item },
+                                  RequestMenuItem(id: "block", title: MessageRequestCopy.block, icon: .block, danger: true) {
                                       status = ""
                                       withAnimation(Motion.fade) { blockAsk = (item, hide, false) }
                                   }]

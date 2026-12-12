@@ -620,7 +620,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
           </footer>}
         </div>
         {options && <ActionsMenu label={t("posts.a11yPostOptions")} anchor={options} opener={options.opener} onClose={() => setOptions(undefined)}
-          actions={[{ id: "report", label: t("posts.reportPost"), danger: true, run: () => setReport(true) }]} />}
+          actions={[{ id: "report", icon: "report" as const, label: t("posts.reportPost"), danger: true, run: () => setReport(true) }]} />}
         {report && <PostReport post={post} authorName={postAuthorName(author, post, false, own)}
           onClose={(gone) => { setReport(false); if (gone) dismiss(); }} />}
         {drawerShown && !draft && (

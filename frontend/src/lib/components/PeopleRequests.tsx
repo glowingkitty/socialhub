@@ -127,8 +127,8 @@ export default function PeopleRequests({ messages: given, meet, onAcceptMeet, on
           <p className="request-met-where" data-testid="request-met-where" data-component="PeopleRequests">{metWhereWhen(request)}</p>
         ) : null}
         menu={(request, hide) => [
-          { id: "report", label: t("chats.report"), run: () => { setStatus(""); setReporting(request); } },
-          { id: "block", label: t("chats.block"), danger: true, run: () => { setStatus(""); setBlockAsk({ request, hide, declined: false }); } },
+          { id: "report", icon: "report" as const, label: t("chats.report"), run: () => { setStatus(""); setReporting(request); } },
+          { id: "block", icon: "block" as const, label: t("chats.block"), danger: true, run: () => { setStatus(""); setBlockAsk({ request, hide, declined: false }); } },
         ]}
         followUp={(request, done) => (
           <div className="request-follow-up" role="group" aria-label={t("requests.followUpLabel", { name: request.name })} data-testid="request-follow-up" data-component="PeopleRequests">

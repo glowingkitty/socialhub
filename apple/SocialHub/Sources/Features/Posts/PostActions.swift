@@ -67,6 +67,7 @@ enum PostMenuAction: Equatable {
 struct PostMenuItem: Identifiable, Equatable {
     let id: String
     let title: String
+    let icon: MenuActionIcon
     var danger = false
     var dialog: PostDialog? = nil
     var action: PostMenuAction? = nil
@@ -77,34 +78,34 @@ struct PostMenuItem: Identifiable, Equatable {
     static func items(for post: Post, model: AppModel) -> [PostMenuItem] {
         var items: [PostMenuItem] = []
         if post.editedAt != nil && (post.status == nil || post.status == "published") {
-            items.append(PostMenuItem(id: "history", title: L10n.Posts.editHistory, dialog: .editHistory(post.id)))
+            items.append(PostMenuItem(id: "history", title: L10n.Posts.editHistory, icon: .history, dialog: .editHistory(post.id)))
         }
         if model.sharedVisit.post?.post.id == post.id || PublicPreviewAPI.isPublicAuthor(post.authorId) {
             return items
         }
         guard model.isOwnPost(post) else {
-            return items + [PostMenuItem(id: "report", title: L10n.Posts.reportPost, danger: true, dialog: .report(post.id))]
+            return items + [PostMenuItem(id: "report", title: L10n.Posts.reportPost, icon: .report, danger: true, dialog: .report(post.id))]
         }
         let count = items.count
         items += [
-            PostMenuItem(id: "edit", title: EditCopy.menuItem, dialog: .edit(post.id)),
-            PostMenuItem(id: "paid", title: PaidPartnershipCopy.menuItem(paid: post.paidPartnership == true), action: .togglePaid(post.id)),
+            PostMenuItem(id: "edit", title: EditCopy.menuItem, icon: .edit, dialog: .edit(post.id)),
+            PostMenuItem(id: "paid", title: PaidPartnershipCopy.menuItem(paid: post.paidPartnership == true), icon: .paid, action: .togglePaid(post.id)),
         ]
         if post.poll == nil {
-            items.append(PostMenuItem(id: "audience", title: PostAudienceCopy.menuItem, dialog: .audience(post.id)))
+            items.append(PostMenuItem(id: "audience", title: PostAudienceCopy.menuItem, icon: .audience, dialog: .audience(post.id)))
         }
         if post.status == nil || post.status == "published" {
             items.insert(PostMenuItem(id: "profile-pin",
                                       title: post.profilePinnedAt == nil ? L10n.Posts.pinProfile : L10n.Posts.unpinProfile,
-                                      action: .toggleProfilePin(post.id)), at: count + 1)
+                                      icon: .pin, action: .toggleProfilePin(post.id)), at: count + 1)
         }
         if post.sharedByLink == true && post.audience != "public" {
-            items.append(PostMenuItem(id: "stop-sharing", title: ShareLinkCopy.menuItem, dialog: .stopSharing(post.id)))
+            items.append(PostMenuItem(id: "stop-sharing", title: ShareLinkCopy.menuItem, icon: .unlink, dialog: .stopSharing(post.id)))
         }
         if let title = model.postDownloadTitle(post) {
-            items.append(PostMenuItem(id: "download", title: title, action: .download(post.id)))
+            items.append(PostMenuItem(id: "download", title: title, icon: .download, action: .download(post.id)))
         }
-        items.append(PostMenuItem(id: "delete", title: L10n.Posts.deletePost, danger: true, dialog: .delete(post.id)))
+        items.append(PostMenuItem(id: "delete", title: L10n.Posts.deletePost, icon: .delete, danger: true, dialog: .delete(post.id)))
         return items
     }
 
@@ -115,8 +116,8 @@ struct PostMenuItem: Identifiable, Equatable {
         let ownPost = model.postById(postId).map(model.isOwnPost) ?? false
         return CommentCopy.actions(own: model.isOwnComment(comment), ownPost: ownPost).map { id in
             id == "report"
-                ? PostMenuItem(id: "report-comment", title: CommentCopy.report, danger: true, dialog: .reportComment(postId, comment))
-                : PostMenuItem(id: "delete-comment", title: CommentCopy.delete, danger: true, dialog: .deleteComment(postId, comment))
+                ? PostMenuItem(id: "report-comment", title: CommentCopy.report, icon: .report, danger: true, dialog: .reportComment(postId, comment))
+                : PostMenuItem(id: "delete-comment", title: CommentCopy.delete, icon: .delete, danger: true, dialog: .deleteComment(postId, comment))
         }
     }
 
@@ -500,7 +501,8 @@ struct PostActionsMenu: View {
                     choose(item)
                 } label: {
                     HStack(spacing: 10) {
-                        Circle().fill(ChatActionStyle.color(item.danger ? .delete : .archive)).frame(width: 10, height: 10)
+                        StrokeGlyph(path: item.icon.path, size: 20)
+                            .foregroundStyle(item.danger ? Color.hex(0xc62f2f) : item.icon == .pin ? ChatActionStyle.color(.pin) : theme.ink)
                         Text(item.title).font(.lexend(14.4, .semibold))
                             .foregroundStyle(item.danger ? Color.hex(0xc62f2f) : theme.ink)
                         Spacer(minLength: 0)
@@ -547,9 +549,7 @@ struct AnchoredActionsMenu: View {
             let preferred = self.above || below + height > proxy.size.height - 8 ? above : below
             let y = max(8, min(preferred, proxy.size.height - height - 8))
             ZStack(alignment: .topLeading) {
-                Rectangle().fill(.ultraThinMaterial).overlay(Color.black.opacity(0.27))
-                    .ignoresSafeArea().contentShape(Rectangle())
-                    .onTapGesture(perform: close).accessibilityHidden(true)
+                OverlayBackdrop(close: close)
                 PostActionsMenu(items: items, label: label, menuIdentifier: identifier, itemPrefix: "", choose: choose)
                     .offset(x: x, y: y)
             }

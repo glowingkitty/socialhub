@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import Modal from "#lib/Modal";
+import BottomSheet from "./BottomSheet";
 import { backend } from "#lib/backend";
 import type { SpaceDetails } from "#lib/backend/types";
 import { t } from "#lib/i18n";
@@ -32,7 +32,7 @@ export default function SpaceEditSheet({ space, onClose }: { space: SpaceItem; o
     }
   }
 
-  return <Modal aria-labelledby={titleId} className="community-create-sheet" onClose={() => { if (!busy) onClose(); }}>
+  return <BottomSheet aria-labelledby={titleId} className="community-create-sheet" onClose={() => { if (!busy) onClose(); }}>
     <header>
       <h2 id={titleId}>{t("spaces.editSpace")}</h2>
       <button type="button" className="utility-circle" aria-label={t("common.close")} onClick={onClose} disabled={busy}>
@@ -57,5 +57,5 @@ export default function SpaceEditSheet({ space, onClose }: { space: SpaceItem; o
       {error && <p role="alert">{t("spaces.editSpaceFailed")}</p>}
       <button className="button primary" type="submit" disabled={busy || !detail.title.trim()}>{t("common.save")}</button>
     </form>
-  </Modal>;
+  </BottomSheet>;
 }

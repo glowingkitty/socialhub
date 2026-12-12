@@ -22,39 +22,21 @@ struct ItemComposerCard<Content: View>: View {
     @State private var shown = false
 
     var body: some View {
-        ZStack {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(Color.hex(0x17231f, alpha: 0x66))
-                .ignoresSafeArea()
-                .onTapGesture(perform: close)
-                .accessibilityHidden(true)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) { content() }
-                    .padding(.horizontal, 24).padding(.top, 26).padding(.bottom, 24)
-                    .background(RoundedRectangle(cornerRadius: 25, style: .continuous).fill(theme.page))
-                    .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                    .overlay(alignment: .topTrailing) {
-                        Button(action: close) {
-                            Text("×").font(.lexend(20.8)).foregroundStyle(theme.ink)
-                                .frame(width: 34, height: 34)
-                                .background(Circle().fill(theme.surfaceSoft))
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(L10n.Common.close)
-                        .accessibilityIdentifier("item-composer-close")
-                        .padding(.top, 12).padding(.trailing, 13)
-                    }
-                    .shadow(color: .black.opacity(0.2), radius: 40, x: 0, y: 25)
-                    .frame(maxWidth: 560)
-                    .padding(bottomSheet ? 0 : 14)
-                    .frame(maxWidth: .infinity)
+        Group {
+            if bottomSheet {
+                BottomSheet(maxWidth: 620, close: close) {
+                    fields
+                }
+            } else {
+                ZStack {
+                    OverlayBackdrop(tint: Color.hex(0x17231f, alpha: 0x66), close: close)
+                    fields
+                        .frame(maxWidth: 560)
+                        .padding(14)
+                        .opacity(shown ? 1 : 0)
+                        .offset(y: shown || reduced ? 0 : 8)
+                }
             }
-            .defaultScrollAnchor(bottomSheet ? .bottom : .top, for: .alignment)
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown || reduced ? 0 : 8)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
@@ -64,6 +46,31 @@ struct ItemComposerCard<Content: View>: View {
             withAnimation(reduced ? nil : .timingCurve(0.215, 0.61, 0.355, 1, duration: 0.14)) { shown = true }
         }
         .onDisappear { model.sectionModalOpen = false }
+    }
+
+    private var fields: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) { content() }
+                .padding(.horizontal, 24).padding(.top, 26).padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 25, style: .continuous).fill(theme.page))
+                .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+                .overlay(alignment: .topTrailing) {
+                    Button(action: close) {
+                        Text("×").font(.lexend(20.8)).foregroundStyle(theme.ink)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(theme.surfaceSoft))
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(L10n.Common.close)
+                    .accessibilityIdentifier("item-composer-close")
+                    .padding(.top, 12).padding(.trailing, 13)
+                }
+                .shadow(color: .black.opacity(0.2), radius: 40, x: 0, y: 25)
+        }
+        .defaultScrollAnchor(bottomSheet ? .bottom : .top, for: .alignment)
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
     }
 }
 

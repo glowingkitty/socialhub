@@ -1,0 +1,32 @@
+const paths = {
+  unread: <path d="M4 6h16v12H4zM4 7l8 6 8-6" />,
+  pin: <path d="M14 3l7 7-3 1-4 4 1 5-2 1-4-5-5 5-1-1 5-5-5-4 1-2 5 1 4-4z" />,
+  remind: <path d="M12 21a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zM18 16V11a6 6 0 0 0-12 0v5l-2 2h16z" />,
+  archive: <path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" />,
+  delete: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />,
+  mute: <path d="M11 5 6 9H3v6h3l5 4zM16 9l6 6M22 9l-6 6" />,
+  history: <><path d="M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6" /><path d="M12 7v5l3 2" /></>,
+  edit: <path d="M4 20l5-1 11-11-4-4L5 15zM14 6l4 4" />,
+  paid: <><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M3 10h18m-14 4h3" /></>,
+  audience: <><circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="4" ry="9" /><path d="M3 12h18" /></>,
+  unlink: <path d="M10 7l2-2a5 5 0 0 1 7 7l-2 2m-3 3-2 2a5 5 0 0 1-7-7l2-2m-3-6 16 16" />,
+  download: <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />,
+  report: <path d="M5 22V3h14l-3 5 3 5H5" />,
+  block: <><circle cx="12" cy="12" r="9" /><path d="M6 6l12 12" /></>,
+  chat: <path d="M20 17H9l-5 3V5h16zM8 9h8m-8 4h5" />,
+  reply: <path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6v1" />,
+  copy: <path d="M11 8h6a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-6a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />,
+  unpin: <path d="M14 3l7 7-3 1-4 4 1 5-2 1-4-5-5 5-1-1 5-5-5-4 1-2 5 1 4-4zM3 3l18 18" />,
+  forward: <path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6v1" />,
+  select: <><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>,
+  group: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3M16 5a3 3 0 0 1 0 6m5 9v-3a4 4 0 0 0-3-4" /></>,
+};
+
+export type ActionIconName = keyof typeof paths;
+
+export default function ActionIcon({ name, size = 20 }: { name: ActionIconName; size?: number }) {
+  return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none"
+    stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" data-action-icon={name}>
+    {paths[name]}
+  </svg>;
+}

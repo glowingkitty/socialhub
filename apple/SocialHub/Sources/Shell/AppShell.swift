@@ -105,8 +105,6 @@ struct AppShell: View {
     @Environment(\.reducedMotion) private var reduced
     @State private var collapsedControls: AppSection?
     @State private var chromeHidden = false
-    @State private var peopleAddOpen = false
-    @State private var peopleAddFrame = CGRect.zero
     @State private var keyboardOpen = false
     @State private var keyboardDocked = false
     @State private var activeSearch: AppModel.SearchScope?
@@ -127,7 +125,7 @@ struct AppShell: View {
     private var callScreenOpen: Bool { model.calls?.current != nil && model.calls?.minimized == false }
 
     private var keepControlsVisible: Bool {
-        peopleAddOpen || keyboardOpen || activeSearch != nil || model.section == .addContact || model.overlay != .none
+        keyboardOpen || activeSearch != nil || model.section == .addContact || model.overlay != .none
             || model.sectionModalOpen || !model.chromeHolds.isEmpty
             || model.topRoute?.allowsScrollChrome == false
     }
@@ -142,9 +140,8 @@ struct AppShell: View {
             // splits like a ≥ 900px window although its safe area is narrower (LandscapeLayout).
             let screen = ScreenLayout(proxy)
             let wide = screen.wide
-            let fullScreen = model.section == .addContact
-            let addContactSplit = wide && fullScreen
-            let paneOpen = wide && model.topRoute != nil && !fullScreen
+            let addContactOpen = model.section == .addContact
+            let paneOpen = wide && model.topRoute != nil && !addContactOpen
             // The share page is full-screen on phones (no top bar or bottom bar), like the web.
             let shareFull = !wide && model.topRoute == .shareProfile
             let ownPane = model.topRoute?.isOwnProfile == true
@@ -161,8 +158,8 @@ struct AppShell: View {
                 if !wide, case .chat = model.topRoute { return true }
                 return false
             }()
-            // The tab bar shows on phones everywhere but Share (and add contact).
-            let navShown = !wide && !fullScreen && !shareFull
+            // The People tab stays behind the Add contact sheet.
+            let navShown = !wide && !shareFull
             let chrome = ScrollChrome(hidden: hidden, locked: keepControlsVisible,
                                       collapse: !paneOpen && !hidden && !keepControlsVisible ? {
                                           if !desktopInteracting { chromeHidden = true }
@@ -180,17 +177,8 @@ struct AppShell: View {
                         .zIndex(34)
                 }
 
-                if addContactSplit {
-                    HStack(alignment: .top, spacing: 0) {
-                        sectionHost(width: Self.listColumn, wide: true, paneOpen: true, showing: .people)
-                            .frame(width: Self.listColumn)
-                        sectionHost(width: proxy.size.width - Self.listColumn - Self.paneGap, wide: true, paneOpen: true)
-                            .clipShape(RoundedRectangle(cornerRadius: 35))
-                            .padding(.top, Self.paneGap).padding(.trailing, Self.paneGap).padding(.bottom, Self.paneGap)
-                    }
-                } else if fullScreen {
-                    sectionHost(width: proxy.size.width, wide: wide, paneOpen: false)
-                        .transition(.move(edge: .trailing))
+                if addContactOpen {
+                    sectionHost(width: proxy.size.width, wide: wide, paneOpen: false, showing: .people)
                 } else if paneOpen {
                     HStack(alignment: .top, spacing: 0) {
                         sectionHost(width: Self.listColumn, wide: true, paneOpen: true)
@@ -246,7 +234,7 @@ struct AppShell: View {
                     }
                 }
 
-                if (!fullScreen || addContactSplit) && !chatOwnsTop && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull && (wide || !ownPane) {
+                if !chatOwnsTop && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull && (wide || !ownPane) {
                     VStack(spacing: 0) {
                         TopBar(openMenu: { toggle(.menu) },
                                // A guest first chooses a username and accepts the terms (web `openOwn`).
@@ -256,7 +244,7 @@ struct AppShell: View {
                                        animate(reduced, Motion.page(reduced:)) { model.openOwnProfile() }
                                    }
                                },
-                               showsProfileUtilities: !ownPane && !addContactSplit,
+                               showsProfileUtilities: !ownPane,
                                showsMenu: !backAtTop)
                             .environment(\.shellControlInteraction, controlInteraction)
                             .disabled(hidden)
@@ -277,7 +265,7 @@ struct AppShell: View {
                             .animation(Motion.chrome(reduced: reduced), value: hidden)
                         Spacer(minLength: 0)
                     }
-                    .frame(width: paneOpen || addContactSplit ? Self.listColumn : nil)
+                    .frame(width: paneOpen ? Self.listColumn : nil)
                     .zIndex(2)
                 }
 
@@ -285,7 +273,7 @@ struct AppShell: View {
                 // keeps it (web `.chat-pane-open .nav-position`).
                 // Every detail screen keeps the tab bar (owner request, 29 Nov 2026; web
                 // `.detail-pane-open .nav-position`).
-                if !fullScreen && !shareFull {
+                if !shareFull {
                     bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: navBottom,
                                  safeBottom: proxy.safeAreaInsets.bottom, hidden: hidden || callScreenOpen)
                         .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
@@ -295,7 +283,7 @@ struct AppShell: View {
                         .ignoresSafeArea(.keyboard, edges: .bottom)
                         .zIndex(3)
                 }
-                if model.showsOwnPostComposer && !fullScreen {
+                if model.showsOwnPostComposer && !addContactOpen {
                     FloatingAddButton(label: L10n.Shell.writePost, identifier: "profile-post-add") {
                         model.requestAdd(in: .profile)
                     }
@@ -400,21 +388,8 @@ struct AppShell: View {
                     SignupInterestsSheet(close: { withAnimation(Motion.fade) { model.signupInterestsOpen = false; model.signupImportOpen = true } })
                         .zIndex(31)
                 }
-                if peopleAddOpen {
-                    AnchoredActionsMenu(buttonFrame: peopleAddFrame, label: L10n.A11y.addContact, identifier: "people-add-options",
-                                        items: [PostMenuItem(id: "people-add-scan", title: L10n.A11y.addContact),
-                                                PostMenuItem(id: "people-contact-import", title: L10n.AddContact.importContacts)],
-                                        above: true, close: { peopleAddOpen = false }) { item in
-                        peopleAddOpen = false
-                        if item.id == "people-add-scan" { go(.addContact) }
-                        else { model.contactImportOpen = true }
-                    }
-                    .zIndex(140)
-                }
-                if model.contactImportOpen || model.signupImportOpen || model.guest.live?.signupPeopleStep == true {
-                    let onboarding = model.signupImportOpen || model.guest.live?.signupPeopleStep == true
-                    SignalImportView(onboarding: onboarding) {
-                        model.contactImportOpen = false
+                if model.signupImportOpen || model.guest.live?.signupPeopleStep == true {
+                    SignalImportView(onboarding: true) {
                         model.signupImportOpen = false
                         model.guest.live?.signupPeopleStep = false
                     }
@@ -512,7 +487,15 @@ struct AppShell: View {
             // The open post menu sits over everything under its card's options button.
             .blur(radius: model.postMenu != nil || model.commentMenu != nil || model.peopleSetupField != nil ? 7 : 0)
             .animation(Motion.small(reduced: reduced), value: model.postMenu != nil || model.commentMenu != nil)
-            .accessibilityHidden(model.peopleSetupField != nil || model.communitySheet != nil)
+            .allowsHitTesting(!addContactOpen && model.communitySheet == nil)
+            .accessibilityHidden(addContactOpen || model.peopleSetupField != nil || model.communitySheet != nil)
+            .overlay {
+                if addContactOpen {
+                    AddContactScreen(inSheet: true)
+                        .environment(\.screenLayout, screen)
+                        .transition(.identity)
+                }
+            }
             .overlay {
                 if let field = model.peopleSetupField {
                     PeopleFilterSetupSheet(field: field)
@@ -599,7 +582,7 @@ struct AppShell: View {
                                 || model.guest.live?.signupPhotoStep != nil
                                 || model.contactMedia != nil || model.visibleProfileMedia != nil || model.connectionScan != nil || model.guest.profileMediaSheet != nil || model.guest.live?.signupBackgroundStep == true
                                 || model.guest.live?.signupInterestsStep == true || model.signupInterestsOpen
-                                || model.contactImportOpen || model.signupImportOpen || model.guest.live?.signupPeopleStep == true
+                                || model.signupImportOpen || model.guest.live?.signupPeopleStep == true
                                 || model.guest.legalDoc != nil || model.postDialog != nil || model.postMenu != nil
                                 || model.commentMenu != nil || model.itemSheet != nil)
             .onChange(of: model.topRoute) { _, _ in model.postMenu = nil; model.commentMenu = nil }
@@ -684,11 +667,12 @@ struct AppShell: View {
     }
 
     private func bottomChrome(paneOpen: Bool, wide: Bool, navBottom: CGFloat, safeBottom: CGFloat, hidden: Bool) -> some View {
+        let section = model.section == .addContact ? .people : model.section
         let phoneDetail = !wide && model.topRoute != nil
         let showFabs = !phoneDetail && model.section != .profile
         let collapsed = hidden || collapsedControls == model.section
         return ZStack(alignment: .bottom) {
-            BottomNav(active: model.section, widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth, select: go)
+            BottomNav(active: section, widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth, select: go)
                 .offset(x: paneOpen ? -7 : 0)
                 .disabled(hidden)
                 .padding(.horizontal, 8)
@@ -702,10 +686,10 @@ struct AppShell: View {
                 .allowsHitTesting(!hidden)
                 .accessibilityHidden(hidden)
                 .padding(.bottom, wide ? 4 : 0)
-            FloatingButtons(section: model.section, visible: showFabs, collapsed: collapsed,
+            FloatingButtons(section: section, visible: showFabs, collapsed: collapsed,
                             wide: wide, split: paneOpen,
                             expand: revealControls, addVisible: model.section != .posts || model.topRoute?.hasProfileControls != true,
-                            onAdd: add, onAddFrame: { if model.section == .people { peopleAddFrame = $0 } })
+                            onAdd: add)
                 .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12)
                 .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
         }
@@ -789,7 +773,7 @@ struct AppShell: View {
 
     private func add() {
         switch model.section {
-        case .people: peopleAddOpen = true
+        case .people: go(.addContact)
         default: model.requestAdd(in: model.section)
         }
     }

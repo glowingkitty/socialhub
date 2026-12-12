@@ -1,4 +1,5 @@
-import { useState } from "react";
+import ActionsMenu from "./ActionsMenu";
+import { useRef, useState } from "react";
 import "./StickerMessage.css";
 import { backend } from "#lib/backend";
 import { stickerSrc } from "#lib/media";
@@ -33,7 +34,8 @@ async function base64(url: string) {
  * pack's link, and Report, which sends the decrypted still frame along (docs/specs/stickers.md).
  */
 export default function StickerMessage({ sticker, messageId, chatId, own }: Props) {
-  const [menu, setMenu] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [dialog, setDialog] = useState<"" | "report" | "pack">("");
   const [reported, setReported] = useState(false);
   const source = sticker.own && chatId ? messageStickerSource(chatId, messageId, sticker.own) : null;
@@ -66,38 +68,17 @@ export default function StickerMessage({ sticker, messageId, chatId, own }: Prop
             </button>
           ) : null}
           {report ? (
-            <span
-              className="sticker-more"
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && menu) {
-                  event.stopPropagation();
-                  setMenu(false);
-                }
-              }}
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMenu(false);
-              }}
-              data-component="StickerMessage"
-            >
-              <button type="button" className="sticker-more-toggle" aria-label={t("stickers.a11yMoreForSticker")} aria-expanded={menu} onClick={() => setMenu(!menu)} data-component="StickerMessage">
-                ⋯
-              </button>
-              {menu ? (
-                <span role="menu" className="sticker-menu" data-component="StickerMessage">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={reported}
-                    onClick={() => {
-                      setMenu(false);
-                      setDialog("report");
-                    }}
-                    data-component="StickerMessage"
-                  >
-                    {reported ? t("stickers.reported") : t("stickers.reportSticker")}
-                  </button>
-                </span>
-              ) : null}
+            <span className="sticker-more" data-component="StickerMessage">
+              <button ref={more} type="button" className="sticker-more-toggle" aria-label={t("stickers.a11yMoreForSticker")}
+                aria-haspopup="menu" aria-expanded={!!menu} data-component="StickerMessage" onClick={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  setMenu({ x: rect.right, y: rect.bottom + 6 });
+                }}>⋯</button>
+              {menu && <ActionsMenu label={t("stickers.a11yMoreForSticker")} anchor={menu} opener={more.current}
+                onClose={() => setMenu(null)} actions={[
+                  { id: "report", icon: "report", label: t(reported ? "stickers.reported" : "stickers.reportSticker"),
+                    danger: true, disabled: reported, run: () => setDialog("report") },
+                ]} />}
             </span>
           ) : null}
         </div>

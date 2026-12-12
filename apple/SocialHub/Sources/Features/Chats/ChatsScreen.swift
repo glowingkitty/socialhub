@@ -375,9 +375,7 @@ struct ChatsScreen: View {
         let below = row.midY + 20
         let y = below + height + 8 <= size.height ? below : max(8, row.minY - height + 20)
         return ZStack(alignment: .topLeading) {
-            Color.clear.contentShape(Rectangle())
-                .onTapGesture { closeOpenRow() }
-                .accessibilityHidden(true)
+            OverlayBackdrop(close: closeOpenRow)
             ChatActionsMenu(chat: chat, now: now) { action in act(action, on: chat.id) }
                 .offset(x: x, y: y)
                 .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
@@ -832,16 +830,7 @@ struct NewChatChooser: View {
     }
 
     private var chooser: some View {
-        ZStack {
-            theme.scrim
-                .ignoresSafeArea()
-                .onTapGesture(perform: close)
-                .accessibilityHidden(true)
-            dialog
-                .frame(maxWidth: 448)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 90)
-        }
+        BottomSheet(maxWidth: 448, close: close) { dialog }
     }
 
     private var dialog: some View {

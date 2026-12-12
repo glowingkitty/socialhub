@@ -156,18 +156,24 @@ final class ChatMediaUITests: SocialHubUITestCase {
             waitFor(app.descendants(matching: .any)["chat-message-dialog"])
             XCTAssertEqual(action.frame, originalFrame)
             XCTAssertFalse(app.descendants(matching: .any)["chat-focused-message"].exists)
+            for (id, label) in [("reply", "Reply"), ("copy", "Copy"), ("pin", "Pin"), ("forward", "Forward"),
+                                ("delete", "Delete"), ("select", "Select")] {
+                let button = app.buttons["message-action-\(id)"]
+                waitFor(button)
+                XCTAssertEqual(button.label, label)
+            }
             snapshot(app, "\(device)-\(appearance)-chat-message-actions")
-            app.buttons["Reply"].tap()
+            app.buttons["message-action-reply"].tap()
             waitFor(app.buttons["chat-reply-preview"])
             snapshot(app, "\(device)-\(appearance)-chat-reply-draft")
             app.buttons["Dismiss reply"].tap()
             action.press(forDuration: 0.6)
-            app.buttons["Pin"].tap()
+            app.buttons["message-action-pin"].tap()
             waitFor(app.buttons["chat-message-pin"])
             snapshot(app, "\(device)-\(appearance)-chat-message-pin")
             app.buttons["chat-message-pin"].tap()
             action.press(forDuration: 0.6)
-            app.buttons["Forward"].tap()
+            app.buttons["message-action-forward"].tap()
             waitFor(app.textFields["Search chats"])
             snapshot(app, "\(device)-\(appearance)-chat-forward-picker")
             app.buttons["Close"].tap()

@@ -1,10 +1,13 @@
+import ActionIcon, { type ActionIconName } from "./ActionIcon";
 import FocusMenu from "./FocusMenu";
 import "./ChatActionsMenu.css";
 
 export interface MenuAction {
   id: string;
   label: string;
+  icon: ActionIconName;
   danger?: boolean;
+  disabled?: boolean;
   run: () => void;
 }
 
@@ -31,10 +34,10 @@ export default function ActionsMenu({ label, actions, anchor, opener, onClose }:
         }
       }}>
       {actions.map((action) => (
-        <button key={action.id} type="button" role="menuitem" tabIndex={-1} data-menu-item data-component="ChatActionsMenu"
-          className={`focus-menu-item chat-menu-item ${action.danger ? "delete" : "archive"}`} data-danger={action.danger || undefined}
+        <button key={action.id} type="button" role="menuitem" tabIndex={-1} disabled={action.disabled} data-menu-item data-component="ChatActionsMenu"
+          className="focus-menu-item chat-menu-item" data-danger={action.danger || undefined}
           onClick={() => close(action.run)}>
-          <span className="chat-menu-dot" aria-hidden="true" />
+          <ActionIcon name={action.icon} />
           {action.label}
         </button>
       ))}

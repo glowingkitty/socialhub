@@ -161,6 +161,14 @@ h1[data-component="ProfileHeader"] {
   position: relative;
   display: flex;
 }
+.relation-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 89;
+  background: rgb(0 0 0 / .15);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
 .relation-menu[data-component="ProfileHeader"] {
   position: fixed;
   z-index: 90;

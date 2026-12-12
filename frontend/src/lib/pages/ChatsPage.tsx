@@ -1,3 +1,4 @@
+import BottomSheet from "#lib/components/BottomSheet";
 import { messageTime } from "#lib/message-presentation";
 import { demoSchedules } from "#lib/scheduled-messages";
 import { appendFixtureMessage } from "#lib/fixture-messages";
@@ -46,6 +47,7 @@ import { panels, openPanel, closePanel, historyBackLabel } from "#lib/panels";
 import { demo, ui, notify, personById, saveDemo, startChat } from "#lib/demo";
 import type { Person } from "#lib/types";
 import ChatListItem from "#lib/components/ChatListItem";
+import ActionIcon from "#lib/components/ActionIcon";
 import CommunityChatRow from "#lib/components/CommunityChatRow";
 import CommunityDetailSheet from "#lib/components/CommunityDetailSheet";
 import CommunityCreateSheet from "#lib/components/CommunityCreateSheet";
@@ -1614,7 +1616,7 @@ export default function ChatsPage({
         </section>
       </div>
       {state.chooserOpen ? (
-        <Modal
+        <BottomSheet
           aria-labelledby={"new-chat-title"}
           onClose={() => { state.chooserOpen = false; state.directChooser = false; }}
           className={["sc-chatspage"].filter(Boolean).join(" ")}
@@ -1643,7 +1645,7 @@ export default function ChatsPage({
               state.directChooser = true;
               document.querySelector<HTMLInputElement>("dialog .people-search input")?.focus();
             }}>
-            <span className="sc-chatspage new-group-icon" aria-hidden="true"><Icon name="chats" width={22} height={22} /></span>
+            <span className="sc-chatspage new-group-icon" aria-hidden="true"><ActionIcon name="chat" size={22} /></span>
             <strong>{t("groups.communityNewChat")}</strong>
           </button>}
           {!state.directChooser && <>
@@ -1747,7 +1749,7 @@ export default function ChatsPage({
               </>
             )}
           </div>
-        </Modal>
+        </BottomSheet>
       ) : null}
       {state.newCommunity && backend().communities && <CommunityCreateSheet
         spaces={demo.spaces.filter(space => space.live === true)}

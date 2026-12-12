@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import Modal from "#lib/Modal";
+import BottomSheet from "./BottomSheet";
 import { backend } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
 import type { CommunityRequest, CommunityView } from "#lib/backend/types";
@@ -78,7 +78,7 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose,
   const member = detail?.membership?.state === "active";
   const pending = detail?.request?.state === "pending";
   return (
-    <Modal className="community-create-sheet" aria-labelledby={heading} onClose={onClose}>
+    <BottomSheet className="community-create-sheet" aria-labelledby={heading} onClose={onClose}>
       <header>
         <h2 id={heading}>{detail?.title ?? channels[0]?.community?.title ?? t("groups.communityTab")}</h2>
         <button type="button" className="utility-circle" aria-label={t("common.close")} onClick={onClose}>
@@ -164,6 +164,6 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose,
           <p>{t("groups.communityHistoryHelp")}</p>
         </>}
       </>}
-    </Modal>
+    </BottomSheet>
   );
 }

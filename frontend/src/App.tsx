@@ -1,3 +1,4 @@
+import BottomSheet from "#lib/components/BottomSheet";
 import AppLockScreen from "#lib/components/AppLockScreen";
 import { startAppLock } from "#lib/app-lock";
 import {
@@ -65,9 +66,9 @@ function Screen({ section }: { section: Section }) {
         return <div className="signal-import-shell"><ContactRecovery onRecover={recoverLocalContacts}
           onClose={() => goto(sectionHref("people", { query: { recover: null } }))} /></div>;
       }
-      return ["contacts", "signal", "telegram"].includes(page.url.searchParams.get("import") ?? "") ? <SignalImportPage url={page.url} /> : <AddContactPage peopleBehind={REAL_BACKEND
-        ? guestAccount ? <GuestBrowse section="people" onSignup={() => guestAccount("signup")} /> : <PeoplePage inShell />
-        : undefined} />;
+      return ["contacts", "signal", "telegram"].includes(page.url.searchParams.get("import") ?? "")
+        ? <SignalImportPage url={page.url} />
+        : <AddContactPage inSheet />;
     case "profile":
       return <ProfilePage />;
   }
@@ -250,12 +251,25 @@ export default function App() {
   else if (/^\/dev\/preview\/?$/.test(page.url.pathname))
     content = <PreviewLibrary />;
   else if (page.url.pathname.startsWith("/dev/preview/")) content = <Preview />;
-  else
+  else {
+    const contactSheetOpen = section === "add_contact";
+    const shellSection = contactSheetOpen ? "people" : section;
     content = (
-      <AppShell section={section}>
-        <AnimatedSections section={section} />
-      </AppShell>
+      <>
+        <AppShell section={shellSection} obscured={contactSheetOpen}>
+          <AnimatedSections section={shellSection} />
+        </AppShell>
+        {contactSheetOpen && <BottomSheet aria-label={t("shell.sectionAddContact")} className="add-contact-sheet"
+          onClose={() => {
+            const edit = page.url.searchParams.get("edit");
+            void goto(sectionHref("people", { preservePanel: false, query: { panel: edit ? `contact:${edit}` : null } }));
+            if (!edit) requestAnimationFrame(() => document.querySelector<HTMLElement>(".add-fab")?.focus({ preventScroll: true }));
+          }}>
+          <Screen section="add_contact" />
+        </BottomSheet>}
+      </>
     );
+  }
   if (AccountGate && !page.url.pathname.startsWith("/dev/") && !legalDoc && !removal) content = <AccountGate>{content}</AccountGate>;
   const lockable = !page.url.pathname.startsWith("/dev/") && !legalDoc;
   return (

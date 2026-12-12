@@ -110,7 +110,7 @@ struct SpaceEditView: View {
     @State private var hasError = false
 
     var body: some View {
-        CompactSheet(label: L10n.Spaces.editSpace, maxWidth: 544, bottomAnchored: true, onClose: dismiss) {
+        CommunitySheetFrame(title: L10n.Spaces.editSpace, close: dismiss) {
             HStack {
                 Text(L10n.Spaces.editSpace).font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
                 Spacer()
