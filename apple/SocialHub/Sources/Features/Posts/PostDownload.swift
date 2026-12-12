@@ -12,7 +12,7 @@ extension AppModel {
             || post.attachments?.contains(where: { $0.document != nil }) == true {
             return L10n.Posts.downloadAttachments
         }
-        let kinds = guest.live?.postMediaItems[post.id]?.map(\.isVideo) ?? (post.attachments ?? []).map(\.isVideo)
+        let kinds = guest.live?.postMediaItems[post.id]?.filter { $0.audioClip == nil }.map(\.isVideo) ?? (post.attachments ?? []).map(\.isVideo)
         guard !kinds.isEmpty else { return nil }
         let videos = kinds.count(where: { $0 })
         let photos = kinds.count - videos
@@ -46,7 +46,7 @@ extension AppModel {
             let url = folder.appendingPathComponent(documentName(document.filename))
             let bytes: Data
             if let items = guest.live?.postMediaItems[post.id] ?? publicPostMedia[post.id],
-               let item = items.sorted(by: { $0.index < $1.index })[safe: position] {
+               let item = items.filter({ $0.audioClip == nil }).sorted(by: { $0.index < $1.index })[safe: position] {
                 bytes = try await postMediaBytes(post: post.id, index: item.index, part: .document)
             } else if let attachment = post.attachments?[safe: position], attachment.document != nil {
                 bytes = try Data(contentsOf: postMedia.url(attachment, .document))
@@ -97,7 +97,7 @@ extension AppModel {
             return candidate
         }
 
-        if let live = guest.live, let items = live.postMediaItems[post.id], !items.isEmpty {
+        if let live = guest.live, let items = live.postMediaItems[post.id]?.filter({ $0.audioClip == nil }), !items.isEmpty {
             let extensions = ["image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
                               "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm"]
             for (position, item) in items.sorted(by: { $0.index < $1.index }).enumerated() {

@@ -16,9 +16,10 @@ export default async function (page, { checkpoint, caption }) {
   await checkpoint("onboarding");
   await onboarding.getByRole("button", { name: "Skip for now" }).click();
   await page.goto(new URL("/#people", base).href);
-  await page.getByRole("link", { name: "Add your people", exact: true }).click();
+  await page.locator(".add-fab").click();
+  await page.getByRole("menuitem", { name: "Import contacts", exact: true }).click();
   await expect(page.locator(".contact-import").getByRole("heading", { name: "Add your people" })).toBeVisible();
-  caption("Open Add your people from the People page.");
+  caption("Open Import contacts from the People plus button.");
   await expect(page.getByRole("button", { name: "Telegram", exact: true })).toBeVisible();
   await page.waitForTimeout(1050);
   await checkpoint("sources");

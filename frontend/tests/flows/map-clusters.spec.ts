@@ -7,8 +7,7 @@ import { mockPlaces } from '../contact-helpers';
 
 const SECTIONS = [
   ['events', 'Map of events', 'events'],
-  // Bubbles say "communities" since 3dca7323 (CommunityLeaflet); the route stays #spaces.
-  ['spaces', 'Map of communities', 'communities'],
+  ['spaces', 'Map of spaces', 'spaces'],
 ] as const;
 
 /** Tiles answer after a delay, like the real tile server, so an empty frame would show. */

@@ -1,3 +1,4 @@
+import { stopSpeechForVoice } from "#lib/read-aloud/player";
 /**
  * Voice messages and files in a chat bubble (docs/specs/chat-files.md).
  *
@@ -118,6 +119,7 @@ export function Voice({ chat, message, index, item, summary }: {
   }, [playing]);
   function toggle() {
     if (current) { pausedNow(slot); return; }
+    stopSpeechForVoice();
     allowMedia(chat, message, index);
     setWanted(true);
     playingNow(slot);
@@ -241,7 +243,7 @@ function TranscribeHere({ chat, message, index }: { chat: Conversation; message:
 }
 
 /** The first two lines of the transcript; "Show more" opens all of it when it is longer (docs/specs/voice-transcription.md). */
-function Transcript({ text, lang, rough, timings, time }: {
+export function Transcript({ text, lang, rough, timings, time }: {
   text: string; lang?: string; rough?: boolean; timings?: TranscriptWord[]; time?: number;
 }) {
   const clean = text.trim();

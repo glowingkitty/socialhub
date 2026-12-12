@@ -5,7 +5,7 @@ import type { Post } from "#lib/types";
 let current: HTMLVideoElement | undefined;
 
 /** The visible card plays silently. Its poster stays visible while the video starts. */
-export default function FeedVideo({ post, enabled }: { post: Post; enabled: boolean }) {
+export default function FeedVideo({ post, enabled, voicePlaying }: { post: Post; enabled: boolean; voicePlaying?: boolean }) {
   const box = useRef<HTMLSpanElement>(null);
   const player = useRef<HTMLVideoElement>(null);
   const [nearby, setNearby] = useState(false);
@@ -63,6 +63,15 @@ export default function FeedVideo({ post, enabled }: { post: Post; enabled: bool
       if (current === video) current = undefined;
     };
   }, [enabled, visible, source]);
+
+  useEffect(() => {
+    const video = player.current;
+    if (!video) return;
+    video.volume = 0.15;
+    // Some mobile browsers ignore element volume. Keep the clip intelligible in that case.
+    video.muted = !voicePlaying || video.volume > 0.16;
+    if (voicePlaying && visible && video.paused) void video.play().catch(() => undefined);
+  }, [voicePlaying, nearby, visible, source, enabled]);
 
   return <span ref={box} className="feed-video" aria-hidden="true">
     {enabled && nearby && source ? <video ref={player} src={source} muted playsInline loop preload="auto"

@@ -30,6 +30,12 @@ export_out_dir() {
 # Corepack resolves pnpm from the package.json in the current directory: always run it in frontend/.
 pn() { (cd "$root/frontend" && corepack pnpm "$@"); }
 step() { printf '\n=== %s ===\n' "$*"; }
+proof_speech() {
+  # Synthetic speech from the existing Whistle proof. Keep it outside the checkout.
+  export SOCIALHUB_PROOF_SPEECH=/tmp/proof-speech.wav
+  curl -fsSL -o "$SOCIALHUB_PROOF_SPEECH" \
+    https://raw.githubusercontent.com/larsbrubaker/whistle-rust/8ade7ab7920183dfa145bf7f04d9685ab6c839d8/test-data/clips/en_samantha.wav
+}
 frontend_deps() {
   [[ -d frontend/node_modules ]] && return 0
   step "pnpm install"
@@ -147,6 +153,9 @@ run_suite() {
         node frontend/scripts/check-pwa-release.mjs "$SOCIALHUB_ORIGIN" frontend/build-real
       fi
       step "Playwright (real backend)"
+      if [[ "${SOCIALHUB_EXPORT_PROOF:-}" == 1 && " $* " == *" tests/real/post-audio.spec.ts "* ]]; then
+        proof_speech
+      fi
       local result=0
       pn exec playwright test -c playwright.real.config.ts "$@" || result=$?
       if [[ $result -ne 0 ]]; then
@@ -224,15 +233,13 @@ run_suite() {
       # has a stub when its WASM is missing.
       rust_toolchain; wasm_bindgen
       step "Signal-import WASM"; scripts/build-signal-import.sh
-      if [[ " $* " == *"proof-steps/whistle.mjs"* ]]; then
+      if [[ " $* " == *"proof-steps/whistle.mjs"* || " $* " == *"proof-steps/post-audio"* ]]; then
         # The real transcriber for its proof: WASM, pinned model, and a synthetic speech clip
         # from whistle-rust's test data (fetched for this run, never committed).
         step "Whistle WASM, model and speech clip"
         scripts/build-whistle.sh
         (cd frontend && node scripts/fetch-whistle-model.mjs)
-        export SOCIALHUB_PROOF_SPEECH=/tmp/proof-speech.wav
-        curl -fsSL -o "$SOCIALHUB_PROOF_SPEECH" \
-          https://raw.githubusercontent.com/larsbrubaker/whistle-rust/8ade7ab7920183dfa145bf7f04d9685ab6c839d8/test-data/clips/en_samantha.wav
+        proof_speech
       fi
       browsers chromium webkit
       step "ffmpeg"
@@ -248,10 +255,12 @@ run_suite() {
       local result=0
       node frontend/scripts/proof-capture.mjs "$@" || result=$?
       pkill -f "vite dev --port 5187" 2>/dev/null || true
-      [[ $result -eq 0 ]] || return "$result"
-      mkdir -p "$root/.e2b-out"
-      cp -r frontend/test-results/discord-proof/. "$root/.e2b-out/"
-      export_out_dir ;;
+      if [[ -d frontend/test-results/discord-proof ]]; then
+        mkdir -p "$root/.e2b-out"
+        cp -r frontend/test-results/discord-proof/. "$root/.e2b-out/"
+        export_out_dir
+      fi
+      return "$result" ;;
     shell)
       [[ "${1:-}" == -- ]] && shift
       [[ $# -gt 0 ]] || { echo "shell: supply a command after --" >&2; return 2; }

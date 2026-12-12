@@ -17,7 +17,8 @@ import { avatarSrc } from "#lib/media";
 import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
 import { locationText } from "#lib/post-location";
 import PostGrid, { gridImageSrc, hasPostMedia } from "./PostGrid";
-import { postMedia } from "#lib/demo-post-store";
+import PostAudioPlayer from "./PostAudioPlayer";
+import { postAudio, postMedia } from "#lib/demo-post-store";
 import "./SectionList.css";
 import "./LatestOwnPost.css";
 import { t } from "#lib/i18n";
@@ -34,23 +35,25 @@ function Heading({ id }: { id: string }) {
 }
 
 /** `collapsed`: shown in place of the row (the AI filter hides the post's media). */
-export function LatestOwnRow({ post, onOpen, onAuthor, collapsed }: { post: Post; onOpen: () => void; onAuthor: (id: string) => void; collapsed?: ReactNode }) {
+export function LatestOwnRow({ post, onOpen, onAuthor, collapsed, covered }: { post: Post; onOpen: () => void; onAuthor: (id: string) => void; collapsed?: ReactNode; covered?: boolean }) {
   const id = useId();
   const now = usePostClock();
   const created = postCreatedAt(post);
   const author = personById(post.authorId);
   const media = hasPostMedia(post);
   const first = postMedia(post)[0];
+  const clip = postAudio(post.id);
   const video = first?.kind === "video" || !!post.video;
   const time = created === undefined ? post.time : formatPostTime(created, now);
   const meta = [time, post.location ? locationText(post.location) : ""].filter(Boolean).join(" · ");
   const visibleText = postGatherings(post.text).text;
-  const text = visibleText.trim() || (video ? t("posts.latestVideo") : media ? t("posts.latestPhoto") : "");
+  const text = visibleText.trim() || (video ? t("posts.latestVideo") : media ? t("posts.latestPhoto") : clip ? t("composer.postAudio") : "");
   return (
     <section className="latest-own-post" aria-labelledby={id} data-latest-own="list" data-component="LatestOwnPost">
       <Heading id={id} />
       {collapsed ?? <div className="latest-own-row" data-pinned-post data-post-id={post.id} data-author-id={post.authorId}
         data-has-media={media || undefined}
+        data-has-audio={clip ? true : undefined}
         data-post-highlight={post.id === ui.publishedPostId || undefined}
         data-component="LatestOwnPost">
         {/* The picture is its own tap target: your profile on its Posts tab (owner, 6 Dec 2026). */}
@@ -72,6 +75,8 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed }: { post: Post
             </span>
           ) : null}
         </button>
+        {/* The clip is part of the post: inside its card, like photos and videos (owner, 11 Dec 2026). */}
+        {clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay covered={covered} />}
       </div>}
     </section>
   );

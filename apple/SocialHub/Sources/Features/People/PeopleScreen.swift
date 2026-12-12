@@ -3,7 +3,7 @@
 // Leipzig", "People you've met in other cities", then "Other people" for everyone you haven't
 // met, demo filler last). Saved contacts and live connections join the same circles, then the
 // public People directory (docs/specs/message-requests.md), loaded a page at a time near the end
-// (DirectoryMoreView). "Wants to message you" and "These people say you've met" come first. Tiles
+// (DirectoryMoreView). The one request stack ("Wants to message you" and "Says you've met", PeopleRequestsView) comes first. Tiles
 // share the Posts grid dimensions and open the person or saved contact.
 //
 // Web counterparts: frontend/src/lib/pages/PeoplePage.tsx, PeoplePage.css,
@@ -12,7 +12,7 @@
 // PeopleGroup.tsx, ProfileCard.tsx, FilterPanel.tsx, RequestCards.tsx, frontend/src/lib/circles.ts,
 // list-groups.ts, contact-cards.ts, people-map.ts, demo-settings.ts, frontend/src/lib/interests.ts,
 // frontend/src/lib/components/InterestFilter.tsx (the Interests group; sorting inside each circle),
-// MessageRequestCards.tsx, DirectoryMore.tsx, DirectoryMore.css, frontend/src/lib/public-directory.ts
+// PeopleRequests.tsx, DirectoryMore.tsx, DirectoryMore.css, frontend/src/lib/public-directory.ts
 import SwiftUI
 import SocialHubKit
 
@@ -80,13 +80,11 @@ struct PeopleScreen: View {
         return SectionScroll(identifier: "people-list", topGap: 0,
                              collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header) {
             VStack(alignment: .leading, spacing: 0) {
-                // "Wants to message you" first (docs/specs/message-requests.md; its own stack,
-                // never for guests), then "These people say you've met" (docs/specs/invite-links.md):
-                // one card at a time each (web MessageRequestCards, RequestCards).
-                if !showsIntro {
-                    MessageRequestCardsView(requests: model.messageRequestCards, availableWidth: metrics.contentWidth)
-                }
-                RequestCardsView(requests: model.requestCards, availableWidth: metrics.contentWidth)
+                // One request stack (docs/specs/message-requests.md "One request stack"): "Wants to
+                // message you" (never for guests) and "Says you've met" (docs/specs/invite-links.md),
+                // one card at a time with "1 of N" (web PeopleRequests).
+                PeopleRequestsView(messages: showsIntro ? [] : model.messageRequestCards, meet: model.requestCards,
+                                   availableWidth: metrics.contentWidth)
                 if groups.isEmpty && !model.directoryShowsMore {
                     Text(L10n.People.noMatch)
                         .font(.lexend(14))

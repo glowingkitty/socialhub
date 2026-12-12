@@ -4,7 +4,8 @@ import { syntheticProfile } from "./profile-screenshot-fixture.ts";
 export default async function (page, { checkpoint, caption }) {
   // Seed the existing contact with the same name through the actual Signal import.
   const source = page.locator(".contact-import");
-  await page.getByRole("link", { name: "Add your people", exact: true }).click();
+  await page.locator(".add-fab").click();
+  await page.getByRole("menuitem", { name: "Import contacts", exact: true }).click();
   await source.getByRole("button", { name: "Signal", exact: true }).click();
   await source.getByRole("button", { name: "Try with a sample file" }).click();
   await source.getByRole("checkbox", { name: /Juniper Vale/ }).check();

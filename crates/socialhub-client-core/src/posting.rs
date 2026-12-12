@@ -591,6 +591,15 @@ impl<T: Transport> Client<T> {
     fn reseal_post(&mut self, record: &Value, audience: &str, rekey: bool) -> Result<Value> {
         let id = text(&record["id"])?.to_owned();
         let mut body = self.read_post(record)?["body"].clone();
+        ensure!(
+            audience != "public"
+                || !body["media"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|media| media["mime"] == "audio/wav"),
+            "public_post_audio_unavailable"
+        );
         let mut fresh: Vec<Value> = vec![];
         if rekey {
             let items: Vec<Value> = body["media"].as_array().cloned().unwrap_or_default();

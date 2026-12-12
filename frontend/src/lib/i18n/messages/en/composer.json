@@ -216,5 +216,21 @@
   "removeProject": "Remove project {name}",
   "yourProjects": "Your projects",
   "chooseDocumentOrSvg": "Choose a document or SVG image.",
-  "publicDocumentTypes": "Public posts accept PDF, macro-free Office files (DOCX, XLSX, PPTX), and plain-text or delimited files."
+  "publicDocumentTypes": "Public posts accept PDF, macro-free Office files (DOCX, XLSX, PPTX), and plain-text or delimited files.",
+  "recordAudio": "Record audio clip",
+  "startAudio": "Start recording",
+  "stopAudio": "Stop recording",
+  "audioTranscribing": "Transcribing on this device…",
+  "audioRecordingError": "Couldn’t save the recording. Try again.",
+  "audioMicrophoneError": "Couldn’t start recording. Check microphone access and try again.",
+  "audioTranscriptError": "No transcript was generated. You can enter it below.",
+  "includeAudio": "Include audio",
+  "audioTranscript": "Transcript",
+  "removeAudio": "Remove audio clip",
+  "publicAudio": "Turn off Include audio to post the transcript to Everyone.",
+  "postAudio": "Audio clip",
+  "playAudio": "Play audio clip",
+  "pauseAudio": "Pause audio clip",
+  "loudMode": "Loud mode",
+  "audioPlaybackError": "Couldn’t play the audio clip. Try again."
 }

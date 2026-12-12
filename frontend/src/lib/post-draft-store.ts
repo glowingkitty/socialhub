@@ -3,6 +3,7 @@
  * processed media (all variants and keyframes), kept in IndexedDB so closing the tab mid-draft or
  * mid-post loses nothing. Its own database, separate from the demo's local posts.
  */
+import type { PreparedPostAudio } from "./post-audio";
 import type { PublishAudience } from "./backend/types";
 import { packPostMedia, unpackPostMedia, type StoredPostMedia } from "./stored-post-media";
 import type { PreparedPostMedia } from "./demo-post-media";
@@ -33,6 +34,8 @@ export interface StoredPostDraft {
   locationChoice?: LocationChoice;
   exactSpot?: GeoPoint | null;
   media: PreparedPostMedia[];
+  audio?: PreparedPostAudio;
+  includeAudio?: boolean;
   /** Items the check flagged in this draft (content hashes only). */
   flagged?: FlaggedMedia[];
   savedAt: string;
@@ -69,10 +72,19 @@ function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) =
   return result;
 }
 
+type StoredAudio = Omit<PreparedPostAudio, "file"> & { bytes: ArrayBuffer };
+type DraftRecord = Omit<StoredPostDraft, "media" | "audio"> & { media: StoredPostMedia[]; audio?: StoredAudio };
+
 export async function loadPostDraft(): Promise<StoredPostDraft | null> {
   try {
-    const draft = await transact<(Omit<StoredPostDraft, "media"> & { media: StoredPostMedia[] }) | undefined>("readonly", (store) => store.get(KEY));
-    return draft && (draft.text || draft.media?.length) ? { ...draft, media: (draft.media ?? []).map(unpackPostMedia) } : null;
+    const draft = await transact<DraftRecord | undefined>("readonly", (store) => store.get(KEY));
+    if (!draft || (!draft.text && !draft.media?.length && !draft.audio)) return null;
+    const { audio, ...rest } = draft;
+    return {
+      ...rest, media: (draft.media ?? []).map(unpackPostMedia),
+      audio: audio && { id: audio.id, kind: audio.kind, duration: audio.duration, transcript: audio.transcript,
+        file: new Blob([audio.bytes], { type: "audio/wav" }) },
+    };
   } catch {
     return null;
   }
@@ -80,10 +92,15 @@ export async function loadPostDraft(): Promise<StoredPostDraft | null> {
 
 export function savePostDraft(draft: Omit<StoredPostDraft, "savedAt">) {
   let media: StoredPostMedia[] = draft.media;
-  const prepare = draft.media.some((item) => item.document)
-    ? async () => { media = await Promise.all(draft.media.map(packPostMedia)); }
-    : undefined;
-  return transact("readwrite", (store) => store.put({ ...draft, media, savedAt: new Date().toISOString() }, KEY), prepare).catch(() => {});
+  let audio: StoredAudio | undefined;
+  const prepare = async () => {
+    if (draft.media.some((item) => item.document)) media = await Promise.all(draft.media.map(packPostMedia));
+    if (draft.audio) {
+      const { file, ...metadata } = draft.audio;
+      audio = { ...metadata, bytes: await file.arrayBuffer() };
+    }
+  };
+  return transact("readwrite", (store) => store.put({ ...draft, media, audio, savedAt: new Date().toISOString() }, KEY), prepare).catch(() => {});
 }
 
 export function clearPostDraft() {

@@ -24,6 +24,39 @@ there are no keyframes, and the video's own streams are remuxed into a new MP4 (
 100 MB cap; the original file is never uploaded, see "Media metadata").
 "Couldn’t be played on this device" is shown only when not even the container can be read.
 
+### Composer toolbar
+
+Camera, location, audience and "…" on the left, Post on the right; nothing else. Scheduling is
+press-and-hold on Post (and on a chat's send button); there is no separate schedule button. The
+"…" menu lists Scheduled posts, so scheduled posts stay reachable without a draft
+(owner, 11 Dec 2026).
+
+### Audio clips
+
+The Posts composer’s More menu records one clip of up to three minutes. The browser uses
+Whistle locally and the Apple apps use the same local speech engine as voice messages. The
+author can edit the transcript. Include audio starts on. Turning it off adds the edited
+transcript to the post text and omits the recording. The local draft keeps both until posting
+or discarding; scheduled sends use the same payload and frozen audience as other posts.
+
+Met and close-friends clips use the normal encrypted post media pipeline. The core accepts
+canonical 16 kHz mono PCM WAV without metadata chunks (up to 5,760,044 bytes). The clip is one
+media item for the quota. It can sit alongside a post video and its transcript and word timings
+are kept within the encrypted post body. The player highlights aligned words, and reduces
+inline video sound while the clip plays. Automatic playback requires a confirmed headphone
+route or Loud mode. A browser without an available headphone sink falls back to tap-to-play
+until Loud mode is chosen.
+
+Audio never goes to an outside service (owner decision, 11 Dec 2026). Sightengine checks photos
+and video frames only and never receives audio, and no other provider gets the recording. A post
+for Everyone carries at most the transcript, which goes through the normal text check (Jev) as
+post text: with Include audio on, the composer asks to turn it off before posting to Everyone,
+and the public media validator, the upload-time AI check and the shared core refuse an audio
+clip as public media (tests: `audio_is_never_public_media`, `audio_is_never_sent_to_the_image_check`).
+
+The clip is part of the post: it plays inside the post card after its photos or video, in the
+feed, on the profile, in "Your latest post" and in the full-screen viewer.
+
 ### Media metadata
 
 Owner decision, 30 Nov 2026. Implemented in web, shared core and server; the Apple app follows

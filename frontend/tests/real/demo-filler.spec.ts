@@ -153,15 +153,15 @@ test('signed in: real people and posts first, then the samples; real events and 
     // Spaces: Alice's own space, no samples.
     const spaceName = `Filler check workshop ${Date.now().toString(36)}`;
     await go(page, '/#spaces', alice);
-    await page.getByRole('button', { name: 'Add community', exact: true }).click();
-    const space = page.getByRole('dialog', { name: 'Add community' });
-    await space.getByLabel('Community name').fill(spaceName);
+    await page.getByRole('button', { name: 'Add space', exact: true }).click();
+    const space = page.getByRole('dialog', { name: 'Add space' });
+    await space.getByLabel('Space name').fill(spaceName);
     await space.getByLabel('Location').fill('10 Canal Road');
     await space.getByLabel('City').fill('Berlin');
     await space.getByLabel('Category').fill('Workshop');
     await space.getByLabel('Hours').fill('16:00–18:00');
     await space.getByLabel('Description').fill('Tables for local groups.');
-    await space.getByRole('button', { name: 'Add community' }).click();
+    await space.getByRole('button', { name: 'Add space' }).click();
     await expect(space).toHaveCount(0);
     await go(page, '/#spaces', alice);
     await noSamples(gatheringCards(page), 'spaces', spaceName);

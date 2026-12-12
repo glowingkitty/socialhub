@@ -4,7 +4,7 @@ import { test, expect, type Page } from '../motion';
 // above the screen and clickable, a plain "Close" text button, and the camera only on
 // request on desktop (phones and tablets open it right away).
 
-const TABS = ['People', 'Posts', 'Events', 'Communities', 'Chats'];
+const TABS = ['People', 'Posts', 'Events', 'Spaces', 'Chats'];
 const laptop = (page: Page) => page.viewportSize()!.width >= 900;
 
 /** Count camera requests (no real camera in tests). */
@@ -36,8 +36,8 @@ test('every tab button stays on top and navigates while add contact is open', as
       return element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
     })).toBe(true);
     await tab.click();
-    // The Communities tab keeps the internal section id `spaces` (9d41556c relabelled it only).
-    await expect(page.locator('.section-stack')).toHaveAttribute('data-section', name === 'Communities' ? 'spaces' : name.toLowerCase());
+    // The Spaces tab keeps the internal section id `spaces`.
+    await expect(page.locator('.section-stack')).toHaveAttribute('data-section', name === 'Spaces' ? 'spaces' : name.toLowerCase());
   }
 });
 

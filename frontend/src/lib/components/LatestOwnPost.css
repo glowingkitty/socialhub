@@ -124,3 +124,14 @@
 @container (min-width: 48rem) {
   .latest-own-post.grid .post-grid-tile:nth-child(n + 4) { display: none; }
 }
+
+/* A post with an audio clip: the clip sits inside the card, under the text row. */
+.latest-own-row[data-has-audio] {
+  flex-wrap: wrap;
+}
+.latest-own-row[data-has-audio] > .latest-own-author { border-radius: 18px 0 0 0; }
+.latest-own-row[data-has-audio] > .latest-own-open { border-radius: 0 18px 0 0; }
+.latest-own-row[data-has-audio] > .post-audio {
+  flex: 1 0 100%;
+  min-width: 0;
+}

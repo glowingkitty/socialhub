@@ -6,8 +6,7 @@ import { me as sampleMe, people as samplePeople } from "#lib/fixtures";
 import type { Person } from "#lib/types";
 import FilterPanel from "#lib/components/FilterPanel";
 import { backend, REAL_BACKEND } from "#lib/backend";
-import RequestCards from "#lib/components/RequestCards";
-import MessageRequestCards from "#lib/components/MessageRequestCards";
+import PeopleRequests from "#lib/components/PeopleRequests";
 import DirectoryMore from "#lib/components/DirectoryMore";
 import { directory, directoryPeople, loadDirectory, nearOf, ownPublic, publicDirectoryFetch, type DirectoryMode } from "#lib/public-directory";
 import { social, type PendingRequest } from "#lib/social";
@@ -414,12 +413,14 @@ export default function PeoplePage({
             }
           >
             <h1 className="sc-peoplepage sr-only">{t("people.title")}</h1>
-            {/* "These people say you've met" (docs/specs/invite-links.md): one card at a time. */}
-            {/* "Wants to message you" (docs/specs/message-requests.md): its own stack, first. */}
-            {!guestPreview ? <MessageRequestCards /> : null}
-            {!REAL_BACKEND || connections ? (
-              <RequestCards requests={incomingRequests} onAccept={acceptRequest} onReject={rejectRequest} />
-            ) : null}
+            {/* One request stack (docs/specs/message-requests.md, docs/specs/invite-links.md): "Wants
+                to message you" (never for guests) and "Says you've met", one card at a time. */}
+            <PeopleRequests
+              messages={guestPreview ? [] : undefined}
+              meet={!REAL_BACKEND || connections ? incomingRequests : null}
+              onAcceptMeet={acceptRequest}
+              onRejectMeet={rejectRequest}
+            />
             {sampleList}
             {directoryMode && (!directoryDone || directory.failed) ? (
               <DirectoryMore

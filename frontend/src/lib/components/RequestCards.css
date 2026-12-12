@@ -68,7 +68,7 @@
 .request-identity small { color: #ffffffd9; font-size: .75rem; }
 .request-stamp {
   position: absolute;
-  top: 14px;
+  top: 52px;
   padding: 4px 10px;
   border: 2px solid currentColor;
   border-radius: 8px;
@@ -113,11 +113,62 @@
   font-weight: 600;
   color: var(--success);
 }
-.request-more { color: var(--muted); font-size: .85rem; margin-top: 14px; }
+/* The pile: the next requests peek out under the card, like the notification banner stack. */
+.request-pile { position: relative; display: grid; }
+.request-pile > .request-card { position: relative; z-index: 1; }
+.request-peek {
+  position: absolute;
+  inset: 10px 12px -10px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.request-peek[data-depth="2"] { inset: 20px 24px -20px; }
+.request-stage:has(.request-peek[data-depth="1"]) { margin-bottom: 10px; }
+.request-stage:has(.request-peek[data-depth="2"]) { margin-bottom: 20px; }
+/* "…" on the card: Report and Block. */
+.request-options {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #171717a6;
+  color: #fff;
+  box-shadow: var(--button-shadow, var(--shadow));
+  transition: transform 140ms ease, background 140ms ease;
+}
+.request-options svg { width: 20px; height: 20px; fill: currentColor; }
+.request-options:hover:not(:disabled) { background: #171717cc; transform: scale(1.05); }
+.request-options:active:not(:disabled) { transform: scale(.95); }
+.request-position { color: var(--muted); font-size: .8rem; margin-top: 18px; font-variant-numeric: tabular-nums; }
+.request-met-where { color: var(--muted); font-size: .85rem; margin-top: 4px; text-align: center; }
+/* Right after a reject: Block or Report them too. */
+.request-follow-up {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 360px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  text-align: center;
+  font-size: .85rem;
+}
+.request-follow-up p { color: var(--muted); }
+.request-follow-up > div { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.request-follow-up .button { box-shadow: var(--button-shadow, var(--shadow)); transition: transform 140ms ease, filter 140ms ease; }
+.request-follow-up .button:active { transform: scale(.97); }
+.request-cards-done { margin: 4px 0 18px; }
 .request-status:empty { display: none; }
 .request-status { color: var(--muted); font-size: .85rem; text-align: center; }
 @media (prefers-reduced-motion: reduce) {
-  .request-card { transition: none; }
+  .request-card, .request-options { transition: none; }
 }
 /* Watch-sized screens: the card on top, the two buttons side by side under it. */
 @media (max-width: 260px) {
@@ -128,13 +179,15 @@
     justify-items: center;
     row-gap: 10px;
   }
-  .request-card { grid-area: card; width: min(100%, 150px); }
+  .request-pile { grid-area: card; }
+  .request-card { width: min(100%, 150px); }
   .request-action.reject { grid-area: reject; }
   .request-action.accept { grid-area: accept; }
   .request-caption { position: static; }
 }
-/* Message requests (MessageRequestCards): the first message under the card, then Report and Block. */
-.message-request-cards { display: grid; justify-items: center; margin-bottom: 8px; }
+/* Message requests (PeopleRequests): the first message under the card. */
+.people-requests { display: grid; justify-items: center; margin-bottom: 8px; }
+.people-requests:empty { display: none; }
 .message-request-text {
   max-width: min(100%, 360px);
   margin: 6px 0 0;
@@ -147,9 +200,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.message-request-tools { display: flex; gap: 18px; font-size: .85rem; }
-.message-request-tools .text-button { color: var(--muted); text-decoration: underline; }
 .message-request-confirm { display: grid; gap: 8px; max-width: 360px; text-align: center; font-size: .9rem; }
 .message-request-confirm > div { display: flex; gap: 8px; justify-content: center; }
-.request-cards.message-request-cards .request-caption,
-.message-request-cards .request-caption { color: var(--success); }
+

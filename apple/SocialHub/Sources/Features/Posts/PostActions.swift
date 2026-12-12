@@ -200,7 +200,7 @@ extension AppModel {
             mirrorLive()
         } else {
             let removed = try backend.posts.remove(post: id)
-            if let attachments = removed?.attachments { postMedia.remove(attachments) }
+            if let removed { removeDemoPostMedia(removed) }
         }
         notify(DeletePostCopy.done)
     }
@@ -281,7 +281,7 @@ extension AppModel {
             liveMediaLoading.insert(postId)
             let store = postMedia
             Task {
-                let sorted = items.sorted(by: { $0.index < $1.index })
+                let sorted = items.filter { $0.audioClip == nil }.sorted(by: { $0.index < $1.index })
                 var stored: [PostAttachment] = []
                 do {
                     for item in sorted {
@@ -319,7 +319,7 @@ extension AppModel {
         liveMediaFull.insert(postId)
         let store = postMedia
         Task {
-            for (position, item) in items.sorted(by: { $0.index < $1.index }).enumerated() {
+            for (position, item) in items.filter { $0.audioClip == nil }.sorted(by: { $0.index < $1.index }).enumerated() {
                 for part in LivePostMediaPlan.viewer(item) {
                     if part == .full, publicVideoURL(post: postId, position: position) != nil { continue }
                     guard let attachments = liveMedia[postId], attachments.indices.contains(position) else { return }

@@ -67,8 +67,8 @@ final class GatheringSuggestionsTests: XCTestCase {
 
     func testASpaceIsAlwaysSuggestedWithItsKind() {
         for now in [at("00:00"), at("19:00"), Date(timeIntervalSince1970: 1_900_000_000)] {
-            XCTAssertEqual(label(.space(kind: "Hackerspace"), now), "Community · hackerspace")
-            XCTAssertEqual(label(.space(kind: nil), now), "Community")
+            XCTAssertEqual(label(.space(kind: "Hackerspace"), now), "Space · hackerspace")
+            XCTAssertEqual(label(.space(kind: nil), now), "Space")
         }
     }
 
@@ -83,7 +83,7 @@ final class GatheringSuggestionsTests: XCTestCase {
         XCTAssertEqual(during.label, "Event · now")
         let nextDay = try XCTUnwrap(PrivateProfile.nearestGathering(to: here, in: places, now: at("12:00").addingTimeInterval(24 * 3600)))
         XCTAssertEqual(nextDay.place.name, "xHain hack+makespace")
-        XCTAssertEqual(nextDay.label, "Community · hackerspace")
+        XCTAssertEqual(nextDay.label, "Space · hackerspace")
         XCTAssertLessThan(nextDay.distance, 300)
         XCTAssertNil(PrivateProfile.nearestGathering(to: GeoPoint(latitude: 52.53, longitude: 13.40), in: places, now: at("19:00")))
     }

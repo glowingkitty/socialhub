@@ -133,6 +133,7 @@ final class AppModel: DemoStateHolder {
     /// Map instead of list, per section (the map/list FAB).
     var mapMode: Set<AppSection> = []
     var postsGrid = false
+    var postsLoudMode = false
     var profileViews: [String: ProfileViews] = [:]
     var toast: String?
     /// The toast's action button ("Undo", "Open"), if any.
@@ -352,7 +353,8 @@ final class AppModel: DemoStateHolder {
         Task.detached(priority: .background) { LocalPostMediaStore.sweepEarlierLaunches(keeping: current) }
         let profileStore = GuestSession.profileStore()
         let testing = ProcessInfo.processInfo.arguments.contains("-SHUITest")
-        let draft = DataMode.live && !testing ? PostDraftStore.standard() : PostDraftStore.temporary()
+        let draft = testing ? PostDraftStore.temporary() : DataMode.live ? PostDraftStore.standard()
+            : PostDraftStore(directory: directory.deletingLastPathComponent().appendingPathComponent("DemoPostDraft", isDirectory: true))
         draft.pruneOrphans()
         self.postDraft = draft
         self.mediaStore = ChatMediaStore.standard(live: DataMode.live && !testing)
@@ -857,6 +859,7 @@ final class AppModel: DemoStateHolder {
         routes = [:]
         mapMode = []
         postsGrid = false
+        postsLoudMode = false
         profileViews = [:]
         searches = [:]
         sorts = [:]

@@ -31,6 +31,23 @@ final class DrawingUITests: SocialHubUITestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "post-media-open").count, 2)
     }
 
+    func testSeveralStrokesFitOnTheSameSketch() {
+        let app = launch(section: "chats")
+        waitFor(app.buttons["chat-christopher"])
+        app.buttons["chat-christopher"].tap()
+        app.buttons["chat-add-sketch"].tap()
+        let board = canvas(app)
+        waitFor(board)
+        for (height, end) in [(0.23, 0.22), (0.45, 0.46), (0.73, 0.72)] {
+            let start = board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: height))
+            let finish = board.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: end))
+            start.press(forDuration: 0.05, thenDragTo: finish)
+        }
+        XCTAssertTrue(app.buttons["Add sketch"].isEnabled)
+        XCTAssertTrue(app.buttons["Undo drawing"].isEnabled)
+        snapshot(app, "\(device)-light-sketch-multiple-strokes")
+    }
+
     func testChatOffersSketch() {
         let app = launch(section: "chats")
         waitFor(app.buttons["chat-christopher"])
