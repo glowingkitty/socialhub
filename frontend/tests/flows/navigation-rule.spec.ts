@@ -27,7 +27,7 @@ async function topBarUsable(page: Page) {
 for (const [name, url, crumbName] of [
   ['profile', '/?panel=profile:marco&person=marco#people', /people/i],
   ['event', '/?panel=event:crafting#events', /Events/],
-  ['space', '/?panel=space:xhain#spaces', /Communities/],
+  ['space', '/?panel=space:xhain#spaces', /Spaces/],
 ] as const) {
   test(`${name} detail: top bar stays visible; the breadcrumb sticks below it while scrolling`, async ({ page }) => {
     await mockPlaces(page);

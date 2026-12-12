@@ -18,7 +18,7 @@ test('the feed shows 10 posts, the Around you break and Show more posts', async 
   }
   await expect(around.getByRole('link', { name: 'See people' })).toHaveAttribute('href', /#people$/);
   await expect(around.getByRole('link', { name: 'See events' })).toHaveAttribute('href', /#events$/);
-  await expect(around.getByRole('link', { name: 'See communities' })).toHaveAttribute('href', /#communities$/);
+  await expect(around.getByRole('link', { name: 'See spaces' })).toHaveAttribute('href', /#communities$/);
   // Order: the 10th post, the break, the button.
   const order = await page.evaluate(() => {
     const tenth = document.querySelectorAll('.post-entry')[9];

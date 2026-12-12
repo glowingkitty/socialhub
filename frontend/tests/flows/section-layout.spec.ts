@@ -29,7 +29,7 @@ for (const section of ['events', 'spaces'] as const) {
     await page.goto(`/#${section}`);
     const map = page.getByRole('region', { name: MAPS[section] }).first();
     await expect(map).toBeVisible();
-    // Group kickers use the section's label: Spaces are Communities (list-groups.ts NOUN).
+    // Group kickers use the section’s label.
     const noun = section === 'spaces' ? 'Spaces' : 'Events';
     // The map sits above the first group.
     const mapBox = (await map.boundingBox())!;

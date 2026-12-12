@@ -36,7 +36,7 @@ test('every tab button stays on top and navigates while add contact is open', as
       return element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
     })).toBe(true);
     await tab.click();
-    // The Communities tab keeps the internal section id `spaces` (9d41556c relabelled it only).
+    // The Spaces tab keeps the internal section id `spaces`.
     await expect(page.locator('.section-stack')).toHaveAttribute('data-section', name === 'Spaces' ? 'spaces' : name.toLowerCase());
   }
 });
