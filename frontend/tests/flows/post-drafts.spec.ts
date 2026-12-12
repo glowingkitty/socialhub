@@ -65,7 +65,7 @@ test("the demo keeps several drafts: start another, switch back, delete, and a r
   await expect(field(page)).toHaveValue("First idea for the weekend");
   sheet = await drafts(page);
   await expect(sheet.locator("li")).toHaveCount(2);
-  await sheet.locator("li").filter({ hasText: "Second idea" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await sheet.getByRole("button", { name: "Delete draft “Second idea”", exact: true }).click();
   await sheet.getByRole("button", { name: "Delete draft", exact: true }).click();
   await expect(sheet.locator("li")).toHaveCount(1);
   await expect(field(page)).toHaveValue("First idea for the weekend");
