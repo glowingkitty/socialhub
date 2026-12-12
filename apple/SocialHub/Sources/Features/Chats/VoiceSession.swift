@@ -259,15 +259,12 @@ final class VoiceSession {
         let pending = current.phase == .starting ? transition : nil
         source?.cancel()
         endLive()
-        dropDraft(current.chatId)
-        if let pending {
-            // Permission or setup can complete after Cancel. Wait for the old recorder to
-            // close before another recording reuses this chat's draft path.
-            pendingCleanup = Task { @MainActor in
-                await pending.value
-                try? await AudioSessionGate.run {}
-                dropDraft(current.chatId)
-            }
+        try? FileManager.default.removeItem(at: metaURL(current.chatId))
+        // Close before deleting the CAF or letting another recording reuse its path.
+        pendingCleanup = Task { @MainActor in
+            await pending?.value
+            try? await AudioSessionGate.run {}
+            dropDraft(current.chatId)
         }
     }
 
@@ -303,7 +300,11 @@ final class VoiceSession {
     func discardAll() {
         cancel()
         previews = [:]
-        try? FileManager.default.removeItem(at: folder)
+        let cleanup = pendingCleanup
+        pendingCleanup = Task { @MainActor in
+            await cleanup?.value
+            try? FileManager.default.removeItem(at: folder)
+        }
     }
 
     func showing(_ chatId: String) { shown.append(chatId) }

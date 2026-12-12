@@ -105,10 +105,14 @@ final class VoiceRecorder: VoiceSource {
     }
 
     func playback() async throws -> ChatFileUpload {
-        // Wait for the pause operation to close the last segment before opening it.
+        // Capture the segment before awaiting the close. A fast Resume can create the next file
+        // while this snapshot is being prepared.
+        let url = self.url, duration = elapsed, lastSegment = segment
         try await AudioSessionGate.run {}
-        let url = self.url, duration = elapsed
-        return try await Task.detached { try VoiceRecorder.prepare(url, fallback: duration) }.value
+        try Task.checkCancellation()
+        return try await Task.detached {
+            try VoiceRecorder.prepare(url, fallback: duration, through: lastSegment)
+        }.value
     }
 
     func stop() async throws -> ChatFileUpload {
@@ -126,11 +130,12 @@ final class VoiceRecorder: VoiceSource {
         recording.appendingPathExtension("segments")
     }
 
-    nonisolated static func prepare(_ recording: URL, fallback: TimeInterval) throws -> ChatFileUpload {
+    nonisolated static func prepare(_ recording: URL, fallback: TimeInterval, through lastSegment: Int = .max) throws -> ChatFileUpload {
         let additional = (try? FileManager.default.contentsOfDirectory(
             at: segmentsFolder(recording), includingPropertiesForKeys: nil)) ?? []
-        let ordered = additional.compactMap { url in
-            Int(url.deletingPathExtension().lastPathComponent).map { ($0, url) }
+        let ordered = additional.compactMap { url -> (Int, URL)? in
+            guard let index = Int(url.deletingPathExtension().lastPathComponent), index <= lastSegment else { return nil }
+            return (index, url)
         }.sorted { $0.0 < $1.0 }.map { $0.1 }
         var buffers: [AVAudioPCMBuffer] = []
         var samples: [Float] = []
