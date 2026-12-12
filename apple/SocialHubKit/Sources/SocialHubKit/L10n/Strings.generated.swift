@@ -10895,6 +10895,8 @@ extension L10n {
         public static var recoverFailed: String { L10n.string("voice.recoverFailed", "A voice message that was being recorded here couldn’t be recovered.") }
         /// Resume recording
         public static var resumeRecording: String { L10n.string("voice.resumeRecording", "Resume recording") }
+        /// Show summary
+        public static var showSummary: String { L10n.string("voice.showSummary", "Show summary") }
         /// Speak message
         public static var speakMessage: String { L10n.string("voice.speakMessage", "Speak message") }
         /// Couldn’t speak this message.
@@ -10939,6 +10941,8 @@ extension L10n {
         public static var stopSpeaking: String { L10n.string("voice.stopSpeaking", "Stop speaking") }
         /// Couldn’t summarize · Try again
         public static var summaryRetry: String { L10n.string("voice.summaryRetry", "Couldn’t summarize · Try again") }
+        /// Show full message
+        public static var summaryShowFull: String { L10n.string("voice.summaryShowFull", "Show full message") }
         /// AI summary
         public static var summaryTitle: String { L10n.string("voice.summaryTitle", "AI summary") }
         /// Summarizing on this device…

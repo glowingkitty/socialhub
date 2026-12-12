@@ -95882,6 +95882,23 @@
         }
       }
     },
+    "voice.showSummary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show summary"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammenfassung anzeigen"
+          }
+        }
+      }
+    },
     "voice.speakMessage": {
       "extractionState": "manual",
       "localizations": {
@@ -96252,6 +96269,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zusammenfassung fehlgeschlagen · Erneut versuchen"
+          }
+        }
+      }
+    },
+    "voice.summaryShowFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show full message"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganze Nachricht anzeigen"
           }
         }
       }

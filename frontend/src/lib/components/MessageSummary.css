@@ -1,0 +1,34 @@
+.message-summary[data-component="MessageSummary"] {
+  min-width: 0;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.message-summary-label[data-component="MessageSummary"] {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 700;
+}
+.message-summary-label[data-component="MessageSummary"] > svg {
+  flex: none;
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.message-summary ul[data-component="MessageSummary"] {
+  margin: 0.15rem 0 0;
+  padding-inline-start: 1.1rem;
+}
+.message-summary-toggle[data-component="MessageSummary"] {
+  margin-block-start: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+.message-summary-toggle[data-component="MessageSummary"]:hover { opacity: 0.8; }
+.message-summary-toggle[data-component="MessageSummary"]:active { opacity: 0.65; }

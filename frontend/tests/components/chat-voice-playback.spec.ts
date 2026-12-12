@@ -3,9 +3,7 @@ import { preview } from '../helpers';
 
 // Marco, 5 Dec 2026 (docs/specs/voice-transcription.md, chat-files.md "Playback"; like Telegram):
 // the played part of the waveform is bright and grows smoothly, the rest darker; tap or drag to
-// seek; under the voice message the first two lines of its transcript (Marco, 7 Dec 2026), with
-// "Show more" when it is longer; without one,
-// "Open the app to transcribe". Apple: ChatFileViews (VoiceMessageView), VoicePlaybackUITests.
+// seek. A voice transcript is shown in full when no on-device summary is ready.
 
 const played = (page: import('@playwright/test').Page) =>
   page.locator('.cf-bars[data-layer="played"]').evaluate((e) => {
@@ -31,19 +29,19 @@ test('the played part grows smoothly while playing, and tapping the waveform see
   await expect.poll(() => played(page)).toBeLessThan(80);
 });
 
-test('the transcript shows its first two lines; Show more opens all of it', async ({ page }) => {
+test('a long transcript is completely visible without a summary model', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(globalThis, 'Summarizer', { value: undefined }));
   await preview(page, 'ChatFiles', 'long');
   const transcript = page.getByLabel('Transcript');
-  await expect(transcript).toContainText('Hey, quick update about Friday');
-  const line = await transcript.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
-  const twoLines = await transcript.evaluate((e) => e.getBoundingClientRect().height);
-  expect(twoLines).toBeGreaterThan(line * 1.5);
-  expect(twoLines).toBeLessThan(line * 2.5);
-  await page.getByRole('button', { name: 'Show more' }).click();
-  await expect(page.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
-  expect(await transcript.evaluate((e) => e.getBoundingClientRect().height)).toBeGreaterThan(line * 3);
-  await page.getByRole('button', { name: 'Show less' }).click();
-  expect(await transcript.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(line * 2.5);
+  await expect(transcript).toContainText('leave the room key with the caretaker');
+  const layout = await transcript.evaluate((element) => ({
+    height: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
+  }));
+  expect(layout.height).toBeGreaterThan(layout.lineHeight * 5);
+  expect(layout.scrollHeight).toBe(layout.height);
+  await expect(page.getByRole('button', { name: /Show (more|full message|summary)/i })).toHaveCount(0);
 });
 
 test('a short transcript needs no Show more', async ({ page }) => {
@@ -115,12 +113,25 @@ test('a build without the transcriber says to open the app; a rough transcript i
   await expect(page.getByText('Rough transcript')).toBeVisible();
 });
 
-test('a supplied AI summary has a decorative sparkle above the transcript', async ({ page }) => {
+test('the sparkle summary toggles to the full transcript and back with the keyboard', async ({ page }) => {
   await preview(page, 'ChatFiles', 'summary');
   const label = page.getByRole('heading', { name: 'AI summary' });
   await expect(label.locator('svg')).toBeVisible();
   await expect(label.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   await expect(page.getByText('Setup starts at five.')).toBeVisible();
   const transcript = page.getByLabel('Transcript');
-  expect((await label.boundingBox())!.y).toBeLessThan((await transcript.boundingBox())!.y);
+  await expect(transcript).toHaveCount(0);
+
+  const full = page.getByRole('button', { name: 'Show full message' });
+  await expect(full).toHaveAttribute('aria-expanded', 'false');
+  await full.focus();
+  await full.press('Enter');
+  const summary = page.getByRole('button', { name: 'Show summary' });
+  await expect(summary).toBeFocused();
+  await expect(summary).toHaveAttribute('aria-expanded', 'true');
+  await expect(transcript).toContainText('leave the room key with the caretaker');
+  await expect(label).toHaveCount(0);
+  await summary.press('Enter');
+  await expect(label).toBeVisible();
+  await expect(transcript).toHaveCount(0);
 });

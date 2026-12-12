@@ -9,6 +9,7 @@ import { standaloneChatLink } from "#lib/link-preview";
 import "./MessageBubble.css";
 import type { Message } from "#lib/types";
 import ReadAloudApp from "./ReadAloudApp";
+import MessageSummary from "./MessageSummary";
 import StickerMessage from "./StickerMessage";
 import ChatLinkCard from "./ChatLinkCard";
 import MentionCard from "./MentionCard";
@@ -32,6 +33,7 @@ interface Props {
   media?: ReactNode;
   quote?: ReactNode;
   request?: boolean;
+  suppliedSummary?: readonly string[];
   /** Tapping a mentioned space or event opens its page. */
   onMention?: (mention: MessageMention) => void;
   /** Tapping a shared post opens it full screen; events, spaces and projects open their page. */
@@ -61,6 +63,21 @@ export default function MessageBubble(props: Props) {
   const readAloud = !own && !props.request && !message.deleted && !message.expiry && !message.sticker
     && !message.callTranscript && !message.callSummary && !!message.text.trim()
     && !message.media?.some(({ kind }) => kind === "audio");
+  function messageBody() {
+    return (
+      <p data-component="MessageBubble">{mentionParts(message.text, mentions).map((run, runIndex) => run.mention ? (
+        props.onMention ? <button key={`m${runIndex}`} type="button" className="mention-inline" data-component="MessageBubble"
+          aria-label={t(run.mention.kind === "space" ? "chats.a11yOpenSpace" : "chats.a11yOpenEvent", { name: run.mention.name })}
+          onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{run.text}</button>
+          : <strong key={`m${runIndex}`} className="mention-inline" data-component="MessageBubble">{run.text}</strong>
+      ) : messageTextParts(run.text).map((part, index) => {
+        if (!part.href) return part.text;
+        const external = new URL(part.href).origin !== location.origin;
+        return <a key={`${runIndex}-${index}`} href={part.href} target={external ? "_blank" : undefined}
+          rel={external ? "noopener noreferrer" : undefined}>{part.text}</a>;
+      }))}</p>
+    );
+  }
   return (
       <div
         className={["message-row", own ? "own" : "", avatar ? "has-author" : ""].filter(Boolean).join(" ")}
@@ -100,17 +117,11 @@ export default function MessageBubble(props: Props) {
           ) : !media && !message.attachment && standaloneChatLink(message.text) ? (
             <ChatLinkCard text={message.text} preview={message.linkPreview} />
           ) : (
-            <p data-component="MessageBubble">{mentionParts(message.text, mentions).map((run, runIndex) => run.mention ? (
-              props.onMention ? <button key={`m${runIndex}`} type="button" className="mention-inline" data-component="MessageBubble"
-                aria-label={t(run.mention.kind === "space" ? "chats.a11yOpenSpace" : "chats.a11yOpenEvent", { name: run.mention.name })}
-                onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{run.text}</button>
-                : <strong key={`m${runIndex}`} className="mention-inline" data-component="MessageBubble">{run.text}</strong>
-            ) : messageTextParts(run.text).map((part, index) => {
-              if (!part.href) return part.text;
-              const external = new URL(part.href).origin !== location.origin;
-              return <a key={`${runIndex}-${index}`} href={part.href} target={external ? "_blank" : undefined}
-                rel={external ? "noopener noreferrer" : undefined}>{part.text}</a>;
-            }))}</p>
+            chatId && !message.callTranscript && !message.callSummary && !message.expiry ? (
+              <MessageSummary key={message.text} text={message.text} suppliedSummary={props.suppliedSummary}>
+                {messageBody()}
+              </MessageSummary>
+            ) : messageBody()
           )}
           {mentions.length > 0 && (
             <div className="mention-cards" data-component="MessageBubble">

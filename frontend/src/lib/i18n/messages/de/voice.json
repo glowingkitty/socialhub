@@ -40,6 +40,8 @@
   "onlyReceived": "Du kannst nur empfangene Sprachnachrichten transkribieren.",
   "noSpeechDevice": "In dieser Sprachnachricht wurde keine Sprache erkannt.",
   "deviceEncryptionNote": "Sprachnachrichten werden auf deinem Gerät transkribiert. Beim Senden sind Audio und Transkripte Ende-zu-Ende-verschlüsselt.",
+  "summaryShowFull": "Ganze Nachricht anzeigen",
+  "showSummary": "Zusammenfassung anzeigen",
   "summaryTitle": "KI-Zusammenfassung",
   "summaryRetry": "Zusammenfassung fehlgeschlagen · Erneut versuchen",
   "summaryWorking": "Wird auf diesem Gerät zusammengefasst …",

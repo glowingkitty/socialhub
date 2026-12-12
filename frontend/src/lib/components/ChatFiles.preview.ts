@@ -28,7 +28,8 @@ const onOpen = (index: number) => document.dispatchEvent(new CustomEvent("previe
 const short: VoiceTranscript = { text: "Bin gleich da, bring die Lampe mit!", lang: "de" };
 const long: VoiceTranscript = {
   text: "Hey, quick update about Friday: the workshop moves to the big room because twelve people signed up. "
-    + "Can you bring the little lamp and the soldering station? I'll be there from five to set up the tables, and we can grab food afterwards.",
+    + "Can you bring the little lamp and the soldering station? I'll be there from five to set up the tables, and we can grab food afterwards.\n"
+    + "The side door will stay open until eight. Please leave the room key with the caretaker when you leave.",
   lang: "en",
 };
 

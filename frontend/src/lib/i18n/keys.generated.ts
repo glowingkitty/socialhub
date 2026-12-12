@@ -5513,6 +5513,7 @@ export interface MessageParams {
   "voice.readyToSend": { "name": string | number };
   "voice.recoverFailed": undefined;
   "voice.resumeRecording": undefined;
+  "voice.showSummary": undefined;
   "voice.speakMessage": undefined;
   "voice.speakMessageFailed": undefined;
   "voice.speechDownloadAction": undefined;
@@ -5535,6 +5536,7 @@ export interface MessageParams {
   "voice.stopRecording": undefined;
   "voice.stopSpeaking": undefined;
   "voice.summaryRetry": undefined;
+  "voice.summaryShowFull": undefined;
   "voice.summaryTitle": undefined;
   "voice.summaryWorking": undefined;
   "voice.timeLeft": { "time": string | number };

@@ -6,10 +6,8 @@ import { estimatedSpokenOffset, spokenWordCount } from "#lib/spoken-progress";
  * Voice: play/pause, the waveform from the message (computed on the sender's device) whose played
  * part grows smoothly and which can be dragged or tapped to seek (also arrow keys), the time, and
  * the playback speed (1×, 1.5×, 2×). One plays at a time; when one ends, the next voice message
- * from the same sender plays by itself (`voice-playback.ts`, like Telegram). Under it, the first
- * two lines of the transcript made on a device with the app, with "Show more" when it is longer; without one, "Open the
- * app to transcribe": the browser's speech recognition would send the audio away, so the web
- * never transcribes (docs/specs/voice-transcription.md).
+ * from the same sender plays by itself (`voice-playback.ts`). An on-device summary replaces the
+ * transcript when ready, with a link to read the full text. Otherwise the entire transcript is shown.
  * Files: an icon for the type, the name, the size and Download; a PDF opens in the full-screen
  * viewer. Apps, scripts and archives warn before they are saved (nothing encrypted can be checked).
  * Apple: `ChatFileViews.swift`.
@@ -23,6 +21,7 @@ import { fileKind, fitBars, formatBytes, isPdf, riskyFile, riskyWarning } from "
 import { notify } from "#lib/demo";
 import { ended, paused as pausedNow, playing as playingNow, sameSlot, useVoicePlayback, type VoiceSlot } from "#lib/voice-playback";
 import { prepareVoiceTiming, transcribeHere, useRoughState, useVoiceTimings, useVoiceTranscript } from "#lib/voice-transcripts";
+import MessageSummary from "./MessageSummary";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ChatMedia, Conversation, Message } from "#lib/types";
 import { t, useLanguage } from "#lib/i18n";
@@ -186,21 +185,16 @@ export function Voice({ chat, message, index, item, summary }: {
             if (!currentTarget.ended) { setTime(currentTarget.currentTime); setTranscriptTime(currentTarget.currentTime); }
           }} data-component="ChatFiles" />
       ) : null}
-      {transcript && summary?.length ? (
-        <div className="cf-summary" data-component="ChatFiles">
-          <div className="cf-summary-label" role="heading" aria-level={3} data-component="ChatFiles">
-            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" data-component="ChatFiles">
-              <path fill="currentColor" d="M6 3.5 7.5 8l4.5 1.5-4.5 1.5L6 15.5 4.5 11 0 9.5 4.5 8 6 3.5Zm7-3 1 3 2 1-2 1-1 3-1-3-2-1 2-1 1-3Z" />
-            </svg>
-            {t("voice.summaryTitle")}
-          </div>
-          <ul lang={transcript.lang} data-component="ChatFiles">
-            {summary.map((bullet) => <li key={bullet} data-component="ChatFiles">{bullet}</li>)}
-          </ul>
+      {transcript ? (
+        <div className="cf-voice-message" data-component="ChatFiles">
+          <MessageSummary key={JSON.stringify([transcript.text, transcript.lang])} text={transcript.text} lang={transcript.lang}
+            longRecording={duration >= 600} suppliedSummary={summary}
+            followingPlayback={playing}>
+            <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} timings={timings}
+              time={playing ? time : transcriptTime} duration={duration} full />
+          </MessageSummary>
         </div>
-      ) : null}
-      {transcript ? <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} timings={timings} time={playing ? time : transcriptTime} duration={duration}
-        followingPlayback={playing} />
+      )
         : !mine ? <TranscribeHere chat={chat} message={message} index={index} /> : null}
     </div>
   );
@@ -237,10 +231,12 @@ function TranscribeHere({ chat, message, index }: { chat: Conversation; message:
   );
 }
 
-/** The first two lines of the transcript; "Show more" opens all of it when it is longer (docs/specs/voice-transcription.md). */
-export function Transcript({ text, lang, rough, timings, time, duration, followingPlayback }: {
-  text: string; lang?: string; rough?: boolean; timings?: TranscriptWord[]; time?: number; duration?: number; followingPlayback?: boolean;
-}) {
+type TranscriptProps = {
+  text: string; lang?: string; rough?: boolean; timings?: TranscriptWord[]; time?: number;
+  duration?: number; followingPlayback?: boolean;
+};
+
+export function Transcript({ text, lang, rough, timings, time, duration, followingPlayback, full }: TranscriptProps & { full?: boolean }) {
   const clean = text.trim();
   const segments = useMemo(() => clean.split(/(\s+)/u), [clean]);
   const aligned = useMemo(() => timings && segments.length === timings.length * 2 - 1
@@ -255,7 +251,7 @@ export function Transcript({ text, lang, rough, timings, time, duration, followi
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
   const body = useRef<HTMLParagraphElement>(null);
-  const expanded = open || following;
+  const expanded = full || open || following;
   useEffect(() => {
     const element = body.current;
     if (!element || expanded) return;
@@ -272,7 +268,7 @@ export function Transcript({ text, lang, rough, timings, time, duration, followi
         {progressive ? <><span className="spoken-text">{clean.slice(0, spokenEnd)}</span>{clean.slice(spokenEnd)}</>
           : active < 0 ? clean : <>{segments.slice(0, active * 2).join("")}<mark>{segments[active * 2]}</mark>{segments.slice(active * 2 + 1).join("")}</>}
       </p>
-      {!following && (long || open) ? (
+      {!full && !following && (long || open) ? (
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} data-component="ChatFiles">{open ? t("common.showLess") : t("common.showMore")}</button>
       ) : null}
       {rough ? <small className="cf-rough" title={t("chats.roughTranscriptHint")} data-component="ChatFiles">{t("chats.roughTranscript")}</small> : null}

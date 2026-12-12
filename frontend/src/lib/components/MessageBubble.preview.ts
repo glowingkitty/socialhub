@@ -1,7 +1,19 @@
 import { demoPhoto, demoSticker } from '#lib/media';
 export default {message:{id:'m1',authorId:'christopher',text:'How was your weekend? Did you end up going to the meetup?',time:'21:42'},own:false};
 const oldMessage = { id: 'old', authorId: 'lena', text: 'Bring the little lamp to the workshop.', time: '10:24', sentAt: '2026-10-23T09:30:00Z' };
+const workshop = {
+  id: 'm-summary', authorId: 'lena', time: '10:24',
+  text: 'The workshop moves to the big room on Friday.\n'
+    + 'Twelve people have signed up.\n'
+    + 'Bring the lamp and the soldering station.\n'
+    + 'I will set up the tables from five.\n'
+    + 'The side door will stay open until eight.\n'
+    + 'Please leave the key with the caretaker.',
+};
+const longText = { chatId: 'preview-workshop', message: workshop, own: false };
 export const variants = {
+  fullText: longText,
+  summary: { ...longText, suppliedSummary: ['Friday’s workshop moves to the big room.', 'Bring the lamp and soldering station.', 'Setup starts at five.'] },
   older: { message: oldMessage, own: false },
   deleted: { message: { id: 'deleted', authorId: 'me', text: 'This message was deleted', deleted: true, time: '21:42' }, own: true },
   compact: { message: { id: 'compact', authorId: 'christopher', text: 'How was your weekend? And did you end up going to the meetup? How was it?', time: '21:42' }, own: false },

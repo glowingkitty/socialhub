@@ -40,6 +40,8 @@
   "onlyReceived": "Only voice messages you received can be transcribed.",
   "noSpeechDevice": "No speech was found in this voice message.",
   "deviceEncryptionNote": "Voice messages are transcribed on your device. Audio and transcripts are end-to-end encrypted when sent.",
+  "summaryShowFull": "Show full message",
+  "showSummary": "Show summary",
   "summaryTitle": "AI summary",
   "summaryRetry": "Couldn’t summarize · Try again",
   "summaryWorking": "Summarizing on this device…",

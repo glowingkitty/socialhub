@@ -80,25 +80,9 @@
   background: color-mix(in srgb, var(--ink) 9%, transparent);
   color: var(--ink);
 }
-.cf-summary[data-component="ChatFiles"] {
+.cf-voice-message[data-component="ChatFiles"] {
   grid-column: 1 / -1;
-  font-size: 0.8rem;
-  overflow-wrap: anywhere;
-}
-.cf-summary-label[data-component="ChatFiles"] {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-weight: 700;
-}
-.cf-summary-label[data-component="ChatFiles"] > svg {
-  flex: none;
-  width: 0.85rem;
-  height: 0.85rem;
-}
-.cf-summary[data-component="ChatFiles"] > ul {
-  margin: 0.15rem 0 0;
-  padding-inline-start: 1.1rem;
+  min-width: 0;
 }
 .cf-transcript[data-component="ChatFiles"] {
   grid-column: 1 / -1;
@@ -110,7 +94,7 @@
   font-size: 0.8rem;
   line-height: 1.35;
 }
-/* Two lines by default (Marco, 7 Dec 2026); "Show more" opens the rest. */
+/* Post audio keeps its two-line transcript preview. */
 .cf-transcript[data-component="ChatFiles"] > p {
   min-width: 0;
   margin: 0;

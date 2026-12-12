@@ -264,6 +264,19 @@ export const STATES = [
       waitFor: '[data-message-id="second-unread-voice"][data-playback-current]' }], measure: ["[data-playback-current]", ".cf-play"] },
   { id: "chats-voice-preview", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "voiceList" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".chat-item", ".excerpt"] },
+  ...[
+    ["chat-voice-summary", "ChatFiles", "summary", false],
+    ["chat-voice-summary-full", "ChatFiles", "summary", true],
+    ["chat-voice-no-summary", "ChatFiles", "long", false],
+    ["chat-text-summary", "MessageBubble", "summary", false],
+    ["chat-text-summary-full", "MessageBubble", "summary", true],
+    ["chat-text-no-summary", "MessageBubble", "fullText", false],
+  ].map(([id, component, variant, expanded]) => ({
+    id, path: `/dev/preview/${component}`, query: { chrome: "0", variant },
+    devices: composerDevices, explicit: true,
+    steps: expanded ? [{ click: 'role=button[name="Show full message"]', waitFor: 'role=button[name="Show summary"]' }] : [],
+    measure: [".message-summary", ".message-summary-toggle", ".cf-transcript", ".bubble"],
+  })),
   // A rough transcript from the web's in-browser model, marked (docs/specs/voice-transcription.md "Web").
   { id: "post-spoken-subtitles", path: "/dev/preview/PostMediaViewer", query: { chrome: "0", variant: "video" },
     explicit: true, devices: ["iphone", "ipad"], measure: [".viewer-audio-captions", ".viewer-playback"] },
