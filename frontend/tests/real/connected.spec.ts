@@ -319,6 +319,7 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await space.getByRole('button', { name: 'Add space' }).click();
   await expect(space).toHaveCount(0);
   await page.getByRole('button', { name: `View ${spaceName}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Saved', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
   await page.reload();
