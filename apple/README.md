@@ -243,6 +243,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   matches the web reference), updated `PeopleUITests`, `WideningCirclesUITests`. Parity: Apple
   Maps circle instead of OSM tiles (allowed), MapKit/CLGeocoder instead of Photon for search and
   reverse lookup (system services), reduced-accuracy Core Location instead of browser geolocation.
+- Posts feed scroll fix (12 Dec 2026): `PostsFeedScrollUITests` scrolls the feed past several posts
+  and checks each post appears once, "Around you" stays in place and the feed does not jump back
+  to the top (cause: nested per-group lazy stacks with chunked row ids; now one flat lazy list from
+  `PostPaging.rows`). The simulator run of this and `PeopleLocationUITests` did not happen: build
+  Mac simulator jobs now go only through the shared GitHub macOS queue, which private projects skip.
 
 - `PostPollTests` checks poll drafting and results projection. `PostComposerUITests.testQuestionnaireDraftAndBallot`
   exercises completing a questionnaire and saving the first ballot. Its named references are
