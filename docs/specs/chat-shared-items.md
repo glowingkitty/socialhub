@@ -68,7 +68,7 @@ Status: implemented 2026-12-12 (core, server, web, iOS/iPadOS/macOS, watchOS). O
 - Core: `shared_items.rs` (rules and unit tests), `chat_messages.rs`, `timeline.rs`
   (`shared_post`), `scheduled_messages.rs`, `socialhub-web-core` (`chat_send`, history, op).
 - Server: `social.rs` (`post_get` tombstone answer, tombstone on delete), `worker.rs` (purge),
-  migration `0112_post_tombstones.sql`; test `crates/socialhub-server/tests/chat_shared_items.rs`.
+  migration `0113_post_tombstones.sql`; test `crates/socialhub-server/tests/chat_shared_items.rs`.
 - Web: `frontend/src/lib/shared-items.ts` (snapshot, link fallback, card state),
   `SharedPostCard`, `SharedItemCard`, `MessageBubble`, `ShareRecipients`, `PostShare`,
   `GatheringShare`; tests `frontend/tests/unit/shared-items.spec.ts`,
