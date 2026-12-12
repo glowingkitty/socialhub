@@ -48,9 +48,10 @@ Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
     (a second voice message in the same message first), and the chat scrolls to it. A message from
     someone else, any other message (text, photo, file) or the end of the chat stops it; system
     lines (joins, renames) and call history lines don't. Pausing by hand stops the chain.
-  - Under each voice message the first line of its transcript, cut with "…", and "Show more"
-    (expands the whole transcript; "Show less") when there is more than one line. Without a
-    transcript the web offers "Transcribe here" (a rough one made in the browser, voice-transcription.md "Web") under received voice messages.
+  - Under each voice message, show the full transcript or, once available, its on-device AI
+    summary with a sparkle and “Show full message”. “Show summary” returns to the summary.
+    Without a transcript the web offers “Transcribe here” under received voice messages
+    (voice-transcription.md “Web”).
 - **Guests**: voice messages count as files; guests receive and play them but can't send any
   (the microphone shows "Create an account to send files", like the attach button; the core and
   the server refuse a guest's upload).

@@ -55,10 +55,28 @@ extension AppModel {
     func seedTranscriptFixture() {
         guard let index = state.conversations.firstIndex(where: { $0.id == "christopher" }),
               let author = state.conversations[index].personIds.first,
-              !state.conversations[index].messages.contains(where: { $0.id == "voice-fixture-received" }) else { return }
+              !state.conversations[index].messages.contains(where: { $0.id == "voice-fixture-received" || $0.id == "summary-fixture-text" }) else { return }
         if ProcessInfo.processInfo.arguments.contains("-SHResetVoiceNotice") {
             TranscriptStore.shared.resetNoticeFixture(chatId: "christopher", messageId: "voice-fixture-received")
         }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-SHTestTextSummary") {
+            let text = """
+                Saturday's repair workshop is in the ground-floor room at ten.
+                The elevator is out this week, so please take the corridor past reception.
+                Omar will bring the orange extension cord.
+                We still need someone to bring the sewing kit.
+                Leave plug-in appliances for the next session.
+                Please return the room key to reception by twelve fifteen.
+                """
+            let now = Date()
+            state.conversations[index].messages.append(Message(
+                id: "summary-fixture-text", authorId: author, text: text,
+                time: ChatMessages.clock(now), sentAt: now
+            ))
+            return
+        }
+        #endif
         let folder = chatMediaFolder
         let name = "voice-fixture-received.m4a"
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

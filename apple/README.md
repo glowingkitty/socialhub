@@ -432,9 +432,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `ReadAloudUITests.testSpeakMessagePromptsForTheOptionalModel` covers the consent screen.
   The native-only speaker and model storage controls have no web counterpart by owner decision.
 
-- Native voice summaries (11 Dec 2026). The kit's `VoiceSummaryTests` covers eligibility, Unicode
-  chunking and bullet limits. For the targeted simulator result, see the native-only parity
-  entry under "Pending web changes".
+- Voice and long-text message summaries. `VoiceSummaryTests` covers the default, expansion,
+  playback and unavailable-model states along with eligibility, Unicode chunking and bullet limits.
+  `TranscriptionUITests` adds summary → full message → summary coverage and the no-model state
+  for both voice and text. Native screenshots use the matching `chat-voice-*` and `chat-text-*`
+  IDs in `frontend/scripts/apple-reference.mjs`.
 
 - Device-owned chat history (11 Dec 2026, docs/specs/chat-history.md). Kit `HistoryLogicTests.swift`:
   `HistoryCopyTests` (web wording, platform names, errors, key confirmation, lines, the core's
@@ -3929,14 +3931,12 @@ display available transcripts and currently have no voice transcription engine.
 
 - Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). The web references and SwiftUI view review agree on the account rows, actions, defaults and public audience toggles. OS paste and keyboard behavior are allowed differences. The TestFlight invitation belongs to the browser landing screen and Core Spotlight belongs to iOS/iPadOS system search. Simulator evidence is still needed for the native screens and index lifecycle.
 
-- Voice summary generation is an owner-approved native-only feature on iPhone, iPad and Mac.
-  The web `ChatFiles` preview renders supplied fixture bullets and the matching AI sparkle above
-  the transcript. The live web chat supplies no summary bullets. At `64a3ebf389f6`, the targeted
-  iPhone 17 and iPad simulator test confirmed the native summary placement with fixture bullets.
-  The web captures at `9418f90d5517` show the sparkle and transcript interaction on phone and laptop.
-  The native sparkle at `662a9e5361b0` is queued for TestFlight. The
-  [offline evaluation](../docs/reports/voice-summary-models.md) records real model output and
-  remaining checks.
+- Voice and long-text messages share the same summary headline, full-message switch and
+  untruncated fallback. Web phone and laptop reference states were compared with the SwiftUI
+  layout and state logic. Provider availability differs by device: Apple uses Foundation Models
+  and supported browsers can use their installed on-device Summarizer API. The optional Apple
+  fallback is tracked separately in the [offline model evaluation](../docs/reports/voice-summary-models.md).
+  Native rendering and actual model output still need device confirmation.
 
 - 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
 - Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.

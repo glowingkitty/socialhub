@@ -9,6 +9,16 @@ final class VoiceSummaryTests: XCTestCase {
         XCTAssertFalse(VoiceSummary.isEligible(text: " \n ", duration: 600, exceedsFiveLines: true))
     }
 
+    func testDefaultAndUserChoiceDependOnAReadySummary() {
+        typealias State = VoiceSummary.Presentation
+        XCTAssertEqual(State(summaryReady: false, prefersFull: false, followingPlayback: false), .full)
+        XCTAssertEqual(State(summaryReady: true, prefersFull: nil, followingPlayback: false), .summary)
+        XCTAssertEqual(State(summaryReady: true, prefersFull: true, followingPlayback: false), .expanded)
+        XCTAssertEqual(State(summaryReady: true, prefersFull: nil, followingPlayback: true), .expanded)
+        XCTAssertEqual(State(summaryReady: true, prefersFull: false, followingPlayback: true), .summary)
+        XCTAssertEqual(State(summaryReady: false, prefersFull: true, followingPlayback: true), .full)
+    }
+
     func testChunksPreserveLateTopicsAndUnicode() {
         let text = String(repeating: "Der Treffpunkt ist neben der großen Tür. ", count: 100)
             + String(repeating: "🎙️", count: 450) + " Letzter Punkt: Mittwoch."

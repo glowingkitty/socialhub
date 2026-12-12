@@ -41,8 +41,16 @@ On Apple, Voz and WhisperKit exceed 30 MB. Request transcription from a received
 ## C. Voice messages
 - The **sender's** native device transcribes right after recording and sends the transcript
   end-to-end encrypted inside the same message as the audio. No editing step.
-- Bubble: waveform, duration, transcript below: the first **two lines** (Marco, 7 Dec 2026), and
-  "Show more" (then "Show less") only when it is longer. Web, iPhone, iPad, Mac and Watch alike.
+- On web, iPhone, iPad and Mac, the bubble shows the full transcript under the waveform and
+  duration. When an on-device summary is ready, the sparkle and summary replace the transcript.
+  “Show full message” switches to the transcript and “Show summary” switches back. While audio
+  plays, the transcript can follow playback until the user chooses a view.
+- Recordings with more than five lines of transcript or at least ten minutes are eligible.
+  Long text chat messages use the same presentation when their text exceeds five lines.
+  Apple uses its local Foundation Models model. The web uses the browser's Summarizer API only
+  when the browser already has an on-device model available. Audio is never input to a summary
+  model. Summary text and results stay in memory on the device, with no server requests or
+  persistence for summarization.
 - The receiver's native device transcribes only as a fallback when a transcript is missing.
 - Web: under a received voice message without a transcript, "Transcribe here" with the note
   "Rough, made in this browser. The app's is better." See "Web" below.
@@ -162,9 +170,8 @@ his decision of 12 Dec 2026 adds the elected device, group calls and AI summarie
 ## Status and implementation decisions (5 Dec 2026)
 
 Implemented in the Apple app (iOS, iPadOS, macOS; written, built only on the Mac for TestFlight,
-tests written but unrun per the owner rule). The bubble (web `351dc0c`, Apple `d63fb50`): the first
-line of the transcript with "Show more", on web and Apple alike; the web shows the sender's or a
-saved transcript and otherwise "Transcribe here" for a rough one ("Web" above; chat-files.md "Playback"). D. Calls
+tests written but unrun per the owner rule). Web shows the sender's or a saved transcript and
+otherwise offers "Transcribe here" for a rough one ("Web" above). D. Calls
 is implemented on web and Apple (status in D below). How Voz is wired and why:
 [voz-evaluation-2026-12.md "How integrated"](../reports/voz-evaluation-2026-12.md#how-integrated).
 

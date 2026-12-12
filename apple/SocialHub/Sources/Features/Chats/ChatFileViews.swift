@@ -129,11 +129,6 @@ struct VoiceMessageView: View {
     @State private var expired = false
     /// Media sync: "unavailable" or "requested".
     @State private var syncState: String?
-    @State private var showAll = false
-    /// The transcript's height as shown (two lines) and in full, for Show more.
-    @State private var shownHeight: CGFloat = 0
-    @State private var fullHeight: CGFloat = 0
-    @State private var fiveLineHeight: CGFloat = 0
     @State private var finish = VoicePlayerFinish()
     private let tick = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
     private var playback: VoicePlaybackModel { VoicePlaybackModel.shared }
@@ -272,8 +267,7 @@ struct VoiceMessageView: View {
         .accessibilityIdentifier("voice-waveform")
     }
 
-    /// The first two lines of the transcript (Marco, 7 Dec 2026); Show more opens all of it, only
-    /// when it is longer than two lines (web `Transcript` in ChatFiles.tsx).
+    /// Full text until an on-device summary is ready (web: ChatFiles.tsx).
     @ViewBuilder private var transcript: some View {
         if let found = model.transcript(for: message, index: index) {
             let trimmed = found.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -293,42 +287,21 @@ struct VoiceMessageView: View {
                 }
                 return SpokenWord.estimatedOffset(ends, at: current, duration: duration)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                if VoiceSummary.isEligible(text: trimmed, duration: duration,
-                                           exceedsFiveLines: fiveLineHeight > 0 && fullHeight > fiveLineHeight + 1) {
-                    VoiceSummaryView(transcript: found).id(found)
-                }
-                Text(ChatSpokenText.colored(AttributedString(trimmed), through: spoken))
-                    .background(spoken == nil ? .clear : ChatSpokenText.background, in: RoundedRectangle(cornerRadius: 3))
-                    .font(.lexend(13.6)).foregroundStyle(theme.ink)
-                    .lineLimit(showAll || follows ? nil : 2).truncationMode(.tail)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
-                    // The whole text at the same width, never shown: is there more than two lines?
-                    .overlay(alignment: .topLeading) {
-                        Text(trimmed).font(.lexend(13.6)).fixedSize(horizontal: false, vertical: true).hidden()
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
-                            .accessibilityHidden(true)
-                        Text(trimmed).font(.lexend(13.6)).lineLimit(5)
-                            .fixedSize(horizontal: false, vertical: true).hidden()
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fiveLineHeight = $0 }
-                            .accessibilityHidden(true)
+            VoiceSummaryView(text: trimmed, duration: duration, followingPlayback: follows) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(ChatSpokenText.colored(AttributedString(trimmed), through: spoken))
+                        .background(spoken == nil ? .clear : ChatSpokenText.background, in: RoundedRectangle(cornerRadius: 3))
+                        .font(.lexend(13.6)).foregroundStyle(theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("voice-transcript")
+                    if found.isRough {
+                        Text(VoiceTranscript.roughLabel).font(.lexend(10)).italic().foregroundStyle(theme.muted)
+                            .accessibilityIdentifier("voice-transcript-rough")
                     }
-                    .accessibilityIdentifier("voice-transcript")
-                if !follows && (showAll || fullHeight > shownHeight + 1) {
-                    Button(showAll ? L10n.Common.showLess : L10n.Common.showMore) { withAnimation(.easeInOut(duration: 0.2)) { showAll.toggle() } }
-                        .font(.lexend(12.8, .bold)).foregroundStyle(theme.accent)
-                        .buttonStyle(.pressableFlat)
-                        .accessibilityValue(showAll ? "Expanded" : "Collapsed")
-                        .accessibilityIdentifier("voice-transcript-more")
-                }
-                // Made in a browser (web `.cf-rough`); this device replaces it with its own.
-                if found.isRough {
-                    Text(VoiceTranscript.roughLabel).font(.lexend(10)).italic().foregroundStyle(theme.muted)
-                        .accessibilityIdentifier("voice-transcript-rough")
                 }
             }
+            .id(found)
         } else if received, SpeechModelStore.shared.needsDownload || model.transcriptionModelState.isDownloading {
             TranscriptionModelDownload(title: L10n.Chats.transcribeHere)
         } else if store.isBusy(chat.id, message.id, index) {

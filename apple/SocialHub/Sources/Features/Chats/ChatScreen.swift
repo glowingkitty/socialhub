@@ -1220,6 +1220,18 @@ struct MessageBubble: View {
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
 
+    private func textBody() -> some View {
+        let offset = spokenOffset
+        return Text(ChatSpokenText.colored(messageText, through: offset))
+            .font(.lexend(DesignTokens.fontBody))
+            .lineSpacing(2.4)
+            .foregroundStyle(theme.ink)
+            .tint(theme.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(offset == nil ? .clear : ChatSpokenText.background, in: RoundedRectangle(cornerRadius: 3))
+            .accessibilityIdentifier("message-text")
+    }
+
     @ViewBuilder
     private var content: some View {
         if let sticker = message.sticker {
@@ -1324,15 +1336,12 @@ struct MessageBubble: View {
                     } else if let linkAddress {
                         ChatLinkCard(url: linkAddress, preview: message.details?.linkPreview)
                     } else {
-                        let offset = spokenOffset
-                        Text(ChatSpokenText.colored(messageText, through: offset))
-                            .font(.lexend(DesignTokens.fontBody))
-                            .lineSpacing(2.4)
-                            .foregroundStyle(theme.ink)
-                            .tint(theme.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .background(offset == nil ? .clear : ChatSpokenText.background, in: RoundedRectangle(cornerRadius: 3))
-                            .accessibilityIdentifier("message-text")
+                        if chat != nil, message.details?.expiry == nil {
+                            VoiceSummaryView(text: message.text, followingPlayback: speaking, fullText: textBody)
+                                .id(message.text)
+                        } else {
+                            textBody()
+                        }
                     }
                 }
                 // Mentioned spaces and events: a compact card each (web `.mention-cards`).

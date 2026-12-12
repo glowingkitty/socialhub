@@ -44,21 +44,59 @@ final class TranscriptionUITests: SocialHubUITestCase {
         let received = transcripts(app).matching(NSPredicate(format: "label == %@", receivedText)).firstMatch
         waitFor(received, timeout: 30)
         XCTAssertFalse(app.buttons["voice-transcribe"].exists)
-        // Up to two lines show in full (Marco, 7 Dec 2026): a short transcript has no Show more.
-        XCTAssertFalse(app.buttons["voice-transcript-more"].exists)
+        XCTAssertFalse(app.buttons["summary-full-message"].exists)
+        XCTAssertFalse(app.buttons["Show more"].exists)
     }
 
-    func testLongVoiceSummarySitsAboveTheTranscript() {
-        let app = launch(section: "chats", extra: ["-SHTestTranscriber", "-SHTestVoiceSummary"])
+    func testLongVoiceSummarySwitchesToFullTranscriptAndBack() {
+        assertSummarySwitch(fixture: "-SHTestVoiceSummary", textID: "voice-transcript", state: "chat-voice")
+    }
+
+    func testLongTextSummarySwitchesToFullMessageAndBack() {
+        assertSummarySwitch(fixture: "-SHTestTextSummary", textID: "message-text", state: "chat-text")
+    }
+
+    func testLongVoiceTranscriptIsFullWithoutSummaryModel() {
+        assertFullMessage(fixture: "-SHTestVoiceSummary", textID: "voice-transcript", state: "chat-voice")
+    }
+
+    func testLongTextMessageIsFullWithoutSummaryModel() {
+        assertFullMessage(fixture: "-SHTestTextSummary", textID: "message-text", state: "chat-text")
+    }
+
+    private func assertSummarySwitch(fixture: String, textID: String, state: String) {
+        let app = launch(section: "chats", extra: ["-SHTestTranscriber", fixture])
         app.buttons["chat-christopher"].tap()
-        let transcript = transcripts(app).firstMatch
         let summary = app.staticTexts["AI summary"]
+        let full = app.descendants(matching: .any).matching(identifier: textID)
+            .matching(NSPredicate(format: "label CONTAINS %@", "twelve fifteen")).firstMatch
+        let toggle = app.buttons["summary-full-message"]
         waitFor(summary)
-        waitFor(transcript)
-        XCTAssertLessThan(summary.frame.maxY, transcript.frame.minY)
-        XCTAssertTrue(app.staticTexts["Omar has the extension cord. A sewing kit is still needed."].exists)
-        waitFor(app.buttons["voice-transcript-more"])
-        snapshot(app, "\(device)-light-chat-voice-summary")
+        waitFor(toggle)
+        XCTAssertFalse(full.exists)
+        XCTAssertEqual(toggle.label, "Show full message")
+        snapshot(app, "\(device)-light-\(state)-summary")
+        toggle.tap()
+        waitFor(full)
+        XCTAssertFalse(summary.exists)
+        XCTAssertEqual(toggle.label, "Show summary")
+        snapshot(app, "\(device)-light-\(state)-summary-full")
+        if !toggle.isHittable { app.swipeUp() }
+        toggle.tap()
+        waitFor(summary)
+        XCTAssertFalse(full.exists)
+    }
+
+    private func assertFullMessage(fixture: String, textID: String, state: String) {
+        let app = launch(section: "chats", extra: ["-SHTestTranscriber", fixture, "-SHTestNoMessageSummary"])
+        app.buttons["chat-christopher"].tap()
+        let full = app.descendants(matching: .any).matching(identifier: textID)
+            .matching(NSPredicate(format: "label CONTAINS %@", "twelve fifteen")).firstMatch
+        waitFor(full)
+        XCTAssertFalse(app.staticTexts["AI summary"].exists)
+        XCTAssertFalse(app.buttons["summary-full-message"].exists)
+        XCTAssertFalse(app.buttons["Show more"].exists)
+        snapshot(app, "\(device)-light-\(state)-no-summary")
     }
 
     func testTimedTranscriptFollowsVoicePlayback() {

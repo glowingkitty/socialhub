@@ -2,6 +2,20 @@ import Foundation
 
 /// Input handling for on-device voice summaries. Neither the transcript nor the summary is stored here.
 public enum VoiceSummary {
+    public enum Presentation: Equatable {
+        case full
+        case summary
+        case expanded
+
+        public init(summaryReady: Bool, prefersFull: Bool?, followingPlayback: Bool) {
+            guard summaryReady else {
+                self = .full
+                return
+            }
+            self = (prefersFull ?? followingPlayback) ? .expanded : .summary
+        }
+    }
+
     public static func isEligible(text: String, duration: TimeInterval, exceedsFiveLines: Bool) -> Bool {
         guard text.contains(where: { !$0.isWhitespace }) else { return false }
         return exceedsFiveLines || duration >= 600
