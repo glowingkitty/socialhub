@@ -11,7 +11,7 @@ test("the picker works by keyboard and Escape closes it without sending", async 
   await page.goto("/chats");
   await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
   const composer = page.getByRole("textbox", { name: "Message", exact: true });
-  const picker = page.getByRole("listbox", { name: "Mention a community, event or project" });
+  const picker = page.getByRole("listbox", { name: "Mention a space, event or project" });
   await composer.click();
   await composer.pressSequentially("@");
   await expect(picker).toBeVisible();
@@ -26,7 +26,7 @@ test("the picker works by keyboard and Escape closes it without sending", async 
   await expect(picker).toBeHidden();
   await composer.fill("");
   await composer.pressSequentially("@zzzqqq");
-  await expect(picker.getByText("No communities, events or projects match “zzzqqq”")).toBeVisible();
+  await expect(picker.getByText("No spaces, events or projects match “zzzqqq”")).toBeVisible();
   // Removing the "@Name" from the draft drops the mention.
   await composer.fill("");
   await composer.pressSequentially("@Neighbourhood G");

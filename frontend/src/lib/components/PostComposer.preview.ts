@@ -55,6 +55,11 @@ const blockedAnswer = (category: string, reason: string, flagged: { text: boolea
 });
 export default {};
 export const variants: Record<string, { preview: ComposerPreview }> = {
+  audioClip: { preview: {
+    text: 'Notes from the garden.',
+    audio: { kind: 'audio', id: 'preview-clip', duration: 7, file: new Blob([], { type: 'audio/wav' }),
+      transcript: { text: 'The first seedlings are ready to move outside.', lang: 'en' } },
+  } },
   // Buffer connected (synthetic channels, crosspost-preview.ts): the picker on a public draft,
   // with what Bluesky and Instagram would refuse.
   crosspostPicker: { preview: {

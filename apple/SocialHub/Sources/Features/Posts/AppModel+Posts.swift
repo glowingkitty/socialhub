@@ -55,13 +55,14 @@ extension AppModel {
     /// `paidPartnership`: the answer to "Is this a paid partnership or ad?" (the label).
     func publishPost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
                      paidPartnership: Bool = false) throws -> Post {
-        let attachments = try postMedia.write(media, from: postDraft.files)
-        let post = NewPost(text: text, audience: audience, location: location, attachments: attachments)
+        let written = try postMedia.write(media, from: postDraft.files)
+        let post = NewPost(text: text, audience: audience, location: location,
+                           attachments: written.filter { $0.fileExtension != "wav" }, audioClip: postAudioClip(media: media, written: written))
         do {
             var published = try backend.posts.publish(post)
-            if paidPartnership, let index = state.posts.firstIndex(where: { $0.id == published.id }) {
-                state.posts[index].paidPartnership = true
-                published.paidPartnership = true
+            if paidPartnership { published.paidPartnership = true }
+            if let index = state.posts.firstIndex(where: { $0.id == published.id }) {
+                state.posts[index] = published
             }
             do {
                 try repository.save(state)
@@ -73,9 +74,46 @@ extension AppModel {
             notify(paidPartnership ? PaidPartnershipCopy.sharedLabelled : ComposerCopy.shared)
             return published
         } catch {
-            postMedia.remove(attachments)
+            postMedia.remove(written)
             throw error
         }
+    }
+
+    private func postAudioClip(media: [PreparedPostMedia], written: [PostAttachment]) -> PostAudioClip? {
+        guard let clip = media.first(where: \.isAudio), let file = written.first(where: { $0.fileExtension == "wav" }) else { return nil }
+        return PostAudioClip(transcript: clip.audioTranscript ?? PostAudioTranscript(text: ""),
+                             duration: clip.duration ?? 0, localID: file.id)
+    }
+
+    func saveDemoPostSchedule(text: String, audience: String, location: PostLocation?, date: Date, media: [PreparedPostMedia]) throws {
+        let written = try postMedia.write(media, from: postDraft.files)
+        var post = Post.composed(id: UUID().uuidString.lowercased(), authorId: state.me.id, text: text,
+                                 time: "", audience: audience, location: location)
+        post.createdAt = date
+        post.attachments = written.filter { $0.fileExtension != "wav" }
+        post.audioClip = postAudioClip(media: media, written: written)
+        saveDemoSchedule(chat: nil, text: text, date: date, post: post)
+    }
+
+    func audioData(for clip: PostAudioClip, postID: String) async throws -> Data {
+        if let index = clip.index {
+            if let shared = sharedVisit.post, shared.post.id == postID, let live = guest.live {
+                return try await live.postMedia(post: shared.sourceId, index: index, part: .full)
+            }
+            if let live = guest.live, live.status?.guestOnline == true, live.postMediaItems[postID] != nil {
+                return try await live.postMedia(post: postID, index: index, part: .full)
+            }
+            return try await postMediaBytes(post: postID, index: index, part: .full)
+        }
+        guard let id = clip.localID else { throw CoreError("unknown_media") }
+        let url = postMedia.url(PostAttachment(id: id, fileExtension: "wav", width: 0, height: 0))
+        return try await Task.detached { try Data(contentsOf: url) }.value
+    }
+
+    func removeDemoPostMedia(_ post: Post) {
+        var attachments = post.attachments ?? []
+        if let id = post.audioClip?.localID { attachments.append(PostAttachment(id: id, fileExtension: "wav", width: 0, height: 0)) }
+        postMedia.remove(attachments)
     }
 
     /// The latest own post and discovery posts use the same filters and search (web

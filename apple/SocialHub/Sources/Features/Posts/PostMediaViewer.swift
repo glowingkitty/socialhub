@@ -788,6 +788,12 @@ struct PostMediaViewer: View {
                 if !SharedPostLink.gatheringReferences(in: item.text).text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     caption(item, height: height)
                 }
+                // The post's audio clip plays here too, inside the post like its photos (owner,
+                // 11 Dec 2026; web PostMediaViewer footer).
+                if let clip = item.audioClip {
+                    PostAudioPlayer(clip: clip, postID: item.id, autoplay: false) { playback.duck($0) }
+                        .padding(.horizontal, -14)
+                }
                 if let document = local?.document {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {

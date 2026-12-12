@@ -193,13 +193,13 @@ final class GuestSocialUITests: SocialHubUITestCase {
         waitFor(card)
         XCTAssertFalse(app.buttons["pending-requests-row"].exists)
         XCTAssertEqual(card.label, "river_jo says you’ve met. Sent you a request.")
-        XCTAssertEqual(any(app, "request-more").label, "2 more requests")
+        XCTAssertEqual(any(app, "request-position").label, "Request 1 of 3")
         XCTAssertEqual(app.buttons["tab-people"].value as? String, "3")
         XCTAssertTrue(app.buttons["tab-people"].label.contains("3 connection requests"))
-        // Reject is silent: the next card, a status line, and the badge goes down.
+        // Reject is silent: the next card, the Block/Report follow-up, and the badge goes down.
         app.buttons["request-reject"].tap()
-        waitFor(any(app, "request-status"))
-        XCTAssertEqual(any(app, "request-status").label, "Rejected river_jo. You can undo this in Settings.")
+        waitFor(app.staticTexts["Rejected river_jo. You can undo this in Settings. Also block or report them?"])
+        XCTAssertEqual(any(app, "request-follow-up").label, "Block or report river_jo")
         XCTAssertEqual(any(app, "request-card").label, "mika_42 says you’ve met. Sent you a request.")
         XCTAssertEqual(app.buttons["tab-people"].value as? String, "2")
         snapshot(app, "\(device)-light-guest-request-cards")
@@ -207,7 +207,7 @@ final class GuestSocialUITests: SocialHubUITestCase {
         // Accounts in the demo see the demo's requesters instead, and no badge.
         app.terminate()
         let account = launch()
-        waitFor(any(account, "request-card"))
+        waitFor(any(account, "request-stack"))
         XCTAssertEqual(account.buttons["tab-people"].value as? String ?? "", "")
     }
 

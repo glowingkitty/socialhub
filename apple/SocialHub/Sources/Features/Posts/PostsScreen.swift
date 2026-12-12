@@ -111,6 +111,11 @@ struct PostsScreen: View {
         .onAppear(perform: takePendingAdd)
         // Signed in on the live core: the account's newest feed page (web `posts.refresh`).
         .task { await model.refreshLivePosts() }
+        .task(id: model.nextDemoPostSchedule) {
+            guard let due = model.nextDemoPostSchedule else { return }
+            try? await Task.sleep(for: .seconds(max(0, due.timeIntervalSinceNow)))
+            if !Task.isCancelled { model.releaseDemoPostSchedules() }
+        }
         // Live guests: public posts from the server (web GuestBrowse `/public/preview`).
         .task(id: model.showsPublicPreview) { await model.loadPublicPreview() }
         .task(id: model.guest.active) {
@@ -194,7 +199,7 @@ struct PostsScreen: View {
                         if AiMediaFilter.collapsesPinned(pinned, hide: model.hideAiMedia) && showPinned != pinned.id {
                             LatestOwnCollapsed { showPinned = pinned.id }
                         } else {
-                            LatestOwnRow(post: pinned, gallery: gallery) { present(.ownPost(pinned.id)) }
+                            LatestOwnRow(post: pinned, gallery: gallery, covered: modal != nil) { present(.ownPost(pinned.id)) }
                         }
                     }
                     .id(pinned.id)
@@ -482,6 +487,7 @@ struct PostsFilterPanel: View {
             // "Hide AI-generated media" (AiMediaFilterViews.swift): one choice for the feed and
             // every profile's Posts tab.
             AiMediaToggle()
+            PostsLoudMode()
             if let compose {
                 Button(action: compose) {
                     Text(L10n.Posts.writePost)

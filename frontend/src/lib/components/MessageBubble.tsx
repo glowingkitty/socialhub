@@ -29,6 +29,7 @@ interface Props {
   /** Photos and videos (ChatMediaGrid), above the caption. */
   media?: ReactNode;
   quote?: ReactNode;
+  readAloud?: ReactNode;
   /** Tapping a mentioned space or event opens its page. */
   onMention?: (mention: MessageMention) => void;
   /** Tapping a shared post opens it full screen; events, spaces and projects open their page. */
@@ -111,6 +112,7 @@ export default function MessageBubble(props: Props) {
               {mentions.map((mention) => <MentionCard key={`${mention.kind}:${mention.id}`} mention={mention} onOpen={props.onMention} />)}
             </div>
           )}
+          <div className="bubble-footer" data-component="MessageBubble">
           <time data-component="MessageBubble" dateTime={edit?.toISOString() ?? message.sentAt}
             title={edit?.toLocaleString()}>{message.expiresAt ? (
               // Disappearing messages (docs/specs/disappearing-messages.md): a small timer glyph.
@@ -121,6 +123,8 @@ export default function MessageBubble(props: Props) {
                 <path d="M12 9v4.4l2.8 1.6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
             ) : null}{edit ? t("chats.editedAt", { time }) : message.edited ? t("chats.edited") : time}</time>
+          {props.readAloud}
+          </div>
         </div>
       </div>
   );

@@ -537,6 +537,19 @@ export const STATES = [
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [{ press: '[data-message-id="m3"]', key: "Shift+F10" }],
     measure: [".chat-message-menu", ".chat-quick-reactions", ".chat-message-row[data-menu-open] .bubble", ".chat-menu-actions"] },
+  { id: "read-aloud-download", path: "/dev/preview/ReadAloudButton", query: { chrome: "0", variant: "consent" },
+    devices: composerDevices, measure: [".read-aloud-sheet", ".storage-confirm-actions"] },
+  { id: "read-aloud-ring", path: "/dev/preview/ReadAloudButton", query: { chrome: "0", variant: "progress" },
+    devices: composerDevices, measure: [".read-aloud-play", ".read-aloud-ring"] },
+  { id: "read-aloud-details", path: "/dev/preview/ReadAloudButton", query: { chrome: "0", variant: "progress" },
+    devices: composerDevices, click: ".read-aloud-play", measure: [".read-aloud-sheet", ".read-aloud-sheet progress"] },
+  { id: "sketch-multiple-strokes", hash: "chats", fresh: true, devices: composerDevices,
+    steps: [openVoiceChat,
+      { click: 'role=button[name="Add a sketch"]', waitFor: ".drawing-surface" },
+      ...[[.23, .22], [.45, .46], [.73, .72]].map(([from, to]) => ({
+        draw: ".drawing-surface", from: [.15, from], to: [.82, to],
+      }))],
+    measure: [".drawing-surface", ".drawing-tools"] },
   { id: "chat-sketch-editor", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [{ click: 'role=button[name="Add a sketch"]', waitFor: "dialog.sketch-editor" }],
@@ -709,6 +722,12 @@ export const STATES = [
       { click: 'role=button[name="Create demo profile"s]' },
       { click: 'role=button[name="Skip for now"s]', waitFor: 'dialog .signal-sources' },
     ], measure: ["dialog .signal-import h1", "dialog .signal-sources", "dialog .contact-import-privacy"] },
+  { id: "post-composer-audioClip", path: "/dev/preview/PostComposer", explicit: true, devices: ["iphone", "ipad", "mac"],
+    query: { chrome: "0", variant: "audioClip" }, measure: [".composer-audio", ".composer-tools"] },
+  { id: "post-audio-recorder", path: "/dev/preview/PostAudioRecorder", explicit: true, devices: ["iphone", "ipad", "mac"],
+    query: { chrome: "0" }, measure: ["dialog.report-dialog", ".report-actions"] },
+  { id: "post-audio-playback", path: "/dev/preview/PostAudioPlayer", explicit: true, devices: ["iphone", "ipad", "mac"],
+    query: { chrome: "0" }, click: 'role=button[name="Play audio clip"]', measure: [".post-audio", ".cf-transcript"] },
   { id: "posts-composer-more", path: "/dev/preview/PostComposer", query: { chrome: "0" }, explicit: true,
     click: ".composer-more", measure: [".composer-tools", ".focus-menu-list"] },
   { id: "posts-fullscreen-qr", path: "/dev/preview/PostMediaViewer", query: { chrome: "0", variant: "publicPost" }, explicit: true,
@@ -897,7 +916,7 @@ STATES.push(
     click: ".header-right .share", steps: [...consentSteps.slice(0, -1), { ...consentSteps.at(-1), waitFor: ".qr-card img" }],
     measure: [".qr-card", "p.nfc", ".portrait-icon", 'h1[data-component="ShareProfile"]'] },
   { id: "people-request-cards", path: "/dev/preview/RequestCards", query: { chrome: "0" },
-    devices: guestSocialDevices, explicit: true, measure: [".request-cards", ".request-card", ".request-button.reject", ".request-button.accept", ".request-more"] },
+    devices: guestSocialDevices, explicit: true, measure: [".request-cards", ".request-card", ".request-button.reject", ".request-button.accept", ".request-position", ".request-peek"] },
   { id: "share-invite", hash: "people", devices: guestSocialDevices, explicit: true,
     click: ".header-right .share", measure: [".qr-card", ".invite-pill", ".invite-reset", ".portrait-wrap", 'h1[data-component="ShareProfile"]', ".pending-circle-button"] },
   { id: "guest-banner", path: "/dev/preview/NotificationBanner", query: { chrome: "0", variant: "request" },
@@ -988,8 +1007,17 @@ STATES.push(
     steps: [openSettings, settingsGroup("data"), { click: 'role=button[name="Export my data"]', waitFor: ".privacy-dialog h2" }],
     measure: [".privacy-dialog", ".privacy-dialog h2", ".privacy-dialog p", ".privacy-actions .button"] },
   // Message requests and People (docs/specs/message-requests.md; native MessageRequestsUITests).
-  { id: "people-message-request-card", path: "/dev/preview/MessageRequestCards", query: { chrome: "0" },
-    devices: guestSocialDevices, explicit: true, measure: [".request-cards", ".request-card", ".request-button.reject", ".request-button.accept", ".message-request-text", ".message-request-tools", ".request-more"] },
+  // One request stack (docs/specs/message-requests.md "One request stack"; native PeopleRequestsView,
+  // MessageRequestsUITests): the message request first with "1 of 4", its "…" menu, the Block/Report
+  // follow-up right after a decline, and a "says you've met" card with where and when.
+  { id: "people-message-request-card", path: "/dev/preview/PeopleRequests", query: { chrome: "0" },
+    devices: guestSocialDevices, explicit: true, measure: [".request-cards", ".request-card", ".request-button.reject", ".request-button.accept", ".message-request-text", ".request-options", ".request-position", ".request-peek"] },
+  { id: "people-requests-menu", path: "/dev/preview/PeopleRequests", query: { chrome: "0" },
+    devices: guestSocialDevices, explicit: true, click: ".request-options", measure: [".request-card", ".request-options", ".focus-menu-list", ".focus-menu-item"] },
+  { id: "people-requests-follow-up", path: "/dev/preview/PeopleRequests", query: { chrome: "0" },
+    devices: guestSocialDevices, explicit: true, click: ".request-button.reject", measure: [".request-card", ".request-follow-up", ".request-follow-up .button", ".request-position"] },
+  { id: "people-requests-says-met", path: "/dev/preview/PeopleRequests", query: { chrome: "0", variant: "meet" },
+    devices: guestSocialDevices, explicit: true, measure: [".request-cards", ".request-card", ".request-met-where", ".request-options", ".request-position"] },
   { id: "request-chat-composer", path: "/dev/preview/RequestComposer", query: { chrome: "0" },
     devices: guestSocialDevices, explicit: true, measure: [".request-composer", ".request-composer-note"] },
   { id: "request-chat-waiting", path: "/dev/preview/RequestComposer", query: { chrome: "0", variant: "waiting" },
@@ -1540,7 +1568,7 @@ async function main() {
           let failed = false;
           for (const step of state.steps ?? []) {
             try {
-              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.wheel ?? step.top ?? step.followLink ?? step.click).first();
+              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.draw ?? step.wheel ?? step.top ?? step.followLink ?? step.click).first();
               if (step.fill) await target.fill(step.value);
               // Open the link a field shows in this tab (share links: the key rides in the fragment).
               else if (step.followLink) {
@@ -1550,6 +1578,14 @@ async function main() {
                 await page.goto(next.href);
               }
               else if (step.top) await page.evaluate(() => window.scrollTo(0, 0));
+              else if (step.draw) {
+                const box = await target.boundingBox();
+                const point = ([x, y]) => [box.x + box.width * x, box.y + box.height * y];
+                await page.mouse.move(...point(step.from));
+                await page.mouse.down();
+                await page.mouse.move(...point(step.to), { steps: 12 });
+                await page.mouse.up();
+              }
               else if (step.wheel) {
                 await target.hover();
                 await page.mouse.wheel(0, step.deltaY);

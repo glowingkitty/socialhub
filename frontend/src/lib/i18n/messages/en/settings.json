@@ -196,7 +196,7 @@
   "limitedMedia": "Limited to {size} by the free space on this device.",
   "spotlightTitle": "Show SocialHub in Spotlight",
   "spotlightPaused": "Spotlight search is paused while SocialHub app lock is on.",
-  "spotlightSummary": "Profiles, events, communities and posts can appear in system search. The index stays on this device. Turning this off removes it.",
+  "spotlightSummary": "Profiles, events, spaces and posts can appear in system search. The index stays on this device. Turning this off removes it.",
   "spotlightPost": "Post",
   "spotlightPostBy": "Post by {name}",
   "reportProblem": "Report a problem",

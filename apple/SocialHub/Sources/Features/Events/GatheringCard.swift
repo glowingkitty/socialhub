@@ -48,7 +48,7 @@ extension AppModel {
         GatheringCardModel(id: space.id, kind: .space, title: space.title, image: space.image, line1: space.distance, line2: space.rating,
                            status: space.saved ? L10n.Spaces.saved : nil,
                            faces: space.visitors.prefix(3).compactMap { person($0) },
-                           label: space.listingSource == nil ? Gatherings.cardLabel(kind: .space, names: names(space.visitors), going: false) : L10n.Places.communityListing,
+                           label: space.listingSource == nil ? Gatherings.cardLabel(kind: .space, names: names(space.visitors), going: false) : L10n.Places.spaceListing,
                            searchDetails: [space.city, space.address, space.description, space.host, space.hostId.flatMap { person($0)?.name }, space.listingSource?.name].compactMap { $0 },
                            mapImage: CatalogMapImages.url(api: publicAPI, space: space), live: space.live == true)
     }

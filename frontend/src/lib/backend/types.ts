@@ -455,7 +455,7 @@ export interface PostsBackend {
   /** A post shared into a chat, as this reader may see it now (docs/specs/chat-shared-items.md). */
   sharedPost?(id: string): Promise<import("../shared-items").SharedPostState>;
   refresh?: () => Promise<void>;
-  publish(post: { text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[]; paidPartnership?: boolean; scheduleAt?: string },
+  publish(post: { text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[]; audio?: import("../post-audio").PreparedPostAudio; paidPartnership?: boolean; scheduleAt?: string },
     progress?: (progress: PublishProgress) => void): Promise<PublishResult | string | undefined>;
   /**
    * Report a post or comment by category and get the answer at once (picking the category is

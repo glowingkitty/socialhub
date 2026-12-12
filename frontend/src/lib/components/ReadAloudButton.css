@@ -1,0 +1,27 @@
+.read-aloud-control[data-component] { display: inline-flex; align-items: center; gap: .3rem; }
+.read-aloud-play[data-component] {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--surface-strong);
+  box-shadow: var(--shadow);
+  transition: filter .15s ease, transform .15s ease;
+}
+.read-aloud-play[data-component]:disabled { opacity: .38; cursor: default; }
+.read-aloud-play[data-component]:enabled:hover { filter: brightness(1.12); }
+.read-aloud-play[data-component]:enabled:active { transform: scale(.95); }
+.read-aloud-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.read-aloud-ring circle { fill: none; stroke: var(--accent); stroke-width: 2.5; transition: stroke-dashoffset .15s linear; }
+.read-aloud-ring .read-aloud-track { stroke: currentColor; opacity: .18; }
+.read-aloud-error[data-component] { max-width: 14rem; text-align: start; color: var(--ink); }
+.read-aloud-sheet[data-component] { margin: auto; width: min(22rem, calc(100vw - 2rem)); }
+.read-aloud-sheet progress { width: 100%; accent-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) {
+  .read-aloud-play[data-component], .read-aloud-ring circle { transition: none; }
+}

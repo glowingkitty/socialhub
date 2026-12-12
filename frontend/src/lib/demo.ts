@@ -1,3 +1,4 @@
+import type { PreparedPostAudio } from "./post-audio";
 import { clearLocalPosts, loadLocalPosts, storeLocalPost } from "./demo-post-store";
 import { curatedEntry, curatedFor, isCustom } from "./interests";
 import type { PreparedPostMedia } from "./demo-post-media";
@@ -171,14 +172,23 @@ export function markPostPublished(id: string) {
   publishedTimer = setTimeout(() => { ui.publishedPostId = ""; }, 2400);
 }
 
-export async function addLocalPost(post: Post, media: PreparedPostMedia[]) {
+export async function addLocalPost(post: Post, media: PreparedPostMedia[], audio?: PreparedPostAudio) {
   if (demoReset) await demoReset;
   post.localDemo = true;
-  await storeLocalPost(post, media);
+  await storeLocalPost(post, media, audio);
   if (demoReset) return false;
   demo.posts.unshift(post);
   saveDemo();
   return true;
+}
+
+export async function releaseDemoPostSchedules() {
+  const posts = await loadLocalPosts();
+  if (demoReset) return;
+  const known = new Set(demo.posts.map(({ id }) => id));
+  const released = posts.filter(({ id }) => !known.has(id));
+  if (released.length) demo.posts = [...released, ...demo.posts]
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
 }
 
 export function initDemo() {

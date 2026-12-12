@@ -187,7 +187,7 @@ extension AppModel {
         overlay = .none
         switch target {
         case .requests:
-            // People opens at its top, where "These people say you've met" shows the requests.
+            // People opens at its top, where the one request stack shows the requests.
             openRequests(reduced: reduced)
         case .person(let id):
             if section != .people { prepareSwitch(to: .people) }

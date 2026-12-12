@@ -168,6 +168,7 @@ struct PostCard: View {
     }
 
     @State private var fullscreen = false
+    @State private var clipPlaying = false
     @State private var openingAttachment = 0
     /// How the viewer was left, applied once it is gone (the list lands on the post last viewed).
     @State private var viewerExit: PostViewerExit?
@@ -258,6 +259,10 @@ struct PostCard: View {
                 else if hasMedia { media(item) }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mediaHeight = $0 }
+            // The clip is post media: inside the card after the photos or video (web PostCard.tsx).
+            if let clip = item.audioClip {
+                PostAudioPlayer(clip: clip, postID: item.id, autoplay: !shared, covered: fullscreen) { clipPlaying = $0 }
+            }
             if PostAI.hasAi(item) { aiNote(item) }
             if !shared || item.audience == "public" {
                 ForEach(model.state.projects.filter { project in
@@ -558,7 +563,7 @@ struct PostCard: View {
                 .overlay {
                     if isVideo {
                         PostPlaySymbol(size: 60)
-                        FeedVideoView(post: item, attachment: local, enabled: !fullscreen)
+                        FeedVideoView(post: item, attachment: local, enabled: !fullscreen, voicePlaying: clipPlaying)
                     }
                 }
                 .overlay(alignment: .topTrailing) {

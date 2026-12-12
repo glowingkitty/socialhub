@@ -22,7 +22,7 @@ test("open and close People, Events, Spaces and Chats with a pinch", async ({ pa
   for (const [section, card, label] of [
     ["people", ".people-grid .profile-card", "Profile details"],
     ["events", "button.gathering", "Event details"],
-    ["spaces", "button.gathering", "Community details"],
+    ["spaces", "button.gathering", "Space details"],
     ["chats", "button.chat-item", "Chat details"],
   ]) {
     await page.goto(`/#${section}`);
@@ -108,7 +108,7 @@ test("trackpad pinch opens and closes a detail without changing the browser scal
 test("a minimized Events or Spaces map expands when pinched", async ({ page }) => {
   await mockPlaces(page);
   const pinch = await pincher(page);
-  for (const [section, label] of [["events", "Map of events"], ["spaces", "Map of communities"]]) {
+  for (const [section, label] of [["events", "Map of events"], ["spaces", "Map of spaces"]]) {
     await page.goto("about:blank");
     await page.goto("/#" + section);
     const map = page.getByRole("region", { name: label }).first();

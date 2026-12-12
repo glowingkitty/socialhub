@@ -229,6 +229,12 @@ final class PostVideoPlayback {
         loadID += 1
     }
 
+    /// The post's audio clip plays over the video: the video goes on, quieter (web viewer and
+    /// feed alike, 0.15).
+    func duck(_ clipPlaying: Bool) {
+        player.volume = clipPlaying ? 0.15 : 1
+    }
+
     func toggle() {
         guard active else { return }
         if playing {

@@ -226,6 +226,21 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   compiled on Linux (`swift build --build-tests`; Linux XCTest can't list the kit's `@MainActor`
   tests, so none ran); app, Watch and UI test files not compiled here. No Apple tests on the Mac.
 
+### 12 December TestFlight feedback
+
+- `DrawingTests.testStrokeTraceAccuracy` replays the web's 34 hand-authored,
+  device-like traces. The Foundation kit builds. The Swift XCTest remains written
+  but unrun; the focused simulator check exercises the normal sketch editor.
+- `ReadAloudUITests` covers consent, the owning play button, disabled read-aloud
+  controls, details and cancellation. Its fixed-byte progress fixture matches
+  the web component previews. The browser's live download and local inference
+  were also exercised using the same pinned Supertonic pack.
+- The web and Apple views use the same English and German place labels, shape fit
+  thresholds and download details. Allowed differences are browser-private
+  model storage versus Apple application support and platform sheet presentation.
+  The browser can suspend a transfer on cellular only when it exposes the network
+  type. Apple disallows cellular transfers in its URL session.
+
 - `PeopleFiltersTests` checks reciprocity, private birth years and independent Public and Private
   values. `PeopleUITests.testFilterSheetAndProfileSetupScroll` covers the filter header and footer,
   scrolls to the languages prompt, and captures `people-filter` and `people-filter-setup` against
@@ -238,6 +253,41 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `chat-first-unread` and `chat-playing-voice` against the matching web reference.
   Starting mixed read-aloud from a text message and managing the speech model are native-only
   by owner decision. Voice autoplay, its highlight and the unread divider have web counterparts.
+
+- Post audio clips. `PostAudioTests` checks the canonical PCM bytes, the restored draft and
+  the core media descriptor. `PostComposerUITests.testAudioClipDraft` and
+  `testRecordPostAudioAndPlayFromTheFeed`, and Mac `PostAudioUITests` name the `post-composer-audioClip` and
+  `post-audio-recorder` and `post-audio-playback` screenshots for the web reference. The Foundation kit and test
+  targets compile. App and simulator verification await the TestFlight and simulator runs.
+- One request stack on People (11 Dec 2026, docs/specs/message-requests.md "One request stack"; web
+  `PeopleRequests.tsx`, `RequestCards.tsx`): message requests and "says you've met" share one stack,
+  one card at a time with the others peeking behind it and "1 of N" under it, each card labelled
+  "Wants to message you" (+ first message) or "Says you've met" (+ "Met at <place> · <when>"), swipe
+  right accepts / left declines with ✓/✕ kept, a "…" menu (Report, Block) instead of the visible
+  Report/Block links, and a Block/Report follow-up right after a decline. App: `PeopleRequestsView.swift`
+  (was `MessageRequestCardsView.swift`), `RequestCardsView.swift` (per-card copy, pile, menu,
+  follow-up), `PeopleScreen.swift`. Kit: `PeopleRequestStack.swift`, `PendingRequest.place/sentAt`,
+  demo `DemoRequests.met`; `RequestCopy.more` and `MessageRequestCopy.more` removed. Kit tests:
+  `PeopleRequestStackTests` (`testMessageRequestsFirstThenMeet`, `testPositionOnlyWithMoreThanOne`,
+  `testEachCardNamesItsKind`, `testWhereAndWhen`, `testFollowUpAfterDecline`,
+  `testDemoMeetRequestsSayWhere`), `InviteLinksTests.testRequestWording` and
+  `MessageRequestsTests.testWording` updated; compiled on Linux (`swift build --build-tests`). UI:
+  `MessageRequestsUITests` (`testMessageRequestCardIsFirstInTheOneStackWithItsMessageAndCount`,
+  `testTheOptionsMenuHasReportAndBlock`, `testDeclineOffersBlockAndReportThenUndoInSettings`,
+  `testBlockFromTheMenuAsksFirstThenRemovesTheRequest`, `testBlockFromTheFollowUpAfterDeclining`,
+  `testReportFromTheMenuOpensTheReportDialogForTheMessage`), `InviteLinksUITests` (decline the demo
+  message request first, "Request 1 of 3", the follow-up after a reject;
+  `testRejectIsSilentOffersBlockAndReportAndUndoInSettings`), `GuestSocialUITests.testRequestCardsAndBadgeForIncomingRequests`
+  (position and follow-up); app and UI test files `swiftc -parse` only. Screenshot states (web
+  `frontend/scripts/apple-reference.mjs`): `people-message-request-card`, `people-requests-menu`,
+  `people-requests-follow-up`, `people-requests-says-met` (web only so far: the UI tests reach it
+  inside `people-requests-follow-up`), `people-request-cards`. Parity pass (web vs Apple code):
+  same order, labels, count, menu items, follow-up copy and identifiers. Differences: allowed —
+  haptics on accept/decline (native-only 2); the "…" menu opens in place under the button on Apple
+  without the web FocusMenu's blurred, dimmed backdrop (defect, follow-up in "Pending web changes":
+  move it to the shell's `AnchoredActionsMenu` layer); VoiceOver hears "Request 1 of N" as an
+  announcement when the next card arrives, the web through a polite live region (platform
+  convention).
 
 
 - Group-call kit coverage checks that a hello received before the SDP answer preserves the in-flight offer.
@@ -1204,9 +1254,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   docs/specs/message-requests.md). Kit: `PublicDirectoryTests`, `LivePublicDirectoryTests`,
   `MessageRequestsTests` (incl. `testChatMessageCarriesTheRequestFlag`, `testReportKindAndBanner`),
   `LiveMessageRequestsTests` and the directory cases in `PeopleTests`. UI: `MessageRequestsUITests`
-  (`testMessageRequestCardIsDistinctAndShowsTheFirstMessage`,
-  `testAcceptOpensTheChatStartingWithTheRequest`, `testDeclineIsSilentAndUndoInSettings`,
-  `testBlockAsksFirstThenRemovesTheRequest`, `testReportOpensTheReportDialogForTheMessage`,
+  (`testMessageRequestCardIsFirstInTheOneStackWithItsMessageAndCount`,
+  `testAcceptOpensTheChatStartingWithTheRequest`, `testDeclineOffersBlockAndReportThenUndoInSettings`,
+  `testBlockFromTheMenuAsksFirstThenRemovesTheRequest`, `testReportFromTheMenuOpensTheReportDialogForTheMessage`
+  (renamed for the one request stack, 11 Dec 2026),
   `testMessageOnAStrangersProfileOpensARequestChat` (replaced the sheet test on 4 Dec 2026), `testSettingsTogglesSave`,
   `testEmailToggleForMessageRequests`). Screenshot states: `people-message-request-card`,
   `message-request-accepted-chat`, `message-request-block-confirm`, `request-chat-draft`,
@@ -3747,9 +3798,29 @@ private notice is triggered only on a device running a voice transcription engin
 display available transcripts and currently have no voice transcription engine.
 
 ## Pending web changes
+- People request stack "…" menu (11 Dec 2026): on Apple the Report/Block menu opens in place under
+  the card's "…" button without the blurred, dimmed backdrop of the web FocusMenu. Follow-up: present
+  it on the shell's `AnchoredActionsMenu` layer like the People plus menu.
+
 - Problem reports: macOS has no iOS screenshot notification or shake sensor. The Settings entry
   opens the same reporting flow on Mac. A macOS screenshot cue requires a separately approved
   platform mechanism that keeps screenshot directories and global keyboard activity private.
+
+- Post audio parity. Compared the phone and desktop browser views for the composer and
+  highlighted transcript with the SwiftUI implementations. Both use a More entry, editable
+  transcript, Include audio default, clip playback and the Loud mode button in Posts filters.
+  The microphone prompt uses the OS-owned presentation. Browser headphone autoplay requires
+  a confirmed sink; the native app uses the system audio route. The Apple screenshot and
+  playback comparison is pending a simulator run. On browsers that reject per-element volume,
+  the video stays silent during the clip. Verify an attenuated video track there in follow-up.
+  Audio never goes to an outside service (owner, 11 Dec 2026): posts for Everyone carry at most
+  the transcript, checked as text, on both platforms. Since 11 Dec 2026 the clip renders inside
+  the post card (feed, profile, Your latest post) and in the full-screen viewer, and the post
+  composer has no clock button: Scheduled posts sits in "…", scheduling is hold on Post.
+  Written but unrun: `PostComposerUITests.testToolbarHasNoScheduleButtonAndMoreListsScheduledPosts`
+  and `testClipSitsInsideTheLatestPostCard` (web: tests/flows/post-composer-toolbar.spec.ts,
+  tests/flows/post-audio.spec.ts).
+
 
 - Scheduling parity (11 Dec 2026). The web date, message list and post date references were
   reviewed against SwiftUI's picker, schedule list, edit and cancel controls. Platform

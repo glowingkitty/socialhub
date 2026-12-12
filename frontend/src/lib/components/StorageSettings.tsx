@@ -9,6 +9,7 @@ import Modal from "#lib/Modal";
 import { formatBytes } from "#lib/chat-files";
 import { t, tRich } from "#lib/i18n";
 import { formatDate, locale } from "#lib/i18n/format";
+import ReadAloudStorage from "./ReadAloudStorage";
 import "./StorageSettings.css";
 
 export interface StorageChat { id: string; title: string; bytes: number; files: number }
@@ -84,6 +85,7 @@ export default function StorageSettings({ usage, unavailable, onDeleteFile, onDe
       <p className="note" data-component="StorageSettings">
         {t("settings.deleteNoteWeb")}
       </p>
+      <ReadAloudStorage />
       {confirm ? (
         <Modal className="storage-confirm" aria-labelledby="storage-confirm-title" role="alertdialog" onClose={() => setConfirm(null)} data-component="StorageSettings">
           <h2 id="storage-confirm-title" data-component="StorageSettings">{t("settings.deleteChatTitle")}</h2>
