@@ -1,0 +1,69 @@
+// Proof steps for "Leave a message" and the call sounds (Marco, 12 Dec 2026; docs/specs/calls.md):
+// a voice call nobody answers rings back (425 Hz, recorded with the video), after 5 seconds offers
+// "Leave a voice message", which ends the call and records in the chat; a busy video call plays the
+// busy tone and offers "Record a video message" (front camera, recording by itself, then the
+// preview). Run with --fake-camera and a base URL carrying ?callAnswer=never.
+const pause = (page, ms) => page.waitForTimeout(ms);
+
+export default async function steps(page, { caption, checkpoint, armWebAudio }) {
+  // Each page load gets its own recording of the call sounds (a reload ends the previous one).
+  let stopAudio = armWebAudio ? await armWebAudio() : null;
+  const reload = async (from, to) => {
+    await stopAudio?.();
+    await page.goto(page.url().replace(from, to));
+    stopAudio = armWebAudio ? await armWebAudio() : null;
+  };
+  const openLena = async () => {
+    await page.getByRole("button", { name: /^Open conversation with Lena(,|$)/ }).first().click();
+    await page.getByRole("log", { name: "Messages" }).waitFor();
+  };
+  await openLena();
+  caption("Calling Lena: you hear the ringing tone right away");
+  await page.getByRole("button", { name: "Call Lena" }).click();
+  await pause(page, 3500);
+  caption("Nobody answers: after 5 seconds, Leave a voice message");
+  const voice = page.getByRole("button", { name: "Leave a voice message" });
+  await voice.waitFor({ timeout: 6000 });
+  await pause(page, 1500);
+  await checkpoint?.("voice-offer");
+  await voice.click();
+  caption("The call ends and the recorder starts at once (pause, resume, cancel, send)");
+  await page.getByRole("timer", { name: "Recording time" }).waitFor({ timeout: 10_000 });
+  await pause(page, 2500);
+  await checkpoint?.("recording");
+  await page.getByRole("button", { name: "Pause recording" }).click();
+  await pause(page, 1200);
+  await page.getByRole("button", { name: "Cancel recording" }).click();
+  await pause(page, 1000);
+
+  caption("A video call to someone who is busy: busy tone, then Record a video message");
+  await reload("callAnswer=never", "callAnswer=busy");
+  await openLena();
+  await page.getByRole("button", { name: "Call Lena" }).click({ button: "right" });
+  const video = page.getByRole("button", { name: "Record a video message" });
+  await video.waitFor({ timeout: 10_000 });
+  await pause(page, 3200);
+  await checkpoint?.("video-offer");
+  await video.click();
+  caption("The front camera records by itself, up to 60 seconds");
+  const camera = page.getByRole("dialog", { name: "Camera" });
+  await camera.getByRole("timer", { name: "Recording time" }).waitFor({ timeout: 15_000 });
+  await pause(page, 3500);
+  await checkpoint?.("video-recording");
+  await camera.getByRole("button", { name: "Stop recording" }).click();
+  caption("Stop: the preview, then Send as an encrypted video");
+  await page.getByRole("dialog", { name: "Send to Lena" }).waitFor({ timeout: 15_000 });
+  await pause(page, 2500);
+  await checkpoint?.("video-preview");
+
+  caption("An answered call: ringing, then a soft chime when it connects");
+  await page.keyboard.press("Escape");
+  await reload("callAnswer=busy", "callAnswer=answer");
+  await openLena();
+  await page.getByRole("button", { name: "Call Lena" }).click();
+  await page.getByRole("dialog", { name: "Call with Lena" }).getByRole("status").filter({ hasText: /^0:0\d$/ }).waitFor({ timeout: 10_000 });
+  await pause(page, 2500);
+  await page.getByRole("button", { name: "End call" }).click();
+  await pause(page, 1500);
+  await stopAudio?.();
+}
