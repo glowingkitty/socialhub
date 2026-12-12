@@ -83,8 +83,8 @@ public enum ChatList {
         return last.media?.firstIndex(where: { $0.kind == .audio })
     }
 
-    public static func time(_ chat: Conversation) -> String {
-        chat.messages.last?.time ?? (chat.previewPending == true ? "" : "New")
+    public static func time(_ chat: Conversation, now: Date = .now) -> String {
+        chat.messages.last.map { ChatMessages.sentTime($0, now: now) } ?? (chat.previewPending == true ? "" : L10n.Chats.newBadge)
     }
 
     /// The last message is still loading (docs/specs/chat-list.md): a placeholder line, not the
@@ -148,14 +148,21 @@ public enum ChatMessages {
         return result
     }
 
+    public static func sentTime(_ message: Message, now: Date = .now,
+                                locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        guard let sent = message.sentAt else { return message.time }
+        let style: SharedFormatters.Style = now.timeIntervalSince(sent) > 86_400 ? .mediumDateShortTime : .shortTime
+        return SharedFormatters.string(sent, style, locale: locale, timeZone: timeZone)
+    }
+
     public static func editLabel(_ message: Message, now: Date = .now) -> String {
-        guard let milliseconds = message.details?.editedAt else {
-            return message.details?.edited == true ? L10n.Chats.edited : message.time
-        }
-        let date = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
-        let sameDay = Calendar.current.isDate(date, inSameDayAs: message.sentAt ?? now)
-        let time = L10nFormat.date(date, template: sameDay ? "jjmm" : "MMM d jjmm") // i18n-ignore: ICU date skeletons
-        return L10n.Chats.editedAt(time: time)
+        let sent = sentTime(message, now: now)
+        return message.details?.edited == true || message.details?.editedAt != nil
+            ? sent + " · " + L10n.Chats.edited : sent
+    }
+
+    public static func editDate(_ message: Message) -> Date? {
+        message.details?.editedAt.map { Date(timeIntervalSince1970: Double($0) / 1000) }
     }
 
     /// Message time as the web shows it for new messages: 24-hour "HH:mm".

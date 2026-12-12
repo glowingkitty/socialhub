@@ -608,7 +608,7 @@ struct ChatMediaViewer: View {
                 VStack(alignment: .leading, spacing: 2.4) {
                     Text(entry.message.authorId == "me" ? L10n.Chats.you : model.person(entry.message.authorId)?.name ?? L10n.Chats.someone)
                         .font(.lexend(15.2, .bold))
-                    Text("\(entry.message.time)\(all.count > 1 ? " · \(position + 1) of \(all.count)" : "")").font(.lexend(12)).opacity(0.75)
+                    Text("\(ChatMessages.sentTime(entry.message))\(all.count > 1 ? " · \(position + 1) of \(all.count)" : "")").font(.lexend(12)).opacity(0.75)
                         .accessibilityIdentifier("chat-media-position")
                     if !entry.message.text.isEmpty { Text(entry.message.text).font(.lexend(14.4)).lineLimit(3) }
                     if entry.message.details?.expiry?.policy.kind == .once {

@@ -70,7 +70,13 @@ final class TranscriptionUITests: SocialHubUITestCase {
         waitFor(play)
         play.tap()
         waitFor(app.buttons.matching(NSPredicate(format: "label == %@", "Pause voice message")).firstMatch)
-        snapshot(app, "\(device)-light-chat-voice-spoken-word")
+        let progress = expectation(description: "The three-second fixture has played some words")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { progress.fulfill() }
+        wait(for: [progress], timeout: 2)
+        snapshot(app, "\(device)-light-chat-voice-progress")
+        XCTAssertTrue(play.wait(for: \.label, toEqual: "Play voice message", timeout: 6))
+        XCTAssertTrue(received.exists)
+        snapshot(app, "\(device)-light-chat-voice-complete")
     }
 
     func testLocalNoticePersistsInTheFirstChat() {

@@ -122,6 +122,7 @@ struct VoiceMessageView: View {
     @State private var audioURL: URL?
     @State private var playing = false
     @State private var time: TimeInterval = 0
+    @State private var transcriptTime: TimeInterval?
     @State private var speed: Float = 1
     @State private var loading = false
     @State private var starting: Task<Void, Never>?
@@ -202,6 +203,7 @@ struct VoiceMessageView: View {
         .onReceive(tick) { _ in
             guard let player, playing, player.isPlaying else { return }
             time = player.currentTime
+            transcriptTime = time
         }
         // One at a time: another voice message started, so this one pauses; or this one is next
         // after the previous one ended, so it starts by itself.
@@ -276,19 +278,30 @@ struct VoiceMessageView: View {
         if let found = model.transcript(for: message, index: index) {
             let trimmed = found.text.trimmingCharacters(in: .whitespacesAndNewlines)
             let words = store.words(message.id, index)
-            let ranges = playing ? SpokenWord.alignedRanges(in: trimmed, words: words) : nil
+            let readAloud = ReadAloudPlayer.shared
+            let readAloudTime = readAloud.voiceTimes[slot]
+            let follows = playing || (readAloudTime?.isFinite == true && readAloud.currentChat == chat.id
+                && readAloud.currentMessage == message.id)
+            let position = readAloudTime ?? transcriptTime
+            let ends = SpokenWord.wordEnds(in: trimmed)
+            let ranges = SpokenWord.alignedRanges(in: trimmed, words: words)
+            let spoken: Int? = position.map { current in
+                if current == .infinity { return trimmed.count }
+                if ranges != nil {
+                    let count = SpokenWord.completedCount(words, at: current)
+                    return count == 0 ? 0 : ends[count - 1]
+                }
+                return SpokenWord.estimatedOffset(ends, at: current, duration: duration)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 if VoiceSummary.isEligible(text: trimmed, duration: duration,
                                            exceedsFiveLines: fiveLineHeight > 0 && fullHeight > fiveLineHeight + 1) {
                     VoiceSummaryView(transcript: found).id(found)
                 }
-                TimelineView(.animation(paused: ranges == nil)) { _ in
-                    let current = player?.currentTime ?? time
-                    let active = ranges == nil ? nil : words.firstIndex { $0.start <= current && current < $0.end }
-                    Text(highlighted(trimmed, range: active.flatMap { ranges?[$0] }))
-                }
+                Text(ChatSpokenText.colored(AttributedString(trimmed), through: spoken))
+                    .background(spoken == nil ? .clear : ChatSpokenText.background, in: RoundedRectangle(cornerRadius: 3))
                     .font(.lexend(13.6)).foregroundStyle(theme.ink)
-                    .lineLimit(showAll || ranges != nil ? nil : 2).truncationMode(.tail)
+                    .lineLimit(showAll || follows ? nil : 2).truncationMode(.tail)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
@@ -303,7 +316,7 @@ struct VoiceMessageView: View {
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("voice-transcript")
-                if ranges == nil && (showAll || fullHeight > shownHeight + 1) {
+                if !follows && (showAll || fullHeight > shownHeight + 1) {
                     Button(showAll ? L10n.Common.showLess : L10n.Common.showMore) { withAnimation(.easeInOut(duration: 0.2)) { showAll.toggle() } }
                         .font(.lexend(12.8, .bold)).foregroundStyle(theme.accent)
                         .buttonStyle(.pressableFlat)
@@ -321,14 +334,6 @@ struct VoiceMessageView: View {
         } else if store.isBusy(chat.id, message.id, index) {
             HStack(spacing: 6) { ProgressView(); Text(L10n.Voice.transcribingDevice).font(.lexend(12)).foregroundStyle(theme.muted) }
         }
-    }
-
-    private func highlighted(_ transcript: String, range: Range<String.Index>?) -> AttributedString {
-        guard let range else { return AttributedString(transcript) }
-        var word = AttributedString(String(transcript[range]))
-        word.backgroundColor = theme.accent.opacity(0.25)
-        return AttributedString(String(transcript[..<range.lowerBound])) + word
-            + AttributedString(String(transcript[range.upperBound...]))
     }
 
     private func audio() async throws -> URL {
@@ -355,7 +360,7 @@ struct VoiceMessageView: View {
             playback.paused(slot)
             return
         }
-        ReadAloudPlayer.shared.stop()
+        ReadAloudPlayer.shared.interruptForVoice(slot)
         playback.playing(slot)
         start()
     }
@@ -366,6 +371,7 @@ struct VoiceMessageView: View {
             playing = false
             time = 0
             if succeeded {
+                transcriptTime = .infinity
                 let messages = model.conversation(chat.id)?.messages ?? chat.messages
                 playback.ended(slot, messages: messages)
             } else {
@@ -390,6 +396,7 @@ struct VoiceMessageView: View {
                 player = ready
                 loading = false
                 guard ready.play() else { throw URLError(.cannotDecodeContentData) }
+                transcriptTime = time
                 await store.prepareTiming(message, index, audio: url)
             } catch {
                 guard !Task.isCancelled, playback.current == slot else { return }
@@ -406,9 +413,24 @@ struct VoiceMessageView: View {
 
     private func seek(_ seconds: Double) {
         time = max(0, min(duration, seconds))
+        transcriptTime = time
         player?.currentTime = time
     }
 
+}
+
+enum ChatSpokenText {
+    static let background = Color.hex(0x30333b)
+    static let upcoming = Color.hex(0xb6b9c3)
+
+    static func colored(_ value: AttributedString, through offset: Int?) -> AttributedString {
+        guard let offset else { return value }
+        var result = value
+        result.foregroundColor = upcoming
+        let end = result.characters.index(result.startIndex, offsetBy: min(offset, result.characters.count))
+        result[result.startIndex..<end].foregroundColor = .white
+        return result
+    }
 }
 
 /// Tells the bubble its voice message played to the end (on the main thread).

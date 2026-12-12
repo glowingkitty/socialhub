@@ -445,6 +445,10 @@ extension AppModel {
         message.id = "message-state-fixture"
         message.time = variant.hasPrefix("unsent") ? "16:12" : "10:41"
         switch variant {
+        case "older":
+            message.authorId = "christopher"
+            message.text = "Bring the little lamp to the workshop." // i18n-ignore: UI test message
+            message.sentAt = SharedFormatters.parseISO("2026-10-23T09:30:00Z")
         case "photo":
             message.text = "Look at this" // i18n-ignore: sample message or stored sticker fallback
             message.media = [ChatMedia(kind: .image, width: 4, height: 3)]

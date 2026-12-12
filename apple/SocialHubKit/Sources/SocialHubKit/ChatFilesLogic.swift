@@ -197,6 +197,22 @@ public struct SpokenWord: Codable, Hashable, Sendable {
         self.end = end
     }
 
+    /// Number of completed words. An inter-word pause keeps the completed prefix.
+    public static func completedCount(_ words: [Self], at time: Double) -> Int {
+        words.firstIndex(where: { $0.end > time }) ?? words.count
+    }
+
+    public static func wordEnds(in text: String) -> [Int] {
+        text.ranges(of: /\S+/).map { text.distance(from: text.startIndex, to: $0.upperBound) }
+    }
+
+    /// Synthesis returns audio without word timings, so distribute a clip over its words.
+    public static func estimatedOffset(_ wordEnds: [Int], at time: Double, duration: Double) -> Int {
+        guard duration.isFinite, duration > 0 else { return 0 }
+        let count = Int(min(1, max(0, time / duration)) * Double(wordEnds.count))
+        return count == 0 ? 0 : wordEnds[count - 1]
+    }
+
     public static func alignedRanges(in transcript: String, words: [Self]) -> [Range<String.Index>]? {
         let ranges = transcript.ranges(of: /\S+/)
         guard !words.isEmpty, ranges.count == words.count,

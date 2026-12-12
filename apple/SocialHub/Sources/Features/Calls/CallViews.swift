@@ -832,8 +832,8 @@ struct CallLineView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(text).font(.lexend(14, .semibold)).foregroundStyle(theme.ink)
-                Text(record.map { r in r.group == true && !r.outgoing && by != nil ? "\(by!) · \(message.time)" : CallText.detail(r, time: message.time) }
-                     ?? CallText.detail(outgoing: outgoing, time: message.time))
+                Text(record.map { r in r.group == true && !r.outgoing && by != nil ? "\(by!) · \(ChatMessages.sentTime(message))" : CallText.detail(r, time: ChatMessages.sentTime(message)) }
+                     ?? CallText.detail(outgoing: outgoing, time: ChatMessages.sentTime(message)))
                     .font(.lexend(11.5)).foregroundStyle(theme.muted)
             }
         }

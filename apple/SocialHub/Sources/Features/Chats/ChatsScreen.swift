@@ -597,7 +597,10 @@ struct ChatListItem: View {
                         .foregroundStyle(theme.success)
                         .accessibilityIdentifier("row-flag-waiting")
                 }
-                Text(ChatList.time(conversation))
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    Text(ChatList.time(conversation, now: context.date))
+                        .accessibilityIdentifier("chat-list-time")
+                }
                     .font(.lexend(large ? 14 : 10.72))
                     .foregroundStyle(theme.muted)
                     .lineLimit(1)

@@ -64,6 +64,19 @@ final class ReadAloudPlayer {
     private var generation = 0
     private var speedSample = (bytes: Int64(0), time: TimeInterval.zero)
     private var errorTarget: (chat: String, message: String)?
+    struct SpokenProgress: Equatable {
+        let text: String
+        let offset: Int
+    }
+    private(set) var progressChat: String?
+    private(set) var spoken: [String: SpokenProgress] = [:]
+    private(set) var voiceTimes: [VoiceSlot: Double] = [:]
+
+    func interruptForVoice(_ slot: VoiceSlot) {
+        stop()
+        voiceTimes.removeValue(forKey: slot)
+    }
+
     private(set) var details = false
     private(set) var currentChat: String?
     private(set) var currentMessage: String?
@@ -212,6 +225,11 @@ final class ReadAloudPlayer {
 
     func leave(_ chat: String) {
         if currentChat == chat { stop() }
+        if progressChat == chat {
+            progressChat = nil
+            spoken.removeAll()
+            voiceTimes.removeAll()
+        }
         if queued?.chat == chat {
             if download != nil { hideDownloadDetails() }
             else { dismissDownload() }
@@ -266,6 +284,9 @@ final class ReadAloudPlayer {
         clips = request.messages().filter { requestedIDs.contains($0.id) }.flatMap { ReadAloud.clips(for: $0) }
         guard !clips.isEmpty else { return }
         self.request = request
+        progressChat = request.chat
+        spoken.removeAll()
+        voiceTimes.removeAll()
         currentChat = request.chat
         attachRemoteCommands()
         play(from: 0, directory: directory)
@@ -309,6 +330,17 @@ final class ReadAloudPlayer {
                     index = position
                     let clip = clips[position]
                     currentMessage = clip.messageID
+                    if position == start || clips[position - 1].messageID != clip.messageID {
+                        switch clip.content {
+                        case .speech(let text):
+                            spoken[clip.messageID] = SpokenProgress(text: text, offset: 0)
+                        case .voice(let indices):
+                            for index in indices {
+                                voiceTimes.removeValue(forKey: VoiceSlot(chatId: request.chat, messageId: clip.messageID, index: index))
+                            }
+                        }
+                    }
+                    let report = progressReporter(for: clip, chat: request.chat)
                     updateNowPlaying()
                     let work = prepared ?? prepare(clip, directory: directory, request: request)
                     prepared = work
@@ -334,12 +366,15 @@ final class ReadAloudPlayer {
                     if position + 1 < clips.count {
                         prepared = prepare(clips[position + 1], directory: directory, request: request)
                     }
+                    report(ready.currentTime, ready.duration)
                     while completed == nil && available(clip) {
+                        report(ready.currentTime, ready.duration)
                         if ready.isPlaying, ready.duration - ready.currentTime < 0.3 {
                             beginPreparation()
                         }
                         try await Task.sleep(for: .milliseconds(50))
                     }
+                    if completed == true { report(.infinity, ready.duration) }
                     if completed == false { throw ReadAloudModel.ModelError.unavailable }
                     beginPreparation()
                     completion.done = nil
@@ -350,6 +385,31 @@ final class ReadAloudPlayer {
             } catch {
                 if !Task.isCancelled { request.failed() }
             }
+        }
+    }
+
+    private func progressReporter(for clip: ReadAloud.Clip, chat: String) -> (Double, Double) -> Void {
+        switch (clip.source, clip.content) {
+        case (.speech(let part), .speech(let text)):
+            let prior = spoken[clip.messageID]?.offset ?? 0
+            let searchStart = text.index(text.startIndex, offsetBy: prior)
+            let start = text.range(of: part, range: searchStart..<text.endIndex)?.lowerBound ?? searchStart
+            let offset = text.distance(from: text.startIndex, to: start)
+            let ends = SpokenWord.wordEnds(in: part)
+            return { [weak self] time, duration in
+                let end = SpokenWord.estimatedOffset(ends, at: time, duration: duration)
+                guard let self, end > 0 else { return }
+                let progress = SpokenProgress(text: text, offset: offset + end)
+                if spoken[clip.messageID] != progress { spoken[clip.messageID] = progress }
+            }
+        case (.voice(let index), _):
+            let slot = VoiceSlot(chatId: chat, messageId: clip.messageID, index: index)
+            return { [weak self] time, _ in
+                guard let self, voiceTimes[slot] != time else { return }
+                voiceTimes[slot] = time
+            }
+        default:
+            return { _, _ in }
         }
     }
 

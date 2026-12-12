@@ -51,12 +51,26 @@ final class ChatMessageControlsTests: XCTestCase {
         old.edited = true
         var message = Message(id: "m", authorId: "me", text: "First", time: "14:00")
         message.details = old
-        XCTAssertEqual(ChatMessages.editLabel(message), "Edited")
+        XCTAssertEqual(ChatMessages.editLabel(message), "14:00 · Edited")
         var chat = Conversation(id: "chat", personIds: [], title: "Test", unread: 0, messages: [message])
         chat.applyFixtureAction(.edit("m", "New"))
         let edited = try XCTUnwrap(chat.messages.first)
         XCTAssertNotNil(edited.details?.editedAt)
-        XCTAssertTrue(ChatMessages.editLabel(edited).hasPrefix("Edited "))
+        XCTAssertEqual(ChatMessages.editLabel(edited), "14:00 · Edited")
+        XCTAssertNotNil(ChatMessages.editDate(edited))
+    }
+
+    func testSentTimeUsesDeviceLocaleAtTheExact24HourBoundary() throws {
+        let instant = try XCTUnwrap(SharedFormatters.parseISO("2026-10-23T09:30:00Z"))
+        let zone = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))
+        let german = Locale(identifier: "de_DE")
+        var message = Message(id: "m", authorId: "me", text: "Older message", time: "09:30")
+        XCTAssertEqual(ChatMessages.sentTime(message), "09:30")
+        message.sentAt = instant
+        XCTAssertEqual(ChatMessages.sentTime(message, now: instant + 86_400, locale: german, timeZone: zone), "11:30")
+        XCTAssertEqual(ChatMessages.sentTime(message, now: instant + 86_401, locale: german, timeZone: zone), "23.10.2026, 11:30")
+        let chat = Conversation(id: "chat", personIds: [], title: "Test", unread: 0, messages: [message])
+        XCTAssertEqual(ChatList.time(chat, now: instant + 86_401), ChatMessages.sentTime(message, now: instant + 86_401))
     }
 
     func testWireAndFixtureDeletion() {

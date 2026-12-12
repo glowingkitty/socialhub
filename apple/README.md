@@ -140,6 +140,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+### Chat timestamps and playback progress
+
+- `ChatMessageControlsTests` checks the elapsed 24-hour boundary, a German locale and legacy timestamp labels. `ChatFilesLogicTests` checks word boundaries, gaps and seeks. `ReadAloudUITests` and `TranscriptionUITests` add the matching `chat-older-*`, `chat-read-aloud-*` and `chat-voice-*` screenshots. These tests are written and unrun under the no-simulator rule.
+- The web screenshots and the SwiftUI implementation use the same sent date rules and grey-to-white progression, including pause and completion. Browser Intl and Apple Foundation format in the device locale. Both platforms use measured transcript timings when available and estimate word boundaries from clip playback when timings are absent. The native UI awaits the TestFlight build for visual confirmation.
+
 ### Sketch zoom and pen width
 
 - `DrawingTests` checks canvas coordinates after zoom, pan and resize, plus width preservation through shape correction and vector encoding. `DrawingUITests.testSketchPinchFitAndPenWidthPersistence` covers pinch, fit, undo and reopening with the last pen width. The matching web reference is `sketch-zoom-pen-width`. No Apple simulator run for the private repository.

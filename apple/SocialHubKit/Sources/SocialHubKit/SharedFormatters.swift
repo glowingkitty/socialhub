@@ -12,6 +12,7 @@ public enum SharedFormatters {
         case template(String)
         /// `timeStyle = .short`.
         case shortTime
+        case mediumDateShortTime
     }
 
     private struct Key: Hashable {
@@ -106,6 +107,9 @@ public enum SharedFormatters {
         case .format(let pattern): formatter.dateFormat = pattern
         case .template(let template): formatter.setLocalizedDateFormatFromTemplate(template)
         case .shortTime: formatter.timeStyle = .short
+        case .mediumDateShortTime:
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .short
         }
         cache.dates[key] = formatter
         cache.created += 1
@@ -120,5 +124,6 @@ public enum SharedFormatters {
         _ = string(now, .format("EEE d MMM"), locale: Locale(identifier: "en_GB"))
         _ = string(now, .template("MMMd"))
         _ = string(now, .shortTime)
+        _ = string(now, .mediumDateShortTime)
     }
 }

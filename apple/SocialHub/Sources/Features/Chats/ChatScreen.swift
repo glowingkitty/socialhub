@@ -798,7 +798,7 @@ struct ChatMessageLog: View {
                             HStack(spacing: 6) {
                                 Text(GroupChats.systemText(system, authorId: message.authorId, connected: { model.person($0)?.connected == true }) { model.person($0)?.name ?? L10n.Chats.someone })
                                 // "Marco cleared the chat · 17:20" (web `[data-system="cleared"]`).
-                                Text(system.type == .cleared ? "· \(message.time)" : message.time).opacity(0.75)
+                                Text(system.type == .cleared ? "· \(ChatMessages.sentTime(message))" : ChatMessages.sentTime(message)).opacity(0.75)
                             }
                             .font(.lexend(11.5))
                             .foregroundStyle(theme.muted)
@@ -1162,6 +1162,13 @@ struct MessageBubble: View {
         ReadAloudPlayer.shared.currentChat == chat?.id && ReadAloudPlayer.shared.currentMessage == message.id
     }
 
+    private var spokenOffset: Int? {
+        let player = ReadAloudPlayer.shared
+        guard player.progressChat == chat?.id, let progress = player.spoken[message.id],
+              progress.text == message.text.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        return progress.offset + (message.text.count - message.text.drop(while: { $0.isWhitespace }).count)
+    }
+
     private static let authorLight: [UInt32] = [0x9a4233, 0x126568, 0x855116, 0x6352a0, 0x346e42, 0x2f5d91, 0x9c3d66, 0x75501d]
     private static let authorDark: [UInt32] = [0xffa28f, 0x77d6d4, 0xffc776, 0xc0aeff, 0x95d8a2, 0x9fc9ff, 0xf8a5cc, 0xeac395]
 
@@ -1294,12 +1301,15 @@ struct MessageBubble: View {
                     } else if let linkAddress {
                         ChatLinkCard(url: linkAddress, preview: message.details?.linkPreview)
                     } else {
-                        Text(messageText)
+                        let offset = spokenOffset
+                        Text(ChatSpokenText.colored(messageText, through: offset))
                             .font(.lexend(DesignTokens.fontBody))
                             .lineSpacing(2.4)
                             .foregroundStyle(theme.ink)
                             .tint(theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
+                            .background(offset == nil ? .clear : ChatSpokenText.background, in: RoundedRectangle(cornerRadius: 3))
+                            .accessibilityIdentifier("message-text")
                     }
                 }
                 // Mentioned spaces and events: a compact card each (web `.mention-cards`).
@@ -1317,7 +1327,11 @@ struct MessageBubble: View {
                 HStack(spacing: 4) {
                     // Disappearing messages (docs/specs/disappearing-messages.md): the timer glyph.
                     if let expiresAt = message.expiresAt { MessageTimerGlyph(expiresAt: expiresAt) }
-                    Text(ChatMessages.editLabel(message))
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        Text(ChatMessages.editLabel(message, now: context.date))
+                            .accessibilityIdentifier("message-sent-time")
+                            .help(ChatMessages.editDate(message)?.formatted(date: .abbreviated, time: .shortened) ?? "")
+                    }
                     if canSpeak, let chat {
                         let player = ReadAloudPlayer.shared
                         ReadAloudMessageButton(speaking: speaking && !player.isPaused, progress: speechDownload, blocked: player.blocked,
@@ -1430,7 +1444,7 @@ struct MessageBubble: View {
             StickerMessageView(sticker: sticker, messageId: message.id, chatId: chat?.id, own: own)
             HStack(spacing: 4) {
                 if let expiresAt = message.expiresAt { MessageTimerGlyph(expiresAt: expiresAt) }
-                Text(message.time)
+                Text(ChatMessages.sentTime(message))
             }
                 .font(.lexend(11.2))
                 .foregroundStyle(theme.muted)

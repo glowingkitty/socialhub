@@ -24,6 +24,26 @@ struct MockSpeech: SpeechModel {
 }
 
 final class ChatFilesLogicTests: XCTestCase {
+    func testSpokenProgressKeepsFinishedWordsAcrossGapsAndSeeks() {
+        let words = [
+            SpokenWord(text: "First", start: 0, end: 1),
+            SpokenWord(text: "second", start: 2, end: 3),
+        ]
+        XCTAssertEqual(SpokenWord.completedCount(words, at: 0.9), 0)
+        XCTAssertEqual(SpokenWord.completedCount(words, at: 1.5), 1)
+        XCTAssertEqual(SpokenWord.completedCount(words, at: 2.5), 1)
+        XCTAssertEqual(SpokenWord.completedCount(words, at: 3), 2)
+        XCTAssertEqual(SpokenWord.completedCount(words, at: 0), 0)
+    }
+
+    func testEstimatedSpeechAdvancesByWholeWordsThroughTheEnd() {
+        let ends = SpokenWord.wordEnds(in: "🌻  bring tea.")
+        XCTAssertEqual(ends, [1, 8, 13])
+        XCTAssertEqual(SpokenWord.estimatedOffset(ends, at: 0, duration: 3), 0)
+        XCTAssertEqual(SpokenWord.estimatedOffset(ends, at: 1, duration: 3), 1)
+        XCTAssertEqual(SpokenWord.estimatedOffset(ends, at: 2.5, duration: 3), 8)
+        XCTAssertEqual(SpokenWord.estimatedOffset(ends, at: .infinity, duration: 3), 13)
+    }
     func testSpokenWordRangesPreserveSpacingAndRejectDifferentText() {
         let words = [
             SpokenWord(text: "First", start: 0, end: 1),

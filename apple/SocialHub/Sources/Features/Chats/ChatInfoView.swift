@@ -307,7 +307,7 @@ struct ChatInfoView: View {
     private func mediaLabel(_ entry: ChatInfoEntry) -> String {
         let kind = entry.item?.kind == .video ? "Video" : "Photo"
         let from = entry.message.authorId == "me" ? L10n.Groups.youObject : model.person(entry.message.authorId)?.name ?? L10n.Chats.someone
-        return "\(kind) from \(from), \(entry.message.time)"
+        return "\(kind) from \(from), \(ChatMessages.sentTime(entry.message))"
     }
 
     private func meta(_ message: Message) -> some View {
