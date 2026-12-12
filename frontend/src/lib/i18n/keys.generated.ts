@@ -4912,6 +4912,8 @@ export interface MessageParams {
   "sharing.postDeleted": undefined;
   "sharing.postLoading": undefined;
   "sharing.postUnavailable": undefined;
+  "sharing.previewPost": { "name": string | number };
+  "sharing.previewPostUnnamed": undefined;
   "sharing.quote": undefined;
   "sharing.recent": undefined;
   "sharing.repost": undefined;

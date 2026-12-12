@@ -85203,6 +85203,42 @@
       },
       "comment": "Chat card for a shared post the reader may not see (met or close-friends post). Neutral: says nothing about the post."
     },
+    "sharing.previewPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post by %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitrag von %1$@"
+          }
+        }
+      },
+      "comment": "Chat list line and notification banner for a message that shares a post; {name} is the post's author."
+    },
+    "sharing.previewPostUnnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared post"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geteilter Beitrag"
+          }
+        }
+      },
+      "comment": "Chat list line for a shared post whose author isn't known."
+    },
     "sharing.quote": {
       "extractionState": "manual",
       "localizations": {

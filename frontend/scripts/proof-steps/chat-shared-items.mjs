@@ -30,6 +30,9 @@ export default async function steps(page, { caption = () => {}, checkpoint = asy
   await expect(card.locator('[data-media-badge="ai"]')).toBeVisible();
   await expect(card.locator(".shared-post-audience[data-audience=public]")).toBeVisible();
   await expect(messages.locator(".chat-link-card")).toHaveCount(0);
+  // Wide layouts show the chat list beside the chat: its line names the post, never the link.
+  const row = page.getByRole("button", { name: /^Open conversation with Christopher/ }).first();
+  if (await row.isVisible()) await expect(row).toContainText("Post by Lena");
   await card.scrollIntoViewIfNeeded();
   await page.waitForTimeout(900);
   await checkpoint("card");

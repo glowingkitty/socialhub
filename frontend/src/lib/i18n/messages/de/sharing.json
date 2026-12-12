@@ -20,5 +20,7 @@
   "moreMedia": "+{count}",
   "a11yMoreMedia": "{count, plural, one {# weiteres Foto oder Video} other {# weitere Fotos oder Videos}}",
   "a11yVideo": "Video",
-  "unavailableShort": "Nicht verfügbar"
+  "unavailableShort": "Nicht verfügbar",
+  "previewPost": "Beitrag von {name}",
+  "previewPostUnnamed": "Geteilter Beitrag"
 }

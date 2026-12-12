@@ -13,5 +13,7 @@
   "moreMedia": "Badge on the thumbnail: how many more photos or videos the post has.",
   "a11yMoreMedia": "Screen reader text for the +N badge.",
   "a11yVideo": "Screen reader text for a video thumbnail.",
-  "unavailableShort": "Watch: short text on a shared item card that can't be shown."
+  "unavailableShort": "Watch: short text on a shared item card that can't be shown.",
+  "previewPost": "Chat list line and notification banner for a message that shares a post; {name} is the post's author.",
+  "previewPostUnnamed": "Chat list line for a shared post whose author isn't known."
 }

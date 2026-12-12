@@ -131,6 +131,16 @@ public enum GroupChats {
     public static func preview(_ message: Message, name: (String) -> String, transcript: String? = nil) -> String {
         if let system = message.system { return systemText(system, authorId: message.authorId, name: name) }
         if message.details?.deleted == true { return "🗑 " + L10n.Chats.messageDeleted }
+        // A shared post, event, space or project (docs/specs/chat-shared-items.md): never the bare
+        // link; only the sender's snapshot (author, name), nothing of a post's content.
+        if let shared = message.details?.shared {
+            if shared.kind == .post {
+                return "📝 " + (shared.author.map { L10n.Sharing.previewPost(name: $0) } ?? L10n.Sharing.previewPostUnnamed)
+            }
+            if let name = shared.name {
+                return (shared.kind == .event ? "📅 " : shared.kind == .project ? "🛠 " : "📍 ") + name
+            }
+        }
         let media = message.media ?? []
         var icons: [String] = []
         if media.contains(where: { $0.kind == .image }) { icons.append("📷") }

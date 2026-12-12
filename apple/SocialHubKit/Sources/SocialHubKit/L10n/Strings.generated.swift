@@ -9672,6 +9672,10 @@ extension L10n {
         public static var postLoading: String { L10n.string("sharing.postLoading", "Loading post…") }
         /// This post isn’t available to you
         public static var postUnavailable: String { L10n.string("sharing.postUnavailable", "This post isn’t available to you") }
+        /// Post by {name}
+        public static func previewPost(name: String) -> String { L10n.format("sharing.previewPost", "Post by %1$@", [L10n.Arg.string(name)]) }
+        /// Shared post
+        public static var previewPostUnnamed: String { L10n.string("sharing.previewPostUnnamed", "Shared post") }
         /// Quote
         public static var quote: String { L10n.string("sharing.quote", "Quote") }
         /// Recent contacts and groups
