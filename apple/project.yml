@@ -130,6 +130,7 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
         UIBackgroundModes:
+          # Read-aloud keeps playing across lock and app switches.
           - audio
           # Incoming calls: PushKit VoIP pushes and CallKit (Features/Calls/CallKitController.swift).
           - voip

@@ -548,6 +548,8 @@ export const STATES = [
     measure: [".chat-message-menu", ".chat-quick-reactions", ".chat-message-row[data-menu-open] .bubble", ".chat-menu-actions"] },
   { id: "read-aloud-download", path: "/dev/preview/ReadAloudButton", query: { chrome: "0", variant: "consent" },
     devices: composerDevices, measure: [".read-aloud-sheet", ".storage-confirm-actions"] },
+  { id: "read-aloud-background-playing", path: "/dev/preview/ReadAloudButton", query: { chrome: "0", variant: "playing" },
+    devices: composerDevices, measure: [".read-aloud-play"] },
   { id: "read-aloud-ring", path: "/dev/preview/ReadAloudButton", query: { chrome: "0", variant: "progress" },
     devices: composerDevices, measure: [".read-aloud-play", ".read-aloud-ring"] },
   { id: "read-aloud-details", path: "/dev/preview/ReadAloudButton", query: { chrome: "0", variant: "progress" },

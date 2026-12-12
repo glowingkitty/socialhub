@@ -1,24 +1,27 @@
 import { useSyncExternalStore } from "react";
 import { language } from "#lib/i18n";
-import type { Message } from "#lib/types";
-import { playVoiceInSpeech, stopVoicePlayback } from "#lib/voice-playback";
+import { chatMediaUrl } from "#lib/chat-media";
+import { subscribeStore } from "#lib/store";
+import type { Conversation, Message } from "#lib/types";
+import { stopVoicePlayback } from "#lib/voice-playback";
 import type { DownloadProgress, WorkerRequest, WorkerResponse } from "./model";
 
 export type SpeechSlot = { chatId: string; messageId: string };
-type Request = SpeechSlot & { messages: () => Message[] };
+type Request = SpeechSlot & { chat: () => Conversation | undefined; sender: (message: Message) => string };
 type ErrorKind = "download" | "playback" | "remove" | "unavailable";
 export interface SpeechState {
   phase: "unknown" | "missing" | "downloading" | "ready" | "removing";
   owner?: SpeechSlot;
   speaking?: SpeechSlot;
+  paused?: boolean;
   confirmation?: boolean;
   progress?: DownloadProgress;
   error?: ErrorKind;
 }
 
 function speechContent(message: Message) {
-  if (message.deleted || message.system || message.call || message.callTranscript ||
-      (message.expiry && message.expiry.status !== "opened") ||
+  if (message.deleted || message.system || message.call || message.callTranscript || message.callSummary ||
+      (message.expiry && (message.expiry.status !== "opened" || (message.expiry.ends_at != null && message.expiry.ends_at <= Date.now()))) ||
       (message.expiresAt && Date.parse(message.expiresAt) <= Date.now())) return;
   const voices = (message.media ?? []).flatMap((asset, index) => asset.kind === "audio" ? [index] : []);
   if (voices.length) return { voices };
@@ -26,6 +29,7 @@ function speechContent(message: Message) {
   if (text) return { text };
 }
 export function speechText(message: Message) { return speechContent(message)?.text ?? ""; }
+export function canSpeakMessage(message: Message) { return !!speechContent(message); }
 
 const consentKey = "socialhub.speech-model-consent";
 let consent = false;
@@ -47,8 +51,14 @@ export const useSpeech = () => useSyncExternalStore(subscribe, get, get);
 
 let worker: Worker | undefined;
 let queued: Request | undefined;
-let audio: AudioContext | undefined;
-let active: AbortController | undefined;
+let audio: HTMLAudioElement | undefined;
+let active: {
+  request: Request;
+  ids: string[];
+  index: number;
+  paused: boolean;
+  clip?: AbortController;
+} | undefined;
 let serial = 0;
 const pending = new Map<number, (response?: Extract<WorkerResponse, { type: "audio" }>) => void>();
 
@@ -60,7 +70,7 @@ function send(message: WorkerRequest) {
       worker?.terminate();
       worker = undefined;
       checking = false;
-      active?.abort();
+      stopSpeech();
       for (const resolve of pending.values()) resolve();
       pending.clear();
       queued = undefined;
@@ -77,17 +87,9 @@ export function checkSpeechModel() {
   send({ type: "status" });
 }
 
-function audioPermission() {
-  try {
-    audio ??= new AudioContext();
-    void audio.resume().catch(() => undefined);
-  } catch { /* Playback reports unavailable if the browser has no audio context. */ }
-}
-
 export function requestSpeech(request?: Request) {
   if (state.phase === "downloading" || state.phase === "removing") return;
   stopSpeech();
-  if (request) audioPermission();
   queued = request;
   switch (state.phase) {
     case "ready": startSpeech(); break;
@@ -104,7 +106,6 @@ function showConsentOrResume() {
 
 export function confirmSpeechDownload() {
   if (!state.confirmation) return;
-  if (queued) audioPermission();
   consent = true;
   try { localStorage.setItem(consentKey, "1"); } catch { /* This session still remembers. */ }
   beginDownload(state.owner);
@@ -175,9 +176,17 @@ function receive(data: WorkerResponse) {
 }
 
 export function stopSpeech() {
-  active?.abort();
+  const previous = active;
   active = undefined;
-  if (state.speaking) update({ ...state, speaking: undefined });
+  previous?.clip?.abort();
+  if (previous) {
+    for (const action of mediaActions) setMediaAction(action, null);
+    if (navigator.mediaSession) {
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.playbackState = "none";
+    }
+  }
+  if (state.speaking) update({ ...state, speaking: undefined, paused: undefined });
 }
 export function leaveSpeechChat(chatId?: string) {
   if (state.speaking?.chatId === chatId) stopSpeech();
@@ -213,22 +222,127 @@ function render(text: string, signal: AbortSignal) {
   });
 }
 
-function play(buffer: AudioBuffer, signal: AbortSignal, stillVisible: () => boolean) {
-  return new Promise<void>((resolve) => {
-    const node = audio!.createBufferSource();
-    node.buffer = buffer;
-    node.connect(audio!.destination);
-    const finish = () => {
+const mediaActions = ["play", "pause", "nexttrack", "previoustrack"] as const;
+
+function setMediaAction(action: typeof mediaActions[number], handler: MediaSessionActionHandler | null) {
+  try { navigator.mediaSession?.setActionHandler(action, handler); }
+  catch { /* The browser may expose only a subset of transport controls. */ }
+}
+
+function transportState() {
+  if (navigator.mediaSession) navigator.mediaSession.playbackState = active?.paused ? "paused" : "playing";
+}
+
+function pause() {
+  if (!active) return;
+  if (!active.paused) update({ ...state, paused: true });
+  active.paused = true;
+  audio?.pause();
+  transportState();
+}
+
+export function resumeSpeech() {
+  if (!active?.paused) return;
+  active.paused = false;
+  update({ ...state, paused: false });
+  if (audio?.src) {
+    const clip = active.clip;
+    void audio.play().catch(() => { if (active?.clip === clip) pause(); });
+  }
+  transportState();
+}
+
+function findMessage(chain: NonNullable<typeof active>, direction: number) {
+  const messages = chain.request.chat()?.messages;
+  for (let i = chain.index + direction; i >= 0 && i < chain.ids.length; i += direction) {
+    const message = messages?.find(({ id }) => id === chain.ids[i]);
+    if (message && speechContent(message)) return i;
+  }
+  return -1;
+}
+
+function skip(direction: number) {
+  if (!active) return;
+  const index = findMessage(active, direction);
+  if (index >= 0) playMessage(active, index);
+}
+
+function wave(samples: Float32Array, rate: number) {
+  const bytes = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(bytes);
+  const tag = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
+  };
+  tag(0, "RIFF"); view.setUint32(4, bytes.byteLength - 8, true);
+  tag(8, "WAVE"); tag(12, "fmt "); view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  tag(36, "data"); view.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) {
+    view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, samples[i])) * 32767, true);
+  }
+  return new Blob([bytes], { type: "audio/wav" });
+}
+
+function voiceSource(chat: Conversation, message: Message, index: number, signal: AbortSignal) {
+  return new Promise<string | undefined>((resolve) => {
+    const finish = (url?: string) => {
+      signal.removeEventListener("abort", cancel);
+      unsubscribe();
+      resolve(url);
+    };
+    const cancel = () => finish();
+    const check = () => {
+      const entry = chatMediaUrl(chat, message, index, "full");
+      if (entry.url || entry.state !== "loading") finish(entry.url);
+    };
+    const unsubscribe = subscribeStore(check);
+    signal.addEventListener("abort", cancel, { once: true });
+    if (signal.aborted) cancel();
+    else check();
+  });
+}
+
+function play(url: string, signal: AbortSignal, stillAvailable: () => boolean) {
+  signal.throwIfAborted();
+  if (!audio) {
+    audio = new Audio();
+    audio.hidden = true;
+    audio.dataset.readAloudAudio = "";
+    document.body.append(audio);
+  }
+  const element = audio;
+  return new Promise<void>((resolve, reject) => {
+    let finished = false;
+    const finish = (error?: Error) => {
+      if (finished) return;
+      finished = true;
       clearInterval(check);
       signal.removeEventListener("abort", stop);
-      node.disconnect();
-      resolve();
+      element.onended = element.onerror = element.onpause = null;
+      element.pause();
+      element.removeAttribute("src");
+      element.load();
+      if (error) reject(error);
+      else resolve();
     };
-    const stop = () => { node.onended = null; node.stop(); finish(); };
+    const stop = () => finish();
+    const check = setInterval(() => { if (!stillAvailable()) stop(); }, 100);
     signal.addEventListener("abort", stop, { once: true });
-    node.onended = finish;
-    const check = setInterval(() => { if (!stillVisible()) stop(); }, 100);
-    node.start();
+    element.onended = stop;
+    element.onerror = () => finish(new Error("audio unavailable"));
+    element.onpause = () => { if (!element.ended && element.paused) pause(); };
+    element.src = url;
+    if (!active?.paused) {
+      void element.play().catch((error: unknown) => {
+        if (finished) return;
+        // A system pause can cancel an in-flight play request.
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        if (error instanceof DOMException && error.name === "NotAllowedError") pause();
+        else finish(new Error("audio unavailable"));
+      });
+    }
   });
 }
 
@@ -237,51 +351,82 @@ export function stopSpeechForVoice() {
   stopSpeech();
 }
 
-function startSpeech() {
-  const request = queued;
-  queued = undefined;
-  if (!request) return;
-  const abort = new AbortController();
-  active = abort;
-  stopVoicePlayback();
-  update({ phase: "ready", speaking: request });
+function playMessage(chain: NonNullable<typeof active>, index: number) {
+  chain.clip?.abort();
+  const clip = new AbortController();
+  const { signal } = clip;
+  chain.clip = clip;
+  chain.index = index;
+  const { request } = chain;
+  const id = chain.ids[index];
+  const chat = request.chat();
+  const current = () => request.chat()?.messages.find((message) => message.id === id);
+  const message = current();
+  const content = message && speechContent(message);
+  const advance = () => {
+    const next = findMessage(chain, 1);
+    if (next >= 0) playMessage(chain, next);
+    else stopSpeech();
+  };
+  if (!chat || !message || !content) { advance(); return; }
+  update({ phase: "ready", speaking: { chatId: request.chatId, messageId: id }, paused: chain.paused });
+  if (navigator.mediaSession && typeof MediaMetadata !== "undefined") {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: request.sender(message) });
+    transportState();
+  }
+  setMediaAction("nexttrack", findMessage(chain, 1) >= 0 ? () => skip(1) : null);
+  setMediaAction("previoustrack", findMessage(chain, -1) >= 0 ? () => skip(-1) : null);
+
   void (async () => {
     try {
-      if (!audio || audio.state !== "running") throw new Error("audio unavailable");
-      const messages = request.messages();
-      const start = messages.findIndex((message) => message.id === request.messageId);
-      if (start < 0) return;
-      for (const { id } of messages.slice(start)) {
-        abort.signal.throwIfAborted();
-        const current = () => request.messages().find((candidate) => candidate.id === id);
-        const message = current();
-        const content = message && speechContent(message);
-        if (!content) continue;
-        const slot = { chatId: request.chatId, messageId: id };
-        update({ phase: "ready", speaking: slot });
-        if (content.voices) {
-          for (const index of content.voices) if (!(await playVoiceInSpeech({ ...slot, index }, abort.signal))) return;
-          continue;
+      if (content.voices) {
+        for (const attachment of content.voices) {
+          const stillAvailable = () => {
+            const latest = current();
+            return !!latest && latest.media?.[attachment] === message.media?.[attachment] &&
+              speechContent(latest)?.voices?.includes(attachment) === true;
+          };
+          const url = await voiceSource(chat, message, attachment, signal);
+          if (url && stillAvailable()) await play(url, signal, stillAvailable);
+          signal.throwIfAborted();
         }
+      } else {
         const { text } = content;
-        if (!text) continue;
-        const stillVisible = () => {
+        const stillAvailable = () => {
           const latest = current();
           return !!latest && speechText(latest) === text;
         };
         for (const part of chunks(text)) {
-          const result = await render(part, abort.signal);
-          abort.signal.throwIfAborted();
+          const result = await render(part, signal);
+          signal.throwIfAborted();
           if (!result) throw new Error("speech synthesis failed");
-          if (!stillVisible()) break;
+          if (!stillAvailable()) break;
           if (!result.samples.length) continue;
-          const buffer = audio.createBuffer(1, result.samples.length, result.rate);
-          buffer.copyToChannel(result.samples, 0);
-          await play(buffer, abort.signal, stillVisible);
+          const url = URL.createObjectURL(wave(result.samples, result.rate));
+          try { await play(url, signal, stillAvailable); }
+          finally { URL.revokeObjectURL(url); }
         }
       }
+      if (!signal.aborted) advance();
     } catch {
-      if (!abort.signal.aborted) update({ phase: "ready", owner: state.speaking, error: "playback" });
-    } finally { if (active === abort) stopSpeech(); }
+      if (!signal.aborted) {
+        update({ phase: "ready", owner: state.speaking, error: "playback" });
+        stopSpeech();
+      }
+    }
   })();
+}
+
+function startSpeech() {
+  const request = queued;
+  queued = undefined;
+  if (!request) return;
+  const messages = request.chat()?.messages ?? [];
+  const start = messages.findIndex((message) => message.id === request.messageId);
+  if (start < 0) return;
+  stopVoicePlayback();
+  active = { request, ids: messages.slice(start).map(({ id }) => id), index: 0, paused: false };
+  setMediaAction("play", resumeSpeech);
+  setMediaAction("pause", pause);
+  playMessage(active, 0);
 }

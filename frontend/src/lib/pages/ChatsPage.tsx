@@ -1,5 +1,5 @@
 import ReadAloudButton from "#lib/components/ReadAloudButton";
-import { cancelSpeechDownload, confirmSpeechDownload, dismissSpeechDownload, leaveSpeechChat, requestSpeech, sameSpeech, speechText, stopSpeech, useSpeech } from "#lib/read-aloud/player";
+import { canSpeakMessage, cancelSpeechDownload, confirmSpeechDownload, dismissSpeechDownload, leaveSpeechChat, requestSpeech, resumeSpeech, sameSpeech, speechText, stopSpeech, useSpeech } from "#lib/read-aloud/player";
 import { demoSchedules } from "#lib/scheduled-messages";
 import { appendFixtureMessage } from "#lib/fixture-messages";
 import { matchesSearch } from "#lib/search-text";
@@ -1419,12 +1419,13 @@ export default function ChatsPage({
                       <MessageBubble
                         chatId={selected.id}
                         message={message}
-                        readAloud={!selected.request && speechText(message) ? <ReadAloudButton
-                          speaking={speaking} disabled={speech.phase === "removing" || (speech.phase === "downloading" && !speechOwner)}
+                        readAloud={!selected.request && (speechText(message) || ((firstUnread === message.id || speaking) && canSpeakMessage(message))) ? <ReadAloudButton
+                          speaking={speaking && !speech.paused} disabled={speech.phase === "removing" || (speech.phase === "downloading" && !speechOwner)}
                           progress={speechOwner ? speech.progress : undefined} error={speechOwner ? speech.error : undefined}
                           confirmation={speechOwner && speech.confirmation}
-                          onPlay={() => speaking ? stopSpeech() : requestSpeech({ ...slot,
-                            messages: () => demo.conversations.find((chat) => chat.id === slot.chatId)?.messages ?? [],
+                          onPlay={() => speaking ? (speech.paused ? resumeSpeech() : stopSpeech()) : requestSpeech({ ...slot,
+                            chat: () => demo.conversations.find((chat) => chat.id === slot.chatId),
+                            sender: (item) => item.authorId === "me" ? demo.me.name : groupChat ? personById(item.authorId).name : selected.title,
                           })}
                           onConfirm={confirmSpeechDownload} onDismiss={dismissSpeechDownload} onCancel={cancelSpeechDownload} /> : undefined}
                         animateSend={animatedSends.has(message.id) ? () => animatedSends.delete(message.id) : undefined}

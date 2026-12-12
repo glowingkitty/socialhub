@@ -227,6 +227,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   exercises completing a questionnaire and saving the first ballot. Its named references are
   `post-composer-questionnaire` and `post-poll-voted` for iPhone, iPad and Mac.
 
+### Background read-aloud
+
+- Web and Apple continue the mixed text and voice queue. Both expose sender-only
+  system metadata and move between messages with the available system transport
+  controls. The first unread voice message also offers the read-aloud action.
+- iOS/iPadOS use the native background audio capability, including when locked.
+  Browser background execution depends on the tab, browser and OS. This platform
+  limitation and the fallback are documented in [Background read-aloud](../docs/specs/read-aloud.md).
+- Written but unrun. `ReadAloudTests` covers original voice selection, message
+  skips and interruption resume policy. `ReadAloudUITests.testReadAloudAdvancesAcrossMessagesWhileHomeIsVisible`
+  exercises real native playback with deterministic synthesis output. The
+  screenshot reference is `read-aloud-background-playing`. Device lock-screen,
+  call and route behavior still require device verification.
+
 ### 12 December TestFlight feedback
 
 - `DrawingTests.testStrokeTraceAccuracy` replays the web's 34 hand-authored,

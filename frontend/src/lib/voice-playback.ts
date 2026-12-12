@@ -14,7 +14,6 @@ interface State {
   /** Set when `current` was started by the previous message ending, not by a tap. */
   auto: boolean;
 }
-let speechSequence: { slot: VoiceSlot; finish(completed: boolean): void } | undefined;
 let state: State = { current: null, auto: false };
 const listeners = new Set<() => void>();
 const set = (next: State) => { state = next; for (const l of listeners) l(); };
@@ -34,7 +33,6 @@ export function playing(slot: VoiceSlot) {
 /** It was paused by hand: nothing follows. */
 export function paused(slot: VoiceSlot) {
   if (sameSlot(state.current, slot)) set({ current: null, auto: false });
-  if (speechSequence && sameSlot(speechSequence.slot, slot)) speechSequence.finish(false);
 }
 
 /** The voice message after `slot`, if the next message is one from the same sender. */
@@ -57,35 +55,10 @@ export function nextVoice(chat: Conversation, slot: VoiceSlot): VoiceSlot | null
 /** It played to the end: the next voice message from the same sender starts by itself. */
 export function ended(chat: Conversation, slot: VoiceSlot) {
   if (!sameSlot(state.current, slot)) return;
-  if (speechSequence && sameSlot(speechSequence.slot, slot)) {
-    const { finish } = speechSequence;
-    set({ current: null, auto: false });
-    finish(true);
-    return;
-  }
   const next = nextVoice(chat, slot);
   set(next ? { current: next, auto: true } : { current: null, auto: false });
 }
 
 export function stopVoicePlayback() {
   if (state.current) paused(state.current);
-}
-
-
-/** Read-aloud uses the existing voice player for audio attachments in the sequence. */
-export function playVoiceInSpeech(slot: VoiceSlot, signal: AbortSignal) {
-  if (signal.aborted) return Promise.resolve(false);
-  return new Promise<boolean>((resolve) => {
-    const abort = () => paused(slot);
-    speechSequence = {
-      slot,
-      finish(completed) {
-        speechSequence = undefined;
-        signal.removeEventListener("abort", abort);
-        resolve(completed);
-      },
-    };
-    signal.addEventListener("abort", abort, { once: true });
-    set({ current: slot, auto: true });
-  });
 }

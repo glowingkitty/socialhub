@@ -2,7 +2,7 @@ import XCTest
 @testable import SocialHubKit
 
 final class ReadAloudTests: XCTestCase {
-    func testASequenceStartsWithTextAndUsesOriginalAudioWhenPresent() {
+    func testASequenceCanStartWithTextOrOriginalVoice() {
         let start = Message(id: "start", authorId: "a", text: "Start here", time: "")
         let voice = Message(id: "voice", authorId: "b", text: "A voice transcript must not be spoken", time: "",
                             media: [ChatMedia(kind: .audio, width: 1, height: 1)])
@@ -10,7 +10,7 @@ final class ReadAloudTests: XCTestCase {
         let chat = Conversation(id: "chat", personIds: ["a", "b"], title: "Chat", unread: 2,
                                 messages: [start, voice, end])
         XCTAssertEqual(ReadAloud.messageIDs(in: chat, startingAt: "start"), ["start", "voice", "end"])
-        XCTAssertTrue(ReadAloud.messageIDs(in: chat, startingAt: "voice").isEmpty)
+        XCTAssertEqual(ReadAloud.messageIDs(in: chat, startingAt: "voice"), ["voice", "end"])
         XCTAssertEqual(ReadAloud.content(voice), .voice([0]))
         XCTAssertNil(ReadAloud.text(voice))
         XCTAssertEqual(ReadAloud.content(end), .speech("I’ll be there"))
@@ -44,5 +44,36 @@ final class ReadAloudTests: XCTestCase {
         let plain = (first + second).trimmingCharacters(in: .whitespaces)
         XCTAssertEqual(ReadAloud.chunks(plain).joined(separator: " "), plain)
         XCTAssertTrue(ReadAloud.chunks(plain).allSatisfy { $0.count <= 240 })
+    }
+    func testTransportMovesByMessageAndSkipsUnavailableClips() {
+        let long = Message(id: "long", authorId: "a", text: String(repeating: "Listen ", count: 60), time: "")
+        let voice = Message(id: "voice", authorId: "b", text: "Never synthesize this", time: "",
+                            media: [ChatMedia(kind: .audio, width: 1, height: 1)])
+        let last = Message(id: "last", authorId: "a", text: "End", time: "")
+        let clips = [long, voice, last].flatMap(ReadAloud.clips)
+        XCTAssertEqual(clips.map(\.messageID), ["long", "long", "voice", "last"])
+        XCTAssertEqual(clips[2].source, .voice(0))
+        XCTAssertEqual(ReadAloud.adjacentMessage(in: clips, at: 1, forward: true) { _ in true }, 2)
+        XCTAssertEqual(ReadAloud.adjacentMessage(in: clips, at: 3, forward: false) { $0.messageID != "voice" }, 0)
+        XCTAssertNil(ReadAloud.adjacentMessage(in: clips, at: 0, forward: false) { _ in true })
+    }
+
+    func testOnlyPlaybackInterruptedByTheSystemMayResumeAutomatically() {
+        var transport = ReadAloud.Transport()
+        transport.interruptionBegan()
+        XCTAssertTrue(transport.paused)
+        XCTAssertTrue(transport.interruptionEnded(shouldResume: true))
+        transport.resume()
+        XCTAssertFalse(transport.paused)
+
+        transport.interruptionBegan()
+        transport.pause() // The user paused or a headset disconnected during the interruption.
+        XCTAssertFalse(transport.interruptionEnded(shouldResume: true))
+        XCTAssertTrue(transport.paused)
+
+        transport.resume()
+        transport.interruptionBegan()
+        XCTAssertFalse(transport.interruptionEnded(shouldResume: false))
+        XCTAssertTrue(transport.paused)
     }
 }
