@@ -102,7 +102,9 @@ test('Composer: an audience can include channels from different Buffer accounts'
   await preview(page, 'PostComposer', 'crosspostMultiAccount');
   const dialog = page.getByRole('dialog', { name: 'Choose audience' });
   await expect(dialog.getByRole('checkbox', { name: /Ada on Mastodon.*7f3a/ })).toBeChecked();
-  await expect(dialog.locator('.crosspost-platform-icon[data-service=mastodon]')).toHaveCSS('mask-image', /url/);
+  const mastodonMarks = dialog.locator('.crosspost-platform-icon[data-service=mastodon]');
+  await expect(mastodonMarks).toHaveCount(2);
+  for (const mark of await mastodonMarks.all()) await expect(mark).toHaveCSS('mask-image', /url/);
   const studio = dialog.getByRole('checkbox', { name: /Ada’s studio.*3c2b/ });
   const accountLabels = dialog.locator('.crosspost-name small').filter({ hasText: 'Buffer key ending' });
   await expect(accountLabels).toHaveCount(5);
