@@ -497,7 +497,9 @@ async function syncOwnImages() {
     setOwnImage("private", { bytes: new Uint8Array(privateBytes), ai: false, sizes: status.sizes?.private ?? 2 });
     ownPrivateKey = privateKey;
   } else if (privateBytes === null) {
-    pending ||= !ownImages.private;
+    setOwnImage("private", null);
+    ownPrivateKey = null;
+    pending = true;
   }
   if (!status.public) {
     setOwnImage("public", null);
@@ -511,7 +513,7 @@ async function syncOwnImages() {
   applyOwnAvatar();
   if (ownRetry) clearTimeout(ownRetry);
   ownRetry = undefined;
-  if (pending || privateBytes === null) ownRetry = setTimeout(() => void refreshOwnImages().catch(() => {}), pendingRetryMs(ownRetryAttempt++));
+  if (pending) ownRetry = setTimeout(() => void refreshOwnImages().catch(() => {}), pendingRetryMs(ownRetryAttempt++));
   else ownRetryAttempt = 0;
 }
 /** Own pictures and backgrounds again when due (`after` ms since the last check). */

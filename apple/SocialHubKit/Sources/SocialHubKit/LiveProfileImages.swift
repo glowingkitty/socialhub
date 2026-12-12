@@ -150,14 +150,13 @@ extension LiveSession: ProfileImageBackend {
         onChange?()
     }
 
-    func restoreOwnPhotos(account: String) async {
-        guard let vault = ownPhotoVault else { return }
-        let started = ContinuousClock.now
+    func restoreOwnPhotos(account: String) async -> Bool {
+        guard let vault = ownPhotoVault else { return false }
         let generation = imageGeneration
         let cached = await Task.detached(priority: .userInitiated) {
             vault.load().flatMap { try? JSONDecoder().decode(OwnPhotoSnapshot.self, from: $0) }
         }.value
-        guard generation == imageGeneration, let cached, cached.account == account else { return }
+        guard generation == imageGeneration, let cached, cached.account == account else { return false }
         for (kind, photo) in [(ProfileImageKind.private, cached.privatePhoto), (.public, cached.publicPhoto)] {
             if let photo {
                 let path = profileImageStore.add(photo.bytes, name: "me-\(kind.rawValue)")
@@ -166,7 +165,7 @@ extension LiveSession: ProfileImageBackend {
         }
         ownMediaSync.privateKey = cached.privateKey
         ownMediaSync.publicVersion = cached.publicVersion
-        if !ownProfileImages.isEmpty { recordStartup(.cachedProfilePhoto, started: started) }
+        return !ownProfileImages.isEmpty
     }
 
     private func persistOwnPhotos() {
@@ -232,8 +231,10 @@ extension LiveSession: ProfileImageBackend {
                                                   sizes: status.privateSizes ?? 2))
             ownMediaSync.privateKey = status.privateKey
         } else if needPrivate {
-            // Keep the on-device image while a replacement download is unavailable.
-            pending = pending || ownProfileImages[.private] == nil
+            // Status confirmed a private image we could not validate as the cached one.
+            setOwnImage(.private, nil)
+            ownMediaSync.privateKey = nil
+            pending = true
         }
         if status.publicImage == nil {
             setOwnImage(.public, nil)
@@ -249,7 +250,7 @@ extension LiveSession: ProfileImageBackend {
         }
         if original != ownProfileImages { persistOwnPhotos() }
         if privateThumb != nil || publicThumb != nil { recordStartup(.downloadedProfilePhoto, started: started) }
-        scheduleOwnImageRetry(pending || (needPrivate && privateThumb == nil))
+        scheduleOwnImageRetry(pending)
     }
 
     /// The own pictures and backgrounds again when due (`after` seconds since the last check).

@@ -480,11 +480,16 @@ public final class LiveSession {
             if let restored { json = restored } else { json = try await call("status") }
             let current = CoreStatus(json)
             if current.signedIn {
+                let photoOpening = ContinuousClock.now
+                let restoredPhoto: Bool
                 if !current.anonymous, let account = current.accountId {
-                    await restoreOwnPhotos(account: account)
+                    restoredPhoto = await restoreOwnPhotos(account: account)
+                } else {
+                    restoredPhoto = false
                 }
                 adopt(current)
                 onChange?()
+                if restoredPhoto { recordStartup(.cachedProfilePhoto, started: photoOpening) }
                 if current.anonymous {
                     // Migration of a username-only guest, and the name read back from the core.
                     Task {
