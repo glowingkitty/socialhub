@@ -100,11 +100,15 @@ keeps one MLS member per device, identity `account:device`).
   without it). Removed members therefore cannot read later renames. Clients accept a record only
   if its signer is not a current non-admin member; demoting the signer or the signer leaving
   makes an admin re-sign it.
-- **Photo**: checked once like a public profile image (`POST /images/check`, kind `group`:
-  known CSAM hashes, guidelines, nudity; AI pictures get the "AI generated" label), then
-  encrypted on the device as two media objects (purpose `group`, readable by current members) whose
-  keys are only inside the sealed record. Members verify the bytes against the check's hashes.
-  A refused photo creates no group.
+- **Photo** (owner decision of 12 Dec 2026): checked for nudity **on the admin's device only**
+  (the Desert Ant Moderator, as for the private background), registered as two SHA-256 digests
+  (`POST /images/private-check {kind:"group"}`, App Attest proof from the Apple apps, purpose
+  `socialhub-group-photo-v1`), then encrypted on the device as two media objects (purpose
+  `group`, readable by current members) whose keys are only inside the sealed record. Members
+  verify the bytes against the check's digests. No server-side model, guidelines check, CSAM
+  scan or AI label (nothing on the server can see it); `POST /images/check` refuses kind `group`
+  before decoding. A refused photo creates no group. Ops `group_create` / `group_photo_set` take
+  `evidence`; the bytes are used as the apps prepared them (re-encoded from pixels).
 - **Name check**: `POST /chats/group-name/check` runs the guidelines model (Jev; mock in tests)
   on the name. The name passes through the server once over TLS for this check and is neither
   stored nor logged; only a rate-limit counter is kept. Everything else about the name is

@@ -3,10 +3,11 @@
 > Since 11 December 2026 (pictures) and 12 December 2026 (backgrounds), private profile pictures
 > and private backgrounds are checked **only on the owner's device** (owner decisions of 6, 11 and
 > 12 Dec 2026). Their bytes reach SocialHub only as end-to-end encrypted media, so they never go to
-> Jev, Sightengine, Arachnid or any other server-side model. See "Private picture and background:
-> checked on the device" below, [private photo confirmation](profile-verification.md) and the
+> Jev, Sightengine, Arachnid or any other server-side model. Group photos follow the same rule
+> since 12 Dec 2026 ([group chats](group-chats.md)). See "Private picture and background: checked
+> on the device" below, [private photo confirmation](profile-verification.md) and the
 > [SDK network audit](../reports/private-photo-sdk.md). The provider-outage notes below concern
-> the public picture, the public background and group photos.
+> the public picture and the public background.
 
 Status: implemented 28 Nov 2026 (server, shared core, web; Apple pending parity). Owner
 decisions of 28 Nov 2026.
@@ -47,14 +48,16 @@ media for the owner's devices and connections.
   allowlist of URL, headers and exact JSON fields (web `network.ts`, Apple
   `DesertAntPhotoNetwork.swift`); see the [audit](../reports/private-photo-sdk.md).
 - **Registration**: `POST /images/private-check {kind, sha256s, evidence?}`, kind `private`
-  (three digests: small, medium, large) or `private_background` (two: card, header). The server
+  (three digests: small, medium, large), `private_background` (two: card, header) or `group`
+  (two: thumb, large; [group chats](group-chats.md)). The server
   stores the digests and `{"local_check": "attested" | "unverified"}`, nothing else.
 - **App Attest** (`photo_app_attest.rs`): the official Apple apps add `evidence`: a one-time
   challenge (`POST /images/private-attestation-challenge {key_id}`), on first use the key's
   attestation (chain to Apple's App Attest root, production aaguid, RP ID = SHA-256 of
   `<team id>.dev.socialhub.app`, nonce extension, key id; on macOS the fixed ACL extension), and
   an assertion over `SHA-256("<purpose>\n<challenge>\n<digest>\n…")` with purpose
-  `socialhub-private-photo-v1` or `socialhub-private-background-v1`, a rising counter and the
+  `socialhub-private-photo-v1`, `socialhub-private-background-v1` or
+  `socialhub-group-photo-v1`, a rising counter and the
   key bound to the account and device. The signature is ECDSA P-256/SHA-256 over
   `nonce = SHA-256(authenticatorData ‖ clientDataHash)` (12 Dec 2026 fix: it was verified over the
   bare concatenation, which no real device signs). Only then is the check `attested`.
@@ -65,7 +68,7 @@ media for the owner's devices and connections.
   your photo"; it is never removed automatically ([profile verification](profile-verification.md)).
 - **No server-side CSAM check** for private media: the server can't see it, and there is no
   client-side scanning. Abuse is handled through reports with verified evidence.
-- **Old clients**: `POST /images/check` refuses kinds `private` and `private_background` with
+- **Old clients**: `POST /images/check` refuses kinds `private`, `private_background` and `group` with
   `503 image_check_paused` **before decoding anything**, and the shared core refuses to send them.
 - The private background has no AI label any more (nothing server-side can look at it).
 
@@ -91,7 +94,7 @@ in order, and stores **only the outcome and the SHA-256 of each variant** (`imag
 Jev's call for a profile picture also asks its photo questions (AI-generated or drawn, nudity or
 sexual content) in the same request. When Sightengine can't answer (step 4), these answers decide
 with the same rules (explicit ≥ 0.5, AI at the AI threshold); `image_checks.result.by` says which
-provider decided (`sightengine` or `jev`). Kinds: `public`, `background`, `group`.
+provider decided (`sightengine` or `jev`). Kinds: `public`, `background`.
 
 ### Provider outages (5 Dec 2026)
 
@@ -136,9 +139,8 @@ Users must never notice a Sightengine outage (used-up plan, refused key, 5xx, ti
   content). The worker retries with back-off (1, 2, 4 … min, at most 1 h; given up after 30 days)
   and then applies the same rules as up front: the post's `labels` (feed icon, full-screen marker;
   a `post.updated` event refreshes readers) or the picture's `ai`. Edited, deleted or replaced items
-  are dropped as stale. Group photos are encrypted after the check, so they can't be checked
-  again: Jev's reading decides up front. (Private pictures and backgrounds never reach these
-  providers; see above.)
+  are dropped as stale. (Private pictures, private backgrounds and group photos never reach
+  these providers; see above.)
 - **CSAM hash matching never depends on Sightengine** and fails closed on its own (posts stay
   pending, pictures `image_check_unavailable`). An empty or broken `SOCIALHUB_CSAM` provider list
   counts as unavailable, never as "no match" (owner, 6 Dec 2026): public posts with pictures stay

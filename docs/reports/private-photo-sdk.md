@@ -5,7 +5,8 @@ through SDK 6.0.1. The source audited here is
 [`4146b0a20b58fd0e722b1a6f76e62f3281396cdd`](https://github.com/Desert-Ant-Labs/desert-ant-core/tree/4146b0a20b58fd0e722b1a6f76e62f3281396cdd).
 The detector reports face locations and does not run the embedding model. The only application
 outputs are face present and nudity present. The private profile picture uses both (face and no
-nudity); since 12 Dec 2026 the private background uses the Moderator (no nudity) the same way.
+nudity); since 12 Dec 2026 the private background and group photos use the Moderator (no
+nudity) the same way.
 Public photos use the existing server checks.
 
 ## What goes over the network

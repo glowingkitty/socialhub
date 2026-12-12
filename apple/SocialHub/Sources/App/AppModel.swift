@@ -401,6 +401,17 @@ final class AppModel: DemoStateHolder {
                 throw CoreError("503: image_check_unavailable")
             }
         }
+        live?.groupPhotoEvidence = { [weak live] photo in
+            guard let live else { throw CoreError("403: account_required") }
+            if try await PrivatePhotoChecks.shared.isSensitive(photo.large) {
+                throw CoreError("422: image_explicit")
+            }
+            do {
+                return try await PrivatePhotoAttest.evidence(for: photo, live: live)
+            } catch {
+                throw CoreError("503: image_check_unavailable")
+            }
+        }
         live?.isChatMuted = { [weak self] id in
             guard let chat = self?.state.conversations.first(where: { $0.id == id }) else { return false }
             return ChatActions.isMuted(chat, now: Date())

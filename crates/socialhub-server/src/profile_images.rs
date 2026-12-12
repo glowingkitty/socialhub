@@ -6,8 +6,8 @@
 //!
 //! - Public image: uploaded in plaintext with the check id (the hashes must match), shown to
 //!   everyone, labelled "AI generated" when likely generated.
-//! - Private picture and private background: checked only on the owner's device (face and
-//!   nudity for the picture, nudity for the background). The device registers the variants'
+//! - Private picture, private background and group photo: checked only on the uploader's device
+//!   (face and nudity for the picture, nudity for the background and the group photo). The device registers the variants'
 //!   SHA-256 digests with `POST /images/private-check`, with App Attest proof from the official
 //!   Apple apps ("attested") or without it from the web ("unverified"), then uploads the
 //!   variants end-to-end encrypted. The server never receives their plaintext, so it can't send
@@ -152,7 +152,8 @@ async fn record(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PrivateCheck {
-    /// `private` (the picture: small, medium, large) or `private_background` (card, header).
+    /// `private` (the picture: small, medium, large), `private_background` (card, header) or
+    /// `group` (a group photo: thumb, large).
     #[serde(default)]
     kind: Option<String>,
     sha256s: Vec<String>,
@@ -175,6 +176,8 @@ async fn private_check(
     let (kind, sizes, purpose) = match d.kind.as_deref().unwrap_or("private") {
         "private" => ("private", 3, Purpose::Picture),
         PRIVATE_BACKGROUND => (PRIVATE_BACKGROUND, 2, Purpose::Background),
+        // A group photo (thumb, large), end-to-end encrypted for the group's members.
+        "group" => ("group", 2, Purpose::Group),
         _ => return Err(ApiError::invalid("invalid_image_kind")),
     };
     if d.sha256s.len() != sizes
@@ -214,17 +217,18 @@ async fn check(
         return Err(ApiError::new(403, "account_required"));
     }
     crate::strikes::check_not_suspended(&s, &a).await?;
-    // A group photo (docs/specs/group-chats.md) is checked like a public image: guidelines,
-    // nudity, and an "AI generated" label; it is then encrypted for the group's members only.
     // The public background is checked like a public image too: no face is required, and an
     // AI-generated one is allowed with the label (a background isn't there to recognise the
     // person by).
     match d.kind.as_str() {
-        // Private pictures and backgrounds are checked on the owner's device only
-        // (`private_check`). Older clients still send them here in plaintext: refuse before
-        // decoding, so nothing of them reaches any moderation, AI or CSAM provider.
-        "private" | PRIVATE_BACKGROUND => return Err(ApiError::new(503, "image_check_paused")),
-        "public" | "group" | BACKGROUND => {}
+        // Private pictures, private backgrounds and group photos are end-to-end encrypted and
+        // checked on the device only (`private_check`). Older clients still send them here in
+        // plaintext: refuse before decoding, so nothing of them reaches any moderation, AI or
+        // CSAM provider.
+        "private" | PRIVATE_BACKGROUND | "group" => {
+            return Err(ApiError::new(503, "image_check_paused"))
+        }
+        "public" | BACKGROUND => {}
         _ => return Err(ApiError::invalid("invalid_image_kind")),
     }
     let raw = decode_variants(&d.variants)?;

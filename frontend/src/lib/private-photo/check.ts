@@ -54,6 +54,9 @@ export async function checkPrivateBackground(photo: Blob) {
   if (result !== "passed") throw new Error(result);
 }
 
+/** A group photo: nudity only, on this device; members get it end-to-end encrypted. */
+export const checkGroupPhoto = checkPrivateBackground;
+
 export async function locateProfileFace(photo: Blob): Promise<FaceBox | undefined> {
   return (await analyze(photo, "face", 12_000)).box;
 }

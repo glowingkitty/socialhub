@@ -166,7 +166,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   from a TestFlight build on a real device is the open proof. Kit compiled on Linux
   (`swift build --build-tests`); app files `swiftc -parse` only. Parity: web and Apple run the same
   Desert Ant Moderator check before the same op; allowed difference: only the Apple apps can add
-  App Attest proof (web uploads are "unverified").
+  App Attest proof (web uploads are "unverified"). Group photos the same way (12 Dec 2026):
+  `createGroup`/`setGroupPhoto` need the app's `groupPhotoEvidence` hook (nudity check on the
+  large size, App Attest purpose `socialhub-group-photo-v1`) and send `evidence` with the op;
+  `LiveSessionTests.testAccountCreatesAGroupThroughTheCoreWithAccountIdsAndAPhoto` covers it.
 - Swipe back and chat list order (12 Dec 2026). `InteractivePopTests` (kit) checks the commit
   threshold, flick and parallax numbers shared with the web; `ChatActionsTests.testListOrderIsNewestActivityFirstPinnedOnTop`
   the order (same cases as the web unit spec). `DetailNavigationUITests.testEdgeSwipeBackFromAChat`

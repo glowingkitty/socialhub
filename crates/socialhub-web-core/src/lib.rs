@@ -25,6 +25,15 @@ use std::{
 fn clean_media(data: &[u8], ai: bool) -> Result<Vec<u8>> {
     socialhub_client_core::media_meta::clean(data, ai).map_err(|e| anyhow::anyhow!(e.0))
 }
+/// A group photo's thumbnail (base64 `thumb`). Group photos are used as given, like the private
+/// profile media: the apps re-encode them from pixels (no metadata), checked them for nudity on
+/// the device and may have attested exactly these bytes (`evidence`), so nothing may change them.
+fn group_photo_thumb(args: &Value) -> Result<Option<Vec<u8>>> {
+    match args["thumb"].as_str() {
+        Some(_) => Ok(Some(socialhub_client_core::decoded(&args["thumb"])?)),
+        None => Ok(None),
+    }
+}
 /// Sticker parts: pictures are cleaned; WebM animations lose their title, tags and
 /// attachments in place; Telegram's TGS animations (gzip-compressed Lottie) pass as they are.
 fn clean_sticker(data: Vec<u8>) -> Result<Vec<u8>> {
@@ -1340,20 +1349,14 @@ impl<T: Transport + Clone> Session<T> {
             "group_create" => {
                 let members: Vec<String> =
                     serde_json::from_value(args["members"].clone()).context("invalid_request")?;
-                let thumb = match args["thumb"].as_str() {
-                    Some(_) => Some(clean_media(
-                        &socialhub_client_core::decoded(&args["thumb"])?,
-                        false,
-                    )?),
-                    None => None,
-                };
-                let large = bytes.map(|b| clean_media(b, false)).transpose()?;
-                let photo = match (&thumb, &large) {
-                    (Some(t), Some(l)) => Some((t.as_slice(), l.as_slice())),
+                let thumb = group_photo_thumb(args)?;
+                let photo = match (&thumb, bytes) {
+                    (Some(t), Some(l)) => Some((t.as_slice(), l)),
                     _ => None,
                 };
                 let name = arg(args, "name")?.to_owned();
-                json!({"id":self.authed(|c| c.create_group(&name, &members, photo))?})
+                let evidence = args.get("evidence");
+                json!({"id":self.authed(|c| c.create_group_checked(&name, &members, photo, evidence))?})
             }
             "group_info" => self.authed(|c| c.group_info(arg(args, "id")?))?,
             // Disappearing messages (docs/specs/disappearing-messages.md): the chat's timer
@@ -1447,19 +1450,13 @@ impl<T: Transport + Clone> Session<T> {
                 )
             })?,
             "group_photo_set" => {
-                let thumb = match args["thumb"].as_str() {
-                    Some(_) => Some(clean_media(
-                        &socialhub_client_core::decoded(&args["thumb"])?,
-                        false,
-                    )?),
-                    None => None,
-                };
-                let large = bytes.map(|b| clean_media(b, false)).transpose()?;
-                let photo = match (&thumb, &large) {
-                    (Some(t), Some(l)) => Some((t.as_slice(), l.as_slice())),
+                let thumb = group_photo_thumb(args)?;
+                let photo = match (&thumb, bytes) {
+                    (Some(t), Some(l)) => Some((t.as_slice(), l)),
                     _ => None,
                 };
-                self.authed(|c| c.group_set_photo(arg(args, "id")?, photo))?
+                let evidence = args.get("evidence");
+                self.authed(|c| c.group_set_photo_checked(arg(args, "id")?, photo, evidence))?
             }
             // Photos and videos (docs/specs/chat-media.md): `media` lists `{handle, kind, width,
             // height, duration?, blur?, filename?}`; each handle was uploaded with `media_begin`

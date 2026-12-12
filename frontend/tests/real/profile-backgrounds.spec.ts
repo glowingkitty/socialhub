@@ -1,29 +1,14 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
+import { mockPrivatePhotoChecker } from './profile-photo-fixture';
 import { acceptProfileSheet, account, cliDevice, guestName, opened, openAccount, startSignUp, type Account } from './backend';
 
 // Profile backgrounds against the real server (WASM core), docs/specs/profile-images.md
 // "Backgrounds". The E2B stack runs mock moderation, AI detection and CSAM matching for the public
 // background, which read generated colour markers: a mostly cyan picture is "AI generated", a
 // mostly pink one "explicit". The private background is checked only in the browser's photo
-// worker; here a stand-in worker reads the same pink marker (the real models never see explicit
+// worker; here the shared stand-in worker (profile-photo-fixture.ts) reads the same pink marker (the real models never see explicit
 // test pictures; tests/components/private-photo-worker.spec.ts runs them). Every picture is
 // drawn on a canvas here (nothing sexual).
-
-/** The on-device check, standing in for the Desert Ant worker: pink in the middle is "explicit". */
-async function markerPhotoWorker(page: Page) {
-  await page.route(/\/check\.worker[^/]*\.(?:js|ts)(?:\?.*)?$/, (route) => route.fulfill({
-    contentType: 'application/javascript',
-    body: `self.onmessage = async ({ data }) => {
-      const bitmap = await createImageBitmap(data.photo);
-      const canvas = new OffscreenCanvas(1, 1);
-      const g = canvas.getContext('2d');
-      g.drawImage(bitmap, bitmap.width / 2, bitmap.height / 2, 1, 1, 0, 0, 1, 1);
-      const [r, green, b] = g.getImageData(0, 0, 1, 1).data;
-      const pink = r > 200 && green < 90 && b > 100;
-      self.postMessage({ id: data.id, result: pink && data.action !== 'face' ? 'image_explicit' : 'passed' });
-    };`,
-  }));
-}
 
 type Kind = 'landscape' | 'sea' | 'cyan' | 'pink';
 async function picture(page: Page, kind: Kind) {
@@ -117,7 +102,7 @@ async function geometry(page: Page) {
 
 test('backgrounds: signup step, own-profile sheets, rejections, who sees which background, removal', async ({ page, browser }, info) => {
   test.setTimeout(420_000);
-  await markerPhotoWorker(page);
+  await mockPrivatePhotoChecker(page.context());
   const a = account('bgowner');
   await startSignUp(page, a);
   const first = page.getByRole('dialog', { name: 'Introduce yourself' });

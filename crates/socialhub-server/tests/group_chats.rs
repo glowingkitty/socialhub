@@ -324,11 +324,21 @@ fn group_photo_is_checked_and_only_members_decrypt_it() {
         outsider.get(&format!("/media/{}", objects[0].as_str().unwrap())),
         "404",
     );
-    // An explicit picture is refused before anything is uploaded.
-    let (t, l) = picture([255, 20, 147], [255, 20, 147]);
+    // The photo is checked on the admin's device (owner decision of 12 Dec 2026): the server
+    // got only its digests, and its old plaintext check refuses group photos before decoding.
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM image_checks WHERE account_id='{}' AND kind='group' AND result=jsonb_build_object('local_check','unverified')",
+            id(&alice.account)
+        )),
+        1
+    );
     fail(
-        alice.group_set_photo(&chat, Some((&t, &l))),
-        "image_explicit",
+        alice.post_json(
+            "/images/check",
+            json!({"kind":"group","variants":[socialhub_client_core::encoded(&thumb),socialhub_client_core::encoded(&large)]}),
+        ),
+        "image_check_paused",
     );
     fail(bob.group_set_photo(&chat, None), "admin_required");
     alice.group_set_photo(&chat, None).unwrap();

@@ -6,7 +6,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
-- Private background: checked for nudity on your device only, uploaded encrypted, no AI label. Saving it or a private picture should work.
+- Private background and group photos: checked for nudity on your device only, uploaded encrypted, no AI label. Saving them or a private picture should work.
 - Swipe back (new): swipe from the left edge on a chat, profile, post, event, community or project; the page follows your finger. Past halfway goes back.
 - Chat list (fixed): newest message first, pinned on top, same on every device.
 - Hold Send or Post to schedule. Open Scheduled messages or Scheduled posts to edit or cancel.

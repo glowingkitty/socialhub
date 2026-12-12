@@ -1399,8 +1399,12 @@ async function readDisappearing(id: string) {
 
 // ---- group chats (docs/specs/group-chats.md): the core does the MLS and the sealing ---------
 const accountId = (id: string) => id.startsWith(AUTHOR_PREFIX) ? id.slice(AUTHOR_PREFIX.length) : id;
+/** A group photo is checked for nudity on this device first; the core then sends only its
+ * digests and the encrypted sizes (docs/specs/group-chats.md "Group photo"). */
 async function photoArgs(photo: GroupPhoto | null | undefined) {
   if (!photo) return { args: {}, bytes: undefined };
+  const { checkGroupPhoto } = await import("../private-photo/check");
+  await checkGroupPhoto(photo.large);
   return { args: { thumb: await base64(photo.thumb) }, bytes: await photo.large.arrayBuffer() };
 }
 /** After a change: the group's details and its newest messages (system lines). */

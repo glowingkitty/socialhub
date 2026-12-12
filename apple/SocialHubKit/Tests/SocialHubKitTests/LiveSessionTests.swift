@@ -1202,10 +1202,26 @@ extension LiveSessionTests {
         try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
         XCTAssertTrue(session.canCreateGroups)
         let photo = PreparedProfilePhoto(thumb: Data([1, 2]), large: Data([3, 4, 5]), width: 1280, height: 960)
+        // Without the app's on-device check a group photo is never sent.
+        do {
+            _ = try await session.createGroup(name: "Supper club", personIds: ["acct:p2"], photo: photo)
+            XCTFail("a group photo needs the on-device check")
+        } catch {
+            XCTAssertTrue(CoreErrors.code(error).contains("image_check_unavailable"))
+        }
+        XCTAssertFalse(bridge.ops().contains("group_create"))
+        final class Checked: @unchecked Sendable { var photos: [PreparedProfilePhoto] = [] }
+        let checked = Checked()
+        session.groupPhotoEvidence = { photo in
+            checked.photos.append(photo)
+            return ["challenge_id": "c", "key_id": "k", "assertion": "a"]
+        }
         let id = try await session.createGroup(name: "Supper club", personIds: ["acct:p2", "acct:p3"], photo: photo)
+        XCTAssertEqual(checked.photos, [photo])
         let args = try XCTUnwrap(bridge.args(of: "group_create"))
         XCTAssertEqual(args["members"], ["p2", "p3"], "the core gets account ids, not app ids")
         XCTAssertEqual(args["thumb"], .string(Data([1, 2]).base64EncodedString()))
+        XCTAssertEqual(args["evidence"]["assertion"], "a")
         let chat = try XCTUnwrap(session.chat(id))
         XCTAssertEqual(chat.title, "Supper club")
         XCTAssertEqual(chat.group?.admins, ["me"])

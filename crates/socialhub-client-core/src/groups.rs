@@ -347,14 +347,28 @@ impl<T: Transport> Client<T> {
     }
 
     /// Create a group with `members` (account ids of your connections), a checked `name` and
-    /// an optional photo (`thumb` ≈480 px, `large` ≈1280 px, processed on the device).
+    /// an optional photo (`thumb` ≈480 px, `large` ≈1280 px, processed on the device). The photo
+    /// must already have passed the device's own nudity check; it is registered as two digests
+    /// without App Attest proof ("unverified"), see `create_group_checked`.
     pub fn create_group(
         &mut self,
         name: &str,
         members: &[String],
         photo: Option<(&[u8], &[u8])>,
     ) -> Result<String> {
-        self.create_group_with_community(name, members, photo, None)
+        self.create_group_with_community(name, members, photo, None, None)
+    }
+
+    /// `create_group` with the App Attest `evidence` of the official Apple apps for the photo
+    /// (purpose `socialhub-group-photo-v1`).
+    pub fn create_group_checked(
+        &mut self,
+        name: &str,
+        members: &[String],
+        photo: Option<(&[u8], &[u8])>,
+        evidence: Option<&Value>,
+    ) -> Result<String> {
+        self.create_group_with_community(name, members, photo, None, evidence)
     }
 
     pub fn create_community_channel(
@@ -363,7 +377,7 @@ impl<T: Transport> Client<T> {
         name: &str,
         members: &[String],
     ) -> Result<String> {
-        self.create_group_with_community(name, members, None, Some(community_id))
+        self.create_group_with_community(name, members, None, Some(community_id), None)
     }
 
     fn create_group_with_community(
@@ -372,6 +386,7 @@ impl<T: Transport> Client<T> {
         members: &[String],
         photo: Option<(&[u8], &[u8])>,
         community_id: Option<&str>,
+        evidence: Option<&Value>,
     ) -> Result<String> {
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(
@@ -385,7 +400,7 @@ impl<T: Transport> Client<T> {
         let name = self.check_group_name(name)?;
         // The photo is checked before anything exists, so a refused one creates no group.
         let photo_check = match photo {
-            Some((thumb, large)) => Some(self.check_group_photo(thumb, large)?),
+            Some((thumb, large)) => Some(self.check_group_photo(thumb, large, evidence)?),
             None => None,
         };
         // Hybrid unless a member has no PQ identity yet (an older client).
@@ -597,13 +612,26 @@ impl<T: Transport> Client<T> {
 
     /// Set (`Some`) or remove (`None`) the group photo (admins). It passes the same image
     /// check as a public profile image, then only the members get its keys.
+    /// Set or remove the group photo (admins). A new photo must already have passed the
+    /// device's own nudity check; it is registered as two digests without App Attest proof
+    /// ("unverified"), see `group_set_photo_checked`.
     pub fn group_set_photo(&mut self, chat: &str, photo: Option<(&[u8], &[u8])>) -> Result<Value> {
+        self.group_set_photo_checked(chat, photo, None)
+    }
+
+    /// `group_set_photo` with the App Attest `evidence` of the official Apple apps.
+    pub fn group_set_photo_checked(
+        &mut self,
+        chat: &str,
+        photo: Option<(&[u8], &[u8])>,
+        evidence: Option<&Value>,
+    ) -> Result<Value> {
         ensure!(!self.is_anonymous(), "account_required");
         self.maintain_group(chat)?;
         let info = self.admin_info(chat)?;
         let (name, _, version) = self.record_parts(chat, &info)?;
         let value = if let Some((thumb, large)) = photo {
-            let check = self.check_group_photo(thumb, large)?;
+            let check = self.check_group_photo(thumb, large, evidence)?;
             self.upload_group_photo(chat, thumb, large, &check)?
         } else {
             Value::Null
@@ -628,11 +656,22 @@ impl<T: Transport> Client<T> {
         Ok(json!({"id":chat,"photo":!value.is_null()}))
     }
 
-    /// The image check of a group photo (guidelines, nudity, AI label), before it is sealed.
-    fn check_group_photo(&mut self, thumb: &[u8], large: &[u8]) -> Result<Value> {
+    /// Register a group photo the device checked for nudity (owner decision of 12 Dec 2026):
+    /// only the two variants' SHA-256 digests and optional App Attest proof go to the server,
+    /// never the picture. Members verify the decrypted bytes against these digests.
+    fn check_group_photo(
+        &mut self,
+        thumb: &[u8],
+        large: &[u8],
+        evidence: Option<&Value>,
+    ) -> Result<Value> {
+        let digests: Vec<String> = [thumb, large]
+            .iter()
+            .map(|bytes| format!("{:x}", <sha2::Sha256 as sha2::Digest>::digest(bytes)))
+            .collect();
         self.post_json(
-            "/images/check",
-            json!({"kind":"group","variants":[encoded(thumb),encoded(large)]}),
+            "/images/private-check",
+            json!({"kind":"group","sha256s":digests,"evidence":evidence}),
         )
     }
     /// Encrypt and upload both variants; their keys go only into the sealed record.
@@ -651,7 +690,7 @@ impl<T: Transport> Client<T> {
             manifests.push(m);
         }
         Ok(
-            json!({"check_id":check["check_id"],"ai":check["ai"] == true,"thumb":manifests[0],"large":manifests[1]}),
+            json!({"check_id":check["check_id"],"ai":false,"thumb":manifests[0],"large":manifests[1]}),
         )
     }
 

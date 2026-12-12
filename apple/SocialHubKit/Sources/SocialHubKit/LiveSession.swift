@@ -301,6 +301,9 @@ public final class LiveSession {
     /// Set by the app: the on-device nudity check of a private background, then its App Attest
     /// proof (nil where App Attest isn't available). Nil: private backgrounds can't be saved.
     @ObservationIgnored public var privateBackgroundEvidence: ((PreparedBackground) async throws -> JSONValue?)?
+    /// Set by the app: the on-device nudity check of a group photo, then its App Attest proof (nil
+    /// where App Attest isn't available). Nil: group photos can't be saved.
+    @ObservationIgnored public var groupPhotoEvidence: ((PreparedProfilePhoto) async throws -> JSONValue?)?
     /// Called after a private picture upload with what happened to the badge.
     @ObservationIgnored public var onPictureReplaced: ((PictureVerification) -> Void)?
     /// After a new signup: the optional private, then public, photo step (nil: none open).
@@ -1658,7 +1661,7 @@ public final class LiveSession {
     public func createGroup(name: String, personIds: [String], photo: PreparedProfilePhoto? = nil) async throws -> String {
         guard phase == .signedIn else { throw CoreError("403: account_required") }
         var args: [String: JSONValue] = ["name": .string(name), "members": coreIds(personIds)]
-        if let photo { args["thumb"] = .string(photo.thumb.base64EncodedString()) }
+        if let photo { try await addGroupPhoto(photo, to: &args) }
         let created = try await call("group_create", .object(args), bytes: photo?.large)
         guard let id = created["id"].text else { throw CoreError("invalid_chat") }
         try await refreshGroup(id)
@@ -1687,9 +1690,17 @@ public final class LiveSession {
         try await refreshGroup(id)
     }
 
+    /// A group photo is checked for nudity on this device (the app's hook, which adds App Attest
+    /// proof); the core sends only its digests and the encrypted sizes, never the picture.
+    private func addGroupPhoto(_ photo: PreparedProfilePhoto, to args: inout [String: JSONValue]) async throws {
+        guard let groupPhotoEvidence else { throw CoreError("503: image_check_unavailable") }
+        if let evidence = try await groupPhotoEvidence(photo) { args["evidence"] = evidence }
+        args["thumb"] = .string(photo.thumb.base64EncodedString())
+    }
+
     public func setGroupPhoto(_ id: String, photo: PreparedProfilePhoto?) async throws {
         var args: [String: JSONValue] = ["id": .string(id)]
-        if let photo { args["thumb"] = .string(photo.thumb.base64EncodedString()) }
+        if let photo { try await addGroupPhoto(photo, to: &args) }
         try await call("group_photo_set", .object(args), bytes: photo?.large)
         try await refreshGroup(id)
     }

@@ -2,8 +2,8 @@
 //! docs/specs/profile-images.md "Private picture and background: checked on the device").
 //!
 //! The real Jev (TypeSafe and OpenRouter), Sightengine and Arachnid Shield clients are pointed at
-//! one local capture server. Saving a private picture and a private background, and every legacy
-//! plaintext attempt at the server check, must cause no request to it at all; a public picture
+//! one local capture server. Saving a private picture, a private background and a group photo, and
+//! every legacy plaintext attempt at the server check, must cause no request to it at all; a public picture
 //! does reach it, which proves the wiring. The client side is checked as well: nothing the device
 //! sends contains the private pictures' bytes. Every image is generated here.
 mod common;
@@ -125,8 +125,22 @@ fn private_pictures_and_backgrounds_never_reach_any_external_provider() {
         .filter(|r| r.starts_with("/images/private-check "))
         .collect();
     assert_eq!(checks.len(), 2, "one registration per picture: {sent:?}");
+    assert!(checks.iter().all(|r| !r.contains("variants")));
+    // A group photo (checked on the admin's device) goes the same way: digests and ciphertext.
+    alice.publish_device().unwrap();
+    let mark = alice.transport.sent.len();
+    let group = alice
+        .create_group("Private media", &[], Some((&small, &medium)))
+        .unwrap();
+    for bytes in [&small, &medium] {
+        let encoded = socialhub_client_core::encoded(bytes);
+        assert!(alice.transport.sent[mark..]
+            .iter()
+            .all(|r| !r.contains(&encoded)));
+    }
+    assert_eq!(alice.group_photo(&group, "large").unwrap(), medium);
     // Old clients' plaintext attempts are refused before anything is decoded or forwarded.
-    for kind in ["private", "private_background"] {
+    for kind in ["private", "private_background", "group"] {
         fail(
             alice.post_json(
                 "/images/check",

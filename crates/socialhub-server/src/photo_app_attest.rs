@@ -118,13 +118,14 @@ pub struct Evidence {
     assertion: String,
 }
 
-/// What an assertion vouches for: the on-device check of a private profile picture or of a
-/// private background. The purpose is part of the signed client data, so proof made for one can
+/// What an assertion vouches for: the on-device check of a private profile picture, a private
+/// background or a group photo. The purpose is part of the signed client data, so proof made for one can
 /// never register the other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Purpose {
     Picture,
     Background,
+    Group,
 }
 
 impl Purpose {
@@ -132,6 +133,7 @@ impl Purpose {
         match self {
             Purpose::Picture => "socialhub-private-photo-v1",
             Purpose::Background => "socialhub-private-background-v1",
+            Purpose::Group => "socialhub-group-photo-v1",
         }
     }
 }
@@ -423,6 +425,8 @@ mod tests {
         let picture = client_data(Purpose::Picture, "n", &digests);
         let background = client_data(Purpose::Background, "n", &digests);
         assert_ne!(Sha256::digest(&picture), Sha256::digest(&background));
+        let group = client_data(Purpose::Group, "n", &digests);
+        assert_ne!(Sha256::digest(&group), Sha256::digest(&background));
         assert_eq!(
             picture,
             format!(

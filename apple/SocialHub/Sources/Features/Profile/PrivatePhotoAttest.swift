@@ -18,6 +18,11 @@ enum PrivatePhotoAttest {
         try await evidence(purpose: "socialhub-private-background-v1", variants: [background.card, background.header], live: live)
     }
 
+    /// Proof for a group photo: thumb, then large (purpose `socialhub-group-photo-v1`).
+    static func evidence(for group: PreparedProfilePhoto, live: LiveSession) async throws -> JSONValue? {
+        try await evidence(purpose: "socialhub-group-photo-v1", variants: [group.thumb, group.large], live: live)
+    }
+
     private static func evidence(purpose: String, variants: [Data], live: LiveSession) async throws -> JSONValue? {
         guard #available(macOS 27, *), DCAppAttestService.shared.isSupported else { return nil }
         guard let account = live.status?.accountId else { throw CoreError("403: account_required") }
