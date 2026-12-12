@@ -37,11 +37,6 @@
 .chat-media-viewer .cmv-actions .button {
   background: color-mix(in srgb, #fff 92%, transparent);
   color: #161616;
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
 }
 .chat-media-viewer .cmv-expired[data-component] {
   max-width: 20rem;
@@ -112,6 +107,11 @@
 .cmv-pdf-controls .button {
   background: #fff;
   color: #161616;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
 }
 .chat-media-viewer .cmv-download[data-component] {
   padding: 0.6rem 1.1rem;

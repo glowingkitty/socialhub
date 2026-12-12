@@ -12,7 +12,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await composer.getByRole("button", { name: "Send", exact: true }).click();
   const card = log.getByRole("button", { name: "Preview of Workshop plan.pdf" });
   await card.waitFor();
-  await card.scrollIntoViewIfNeeded();
+  await card.locator("..").scrollIntoViewIfNeeded();
   caption("The first PDF page fills the chat card, with file details below.");
   await page.waitForTimeout(1400);
   await checkpoint("file-card");

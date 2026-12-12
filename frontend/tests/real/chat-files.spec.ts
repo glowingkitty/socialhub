@@ -355,7 +355,10 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
         expect(await thumbnail.evaluate((image) => image.clientWidth / image.closest('.cf-file')!.clientWidth)).toBeGreaterThan(0.98);
         expect(await thumbnail.evaluate((image) => image.getBoundingClientRect().bottom))
           .toBeLessThanOrEqual((await file.boundingBox())!.y);
-        if (proof) await recipient.screenshot({ path: info.outputPath('recipient-file-card.png') });
+        if (proof) {
+          await row.scrollIntoViewIfNeeded();
+          await recipient.screenshot({ path: info.outputPath('recipient-file-card.png') });
+        }
         recipientCaption.endStep('The recipient sees page one and the summary before opening the PDF.');
       }
       const beforeOpen = recipientChunks.size;
