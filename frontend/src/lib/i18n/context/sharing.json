@@ -2,5 +2,16 @@
   "repost": "Button: share a post again on your profile as a reference",
   "quote": "Button: share a post with your own comment",
   "sendFailed": "names is a list of chat names",
-  "sentTo": "names is a list like 'Christopher and Friday Makers'"
+  "sentTo": "names is a list like 'Christopher and Friday Makers'",
+  "postUnavailable": "Chat card for a shared post the reader may not see (met or close-friends post). Neutral: says nothing about the post.",
+  "postDeleted": "Chat card for a shared post its author deleted.",
+  "postLoading": "Chat card while the shared post loads.",
+  "showMore": "Expands a shared post's text inside the chat card.",
+  "showLess": "Collapses the expanded text again.",
+  "a11yOpenPost": "Screen reader label of a shared post card in a chat; {name} is the author.",
+  "a11yPostCard": "Screen reader label of a shared post card that can't be opened.",
+  "moreMedia": "Badge on the thumbnail: how many more photos or videos the post has.",
+  "a11yMoreMedia": "Screen reader text for the +N badge.",
+  "a11yVideo": "Screen reader text for a video thumbnail.",
+  "unavailableShort": "Watch: short text on a shared item card that can't be shown."
 }

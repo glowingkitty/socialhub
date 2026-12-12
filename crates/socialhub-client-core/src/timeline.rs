@@ -86,6 +86,13 @@ impl<T: Transport> Client<T> {
         Ok(json!({"posts": posts}))
     }
 
+    /// A post shared into a chat, as this reader may see it now
+    /// (docs/specs/chat-shared-items.md, [`crate::shared_items::post_state`]).
+    pub fn shared_post(&mut self, id: &str) -> Result<Value> {
+        let found = self.post_get(id);
+        crate::shared_items::post_state(found)
+    }
+
     /// One readable post in the shape every client renders:
     /// `{id, author, author_id, text, body_access, visibility, epoch_id, parent_id, root_id,
     ///   location|null, created_at}` (`notice` instead of `text` for restricted replies).

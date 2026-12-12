@@ -117,6 +117,10 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     ))
     .execute(&mut *tx)
     .await?;
+    // Deleted posts' tombstones (docs/specs/chat-shared-items.md) last 30 days.
+    sqlx::query("DELETE FROM post_tombstones WHERE deleted_at <= now() - interval '30 days'")
+        .execute(&mut *tx)
+        .await?;
     // A client that lost the send response can retry even after ciphertext is gone.
     sqlx::query(
         "DELETE FROM chat_send_log l WHERE l.created_at <= now() - interval '30 days'

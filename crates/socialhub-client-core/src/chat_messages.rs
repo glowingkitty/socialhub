@@ -401,7 +401,25 @@ impl<T: Transport> Client<T> {
         preview: &Value,
         mentions: &Value,
     ) -> Result<Value> {
+        self.send_chat_text_shared(chat, text, reply, preview, mentions, &Value::Null)
+    }
+
+    /// [`Self::send_chat_text`] with a shared post, event, space or project
+    /// (docs/specs/chat-shared-items.md): its reference and minimal snapshot travel only inside
+    /// the encrypted body. A malformed reference is dropped; the text (its link) stays.
+    pub fn send_chat_text_shared(
+        &mut self,
+        chat: &str,
+        text: &str,
+        reply: Option<&str>,
+        preview: &Value,
+        mentions: &Value,
+        shared: &Value,
+    ) -> Result<Value> {
         let mut body = json!({"text": text});
+        if let Some(shared) = crate::shared_items::attached(shared) {
+            body["shared"] = shared;
+        }
         if !preview.is_null() {
             let preview =
                 crate::link_preview::attached_to(text, preview).context("invalid_link_preview")?;

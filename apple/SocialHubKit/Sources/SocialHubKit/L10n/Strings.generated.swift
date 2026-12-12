@@ -9600,6 +9600,14 @@ extension L10n {
     }
 
     public enum Sharing {
+        /// {count, plural, one {# more photo or video} other {# more photos or videos}}
+        public static func a11yMoreMedia(count: Int) -> String { L10n.plural("sharing.a11yMoreMedia", count: count, english: L10n.Forms(one: "%1$lld more photo or video", other: "%1$lld more photos or videos"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Open post by {name}
+        public static func a11yOpenPost(name: String) -> String { L10n.format("sharing.a11yOpenPost", "Open post by %1$@", [L10n.Arg.string(name)]) }
+        /// Post by {name}
+        public static func a11yPostCard(name: String) -> String { L10n.format("sharing.a11yPostCard", "Post by %1$@", [L10n.Arg.string(name)]) }
+        /// Video
+        public static var a11yVideo: String { L10n.string("sharing.a11yVideo", "Video") }
         /// Close quote
         public static var closeQuote: String { L10n.string("sharing.closeQuote", "Close quote") }
         /// Close repost
@@ -9608,6 +9616,14 @@ extension L10n {
         public static var eventTitle: String { L10n.string("sharing.eventTitle", "Share event") }
         /// {title}, group
         public static func groupLabel(title: String) -> String { L10n.format("sharing.groupLabel", "%1$@, group", [L10n.Arg.string(title)]) }
+        /// +{count}
+        public static func moreMedia(count: String) -> String { L10n.format("sharing.moreMedia", "+%1$@", [L10n.Arg.string(count)]) }
+        /// Post deleted
+        public static var postDeleted: String { L10n.string("sharing.postDeleted", "Post deleted") }
+        /// Loading post…
+        public static var postLoading: String { L10n.string("sharing.postLoading", "Loading post…") }
+        /// This post isn’t available to you
+        public static var postUnavailable: String { L10n.string("sharing.postUnavailable", "This post isn’t available to you") }
         /// Quote
         public static var quote: String { L10n.string("sharing.quote", "Quote") }
         /// Recent contacts and groups
@@ -9620,8 +9636,14 @@ extension L10n {
         public static var sending: String { L10n.string("sharing.sending", "Sending…") }
         /// Sent to {names}.
         public static func sentTo(names: String) -> String { L10n.format("sharing.sentTo", "Sent to %1$@.", [L10n.Arg.string(names)]) }
+        /// Show less
+        public static var showLess: String { L10n.string("sharing.showLess", "Show less") }
+        /// Show more
+        public static var showMore: String { L10n.string("sharing.showMore", "Show more") }
         /// Share space
         public static var spaceTitle: String { L10n.string("sharing.spaceTitle", "Share space") }
+        /// Not available
+        public static var unavailableShort: String { L10n.string("sharing.unavailableShort", "Not available") }
     }
 
     public enum Shell {

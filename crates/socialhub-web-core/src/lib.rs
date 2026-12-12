@@ -1158,6 +1158,9 @@ impl<T: Transport + Clone> Session<T> {
                         message["text"].as_str().unwrap_or_default(), &message["body"]["mentions"],
                     );
                     message["mentions"] = if mentions.is_empty() { Value::Null } else { json!(mentions) };
+                    // A shared post, event, space or project (docs/specs/chat-shared-items.md).
+                    message["shared"] = socialhub_client_core::shared_items::attached(&message["body"]["shared"])
+                        .unwrap_or(Value::Null);
                     message["reply_to"] = message["body"]["reply_to"].clone();
                     // A reply to a profile picture: its reference only (docs/specs/profile-picture-history.md).
                     let picture = &message["body"]["picture_reply"];
@@ -1534,8 +1537,10 @@ impl<T: Transport + Clone> Session<T> {
                     let owner = r.get("owner").and_then(Value::as_str).unwrap_or("").to_owned();
                     let picture = r.get("picture").and_then(Value::as_str).unwrap_or("").to_owned();
                     self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_picture_reply(id, body, &owner, &picture) })
-                } else if args["mentions"].is_array() {
-                    self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_text(id, body, args["reply_to"].as_str(), &args["link_preview"], &args["mentions"]) })
+                } else if args["mentions"].is_array() || args["shared"].is_object() {
+                    // Mentions and shared posts, events, spaces or projects travel only inside
+                    // the encrypted body (docs/specs/chat-mentions.md, chat-shared-items.md).
+                    self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_text_shared(id, body, args["reply_to"].as_str(), &args["link_preview"], &args["mentions"], &args["shared"]) })
                 } else if !args["link_preview"].is_null() {
                     self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_link(id, body, args["reply_to"].as_str(), &args["link_preview"]) })
                 } else if let Some(reply) = args["reply_to"].as_str() {
@@ -1915,6 +1920,18 @@ impl<T: Transport + Clone> Session<T> {
                 })?
             }
             // Posts
+            "shared_post" => {
+                // A post shared into a chat: available, deleted or unavailable for this reader.
+                let id = arg(args, "id")?;
+                let mut r = self.authed(|c| c.shared_post(id))?;
+                self.client.persist()?;
+                if !r["post"].is_null() {
+                    let mut found = json!({"posts":[r["post"].take()]});
+                    strip_media(&mut self.post_media, &mut found);
+                    r["post"] = found["posts"][0].take();
+                }
+                r
+            }
             "post_get" => {
                 let id = arg(args, "id")?;
                 let mut r = self.authed(|c| c.post_get(id))?;

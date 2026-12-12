@@ -1889,9 +1889,13 @@ async fn post_get(
     let a = current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut c = s.pool.acquire().await?;
-    let p = fetch_post(&mut c, &id)
-        .await?
-        .ok_or_else(ApiError::unavailable)?;
+    let found = fetch_post(&mut c, &id).await?;
+    // A post shared into a chat (docs/specs/chat-shared-items.md): its card says "deleted" once
+    // the author deleted it (the tombstone holds the opaque id only, for 30 days).
+    if found.as_ref().is_none_or(|p| p.status == "deleted") && tombstoned(&mut c, &id).await? {
+        return Err(ApiError::new(410, "deleted"));
+    }
+    let p = found.ok_or_else(ApiError::unavailable)?;
     let own = p.author_id == a.id && p.status != "deleted";
     if !(published(&p) || own)
         || !context(&mut c, &p, &a.id).await?
@@ -2218,8 +2222,25 @@ async fn post_delete(
     let _ = crate::privacy::drain_objects(&s, 200).await;
     Ok(Json(json!({"id":id,"deleted":true})))
 }
+async fn tombstoned(c: &mut PgConnection, id: &str) -> Result<bool> {
+    Ok(
+        sqlx::query_scalar::<_, i32>("SELECT 1 FROM post_tombstones WHERE id=$1")
+            .bind(id)
+            .fetch_optional(c)
+            .await?
+            .is_some(),
+    )
+}
 /// Delete a post or comment inside the caller's transaction.
 async fn remove_post(tx: &mut PgConnection, id: &str, status: &str) -> Result<()> {
+    // Shared posts' chat cards say "Post deleted" (docs/specs/chat-shared-items.md).
+    sqlx::query(
+        "INSERT INTO post_tombstones(id) SELECT id FROM posts
+          WHERE id=$1 AND parent_id IS NULL AND kind='post' ON CONFLICT DO NOTHING",
+    )
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
     // Events: attendees learn it was cancelled; RSVPs, invites and the index go first.
     crate::gatherings::before_delete(&mut *tx, id).await?;
     // Deleting removes everything at once (post, replies, likes, media), unless a report is
