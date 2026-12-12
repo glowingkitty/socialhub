@@ -899,6 +899,7 @@ export default function ChatsPage({
     };
   }, [chatId, panel, selected?.messages.length, refs.messagesElement]);
   const positionedUnread = useRef<typeof unread>(undefined);
+  const resumedChat = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     const list = refs.messagesElement;
     if (!list || !selected || state.chatInfo) return;
@@ -908,12 +909,14 @@ export default function ChatsPage({
     const grew = messages.length > stick.current.count;
     stick.current = { ...stick.current, id, count: messages.length };
     const saved = opened && panel && history.state?.tabPaneOwner ? chatScrolls.get(id) : undefined;
+    if (opened) resumedChat.current = saved ? id : undefined;
     if (saved) {
       list.scrollTop = saved.atBottom ? list.scrollHeight : saved.top;
       positionedUnread.current = unread;
       return;
     }
-    if (firstUnread && positionedUnread.current !== unread) {
+    // The live read cursor can arrive after the pane has restored the reading position.
+    if (resumedChat.current !== id && firstUnread && positionedUnread.current !== unread) {
       const divider = list.querySelector<HTMLElement>(".chat-unread-divider");
       if (divider) {
         list.scrollTop += divider.getBoundingClientRect().top - list.getBoundingClientRect().top - 12;
