@@ -976,7 +976,9 @@ type ChatMessage = {
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string; group?: boolean } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
-  call_transcript?: { media: "audio" | "video"; truncated?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
+  /** A call's summary (core `call_summary_ok`), made on a participant's device. */
+  call_summary?: { call: string; bullets: string[]; model: "apple" | "offline" } | null;
+  call_transcript?: { call?: string; media: "audio" | "video"; truncated?: boolean; rough?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
   media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
@@ -1270,13 +1272,16 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
     ...(message.call_transcript ? {
       callTranscript: {
         media: message.call_transcript.media,
+        ...(message.call_transcript.call ? { call: message.call_transcript.call } : {}),
         ...(message.call_transcript.truncated ? { truncated: true } : {}),
+        ...(message.call_transcript.rough ? { rough: true } : {}),
         sections: message.call_transcript.sections.map((s) => ({
           startedAt: s.started_at, seconds: s.seconds,
           lines: s.lines.map((l) => ({ speaker: personId(l.speaker), at: l.at, text: l.text })),
         })),
       },
     } : {}),
+    ...(message.call_summary ? { callSummary: { call: message.call_summary.call, bullets: message.call_summary.bullets, model: message.call_summary.model } } : {}),
 
     // Group events name people by account id; the app uses its own person ids.
     ...(message.system ? { system: { ...message.system, ids: message.system.ids?.map(personId) } } : {}),
@@ -3222,7 +3227,7 @@ async function thumbnail(url: string | undefined): Promise<Uint8Array | undefine
 
 /** The last message only, without anything that points at this page's object URLs. */
 function previewMessage(message: Conversation["messages"][number], chatId: string) {
-  const { upload: _upload, sticker, media, linkPreview: _link, reactions: _reactions, callTranscript: _transcript, ...rest } = message;
+  const { upload: _upload, sticker, media, linkPreview: _link, reactions: _reactions, callTranscript: _transcript, callSummary: _summary, ...rest } = message;
   return {
     ...rest,
     ...(sticker ? { sticker: { ...sticker, src: sticker.pack === "own" ? "" : sticker.src } } : {}),

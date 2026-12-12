@@ -48,6 +48,7 @@ pub fn message_text(body: &Value) -> Option<String> {
         || !body["system"].is_null()
         || !body["call"].is_null()
         || !body["call_transcript"].is_null()
+        || !body["call_summary"].is_null()
     {
         return None;
     }

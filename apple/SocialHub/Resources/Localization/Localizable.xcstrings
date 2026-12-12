@@ -9650,6 +9650,91 @@
         }
       }
     },
+    "calls.summaryNoteApple": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Made on device with Apple Intelligence"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf dem Gerät mit Apple Intelligence erstellt"
+          }
+        }
+      }
+    },
+    "calls.summaryNoteOffline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Made on device with an offline model"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf dem Gerät mit einem Offline-Modell erstellt"
+          }
+        }
+      }
+    },
+    "calls.summaryPending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI summary is added once a device that can make one opens this chat."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die KI-Zusammenfassung kommt dazu, sobald ein Gerät, das sie erstellen kann, diesen Chat öffnet."
+          }
+        }
+      }
+    },
+    "calls.summaryTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI summary of the call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KI-Zusammenfassung des Anrufs"
+          }
+        }
+      }
+    },
+    "calls.summaryWorking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarizing the call on this device…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Anruf wird auf diesem Gerät zusammengefasst…"
+          }
+        }
+      }
+    },
     "calls.transcribe": {
       "extractionState": "manual",
       "localizations": {
@@ -9725,13 +9810,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ wants to transcribe this call on their device. The audio stays there; only the text is shared with this chat, end-to-end encrypted."
+            "value": "%1$@ wants to transcribe this call. One device in the call does it offline and makes an AI summary at the end; the audio stays there. Only the text and the summary are shared with this chat, end-to-end encrypted."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ möchte diesen Anruf auf dem eigenen Gerät transkribieren. Das Audio bleibt dort; nur der Text wird Ende-zu-Ende-verschlüsselt mit diesem Chat geteilt."
+            "value": "%1$@ möchte diesen Anruf transkribieren. Ein Gerät im Anruf macht das offline und erstellt am Ende eine KI-Zusammenfassung; das Audio bleibt dort. Nur der Text und die Zusammenfassung werden Ende-zu-Ende-verschlüsselt mit diesem Chat geteilt."
           }
         }
       }
@@ -9821,6 +9906,23 @@
         }
       }
     },
+    "calls.transcribeNoDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody in this call can transcribe yet. It needs the SocialHub app with its speech model, or a browser on a computer."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch kann niemand in diesem Anruf transkribieren. Dafür braucht es die SocialHub-App mit ihrem Sprachmodell oder einen Browser auf einem Computer."
+          }
+        }
+      }
+    },
     "calls.transcribePaused": {
       "extractionState": "manual",
       "localizations": {
@@ -9855,6 +9957,23 @@
         }
       }
     },
+    "calls.transcribeRoughLater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · rough browser transcript, AI summary added later"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · grobes Transkript im Browser, KI-Zusammenfassung folgt später"
+          }
+        }
+      }
+    },
     "calls.transcribeStoppedMine": {
       "extractionState": "manual",
       "localizations": {
@@ -9885,6 +10004,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ hat die Transkription beendet · das bisher Transkribierte bleibt erhalten"
+          }
+        }
+      }
+    },
+    "calls.transcribeSummaryEnd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · AI summary at the end"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · KI-Zusammenfassung am Ende"
+          }
+        }
+      }
+    },
+    "calls.transcribeSummaryLater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · AI summary added later"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · KI-Zusammenfassung folgt später"
           }
         }
       }
@@ -9971,6 +10124,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sprachanruf · auf dem Gerät transkribiert"
+          }
+        }
+      }
+    },
+    "calls.transcriptRough": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rough transcript · made in a browser"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grobes Transkript · im Browser erstellt"
           }
         }
       }

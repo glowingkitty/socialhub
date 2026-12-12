@@ -261,6 +261,11 @@ export const STATES = [
     explicit: true, measure: [".group-grid", ".group-tile", ".call-controls", ".group-incoming-who", ".group-incoming-full", ".group-seat-note"] })),
   { id: "call-transcript", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "twoSections" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-transcript", ".call-transcript-head", ".call-transcript-section"] },
+  // CallSummaryView (`call-summary`) and the rough transcript with its pending-summary note.
+  { id: "call-summary", path: "/dev/preview/CallSummary", query: { chrome: "0", variant: "apple" }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".call-summary", ".call-summary-bullets"] },
+  { id: "call-transcript-rough", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "roughPending" }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".call-transcript", ".call-transcript-pending"] },
   { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,
 
     steps: [{ click: 'role=button[name="Open photo fullscreen"]', waitFor: viewerStage }, { click: 'button.viewer-like[aria-pressed="false"]' }],

@@ -6,6 +6,7 @@
  * audio only and see pictures. Presentation only: props carry the call and actions, so previews
  * and the app share it. Apple: `GroupCallViews.swift`.
  */
+import { TranscribeNote, TranscribePanel, TranscribeToggle, transcribeUI } from "./CallTranscribeUI";
 import { t } from "#lib/i18n";
 import { formatList } from "#lib/i18n/format";
 import { useEffect, useRef, useState } from "react";
@@ -31,6 +32,8 @@ export interface GroupCallScreenProps {
   onSwitchCamera(): void;
   onMinimize(): void;
   onDismiss(): void;
+  /** Call transcription: the toggle and the consent prompt (docs/specs/voice-transcription.md "D. Calls"). */
+  onTranscribe?(action: "toggle" | "allow" | "decline"): void;
   /** Fixed time for previews and screenshots (ms); live calls tick every second. */
   now?: number;
 }
@@ -88,6 +91,8 @@ export default function GroupCallScreen(props: GroupCallScreenProps) {
   const [verify, setVerify] = useState(false);
   /** The camera button was pressed while every video seat is taken: say why. */
   const [seatNote, setSeatNote] = useState(false);
+  /** The greyed-out Transcribe toggle was tapped: the note says why. */
+  const [explain, setExplain] = useState(false);
   useEffect(() => {
     (call.phase === "incoming" ? join.current : hangup.current)?.focus();
   }, [call.phase === "incoming"]);
@@ -162,6 +167,9 @@ export default function GroupCallScreen(props: GroupCallScreenProps) {
   const cameraAvailable = groupCameraAvailable(call);
   const audioOnly = call.media === "video" && !!self && !self.video && !cameraAvailable;
   const people = g.participants.length ? g.participants : [];
+  // Transcription names participants by id: "You" for this device, else the person's name.
+  const nameOf = (id: string) => (id === call.me ? t("calls.you") : g.participants.find((p) => p.id === id)?.name ?? t("calls.someone"));
+  if (explain && transcribeUI(call, nameOf).action) setExplain(false);
   return (
     <section className={["call-screen", "group-call", ended ? "ended" : ""].filter(Boolean).join(" ")} role="dialog" aria-modal="true"
       aria-label={t("notifications.callingGroupOnly", { group: call.title })} data-component="GroupCallScreen">
@@ -223,6 +231,7 @@ export default function GroupCallScreen(props: GroupCallScreenProps) {
           {t(audioOnly ? "calls.groupVideoSeatsAudio" : "calls.groupVideoSeats", { count: g.videoSeats })}
         </p>
       ) : null}
+      {!ended ? <TranscribePanel call={call} nameOf={nameOf} onTranscribe={props.onTranscribe} owner="GroupCallScreen" /> : null}
       <div className="call-controls">
         {ended ? (
           <button type="button" className="call-round neutral" onClick={props.onDismiss} aria-label={t("common.close")} data-component="GroupCallScreen">
@@ -237,10 +246,12 @@ export default function GroupCallScreen(props: GroupCallScreenProps) {
               icon={call.camera ? "video" : "videoOff"} tone={call.camera ? undefined : "on"} pressed={call.camera} text={t("calls.camera")}
               onClick={() => { if (call.camera || cameraAvailable) props.onToggleCamera(); else setSeatNote(true); }} />
             {call.camera && call.canSwitch ? <RoundButton label={t("calls.a11ySwitchCamera")} icon="flip" text={t("calls.flip")} onClick={props.onSwitchCamera} /> : null}
+            <TranscribeToggle call={call} nameOf={nameOf} onTranscribe={props.onTranscribe} owner="GroupCallScreen" explain={explain} setExplain={setExplain} />
             <RoundButton buttonRef={hangup} label={t("calls.groupLeaveA11y")} icon="hangup" tone="decline" text={t("calls.groupLeave")} onClick={props.onHangUp} />
           </>
         )}
       </div>
+      {!ended ? <TranscribeNote call={call} nameOf={nameOf} owner="GroupCallScreen" explain={explain} /> : null}
     </section>
   );
 }

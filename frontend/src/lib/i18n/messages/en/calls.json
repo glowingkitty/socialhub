@@ -48,7 +48,7 @@
   "someone": "Someone",
   "you": "You",
   "transcribeWaiting": "Waiting for {names} to allow transcription…",
-  "transcribeAsked": "{name} wants to transcribe this call on their device. The audio stays there; only the text is shared with this chat, end-to-end encrypted.",
+  "transcribeAsked": "{name} wants to transcribe this call. One device in the call does it offline and makes an AI summary at the end; the audio stays there. Only the text and the summary are shared with this chat, end-to-end encrypted.",
   "transcribeActiveMine": "Transcribing on your device",
   "transcribeActiveOther": "Transcribing on {name}’s device",
   "transcribePaused": "Transcription paused until everyone allows",
@@ -193,5 +193,15 @@
   "cameraNeededApple": "SocialHub needs your camera for video. Allow it in Settings.",
   "recentsToggleIphone": "Show calls in iPhone Recents",
   "recentsToggleIpad": "Show calls in iPad Recents",
-  "recentsNote": "Off: SocialHub calls stay out of this device’s call history. On: they show up in Recents, where you can call back, and iOS syncs that history to iCloud with your other Apple devices."
+  "recentsNote": "Off: SocialHub calls stay out of this device’s call history. On: they show up in Recents, where you can call back, and iOS syncs that history to iCloud with your other Apple devices.",
+  "transcribeSummaryEnd": "{status} · AI summary at the end",
+  "transcribeSummaryLater": "{status} · AI summary added later",
+  "transcribeRoughLater": "{status} · rough browser transcript, AI summary added later",
+  "transcribeNoDevice": "Nobody in this call can transcribe yet. It needs the SocialHub app with its speech model, or a browser on a computer.",
+  "transcriptRough": "Rough transcript · made in a browser",
+  "summaryTitle": "AI summary of the call",
+  "summaryNoteApple": "Made on device with Apple Intelligence",
+  "summaryNoteOffline": "Made on device with an offline model",
+  "summaryPending": "The AI summary is added once a device that can make one opens this chat.",
+  "summaryWorking": "Summarizing the call on this device…"
 }

@@ -19,7 +19,8 @@ import { events, record as recordDiagnostic, recordRTC } from "#lib/diagnostics/
 import { t } from "#lib/i18n";
 import { calls, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
 import { endTone, startTone, stopTone } from "./ringtone";
-import { toggleAction, transcribeIdle, transcribeStep, type TranscribeEvent } from "./transcribe";
+import { canRequest, newSectionId, toggleAction, transcribeIdle, transcribeStep, type TranscribeEvent } from "./transcribe";
+import { browserCap, CallTranscriptRun, wireSections } from "./call-transcriber";
 import { createGroupCalls, type GroupCallRecord } from "./group";
 import { selectedIcePair } from "./ice-stats";
 
@@ -50,8 +51,9 @@ interface Opened { seq: number; call_id: string; conversation_id: string; epoch_
 interface Signal {
   kind: string; from: string; to?: string; sdp?: string; candidate?: RTCIceCandidateInit;
   muted?: boolean; camera?: boolean; screen?: boolean; media?: string;
-  /** `transcribe` (transcribe.ts): request, allow, decline, active, paused or stop, for a section. */
-  state?: "request" | "allow" | "decline" | "active" | "paused" | "stop"; section?: string; requester?: string;
+  /** `transcribe` (transcribe.ts): request, allow, decline, active, paused or stop, for a section;
+   *  `cap` says what the sending device can do (`level`, `power`) for the election. */
+  state?: "request" | "allow" | "decline" | "active" | "paused" | "stop" | "cap"; section?: string; requester?: string; level?: number; power?: number;
 }
 interface Poll { cursor: number; signals: Opened[]; calls: LiveCall[]; dropped: number }
 
@@ -83,6 +85,8 @@ interface Session {
   recorded: boolean;
   startedRecorded: boolean;
   startedLine?: Promise<void>;
+  /** This device's part of the call's transcript (docs/specs/voice-transcription.md "D. Calls"). */
+  run?: CallTranscriptRun;
 }
 
 /** End-to-end encryption needs encoded transforms; without them nothing is sent. */
@@ -453,6 +457,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
         if (s.view.phase !== "active") {
           stopTone();
           update({ phase: "active", startedAt: Date.now(), me: s.me, canTranscribe: false, transcribe: transcribeIdle([s.me, ...(s.peer ? [s.peer] : [])]) });
+          void announceCap(s);
           void securityCode(s).catch(() => {});
           sendMedia(s);
           startAdapting(s);
@@ -525,6 +530,8 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     if (s.disconnectTimer) clearTimeout(s.disconnectTimer);
     if (s.adaptTimer) clearInterval(s.adaptTimer);
     update({ phase: "ended", ended: reason, camera: false, screen: false, streams: { local: null, camera: null, screen: null } });
+    // What this browser transcribed goes to the chat once its last pieces are done.
+    if (s.run) void postTranscript(s);
     endTone();
     stopTracks(s);
     s.pc?.close();
@@ -607,9 +614,9 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     const fromOwnAccount = o.sender_id === self;
     // Call transcription: the other side asks, answers, pauses or stops (transcribe.ts).
     if (sig.kind === "transcribe") {
-      if (!fromOwnAccount && s.peer && sig.from === s.peer && sig.state && sig.section) {
-        applyTranscribe(s, { type: sig.state, by: sig.from, section: sig.section });
-      }
+      if (fromOwnAccount || !s.peer || sig.from !== s.peer || !sig.state) return;
+      if (sig.state === "cap") applyTranscribe(s, { type: "cap", by: sig.from, level: Number(sig.level ?? 0), power: Number(sig.power ?? 1) });
+      else if (sig.section) applyTranscribe(s, { type: sig.state, by: sig.from, section: sig.section });
       return;
     }
     // The other side's microphone, camera and screen.
@@ -686,21 +693,63 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   // ---- call transcription (docs/specs/voice-transcription.md "D. Calls") ------------------------
   function applyTranscribe(s: Session, event: TranscribeEvent) {
     const before = s.view.transcribe ?? transcribeIdle([s.me, ...(s.peer ? [s.peer] : [])]);
-    const next = transcribeStep(before, event, s.me).state;
-    update({ transcribe: next });
+    const step = transcribeStep(before, event, s.me);
+    const next = step.state;
+    update({ transcribe: next, canTranscribe: canRequest(next) });
     // Asked while minimised: the call screen comes back so the prompt can be answered.
     if (next.status === "asked" && before.status !== "asked") calls.minimized = false;
+    // The elected device transcribes: start, hand over or stop this browser's part.
+    void transcriptRun(s).update(next, step.ended);
   }
-  /** The web answers and stops; it never starts (it can't transcribe on this device). */
+  /** This browser's transcript part: its microphone and the other side's audio, by account. */
+  function transcriptRun(s: Session) {
+    s.run ??= new CallTranscriptRun(s.me, () => [
+      ...(s.mic ? [{ speaker: s.me.split(":")[0], stream: s.mic, muted: () => s.view.muted }] : []),
+      ...(s.peer && s.remote?.srcObject instanceof MediaStream ? [{ speaker: s.peer.split(":")[0], stream: s.remote.srcObject }] : []),
+    ], () => void failCap(s));
+    return s.run;
+  }
+  /** Tells the other side what this browser can do, so both elect the same transcribing device. */
+  async function announceCap(s: Session) {
+    const cap = await browserCap();
+    if (session !== s || s.view.phase !== "active") return;
+    applyTranscribe(s, { type: "cap", by: s.me, ...cap });
+    void send(s, { kind: "transcribe", state: "cap", level: cap.level, power: cap.power }).catch(() => {});
+  }
+  /** Transcribing failed here: level 0, so the next device takes over. */
+  async function failCap(s: Session) {
+    const power = s.view.transcribe?.caps[s.me]?.power ?? 1;
+    applyTranscribe(s, { type: "cap", by: s.me, level: 0, power });
+    void send(s, { kind: "transcribe", state: "cap", level: 0, power }).catch(() => {});
+  }
+  /** The call ended here: post the sections this browser transcribed (rough, end-to-end encrypted). */
+  async function postTranscript(s: Session) {
+    const sections = await s.run?.finish();
+    if (!sections?.length || !sections.some((x) => x.lines.length)) return;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        await deps.core("call_transcript_record", { chat_id: s.view.chatId, call_id: s.view.id, media: s.view.media, sections: wireSections(sections), rough: true });
+        break;
+      } catch {
+        await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+      }
+    }
+    await deps.refreshChat(s.view.chatId).catch(() => {});
+  }
+  /** Turn it on (when some device in the call can transcribe), answer, or stop. */
   function transcribe(action: "toggle" | "allow" | "decline") {
+    if (calls.current?.group) return group.transcribe(action);
     const s = session;
     const t = s?.view.transcribe;
-    if (!s || !t || s.view.phase !== "active" || !t.section) return;
+    if (!s || !t || s.view.phase !== "active") return;
     const state = action === "toggle" ? toggleAction(t, false)
       : t.status === "asked" ? action : null;
-    if (!state || state === "request") return;
-    void send(s, { kind: "transcribe", state, section: t.section, ...(t.requester ? { requester: t.requester } : {}) }).catch(() => {});
-    applyTranscribe(s, { type: state, by: s.me, section: t.section });
+    if (!state) return;
+    const section = state === "request" ? newSectionId() : t.section;
+    if (!section) return;
+    const requester = state === "request" ? s.me : t.requester;
+    void send(s, { kind: "transcribe", state, section, ...(requester ? { requester } : {}) }).catch(() => {});
+    applyTranscribe(s, { type: state, by: s.me, section });
   }
 
   // ---- actions -------------------------------------------------------------------------------

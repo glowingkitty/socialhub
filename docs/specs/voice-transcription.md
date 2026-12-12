@@ -86,14 +86,16 @@ about twice the word errors (en 12.8 % vs 6.3 %, de 20.4 % vs 9.3 %), fast enoug
 - Code: core `notifications::voice_preview`, web `voice-preview.ts` (+ `useListVoiceTranscript`),
   Apple `ChatMediaLogic.voicePreview` / `ChatList.preview(_:name:transcript:)`.
 
-## D. Calls (voice and video, native only, local processing)
-Marco's correction of 5 Dec 2026 (verified owner message) replaces the first version of this part.
+## D. Calls (voice and video, one-to-one and group, local processing)
+Marco's correction of 5 Dec 2026 (verified owner message) replaces the first version of this part;
+his decision of 12 Dec 2026 adds the elected device, group calls and AI summaries (below).
 
 - A "Transcribe" toggle in the call controls.
 - When one participant turns it on, every other participant gets a small inline prompt: "Allow this
   call to be transcribed on device?" with Allow and Decline. Transcription starts only once **all**
   participants have allowed it; if anyone declines, it doesn't start.
-- The device of the person who turned it on does the transcribing.
+- **One** device transcribes the whole call (see "Which device transcribes"), not each phone its own
+  speaker; web and app participants mix.
 - While active, the toggle shows as active with a subtle glow for everyone: a constant reminder that
   the call is being transcribed and stored.
 - **Any** participant can tap the toggle to stop it. It stops at that moment and everything
@@ -102,8 +104,63 @@ Marco's correction of 5 Dec 2026 (verified owner message) replaces the first ver
 - Anyone who joins mid-call must allow it first, or transcription pauses.
 - After the call, the transcript sections are synced end-to-end encrypted into the chat for all
   participants, and they can be deleted.
-- No AI summaries yet.
+- At call end the same device writes an AI summary on device ("Summaries").
+- Everyone sees that transcription and the summary are on: the glowing toggle and a line such as
+  "Transcribing on Lena’s device · AI summary at the end".
 - Consent texts go into the legal docs, flagged for a lawyer's review (German §201 StGB, GDPR).
+
+### Which device transcribes (Marco, 12 Dec 2026)
+
+- Every device in a call says what it can do in a sealed `transcribe` signal with `state: "cap"`,
+  `level` and `power` (core `calls::signal_ok`; nothing else rides along). Levels: **4** the app
+  with Apple Intelligence (Foundation Models available), **3** the app with a downloaded offline
+  summary model (none selected yet, see below), **2** the app with its speech model only, **1** a
+  browser on a computer (rough, Whistle), **0** none (phones' and tablets' browsers, the app before
+  its speech model is ready). Power: **2** a Mac or charging, **1** on battery, **0** low battery
+  (< 20 %) or Low Power Mode.
+- Every device sorts the participants the same way: level, then power, then the smaller participant
+  id (`transcriberOrder`/`transcriberOf` in `transcribe.ts`, `CallTranscribe.transcriber` in
+  SocialHubKit, same JSON vectors). The first one transcribes while the run is active.
+- It hears its own microphone (after echo cancellation) and every other participant's decoded
+  audio stream, which it already receives separately (one-to-one: the remote track; group mesh:
+  one track per person), and labels each line by its stream (account ids on the wire). Lines are
+  merged per speaker at pauses over 1.6 s (`transcriptLines` / `CallTranscriptLines`).
+- Handover: when the elected device leaves, or fails and says so (`cap` with level 0), every device
+  recomputes and the next one starts at once. Each device keeps the sections it transcribed and
+  posts them when the call ends for it (a handover can give two transcript messages for one call;
+  both carry the call id). Who turned it on no longer matters for who transcribes: the requester
+  leaving doesn't end the run while two or more people remain.
+- Anyone may turn it on when some device in the call can transcribe (the toggle is greyed out only
+  when none can, with the "Get the app" note).
+- Browser transcription (evaluated 12 Dec 2026 from the Whistle measurements in
+  [speech-to-text-models.md](../reports/speech-to-text-models.md#whistle-for-the-web-app-measured-11-dec-2026)):
+  about twice the app's word errors (en 12.8 %, de 20.4 %), 0.09× real time per stream on a desktop
+  CPU (3 beams) but 0.24–0.39× per stream on a throttled phone stand-in. A computer keeps up with a
+  mesh call's streams; a phone browser doesn't. Decision: a browser on a computer is level 1 and
+  transcribes only when no app in the call can; its transcript is marked "Rough transcript · made in
+  a browser" (`rough: true`), and it makes no summary.
+- The browser cuts each stream at pauses (≥ 1.2 s of audio and 0.5 s of quiet, at most 14 s), skips
+  silent pieces and transcribes them one at a time in the Whistle worker
+  (`frontend/src/lib/calls/call-transcriber.ts`).
+
+### Summaries (Marco, 12 Dec 2026)
+
+- At call end the elected device, when it can (level ≥ 3), summarizes all transcript messages of
+  that call it has (its own and any handed-over parts) on device: Apple Foundation Models where
+  available (the voice-summary path: passages of about 1,800 bytes, combined in fresh sessions). The
+  offline fallback model from the voice-summary evaluation
+  ([voice-summary-models.md](../reports/voice-summary-models.md)) is not selected yet (Gemma
+  didn't qualify); until then level 3 isn't reported and devices without Apple Intelligence leave
+  the summary to a later device.
+- It is its own end-to-end encrypted chat message: `{text: "Call summary", call_summary: {call,
+  bullets[1–8, ≤ 300 chars], model: "apple"|"offline"}}` (core `call_summary_record`,
+  `call_summary_ok`). It can't be edited or forwarded and shows no notification text. Web and Apple
+  show it with the AI sparkle, "AI summary of the call", the bullets and "Made on device with
+  Apple Intelligence".
+- No capable device at call end: the transcript is posted alone and shows "The AI summary is added
+  once a device that can make one opens this chat." The first participant's app with Apple
+  Intelligence that opens the chat (a speaker in that transcript) writes it then. Two devices
+  racing write two; the chat shows the first.
 
 ## Status and implementation decisions (5 Dec 2026)
 
@@ -200,7 +257,7 @@ is implemented on web and Apple (status in D below). How Voz is wired and why:
   active, paused, stop, a short `section` id and the `requester`; the core
   (`socialhub-client-core` `calls::signal_ok`) refuses any other key or value on send and on
   receipt.
-- Transcribing: only the requester's device, and only in the app. Apple: `VozCallTranscriber`
+- Transcribing (5 Dec, replaced on 12 Dec by "Which device transcribes"): only the requester's device, and only in the app. Apple: `VozCallTranscriber`
   runs two `VozLiveTranscriber` sessions, one on the microphone after WebRTC's echo cancellation
   (a capture post-processing hook on the factory's audio processing module) and one on the other
   side's decoded audio (an audio renderer on the remote track); the two streams give the speaker.
