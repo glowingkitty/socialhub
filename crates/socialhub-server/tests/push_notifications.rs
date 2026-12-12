@@ -904,7 +904,10 @@ fn a_phone_the_voip_push_cannot_ring_gets_the_call_alert_instead() {
         let hits = apns_to(&stub, token, 1);
         assert_eq!(hits.len(), 1, "call alert to {token}");
         assert_eq!(header(&hits[0], "apns-push-type").as_deref(), Some("alert"));
-        assert_eq!(header(&hits[0], "apns-topic").as_deref(), Some("dev.socialhub.app"));
+        assert_eq!(
+            header(&hits[0], "apns-topic").as_deref(),
+            Some("dev.socialhub.app")
+        );
         let alert = body(&hits[0]);
         assert_eq!(alert["kind"], "call");
         assert_eq!(alert["call"], json!(call_id));

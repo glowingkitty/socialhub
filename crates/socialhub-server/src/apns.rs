@@ -507,7 +507,7 @@ pub async fn voip_pushes(
 ) -> Result<Vec<String>> {
     let media = if media == "video" { "video" } else { "voice" };
     let keys = notification_keys(s, account).await.unwrap_or_default();
-    push_each(
+    Ok(push_each(
         s,
         Table::Voip,
         account,
@@ -634,9 +634,18 @@ mod tests {
     #[test]
     fn production_tokens_go_to_the_production_host() {
         assert_eq!(apns_host(None, "production"), "https://api.push.apple.com");
-        assert_eq!(apns_host(None, "sandbox"), "https://api.sandbox.push.apple.com");
-        assert_eq!(apns_host(Some(""), "production"), "https://api.push.apple.com");
-        assert_eq!(apns_host(Some("http://127.0.0.1:9/"), "production"), "http://127.0.0.1:9");
+        assert_eq!(
+            apns_host(None, "sandbox"),
+            "https://api.sandbox.push.apple.com"
+        );
+        assert_eq!(
+            apns_host(Some(""), "production"),
+            "https://api.push.apple.com"
+        );
+        assert_eq!(
+            apns_host(Some("http://127.0.0.1:9/"), "production"),
+            "http://127.0.0.1:9"
+        );
     }
 
     #[test]
