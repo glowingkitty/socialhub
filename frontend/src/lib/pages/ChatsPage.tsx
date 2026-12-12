@@ -1553,7 +1553,7 @@ export default function ChatsPage({
                   <button type="button" className="button outline" aria-label={t("chats.a11yDismissReply")} onClick={() => (state.reply = null)}>×</button></div>}
                 {keepNoteShown && !state.checked ? <MediaKeepNote onDismiss={dismissKeepNote} /> : null}
                 {state.checked ? null : selected.request ? (
-                  <RequestComposer chat={selected} />
+                  <RequestComposer chat={selected} draft={draft} />
                 ) : !isGroup(selected) && isBlocked(selected.personIds[0]) ? (
                   <div className="sc-chatspage chat-blocked" role="status" data-testid="chat-blocked">
                     <span>{t("chats.blockedBanner", { name: selected.title.trim().split(/\s+/)[0] })}</span>

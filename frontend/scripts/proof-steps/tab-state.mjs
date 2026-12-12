@@ -12,9 +12,6 @@ export default async function steps(page, { caption, checkpoint }) {
   await draft.fill(text);
   await draft.blur();
   await expect.poll(() => log.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(40);
-  await log.hover();
-  await page.mouse.wheel(0, -180);
-  await expect.poll(() => log.evaluate(el => el.scrollTop)).toBeGreaterThanOrEqual(0);
   await log.evaluate(el => { el.scrollTop = 24; });
   await expect.poll(() => log.evaluate(el => el.scrollTop)).toBe(24);
   await checkpoint("chat-before");

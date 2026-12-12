@@ -7,13 +7,13 @@
 import { notify } from "#lib/demo";
 import { MESSAGE_REQUEST_CHARS, messageRequestError, sendRequestChat } from "#lib/request-chats";
 import type { Conversation } from "#lib/types";
-import MessageComposer from "./MessageComposer";
+import MessageComposer, { type MessageDraft } from "./MessageComposer";
 import "./RequestComposer.css";
 import { t } from "#lib/i18n";
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
-export default function RequestComposer({ chat }: { chat: Conversation }) {
+export default function RequestComposer({ chat, draft }: { chat: Conversation; draft?: MessageDraft }) {
   const first = firstName(chat.title);
   if (chat.request?.state === "pending") {
     return (
@@ -28,6 +28,7 @@ export default function RequestComposer({ chat }: { chat: Conversation }) {
         {t("requests.composerHint", { name: first, count: MESSAGE_REQUEST_CHARS })}
       </p>
       <MessageComposer
+        draft={draft}
         onSend={(text) => sendRequestChat(chat, text).catch((error: Error) => {
           notify(messageRequestError(error.message));
           throw error;
