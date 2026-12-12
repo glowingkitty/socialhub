@@ -417,6 +417,9 @@ final class VoicePlayerFinish: NSObject, AVAudioPlayerDelegate {
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor in self.done?(flag) }
     }
+    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        Task { @MainActor in self.done?(false) }
+    }
 }
 
 // MARK: - Files

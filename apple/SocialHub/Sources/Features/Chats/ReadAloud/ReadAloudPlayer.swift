@@ -12,10 +12,12 @@ final class ReadAloudPlayer {
     struct Request {
         let chat: String
         let ids: [String]
-        let message: (String) -> Message?
+        let messages: () -> [Message]
         let sender: (Message) -> String
         let voiceData: (Message, Int) async throws -> Data
         let failed: () -> Void
+
+        func message(_ id: String) -> Message? { messages().first { $0.id == id } }
     }
 
     struct Download: Equatable {
@@ -260,7 +262,8 @@ final class ReadAloudPlayer {
         error = nil
         errorTarget = nil
         if let voice = VoicePlaybackModel.shared.current { VoicePlaybackModel.shared.paused(voice) }
-        clips = request.ids.compactMap(request.message).flatMap { ReadAloud.clips(for: $0) }
+        let requestedIDs = Set(request.ids)
+        clips = request.messages().filter { requestedIDs.contains($0.id) }.flatMap { ReadAloud.clips(for: $0) }
         guard !clips.isEmpty else { return }
         self.request = request
         currentChat = request.chat

@@ -158,8 +158,8 @@ extension AppModel {
     func speak(startingAt id: String, in chat: String) {
         guard let conversation = conversation(chat) else { return }
         let ids = ReadAloud.messageIDs(in: conversation, startingAt: id)
-        ReadAloudPlayer.shared.request(.init(chat: chat, ids: ids, message: { [weak self] id in
-            self?.conversation(chat)?.messages.first { $0.id == id }
+        ReadAloudPlayer.shared.request(.init(chat: chat, ids: ids, messages: { [weak self] in
+            self?.conversation(chat)?.messages ?? []
         }, sender: { [weak self] message in
             if !GroupChats.isGroup(conversation), message.authorId != "me" { return conversation.title }
             return self?.person(message.authorId)?.name ?? L10n.Chats.someone
