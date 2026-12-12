@@ -5,7 +5,7 @@ import * as fixtures from '../../src/lib/fixtures';
 async function shortcut(page: Page, section: string, query: string) {
   await expect(page.locator('#main-content')).toBeAttached();
   await page.keyboard.press('Control+f');
-  const field = page.getByRole('textbox', { name: `Search ${section === 'spaces' ? 'communities' : section}`, exact: true });
+  const field = page.getByRole('textbox', { name: `Search ${section}`, exact: true });
   await expect(field).toBeFocused();
   await field.fill(query);
   return field;
@@ -82,7 +82,7 @@ test('Posts search highlights in cards and the viewer and retains the matching s
 
 for (const [section, query, expected, mapName] of [
   ['events', 'QUÍET CRAFT COLLECTIVE', 'Quiet Craft Collective', 'Map of events'],
-  ['spaces', 'COMMON GROUND CAFE', 'Common Ground Café', 'Map of communities'],
+  ['spaces', 'COMMON GROUND CAFE', 'Common Ground Café', 'Map of spaces'],
 ] as const) {
   test(`${section} search highlights the matching card and filters its map pins`, async ({ page }) => {
     await mockPlaces(page);
@@ -149,7 +149,7 @@ test('Cmd+F intercepts Find on Mac and highlights a whole emoji grapheme', async
 
 for (const [section, mapName] of [
   ['events', 'Map of events'],
-  ['spaces', 'Map of communities'],
+  ['spaces', 'Map of spaces'],
 ] as const) {
   test(`${section} searches all gathering text, highlights the detail and clears with Escape`, async ({ page }) => {
     await mockPlaces(page);
