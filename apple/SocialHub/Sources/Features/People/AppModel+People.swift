@@ -9,10 +9,49 @@ import SwiftUI
 import SocialHubKit
 
 extension AppModel {
+    var ownPeopleFilterProfile: PeopleFilterProfile { PeopleFilterProfile.allowed(ownPerson, met: true) }
+
+    var activePeopleFilters: PeopleFilters {
+        peopleFilterPreferences.filters.enabled(for: ownPeopleFilterProfile, grouper: grouper)
+    }
+
+    var activePeopleInterests: [String] {
+        myInterestKeys.isEmpty ? [] : peopleFilterPreferences.interests
+    }
+
+    var peopleFilterLanguages: [String] {
+        var seen = Set<String>()
+        let candidates = allPeople + directoryProfiles(filter: .all, interests: [], search: "")
+        let languages = candidates.flatMap { person in
+            PeopleFilterProfile.allowed(person, met: person.connected &&
+                PeopleDirectory.meetingKind(person, contacts: state.contacts) == .inPerson).languages ?? []
+        }
+        return languages.filter { seen.insert(Interests.fold($0)).inserted }.sorted { $0.localizedCompare($1) == .orderedAscending }
+    }
+
+    func savePeopleFilterField(_ field: PeopleProfileField, profile: PeopleFilterProfile, audience: InterestVisibility) async throws {
+        if let live = guest.live {
+            if audience == .public {
+                var latest = ownPublicProfile?.filterProfile ?? PeopleFilterProfile()
+                latest.copy(field, from: profile)
+                ownPublicProfile = try await live.setPublicFilterProfile(latest)
+            } else {
+                try await live.setPrivateFilterField(field, profile: profile)
+            }
+        } else {
+            updatePerson("me") { person in
+                var latest = (audience == .public ? person.filterProfile : person.privateFilterProfile) ?? PeopleFilterProfile()
+                latest.copy(field, from: profile)
+                if audience == .public { person.filterProfile = latest }
+                else { person.privateFilterProfile = latest }
+            }
+        }
+    }
+
     /// Grid groups, map pins and interest chips for the People section.
     func peopleListing(filter: CircleFilter, interests: [String]) -> PeopleDirectory.Result {
         let query = PeopleDirectory.Query(filter: filter, interests: interests, search: searches[.people] ?? "",
-                                          sort: listSort(for: .people))
+                                          sort: listSort(for: .people), filters: peopleFilterPreferences.filters)
         let guestPreview = GuestPreviewLabel.fixtureGuest || (guest.isLive && guest.active)
         let connections = guest.isLive && guestPreview ? state.people.filter { $0.id.hasPrefix(LiveMirror.personPrefix) } : []
         let available = guest.isLive
@@ -27,12 +66,14 @@ extension AppModel {
         var me = state.me
         me.interests = ownPerson.interests
         me.privateInterests = ownPerson.privateInterests
+        me.filterProfile = ownPerson.filterProfile
+        me.privateFilterProfile = ownPerson.privateFilterProfile
         return PeopleDirectory.build(available: available, contacts: state.contacts, me: me, query: query,
                                      seed: circleSeed, grouper: grouper, guestPreview: guestPreview,
                                      connections: connections, publicProfiles: publicProfiles,
                                      // Live accounts get the dummy profiles in their own trailing groups too
                                      // (web FILLER_MIXED), and only once the directory's last page is in.
-                                     fillerLast: guest.isLive, fillerReady: directoryFillerReady)
+                                     fillerLast: guest.isLive, fillerReady: directoryFillerReady, events: state.events, spaces: state.spaces, conversations: state.conversations)
     }
 
     /// The detail page of a card: a saved contact ("contact:<id>") or a person.

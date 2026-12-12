@@ -53,7 +53,7 @@ import {
 } from "#lib/circles";
 import { groupByCircles, relationOf } from "#lib/circle-order";
 import { asDemoFiller, FILLER_MIXED, fillerGroups, isDemoFiller } from "#lib/demo-filler";
-import { isProfileLink } from "#lib/private-messengers";
+import { isProfileLink, privateRecordFor } from "#lib/private-messengers";
 import { peopleDensityEvent } from "#lib/pinch-navigation";
 import ProfileCard from "#lib/components/ProfileCard";
 import { contactCards, contactPerson, CONTACT_PREFIX, importedWithoutMeeting } from "#lib/contact-cards";
@@ -66,8 +66,14 @@ import SectionList from "#lib/components/SectionList";
 import SectionOverview from "#lib/components/SectionOverview";
 import { flatList, type ListGroup } from "#lib/list-groups";
 import { floating, setMapView, sortOf } from "#lib/floating";
+import PeopleFilterFields from "#lib/components/PeopleFilterFields";
+import PeopleFilterSetup, { type SetupField } from "#lib/components/PeopleFilterSetup";
+import {
+  activePeopleFilters, allowedProfile, emptyPeopleFilters, loadPeopleFilters, matchesPeopleFilters,
+  peopleFilterCount, storePeopleFilters,
+} from "#lib/people-filters";
 import InterestFilter from "#lib/components/InterestFilter";
-import { bySharedInterests, interestKeysOf, interestLabel, interestOptions, matchesInterests, ownMatchKeys, sharedCount } from "#lib/interests";
+import { bySharedInterests, interestKeysOf, interestLabel, interestOptions, matchesInterests, ownInterests, ownMatchKeys, sharedCount } from "#lib/interests";
 
 // Leaflet loads only when the map view is first shown.
 import PeopleMap from "#lib/components/PeopleMap";
@@ -105,9 +111,13 @@ export default function PeoplePage({
   const paneMotion = usePaneMotion();
   const state = useMutableState(() => ({
     localSelection: null as string | null,
-    filter: "all" as CircleFilter,
-    interests: [] as string[],
   }));
+  const [savedFilters, setSavedFilters] = useState(loadPeopleFilters);
+  const [setup, setSetup] = useState<SetupField | null>(null);
+  const changeFilters = (filters: typeof savedFilters) => {
+    setSavedFilters(filters);
+    storePeopleFilters(filters);
+  };
   // The map button lives in the app shell (always mounted); the choice is shared state.
   const inAddContact = currentSection(page.url.hash) === "add_contact";
   const mapOn = !inAddContact && (guestPreview || FILLER_MIXED || sectionHasItems("people")) && !!floating.maps.people;
@@ -161,30 +171,64 @@ export default function PeoplePage({
   }, [directoryMode, near]);
   // Your interests (public and private), compared with others' on this device only.
   const mine = ownMatchKeys(demo.me);
+  const myProfile = allowedProfile(demo.me, true);
+  const activeFilters = activePeopleFilters(savedFilters, myProfile, mine.size > 0);
+  const filterCount = peopleFilterCount(activeFilters);
+  const sharedEvents = new Set(demo.events.flatMap((event) => {
+    if (event.live) return event.going ? event.rsvp?.connectionsGoing.map(({ id }) => id) ?? [] : [];
+    return event.going ? event.attendees : [];
+  }));
+  const sharedCommunities = new Set([
+    ...demo.conversations.flatMap((chat) => chat.community ? chat.personIds : []),
+    ...demo.spaces.flatMap((space) => space.saved ? space.visitors : []),
+  ]);
+  const onlineContacts = new Set(demo.conversations.flatMap((chat) => {
+    if (chat.group || chat.personIds.length !== 1) return [];
+    const peer = chat.personIds[0];
+    const authors = new Set(chat.messages.filter((message) => !message.system).map(({ authorId }) => authorId));
+    return authors.has(demo.me.id) && authors.has(peer) ? [peer] : [];
+  }));
+  const metInPerson = (person: Person) => person.connected && person.meetingKind !== "online" && !isDemoFiller(person);
+  const meetingOf = (person: Person) => {
+    const record = person.id.startsWith(CONTACT_PREFIX)
+      ? demo.contacts.find(({ id }) => person.id === CONTACT_PREFIX + id)
+      : privateRecordFor(person.id, demo.contacts);
+    const meeting = record?.meetingPlace ?? person.meetingPlace;
+    if (meeting?.name.trim().toLowerCase() === "online") return "online";
+    return person.meetingKind ?? (metInPerson(person) || meeting ? "inPerson" : onlineContacts.has(person.id) ? "online" : undefined);
+  };
+  const advancedMatch = (person: Person) => matchesPeopleFilters(activeFilters, myProfile,
+    allowedProfile(person, metInPerson(person) && meetingOf(person) !== "online"), {
+      sharedEvent: sharedEvents.has(person.id), sharedCommunity: sharedCommunities.has(person.id),
+      meeting: meetingOf(person),
+    });
 
+
+  const privateAllowed = (person: Person) => metInPerson(person) && meetingOf(person) !== "online";
   const personMatches = (person: Person) =>
-    matchesInterests(interestKeysOf(person, relationOf(person) !== "other"), state.interests) &&
-    matchesSearch(ui.search, person.name, person.tagline, person.homeCity ?? person.location,
+    advancedMatch(person) &&
+    matchesInterests(interestKeysOf(person, privateAllowed(person)), activeFilters.interests) &&
+    matchesSearch(ui.search, person.name, person.handle, person.tagline, person.homeCity ?? person.location,
       person.connected ? person.currentCity ?? undefined : undefined, person.country,
-      interestKeysOf(person, relationOf(person) !== "other").map(interestLabel).join(" "));
-  let matches = availablePeople.filter((person) => relationMatches(person, state.filter) && personMatches(person));
+      mine.size ? interestKeysOf(person, privateAllowed(person)).map(interestLabel).join(" ") : "");
+  const matches = availablePeople.filter((person) => relationMatches(person, activeFilters.relation) && personMatches(person));
   // Filler has no relationship with anyone: it shows under Nearby and Discover only.
-  const fillerMatches = state.filter === "all" || state.filter === "discover" ? fillerPool.filter(personMatches) : [];
+  const fillerMatches = activeFilters.relation === "all" || activeFilters.relation === "discover" ? fillerPool.filter(personMatches) : [];
 
   // Imported contacts appear in All until a meeting is recorded.
   const contactsShown =
-    (state.filter === "all" || state.filter === "met" || (REAL_BACKEND && state.filter === "close")) && !state.interests.length;
+    (activeFilters.relation === "all" || activeFilters.relation === "met" || activeFilters.relation === "connections" || (REAL_BACKEND && activeFilters.relation === "close")) && !activeFilters.interests.length;
   // Private records linked to a SocialHub profile show on that person, not as their own card.
   const ownContacts = demo.contacts.filter((contact) => !isProfileLink(contact, demo.people));
-  const savedContacts = REAL_BACKEND && state.filter === "close"
+  const savedContacts = REAL_BACKEND && activeFilters.relation === "close"
     ? ownContacts.filter((contact) => contact.closeFriend)
     : ownContacts;
   const query = ui.search.trim();
   const contactMatches = contactsShown
     ? savedContacts.filter((contact) => {
-        if (state.filter !== "all" && importedWithoutMeeting(contact)) return false;
+        if (activeFilters.relation !== "all" && activeFilters.relation !== "connections" && importedWithoutMeeting(contact)) return false;
         const { home, met } = contactCities(contact);
-        return matchesSearch(query, contactPerson(contact).name, home.join(" "), met ?? undefined, contact.meetingPlace?.name);
+        return advancedMatch(contactPerson(contact)) && matchesSearch(query, contactPerson(contact).name, home.join(" "), met ?? undefined, contact.meetingPlace?.name);
       })
     : [];
 
@@ -193,17 +237,17 @@ export default function PeoplePage({
   const guestContacts = guestPreview ? [
     ...contactMatches.map(contactPerson),
     // Guests' accepted connections (names exchanged end-to-end) sit with their contacts.
-    ...demo.people.filter((person) => person.id.startsWith("acct:") && person.connected && matchesSearch(query, person.name)),
+    ...demo.people.filter((person) => person.id.startsWith("acct:") && person.connected && relationMatches(person, activeFilters.relation) && personMatches(person)),
   ] : [];
-  const searching = state.filter === "discover" || !!query;
+  const searching = activeFilters.relation === "discover" || !!query;
   const own = [
     ...(guestPreview ? guestContacts : contactCards(contactMatches)),
     ...orderPeople(matches),
   ];
   // Every signed-up account with a public profile (docs/specs/message-requests.md): after your
   // own circles, nearest city first (the server's order), before any dummy profile.
-  const publicProfiles = directoryMode && (state.filter === "all" || state.filter === "discover") && !state.interests.length
-    ? directoryPeople(new Set(own.map(({ id }) => id))).filter((person) => matchesSearch(query, person.name, person.handle, person.location))
+  const publicProfiles = directoryMode && (activeFilters.relation === "all" || activeFilters.relation === "discover")
+    ? directoryPeople(new Set(own.map(({ id }) => id))).filter((person) => personMatches(person))
     : [];
   const shown = [...own, ...publicProfiles];
   // Dummy profiles come only after every real one: once the directory has no more pages.
@@ -218,7 +262,7 @@ export default function PeoplePage({
     const groups = groupByCircles("people", shown, (person) => person, context.city).map(translateCircleGroup).map((group) => ({
       ...group,
       items: bySharedInterests(group.items, (person) => person.id.startsWith(CONTACT_PREFIX)
-        ? Number.MAX_SAFE_INTEGER : sharedCount(person, mine, relationOf(person) !== "other")),
+        ? Number.MAX_SAFE_INTEGER : sharedCount(person, mine, privateAllowed(person))),
     }));
     const ordered = groups.flatMap(({ items }) => items);
     const seen = new Set<string>();
@@ -243,12 +287,17 @@ export default function PeoplePage({
   const located = mapPins(entries, demo.contacts, mapLayers);
   const pinKindsShown = pinKinds(entries, demo.contacts);
 
-  const interests = interestOptions([...availablePeople, ...fillerPool].map((person) => interestKeysOf(person, relationOf(person) !== "other")), mine);
+  const candidates = [...availablePeople, ...fillerPool, ...directoryPeople(new Set())];
+  const interests = interestOptions([ownInterests(demo.me).map(({ key }) => key),
+    ...candidates.map((person) => interestKeysOf(person, privateAllowed(person)))], mine);
+  const languages = [...new Set(candidates.flatMap((person) => allowedProfile(person, privateAllowed(person)).languages ?? []))]
+    .sort((a, b) => a.localeCompare(b));
 
   const filters: [CircleFilter, string][] = [
     ["all", t("people.filterNearby")],
+    ["connections", t("people.filterConnections")],
     ["close", t("people.filterClose")],
-    ["met", t("people.filterMet")],
+    ["met", t("people.filterConnected")],
     ["following", t("people.filterFollowing")],
     ["discover", t("people.filterDiscover")],
   ];
@@ -294,13 +343,6 @@ export default function PeoplePage({
     {({ items }) => cards(items)}
   </SectionList>;
 
-  const viewTabs = () => (
-    <div role="tablist" aria-label={t("people.a11yView")} className={["sc-peoplepage", "tabs"].join(" ")}>
-      <button role="tab" aria-selected={!mapOn} onClick={() => setMapView("people", false)} className="sc-peoplepage">{t("people.viewGrid")}</button>
-      <button role="tab" aria-selected={mapOn} onClick={() => setMapView("people", true)} className="sc-peoplepage">{t("people.viewMap")}</button>
-    </div>
-  );
-
   const controls = () => (
     <>
       <div
@@ -312,8 +354,8 @@ export default function PeoplePage({
           <Fragment key={__index}>
             <button
               role={"tab"}
-              aria-selected={state.filter === value}
-              onClick={() => (state.filter = value)}
+              aria-selected={activeFilters.relation === value}
+              onClick={() => changeFilters({ ...savedFilters, relation: value })}
               className={["sc-peoplepage"].filter(Boolean).join(" ")}
             >
               {value === "close" || value === "met" ? <AudienceIcon kind={value} size={14} /> : null}{label}
@@ -337,16 +379,21 @@ export default function PeoplePage({
           refs.layoutNode = node ?? undefined;
         }}
       >
-        <FilterPanel section="people" count={(mapOn ? located : entries).length} active={state.filter !== "all" || state.interests.length > 0} activeCount={Number(state.filter !== "all") + state.interests.length} onReset={() => { state.filter = "all"; state.interests = []; }}>
-          <div>
-            <p className="filter-hint">{t("people.view")}</p>
-            {viewTabs()}
-          </div>
+        <FilterPanel section="people" count={(mapOn ? located : entries).length} activeCount={filterCount}
+          active={filterCount > 0} onReset={() => changeFilters(emptyPeopleFilters)}>
           <div>
             <p className="filter-hint">{t("people.connections")}</p>
             {controls()}
           </div>
-          <InterestFilter options={interests} selected={state.interests} mine={mine} onChange={(selected) => (state.interests = selected)} />
+          {mine.size ? <InterestFilter options={interests} selected={activeFilters.interests} mine={mine}
+            onChange={(selected) => changeFilters({ ...savedFilters, interests: selected })} onEdit={() => setSetup("interests")} /> :
+            <fieldset className="people-filter-field">
+              <legend>{t("interests.title")}</legend>
+              <button type="button" className="button outline" onClick={() => setSetup("interests")}>{t("people.setupInterests")}</button>
+            </fieldset>}
+          <PeopleFilterFields filters={activeFilters} profile={myProfile} languages={languages}
+            onChange={(next) => changeFilters(next)} onSetup={setSetup} />
+          {setup ? <PeopleFilterSetup field={setup} onClose={() => setSetup(null)} /> : null}
         </FilterPanel>
         <div ref={gridSurface} className="sc-peoplepage people-overview" data-people-density={!mapOn && !selected ? (compact ? "compact" : "regular") : undefined}>
           <SectionOverview

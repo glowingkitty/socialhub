@@ -115,6 +115,9 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     public var avatarAi: Bool? = nil
     /// Private interests (end-to-end encrypted private profile): yours, or a connection's
     /// (web `Person.privateInterests`).
+    public var filterProfile: PeopleFilterProfile? = nil
+    public var privateFilterProfile: PeopleFilterProfile? = nil
+    public var meetingKind: PeopleMeeting? = nil
     public var privateInterests: [String]? = nil
     /// Real accounts: profile verification of the private photo shown here (connections and
     /// yourself only; web `Person.verified`). Never on public profiles.

@@ -215,6 +215,12 @@ App Store Connect manages the distribution territories. For French App Store dis
 upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
+- `PeopleFiltersTests` checks reciprocity, private birth years and independent Public and Private
+  values. `PeopleUITests.testFilterSheetAndProfileSetupScroll` covers the filter header and footer,
+  scrolls to the languages prompt, and captures `people-filter` and `people-filter-setup` against
+  the two web reference states. Native differences include keyboard behavior and the available
+  safe area. Watch uses a compact picker and search for the same curated interests.
+
 - Unread chat positioning and continuous playback. `ReadAloudTests` checks the unread boundary,
   the mixed queue and original voice selection. `VoicePlaybackTests` checks sender boundaries,
   intervening messages and pause. `ReadAloudUITests` and `VoicePlaybackUITests` cover

@@ -59,7 +59,7 @@ test('People filters combine connections, interests and search without moving th
   await trigger.click();
   const panel = page.getByRole('dialog', { name: 'Filter people', exact: true });
   expect((await page.locator('.people-list').boundingBox())!.y).toBe(list.y);
-  await panel.getByRole('tab', { name: 'Connected people', exact: true }).click();
+  await panel.getByRole('tab', { name: 'Connected', exact: true }).click();
   await expect(page.locator('[data-person-id="jonas"]')).toHaveCount(0);
   await expect(page.locator('[data-person-id="marco"]')).toHaveCount(1);
   await panel.getByRole('checkbox', { name: /^Design/ }).check();

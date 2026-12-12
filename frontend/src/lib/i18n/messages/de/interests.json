@@ -538,5 +538,8 @@
   "removeTag": "Schlagwort {label} entfernen",
   "tagsSuggested": "Vorschläge aus deinem Text",
   "tagPrompt": "Schlagwort eingeben",
-  "addTag": "Schlagwort hinzufügen"
+  "addTag": "Schlagwort hinzufügen",
+  "nameLgbtq": "LGBTQ+",
+  "nameDisabilityCommunity": "Behinderten-Community",
+  "nameFaithCommunities": "Glaubensgemeinschaften"
 }

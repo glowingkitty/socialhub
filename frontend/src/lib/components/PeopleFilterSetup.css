@@ -1,0 +1,67 @@
+dialog.people-filter-setup {
+  position: fixed;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  margin: 0 auto;
+  width: min(100%, 520px);
+  max-width: 100%;
+  max-height: calc(100dvh - max(16px, env(safe-area-inset-top)));
+  padding: 14px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  border: 1px solid var(--line);
+  border-radius: 22px 22px 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  overflow: hidden;
+  animation: people-setup-in 240ms ease-out;
+}
+
+dialog.people-filter-setup::backdrop {
+  background: rgb(23 35 31 / 40%);
+  backdrop-filter: blur(5px);
+}
+
+.people-filter-setup-body {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  margin: -3px;
+}
+
+.people-filter-setup-body > label,
+.people-filter-fields > label,
+.people-filter-field > label {
+  display: grid;
+  gap: 6px;
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+.people-filter-setup-body > button,
+.people-filter-field > button {
+  justify-self: start;
+  min-height: 44px;
+}
+
+.people-filter-setup .filter-panel-footer { justify-content: flex-end; }
+
+.people-setup-tabs { display: flex; gap: 8px; }
+.people-setup-tabs button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.people-filter-age { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.people-filter-age input { min-width: 0; width: 100%; }
+.people-filter-age label { display: grid; gap: 5px; font-size: .8rem; }
+.people-filter-field { display: grid; gap: 6px; }
+
+@keyframes people-setup-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.people-filter-setup { animation: none; }
+}

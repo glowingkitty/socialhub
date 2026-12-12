@@ -300,6 +300,11 @@ struct AppShell: View {
                         .zIndex(10)
                         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
                 }
+                if model.section == .people && model.overlay == .filter {
+                    PeopleFilterPanel()
+                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
+                        .zIndex(11)
+                }
                 InAppBannerStack()
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .zIndex(25)
@@ -478,8 +483,17 @@ struct AppShell: View {
             .environment(\.scrollChrome, chrome)
             .environment(\.scrollReachedTop, { if !wide { revealControls() } })
             // The open post menu sits over everything under its card's options button.
-            .blur(radius: model.postMenu != nil || model.commentMenu != nil ? 7 : 0)
+            .blur(radius: model.postMenu != nil || model.commentMenu != nil || model.peopleSetupField != nil ? 7 : 0)
             .animation(Motion.small(reduced: reduced), value: model.postMenu != nil || model.commentMenu != nil)
+            .accessibilityHidden(model.peopleSetupField != nil)
+            .overlay {
+                if let field = model.peopleSetupField {
+                    PeopleFilterSetupSheet(field: field)
+                        .id(field)
+                        .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(Motion.small(reduced: reduced), value: model.peopleSetupField != nil)
             .overlayPreferenceValue(PostMenuAnchorKey.self) { anchor in PostMenuLayer(anchor: anchor) }
             .background(alignment: .topLeading) {
                 if let scope = model.searchScope, model.overlay == .none, !model.sectionModalOpen, model.chromeHolds.isEmpty {

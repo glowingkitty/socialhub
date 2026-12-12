@@ -113,7 +113,7 @@ test('People: Interests filter in the existing menu, with the count badge; priva
 
   panel = await openFilter(page, 'people');
   await panel.getByRole('group', { name: 'Interests' }).getByRole('checkbox', { name: /^Board games/ }).check();
-  await panel.getByRole('tab', { name: 'Connected people', exact: true }).click();
+  await panel.getByRole('tab', { name: 'Connected', exact: true }).click();
   await panel.getByRole('button', { name: 'Show results', exact: true }).click();
   await expect(trigger.locator('.filter-count')).toHaveText('3');
   await expect(page.locator('[data-person-id="christopher"]').first()).toBeAttached();

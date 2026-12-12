@@ -339,6 +339,17 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 self.call("profile", &json!({}), None)?
             }
+            "profile_private_filter_set" => {
+                self.signed_in()?;
+                let field = arg(args, "field")?;
+                let value = &args["value"];
+                if self.client.token.is_null() {
+                    self.client.set_private_filter_field(field, value)?;
+                } else {
+                    self.authed(|c| c.set_private_filter_field(field, value))?;
+                }
+                self.call("profile", &json!({}), None)?
+            }
             // The private name only (`{"name"}`, empty clears it), part of the encrypted private
             // profile; connections get it in their next peer card. Same result as `profile`.
             "profile_private_name_set" => {
@@ -946,7 +957,7 @@ impl<T: Transport + Clone> Session<T> {
                 // Only the fields sent change (name, city, its centre, "about me", public links,
                 // the About me story's public items).
                 let mut body = json!({});
-                for key in ["name", "city", "city_point", "about", "links", "story"] {
+                for key in ["name", "city", "city_point", "about", "links", "story", "filter_profile"] {
                     if let Some(v) = args.get(key) {
                         body[key] = v.clone();
                     }

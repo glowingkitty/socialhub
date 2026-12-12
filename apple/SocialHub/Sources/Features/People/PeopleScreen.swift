@@ -22,10 +22,6 @@ struct PeopleScreen: View {
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.shellMetrics) private var metrics
 
-    /// Relationship tab and interest chips of the filter panel (web page state), kept in the
-    /// model so the filter button can count them.
-    private var filter: CircleFilter { model.peopleFilter }
-    private var interests: [String] { model.sectionInterests[.people] ?? [] }
     @State private var compactCards = false
     private let guestDataPreview = ProcessInfo.processInfo.arguments.contains("-SHGuestDataPreview")
     /// The guest intro (fixture guest preview, or a live guest without an account).
@@ -41,7 +37,7 @@ struct PeopleScreen: View {
     }
 
     var body: some View {
-        let result = model.peopleListing(filter: filter, interests: interests)
+        let result = model.peopleListing(filter: model.peopleFilter, interests: model.activePeopleInterests)
         let mapOn = model.hasSectionItems(.people) && model.mapMode.contains(.people)
         ZStack {
             if mapOn {
@@ -56,14 +52,9 @@ struct PeopleScreen: View {
                     .accessibilityAction(named: compactCards ? "Use larger cards" : "Use smaller cards") { compactCards.toggle() }
                     .transition(.opacity)
             }
-            if model.overlay == .filter {
-                filterPanel(interestOptions: result.interests, mapOn: mapOn)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
-                    .zIndex(5)
-            }
+
         }
         .animation(Motion.small(reduced: reduced), value: mapOn)
-        .animation(Motion.small(reduced: reduced), value: model.overlay == .filter)
         .task { try? await model.guest.live?.refreshConnections() }
         .task(id: model.showsPublicPreview) { await model.loadPublicPreview() }
         // The public People directory for this viewer and city (a new key starts over).
@@ -142,28 +133,6 @@ struct PeopleScreen: View {
         .accessibilityElement(children: .contain)
     }
 
-    // MARK: Filter panel
-
-    private func filterPanel(interestOptions: [String], mapOn: Bool) -> some View {
-        FilterPanel(section: .people, sort: model.listSortBinding(for: .people), onReset: resetFilters) {
-            FilterOptionGroup(hint: L10n.People.view) {
-                FilterChip(title: L10n.People.viewGrid, selected: !mapOn, identifier: "people-view-grid") { setMap(false) }
-                FilterChip(title: L10n.People.viewMap, selected: mapOn, identifier: "people-view-map") { setMap(true) }
-            }
-            .padding(.bottom, 20)
-            FilterOptionGroup(hint: L10n.People.connections) {
-                ForEach(CircleFilter.allCases, id: \.self) { value in
-                    FilterChip(title: value.label, selected: filter == value, identifier: "people-filter-\(value.rawValue)",
-                               audience: AudienceKind(circleFilter: value)) {
-                        model.peopleFilter = value
-                    }
-                }
-            }
-            .padding(.bottom, 20)
-            InterestFilterGroup(options: interestOptions, selected: model.interestsBinding(for: .people), mine: model.myInterestKeys)
-        }
-    }
-
     // MARK: Actions
 
     private func open(_ id: String) {
@@ -171,11 +140,4 @@ struct PeopleScreen: View {
         animate(reduced, Motion.page(reduced:)) { model.openPeopleCard(id, replacesPane: replacesPane) }
     }
 
-    private func setMap(_ on: Bool) {
-        animate(reduced, Motion.small(reduced:)) { model.setPeopleMap(on) }
-    }
-
-    private func resetFilters() {
-        model.resetSectionFilters(.people)
-    }
 }

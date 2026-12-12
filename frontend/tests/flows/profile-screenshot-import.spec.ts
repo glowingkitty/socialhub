@@ -37,6 +37,6 @@ test("reads and crops a synthetic profile locally and saves it without a meeting
   await flow.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("button", { name: "View Juniper Vale's profile" })).toBeVisible();
   await page.getByRole("button", { name: "Search and filter", exact: true }).click();
-  await page.getByRole("tab", { name: "Connected people" }).click();
+  await page.getByRole("tab", { name: "Connected" }).click();
   await expect(page.getByRole("button", { name: "View Juniper Vale's profile" })).toHaveCount(0);
 });

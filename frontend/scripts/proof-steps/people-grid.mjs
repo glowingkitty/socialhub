@@ -5,7 +5,7 @@ export default async function peopleGrid(page, { width, caption }) {
   const main = page.locator("#main-content");
   const shell = page.locator(".app-shell");
   const tiles = main.locator(".people-grid .profile-card");
-  const map = shell.locator("> .map-fab");
+  const map = shell.locator("> .view-fab");
   const filter = shell.locator("> .filter-fab");
   await expect(tiles.first()).toBeVisible();
   await expect(shell.locator("> .grid-fab")).toHaveCount(0);
@@ -16,8 +16,7 @@ export default async function peopleGrid(page, { width, caption }) {
 
   await filter.click();
   const panel = page.getByRole("dialog", { name: "Filter people" });
-  const views = panel.getByRole("tablist", { name: "People view" });
-  await expect(views.getByRole("tab")).toHaveText(["Grid", "Map"]);
+  await expect(panel.getByRole("tablist", { name: "People view" })).toHaveCount(0);
   await panel.getByRole("textbox", { name: "Search people" }).fill("LÉNA");
   await panel.getByRole("button", { name: "Show results" }).click();
   await expect(tiles).toHaveCount(1);
