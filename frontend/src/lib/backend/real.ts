@@ -44,7 +44,7 @@ import type { PreparedPostMedia } from "../demo-post-media";
 import type { EventItem, ListingSource, Project, SpaceItem } from "../types";
 import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } from "../gatherings";
 import { createMediaUploads } from "./post-uploads";
-import { clearChatList, loadChatList, saveChatList, type CachedChat, type CachedPerson } from "./chat-list-cache";
+import { clearChatList, loadChatList, saveChatList, sealedRecord, type CachedChat, type CachedPerson } from "./chat-list-cache";
 import { chatReadAt, onReconnect } from "../offline";
 import { cachedMediaLoader, cancelFeedSave, clearFeed, FEED_AVATAR_LIMIT, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
 import { chatListStatus } from "../chat-list-status";
@@ -343,8 +343,56 @@ type ImageStatus = {
   /** Sizes of each picture: 3, or 2 for one saved before the three sizes (null: none). */
   sizes?: { public: number | null; private: number | null };
 };
-/** The own images on this device: the small size as object URLs. */
-const ownImages: Record<ProfileImageKind, { url: string; ai: boolean; sizes: number } | null> = { private: null, public: null };
+/** Own thumbnails have a sealed copy for cold starts and an object URL for the current page. */
+type OwnThumbnail = { bytes: Uint8Array<ArrayBuffer>; ai: boolean; sizes: number };
+type OwnPhotoSnapshot = {
+  v: number;
+  account: string;
+  savedAt: string;
+  privatePhoto: OwnThumbnail | null;
+  publicPhoto: OwnThumbnail | null;
+  privateKey: string | null;
+  publicVersion: number | null;
+};
+const ownPhotoVault = sealedRecord<OwnPhotoSnapshot>("socialhub-own-photo-v1", "socialhub-own-photo", 1);
+const ownImages: Record<ProfileImageKind, (OwnThumbnail & { url: string }) | null> = { private: null, public: null };
+let ownPhotoWrites = Promise.resolve();
+let ownPhotoOpening: Promise<void> | undefined;
+let ownPhotoRefresh: Promise<void> | undefined;
+let ownPhotoGeneration = 0;
+
+function saveOwnPhotos(account: string | undefined) {
+  if (!account || session.phase !== "signed_in" || session.status?.account?.id !== account) return;
+  const thumbnail = (kind: ProfileImageKind): OwnThumbnail | null => {
+    const photo = ownImages[kind];
+    return photo && { bytes: photo.bytes, ai: photo.ai, sizes: photo.sizes };
+  };
+  const privatePhoto = thumbnail("private"), publicPhoto = thumbnail("public");
+  const snapshot = { account, privatePhoto, publicPhoto, privateKey: ownPrivateKey, publicVersion: ownPublicVersion };
+  ownPhotoWrites = ownPhotoWrites.then(() => privatePhoto || publicPhoto ? ownPhotoVault.save(snapshot) : ownPhotoVault.clear()).catch(() => {});
+}
+
+function clearOwnPhotos() {
+  ownPhotoWrites = ownPhotoWrites.then(() => ownPhotoVault.clear()).catch(() => {});
+  return ownPhotoWrites;
+}
+
+async function restoreOwnPhotos(account: string | undefined) {
+  if (!account) return;
+  const generation = ownPhotoGeneration;
+  const snapshot = await ownPhotoVault.load();
+  if (!snapshot || generation !== ownPhotoGeneration || session.phase !== "signed_in" || session.status?.account?.id !== account) return;
+  if (snapshot.account !== account) {
+    await clearOwnPhotos();
+    return;
+  }
+  if (ownImages.private || ownImages.public) return;
+  setOwnImage("private", snapshot.privatePhoto);
+  setOwnImage("public", snapshot.publicPhoto);
+  ownPrivateKey = snapshot.privateKey;
+  ownPublicVersion = snapshot.publicVersion;
+  applyOwnAvatar();
+}
 /** People's shown image: the private one for connections (decrypted here), else the public one. */
 const peerImages = new Map<string, { key: string; url: string | null; ai: boolean; at: number; kind: ProfileImageKind | null; loading?: boolean }>();
 const cachedFeedAvatars = new Map<string, string>();
@@ -384,14 +432,16 @@ async function imageUrl(person: string, kind: ProfileImageKind, size: "small" | 
   const bytes = await core<ArrayBuffer>("profile_image", { person, kind, size });
   return URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
 }
-function setOwnImage(kind: ProfileImageKind, image: { url: string; ai: boolean; sizes: number } | null) {
+function setOwnImage(kind: ProfileImageKind, image: OwnThumbnail | null) {
   const old = ownImages[kind]?.url;
-  if (old && old !== image?.url) {
+  if (old) {
     URL.revokeObjectURL(old);
     dropSized(old);
   }
-  ownImages[kind] = image;
+  const url = image ? blobUrl(image.bytes) : null;
+  ownImages[kind] = image && url ? { ...image, url } : null;
   ownPictureSizes[kind] = image?.sizes ?? 0;
+  return url;
 }
 /** Own avatar: the private photo (you see what people you've met see), else the public one. */
 function applyOwnAvatar() {
@@ -409,8 +459,21 @@ function applyOwnAvatar() {
  * changed. A private one that is pending or fails to download shows as loading and is asked for
  * again with backoff; it never falls back to the public picture.
  */
-async function refreshOwnImages() {
+function refreshOwnImages() {
+  if (ownPhotoRefresh) return ownPhotoRefresh;
+  const refresh = (async () => {
+    await ownPhotoOpening;
+    await syncOwnImages();
+  })().finally(() => {
+    if (ownPhotoRefresh === refresh) ownPhotoRefresh = undefined;
+  });
+  return ownPhotoRefresh = refresh;
+}
+
+async function syncOwnImages() {
   if (session.phase !== "signed_in") return;
+  const generation = ownPhotoGeneration;
+  const before = [ownImages.private, ownImages.public];
   lastOwnImagePoll = Date.now();
   const account = session.status?.account?.id;
   const status = await core<ImageStatus>("profile_image_status", { person: "me" });
@@ -418,39 +481,37 @@ async function refreshOwnImages() {
   const publicVersion = status.public?.version ?? null;
   const needPrivate = status.private && (privateKey !== ownPrivateKey || !ownImages.private);
   const needPublic = !!status.public && (publicVersion !== ownPublicVersion || !ownImages.public);
-  const [privateUrl, publicUrl] = await Promise.all([
-    needPrivate ? imageUrl("me", "private").catch(() => null) : undefined,
-    needPublic ? imageUrl("me", "public").catch(() => null) : undefined,
+  const loadThumbnail = (kind: ProfileImageKind) =>
+    core<ArrayBuffer>("profile_image", { person: "me", kind, size: "small" }).catch(() => null);
+  const [privateBytes, publicBytes] = await Promise.all([
+    needPrivate ? loadThumbnail("private") : undefined,
+    needPublic ? loadThumbnail("public") : undefined,
   ]);
-  if (session.phase !== "signed_in" || session.status?.account?.id !== account) {
-    for (const url of [privateUrl, publicUrl]) if (url) URL.revokeObjectURL(url);
-    return;
-  }
+  if (generation !== ownPhotoGeneration || session.phase !== "signed_in" || session.status?.account?.id !== account
+      || before[0] !== ownImages.private || before[1] !== ownImages.public) return;
   let pending = !!status.pending;
   if (!status.private) {
     setOwnImage("private", null);
     ownPrivateKey = null;
-  } else if (privateUrl) {
-    setOwnImage("private", { url: privateUrl, ai: false, sizes: status.sizes?.private ?? 2 });
+  } else if (privateBytes) {
+    setOwnImage("private", { bytes: new Uint8Array(privateBytes), ai: false, sizes: status.sizes?.private ?? 2 });
     ownPrivateKey = privateKey;
-  } else if (privateUrl === null) {
-    // It exists but didn't download (yet): loading, asked again below.
-    setOwnImage("private", null);
-    ownPrivateKey = null;
-    pending = true;
+  } else if (privateBytes === null) {
+    pending ||= !ownImages.private;
   }
   if (!status.public) {
     setOwnImage("public", null);
     ownPublicVersion = null;
-  } else if (publicUrl) {
-    setOwnImage("public", { url: publicUrl, ai: !!status.public.ai, sizes: status.sizes?.public ?? 2 });
+  } else if (publicBytes) {
+    setOwnImage("public", { bytes: new Uint8Array(publicBytes), ai: !!status.public.ai, sizes: status.sizes?.public ?? 2 });
     ownPublicVersion = publicVersion;
   }
+  if (before[0] !== ownImages.private || before[1] !== ownImages.public) saveOwnPhotos(account);
   ownPrivatePending = pending;
   applyOwnAvatar();
   if (ownRetry) clearTimeout(ownRetry);
   ownRetry = undefined;
-  if (pending) ownRetry = setTimeout(() => void refreshOwnImages().catch(() => {}), pendingRetryMs(ownRetryAttempt++));
+  if (pending || privateBytes === null) ownRetry = setTimeout(() => void refreshOwnImages().catch(() => {}), pendingRetryMs(ownRetryAttempt++));
   else ownRetryAttempt = 0;
 }
 /** Own pictures and backgrounds again when due (`after` ms since the last check). */
@@ -553,6 +614,8 @@ function refreshPeerImages(): Promise<void> {
   return refresh;
 }
 function forgetProfileImages() {
+  ownPhotoGeneration += 1;
+  ownPhotoOpening = ownPhotoRefresh = undefined;
   peerImageGeneration += 1;
   peerImageRefresh = undefined;
   peerImageAgain = false;
@@ -603,6 +666,10 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
   },
   async set(kind, { small, medium, large, aiProvenance }, options) {
     if (session.phase !== "signed_in") throw new Error("403: account_required");
+    const generation = ownPhotoGeneration;
+    const account = session.status?.account?.id;
+    const smallBytes = await small.arrayBuffer();
+    const privateKey = kind === "private" ? await sha256Hex(smallBytes) : null;
     if (kind === "private") {
       const { checkPrivatePhoto } = await import("../private-photo/check");
       await checkPrivatePhoto(large);
@@ -611,27 +678,31 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
       kind === "private" ? "private_profile_image_set_checked" : "profile_image_set",
       { kind, small: await base64(small), medium: await base64(medium), ai_provenance: aiProvenance, ...(options?.samePicture ? { same_picture: true } : {}) },
       await large.arrayBuffer());
-    const url = URL.createObjectURL(small);
-    setOwnImage(kind, { url, ai: kind === "public" && !!r.ai, sizes: 3 });
+    if (generation !== ownPhotoGeneration || session.status?.account?.id !== account) throw new Error("403: account_required");
+    const url = setOwnImage(kind, { bytes: new Uint8Array(smallBytes), ai: kind === "public" && !!r.ai, sizes: 3 });
     if (kind === "private") {
       ownPrivatePending = false;
-      ownPrivateKey = await sha256Hex(await small.arrayBuffer());
+      ownPrivateKey = privateKey;
     } else ownPublicVersion = r.version ?? null;
     // The bigger sizes are on this device already: no download for the profile circle or full screen.
     sizedImages.set(`me|${url}|medium`, Promise.resolve(URL.createObjectURL(medium)));
     sizedImages.set(`me|${url}|large`, Promise.resolve(URL.createObjectURL(large)));
     applyOwnAvatar();
+    saveOwnPhotos(session.status?.account?.id);
     // The badge follows the picture only when it was the same file or clearly the same person.
     return { ai: kind === "public" && !!r.ai, verification: r.verification };
   },
   async remove(kind) {
+    const generation = ownPhotoGeneration;
     await core("profile_image_remove", { kind });
+    if (generation !== ownPhotoGeneration) return;
     setOwnImage(kind, null);
     if (kind === "private") {
       ownPrivatePending = false;
       ownPrivateKey = null;
     } else ownPublicVersion = null;
     applyOwnAvatar();
+    saveOwnPhotos(session.status?.account?.id);
   },
   sized(person, shown, size) {
     const key = `${person}|${shown}|${size}`;
@@ -1572,6 +1643,7 @@ function signedIn(status: CoreStatus) {
   demo.me.handle = `@${name}`;
   // Never the fixture person's picture: the generated avatar until the own images are loaded.
   demo.me.avatar = ownPrivatePending ? LOADING_AVATAR : ownImages.private?.url ?? ownImages.public?.url ?? "";
+  ownPhotoOpening = restoreOwnPhotos(status.account?.id).catch(() => {});
   demo.me.location = "";
   demo.me.currentCity = null;
   demo.me.homeCity = "";
@@ -1649,6 +1721,7 @@ export function applyGuestMe() {
 export function adoptStatus(status: CoreStatus) {
   if (!status.signed_in) return;
   if (status.anonymous) {
+    void clearOwnPhotos();
     rememberOwnKey(status);
     session.status = status;
     session.phase = "guest";
@@ -2878,6 +2951,7 @@ let wiping = false;
 export function stopCore() {
   stopSyncLoop();
   forgetProfileImages();
+  void clearOwnPhotos();
   cancelFeedSave();
   void import("../calls/real").then(({ stopRealCalls }) => stopRealCalls());
   stopSocial();
@@ -3241,6 +3315,7 @@ function checkCachedAccount(started: Started) {
     if (!started.signed_in && !started.locked_elsewhere) {
       void clearChatList();
       void clearFeed();
+      void clearOwnPhotos();
     }
     return;
   }

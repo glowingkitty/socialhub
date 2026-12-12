@@ -406,6 +406,9 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     await commit().catch(() => {});
     throw error;
   }
+  // This projection reads the already durable journal and cannot change it. Pending relay
+  // acknowledgements are flushed by the next live call, after the cached history is shown.
+  if (m.op === "chat_messages" && (m.args as { local?: boolean } | undefined)?.local === true) return { result };
   if (m.op === "sign_out") await clearDevice();
   else {
     // A fresh sign-in replaces older device state: its first commit stores the new master key.
