@@ -68233,6 +68233,40 @@
       },
       "comment": "Noun: stands in for a post's text when it only has a photo"
     },
+    "posts.mediaUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo or video not available"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto oder Video nicht verfügbar"
+          }
+        }
+      }
+    },
+    "posts.mediaUnavailableShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht verfügbar"
+          }
+        }
+      }
+    },
     "posts.mediaVideo": {
       "extractionState": "manual",
       "localizations": {

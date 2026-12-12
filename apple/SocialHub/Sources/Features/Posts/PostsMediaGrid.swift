@@ -127,7 +127,17 @@ private struct PostGridTile: View {
         Button(action: action) {
             GeometryReader { proxy in
                 Group {
-                    if post.pendingMediaCount > 0 {
+                    if post.pendingMediaCount > 0, model.liveMediaUnavailable.contains(post.id) {
+                        // Could not be loaded (web `.post-grid-unavailable`); the post opens to Try again.
+                        Rectangle().fill(theme.surfaceStrong)
+                            .overlay {
+                                Text(L10n.Posts.mediaUnavailableShort)
+                                    .font(.lexend(12))
+                                    .foregroundStyle(theme.muted)
+                                    .multilineTextAlignment(.center)
+                                    .padding(8)
+                            }
+                    } else if post.pendingMediaCount > 0 {
                         // Still decrypting (web `.post-grid-pending`): the square stays.
                         Rectangle().fill(theme.surfaceStrong)
                     } else if let first {

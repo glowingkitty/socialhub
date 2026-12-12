@@ -323,10 +323,18 @@ struct RootView: View {
                 // Media sync: the next background refresh (new media kept while the app is closed).
                 if phase == .background { MediaSyncBackground.shared.schedule() }
                 if phase == .active { model.scheduleMediaPass() }
+                // Post media that failed while the device was locked (a call or a push started
+                // the app in the background) or for a passing reason loads again.
+                if phase == .active { model.retryLiveMediaAfterUnlock() }
                 #if os(iOS)
                 if phase == .active { SpotlightSearch.shared.update(model.spotlightSnapshot) }
                 #endif
             }
+            #if os(iOS)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+                model.retryLiveMediaAfterUnlock()
+            }
+            #endif
             // Own post links, `/p/<id>`, share links `/s/<token>#k=<key>` (they open the
             // author's profile with the post pinned) and invite links `/i/<token>#f=…&n=…` (the
             // invite sheet over People); universal links arrive as a browsing activity whose

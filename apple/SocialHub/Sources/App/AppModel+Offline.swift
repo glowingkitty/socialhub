@@ -74,7 +74,9 @@ extension AppModel {
 
     /// Before the network answers (or offline): the feed of the last visit, once per launch.
     func restoreFeedCache() {
-        guard DataMode.live, !feedCacheRestored, let live = guest.live, live.isSignedIn else { return }
+        // Locked (started in the background): the sealed record and the media files can't be read
+        // or written yet; the next refresh after unlocking restores it.
+        guard DataMode.live, !feedCacheRestored, ProtectedData.available, let live = guest.live, live.isSignedIn else { return }
         feedCacheRestored = true
         guard let plain = Self.feedVault.load(), let snapshot = FeedSnapshot.decoded(plain) else { return }
         guard snapshot.account == live.status?.accountId else {

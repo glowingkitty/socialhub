@@ -13,6 +13,7 @@
 // dialog), frontend/src/lib/pages/ProfilePage.tsx
 // (author page), frontend/src/lib/demo-post-store.ts (registerRemoteMedia)
 import SwiftUI
+import os
 import SocialHubKit
 
 /// A post dialog over the shell.
@@ -167,6 +168,9 @@ extension AppModel {
         // The newest posts of the last visit first (offline: until the network is back).
         restoreFeedCache()
         do { try await live.refreshFeed() } catch { return }
+        // A refreshed feed tries failed media again, gone media included (web: registering again).
+        liveMediaGone.removeAll()
+        retryLiveMediaAfterUnlock()
         mirrorLive()
         scheduleFeedCacheSave()
         // "Around you" shows upcoming events: keep them fresh with the feed (web real.ts).
@@ -277,6 +281,12 @@ extension AppModel {
     /// launch (web `registerRemoteMedia`): the thumb first (grid; its size reserves the card's
     /// space), then the feed size for cards. The full photo or the video waits for the viewer.
     func loadLiveMedia() {
+        // Locked device (a call or a push woke the app in the background): decrypted media is
+        // written with complete file protection, which the system refuses until the device is
+        // unlocked. Nothing is tried, so nothing is marked failed; `retryLiveMediaAfterUnlock`
+        // loads it once protected data is available again (Marco, 12 Dec 2026: every post photo
+        // stayed a grey placeholder for the rest of the session).
+        guard ProtectedData.available else { return }
         let itemsByPost = publicPostMedia.merging(guest.live?.postMediaItems ?? [:]) { _, signedIn in signedIn }
         for (postId, items) in itemsByPost
         where liveMedia[postId] == nil && !liveMediaLoading.contains(postId) && !liveMediaFailed.contains(postId) {
@@ -292,10 +302,12 @@ extension AppModel {
                         stored.append(try store.storeLiveFirst(item, part: first, data: data))
                     }
                     liveMedia[postId] = stored
+                    liveMediaAttempts[postId] = nil
+                    liveMediaUnavailable.remove(postId)
                     liveMediaRevision += 1
                 } catch {
                     store.remove(stored)
-                    liveMediaFailed.insert(postId)
+                    liveMediaFailedOnce(postId, error)
                 }
                 liveMediaLoading.remove(postId)
                 guard liveMedia[postId] != nil else { return }
@@ -313,10 +325,57 @@ extension AppModel {
         }
     }
 
+    nonisolated static let postMediaLog = Logger(subsystem: "dev.socialhub.app", category: "post-media")
+
+    /// A post's thumbs failed: tried again after 2 s and 8 s, then "not available" (Try again).
+    /// Media the server no longer has says so at once. A failure while the device locked (the
+    /// files can't be written) is not counted: it loads again after unlocking.
+    func liveMediaFailedOnce(_ postId: String, _ error: Error) {
+        guard ProtectedData.available else { return }
+        let attempt = (liveMediaAttempts[postId] ?? 0) + 1
+        liveMediaAttempts[postId] = attempt
+        let gone = LiveMediaRetry.gone(String(describing: error))
+        Self.postMediaLog.error("post media failed (attempt \(attempt), gone \(gone)): \(CoreErrors.code(error), privacy: .public)") // i18n-ignore: log
+        if gone { liveMediaGone.insert(postId) }
+        liveMediaFailed.insert(postId)
+        guard !gone, let delay = LiveMediaRetry.delay(afterAttempt: attempt) else {
+            liveMediaUnavailable.insert(postId)
+            return
+        }
+        Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, self.liveMediaFailed.contains(postId), !self.liveMediaGone.contains(postId) else { return }
+            self.liveMediaFailed.remove(postId)
+            self.loadLiveMedia()
+        }
+    }
+
+    /// The card's Try again: three more attempts.
+    func retryLiveMedia(_ postId: String) {
+        liveMediaAttempts[postId] = nil
+        liveMediaGone.remove(postId)
+        liveMediaFailed.remove(postId)
+        liveMediaUnavailable.remove(postId)
+        loadLiveMedia()
+    }
+
+    /// Unlocked, back in the foreground or a refreshed feed: posts that failed for a passing
+    /// reason try again, and the views read their files again (a file can't be read while the
+    /// device is locked).
+    func retryLiveMediaAfterUnlock() {
+        guard ProtectedData.available else { return }
+        let retry = liveMediaFailed.subtracting(liveMediaGone)
+        liveMediaFailed.subtract(retry)
+        for id in retry { liveMediaAttempts[id] = nil }
+        liveMediaUnavailable.subtract(retry)
+        liveMediaRevision += 1
+        loadLiveMedia()
+    }
+
     /// The viewer opened a live post: fetch its full photos, or the video and its full poster
     /// (web `loadFullMedia`), once per launch.
     func loadFullLiveMedia(_ postId: String) {
-        guard let items = guest.live?.postMediaItems[postId] ?? publicPostMedia[postId],
+        guard ProtectedData.available, let items = guest.live?.postMediaItems[postId] ?? publicPostMedia[postId],
               liveMedia[postId] != nil, !liveMediaFull.contains(postId) else { return }
         liveMediaFull.insert(postId)
         let store = postMedia
@@ -367,6 +426,9 @@ extension AppModel {
         liveMedia = [:]
         publicPostMedia = [:]
         liveMediaFailed = []
+        liveMediaAttempts = [:]
+        liveMediaGone = []
+        liveMediaUnavailable = []
         liveMediaFull = []
         // An unfinished post belongs to this account (web real.ts signOut → discardPostDraft).
         postDraft.clear()

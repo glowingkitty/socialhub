@@ -65,6 +65,36 @@ header[data-component="PostCard"] {
   display: block;
   background: linear-gradient(100deg, var(--surface-strong) 30%, var(--surface-soft) 50%, var(--surface-strong) 70%);
 }
+/* Media that could not be loaded after its retries: said plainly, with Try again. */
+.post-media-unavailable[data-component="PostCard"] {
+  position: relative;
+}
+.post-media-unavailable[data-component="PostCard"] .post-media[data-component="PostCard"] {
+  background: var(--surface-strong);
+}
+.post-media-unavailable-note[data-component="PostCard"] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.post-media-retry[data-component="PostCard"] {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
 .play-symbol[data-component="PostCard"] {
   position: absolute;
   inset-block: 50% auto; inset-inline: 50% auto;

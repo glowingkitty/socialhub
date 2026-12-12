@@ -14,6 +14,7 @@ import SocialHubKit
 
 extension AppModel {
     func applyPostsPreview(_ variant: String) {
+        if variant == "mediaUnavailable" { applyMediaUnavailablePreview(); return }
         guard variant == "ai" || variant == "aiFilterPinned" else { return }
         let files = postDraft.files
         let store = postMedia
@@ -69,5 +70,22 @@ extension AppModel {
         }
         // This launch only: not remembered on the device.
         hideAiMedia = true
+    }
+}
+
+extension AppModel {
+    /// UI tests (`-SHPostsPreview mediaUnavailable`): the feed's first photo post as a live post
+    /// whose media could not be loaded (web `.post-media-unavailable`): "Photo or video not
+    /// available" with Try again instead of a silent placeholder (Marco, 12 Dec 2026).
+    func applyMediaUnavailablePreview() {
+        let me = state.me.id
+        guard let index = state.posts.firstIndex(where: { $0.authorId != me && $0.image != nil }) else { return }
+        var post = state.posts[index]
+        post.id = "media-unavailable"
+        post.image = nil
+        post.attachments = nil
+        post.mediaCount = 1
+        state.posts.insert(post, at: index)
+        liveMediaUnavailable.insert(post.id)
     }
 }

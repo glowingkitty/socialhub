@@ -73,3 +73,13 @@
   inset: 0;
   background: linear-gradient(100deg, var(--surface-strong) 30%, var(--surface-soft) 50%, var(--surface-strong) 70%);
 }
+
+/* A tile whose media could not be loaded says so (the post opens to Try again). */
+.post-grid-unavailable {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.8rem;
+}

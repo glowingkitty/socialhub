@@ -1320,6 +1320,14 @@ STATES.push(
     measure: [".ai-hidden-note", ".ai-hidden-note .text-button", ".latest-own-collapsed", ".latest-own-collapsed .media-ai", latestOwnHeading] },
 );
 
+// Post media that could not be loaded (Marco, 12 Dec 2026): the card says so with Try again.
+// The native PostMediaUnavailableUITests take the same name with `-SHPostsPreview mediaUnavailable`.
+STATES.push(
+  { id: "post-media-unavailable", path: "/dev/preview/PostsOverview", query: { chrome: "0", variant: "mediaUnavailable" },
+    devices: guestSocialDevices, explicit: true,
+    measure: [".post-media-unavailable", ".post-media-unavailable-note", ".post-media-retry"] },
+);
+
 // Paging, "Around you" and AI labels (28 Nov 2026). Bare component previews (local dev server);
 // the native PostsPagingUITests take the same names in the app: the Posts feed and grid scrolled
 // to the first break, and the AI preview posts (`-SHPostsPreview ai`, post-preview-media.ts).

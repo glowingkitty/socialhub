@@ -7712,6 +7712,10 @@ extension L10n {
         public static var mapOfPosts: String { L10n.string("posts.mapOfPosts", "Map of posts") }
         /// Photo
         public static var mediaPhoto: String { L10n.string("posts.mediaPhoto", "Photo") }
+        /// Photo or video not available
+        public static var mediaUnavailable: String { L10n.string("posts.mediaUnavailable", "Photo or video not available") }
+        /// Not available
+        public static var mediaUnavailableShort: String { L10n.string("posts.mediaUnavailableShort", "Not available") }
         /// Video
         public static var mediaVideo: String { L10n.string("posts.mediaVideo", "Video") }
         /// {count, plural, other {# more}}

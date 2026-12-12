@@ -11,7 +11,7 @@ import MediaThumbnail from "./MediaThumbnail";
 import AudienceIcon from "./AudienceIcon";
 import DummyLabel from "./DummyLabel";
 import { Highlight } from "#lib/search";
-import { pendingMediaCount, postMedia } from "#lib/demo-post-store";
+import { mediaUnavailable, pendingMediaCount, postMedia, retryRemoteMedia } from "#lib/demo-post-store";
 import { aiDisclosure, mediaIsAi, postHasAi } from "#lib/post-ai";
 import MediaBadges from "./MediaBadges";
 import { mediaDuration } from "#lib/demo-post-media";
@@ -88,6 +88,8 @@ export default function PostCard(props: Props) {
   const shape = portrait ? "portrait" : "landscape";
   // A real post whose thumbs are still decrypting keeps a media box, so nothing jumps later.
   const pending = !first && !post.image && !post.video && pendingMediaCount(post) > 0;
+  // Never a silent placeholder: media that could not be loaded says so and offers Try again.
+  const unavailable = pending && mediaUnavailable(post);
   const ai = postHasAi(post);
   const videoPlaceholderVisible = !!post.video && videoOff(post.video);
   const heart = useRef<SVGSVGElement>(null);
@@ -353,7 +355,17 @@ export default function PostCard(props: Props) {
           <Highlight text={reference?.text ?? gatherings.text} query={query} />
           {reference && <a className="post-reference" href={reference.url}>{t("posts.openOriginal")}</a>}
         </p>
-        {pending ? (
+        {unavailable ? (
+          <div className="media-button post-media-pending post-media-unavailable" role="group" aria-label={t("posts.mediaUnavailable")} data-component="PostCard">
+            <span className="post-media" data-component="PostCard" />
+            <span className="post-media-unavailable-note" data-component="PostCard">
+              <span>{t("posts.mediaUnavailable")}</span>
+              <button type="button" className="post-media-retry" data-component="PostCard" onClick={() => retryRemoteMedia(post.id)}>
+                {t("common.retry")}
+              </button>
+            </span>
+          </div>
+        ) : pending ? (
           <div className="media-button post-media-pending" role="img" aria-label={t("posts.a11yLoadingMedia")} data-component="PostCard">
             <span className="post-media" data-component="PostCard" />
           </div>

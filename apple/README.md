@@ -215,6 +215,20 @@ App Store Connect manages the distribution territories. For French App Store dis
 upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
+- Post photos that can't be loaded (12 Dec 2026, iPhone build 202612120018: every post photo,
+  own posts included, stayed a grey box). Cause: decrypted post media is written with complete
+  file protection; a call or push that started the app while the iPhone was locked made every
+  write fail, and the failure was remembered for the whole session. Now nothing is decrypted
+  while protected data is unavailable, unlocking/foreground/feed refresh try again, two retries
+  (2 s, 8 s), then "Photo or video not available" with Try again; gone media says so at once.
+  New: kit `LiveMediaRetryTests` (same rules as the web unit spec), UI
+  `PostMediaUnavailableUITests` (`-SHPostsPreview mediaUnavailable`, screenshot
+  `<device>-<appearance>-post-media-unavailable`, web reference `post-media-unavailable`). Kit
+  compiled on Linux (`swift build --build-tests`); app and UI test files `swiftc -parse` only.
+  Parity: same states, texts, retry delays and gone rules on web and Apple. Allowed differences:
+  the locked-device check and retry on unlock are Apple-only (platform convention; the web has no
+  file protection); the Try again tap has a haptic on Apple (haptics). The latest-own row marks an
+  unavailable thumb with a warning sign on both.
 - On-device model downloads (12 Dec 2026). `OnDeviceModelPolicyTests` checks the inclusive 30 MB cutoff and classifies both native transcription models. `TranscriptionUITests.testLargeTranscriberAsksBeforeDownloading` checks the size and cancellation, and `testWhileTheModelDownloadsTheBubbleShowsProgress` captures the progress ring. Web consent and progress references use the larger read-aloud model. Whistle’s web progress screenshot shows the small-model “Transcribing…” state. Storage uses the same per-model name, size and Delete action. Web uses Cache Storage/OPFS. Apple uses Application Support, with a different speech engine and corresponding consent because the Apple download exceeds the threshold.
 - Swipe back and chat list order (12 Dec 2026). `InteractivePopTests` (kit) checks the commit
   threshold, flick and parallax numbers shared with the web; `ChatActionsTests.testListOrderIsNewestActivityFirstPinnedOnTop`

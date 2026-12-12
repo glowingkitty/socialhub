@@ -126,7 +126,12 @@ struct LatestOwnRow: View {
         let first = post.attachments?.first
         let video = first?.isVideo == true || post.video != nil
         return Group {
-            if post.pendingMediaCount > 0 {
+            if post.pendingMediaCount > 0, model.liveMediaUnavailable.contains(post.id) {
+                // Could not be loaded: a clear mark instead of a grey square (web gridImageSrc).
+                Rectangle().fill(theme.surfaceStrong)
+                    .overlay { Image(systemName: "exclamationmark.triangle").font(.system(size: 14)).foregroundStyle(theme.muted) }
+                    .accessibilityLabel(L10n.Posts.mediaUnavailable)
+            } else if post.pendingMediaCount > 0 {
                 Rectangle().fill(theme.surfaceStrong)
             } else if let first {
                 LocalPostImage(attachment: first, part: .thumb)
