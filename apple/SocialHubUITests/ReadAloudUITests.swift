@@ -51,8 +51,9 @@ final class ReadAloudUITests: SocialHubUITestCase {
         let speed = app.staticTexts["read-aloud-download-speed"]
         waitFor(amount)
         waitFor(speed)
-        XCTAssertTrue(amount.label.contains("176.4") && amount.label.contains("401.3"), amount.label)
-        XCTAssertTrue(speed.label.contains("4.3"), speed.label)
+        // The UI can be English while the device's region uses decimal commas.
+        XCTAssertNotNil(amount.label.range(of: #"176[.,]4 MB of 401[.,]3 MB"#, options: .regularExpression), amount.label)
+        XCTAssertNotNil(speed.label.range(of: #"4[.,]3 MB/s"#, options: .regularExpression), speed.label)
         snapshot(app, "\(device)-light-read-aloud-details")
         cancel.tap()
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 4))

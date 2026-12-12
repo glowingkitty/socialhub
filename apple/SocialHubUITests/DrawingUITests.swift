@@ -3,7 +3,10 @@ import XCTest
 
 final class DrawingUITests: SocialHubUITestCase {
     private func canvas(_ app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any)["drawing-canvas"].firstMatch
+        // The sketch sheet can propagate its identifier to the hosted UIKit view.
+        app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ OR label == %@", "drawing-canvas", "Drawing canvas"
+        )).firstMatch
     }
 
     func testMultipleSketchesOnOnePost() {
@@ -49,8 +52,17 @@ final class DrawingUITests: SocialHubUITestCase {
             let finish = board.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: end))
             start.press(forDuration: 0.05, thenDragTo: finish)
         }
-        XCTAssertTrue(app.buttons["Add sketch"].isEnabled)
-        XCTAssertTrue(app.buttons["Undo drawing"].isEnabled)
+        let add = app.buttons["Add sketch"]
+        let undo = app.buttons["Undo drawing"]
+        let redo = app.buttons["Redo drawing"]
+        XCTAssertTrue(add.isEnabled)
+        for _ in 0..<3 {
+            XCTAssertTrue(undo.isEnabled, "Each stroke should be an independent edit")
+            undo.tap()
+        }
+        XCTAssertFalse(add.isEnabled, "Three undos should leave a blank sketch")
+        for _ in 0..<3 { redo.tap() }
+        XCTAssertTrue(add.isEnabled)
         snapshot(app, "\(device)-light-sketch-multiple-strokes")
     }
 
