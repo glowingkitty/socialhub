@@ -380,6 +380,15 @@ impl<T: Transport> Client<T> {
         self.create_group_with_community(name, members, None, Some(community_id), None)
     }
 
+    pub(crate) fn create_community_general(
+        &mut self,
+        community_id: &str,
+        photo: Option<(&[u8], &[u8])>,
+        evidence: Option<&Value>,
+    ) -> Result<String> {
+        self.create_group_with_community("General", &[], photo, Some(community_id), evidence)
+    }
+
     fn create_group_with_community(
         &mut self,
         name: &str,

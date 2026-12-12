@@ -61,6 +61,31 @@ impl<T: Transport> Client<T> {
         self.post_json("/communities", body)?;
         Ok(id)
     }
+    pub fn create_community_with_general(
+        &mut self,
+        details: &Value,
+        photo: Option<(&[u8], &[u8])>,
+        evidence: Option<&Value>,
+    ) -> Result<Value> {
+        ensure!(!self.is_anonymous(), "account_required");
+        let id = text(&details["id"])?;
+        let title = self.check_group_name(text(&details["title"])?)?;
+        let mut body = details.clone();
+        body["title"] = json!(title);
+        self.post_json("/communities", body)?;
+
+        // A retry after the first commit can reuse the already-created channel.
+        let chats = self.chat_list()?;
+        let existing = array(&chats["chats"])?
+            .iter()
+            .find(|chat| chat["community_id"] == id && chat["sequence"].as_u64().unwrap_or(0) > 0);
+        let channel = match existing {
+            Some(chat) => text(&chat["id"])?.to_owned(),
+            None => self.create_community_general(id, photo, evidence)?,
+        };
+        Ok(json!({"id":id,"channel_id":channel}))
+    }
+
     /// The community as anyone sees it, with your membership or request.
     pub fn community(&mut self, id: &str) -> Result<Value> {
         self.get(&format!("/communities/{id}"))

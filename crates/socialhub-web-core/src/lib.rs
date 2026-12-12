@@ -1523,6 +1523,30 @@ impl<T: Transport + Clone> Session<T> {
             "community_create" => self.authed(|c| {
                 Ok(json!({"id": c.community_create(arg(args, "title")?, args["space_id"].as_str())?}))
             })?,
+            "community_create_with_general" => {
+                let thumb = group_photo_thumb(args)?;
+                let photo = thumb.as_deref().zip(bytes);
+                let details = &args["details"];
+                self.authed(|c| c.create_community_with_general(details, photo, args.get("evidence")))?
+            }
+            "space_communities" => self.authed(|c| {
+                c.get(&format!("/public/spaces/{}/communities", arg(args, "space")?))
+            })?,
+            "space_community_links" => self.authed(|c| {
+                c.get(&format!("/spaces/{}/community-links", arg(args, "space")?))
+            })?,
+            "space_community_approve" => self.authed(|c| {
+                c.post_json(&format!("/spaces/{}/community-links/{}/approve",
+                    arg(args,"space")?, arg(args,"id")?), json!({}))
+            })?,
+            "community_spaces" => self.authed(|c| {
+                c.get(&format!("/communities/{}/spaces", arg(args, "id")?))
+            })?,
+            "community_space_link" => self.authed(|c| {
+                let method = if args["remove"] == true { "DELETE" } else { "PUT" };
+                c.call(method, &format!("/communities/{}/spaces/{}", arg(args,"id")?, arg(args,"space")?),
+                    None, BTreeMap::new())
+            })?,
             "community_channel_create" => {
                 let members: Vec<String> = serde_json::from_value(args["members"].clone())
                     .unwrap_or_default();
