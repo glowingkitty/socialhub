@@ -115,6 +115,7 @@ extension AppModel {
         state = repository.loadState()
         settings = DemoSettings()
         routes = [:]
+        clearChatPresentation()
         profileViews = [:]
         searches = [:]
         sorts = [:]

@@ -38,7 +38,7 @@ struct ChatsScreen: View {
     private var conversations: [Conversation] {
         // An unsent request chat stays out of the list until its first message goes (RequestChats.swift).
         var open: String?
-        if case .chat(let id)? = model.routes[.chats]?.last { open = id }
+        if case .chat(let id)? = model.topRoute { open = id }
         let filtered = ChatList.filter(RequestChats.listed(model.state.conversations, openId: open), search: search, filter: model.chatFilter,
                                        person: { model.person($0) }, met: { model.chatMet($0) })
         return ChatActions.listOrder(filtered, archived: showArchived)
@@ -207,7 +207,7 @@ struct ChatsScreen: View {
     }
 
     private func isOpen(_ channels: [Conversation]) -> Bool {
-        guard case .chat(let id)? = model.routes[.chats]?.last else { return false }
+        guard case .chat(let id)? = model.topRoute else { return false }
         return channels.contains { $0.id == id }
     }
 

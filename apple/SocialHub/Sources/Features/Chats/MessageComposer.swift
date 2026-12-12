@@ -43,6 +43,7 @@ struct MessageComposer: View {
     /// keeps running while you move around the app, and its draft comes back here.
     var voiceChat: (id: String, title: String)? = nil
     var voiceSession: VoiceSession? = nil
+    var draftChatID: String? = nil
     var onSchedule: (@MainActor (String, Date, ChatLinkPreview?, [ChatMention]) async throws -> Void)? = nil
 
     /// Prepares a chosen photo or video at once (the tile's thumbnail, progress 0…1).
@@ -56,9 +57,23 @@ struct MessageComposer: View {
     /// The camera (web ChatCamera): iPhone and iPad open the system camera, the Mac an in-app one.
     @State private var cameraRequest: ChatCameraRequest?
 
-    @State private var draft = ""
+    @State private var localDraft = ""
+    private var draft: String {
+        get { draftChatID.flatMap { model.chatDrafts[$0] } ?? localDraft }
+        nonmutating set {
+            if let draftChatID { model.chatDrafts[draftChatID] = newValue.isEmpty ? nil : newValue }
+            else { localDraft = newValue }
+        }
+    }
     // "@" mentions: what was picked, the highlighted row, and the draft the picker was closed for.
-    @State private var chosenMentions: [ChatMention] = []
+    @State private var localMentions: [ChatMention] = []
+    private var chosenMentions: [ChatMention] {
+        get { draftChatID.flatMap { model.chatDraftMentions[$0] } ?? localMentions }
+        nonmutating set {
+            if let draftChatID { model.chatDraftMentions[draftChatID] = newValue.isEmpty ? nil : newValue }
+            else { localMentions = newValue }
+        }
+    }
     @State private var mentionActive = 0
     @State private var mentionDismissed: String?
     private var mentionQuery: (prefix: String, query: String)? {
@@ -457,7 +472,7 @@ struct MessageComposer: View {
     private var inputWrap: some View {
         HStack(alignment: .bottom, spacing: 0) {
             if holding, let live, let hold { holdStrip(live, hold) } else {
-            TextField("", text: $draft, prompt: Text(L10n.Chats.composerPlaceholder).foregroundStyle(theme.muted), axis: .vertical)
+            TextField("", text: Binding(get: { draft }, set: { draft = $0 }), prompt: Text(L10n.Chats.composerPlaceholder).foregroundStyle(theme.muted), axis: .vertical)
                 .font(.lexend(16))
                 .foregroundStyle(theme.ink)
                 .lineLimit(1...5)

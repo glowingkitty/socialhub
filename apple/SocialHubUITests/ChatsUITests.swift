@@ -61,6 +61,49 @@ final class ChatsUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons["chat-christopher"].label.contains("unread"))
     }
 
+    func testTabSwitchRestoresOpenChatScrollAndDraft() {
+        let app = launch(section: "chats")
+        let row = app.buttons["chat-makers"]
+        waitFor(row)
+        row.tap()
+        let log = app.descendants(matching: .any)["chat-messages"].firstMatch
+        let latest = app.buttons["chat-jump-latest"]
+        let field = app.descendants(matching: .any)["message-field"].firstMatch
+        waitFor(field)
+        let draft = "I can bring the spare lamp."
+        typeText(into: field, draft)
+        waitFor(log)
+        #if os(iOS)
+        log.swipeDown(velocity: .slow)
+        #else
+        log.scroll(byDeltaX: 0, deltaY: 300)
+        #endif
+        waitFor(latest)
+
+        let wide = app.windows.firstMatch.frame.width >= 900
+        app.buttons["tab-posts"].tap()
+        XCTAssertTrue(app.buttons["tab-posts"].isSelected)
+        if wide { waitFor(log) }
+        else { XCTAssertTrue(log.waitForNonExistence(timeout: 3)) }
+        app.buttons["my-profile"].tap()
+        XCTAssertTrue(log.waitForNonExistence(timeout: 3))
+        app.buttons["tab-chats"].tap()
+        XCTAssertTrue(app.buttons["tab-chats"].isSelected)
+        waitFor(field)
+        XCTAssertEqual(field.value as? String, draft)
+        waitFor(latest)
+        snapshot(app, "\(device)-light-chat-tab-returned")
+
+        app.buttons["tab-chats"].tap()
+        waitFor(log)
+        if wide { app.buttons["tab-events"].tap() }
+        app.buttons["breadcrumb"].tap()
+        XCTAssertTrue(log.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons[wide ? "tab-events" : "tab-chats"].isSelected)
+        app.buttons["tab-chats"].tap()
+        XCTAssertFalse(log.exists)
+    }
+
     func testViewProfileOpensThePerson() {
         let app = launch(section: "chats")
         waitFor(app.buttons["chat-lena"])

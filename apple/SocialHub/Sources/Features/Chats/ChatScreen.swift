@@ -197,6 +197,7 @@ struct ChatScreen: View {
                                             askAfterSend()
                                         },
                                         voiceChat: (id: chat.id, title: chat.title), voiceSession: model.voice,
+                                        draftChatID: chat.id,
                                         onSchedule: { text, date, preview, mentions in
                                             if let live = model.guest.live, model.guest.isLive {
                                                 try await live.scheduleMessage(in: conversationId, text: text,
@@ -506,7 +507,7 @@ struct RequestComposer: View {
                 // Text only: no stickers, files, photos or voice (web `attachLockedReason`).
                 MessageComposer(onSend: { text, _ in send(text) },
                                 onSticker: { _ in model.notify(MessageRequestCopy.textOnly) },
-                                attachLockedReason: MessageRequestCopy.textOnly)
+                                attachLockedReason: MessageRequestCopy.textOnly, draftChatID: chat.id)
             }
         }
     }
@@ -691,6 +692,13 @@ struct ChatMessageLog: View {
     @State private var nearBottom = true
     @State private var showLatest = false
     @State private var viewportHeight: CGFloat = 0
+    @State private var scrollPosition = ScrollPosition()
+    @State private var started = false
+
+    private struct LogGeometry: Equatable {
+        var top: CGFloat
+        var distanceFromBottom: CGFloat
+    }
 
     private var sidePadding: CGFloat { (width * 0.08).rounded() }
     private var bubbleWidth: CGFloat { min(560, max(120, (width - sidePadding * 2) * 0.86)) }
@@ -827,6 +835,7 @@ struct ChatMessageLog: View {
             }
             // No scroll-hide in a chat (AppRoute.allowsScrollChrome); movement still restarts the
             // shell's idle timer like every scroller.
+            .scrollPosition($scrollPosition)
             .defaultScrollAnchor(.top, for: .alignment)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .onChange(of: jumpCount) { _, _ in
@@ -853,16 +862,27 @@ struct ChatMessageLog: View {
             .accessibilityIdentifier("chat-messages")
             .transformAnchorPreference(key: MessageBubbleBounds.self, value: .bounds) { $0[MessageBubbleBounds.log] = $1 }
             .onAppear {
-                if firstUnread != nil { reader.scrollTo(Self.unreadDivider, anchor: .top) }
-                else { reader.scrollTo(Self.bottomId, anchor: .bottom) }
+                if model.returningToTab, let saved = model.chatScrolls[conversation.id] {
+                    if saved.atBottom { scrollPosition.scrollTo(edge: .bottom) }
+                    else { scrollPosition.scrollTo(y: saved.top) }
+                } else if firstUnread != nil {
+                    reader.scrollTo(Self.unreadDivider, anchor: .top)
+                } else {
+                    reader.scrollTo(Self.bottomId, anchor: .bottom)
+                }
+                started = true
             }
             // A new message keeps you at the newest only when you were there or sent it; reading
             // older messages is never interrupted (web ChatsPage `stick`).
-            .onScrollGeometryChange(for: CGFloat.self) { g in
-                g.contentSize.height - g.visibleRect.maxY
-            } action: { _, distance in
-                nearBottom = distance < 120
-                showLatest = distance > 24
+            .onScrollGeometryChange(for: LogGeometry.self) { g in
+                LogGeometry(top: max(0, g.contentOffset.y + g.contentInsets.top),
+                            distanceFromBottom: g.contentSize.height - g.visibleRect.maxY)
+            } action: { _, geometry in
+                nearBottom = geometry.distanceFromBottom < 120
+                showLatest = geometry.distanceFromBottom > 24
+                if started {
+                    model.chatScrolls[conversation.id] = (geometry.top, geometry.distanceFromBottom <= 2)
+                }
             }
             .onChange(of: conversation.messages.count) { old, new in
                 guard playingMessage == nil, new > old, nearBottom || conversation.messages.last?.authorId == "me" else { return }

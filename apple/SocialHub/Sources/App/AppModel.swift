@@ -121,6 +121,12 @@ final class AppModel: DemoStateHolder {
     private(set) var sectionDirection: Int = 1
     /// Per-section stacks of detail pages.
     var routes: [AppSection: [Route]] = [:]
+    private var tabPane = TabPaneSelection()
+    private var paneOwner: AppSection { tabPane.owner(in: section) }
+    var chatDrafts: [String: String] = [:]
+    var chatDraftMentions: [String: [ChatMention]] = [:]
+    @ObservationIgnored var chatScrolls: [String: (top: CGFloat, atBottom: Bool)] = [:]
+    private(set) var returningToTab = false
     var overlay: ShellOverlay = .none {
         didSet { if overlay != .menu { settingsGroup = nil; settingsModeration = false } }
     }
@@ -537,7 +543,7 @@ final class AppModel: DemoStateHolder {
 
     // MARK: Navigation
 
-    var currentRoutes: [Route] { routes[section] ?? [] }
+    var currentRoutes: [Route] { routes[paneOwner] ?? [] }
     func hasSectionItems(_ section: AppSection) -> Bool {
         switch section {
         case .people: !allPeople.isEmpty || !PrivateMessengers.ownContacts(state.contacts, people: allPeople).isEmpty
@@ -569,17 +575,9 @@ final class AppModel: DemoStateHolder {
     }
 
     func select(_ next: AppSection, retainPane: Bool = false) {
-        if retainPane {
-            guard next != section else { return }
-            // The wide tab bar changes the list underneath the current detail and its back stack.
-            let detail = routes.removeValue(forKey: section)
-            routes[next] = detail
-        }
-        guard next != section else {
-            // Tapping the active tab returns to its list (like the web hash link).
-            if !(routes[next] ?? []).isEmpty { routes[next] = [] }
-            return
-        }
+        guard next != section else { return }
+        tabPane.switchTab(from: section, to: next, keepVisible: retainPane) { routes[$0]?.isEmpty == false }
+        returningToTab = AppSection.tabs.contains(next)
         let direction = section.direction(to: next)
         if direction != 0 { sectionDirection = direction }
         overlay = .none
@@ -587,12 +585,16 @@ final class AppModel: DemoStateHolder {
     }
 
     func push(_ route: Route) {
+        tabPane.useOwnPane()
+        returningToTab = false
         overlay = .none
         routes[section, default: []].append(route)
     }
 
     /// Replace the detail pane content (large screens keep one context page per section).
     func show(_ route: Route) {
+        tabPane.useOwnPane()
+        returningToTab = false
         overlay = .none
         routes[section] = [route]
     }
@@ -684,18 +686,22 @@ final class AppModel: DemoStateHolder {
     }
 
     func clearOwnPostTarget() {
-        guard case .ownPost? = topRoute, var stack = routes[section] else { return }
+        guard case .ownPost? = topRoute, var stack = routes[paneOwner] else { return }
         stack[stack.count - 1] = .person("me")
-        routes[section] = stack
+        routes[paneOwner] = stack
     }
 
     func pop() {
-        guard var stack = routes[section], !stack.isEmpty else { return }
+        guard var stack = routes[paneOwner], !stack.isEmpty else { return }
         stack.removeLast()
-        routes[section] = stack
+        routes[paneOwner] = stack
+        if stack.isEmpty { tabPane.useOwnPane() }
     }
 
-    func popToRoot() { routes[section] = [] }
+    func popToRoot() {
+        routes[paneOwner] = []
+        tabPane.useOwnPane()
+    }
 
     /// Title for the "‹ Section" breadcrumb of a detail page.
     /// Back returns to the screen behind (the route stack is the real navigation history; web
@@ -715,13 +721,20 @@ final class AppModel: DemoStateHolder {
             case .shareProfile: return L10n.Common.share
             }
         }
-        if section == .profile {
+        if paneOwner == .profile {
             switch topRoute {
             case .event?, .post?: return L10n.Common.profile
             default: break
             }
         }
-        return section == .profile ? AppSection.people.title : section.title
+        return paneOwner == .profile ? AppSection.people.title : paneOwner.title
+    }
+
+    func clearChatPresentation() {
+        tabPane.useOwnPane()
+        chatDrafts.removeAll()
+        chatDraftMentions.removeAll()
+        chatScrolls.removeAll()
     }
 
     // MARK: People lookup
@@ -894,6 +907,7 @@ final class AppModel: DemoStateHolder {
         state = repository.loadState()
         publishedPostID = nil
         routes = [:]
+        clearChatPresentation()
         mapMode = []
         postsGrid = false
         postsLoudMode = false

@@ -140,6 +140,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Tab detail restoration. `TabPaneSelectionTests` checks narrow switching and which tab owns a
+  borrowed wide pane. `ChatsUITests.testTabSwitchRestoresOpenChatScrollAndDraft` checks
+  the draft, older-message position, and explicit close, with the named `chat-tab-returned`
+  web reference. Both shells retain details per tab and show the existing detail alongside an
+  empty tab on wide screens. Apple uses its native text field and keyboard behavior. Runtime
+  screenshot comparison awaits an Apple UI test run.
+
 ### Chat timestamps and playback progress
 
 - `ChatMessageControlsTests` checks the elapsed 24-hour boundary, a German locale and legacy timestamp labels. `ChatFilesLogicTests` checks word boundaries, gaps and seeks. `ReadAloudUITests` and `TranscriptionUITests` add the matching `chat-older-*`, `chat-read-aloud-*` and `chat-voice-*` screenshots. These tests are written and unrun under the no-simulator rule.
