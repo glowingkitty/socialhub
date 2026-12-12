@@ -45,9 +45,10 @@ struct PostAudioRecorder: View {
         }
         .task(id: phase) {
             while phase == .recording && !Task.isCancelled {
-                guard let source else { break }
-                seconds = source.elapsed
-                if seconds >= Double(PostAudioPCM.maxSeconds) { stop(); break }
+                guard let source, let sample = await source.sample(), !Task.isCancelled,
+                      phase == .recording, self.source === source else { break }
+                seconds = sample.elapsed
+                if !sample.recording || seconds >= Double(PostAudioPCM.maxSeconds) { stop(); break }
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
@@ -61,10 +62,9 @@ struct PostAudioRecorder: View {
         #endif
         .onDisappear {
             operation?.cancel()
-            let url = (source as? VoiceRecorder)?.url
-            source?.cancel()
+            let running = phase == .recording ? source : nil
             source = nil
-            if let url { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            if let running { Task { await discard(running) } }
         }
     }
 
@@ -84,8 +84,7 @@ struct PostAudioRecorder: View {
             do {
                 try await recorder.start()
                 guard !Task.isCancelled else {
-                    recorder.cancel()
-                    try? FileManager.default.removeItem(at: folder)
+                    await discard(recorder)
                     return
                 }
                 phase = .recording
@@ -96,6 +95,15 @@ struct PostAudioRecorder: View {
                 phase = .ready
                 self.error = L10n.Composer.audioMicrophoneError
             }
+        }
+    }
+
+    private func discard(_ recorder: VoiceSource) async {
+        recorder.cancel()
+        guard let url = (recorder as? VoiceRecorder)?.url else { return }
+        // The queued stop owns the file until the recorder has finalized and released it.
+        try? await AudioSessionGate.run {
+            try FileManager.default.removeItem(at: url.deletingLastPathComponent())
         }
     }
 
