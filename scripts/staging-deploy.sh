@@ -20,6 +20,7 @@
 # Default revision: origin/main (fetched). Default parts: server,web. --expect TEXT: the web
 # bundle must contain TEXT (a guard that the change is in it). Rollback: the images that ran
 # before are tagged socialhub-staging-{server,web}:before-<sha12>.
+# After a server deploy, scripts/staging-call-check.sh checks the call relay from outside (CALLS-CHECK line).
 # Final line: "STAGING deployed <parts> <sha12> <time>" (or "STAGING skipped …" / "STAGING failed …").
 # Exit 75: E2B was unavailable after retries; rerun later (auto-resume rule, AGENTS.md).
 # Start it with Bash run_in_background; it takes about 20–30 minutes.
@@ -43,7 +44,7 @@ while [[ $# -gt 0 ]]; do
     --expect) expect="$2"; shift 2 ;;
     --no-vercel) vercel=0; shift ;;
     --force) force=1; shift ;;
-    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,28p' "$0"; exit 0 ;;
     *) echo "staging-deploy: unknown argument $1 (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -152,6 +153,11 @@ if has server; then
   health || { echo "staging-deploy: API health failed after the server restart (rollback tag before-$short)" >&2; finish "failed(health)"; exit 1; }
   record server
   echo "staging-deploy: server and worker run $short"
+  # Calls: the relay must answer from the internet (UDP 3478) and relay between two outside
+  # clients. A firewall that drops it lets calls ring and never connect (12 Dec 2026). It warns
+  # loudly but does not fail the deploy: the cause is the host, not this revision.
+  "$root/scripts/staging-call-check.sh" --revision "$sha" \
+    || echo "staging-deploy: WARNING calls relay check failed: calls will not connect until the relay is reachable" >&2
 fi
 if has web; then
   staging deploy web

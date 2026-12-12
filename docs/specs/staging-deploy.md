@@ -194,7 +194,10 @@ sudo ufw allow 3478/tcp comment 'SocialHub TURN'
 sudo ufw allow 49160:49260/udp comment 'SocialHub TURN relay ports'
 ```
 
-Check from outside the host (an E2B sandbox): `turnutils_stunclient <ip>` answers, and
+`scripts/staging-call-check.sh` does this after every server deploy (`CALLS-CHECK passed|failed(<step>)`;
+a failure warns but does not fail the deploy). On 12 Dec 2026 it failed at `stun`: the host dropped
+UDP 3478, so calls rang and were answered but never connected. By hand,
+check from outside the host (an E2B sandbox): `turnutils_stunclient <ip>` answers, and
 `turnutils_uclient -y -u <expiry:name> -w <base64 HMAC-SHA1(secret, user)> -r <rp id> <ip>` relays
 with 0 lost packets over UDP and with `-t` over TCP. APNs VoIP pushes need `SOCIALHUB_APNS_KEY`
 (or `_KEY_FILE`), `SOCIALHUB_APNS_KEY_ID` and `SOCIALHUB_APNS_TEAM_ID`.

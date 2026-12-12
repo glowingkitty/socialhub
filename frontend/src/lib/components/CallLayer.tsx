@@ -37,7 +37,7 @@ export default function CallLayer() {
     const params = new URLSearchParams(location.search);
     // "Leave a message" tests and proofs: the simulated people don't answer, decline or are busy.
     const answer = params.get("callAnswer");
-    if (answer === "never" || answer === "decline" || answer === "busy") demoCallAnswer.mode = answer;
+    if (answer === "never" || answer === "decline" || answer === "busy" || answer === "unreachable") demoCallAnswer.mode = answer;
     if (params.get("call") === "incoming" && demoEngine) {
       const caller = params.get("caller");
       // `&chat=<id>` may name a group chat: the incoming group call sheet (demo-group.ts).

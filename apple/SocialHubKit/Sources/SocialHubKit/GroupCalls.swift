@@ -602,7 +602,7 @@ extension CallEngine {
         case .tracks:
             // Transcribing here: this participant's audio is heard too.
             if s.transcribingNow { transcriber?.refresh(media: s.media) }
-        case .screenStopped:
+        case .screenStopped, .gathered:
             return
         }
         render(s)

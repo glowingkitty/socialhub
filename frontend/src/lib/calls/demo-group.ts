@@ -18,7 +18,8 @@ const JOIN_MS = Number(import.meta.env.VITE_SOCIALHUB_DEMO_CALL_ANSWER_MS) || 16
  * busy (a group: anything but answer means nobody joins). Tests and proofs set it with
  * `?callAnswer=never|decline|busy` (CallLayer) for "Leave a message" (leave-message.ts).
  */
-export type DemoCallAnswer = "answer" | "never" | "decline" | "busy";
+/** `unreachable`: the call is answered but the devices never reach each other (network failure). */
+export type DemoCallAnswer = "answer" | "never" | "decline" | "busy" | "unreachable";
 export const demoCallAnswer = { mode: "answer" as DemoCallAnswer };
 
 export function createDemoGroupCalls() {

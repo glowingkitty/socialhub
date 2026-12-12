@@ -25,5 +25,7 @@
   "callKitFallbackTitle": "Incoming call name in the system call screen before the caller’s name is known",
   "leaveVoiceMessage": "Button on the call screen when nobody answers your voice call (like FaceTime): ends the call and records a voice message.",
   "recordVideoMessage": "Same for a video call: ends the call and records a video message.",
-  "videoMessageLimit": "Shown on the camera while recording a video message after an unanswered video call."
+  "videoMessageLimit": "Shown on the camera while recording a video message after an unanswered video call.",
+  "endNetworkServer": "Call screen when a call never connected because this device couldn’t reach the call service or its relay (blocked or missing network). Plain words, the cause after the colon.",
+  "endNetworkPeer": "Call screen when a call never connected because the two devices couldn’t reach each other over the network (also shown when the other device reports it). Plain words, the cause after the colon."
 }

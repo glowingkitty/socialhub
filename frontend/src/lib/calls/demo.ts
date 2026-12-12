@@ -25,6 +25,8 @@ import { createDemoGroupCalls, demoCallAnswer } from "./demo-group";
 /** A fixed, plausible code for the demo (the real one comes from the call's keys). */
 const DEMO_CODE = { emoji: ["🐼", "🚲", "🌙", "🔑"], names: ["panda", "bicycle", "moon", "key"] };
 const ANSWER_MS = Number(import.meta.env.VITE_SOCIALHUB_DEMO_CALL_ANSWER_MS) || 2400;
+/** The simulated network failure ("unreachable"): how long the answered call stays on Connecting. */
+const UNREACHABLE_MS = 6000;
 export { demoCallAnswer, type DemoCallAnswer } from "./demo-group";
 const RING_MS = 1000;
 /** The simulated app asks this long after the call connects (and after a stop); a line per tick. */
@@ -243,6 +245,12 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
         if (demoCallAnswer.mode === "answer") connect(media === "video");
         else if (demoCallAnswer.mode === "decline") finish("declined");
         else if (demoCallAnswer.mode === "busy") finish("busy");
+        else if (demoCallAnswer.mode === "unreachable") {
+          // Answered, but no media path: Connecting…, then the network reason (engine.ts CONNECT_SECONDS).
+          stopTone();
+          calls.current.phase = "connecting";
+          later(UNREACHABLE_MS, () => { if (calls.current?.id === call.id && calls.current.phase === "connecting") finish("network_peer"); });
+        }
       });
       later(45_000, () => {
         if (calls.current?.id === call.id && (calls.current.phase === "ringing" || calls.current.phase === "calling")) finish("missed");

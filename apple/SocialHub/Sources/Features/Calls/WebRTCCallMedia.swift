@@ -417,7 +417,10 @@ extension WebRTCCallMedia: LKRTCPeerConnectionDelegate {
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceConnectionState) {
         Diagnostics.record(.call, [3, UInt64(newState.rawValue) + 1])
     }
-    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceGatheringState) {}
+    nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didChange newState: LKRTCIceGatheringState) {
+        // The engine ends a relay-only call that gathered no relay route (CallEnd.networkServer).
+        if newState == .complete { Task { @MainActor in self.emit(.gathered) } }
+    }
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didRemove candidates: [LKRTCIceCandidate]) {}
     nonisolated func peerConnection(_ peerConnection: LKRTCPeerConnection, didOpen dataChannel: LKRTCDataChannel) {}
 

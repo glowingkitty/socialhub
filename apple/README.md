@@ -405,6 +405,15 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - Group-call kit coverage checks that a hello received before the SDP answer preserves the in-flight offer.
 - Scanner reveal kit coverage checks that an early frame preserves the starting position. Both tests remain unrun.
 
+- Calls that can't connect (12 Dec 2026, docs/specs/calls.md "When a call can't connect"). Kit:
+  `CallNetworkTests` (20-second connect timeout, no relay route ends as `networkServer`, the other
+  side's `reason: "network"` hang up shows `networkPeer`, a person hanging up stays "cancelled", a
+  connected call is not ended); compiled on Linux, unrun there (the `@MainActor` test-class crash
+  at discovery, also when the binary is run with a class name). UI: `CallNetworkFailureUITests`
+  (`-SHCallAnswer unreachable`; screenshot `call-network-peer`, web preview
+  `CallScreen?variant=networkPeer|networkServer`). The app reports the end of candidate gathering
+  (`CallMediaEvent.gathered`). No parity differences.
+
 - Leave a message and call sounds (12 Dec 2026, docs/specs/calls.md "Leave a message", "Call
   sounds"). Kit: `CallTonesTests` (the tones, which sound for which call change, the 5-second
   offer, unreached ends, group calls only while nobody joined); compiled on Linux (the Linux test

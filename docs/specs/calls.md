@@ -384,6 +384,35 @@ Like FaceTime: when you call and nobody answers, the call screen offers to leave
   released (already allowed, so no prompt): WebRTC's audio unit and capturer can't be handed to
   AVAudioRecorder or AVCaptureSession.
 
+## When a call can't connect (owner, 12 Dec 2026)
+
+Marco's call on 12 Dec rang, was answered and then sat on "Connecting…" until someone hung up
+("Call cancelled"). Cause: the staging host dropped UDP to the relay on 3478, so neither
+relay-only browser nor app gathered a relay route (STUN from outside got no answer, and 4,000
+probe packets never reached the host's UDP stack, while public STUN servers answered the same
+sandbox). Now:
+
+- **Connect timeout**: an answered call has `CONNECT_SECONDS` (20 s, web `engine.ts`; Apple
+  `CallConnect.seconds`) to reach "connected". Otherwise it ends with a network reason.
+- **Early end**: a relay-only call whose candidate gathering finished without a single relay
+  candidate ends at once when answered (the relay can't be reached from this device).
+- **Two plain reasons**, no codes, addresses or protocol names: `network_server` "Couldn't reach
+  the call server: network. Check your connection and try again." (no relay route here, or no relay
+  details from the API) and `network_peer` "Couldn't reach the other person's device: network.
+  Try again in a moment." (this side reached the relay, the other didn't, or ICE failed).
+- **The other side is told**: the hang up carries `reason: "network"` (an optional field older
+  apps ignore), so the other screen shows `network_peer` instead of "Call cancelled".
+- The server records `failed`, the caller's history line says "Voice call failed", the screen stays
+  until closed, and an unanswered-looking outgoing call offers "Leave a voice message".
+- A call that drops after it was connected still ends as "Call failed. Check your connection…".
+- **Post-deploy check**: `scripts/staging-call-check.sh` (run by `scripts/staging-deploy.sh` after
+  a server deploy) checks from an E2B sandbox that the relay answers STUN on UDP 3478 and relays
+  20 messages between two outside TURN clients with none lost: the media path of a relayed call.
+- Tests: `tests/flows/call-network-failure.spec.ts` (demo `?callAnswer=unreachable`),
+  `tests/real/calls.spec.ts` "a relay this device cannot reach" (real server, WASM core, one side
+  given a dead relay address), kit `CallNetworkTests`, UI test `CallNetworkFailureUITests`
+  (`-SHCallAnswer unreachable`), previews `CallScreen?variant=networkPeer|networkServer`.
+
 ## Call sounds (owner, 12 Dec 2026)
 
 Generated in code on every platform (no audio files, no copyrighted tones; web

@@ -237,6 +237,11 @@ export const STATES = [
   ...[["voice", "leaveVoice"], ["declined", "leaveDeclined"], ["video", "leaveVideo"]].map(([name, variant]) => ({
     id: `call-leave-message-${name}`, path: "/dev/preview/CallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-leave-message", ".call-controls"] })),
+  // A call the network kept from connecting (docs/specs/calls.md "When a call can't connect"):
+  // the plain reason stays until closed (`call-network-peer` / `-server`); UI test CallNetworkFailureUITests.
+  ...[["peer", "networkPeer"], ["server", "networkServer"]].map(([name, variant]) => ({
+    id: `call-network-${name}`, path: "/dev/preview/CallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".call-controls"] })),
   // Greyed-out toggle tapped (web: note with the app link; Apple: popover, model still downloading).
   { id: "call-transcribe-unavailable", path: "/dev/preview/CallScreen", query: { chrome: "0", variant: "active" }, devices: ["iphone", "ipad"],
     explicit: true, steps: [{ click: ".call-transcribe", waitFor: "#call-transcribe-note" }],

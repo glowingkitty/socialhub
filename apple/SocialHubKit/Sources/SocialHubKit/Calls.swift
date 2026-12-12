@@ -50,7 +50,15 @@ public enum CallEnd: String, Sendable {
     case callFull = "call_full"
     case callGone = "call_gone"
     case nobodyJoined = "nobody_joined"
+    /// The call never connected: this device couldn't reach the call server or its relay, or the
+    /// two devices couldn't reach each other (also when the other side reports it).
+    case networkServer = "network_server"
+    case networkPeer = "network_peer"
+    /// Ends that mean the network kept the call from connecting (a reason, kept on screen).
+    public var isNetwork: Bool { self == .networkServer || self == .networkPeer }
 }
+/// An answered call that finds no media path within this long ends with a network reason.
+public enum CallConnect { public static let seconds = 20 }
 public struct CallCode: Equatable, Sendable {
     public var emoji: [String]
     public var names: [String]
@@ -151,6 +159,8 @@ public enum CallText {
         case .callFull: return L10n.Calls.endGroupFull(count: GroupSeats.total)
         case .callGone: return L10n.Calls.endGroupGone
         case .nobodyJoined: return L10n.Calls.endNobodyJoined
+        case .networkServer: return L10n.Calls.endNetworkServer
+        case .networkPeer: return L10n.Calls.endNetworkPeer
         default: return L10n.Calls.endEnded
         }
     }
@@ -302,6 +312,8 @@ public enum CallMediaEvent: Sendable {
     case tracks
     /// The system ended this device's screen sharing (the picker's stop, a window closed).
     case screenStopped
+    /// Candidate gathering ended (no more local candidates will come).
+    case gathered
 }
 /// The platform's WebRTC side (the app: LiveKit's WebRTC with `RTCFrameCryptor`). Three fixed
 /// transceivers: audio, camera, screen (VP8). Frames are encrypted with AES-GCM keys derived
@@ -498,6 +510,12 @@ public final class CallEngine: CallSurface {
         var level = 0
         var ringTask: Task<Void, Never>?
         var adaptTask: Task<Void, Never>?
+        /// Started when the call is answered: no media path by then ends it with a network reason.
+        var connectTask: Task<Void, Never>?
+        /// Only relay candidates are allowed, how many this device gathered, and whether gathering ended.
+        var relayOnly = false
+        var relayCandidates = 0
+        var gathered = false
         /// Call transcription on this device: the transcriber runs; what it heard in the current
         /// section (times from the section's start); the sections kept for the chat.
         var transcribingNow = false
@@ -510,6 +528,9 @@ public final class CallEngine: CallSurface {
             self.answerSent = answerSent; self.recorded = recorded
         }
     }
+
+    /// How long an answered call may look for a media path (`CallConnect.seconds`; tests shorten it).
+    @ObservationIgnored public var connectSeconds = Double(CallConnect.seconds)
 
     public init(core: CallCore, media: @escaping () -> CallMedia, sleep: @escaping LiveSleep = { try await Task.sleep(for: $0) }) {
         self.core = core
@@ -675,11 +696,13 @@ public final class CallEngine: CallSurface {
         guard session === s, s.view.phase != .ended else { return }
         switch event {
         case .candidate(let c):
+            if c.candidate.contains(" typ relay") { s.relayCandidates += 1 }
             if !s.caller && !s.answerSent { s.outgoing.append(c); return }
             var signal: [String: JSONValue] = ["kind": "candidate", "candidate": c.json]
             if let peer = s.peer { signal["to"] = .string(peer) }
             await send(s, signal)
         case .connected:
+            s.connectTask?.cancel()
             if s.view.phase != .active {
                 let participants = [s.me] + (s.peer.map { [$0] } ?? [])
                 update(s) {
@@ -701,7 +724,12 @@ public final class CallEngine: CallSurface {
                 await self.finish(s, .failed, tell: true)
             }
         case .failed:
-            await finish(s, .failed, tell: true)
+            // Never connected: the network kept the devices apart; a running call that drops: failed.
+            await finish(s, s.view.phase == .active ? .failed : networkEnd(s), tell: true)
+        case .gathered:
+            s.gathered = true
+            // The relay can't be reached from here (blocked port, no network): say so once answered.
+            if s.relayOnly, s.relayCandidates == 0, s.view.phase == .connecting { await finish(s, .networkServer, tell: true) }
         case .tracks:
             mediaRevision += 1
         case .screenStopped:
@@ -765,6 +793,7 @@ public final class CallEngine: CallSurface {
         let seconds = s.view.startedAt.map { Int(Date().timeIntervalSince($0).rounded()) } ?? 0
         s.ringTask?.cancel()
         s.adaptTask?.cancel()
+        s.connectTask?.cancel()
         // Transcribing here: the running section ends with the call (before the audio goes).
         if s.transcribingNow || s.sectionStart != nil, let section = s.view.transcribe?.section, s.view.transcribe?.recorded == true {
             await endSection(s, section)
@@ -780,7 +809,8 @@ public final class CallEngine: CallSurface {
         }
         if tell && reason != .answeredElsewhere {
             let kind = s.view.incoming && !wasActive && reason == .declined ? "decline" : "hangup"
-            await send(s, ["kind": .string(kind)])
+            // The other side learns that the network, not a person, ended the call.
+            await send(s, reason.isNetwork && kind == "hangup" ? ["kind": .string(kind), "reason": "network"] : ["kind": .string(kind)])
             try? await setState(s.view.id, "ended", server)
         }
         // The caller's device writes the history line (an ordinary encrypted chat message).
@@ -895,7 +925,7 @@ public final class CallEngine: CallSurface {
             case "candidate":
                 if let c = CallCandidate(sig["candidate"]) { s.candidates.append((from, c)); await addCandidates(s) }
             case "hangup":
-                await finish(s, s.view.phase == .active ? .completed : .cancelled, tell: false)
+                await finish(s, hangupEnd(s, sig), tell: false)
             default: break
             }
             return
@@ -907,13 +937,13 @@ public final class CallEngine: CallSurface {
             if s.view.phase == .calling { update(s) { $0.phase = .ringing }; onRinging?() }
         case "accept":
             if s.peer == nil { s.peer = from }
-            if s.view.phase == .calling || s.view.phase == .ringing { update(s) { $0.phase = .connecting } }
+            if s.view.phase == .calling || s.view.phase == .ringing { await connecting(s) }
         case "answer":
             if let peer = s.peer, peer != from { return }
             s.peer = from
             s.media?.setPeer(from)
             s.ringTask?.cancel()
-            if s.view.phase != .active { update(s) { $0.phase = .connecting } }
+            if s.view.phase != .active { await connecting(s) }
             await keys(s)
             if let sdp = sig["sdp"].string { try? await s.media?.accept(answer: sdp) }
             await addCandidates(s)
@@ -925,9 +955,33 @@ public final class CallEngine: CallSurface {
         case "busy":
             await finish(s, .busy, tell: false)
         case "hangup":
-            await finish(s, s.view.phase == .active ? .completed : .cancelled, tell: false)
+            await finish(s, hangupEnd(s, sig), tell: false)
         default: break
         }
+    }
+
+    /// What a hang up from the other side means here.
+    private func hangupEnd(_ s: Session, _ sig: JSONValue) -> CallEnd {
+        if s.view.phase == .active { return .completed }
+        return sig["reason"].string == "network" ? .networkPeer : .cancelled
+    }
+    /// Which network reason fits a call that never connected: no relay route here, or none to them.
+    private func networkEnd(_ s: Session) -> CallEnd {
+        s.relayOnly && s.relayCandidates == 0 ? .networkServer : .networkPeer
+    }
+    /// The call was answered: it now has `CallConnect.seconds` to find a media path.
+    private func connecting(_ s: Session) async {
+        if s.view.phase != .active, s.view.phase != .connecting { update(s) { $0.phase = .connecting } }
+        guard s.connectTask == nil, s.view.phase != .active else { return }
+        let wait = connectSeconds
+        s.connectTask = Task { [weak self] in
+            // Real time, not the injected sleep (tests that skip waits must not fail calls).
+            try? await Task.sleep(for: .seconds(wait))
+            guard let self, !Task.isCancelled, self.session === s, s.view.phase == .connecting else { return }
+            await self.finish(s, self.networkEnd(s), tell: true)
+        }
+        // Gathering already ended without any relay route: nothing will connect.
+        if s.gathered, s.relayOnly, s.relayCandidates == 0 { await finish(s, .networkServer, tell: true) }
     }
 
     // MARK: actions
@@ -960,8 +1014,8 @@ public final class CallEngine: CallSurface {
         handled.insert(id)
         do {
             attach(media, to: s)
-            try media.prepare(iceServers: CallIceServer.list(started["ice_servers"]),
-                              relayOnly: (started["relay_required"].bool ?? true) || alwaysRelay, me: s.me)
+            s.relayOnly = (started["relay_required"].bool ?? true) || alwaysRelay
+            try media.prepare(iceServers: CallIceServer.list(started["ice_servers"]), relayOnly: s.relayOnly, me: s.me)
             // Our own key first, so the first frames already leave encrypted.
             if let own = try? await core.callOp("call_keys", [
                 "chat_id": .string(chatId), "call_id": .string(id), "epoch_id": .string(s.epoch), "participants": [.string(s.me)],
@@ -997,8 +1051,9 @@ public final class CallEngine: CallSurface {
         }
         let media = makeMedia()
         guard await media.requestMicrophone() else { return await finish(s, .microphone, tell: true) }
+        // The call service didn't answer with relay details: this device can't reach it.
         guard let turn = try? await core.callOp("call_turn", ["call_id": .string(s.view.id)]) else {
-            return await finish(s, .failed, tell: true)
+            return await finish(s, .networkServer, tell: true)
         }
         update(s) { $0.videoAllowed = (turn["video_allowed"].bool ?? true) && $0.videoAllowed }
         // The offer may still be on its way.
@@ -1006,11 +1061,13 @@ public final class CallEngine: CallSurface {
             await poll()
             if s.offer == nil { try? await sleep(.milliseconds(250)) }
         }
-        guard let offer = s.offer, let peer = s.peer else { return await finish(s, .failed, tell: true) }
+        // The caller's offer never arrived: its device can't be reached.
+        guard let offer = s.offer, let peer = s.peer else { return await finish(s, .networkPeer, tell: true) }
         do {
             attach(media, to: s)
-            try media.prepare(iceServers: CallIceServer.list(turn["ice_servers"]),
-                              relayOnly: (turn["relay_required"].bool ?? true) || alwaysRelay, me: s.me)
+            s.relayOnly = (turn["relay_required"].bool ?? true) || alwaysRelay
+            try media.prepare(iceServers: CallIceServer.list(turn["ice_servers"]), relayOnly: s.relayOnly, me: s.me)
+            await connecting(s)
             media.setPeer(peer)
             await keys(s)
             await send(s, ["kind": "accept", "to": .string(peer)])
@@ -1257,7 +1314,8 @@ public final class DemoCallEngine: CallSurface {
     @ObservationIgnored public var recordTranscript: ((CallView, CallTranscriptRecord) -> Void)?
     /// How the simulated person answers your call (`-SHCallAnswer never|decline|busy`, web
     /// `?callAnswer=`): "Leave a message" (LeaveMessage.swift) shows when they don't.
-    public enum Answer: String, Sendable { case answer, never, decline, busy }
+    /// `unreachable`: the call is answered but the devices never reach each other (network failure).
+    public enum Answer: String, Sendable { case answer, never, decline, busy, unreachable }
     @ObservationIgnored public var answer: Answer = .answer
     @ObservationIgnored var asksLeft = 0
     @ObservationIgnored var demoRun: (section: String, start: Date, lines: [CallTranscriptLine], next: Int)?
@@ -1431,6 +1489,10 @@ public final class DemoCallEngine: CallSurface {
             case .decline: self.finish(.declined)
             case .busy: self.finish(.busy)
             case .never: break
+            case .unreachable:
+                // Answered, but no media path: Connecting…, then the network reason (web demo, 6 s).
+                self.current?.phase = .connecting
+                self.later(6000) { [weak self] in if self?.current?.phase == .connecting { self?.finish(.networkPeer) } }
             }
         }
         // Nobody answers within the ring time: missed (the live engine's 45 seconds).

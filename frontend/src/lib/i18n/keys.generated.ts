@@ -446,6 +446,8 @@ export interface MessageParams {
   "calls.endGuestLimit": undefined;
   "calls.endGuestMinutes": undefined;
   "calls.endMicrophone": undefined;
+  "calls.endNetworkPeer": undefined;
+  "calls.endNetworkServer": undefined;
   "calls.endNoAnswer": undefined;
   "calls.endNobodyJoined": undefined;
   "calls.endShort": undefined;

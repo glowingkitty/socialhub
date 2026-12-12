@@ -22,7 +22,7 @@ export const LEAVE_MESSAGE_AFTER_MS = 5000;
 /** The longest video message. */
 export const VIDEO_MESSAGE_SECONDS = 60;
 /** Ends that mean the other side was never reached: the button shows at once. */
-const UNREACHED: ReadonlySet<CallEnd> = new Set<CallEnd>(["declined", "busy", "failed", "missed", "nobody_joined"]);
+const UNREACHED: ReadonlySet<CallEnd> = new Set<CallEnd>(["declined", "busy", "failed", "missed", "nobody_joined", "network_server", "network_peer"]);
 
 export type LeaveMessageKind = "voice" | "video";
 

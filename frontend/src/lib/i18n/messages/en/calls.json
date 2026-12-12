@@ -10,6 +10,8 @@
   "endCancelled": "Call cancelled",
   "endBusy": "Busy",
   "endFailed": "Call failed. Check your connection and try again.",
+  "endNetworkServer": "Couldn’t reach the call server: network. Check your connection and try again.",
+  "endNetworkPeer": "Couldn’t reach the other person’s device: network. Try again in a moment.",
   "endAnsweredElsewhere": "Answered on another device",
   "endUnsupported": "This browser can’t make end-to-end encrypted calls.",
   "endGuestLimit": "This guest reached the daily call limit. Try again tomorrow or create a free account.",

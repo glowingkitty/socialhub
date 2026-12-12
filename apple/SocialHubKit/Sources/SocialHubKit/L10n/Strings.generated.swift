@@ -901,6 +901,10 @@ extension L10n {
         public static var endGuestMinutes: String { L10n.string("calls.endGuestMinutes", "Guests can talk for up to 30 minutes per day. Try again tomorrow or create a free account.") }
         /// SocialHub needs your microphone for calls.
         public static var endMicrophone: String { L10n.string("calls.endMicrophone", "SocialHub needs your microphone for calls.") }
+        /// Couldn’t reach the other person’s device: network. Try again in a moment.
+        public static var endNetworkPeer: String { L10n.string("calls.endNetworkPeer", "Couldn’t reach the other person’s device: network. Try again in a moment.") }
+        /// Couldn’t reach the call server: network. Check your connection and try again.
+        public static var endNetworkServer: String { L10n.string("calls.endNetworkServer", "Couldn’t reach the call server: network. Check your connection and try again.") }
         /// No answer
         public static var endNoAnswer: String { L10n.string("calls.endNoAnswer", "No answer") }
         /// Nobody joined

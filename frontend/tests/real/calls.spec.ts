@@ -466,3 +466,54 @@ test('video: encrypted camera and screen frames, camera off and on, a shared scr
     await browser.close();
   }
 });
+
+test('a relay this device cannot reach: both sides get a plain network reason, not "cancelled"', async ({ browser }, info) => {
+  // Marco, 12 Dec 2026: staging dropped UDP to the relay, the call sat on "Connecting…" and was
+  // hung up as "cancelled". Alice's browser now gets a relay address nothing answers on (the API's
+  // answer is rewritten); Bob's relay works. Alice's side says it can't reach the call server, Bob's
+  // that it can't reach her device, both without technical detail, and the history says "failed".
+  test.setTimeout(240_000);
+  const captions = proofCaptions(info);
+  const alice = account('netca');
+  const bob = account('netcb');
+  const contexts = await Promise.all([context(browser), context(browser)]);
+  try {
+    const [caller, callee] = await Promise.all(contexts.map((c) => c.newPage()));
+    await signUp(caller, alice);
+    await signUp(callee, bob);
+    for (const a of [alice, bob]) {
+      const cli = cliDevice();
+      await cli.login(a.email);
+      cli.run(['development-entitlement']);
+    }
+    await connectRemotely(caller, callee, alice, bob);
+    await startChat(caller, bob.username);
+    // Alice's relay: a closed local port (like a firewall that drops the relay's UDP and TCP).
+    await contexts[0].route(/\/calls(\/[^/]+\/turn)?$/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json().catch(() => null);
+      if (!body?.ice_servers) return route.fulfill({ response });
+      body.ice_servers = (body.ice_servers as { urls: string | string[]; username?: string; credential?: string }[]).map((s) => ({
+        ...s, urls: (Array.isArray(s.urls) ? s.urls : [s.urls]).map((u) => u.replace(/^(turns?|stun):[^?]+/, '$1:127.0.0.1:9')),
+      }));
+      return route.fulfill({ response, json: body });
+    });
+    await openChat(callee, alice.username);
+    await caller.getByRole('button', { name: `Call ${bob.username}` }).click();
+    await expect(incoming(callee)).toBeVisible(LONG);
+    await callee.getByRole('button', { name: `Accept call from ${alice.username}` }).click();
+    captions.endStep('Alice calls Bob; her device cannot reach the call relay.');
+
+    await expect(callScreen(caller).getByRole('status')).toHaveText(/^Couldn’t reach the call server: network\./, LONG);
+    await expect(callScreen(callee).getByRole('status')).toHaveText(/^Couldn’t reach the other person’s device: network\./, LONG);
+    for (const page of [caller, callee]) {
+      await expect(callScreen(page)).not.toContainText(/ICE|TURN|STUN|candidate|\d+\.\d+\.\d+\.\d+|error code/i);
+      await expect(callScreen(page).getByRole('button', { name: 'Close' })).toBeVisible();
+    }
+    captions.endStep('Both screens say why in plain words and stay until closed.');
+    await callScreen(caller).getByRole('button', { name: 'Close' }).click();
+    await expect(messages(caller).locator('[data-system="call"]').last()).toContainText(/failed/i, LONG);
+  } finally {
+    await Promise.all(contexts.map((c) => c.close()));
+  }
+});

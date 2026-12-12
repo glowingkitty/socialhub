@@ -62,6 +62,9 @@ export const variants = {
   ended: props({ phase: "ended", ended: "completed" }),
   declined: props({ phase: "ended", ended: "declined", code: null, startedAt: null }),
   unsupported: props({ phase: "ended", ended: "unsupported", code: null, startedAt: null }),
+  /** The network kept an answered call from connecting (engine.ts CONNECT_SECONDS): the reason, kept until closed. */
+  networkPeer: props({ phase: "ended", ended: "network_peer", code: null, startedAt: null }),
+  networkServer: props({ phase: "ended", ended: "network_server", direction: "incoming", code: null, startedAt: null }),
   longName: props({ title: "Maximiliane Alexandra von Hohenberg-Schwarzenfeld" }),
   /** Call transcription: Lena's app asks; it runs (the glow for everyone); stopped; declined. */
   transcribeAsked: props({ transcribe: asked }),

@@ -10,6 +10,8 @@
   "endCancelled": "Anruf abgebrochen",
   "endBusy": "Besetzt",
   "endFailed": "Anruf fehlgeschlagen. Prüf deine Verbindung und versuch es noch mal.",
+  "endNetworkServer": "Der Anrufserver war nicht erreichbar: Netzwerk. Prüf deine Verbindung und versuch es noch einmal.",
+  "endNetworkPeer": "Das Gerät der anderen Person war nicht erreichbar: Netzwerk. Versuch es gleich noch einmal.",
   "endAnsweredElsewhere": "Auf einem anderen Gerät angenommen",
   "endUnsupported": "Dieser Browser kann keine Ende-zu-Ende-verschlüsselten Anrufe führen.",
   "endGuestLimit": "Dieser Gast hat das tägliche Anruflimit erreicht. Versuch es morgen wieder oder erstell ein kostenloses Konto.",

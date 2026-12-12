@@ -18,7 +18,13 @@ export type CallEnd =
   | "completed" | "declined" | "missed" | "cancelled" | "busy" | "failed"
   | "answered_elsewhere" | "unsupported" | "not_allowed" | "microphone" | "guest_limit"
   /** Group calls: every seat is taken, the call ended before you joined, nobody joined. */
-  | "call_full" | "call_gone" | "nobody_joined";
+  | "call_full" | "call_gone" | "nobody_joined"
+  /** The call never connected: this device couldn't reach the call server or its relay, or the
+   *  two devices couldn't reach each other (also when the other side reports it). */
+  | "network_server" | "network_peer";
+
+/** Ends that mean the network kept the call from connecting (shown with a reason, kept on screen). */
+export const NETWORK_ENDS: ReadonlySet<CallEnd> = new Set<CallEnd>(["network_server", "network_peer"]);
 
 /**
  * Group call seats (Marco, 6 Dec 2026; the server's `limits.calls.group_video`/`group_audio` and
@@ -208,6 +214,8 @@ export function endText(end: CallEnd | null): string {
     case "cancelled": return t("calls.endCancelled");
     case "busy": return t("calls.endBusy");
     case "failed": return t("calls.endFailed");
+    case "network_server": return t("calls.endNetworkServer");
+    case "network_peer": return t("calls.endNetworkPeer");
     case "answered_elsewhere": return t("calls.endAnsweredElsewhere");
     case "unsupported": return t("calls.endUnsupported");
     case "not_allowed": return t("calls.needMet");
@@ -395,6 +403,8 @@ function groupCallLabel(call: { outcome: string; seconds: number; outgoing?: boo
  * (lib/calls/leave-message.ts). Every other ended call clears itself after 2.5 seconds.
  */
 export function keepsEndedScreen(view: CallView | null | undefined): boolean {
+  // A call the network kept from connecting stays with its reason on both sides until closed.
+  if (view && view.phase === "ended" && !view.startedAt && view.ended && NETWORK_ENDS.has(view.ended)) return true;
   if (!view || view.direction !== "outgoing" || view.phase !== "ended" || view.startedAt) return false;
   if (view.group) {
     return !view.group.participants.some((p) => !p.self) && (view.ended === "nobody_joined" || view.ended === "failed");

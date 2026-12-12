@@ -77,7 +77,7 @@ extension AppModel {
             }
             // `-SHPostQuantumCall`: the screenshot/UI-test state of a call on the hybrid suite.
             demo.postQuantum = arguments.contains("-SHPostQuantumCall")
-            // `-SHCallAnswer never|decline|busy`: nobody answers (web `?callAnswer=`; "Leave a message").
+            // `-SHCallAnswer never|decline|busy|unreachable`: nobody answers, or the network fails (web `?callAnswer=`; "Leave a message").
             if let index = arguments.firstIndex(of: "-SHCallAnswer"), arguments.indices.contains(index + 1) {
                 demo.answer = DemoCallEngine.Answer(rawValue: arguments[index + 1]) ?? .answer
             }

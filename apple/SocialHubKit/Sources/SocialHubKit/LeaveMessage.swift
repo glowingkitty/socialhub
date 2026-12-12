@@ -16,7 +16,7 @@ public final class LeaveMessage {
     /// The longest video message.
     public static let videoSeconds = 60
     /// Ends that mean the other side was never reached: the button shows at once.
-    static let unreached: Set<CallEnd> = [.declined, .busy, .failed, .missed, .nobodyJoined]
+    static let unreached: Set<CallEnd> = [.declined, .busy, .failed, .missed, .nobodyJoined, .networkServer, .networkPeer]
 
     /// When each outgoing call started dialling (by chat, the live call's id arrives later), and
     /// group calls someone joined.
@@ -66,6 +66,8 @@ public extension CallView {
     /// group call nobody joined) stays on screen until you choose: "Leave a message" or Close,
     /// like FaceTime. Every other ended call clears itself after 2.5 seconds (web `keepsEndedScreen`).
     var keepsEndedScreen: Bool {
+        // A call the network kept from connecting stays with its reason on both sides until closed.
+        if phase == .ended, startedAt == nil, ended?.isNetwork == true { return true }
         guard !incoming, phase == .ended, startedAt == nil else { return false }
         if let group {
             return !group.participants.contains { !$0.isSelf } && (ended == .nobodyJoined || ended == .failed)

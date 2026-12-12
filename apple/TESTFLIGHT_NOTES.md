@@ -6,6 +6,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Calls that can't connect (fixed): if the other phone answers but no connection comes through, the call now says why in plain words and stays until you close it.
 - Drafts (new): + → Drafts in the post composer; encrypted, synced to your devices and the web.
 - Private background and group photos: checked for nudity on your device only, uploaded encrypted, no AI label. Saving them or a private picture should work.
 - Swipe back (new): swipe from the left edge on a chat, profile, post, event, community or project; the page follows your finger. Past halfway goes back.
@@ -26,6 +27,4 @@ Update the text for every new version.
 - Disappearing messages: chat info or the line at the top of a chat, Off to 4 weeks. New messages show a timer and vanish everywhere on time. Groups: admins only.
 - Sketch editor: draw several shapes in one sketch. Try a triangle, tilted rectangle, oval, straight line and an arrow.
 - Read aloud: press play on a text message. Approve the 401 MB download, then tap the progress ring for details. The selected message starts when the model is ready.
-- People: "In town now" first (people you've met visiting, or in the city you visit), then new people, then people you've met who live here. Tap "Shown around <city>" or pull down: map, your location or another city. Only people you've met see the city name (encrypted).
-- Posts (fixed): scrolling the feed no longer leaves empty space, repeats a post or jumps back to the top.
 <!-- what-to-test:end -->

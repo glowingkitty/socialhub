@@ -17,7 +17,7 @@ import { events, record as recordDiagnostic, recordRTC } from "#lib/diagnostics/
  * id, `account:join`) and, when meant for one device, `to`.
  */
 import { t } from "#lib/i18n";
-import { calls, keepsEndedScreen, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
+import { calls, keepsEndedScreen, NETWORK_ENDS, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
 import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { canRequest, newSectionId, toggleAction, transcribeIdle, transcribeStep, type TranscribeEvent } from "./transcribe";
 import { browserCap, CallTranscriptRun, wireSections } from "./call-transcriber";
@@ -51,6 +51,8 @@ interface Opened { seq: number; call_id: string; conversation_id: string; epoch_
 interface Signal {
   kind: string; from: string; to?: string; sdp?: string; candidate?: RTCIceCandidateInit;
   muted?: boolean; camera?: boolean; screen?: boolean; media?: string;
+  /** `hangup` before the call connected: `network` when this side couldn't reach the other. */
+  reason?: "network";
   /** `transcribe` (transcribe.ts): request, allow, decline, active, paused or stop, for a section;
    *  `cap` says what the sending device can do (`level`, `power`) for the election. */
   state?: "request" | "allow" | "decline" | "active" | "paused" | "stop" | "cap"; section?: string; requester?: string; level?: number; power?: number;
@@ -79,6 +81,12 @@ interface Session {
   ringTimer?: ReturnType<typeof setTimeout>;
   disconnectTimer?: ReturnType<typeof setTimeout>;
   adaptTimer?: ReturnType<typeof setInterval>;
+  /** Started when the call is answered: no media path by then ends it with a network reason. */
+  connectTimer?: ReturnType<typeof setTimeout>;
+  /** Only relay candidates are allowed, how many this device gathered, and whether gathering ended. */
+  relayOnly?: boolean;
+  relayCandidates: number;
+  gathered: boolean;
   /** Bandwidth level the encoders are set for (0 good, 1 poor, 2 very poor). */
   level: number;
   keysFor: Set<string>;
@@ -97,6 +105,8 @@ export function transformSupport(): "script" | "streams" | null {
   return null;
 }
 const support = transformSupport();
+/** An answered call that finds no media path within this long ends with a network reason. */
+export const CONNECT_SECONDS = 20;
 const TEST = import.meta.env.VITE_SOCIALHUB_TEST === "1" || import.meta.env.VITE_SOCIALHUB_CALL_TEST === "1";
 
 /** The DTLS fingerprint of an SDP (both go into the security code). */
@@ -272,7 +282,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     return {
       view: v, role, epoch: "", me: "", peer: null, callerId: "", pc: null, mic: null, camera: null, screen: null,
       senders: { audio: null, camera: null, screen: null }, remote: null, offer: null, candidates: [], outgoing: [], answerSent: role === "caller",
-      level: 0, keysFor: new Set(), recorded: true, startedRecorded: false, ...extra,
+      level: 0, keysFor: new Set(), recorded: true, startedRecorded: false, relayCandidates: 0, gathered: false, ...extra,
     };
   }
   const phases = ["calling", "ringing", "incoming", "connecting", "active", "ended"];
@@ -416,6 +426,25 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     void send(s, { kind: "media", to: s.peer, muted: s.view.muted, camera: !!s.camera, screen: !!s.screen }).catch(() => {});
   }
 
+  /** What a hang up from the other side means here. */
+  function hangupEnd(s: Session, sig: Signal): CallEnd {
+    if (s.view.phase === "active") return "completed";
+    return sig.reason === "network" ? "network_peer" : "cancelled";
+  }
+  /** Which network reason fits a call that never connected: no relay route here, or none to them. */
+  function networkEnd(s: Session): CallEnd {
+    return s.relayOnly && s.relayCandidates === 0 ? "network_server" : "network_peer";
+  }
+  /** The call was answered: it now has CONNECT_SECONDS to find a media path. */
+  function connecting(s: Session) {
+    if (s.view.phase !== "active" && s.view.phase !== "connecting") update({ phase: "connecting" });
+    if (s.connectTimer || s.view.phase === "active") return;
+    s.connectTimer = setTimeout(() => {
+      if (session === s && s.view.phase === "connecting") void finish(s, networkEnd(s), true);
+    }, CONNECT_SECONDS * 1000);
+    // Gathering already ended without any relay route: nothing will connect.
+    if (s.gathered && s.relayOnly && s.relayCandidates === 0) void finish(s, "network_server", true);
+  }
   function connection(s: Session, servers: IceServer[], relay: boolean): RTCPeerConnection {
     const config: RTCConfiguration & { encodedInsertableStreams?: boolean } = {
       iceServers: servers,
@@ -425,8 +454,16 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     };
     if (support === "streams") config.encodedInsertableStreams = true;
     const pc = new RTCPeerConnection(config);
+    s.relayOnly = relay;
+    pc.onicegatheringstatechange = () => {
+      if (pc.iceGatheringState !== "complete" || session !== s) return;
+      s.gathered = true;
+      // The relay can't be reached from here (blocked port, no network): say so once answered.
+      if (s.relayOnly && s.relayCandidates === 0 && s.view.phase === "connecting") void finish(s, "network_server", true);
+    };
     pc.onicecandidate = (event) => {
       if (!event.candidate || session !== s) return;
+      if (event.candidate.type === "relay" || / typ relay /.test(event.candidate.candidate)) s.relayCandidates += 1;
       const candidate = event.candidate.toJSON();
       if (s.role === "callee" && !s.answerSent) s.outgoing.push(candidate);
       else void send(s, { kind: "candidate", candidate, ...(s.peer ? { to: s.peer } : {}) }).catch(() => {});
@@ -454,6 +491,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       if (session !== s) return;
       if (pc.connectionState === "connected") {
         if (s.disconnectTimer) clearTimeout(s.disconnectTimer);
+        if (s.connectTimer) clearTimeout(s.connectTimer);
         if (s.view.phase !== "active") {
           connectTone();
           update({ phase: "active", startedAt: Date.now(), me: s.me, canTranscribe: false, transcribe: transcribeIdle([s.me, ...(s.peer ? [s.peer] : [])]) });
@@ -465,7 +503,8 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
         }
         void relayed(s);
       } else if (pc.connectionState === "failed") {
-        void finish(s, "failed", true);
+        // Never connected: the network kept the devices apart; a running call that drops: failed.
+        void finish(s, s.view.phase === "active" ? "failed" : networkEnd(s), true);
       } else if (pc.connectionState === "disconnected") {
         if (s.disconnectTimer) clearTimeout(s.disconnectTimer);
         s.disconnectTimer = setTimeout(() => { if (pc.connectionState !== "connected") void finish(s, "failed", true); }, 10_000);
@@ -528,6 +567,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     const seconds = s.view.startedAt ? Math.round((Date.now() - s.view.startedAt) / 1000) : 0;
     if (s.ringTimer) clearTimeout(s.ringTimer);
     if (s.disconnectTimer) clearTimeout(s.disconnectTimer);
+    if (s.connectTimer) clearTimeout(s.connectTimer);
     if (s.adaptTimer) clearInterval(s.adaptTimer);
     update({ phase: "ended", ended: reason, camera: false, screen: false, streams: { local: null, camera: null, screen: null } });
     // What this browser transcribed goes to the chat once its last pieces are done.
@@ -541,7 +581,8 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     const serverReason = reason === "completed" || reason === "declined" || reason === "missed" || reason === "cancelled" || reason === "busy" ? reason : "failed";
     if (tell && reason !== "answered_elsewhere") {
       const kind = s.view.direction === "incoming" && !wasActive && reason === "declined" ? "decline" : "hangup";
-      await send(s, { kind }).catch(() => {});
+      // The other side learns that the network, not a person, ended the call.
+      await send(s, NETWORK_ENDS.has(reason) && kind === "hangup" ? { kind, reason: "network" } : { kind }).catch(() => {});
       await setState(s.view.id, "ended", serverReason).catch(() => {});
     }
     // The caller's device writes the history line (an ordinary encrypted chat message).
@@ -640,7 +681,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
         s.candidates.push({ from: sig.from, candidate: sig.candidate });
         await addCandidates(s);
       } else if (sig.kind === "hangup") {
-        await finish(s, s.view.phase === "active" ? "completed" : "cancelled", false);
+        await finish(s, hangupEnd(s, sig), false);
       }
       return;
     }
@@ -658,7 +699,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
         if (!s.peer) s.peer = sig.from;
         if (s.view.phase === "calling" || s.view.phase === "ringing") {
           stopTone();
-          update({ phase: "connecting" });
+          connecting(s);
         }
         break;
       case "answer":
@@ -666,7 +707,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
         s.peer = sig.from;
         if (s.ringTimer) clearTimeout(s.ringTimer);
         stopTone();
-        if (s.view.phase !== "active") update({ phase: "connecting" });
+        if (s.view.phase !== "active") connecting(s);
         await keys(s);
         await s.pc?.setRemoteDescription({ type: "answer", sdp: sig.sdp });
         await addCandidates(s);
@@ -685,7 +726,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
         await finish(s, "busy", false);
         break;
       case "hangup":
-        await finish(s, s.view.phase === "active" ? "completed" : "cancelled", false);
+        await finish(s, hangupEnd(s, sig), false);
         break;
     }
   }
@@ -815,16 +856,19 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     s.mic = await microphone();
     if (!s.mic) return void finish(s, "microphone", true);
     const turn = await deps.core<{ ice_servers: IceServer[]; relay_required: boolean; video_allowed?: boolean }>("call_turn", { call_id: s.view.id }).catch(() => null);
-    if (!turn) return void finish(s, "failed", true);
+    // The call service didn't answer with relay details: this device can't reach it.
+    if (!turn) return void finish(s, "network_server", true);
     update({ videoAllowed: turn.video_allowed !== false && s.view.videoAllowed });
     // The offer may still be on its way.
     for (let i = 0; i < 40 && !s.offer && session === s; i++) {
       await poll();
       if (!s.offer) await new Promise((r) => setTimeout(r, 250));
     }
-    if (!s.offer?.sdp || !s.peer) return void finish(s, "failed", true);
+    // The caller's offer never arrived: its device can't be reached.
+    if (!s.offer?.sdp || !s.peer) return void finish(s, "network_peer", true);
     const pc = connection(s, turn.ice_servers, turn.relay_required || calls.alwaysRelay);
     s.pc = pc;
+    connecting(s);
     await keys(s);
     await send(s, { kind: "accept", to: s.peer });
     await pc.setRemoteDescription({ type: "offer", sdp: s.offer.sdp });
