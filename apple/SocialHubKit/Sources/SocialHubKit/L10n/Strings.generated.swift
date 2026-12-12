@@ -10253,6 +10253,8 @@ extension L10n {
         public static var spaceUnsaved: String { L10n.string("spaces.spaceUnsaved", "Space removed from saved.") }
         /// Space updated.
         public static var spaceUpdated: String { L10n.string("spaces.spaceUpdated", "Space updated.") }
+        /// About
+        public static var tabAbout: String { L10n.string("spaces.tabAbout", "About") }
         /// It may have been removed, or it isn’t listed for you.
         public static var unavailableBody: String { L10n.string("spaces.unavailableBody", "It may have been removed, or it isn’t listed for you.") }
         /// This space isn’t available

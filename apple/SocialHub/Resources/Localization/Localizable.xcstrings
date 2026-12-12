@@ -90205,6 +90205,23 @@
         }
       }
     },
+    "spaces.tabAbout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über den Ort"
+          }
+        }
+      }
+    },
     "spaces.unavailableBody": {
       "extractionState": "manual",
       "localizations": {

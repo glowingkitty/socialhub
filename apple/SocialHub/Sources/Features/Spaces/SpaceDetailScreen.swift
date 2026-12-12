@@ -21,7 +21,7 @@ struct SpaceDetailScreen: View {
         case about, events, communities
         var title: String {
             switch self {
-            case .about: L10n.Profile.tabAbout
+            case .about: L10n.Spaces.tabAbout
             case .events: L10n.Common.events
             case .communities: L10n.Groups.communityTab
             }

@@ -5198,6 +5198,7 @@ export interface MessageParams {
   "spaces.spaceSaved": undefined;
   "spaces.spaceUnsaved": undefined;
   "spaces.spaceUpdated": undefined;
+  "spaces.tabAbout": undefined;
   "spaces.unavailableBody": undefined;
   "spaces.unavailableTitle": undefined;
   "spaces.visitorsMore": { "count": number; "name": string | number };

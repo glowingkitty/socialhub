@@ -75,6 +75,7 @@ test('a Space owner edits the place and starts its official community @phone', a
   const space = cli.run(['space-create', studio, '--city', 'Berlin', '--address', studio, '--coordinates', '52.52,13.405']);
   await page.goto(`/?panel=space:${space.id}#spaces`);
   captions.begin();
+  await expect(page.getByRole('button', { name: 'About', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Edit space' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit space' });
   await edit.getByLabel('Hours').fill('Sundays, 10 to 16');

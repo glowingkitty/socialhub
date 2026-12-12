@@ -352,7 +352,7 @@ export default function SpacesPage({
                 </div>
                 <div className="sc-spacespage space-detail-tabs" role="group" aria-label={t("common.spaces")}>
                   {([
-                    ["about", t("profile.tabAbout")],
+                    ["about", t("spaces.tabAbout")],
                     ["events", t("common.events")],
                     ["communities", t("groups.communityTab")],
                   ] as const).map(([id, label]) => <button key={id} type="button" className="button outline"
