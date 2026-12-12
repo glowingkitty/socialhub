@@ -39,7 +39,7 @@ test("publish and pin a naming poll, then vote and read results from its public 
     const own = await ownPostOnProfile(page, id);
     await own.getByRole("button", { name: "Post options" }).click();
     await page.getByRole("menuitem", { name: "Pin to profile" }).click();
-    await expect(page.getByText("Post pinned to your profile.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Pinned to your profile.", { exact: true })).toBeVisible();
     await page.goto("/profile");
     await page.getByRole("tab", { name: "Posts", exact: true }).click();
     const pinned = page.getByRole("region", { name: "Pinned posts" }).locator(`[data-post-id="${id}"]`);
