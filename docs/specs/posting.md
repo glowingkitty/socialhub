@@ -485,7 +485,11 @@ The receipt includes the outcome and the original `reported_at` timestamp. The r
 There is one report per reporter and post revision. `GET /posts/{id}/report` returns the signed-in
 reader’s receipt for the current revision, or null. It does not disclose a post key. Reopening the
 sheet shows that receipt, and an edit opens a fresh report form. A retry of a filed report returns
-the original ID and timestamp.
+the original ID and timestamp during the complaint window. After a post report expires, a
+minimal receipt still shows the original date and outcome with Hide and Block. The receipt
+contains no report ID, evidence, text, or reporter identity. Its keyed lookup is scoped to the
+reporter and signed content hash of that post version. Editing or deleting the post clears it.
+Repeat reports of the unchanged version return this receipt without another check.
 
 `post_version_checks` keeps a reusable moderation result keyed by an HMAC of the post ID, revision,
 and signed body digest. The row contains the result, category, generic reason and score. Reports
