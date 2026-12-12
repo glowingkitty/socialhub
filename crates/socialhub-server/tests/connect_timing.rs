@@ -208,8 +208,8 @@ pub(crate) fn owner(s: &System) -> Device {
     );
     let (card, header) = (jpeg(640, 400, SKY, FIELD), jpeg(1600, 1000, SKY, FIELD));
     d.ok_bytes(
-        "profile_background_set",
-        json!({"kind":"private","card":socialhub_client_core::encoded(&card),
+        "private_profile_background_set_checked",
+        json!({"card":socialhub_client_core::encoded(&card),
             "crop":{"header":{"x":500,"y":300,"zoom":100},"card":{"x":200,"y":500,"zoom":150}}}),
         &header,
     );

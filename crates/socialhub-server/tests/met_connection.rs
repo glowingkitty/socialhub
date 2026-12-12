@@ -158,12 +158,12 @@ fn private_media(core: &mut AppleCore, tint: u8) -> (Vec<u8>, Vec<u8>) {
     .unwrap_or_else(|e| panic!("private_profile_image_set_checked: {e:#}"));
     let (card, header) = (jpeg(640, 400, bg, FIELD), jpeg(1600, 1000, bg, FIELD));
     core.call(
-        "profile_background_set",
-        &json!({"kind":"private","card":socialhub_client_core::encoded(&card),
+        "private_profile_background_set_checked",
+        &json!({"card":socialhub_client_core::encoded(&card),
             "crop":{"header":{"x":500,"y":300,"zoom":100},"card":{"x":200,"y":500,"zoom":150}}}),
         Some(&header),
     )
-    .unwrap_or_else(|e| panic!("profile_background_set: {e:#}"));
+    .unwrap_or_else(|e| panic!("private_profile_background_set_checked: {e:#}"));
     // What the server keeps is the cleaned image (metadata stripped), so compare decoded pixels.
     (small, card)
 }

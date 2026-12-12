@@ -44,8 +44,16 @@ fn capture() -> (String, Seen) {
 }
 
 fn system(base: &str) -> System {
-    System::configured(|s| {
-        s.moderation.provider = "jev".into();
+    configured(base, true)
+}
+
+/// `jev`: Jev for text and images too; off, the in-process mock moderates (group names).
+fn configured(base: &str, jev: bool) -> System {
+    let base = base.to_string();
+    System::configured(move |s| {
+        if jev {
+            s.moderation.provider = "jev".into();
+        }
         s.moderation.typesafe_url = format!("{base}/jev/typesafe");
         s.moderation.openrouter_url = format!("{base}/jev/openrouter");
         s.moderation.typesafe_api_key = Some("test".into());
@@ -126,19 +134,6 @@ fn private_pictures_and_backgrounds_never_reach_any_external_provider() {
         .collect();
     assert_eq!(checks.len(), 2, "one registration per picture: {sent:?}");
     assert!(checks.iter().all(|r| !r.contains("variants")));
-    // A group photo (checked on the admin's device) goes the same way: digests and ciphertext.
-    alice.publish_device().unwrap();
-    let mark = alice.transport.sent.len();
-    let group = alice
-        .create_group("Private media", &[], Some((&small, &medium)))
-        .unwrap();
-    for bytes in [&small, &medium] {
-        let encoded = socialhub_client_core::encoded(bytes);
-        assert!(alice.transport.sent[mark..]
-            .iter()
-            .all(|r| !r.contains(&encoded)));
-    }
-    assert_eq!(alice.group_photo(&group, "large").unwrap(), medium);
     // Old clients' plaintext attempts are refused before anything is decoded or forwarded.
     for kind in ["private", "private_background", "group"] {
         fail(
@@ -214,7 +209,7 @@ fn private_check_registers_only_the_right_number_of_digests_per_kind() {
             "invalid_image",
         );
     }
-    for kind in ["public", "background", "group"] {
+    for kind in ["public", "background"] {
         fail(
             alice.post_json(
                 "/images/private-check",
@@ -239,5 +234,52 @@ fn private_check_registers_only_the_right_number_of_digests_per_kind() {
             Default::default(),
         ),
         "image_not_checked",
+    );
+}
+
+#[test]
+fn group_photos_are_checked_on_the_device_and_never_reach_a_provider() {
+    // The group name still goes through the guideline check (text, by design), so moderation is
+    // the in-process mock here; the image providers point at the capture server as above.
+    let (base, seen) = capture();
+    let s = configured(&base, false);
+    let mut alice = s.user("groupphotos", false);
+    alice.publish_device().unwrap();
+    let thumb = picture(480, 360, [235, 215, 180], [90, 150, 210]);
+    let large = picture(1280, 960, [235, 215, 180], [90, 150, 210]);
+    let mark = alice.transport.sent.len();
+    let group = alice
+        .create_group("Private media", &[], Some((&thumb, &large)))
+        .unwrap();
+    for bytes in [&thumb, &large] {
+        let encoded = socialhub_client_core::encoded(bytes);
+        assert!(alice.transport.sent[mark..]
+            .iter()
+            .all(|r| !r.contains(&encoded)));
+    }
+    assert_eq!(alice.group_photo(&group, "large").unwrap(), large);
+    let me = id(&alice.account);
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM image_checks WHERE account_id='{me}' AND kind='group' AND result=jsonb_build_object('local_check','unverified')"
+        )),
+        1
+    );
+    fail(
+        alice.post_json(
+            "/images/check",
+            json!({"kind":"group","variants":[socialhub_client_core::encoded(&thumb),socialhub_client_core::encoded(&large)]}),
+        ),
+        "image_check_paused",
+    );
+    let calls: Vec<String> = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(p, _)| p.clone())
+        .collect();
+    assert!(
+        calls.is_empty(),
+        "a group photo reached a provider: {calls:?}"
     );
 }
