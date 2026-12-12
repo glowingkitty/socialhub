@@ -214,31 +214,56 @@ struct PeopleFilterSetupSheet: View {
 
     @ViewBuilder private var editField: some View {
         switch field {
-        case .interests:
-            InterestPickerView(value: Binding(get: { interests.filter { $0.visibility == audience } },
-                                              set: { interests = interests.filter { $0.visibility != audience } + $0 }),
-                               allowPublic: model.interestsPublicAllowed,
-                               checkTag: audience == .public ? { try await model.checkInterestTag($0, visibility: $1) } : nil, audience: audience)
-                .id(audience)
-        case .city:
+        case .interests: interestsEditor
+        case .city: cityEditor
+        case .birthYear: birthYearEditor
+        case .gender: genderEditor
+        case .languages: textInput(L10n.People.setupLanguagesLabel, identifier: "people-setup-languages")
+        }
+    }
+
+    private var interestsEditor: some View {
+        let selection = Binding<[OwnInterest]>(
+            get: { interests.filter { $0.visibility == audience } },
+            set: { chosen in interests = interests.filter { $0.visibility != audience } + chosen }
+        )
+        return InterestPickerView(value: selection, allowPublic: model.interestsPublicAllowed,
+                                  checkTag: publicTagCheck, audience: audience)
+            .id(audience)
+    }
+
+    private var publicTagCheck: (@MainActor (String, InterestVisibility) async throws -> TagCheck)? {
+        guard audience == .public else { return nil }
+        return { tag, visibility in try await model.checkInterestTag(tag, visibility: visibility) }
+    }
+
+    private var cityEditor: some View {
+        let cities = model.grouper.knownCities.keys.sorted()
+        let choices: [(String?, String)] = [(nil, L10n.People.filterAny)]
+            + cities.map { ($0.capitalized, $0.capitalized) }
+        return VStack(alignment: .leading, spacing: 6) {
             hint(L10n.People.setupApproximate)
             FilterMenu(title: L10n.People.setupCityLabel, identifier: "people-setup-city",
-                       choices: [(nil, L10n.People.filterAny)] + model.grouper.knownCities.keys.sorted()
-                        .map { (Optional($0.capitalized), $0.capitalized) }, selection: draftBinding(\.city))
-        case .birthYear:
-            textInput(L10n.People.setupBirthYearLabel, identifier: "people-setup-birth-year")
-                #if os(iOS)
-                .keyboardType(.numberPad)
-                #endif
-        case .gender:
+                       choices: choices, selection: draftBinding(\.city))
+        }
+    }
+
+    private var birthYearEditor: some View {
+        textInput(L10n.People.setupBirthYearLabel, identifier: "people-setup-birth-year")
+            #if os(iOS)
+            .keyboardType(.numberPad)
+            #endif
+    }
+
+    private var genderEditor: some View {
+        let choices: [(PeopleGender?, String)] = [(nil, L10n.People.filterAny)]
+            + PeopleGender.allCases.map { ($0, $0.label) }
+        return VStack(alignment: .leading, spacing: 6) {
             FilterMenu(title: L10n.People.filterGender, identifier: "people-setup-gender",
-                       choices: [(nil, L10n.People.filterAny)] + PeopleGender.allCases.map { (Optional($0), $0.label) },
-                       selection: draftBinding(\.gender))
+                       choices: choices, selection: draftBinding(\.gender))
             if drafts[audience]?.gender == .selfDescribe {
                 textInput(L10n.People.setupGenderDescription, identifier: "people-setup-gender-description")
             }
-        case .languages:
-            textInput(L10n.People.setupLanguagesLabel, identifier: "people-setup-languages")
         }
     }
 

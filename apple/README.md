@@ -4441,3 +4441,18 @@ The web reference states are `voice-tap-hint`, `voice-paused` and `voice-locked`
 The corresponding XCUITest coverage is in `VoiceHoldUITests`, with background
 recording also covered by `VoiceBackgroundUITests`. The simulator uses a synthetic
 audio source.
+
+### Voice recorder queue isolation, 12 December 2026
+
+The TestFlight iPad report for build `202612120018` shows an invalid Objective-C
+release while a dispatch queue empties its autorelease pool. The matching dSYM
+resolves the app frames on other threads. The crashing stack contains only
+system frames, so it leaves the exact object unidentified. The fix serializes
+all AVAudioRecorder calls and disposal on the audio queue and keeps playback
+from changing the audio session while the mic is active.
+
+`VoiceRecorderLifecycleUITests` covers real recorder pause/resume and restart,
+microphone permission denial, interruption, iPad rotation between layout widths,
+and backgrounding a locked recording. The interruption case uses a synthetic
+audio source and sends the same notification as AVAudioSession. These are native
+lifecycle checks. The web composer behavior and reference states are unchanged.

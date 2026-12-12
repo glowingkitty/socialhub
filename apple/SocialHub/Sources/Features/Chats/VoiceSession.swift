@@ -47,6 +47,7 @@ final class VoiceSession {
     @ObservationIgnored private var previewTask: Task<Void, Never>?
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var interruption: NSObjectProtocol?
+    @ObservationIgnored private var interruptedDuringSetup = false
     @ObservationIgnored private var restoring: Set<String> = []
     /// Toasts (AppModel.notify).
     @ObservationIgnored var notify: (String) -> Void = { _ in }
@@ -114,6 +115,7 @@ final class VoiceSession {
             guard self.source === source, var current = self.live, current.chatId == chatId else { source.cancel(); return }
             current.phase = .recording
             self.live = current
+            if interruptedDuringSetup { pause(interrupted: true) }
             writeMeta(.init(chatId: chatId, title: title, complete: false, elapsed: 0))
             startTicker()
         }
@@ -126,7 +128,8 @@ final class VoiceSession {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
                 guard let self else { return }
-                self.tick()
+                await self.tick()
+                guard !Task.isCancelled else { return }
                 beats += 1
                 // Note the length now and then (a recovered draft's fallback length).
                 if beats % 20 == 0, let live = self.live { self.writeMeta(.init(chatId: live.chatId, title: live.title, complete: false, elapsed: live.elapsed)) }
@@ -134,16 +137,24 @@ final class VoiceSession {
         }
     }
 
-    private func tick() {
-        guard var current = live, let source, current.phase == .recording || current.phase == .paused else { return }
-        current.elapsed = source.elapsed
-        // The soft limit: what was recorded stays as the preview, ready to send.
-        if current.elapsed >= ChatFilesLogic.maxVoiceSeconds {
-            Task { if await stop() != nil { notify(VoiceSessionLogic.limitNote) } }
+    private func tick() async {
+        guard live?.phase == .recording, let source,
+              let sample = await source.sample(), !Task.isCancelled,
+              self.source === source, var current = live, current.phase == .recording else { return }
+        current.elapsed = sample.elapsed
+        if !sample.recording {
+            live = current
+            // Some route changes end capture before the interruption notification arrives.
+            pause(interrupted: true)
             return
         }
-        if !source.isPaused { current.levels = Array((current.levels + [source.level()]).suffix(40)) }
-        current.phase = source.isPaused ? .paused : .recording
+        // The soft limit: what was recorded stays as the preview, ready to send.
+        if current.elapsed >= ChatFilesLogic.maxVoiceSeconds {
+            live = current
+            if await stop() != nil { notify(VoiceSessionLogic.limitNote) }
+            return
+        }
+        current.levels = Array((current.levels + [sample.level]).suffix(40))
         live = current
     }
 
@@ -154,12 +165,12 @@ final class VoiceSession {
         source.pause()
         current.phase = .paused
         current.interrupted = interrupted
-        current.elapsed = source.elapsed
         live = current
         previewTask = Task { @MainActor in
             do {
                 let upload = try await source.playback()
                 guard !Task.isCancelled, self.source === source, live?.phase == .paused else { return }
+                if let duration = upload.duration { live?.elapsed = duration }
                 pausedPlayback = upload
             } catch {
                 if !Task.isCancelled, self.source === source, live?.phase == .paused {
@@ -172,6 +183,7 @@ final class VoiceSession {
     func resume() {
         guard let source, var current = live, current.phase == .paused else { return }
         previewTask?.cancel()
+        interruptedDuringSetup = false
         current.phase = .starting
         live = current
         transition = Task { @MainActor in
@@ -182,6 +194,7 @@ final class VoiceSession {
                 again.phase = .recording
                 again.interrupted = false
                 live = again
+                if interruptedDuringSetup { pause(interrupted: true) }
             } catch {
                 guard self.source === source, var again = live else { return }
                 again.phase = .paused
@@ -191,7 +204,13 @@ final class VoiceSession {
         }
     }
 
-    private func interrupted() { pause(interrupted: true) }
+    private func interrupted() {
+        if live?.phase == .starting {
+            interruptedDuringSetup = true
+        } else {
+            pause(interrupted: true)
+        }
+    }
 
     private func endLive() {
         transition?.cancel()
@@ -199,6 +218,7 @@ final class VoiceSession {
         previewTask?.cancel()
         previewTask = nil
         pausedPlayback = nil
+        interruptedDuringSetup = false
         ticker?.cancel()
         ticker = nil
         source = nil
@@ -239,15 +259,12 @@ final class VoiceSession {
         let pending = current.phase == .starting ? transition : nil
         source?.cancel()
         endLive()
-        dropDraft(current.chatId)
-        if let pending {
-            // Permission or setup can complete after Cancel. Wait for the old recorder to
-            // close before another recording reuses this chat's draft path.
-            pendingCleanup = Task { @MainActor in
-                await pending.value
-                try? await AudioSessionGate.run {}
-                dropDraft(current.chatId)
-            }
+        try? FileManager.default.removeItem(at: metaURL(current.chatId))
+        // Close before deleting the CAF or letting another recording reuse its path.
+        pendingCleanup = Task { @MainActor in
+            await pending?.value
+            try? await AudioSessionGate.run {}
+            dropDraft(current.chatId)
         }
     }
 
@@ -283,7 +300,11 @@ final class VoiceSession {
     func discardAll() {
         cancel()
         previews = [:]
-        try? FileManager.default.removeItem(at: folder)
+        let cleanup = pendingCleanup
+        pendingCleanup = Task { @MainActor in
+            await cleanup?.value
+            try? FileManager.default.removeItem(at: folder)
+        }
     }
 
     func showing(_ chatId: String) { shown.append(chatId) }

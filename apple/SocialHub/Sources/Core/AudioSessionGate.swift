@@ -19,25 +19,31 @@
 import AVFoundation
 import Foundation
 
-/// An AVAudioRecorder that is only touched on the gate's queue (start, pause, record, stop) or
-/// read for its meter and clock.
+/// The UI can keep an opaque handle. Only the audio queue can read or release its recorder.
 final class RecorderHandle: @unchecked Sendable {
-    let recorder: AVAudioRecorder
-    init(_ recorder: AVAudioRecorder) { self.recorder = recorder }
+    fileprivate var recorder: AVAudioRecorder?
+    fileprivate init(_ recorder: AVAudioRecorder) { self.recorder = recorder }
 }
 
 enum AudioSessionGate {
     enum Use: Sendable { case voice, recording, video, feed }
     enum RecordAccess: Sendable { case granted, denied, undetermined }
 
+    struct RecorderSample: Sendable {
+        var elapsed: TimeInterval
+        var level: Double
+        var recording: Bool
+    }
+
     private static let queue = DispatchQueue(label: "dev.socialhub.audio-session", qos: .userInitiated)
     /// Only read and written on `queue`: the session was activated by the gate and not released.
     nonisolated(unsafe) private static var active = false
+    nonisolated(unsafe) private static var recorderInUse: RecorderHandle?
 
     /// Run `work` on the gate's queue, after every session change asked for before it.
     static func run<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
-            queue.async { continuation.resume(with: Result { try work() }) }
+            queue.async { continuation.resume(with: Result { try autoreleasepool(invoking: work) }) }
         }
     }
 
@@ -61,6 +67,7 @@ enum AudioSessionGate {
     static func activate(_ use: Use) async throws {
         #if os(iOS)
         try await run {
+            guard recorderInUse == nil else { return }
             try configure(use)
             try AVAudioSession.sharedInstance().setActive(true)
             active = true
@@ -71,13 +78,18 @@ enum AudioSessionGate {
     /// Like `activate`, ignoring failures (playback still works with the session as it is).
     static func prepare(_ use: Use) async { try? await activate(use) }
 
-    /// Give the audio back to other apps, off the main thread. Fire and forget.
+    /// Give the audio back to other apps when the recorder does not own it.
     static func release() {
         #if os(iOS)
-        queue.async {
-            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
-            active = false
-        }
+        queue.async { releaseOnQueue() }
+        #endif
+    }
+
+    private static func releaseOnQueue() {
+        #if os(iOS)
+        guard recorderInUse == nil else { return }
+        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        active = false
         #endif
     }
 
@@ -123,34 +135,50 @@ enum AudioSessionGate {
     static func startRecorder(url: URL, settings: [String: Any]) async throws -> RecorderHandle {
         nonisolated(unsafe) let settings = settings
         return try await run {
+            guard recorderInUse == nil else { throw VoiceRecorder.RecorderError.failed }
             #if os(iOS)
             try configure(.recording)
             try AVAudioSession.sharedInstance().setActive(true)
             active = true
             #endif
-            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let recorder = try AVAudioRecorder(url: url, settings: settings)
-            recorder.isMeteringEnabled = true
-            recorder.prepareToRecord()
-            guard recorder.record() else { throw VoiceRecorder.RecorderError.failed }
-            return RecorderHandle(recorder)
+            do {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                let recorder = try AVAudioRecorder(url: url, settings: settings)
+                recorder.isMeteringEnabled = true
+                recorder.prepareToRecord()
+                guard recorder.record() else { throw VoiceRecorder.RecorderError.failed }
+                let handle = RecorderHandle(recorder)
+                recorderInUse = handle
+                return handle
+            } catch {
+                releaseOnQueue()
+                throw error
+            }
         }
     }
 
-    /// Pause, resume or stop a recorder on the gate's queue. Fire and forget, in order.
-    /// Resumes a paused recording (the session may have been released by an interruption).
-    static func resumeRecorder(_ handle: RecorderHandle) async throws -> Bool {
-        try await run {
-            #if os(iOS)
-            try configure(.recording)
-            try AVAudioSession.sharedInstance().setActive(true)
-            active = true
-            #endif
-            return handle.recorder.record()
+    static func recorderSample(_ handle: RecorderHandle) async -> RecorderSample? {
+        try? await run { () -> RecorderSample? in
+            guard let recorder = handle.recorder else { return nil }
+            let elapsed = recorder.currentTime
+            guard recorder.isRecording else { return RecorderSample(elapsed: elapsed, level: 0, recording: false) }
+            recorder.updateMeters()
+            let level = max(0, min(1, (Double(recorder.averagePower(forChannel: 0)) + 50) / 50))
+            return RecorderSample(elapsed: elapsed, level: level, recording: true)
         }
     }
 
-    static func recorder(_ handle: RecorderHandle, _ work: @escaping @Sendable (AVAudioRecorder) -> Void) {
-        queue.async { work(handle.recorder) }
+    /// Enqueue closing before the UI can request another recording or read the finished file.
+    static func closeRecorder(_ handle: RecorderHandle, discard: Bool = false) {
+        queue.async {
+            autoreleasepool {
+                guard recorderInUse === handle, let recorder = handle.recorder else { return }
+                recorder.stop()
+                if discard { recorder.deleteRecording() }
+                handle.recorder = nil
+                recorderInUse = nil
+                releaseOnQueue()
+            }
+        }
     }
 }
