@@ -180,7 +180,9 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   post that isn't here shows the neutral card, which opens nothing; screenshot
   `<device>-light-chat-shared-post` against the web state `chat-shared-post`). Kit and kit tests
   compiled on Linux (`swift build --build-tests`; Linux XCTest can't list the kit's `@MainActor`
-  tests, so none ran); app, Watch and UI test files not compiled here. No Apple tests on the Mac.
+  tests, so none ran). The simulator run of `ChatSharedItemsUITests` and `ChatMentionsUITests` was
+  tried on 761ce274 and refused (Mac simulator jobs now go through the hosted queue, which skips
+  private repos), so app, Watch and UI tests stay unrun until the batched TestFlight build compiles them.
 - People default order and "Shown around …" (12 Dec 2026, docs/specs/people-location.md). Kit:
   `PeopleOrderTests` (in town now / new people / met here / elsewhere, visiting, coarse location,
   names-only wire), updated `PeopleTests` and `CircleOrderTests` ("New people" kickers); compiled
