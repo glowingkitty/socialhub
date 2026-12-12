@@ -1,4 +1,4 @@
-// Native-only controls. The verified model pack is installed separately from the app.
+// Web counterparts: ReadAloudButton.tsx and ReadAloudStorage.tsx.
 import SocialHubKit
 import SwiftUI
 
@@ -16,9 +16,87 @@ struct ReadAloudDownloadDialog: View {
     }
 }
 
+struct ReadAloudMessageButton: View {
+    @Environment(\.theme) private var theme
+    let speaking: Bool
+    let progress: ReadAloudPlayer.Download?
+    let blocked: Bool
+    let error: String?
+    let action: () -> Void
+
+    private var label: String {
+        if let progress { return L10n.Voice.speechDownloadProgress(percent: Int((progress.fraction * 100).rounded())) }
+        return speaking ? L10n.Voice.stopSpeaking : L10n.Voice.speakMessage
+    }
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Button(action: action) {
+                Image(systemName: speaking ? "stop.fill" : "play.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.ink)
+                    .frame(width: 32, height: 32)
+                    .background(theme.surfaceStrong, in: Circle())
+                    .overlay {
+                        if let progress {
+                            Circle().strokeBorder(theme.ink.opacity(0.18), lineWidth: 2.5)
+                            Circle().inset(by: 1.25)
+                                .trim(from: 0, to: progress.fraction)
+                                .stroke(theme.accent, lineWidth: 2.5)
+                                .rotationEffect(.degrees(-90))
+                        }
+                    }
+                    .shadow(color: theme.ink.opacity(0.12), radius: 2, y: 1)
+            }
+            .buttonStyle(.pressableFlat)
+            .disabled(blocked && progress == nil)
+            .opacity(blocked && progress == nil ? 0.38 : 1)
+            .accessibilityLabel(label)
+            .accessibilityIdentifier("read-aloud-message")
+            if let error {
+                Text(error).font(.lexend(11.2)).foregroundStyle(theme.ink)
+            }
+        }
+    }
+}
+
+struct ReadAloudDownloadDetails: View {
+    @Environment(\.theme) private var theme
+    let progress: ReadAloudPlayer.Download
+    let close: () -> Void
+    let cancel: () -> Void
+
+    private func megabytes(_ bytes: Double) -> String {
+        (bytes / 1_000_000).formatted(.number.precision(.fractionLength(0...1)).locale(L10n.locale))
+    }
+
+    var body: some View {
+        ProfileDialog(label: L10n.Voice.speechDownloadDetails, maxWidth: 352, onClose: close) {
+            Text(L10n.Voice.speechDownloadDetails).font(.lexend(18.4, .bold)).foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(L10n.Voice.speechDownloadAmount(received: megabytes(Double(progress.bytes)),
+                                               total: megabytes(Double(progress.total))))
+                .font(.lexend(14.4)).foregroundStyle(theme.muted)
+            ProgressView(value: progress.fraction)
+                .tint(theme.accent)
+                .accessibilityLabel(L10n.Voice.speechDownloading)
+                .accessibilityIdentifier("read-aloud-progress")
+            Text(progress.waiting ? L10n.Voice.speechWaitingForWifi : L10n.Voice.speechDownloadSpeed(speed: megabytes(progress.speed)))
+                .font(.lexend(14.4)).foregroundStyle(theme.muted)
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                ProfileButton(title: L10n.Common.close, kind: .outline, identifier: "read-aloud-details-close", action: close)
+                ProfileButton(title: L10n.Voice.speechDownloadCancel, kind: .outline,
+                              identifier: "read-aloud-download-cancel", action: cancel)
+            }
+        }
+    }
+}
+
 struct ReadAloudStorage: View {
     @Environment(\.theme) private var theme
     @State private var removing = false
+    @State private var details = false
     private let player = ReadAloudPlayer.shared
 
     var body: some View {
@@ -33,10 +111,10 @@ struct ReadAloudStorage: View {
                     player.askToDownload()
                 }
             case .downloading(let progress):
-                ProgressView(value: progress) { Text(L10n.Voice.speechDownloading) }
+                ProgressView(value: progress.fraction) { Text(L10n.Voice.speechDownloading) }
                     .accessibilityIdentifier("read-aloud-progress")
-                ProfileButton(title: L10n.Voice.speechDownloadCancel, kind: .outline, identifier: "read-aloud-download-cancel") {
-                    player.cancelDownload()
+                ProfileButton(title: L10n.Voice.speechDownloadDetails, kind: .outline, identifier: "read-aloud-details") {
+                    details = true
                 }
             case .ready:
                 ProfileButton(title: L10n.Voice.speechRemoveAction, kind: .outline, identifier: "read-aloud-remove") {
@@ -55,6 +133,15 @@ struct ReadAloudStorage: View {
         )) {
             ReadAloudDownloadDialog()
         }
+        .coverPresentation(isPresented: Binding(get: { details && player.download != nil }, set: { details = $0 })) {
+            if let progress = player.download {
+                ReadAloudDownloadDetails(progress: progress, close: { details = false }, cancel: {
+                    details = false
+                    player.cancelDownload()
+                })
+            }
+        }
+        .onChange(of: player.download == nil) { _, ended in if ended { details = false } }
         .coverPresentation(isPresented: $removing) {
             ProfileConfirmDialog(title: L10n.Voice.speechRemoveAsk,
                                  message: L10n.Voice.speechRemoveNote(size: ReadAloudModel.size),

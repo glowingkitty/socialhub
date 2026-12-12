@@ -55,8 +55,8 @@ test('the same instant reads the same in any time zone offset', () => {
 
 test('a space is always suggested, with its kind', () => {
   for (const now of [at('00:00'), at('19:00'), new Date('2030-01-01T00:00:00Z')]) {
-    expect(gatheringLabel({ type: 'space', kind: 'Hackerspace' }, now)).toBe('Community · hackerspace');
-    expect(gatheringLabel({ type: 'space' }, now)).toBe('Community');
+    expect(gatheringLabel({ type: 'space', kind: 'Hackerspace' }, now)).toBe('Space · hackerspace');
+    expect(gatheringLabel({ type: 'space' }, now)).toBe('Space');
   }
 });
 
@@ -74,7 +74,7 @@ test('the picker suggests the closest relevant gathering: the space while its ev
 
   const nextDay = nearestGathering(here, places, new Date('2026-12-07T12:00:00Z'));
   expect(nextDay?.place.name).toBe('xHain hack+makespace');
-  expect(nextDay?.label).toBe('Community · hackerspace');
+  expect(nextDay?.label).toBe('Space · hackerspace');
   expect(nextDay!.distance).toBeLessThan(300);
 
   expect(nearestGathering({ latitude: 52.53, longitude: 13.40 }, places, at('19:00'))).toBeNull();

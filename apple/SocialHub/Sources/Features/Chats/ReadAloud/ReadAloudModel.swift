@@ -1,16 +1,33 @@
-// Native-only speech model download. Inference has no access to this HTTP session.
+// Web counterparts: read-aloud/model.ts and read-aloud/read-aloud.worker.ts.
 import CryptoKit
 import Foundation
 import SocialHubKit
 
-private final class SpeechAssetTransfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    private let report: @Sendable (Int64) -> Void
-    init(_ report: @escaping @Sendable (Int64) -> Void = { _ in }) { self.report = report }
-
+private final class SpeechAssetTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private static let hosts: Set<String> = [
         "huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co",
-        "cdn-lfs-us-1.hf.co", "cas-bridge.xethub.hf.co",
+        "cdn-lfs-us-1.hf.co", "cas-bridge.xethub.hf.co", "us.aws.cdn.hf.co",
     ]
+
+    private let file: FileHandle
+    private let size: Int64
+    private let offset: Int64
+    private let report: @Sendable (Int64, Bool) -> Void
+    private let finish: @Sendable (Result<Void, Error>) -> Void
+    private var bytes: Int64
+    private var failure: Error?
+    private var lastReport = TimeInterval.zero
+
+    init(file: FileHandle, size: Int64, offset: Int64,
+         report: @escaping @Sendable (Int64, Bool) -> Void,
+         finish: @escaping @Sendable (Result<Void, Error>) -> Void) {
+        self.file = file
+        self.size = size
+        self.offset = offset
+        self.report = report
+        self.finish = finish
+        bytes = offset
+    }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
@@ -19,15 +36,61 @@ private final class SpeechAssetTransfer: NSObject, URLSessionDownloadDelegate, @
             completionHandler(nil)
             return
         }
-        completionHandler(URLRequest(url: url))
+        var redirected = URLRequest(url: url)
+        if offset > 0 { redirected.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range") }
+        completionHandler(redirected)
     }
 
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
-                    didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
-        report(totalBytesWritten)
+    func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSessionTask) {
+        report(bytes, true)
     }
 
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
+        guard let response = response as? HTTPURLResponse else { completionHandler(.cancel); return }
+        do {
+            if response.statusCode == 200 {
+                try file.truncate(atOffset: 0)
+                try file.seek(toOffset: 0)
+                bytes = 0
+            } else if response.statusCode != 206 ||
+                        response.value(forHTTPHeaderField: "Content-Range") != "bytes \(offset)-\(size - 1)/\(size)" {
+                throw ReadAloudModel.ModelError.incomplete
+            }
+            report(bytes, false)
+            completionHandler(.allow)
+        } catch {
+            failure = error
+            completionHandler(.cancel)
+        }
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard failure == nil else { return }
+        do {
+            guard bytes + Int64(data.count) <= size else { throw ReadAloudModel.ModelError.incomplete }
+            try file.write(contentsOf: data)
+            bytes += Int64(data.count)
+            let now = ProcessInfo.processInfo.systemUptime
+            if now - lastReport >= 0.15 || bytes == size {
+                lastReport = now
+                report(bytes, false)
+            }
+        } catch {
+            failure = error
+            dataTask.cancel()
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error = failure ?? error {
+            finish(.failure(error))
+        } else if bytes == size {
+            finish(.success(()))
+        } else {
+            finish(.failure(ReadAloudModel.ModelError.incomplete))
+        }
+    }
 }
 
 struct ReadAloudModel: Sendable {
@@ -47,20 +110,11 @@ struct ReadAloudModel: Sendable {
     enum ModelError: Error { case unavailable, incomplete }
 
     static let size = "401 MB"
-    private static let session: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.httpShouldSetCookies = false
-        config.httpCookieStorage = nil
-        config.urlCredentialStorage = nil
-        config.urlCache = nil
-        return URLSession(configuration: config, delegate: SpeechAssetTransfer(), delegateQueue: nil)
-    }()
-
     private static var root: URL {
         URL.applicationSupportDirectory.appendingPathComponent("SocialHubReadAloud", isDirectory: true)
     }
-
     private let catalog: Catalog
+    var total: Int64 { catalog.estimatedSizeBytes }
 
     init() throws {
         guard let url = Bundle.main.url(forResource: "Supertonic3", withExtension: "json") else { throw ModelError.unavailable }
@@ -68,16 +122,16 @@ struct ReadAloudModel: Sendable {
     }
 
     private var directory: URL { Self.root.appendingPathComponent(catalog.revision, isDirectory: true) }
+    private var staging: URL { Self.root.appendingPathComponent(catalog.revision + "-partial", isDirectory: true) }
 
     var installed: URL? {
         let complete = catalog.files.allSatisfy {
-            let item = directory.appendingPathComponent($0.path)
-            return (try? item.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) == $0.sizeBytes
+            Self.fileSize(directory.appendingPathComponent($0.path)) == $0.sizeBytes
         }
         return complete ? directory : nil
     }
 
-    func download(progress: @escaping @Sendable (Double) async -> Void) async throws -> URL {
+    func download(progress: @escaping @Sendable (Int64, Bool) -> Void) async throws -> URL {
         if let installed { return installed }
         let manager = FileManager.default
         var root = Self.root
@@ -86,39 +140,78 @@ struct ReadAloudModel: Sendable {
         attributes.isExcludedFromBackup = true
         try root.setResourceValues(attributes)
 
-        let staging = root.appendingPathComponent("install-\(UUID().uuidString)", isDirectory: true)
-        defer { try? manager.removeItem(at: staging) }
         var completed: Int64 = 0
         for file in catalog.files {
             try Task.checkCancellation()
-            let previous = completed
-            let total = catalog.estimatedSizeBytes
-            let transfer = SpeechAssetTransfer { received in
-                Task { await progress(Double(previous + min(file.sizeBytes, received)) / Double(total)) }
-            }
-            let (temporary, response) = try await Self.session.download(for: URLRequest(url: file.url), delegate: transfer)
-            defer { try? manager.removeItem(at: temporary) }
-            let size = try temporary.resourceValues(forKeys: [.fileSizeKey]).fileSize
-            guard (response as? HTTPURLResponse)?.statusCode == 200,
-                  size.map(Int64.init) == file.sizeBytes,
-                  try Self.digest(temporary) == file.sha256 else { throw ModelError.incomplete }
             let destination = staging.appendingPathComponent(file.path)
             try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try manager.moveItem(at: temporary, to: destination)
+            if Self.fileSize(destination) > file.sizeBytes { try manager.removeItem(at: destination) }
+            let previous = completed
+            let received = Self.fileSize(destination)
+            progress(previous + received, false)
+            if received < file.sizeBytes {
+                try await Self.transfer(file, to: destination, offset: received) { bytes, waiting in
+                    progress(previous + bytes, waiting)
+                }
+            }
+            if try Self.digest(destination) != file.sha256 {
+                try manager.removeItem(at: destination)
+                throw ModelError.incomplete
+            }
             completed += file.sizeBytes
-            await progress(Double(completed) / Double(catalog.estimatedSizeBytes))
         }
         try Task.checkCancellation()
         if manager.fileExists(atPath: directory.path) { try manager.removeItem(at: directory) }
         try manager.moveItem(at: staging, to: directory)
-        Diagnostics.record(.model, [7, 3, UInt64(catalog.estimatedSizeBytes), 4, 0, 0, 1])
+        Diagnostics.record(.model, [7, 3, UInt64(total), 4, 0, 0, 1])
         return directory
     }
 
     func remove() throws {
-        if FileManager.default.fileExists(atPath: directory.path) {
-            try FileManager.default.removeItem(at: directory)
+        for folder in [directory, staging] where FileManager.default.fileExists(atPath: folder.path) {
+            try FileManager.default.removeItem(at: folder)
         }
+    }
+
+    private static func fileSize(_ url: URL) -> Int64 {
+        (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+    }
+
+    private static func transfer(_ asset: Asset, to target: URL, offset: Int64,
+                                 report: @escaping @Sendable (Int64, Bool) -> Void) async throws {
+        let manager = FileManager.default
+        if !manager.fileExists(atPath: target.path) { _ = manager.createFile(atPath: target.path, contents: nil) }
+        let file = try FileHandle(forWritingTo: target)
+        defer { try? file.close() }
+        try file.seek(toOffset: UInt64(offset))
+        try Task.checkCancellation()
+
+        let config = URLSessionConfiguration.ephemeral
+        config.httpShouldSetCookies = false
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        config.urlCache = nil
+        config.allowsCellularAccess = false
+        config.waitsForConnectivity = true
+        // The per-task delegate receives Foundation's serialized data callbacks and writes directly
+        // to the partial file. Cancelling leaves the last written byte available for a Range retry.
+        let session = URLSession(configuration: config)
+        defer { session.finishTasksAndInvalidate() }
+        let request = {
+            var value = URLRequest(url: asset.url)
+            if offset > 0 { value.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range") }
+            return value
+        }()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                let delegate = SpeechAssetTransfer(file: file, size: asset.sizeBytes, offset: offset,
+                                                   report: report, finish: { continuation.resume(with: $0) })
+                let task = session.dataTask(with: request)
+                task.delegate = delegate
+                task.resume()
+            }
+        } onCancel: { session.invalidateAndCancel() }
+        try Task.checkCancellation()
     }
 
     private static func digest(_ url: URL) throws -> String {

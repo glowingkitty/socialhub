@@ -60,7 +60,7 @@ struct MentionPicker: View {
                 }
                 let projects = events.filter { $0.mention.kind == .project }
                 let gatherings = events.filter { $0.mention.kind == .event }
-                section("Communities", kind: .space, items: spaces, offset: 0)
+                section(L10n.Common.spaces, kind: .space, items: spaces, offset: 0)
                 section("Events", kind: .event, items: gatherings, offset: spaces.count)
                 section("Projects", kind: .project, items: projects, offset: spaces.count + gatherings.count)
             }

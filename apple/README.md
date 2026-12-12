@@ -215,6 +215,22 @@ App Store Connect manages the distribution territories. For French App Store dis
 upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
+
+### 12 December TestFlight feedback
+
+- `DrawingTests.testStrokeTraceAccuracy` replays the web's 34 hand-authored,
+  device-like traces. The Foundation kit builds. The Swift XCTest remains written
+  but unrun; the focused simulator check exercises the normal sketch editor.
+- `ReadAloudUITests` covers consent, the owning play button, disabled read-aloud
+  controls, details and cancellation. Its fixed-byte progress fixture matches
+  the web component previews. The browser's live download and local inference
+  were also exercised using the same pinned Supertonic pack.
+- The web and Apple views use the same English and German place labels, shape fit
+  thresholds and download details. Allowed differences are browser-private
+  model storage versus Apple application support and platform sheet presentation.
+  The browser can suspend a transfer on cellular only when it exposes the network
+  type. Apple disallows cellular transfers in its URL session.
+
 - `PeopleFiltersTests` checks reciprocity, private birth years and independent Public and Private
   values. `PeopleUITests.testFilterSheetAndProfileSetupScroll` covers the filter header and footer,
   scrolls to the languages prompt, and captures `people-filter` and `people-filter-setup` against

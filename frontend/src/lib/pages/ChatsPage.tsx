@@ -614,7 +614,7 @@ export default function ChatsPage({
   const [unread, setUnread] = useState<{ chatId: string; first: string }>();
   const firstUnread = unread?.chatId === chatId ? unread?.first : undefined;
   const playback = useVoicePlayback();
-  const playingMessage = playback.current?.chatId === chatId ? playback.current?.messageId : undefined;
+  const playingMessage = speech.speaking?.chatId === selected?.id ? speech.speaking?.messageId : playback.current?.chatId === chatId ? playback.current?.messageId : undefined;
 
   function captureUnread(chat: Conversation) {
     if (openingChat.current === chat.id) return;

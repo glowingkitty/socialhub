@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { language } from "#lib/i18n";
 import type { Message } from "#lib/types";
-import { stopVoicePlayback } from "#lib/voice-playback";
+import { playVoiceInSpeech, stopVoicePlayback } from "#lib/voice-playback";
 import type { DownloadProgress, WorkerRequest, WorkerResponse } from "./model";
 
 export type SpeechSlot = { chatId: string; messageId: string };
@@ -16,13 +16,16 @@ export interface SpeechState {
   error?: ErrorKind;
 }
 
-export function speechText(message: Message) {
+function speechContent(message: Message) {
   if (message.deleted || message.system || message.call || message.callTranscript ||
       (message.expiry && message.expiry.status !== "opened") ||
-      (message.expiresAt && Date.parse(message.expiresAt) <= Date.now()) ||
-      message.media?.some((item) => item.kind === "audio")) return "";
-  return message.text.trim();
+      (message.expiresAt && Date.parse(message.expiresAt) <= Date.now())) return;
+  const voices = (message.media ?? []).flatMap((asset, index) => asset.kind === "audio" ? [index] : []);
+  if (voices.length) return { voices };
+  const text = message.text.trim();
+  if (text) return { text };
 }
+export function speechText(message: Message) { return speechContent(message)?.text ?? ""; }
 
 const consentKey = "socialhub.speech-model-consent";
 let consent = false;
@@ -210,12 +213,13 @@ function render(text: string, signal: AbortSignal) {
   });
 }
 
-function play(buffer: AudioBuffer, signal: AbortSignal) {
+function play(buffer: AudioBuffer, signal: AbortSignal, stillVisible: () => boolean) {
   return new Promise<void>((resolve) => {
     const node = audio!.createBufferSource();
     node.buffer = buffer;
     node.connect(audio!.destination);
     const finish = () => {
+      clearInterval(check);
       signal.removeEventListener("abort", stop);
       node.disconnect();
       resolve();
@@ -223,6 +227,7 @@ function play(buffer: AudioBuffer, signal: AbortSignal) {
     const stop = () => { node.onended = null; node.stop(); finish(); };
     signal.addEventListener("abort", stop, { once: true });
     node.onended = finish;
+    const check = setInterval(() => { if (!stillVisible()) stop(); }, 100);
     node.start();
   });
 }
@@ -246,22 +251,33 @@ function startSpeech() {
       const messages = request.messages();
       const start = messages.findIndex((message) => message.id === request.messageId);
       if (start < 0) return;
-      for (const message of messages.slice(start)) {
+      for (const { id } of messages.slice(start)) {
         abort.signal.throwIfAborted();
-        const text = speechText(message);
-        if (!text) continue;
-        const slot = { chatId: request.chatId, messageId: message.id };
+        const current = () => request.messages().find((candidate) => candidate.id === id);
+        const message = current();
+        const content = message && speechContent(message);
+        if (!content) continue;
+        const slot = { chatId: request.chatId, messageId: id };
         update({ phase: "ready", speaking: slot });
+        if (content.voices) {
+          for (const index of content.voices) if (!(await playVoiceInSpeech({ ...slot, index }, abort.signal))) return;
+          continue;
+        }
+        const { text } = content;
+        if (!text) continue;
+        const stillVisible = () => {
+          const latest = current();
+          return !!latest && speechText(latest) === text;
+        };
         for (const part of chunks(text)) {
           const result = await render(part, abort.signal);
           abort.signal.throwIfAborted();
           if (!result) throw new Error("speech synthesis failed");
-          const latest = request.messages().find((candidate) => candidate.id === message.id);
-          if (!latest || speechText(latest) !== text) break;
+          if (!stillVisible()) break;
           if (!result.samples.length) continue;
           const buffer = audio.createBuffer(1, result.samples.length, result.rate);
           buffer.copyToChannel(result.samples, 0);
-          await play(buffer, abort.signal);
+          await play(buffer, abort.signal, stillVisible);
         }
       }
     } catch {
