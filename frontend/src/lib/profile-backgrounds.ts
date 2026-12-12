@@ -10,7 +10,8 @@ import type { InkStroke } from "./drawing";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { backend } from "./backend";
 import { coverSrc } from "./media";
-import { openCropSource, prepareProfileBackgroundCrop, type CropSource } from "./demo-post-media";
+import { mediaProvenance, type AiProvenance } from "./backend/media-provenance";
+import { openCropSource, prepareProfileBackgroundCrop, type CropSource, type ProfileBackgroundPicture } from "./demo-post-media";
 import { CENTER, cleanCrop, type CropPoint } from "./profile-crop";
 import { profileImageRejection, REJECTION_KEYS, translatedRecord, type ProfileImageRejection } from "./profile-images";
 import { photoUrl } from "./photo-store";
@@ -141,7 +142,8 @@ export function useBackgroundPicker(kind: BackgroundKind) {
   /** The picture being cropped (stays on this device). */
   const source = useRef<CropSource | null>(null);
   /** The prepared crop, kept for "Try again". */
-  const prepared = useRef<{ card: Blob; header: Blob } | null>(null);
+  const prepared = useRef<ProfileBackgroundPicture | null>(null);
+  const provenance = useRef<AiProvenance | undefined>(undefined);
   // Follow the saved background when another place (sheet, Edit profile) changes it.
   const savedKey = saved ? `${saved.header}|${JSON.stringify(saved.crop)}` : "";
   useEffect(() => {
@@ -158,7 +160,9 @@ export function useBackgroundPicker(kind: BackgroundKind) {
     try {
       dropSource();
       prepared.current = null;
+      const reading = fresh && kind === "public" ? mediaProvenance(blob) : undefined;
       source.current = await openCropSource(blob, { check });
+      provenance.current = await reading;
       setState({ step: "cropping", preview: source.current.preview, point: cleanCrop(point), fresh });
     } catch {
       dropSource();
@@ -189,7 +193,9 @@ export function useBackgroundPicker(kind: BackgroundKind) {
       if (!source.current) return;
       setState({ step: "checking", preview: state.preview, point: at });
       try {
+        const declaration = provenance.current;
         picture = await prepareProfileBackgroundCrop(source.current, at, strokes);
+        picture.aiProvenance = declaration;
       } catch {
         setState({ step: "rejected", preview: state.preview, point: at, reason: "invalid" });
         return;

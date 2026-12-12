@@ -154,3 +154,32 @@ fn media_carrying_the_ai_marker_are_labelled_without_another_call() {
     assert_eq!(view["labels"][0]["ai"], true);
     assert_eq!(view["labels"][1]["ai"], false);
 }
+
+#[test]
+fn positive_provenance_labels_without_a_provider_and_negative_flags_cannot_clear_a_label() {
+    let no_detector = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
+    let mut alice = no_detector.user("alice", true);
+    let mut declared = photo(&mut alice, BLUE);
+    declared["ai_provenance"] = json!({"version":1,"source":"iptc"});
+    assert_eq!(alice.media_ai_check(&declared).unwrap()["ai"], true);
+    let post = alice
+        .post_with_media("declared source", "public", None, &[declared])
+        .unwrap();
+    let view = alice.get(&format!("/posts/{}", id(&post))).unwrap();
+    assert_eq!(post["moderation"]["ai_detection_calls"], 0);
+    assert_eq!(view["labels"][0]["ai"], true);
+
+    let detector = system();
+    let mut bob = detector.user("bob", true);
+    let mut synthetic = photo(&mut bob, CYAN);
+    synthetic["ai_provenance"] = json!({"version":1,"source":"digitalCapture","ai":false});
+    let post = bob
+        .post_with_media("detected", "public", None, &[synthetic])
+        .unwrap();
+    let view = bob.get(&format!("/posts/{}", id(&post))).unwrap();
+    assert_eq!(post["moderation"]["ai_detection_calls"], 1);
+    assert_eq!(view["labels"][0]["ai"], true);
+}

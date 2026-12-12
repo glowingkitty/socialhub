@@ -36,7 +36,7 @@ in order, and stores **only the outcome and the SHA-256 of each variant** (`imag
 4. Sightengine on the large variant: explicit nudity or sexual content (`image_explicit`; the
    Instagram-like standard: swimwear, bikinis and swimming shorts are fine; sexual activity,
    sexual display and erotica are not, at probability ≥ 0.5), AI generation (private:
-   `image_ai_generated` at the AI threshold, default 0.8; public: label), and for the private
+   `image_ai_generated` at the AI threshold, default 0.90; public: label), and for the private
    image a clear face (`image_no_face` unless the largest detected face is at least 15 % of the
    image width with probability ≥ 0.8).
 

@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::Duration;
 
+/// Minimum score for a pixel-based AI label. Deployment settings may be stricter.
+pub const MIN_AI_LABEL_SCORE: f64 = 0.90;
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct AiDetectionSettings {
@@ -28,7 +31,7 @@ impl Default for AiDetectionSettings {
         Self {
             provider: "none".into(),
             url: "https://api.sightengine.com/1.0/check.json".into(),
-            threshold: 0.8,
+            threshold: MIN_AI_LABEL_SCORE,
             // Posting and picture uploads wait for this at most once per outage window; after a
             // failure the provider is skipped for a while (provider_health::paused).
             timeout_ms: 8_000,
@@ -38,6 +41,10 @@ impl Default for AiDetectionSettings {
     }
 }
 impl AiDetectionSettings {
+    pub fn labels(&self, score: f64) -> bool {
+        score >= self.threshold.max(MIN_AI_LABEL_SCORE)
+    }
+
     pub fn validate(&self, development: bool) -> anyhow::Result<()> {
         anyhow::ensure!(
             matches!(
@@ -358,7 +365,7 @@ pub async fn labels(s: &AiDetectionSettings, items: &[(usize, Vec<Image>)]) -> (
             }
         }
         if let Some(p) = best {
-            out.push(json!({"index":index,"ai_generated":(p * 1000.0).round() / 1000.0,"ai":p >= s.threshold}));
+            out.push(json!({"index":index,"ai_generated":(p * 1000.0).round() / 1000.0,"ai":s.labels(p)}));
         }
     }
     (json!(out), calls)
@@ -367,6 +374,22 @@ pub async fn labels(s: &AiDetectionSettings, items: &[(usize, Vec<Image>)]) -> (
 #[cfg(test)]
 mod failure_tests {
     use super::*;
+
+    #[test]
+    fn cutoff_uses_full_precision_and_cannot_be_configured_below_the_floor() {
+        let settings = AiDetectionSettings {
+            threshold: 0.8,
+            ..Default::default()
+        };
+        assert!(!settings.labels(0.8999));
+        assert!(settings.labels(0.90));
+        let stricter = AiDetectionSettings {
+            threshold: 0.98,
+            ..settings
+        };
+        assert!(!stricter.labels(0.979999));
+        assert!(stricter.labels(0.98));
+    }
 
     #[test]
     fn sightengine_errors_are_told_apart() {

@@ -10,3 +10,11 @@ flate2 = "1.1.11"
 
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+
+[features]
+provenance = ["dep:c2pa", "dep:roxmltree", "dep:serde_json"]
+
+[target.'cfg(not(target_os = "watchos"))'.dependencies]
+c2pa = { version = "=0.92.8", optional = true, default-features = false, features = ["rust_native_crypto"] }
+roxmltree = { version = "=0.21.3", optional = true }
+serde_json = { version = "1", optional = true }

@@ -22,6 +22,9 @@ use std::{
 /// `ai` they carry the one AI marker (docs/specs/posting.md "Media metadata"). Runs before
 /// anything is encrypted, so the stored bytes, every viewer's copy and the author's download
 /// are the same.
+#[cfg(not(target_os = "watchos"))]
+pub use socialhub_media_meta::provenance::declared_ai;
+
 fn clean_media(data: &[u8], ai: bool) -> Result<Vec<u8>> {
     socialhub_client_core::media_meta::clean(data, ai).map_err(|e| anyhow::anyhow!(e.0))
 }
@@ -2092,7 +2095,7 @@ impl<T: Transport + Clone> Session<T> {
                 } else {
                     (clean_media(raw, ai)?, "removed")
                 };
-                let manifest = self.authed(|c| {
+                let mut manifest = self.authed(|c| {
                     c.prepare_media(
                         &mut socialhub_client_core::media::MemorySource(&data),
                         scope,
@@ -2104,6 +2107,9 @@ impl<T: Transport + Clone> Session<T> {
                 let out = json!({"handle":handle,"mime":manifest["mime"],"size":manifest["size"],"chunks":manifest["chunk_count"],"metadata":metadata});
                 if ai {
                     self.ai_media.insert(handle.clone());
+                }
+                if scope == "post" && matches!(args["ai_provenance"].as_str(), Some("c2pa" | "iptc")) {
+                    manifest["ai_provenance"] = json!({"version":1,"source":args["ai_provenance"]});
                 }
                 self.pending_media.insert(handle.clone(), manifest);
                 self.pending_bytes.insert(handle, data);
@@ -2193,13 +2199,12 @@ impl<T: Transport + Clone> Session<T> {
                 let r = if let (Some(method), true) = (&same_person, kind == "private" && args["medium"].is_string()) {
                     let (small, medium) = (variant("small")?, variant("medium")?);
                     self.authed(|c| c.set_private_image_same_person(&small, &medium, &large, method))?
-                } else if args["medium"].is_string() && args["same_picture"] == true {
-                    // Reposition: the same picture in a new crop (no past picture, likes kept).
-                    let (small, medium) = (variant("small")?, variant("medium")?);
-                    self.authed(|c| c.reposition_profile_image(&kind, &small, &medium, &large))?
                 } else if args["medium"].is_string() {
                     let (small, medium) = (variant("small")?, variant("medium")?);
-                    self.authed(|c| c.set_profile_image_sizes(&kind, &small, &medium, &large))?
+                    self.authed(|c| c.set_profile_image_variants(
+                        &kind, &[&small, &medium, &large], args["same_picture"] == true,
+                        args["ai_provenance"].as_str(),
+                    ))?
                 } else {
                     let thumb = variant("thumb")?;
                     self.authed(|c| c.set_profile_image(&kind, &thumb, &large))?
@@ -2259,7 +2264,7 @@ impl<T: Transport + Clone> Session<T> {
                 let card = clean_media(&socialhub_client_core::decoded(&args["card"])?, false)?;
                 let header = clean_media(bytes.context("missing_bytes")?, false)?;
                 let crop = args["crop"].clone();
-                let r = self.authed(|c| c.set_profile_background(&kind, &card, &header, &crop))?;
+                let r = self.authed(|c| c.set_profile_background_with_provenance(&kind, &card, &header, &crop, args["ai_provenance"].as_str()))?;
                 if kind == "private" {
                     let _ = self.authed(|c| c.sync_peer_cards());
                 }

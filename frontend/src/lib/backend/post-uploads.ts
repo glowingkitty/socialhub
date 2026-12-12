@@ -68,8 +68,9 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
   let queue: Promise<void> = Promise.resolve();
   const emit = () => { for (const listener of listeners) listener(); };
   const estimate = (item: UploadItem) => Math.max(1, Math.ceil(item.file.size / CHUNK));
-  /** Whether this item's upload should carry the AI marker (a public draft's AI verdict). */
-  const wantsMarker = (entry: Entry) => !chat && entry.ai?.phase === "done" && entry.ai.ai === true;
+  const declaration = (entry: Entry) => "aiProvenance" in entry.item ? entry.item.aiProvenance : undefined;
+  /** Existing export marker for a provider verdict. Original provenance travels in the manifest. */
+  const wantsMarker = (entry: Entry) => !chat && !declaration(entry) && entry.ai?.phase === "done" && entry.ai.ai === true;
   /** Until `entry.run` stops changing (a marker change starts a new upload). */
   async function settled(entry: Entry) {
     for (;;) {
@@ -105,7 +106,9 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
         const marked = wantsMarker(entry);
         const begun = await core<{ handle: string; chunks: number }>(
           !chat && item.kind === "audio" ? "post_audio_begin" : "media_begin",
-          chat ? { chat, ...(plain(item) && "filename" in item ? { file: true, filename: item.filename, mime: item.mime } : {}) } : marked ? { ai: true } : {},
+          chat ? { chat, ...(plain(item) && "filename" in item ? { file: true, filename: item.filename, mime: item.mime } : {}) } : {
+            ai: marked, ai_provenance: declaration(entry),
+          },
           await item.file.arrayBuffer());
         entry.handle = begun.handle;
         entry.marked = marked;
@@ -187,8 +190,9 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
     const run = (entry.aiRun ?? 0) + 1;
     entry.aiRun = run;
     // Back to Everyone after Met: the same picture keeps its verdict, nothing is asked again.
-    if (entry.verdict !== undefined) {
-      entry.ai = { phase: "done", ai: entry.verdict };
+    const declared = declaration(entry) !== undefined;
+    if (declared || entry.verdict !== undefined) {
+      entry.ai = { phase: "done", ai: declared || entry.verdict === true };
       emit();
       remark(entry);
       return;

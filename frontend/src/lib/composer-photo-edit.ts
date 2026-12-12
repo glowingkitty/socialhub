@@ -33,7 +33,7 @@ export async function preparePhotoEdit(original: DraftOriginal, edit: PhotoEdit 
   const file = edit
     ? await exportEdit(original.source, edit, { width: current.width, height: current.height })
     : original.source instanceof File ? original.source : new File([original.source], "photo", { type: original.source.type });
-  return preparePostMedia(file, { photoType: type });
+  return { ...await preparePostMedia(file, { photoType: type }), aiProvenance: current.aiProvenance };
 }
 
 export const sameEdit = (a: PhotoEdit | null, b: PhotoEdit | null) => JSON.stringify(a) === JSON.stringify(b);

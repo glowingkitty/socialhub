@@ -757,7 +757,7 @@ export interface ProfileBackgroundsBackend {
    * Check and save a picture cropped and prepared on this device (`prepareProfileBackgroundCrop`:
    * card and header sizes of the header crop; `crop` centred for such pictures).
    */
-  set(kind: import("../profile-backgrounds").BackgroundKind, picture: { card: Blob; header: Blob }, crop: import("../profile-backgrounds").BackgroundCrop): Promise<{ ai: boolean }>;
+  set(kind: import("../profile-backgrounds").BackgroundKind, picture: { card: Blob; header: Blob; aiProvenance?: import("./media-provenance").AiProvenance }, crop: import("../profile-backgrounds").BackgroundCrop): Promise<{ ai: boolean }>;
   /** Delete it (the server deletes the stored blobs at once). */
   remove(kind: import("../profile-backgrounds").BackgroundKind): Promise<void>;
   /** Fetch the sharp header size of a person's background once their profile opens. */
@@ -810,7 +810,7 @@ export interface ProfileImagesBackend {
    * file, or this device confirmed the same person), `removed` it was removed, `none` there was none.
    */
   /** `samePicture`: Reposition (no past picture; likes kept). */
-  set(kind: ProfileImageKind, image: { small: Blob; medium: Blob; large: Blob }, options?: { samePicture?: boolean }): Promise<{ ai: boolean; verification?: PictureVerification }>;
+  set(kind: ProfileImageKind, image: { small: Blob; medium: Blob; large: Blob; aiProvenance?: import("./media-provenance").AiProvenance }, options?: { samePicture?: boolean }): Promise<{ ai: boolean; verification?: PictureVerification }>;
   remove(kind: ProfileImageKind): Promise<void>;
   confirmation?(person: string): Promise<PhotoConfirmation | null>;
   confirmPhoto?(person: string, check: string, yes: boolean): Promise<void>;

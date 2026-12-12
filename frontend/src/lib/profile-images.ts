@@ -11,6 +11,7 @@ import { useStore } from "#lib/store";
 import { useEffect, useRef, useState } from "react";
 import { backend } from "./backend";
 import type { ProfileImageKind } from "./backend/types";
+import { mediaProvenance, type AiProvenance } from "./backend/media-provenance";
 import { openCropSource, prepareProfilePictureCrop, type CropSource, type ProfilePicture } from "./demo-post-media";
 import { CENTER, cleanCrop, cropAroundFace, type CropPoint } from "./profile-crop";
 import { t, type MessageKey, type MessageParams } from "./i18n";
@@ -101,6 +102,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
   const samePicture = useRef(false);
   /** The prepared crop, kept for "Try again". */
   const prepared = useRef<ProfilePicture | null>(null);
+  const provenance = useRef<AiProvenance | undefined>(undefined);
   const urls = useRef<string[]>([]);
   const openVersion = useRef(0);
   useEffect(() => () => {
@@ -120,9 +122,12 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     try {
       dropSource();
       prepared.current = null;
+      const reading = fresh && kind === "public" ? mediaProvenance(blob) : undefined;
       const picture = await openCropSource(blob, { check });
+      const declaration = await reading;
       if (version !== openVersion.current) { picture.dispose(); return; }
       source.current = picture;
+      provenance.current = declaration;
       samePicture.current = !fresh;
       const face = fresh ? await import("./private-photo/check")
         .then(({ locateProfileFace }) => locateProfileFace(blob)).catch(() => undefined) : undefined;
@@ -157,7 +162,9 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
       const at = cleanCrop(point ?? state.point);
       setState({ step: "checking", preview: state.preview });
       try {
+        const declaration = provenance.current;
         prepared.current = await prepareProfilePictureCrop(source.current, at, kind === "public" ? strokes : undefined);
+        prepared.current.aiProvenance = declaration;
       } catch {
         setState({ step: "rejected", reason: "invalid" });
         return;

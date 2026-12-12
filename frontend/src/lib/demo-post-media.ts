@@ -1,3 +1,4 @@
+import type { AiProvenance } from "./backend/media-provenance";
 import { drawingOf, paintInk, type DrawingVectors, type InkStroke } from "./drawing";
 /**
  * Post attachments are prepared on this device as soon as they are attached, before any upload:
@@ -37,6 +38,7 @@ export interface PreparedPostMedia {
   keyframes?: Blob[];
   drawing?: DrawingVectors;
   fromCamera?: boolean;
+  aiProvenance?: AiProvenance;
 }
 
 import { isSvgFile, svgImageSource } from "./svg-attachments";
@@ -378,7 +380,8 @@ export async function prepareProfilePhoto(file: File): Promise<{ thumb: Blob; la
   }
 }
 
-export interface ProfilePicture { small: Blob; medium: Blob; large: Blob; width: number; height: number }
+export interface ProfilePicture { small: Blob; medium: Blob; large: Blob; width: number; height: number; aiProvenance?: AiProvenance }
+export interface ProfileBackgroundPicture { card: Blob; header: Blob; width: number; height: number; aiProvenance?: AiProvenance }
 
 /**
  * A picture opened on this device for the crop editor (docs/specs/profile-images.md "Crop
@@ -446,7 +449,7 @@ const BACKGROUND_MAX_BYTES = 3_500_000;
  * A profile background from its header crop: only the cropped pixels, in the card and header
  * sizes, re-encoded as JPEG (no EXIF or location). Never upscaled.
  */
-export async function prepareProfileBackgroundCrop(picture: CropSource, point: CropPoint, strokes?: InkStroke[]): Promise<{ card: Blob; header: Blob; width: number; height: number }> {
+export async function prepareProfileBackgroundCrop(picture: CropSource, point: CropPoint, strokes?: InkStroke[]): Promise<ProfileBackgroundPicture> {
   const rect = cropRect(picture.width, picture.height, HEADER_ASPECT, point);
   const headerSize = croppedSize(rect, BACKGROUND_HEADER_EDGE);
   const cardSize = croppedSize(rect, Math.round(BACKGROUND_CARD_EDGE * HEADER_ASPECT));
