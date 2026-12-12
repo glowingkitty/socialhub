@@ -8,6 +8,7 @@ import { t } from "#lib/i18n";
 import { formatClock } from "#lib/i18n/format";
 import { observable } from "#lib/store";
 import { callAllowed } from "#lib/voice-session";
+import { unlockCallAudio } from "./ringtone";
 import type { Transcribe } from "./transcribe";
 
 export type CallMedia = "audio" | "video";
@@ -141,6 +142,11 @@ export interface CallEngine {
   transcribe?(action: "toggle" | "allow" | "decline"): void;
   /** Join a running group call (from the chat's Join button), with or without video. */
   join?(chatId: string, media: CallMedia): Promise<void>;
+  /**
+   * "Leave a message" (leave-message.ts): end the unanswered outgoing call like Hang up, but hand
+   * its open microphone and camera to the caller instead of stopping them (null: none open).
+   */
+  leaveMessage?(): Promise<MediaStream | null>;
 }
 
 export const calls = observable({
@@ -221,12 +227,17 @@ export function codeLabel(code: CallCode) {
 
 export async function startCall(chatId: string, media: CallMedia = "audio") {
   if (!engine || (calls.current && calls.current.phase !== "ended")) return;
+  // In the tap that starts the call, so the ringback may play (autoplay rules; ringtone.ts).
+  unlockCallAudio();
   // A voice message is being recorded: finish it first (voice-session.ts).
   if (!callAllowed()) return;
   calls.minimized = false;
   await engine.start(chatId, media);
 }
-export const acceptCall = (video = true) => (callAllowed() ? engine?.accept(video) : undefined);
+export const acceptCall = (video = true) => {
+  unlockCallAudio();
+  return callAllowed() ? engine?.accept(video) : undefined;
+};
 /** Join the group call running in a chat (its Join button). */
 export async function joinCall(chatId: string, media: CallMedia = "audio") {
   if (!engine?.join || (calls.current && calls.current.phase !== "ended") || !callAllowed()) return;

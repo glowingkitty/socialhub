@@ -1051,7 +1051,9 @@ final class DemoGroupCalls {
     func start(chatId: String, media: CallMediaKind) {
         guard let call = view(chatId, incoming: false, phase: .calling, media: media, starter: ("me", "You")) else { return }
         run += 1
-        enter(call, camera: media == .video, others: Array(members(chatId).prefix(4)), delay: Self.joinMs)
+        // `-SHCallAnswer never|decline|busy`: nobody joins (the "Leave a message" button).
+        let others = engine.answer == .answer ? Array(members(chatId).prefix(4)) : []
+        enter(call, camera: media == .video, others: others, delay: Self.joinMs)
     }
     func incoming(chatId: String, video: Bool) {
         let people = members(chatId)

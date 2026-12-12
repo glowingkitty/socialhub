@@ -35,6 +35,8 @@ extension AppModel {
             engine.startPolling()
             #if os(iOS)
             CallKitController.shared.attach(engine)
+            // Call sounds go through the call's session, which CallKit activates.
+            CallTonePlayer.shared.useCallSession(true)
             CallKitController.shared.onCallBack = { [weak self] chatId, video in
                 guard let self, self.state.conversations.contains(where: { $0.id == chatId }) else { return }
                 self.openCallChat(chatId)
@@ -68,6 +70,10 @@ extension AppModel {
             }
             // `-SHPostQuantumCall`: the screenshot/UI-test state of a call on the hybrid suite.
             demo.postQuantum = arguments.contains("-SHPostQuantumCall")
+            // `-SHCallAnswer never|decline|busy`: nobody answers (web `?callAnswer=`; "Leave a message").
+            if let index = arguments.firstIndex(of: "-SHCallAnswer"), arguments.indices.contains(index + 1) {
+                demo.answer = DemoCallEngine.Answer(rawValue: arguments[index + 1]) ?? .answer
+            }
             if let index = arguments.firstIndex(of: "-SHIncomingCall"), arguments.indices.contains(index + 1) {
                 let chat = arguments[index + 1]
                 Task { @MainActor in
@@ -93,6 +99,28 @@ extension AppModel {
     /// The top pill: open the call's chat (the header shows the compact call control there).
     func openCallChat(_ chatId: String) {
         if !isChatOnScreen(chatId) { openChat(chatId) }
+    }
+
+    /// "Leave a voice message" / "Record a video message" on an unanswered outgoing call
+    /// (docs/specs/calls.md "Leave a message"; web lib/calls/leave-message.ts): end the attempt,
+    /// open the chat and record there right away. The call's microphone and camera are already
+    /// allowed, so the recorder and the camera start without asking again.
+    func leaveMessage(_ call: CallView) {
+        guard let calls else { return }
+        let video = call.media == .video
+        let chat = state.conversations.first { $0.id == call.chatId }
+        Task {
+            if let demo = calls as? DemoCallEngine { await demo.leaveMessage() }
+            else if call.phase != .ended { await calls.hangUp() }
+            calls.dismiss()
+            leaveMessages.forget(call)
+            openCallChat(call.chatId)
+            if video {
+                pendingVideoMessage = call.chatId
+            } else {
+                voice.start(chatId: call.chatId, title: chat?.title ?? call.title)
+            }
+        }
     }
 
     func startCall(_ chatId: String, media: CallMediaKind = .audio) {

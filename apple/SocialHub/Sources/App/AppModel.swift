@@ -110,6 +110,10 @@ final class AppModel: DemoStateHolder {
     var alwaysRelayCalls = false
     /// Settings → Privacy and security (iPhone and iPad): calls in the Phone app's Recents (off).
     var callsInRecents = false
+    /// "Leave a message" on unanswered calls (LeaveMessage.swift): when each call started ringing.
+    @ObservationIgnored let leaveMessages = LeaveMessage()
+    /// A chat whose composer opens the camera for a video message (MessageComposer).
+    var pendingVideoMessage: String?
 
     /// The visible bottom-bar section or full-screen route (add contact, own profile).
     private(set) var section: AppSection = .people

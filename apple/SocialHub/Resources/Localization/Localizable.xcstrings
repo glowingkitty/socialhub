@@ -8929,6 +8929,24 @@
         }
       }
     },
+    "calls.leaveVoiceMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave a voice message"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachnachricht hinterlassen"
+          }
+        }
+      },
+      "comment": "Button on the call screen when nobody answers your voice call (like FaceTime): ends the call and records a voice message."
+    },
     "calls.lineVideoBusy": {
       "extractionState": "manual",
       "localizations": {
@@ -9391,6 +9409,24 @@
           }
         }
       }
+    },
+    "calls.recordVideoMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record a video message"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videonachricht aufnehmen"
+          }
+        }
+      },
+      "comment": "Same for a video call: ends the call and records a video message."
     },
     "calls.relayGroup": {
       "extractionState": "manual",
@@ -10154,6 +10190,24 @@
         }
       },
       "comment": "Action: start a video call"
+    },
+    "calls.videoMessageLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video message · up to %1$lld seconds"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videonachricht · bis zu %1$lld Sekunden"
+          }
+        }
+      },
+      "comment": "Shown on the camera while recording a video message after an unanswered video call."
     },
     "calls.you": {
       "extractionState": "manual",

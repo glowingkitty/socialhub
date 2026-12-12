@@ -226,6 +226,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - Group-call kit coverage checks that a hello received before the SDP answer preserves the in-flight offer.
 - Scanner reveal kit coverage checks that an early frame preserves the starting position. Both tests remain unrun.
 
+- Leave a message and call sounds (12 Dec 2026, docs/specs/calls.md "Leave a message", "Call
+  sounds"). Kit: `CallTonesTests` (the tones, which sound for which call change, the 5-second
+  offer, unreached ends, group calls only while nobody joined); compiled on Linux (the Linux test
+  runner stops on the `@MainActor` test classes before running any test, same as before). UI:
+  `CallLeaveMessageUITests` (`-SHCallAnswer never|decline|busy`; screenshots
+  `call-leave-message-voice|declined|video`, web previews `CallScreen?variant=leaveVoice|leaveDeclined|leaveVideo`).
+  Parity differences (allowed): iPhone and iPad record the video message in the system camera
+  (front, Video mode, 60 s; you start it there); the recorder and the Mac camera open their own
+  microphone and camera right after the call's (WebRTC's can't be handed over); iPhone and iPad
+  ring incoming calls with the CallKit ringtone instead of the in-app chords.
 - CallKit, Recents and Picture in Picture (11 Dec 2026, docs/specs/calls.md "The system call
   screen"). Kit: `CallsTests.testVideoCallCameraScreenAndTheOtherSidesMedia` (PiP keeps the camera
   in the background, pauses it when PiP ends), `testTheSystemCallScreenHearsAboutInAppMute`,

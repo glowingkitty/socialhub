@@ -373,11 +373,13 @@ extension CallKitController: CXProviderDelegate {
         let session = LKRTCAudioSession.sharedInstance()
         session.audioSessionDidActivate(audioSession)
         session.isAudioEnabled = true
+        CallTonePlayer.shared.sessionActivated()
     }
     nonisolated func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
         let session = LKRTCAudioSession.sharedInstance()
         session.audioSessionDidDeactivate(audioSession)
         session.isAudioEnabled = false
+        CallTonePlayer.shared.sessionDeactivated()
     }
 }
 #endif

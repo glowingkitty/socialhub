@@ -216,6 +216,12 @@ export const STATES = [
   ...[["asked", "transcribeAsked"], ["active", "transcribeActive"], ["stopped", "transcribeStopped"]].map(([name, variant]) => ({
     id: `call-transcribe-${name}`, path: "/dev/preview/CallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-controls", ".call-transcribe", ".call-transcribe-prompt", ".call-transcribe-status"] })),
+  // "Leave a message" on an unanswered outgoing call (docs/specs/calls.md "Leave a message"):
+  // ringing for 5 seconds, declined, a busy video call. Apple: CallViews.swift
+  // (`call-leave-message`); UI test CallLeaveMessageUITests.
+  ...[["voice", "leaveVoice"], ["declined", "leaveDeclined"], ["video", "leaveVideo"]].map(([name, variant]) => ({
+    id: `call-leave-message-${name}`, path: "/dev/preview/CallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".call-leave-message", ".call-controls"] })),
   // Greyed-out toggle tapped (web: note with the app link; Apple: popover, model still downloading).
   { id: "call-transcribe-unavailable", path: "/dev/preview/CallScreen", query: { chrome: "0", variant: "active" }, devices: ["iphone", "ipad"],
     explicit: true, steps: [{ click: ".call-transcribe", waitFor: "#call-transcribe-note" }],

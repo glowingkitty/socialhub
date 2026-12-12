@@ -172,6 +172,12 @@ export interface VoiceOptions {
    * background): the recording pauses so the message has no silent gap; it can be resumed.
    */
   onInterrupted?: () => void;
+  /**
+   * An already open microphone to record from (a call's, when "Leave a voice message" ends an
+   * unanswered call): recording starts at once, without asking the browser again. Its tracks are
+   * stopped with the recording, like the recorder's own.
+   */
+  stream?: MediaStream | null;
 }
 
 /** Recorded audio as a message: length and waveform decoded on this device. */
@@ -187,7 +193,9 @@ export async function prepareVoice(chunks: Blob[], mime: string, fallbackSeconds
 
 export async function startVoice(options: VoiceOptions = {}): Promise<VoiceRecording> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") throw new Error(t("chats.recordUnsupported"));
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  const handed = options.stream?.getAudioTracks().filter((track) => track.readyState === "live") ?? [];
+  const stream = handed.length ? new MediaStream(handed)
+    : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   const mime = voiceMime();
   const recorder = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 48_000 } : undefined);
   const chunks: Blob[] = [];

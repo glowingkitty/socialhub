@@ -193,5 +193,8 @@
   "cameraNeededApple": "Erlaube SocialHub in den Einstellungen den Kamerazugriff für Videoanrufe.",
   "recentsToggleIphone": "Anrufe in der iPhone-Anrufliste zeigen",
   "recentsToggleIpad": "Anrufe in der iPad-Anrufliste zeigen",
-  "recentsNote": "Aus: SocialHub-Anrufe bleiben aus der Anrufliste dieses Geräts heraus. An: Sie erscheinen in der Anrufliste, du kannst von dort zurückrufen, und iOS synchronisiert diese Liste über iCloud mit deinen anderen Apple-Geräten."
+  "recentsNote": "Aus: SocialHub-Anrufe bleiben aus der Anrufliste dieses Geräts heraus. An: Sie erscheinen in der Anrufliste, du kannst von dort zurückrufen, und iOS synchronisiert diese Liste über iCloud mit deinen anderen Apple-Geräten.",
+  "leaveVoiceMessage": "Sprachnachricht hinterlassen",
+  "recordVideoMessage": "Videonachricht aufnehmen",
+  "videoMessageLimit": "Videonachricht · bis zu {seconds, number} Sekunden"
 }

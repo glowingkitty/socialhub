@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import CallIcon from "./CallIcons";
 import { CallVideo, ZoomableScreen } from "./CallVideo";
 import { callStatus, codeLabel, type CallView } from "#lib/calls/state";
+import { LEAVE_MESSAGE_AFTER_MS, leaveMessageOffer, type LeaveMessageKind } from "#lib/calls/leave-message";
 import { t, tRich } from "#lib/i18n";
 import { encryptionLabel, encryptionSentence } from "#lib/encryption-label";
 import { APP_URL, toggleAction, transcribeOn, transcribeStatusText } from "#lib/calls/transcribe";
@@ -32,8 +33,34 @@ export interface CallScreenProps {
   onTranscribe?(action: "toggle" | "allow" | "decline"): void;
   onMinimize(): void;
   onDismiss(): void;
+  /** "Leave a voice message" / "Record a video message" on an unanswered outgoing call. */
+  onLeaveMessage?(): void;
+  /** Previews: the leave-a-message button to show (live calls work it out themselves). */
+  leaveMessage?: LeaveMessageKind | null;
   /** Fixed time for previews and screenshots (ms); live calls tick every second. */
   now?: number;
+}
+
+/** The leave-a-message button for this call now; re-renders when the 5 seconds are up. */
+export function useLeaveMessage(call: CallView, fixed: LeaveMessageKind | null | undefined) {
+  const [, setTick] = useState(0);
+  const waiting = call.direction === "outgoing" && call.phase !== "ended" && call.phase !== "incoming";
+  useEffect(() => {
+    if (fixed !== undefined || !waiting) return;
+    const timer = setTimeout(() => setTick((n) => n + 1), LEAVE_MESSAGE_AFTER_MS + 50);
+    return () => clearTimeout(timer);
+  }, [call.id, waiting, fixed]);
+  return fixed !== undefined ? fixed : leaveMessageOffer(call, Date.now());
+}
+
+/** The button itself (one-to-one and group call screens). */
+export function LeaveMessageButton({ kind, onClick }: { kind: LeaveMessageKind; onClick(): void }) {
+  return (
+    <button type="button" className="call-leave-message" onClick={onClick} data-component="CallScreen" data-kind={kind}>
+      <CallIcon name={kind === "video" ? "video" : "mic"} />
+      <span>{kind === "video" ? t("calls.recordVideoMessage") : t("calls.leaveVoiceMessage")}</span>
+    </button>
+  );
 }
 
 function useNow(fixed: number | undefined, running: boolean) {
@@ -63,6 +90,7 @@ export default function CallScreen(props: CallScreenProps) {
   const { call, avatar } = props;
   const now = useNow(props.now, call.phase === "active");
   const status = callStatus(call, now);
+  const offer = useLeaveMessage(call, props.leaveMessage);
   const accept = useRef<HTMLButtonElement>(null);
   const hangup = useRef<HTMLButtonElement>(null);
   const more = useRef<HTMLButtonElement>(null);
@@ -226,6 +254,7 @@ export default function CallScreen(props: CallScreenProps) {
           {transcribeText}
         </p>
       ) : null}
+      {offer && props.onLeaveMessage ? <LeaveMessageButton kind={offer} onClick={props.onLeaveMessage} /> : null}
       <div className="call-controls">
         {ended ? (
           <button type="button" className="call-round neutral" onClick={props.onDismiss} aria-label={t("common.close")} data-component="CallScreen">
