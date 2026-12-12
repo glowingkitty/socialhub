@@ -19,8 +19,8 @@ const openCopy = (page: Page) => page.evaluate(() => new Promise<string>((resolv
 }));
 
 async function drafts(page: Page) {
-  await composer(page).getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Drafts", exact: true }).click();
+  await composer(page).getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Drafts", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Drafts" });
   await expect(sheet.getByText("Kept in this browser only.")).toBeVisible();
   return sheet;

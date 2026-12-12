@@ -31,8 +31,8 @@ async function openComposer(page: Page) {
 }
 
 async function openDrafts(page: Page, composer: Locator) {
-  await composer.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Drafts', exact: true }).click();
+  await composer.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Drafts', exact: true }).click();
   return page.getByRole('dialog', { name: 'Drafts' });
 }
 
