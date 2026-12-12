@@ -50,6 +50,14 @@ async function send(page: Page, text: string) {
   await expect(messages(page).getByText(text)).toBeVisible();
 }
 
+/** An in-app banner (a connection accepted moments earlier: "You can chat now") can sit over the
+ * chat header for its 5 s; dismiss any before clicking the header. */
+async function clearBanners(page: Page) {
+  const close = page.locator('.notification-stack .notification-close');
+  for (let i = 0; i < 6 && (await close.count()) > 0; i++) await close.first().click().catch(() => {});
+  await expect(close).toHaveCount(0, { timeout: 10_000 });
+}
+
 test('three browsers: create a group, chat, rename, admin rules, remove with a key update, leave', async ({ page, browser }, info) => {
   test.setTimeout(300_000);
   const captions = proofCaptions(info);
@@ -123,6 +131,7 @@ test('three browsers: create a group, chat, rename, admin rules, remove with a k
     captions.endStep('Bob and Carol read and reply; the Groups filter and the unanswered highlight work.');
 
     // Admin rules: Bob is a member, so no rename, photo or add.
+    await clearBanners(bobPage);
     await bobPage.getByRole('link', { name: `Group info for ${NAME}` }).click();
     const bobInfo = bobPage.getByRole('dialog', { name: 'Group info' });
     await expect(bobInfo.getByText(/Creator · admin/)).toBeVisible();
@@ -131,6 +140,7 @@ test('three browsers: create a group, chat, rename, admin rules, remove with a k
     await bobInfo.getByRole('button', { name: 'Close group info' }).click();
 
     // Rename (admin): everyone sees the new name and a system line.
+    await clearBanners(page);
     await page.getByRole('link', { name: `Group info for ${NAME}` }).click();
     const info1 = page.getByRole('dialog', { name: 'Group info' });
     await info1.getByRole('button', { name: 'Rename' }).click();
