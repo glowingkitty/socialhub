@@ -17,9 +17,7 @@ import SocialHubKit
 @MainActor
 protocol VoiceSource: AnyObject {
     func start() async throws
-    func level() -> Double
-    var elapsed: TimeInterval { get }
-    var isPaused: Bool { get }
+    func sample() async -> AudioSessionGate.RecorderSample?
     func pause()
     func resume() async throws
     func playback() async throws -> ChatFileUpload
@@ -41,12 +39,11 @@ final class VoiceRecorder: VoiceSource {
         }
     }
 
-    /// The recorder lives on the audio queue (AudioSessionGate): creating, preparing, starting,
-    /// pausing and stopping it there keeps the hardware start off the main thread (a mic tap
-    /// showed a 588 ms hang, Marco 7 Dec 2026). Meters and time are read here, as before.
+    // The UI stores only sampled values and an opaque handle to the audio queue.
     private var handle: RecorderHandle?
     private var paused = false
     private var completedDuration: TimeInterval = 0
+    private var elapsed: TimeInterval = 0
     private var segment = 0
     let url: URL
 
@@ -70,13 +67,13 @@ final class VoiceRecorder: VoiceSource {
         paused = false
     }
 
-    func level() -> Double {
-        guard let recorder = handle?.recorder, !paused, recorder.isRecording else { return 0 }
-        recorder.updateMeters()
-        return max(0, min(1, (Double(recorder.averagePower(forChannel: 0)) + 50) / 50))
+    func sample() async -> AudioSessionGate.RecorderSample? {
+        guard let handle, var sample = await AudioSessionGate.recorderSample(handle),
+              self.handle === handle else { return nil }
+        elapsed = max(elapsed, completedDuration + sample.elapsed)
+        sample.elapsed = elapsed
+        return sample
     }
-    var elapsed: TimeInterval { completedDuration + (handle?.recorder.currentTime ?? 0) }
-    var isPaused: Bool { paused }
 
     func pause() {
         guard let handle else { return }
@@ -85,8 +82,7 @@ final class VoiceRecorder: VoiceSource {
         paused = true
         // Closing the CAF makes it playable even on devices that finalize the AAC packet table
         // only on stop. Resume opens a fresh segment and Send joins their samples in order.
-        AudioSessionGate.recorder(handle) { $0.stop() }
-        AudioSessionGate.release()
+        AudioSessionGate.closeRecorder(handle)
     }
 
     func resume() async throws {
@@ -96,8 +92,7 @@ final class VoiceRecorder: VoiceSource {
         do {
             let recorder = try await AudioSessionGate.startRecorder(url: nextURL, settings: Self.settings)
             if Task.isCancelled {
-                AudioSessionGate.recorder(recorder) { $0.stop(); $0.deleteRecording() }
-                AudioSessionGate.release()
+                AudioSessionGate.closeRecorder(recorder, discard: true)
                 throw CancellationError()
             }
             handle = recorder
@@ -124,8 +119,7 @@ final class VoiceRecorder: VoiceSource {
     func cancel() {
         guard let handle else { return }
         self.handle = nil
-        AudioSessionGate.recorder(handle) { $0.stop(); $0.deleteRecording() }
-        AudioSessionGate.release()
+        AudioSessionGate.closeRecorder(handle, discard: true)
     }
 
     nonisolated static func segmentsFolder(_ recording: URL) -> URL {
@@ -172,10 +166,23 @@ final class VoiceRecorder: VoiceSource {
 @MainActor
 final class SyntheticVoiceSource: VoiceSource {
     private var clock = VoiceSessionLogic.Clock(started: Date())
-    private(set) var isPaused = false
+    private var isPaused = false
+    #if os(iOS) && targetEnvironment(simulator)
+    private var interrupt = ProcessInfo.processInfo.arguments.contains("-SHTestVoiceInterruption")
+    #endif
     func start() async throws { clock = VoiceSessionLogic.Clock(started: Date()) }
-    func level() -> Double { isPaused ? 0 : 0.3 + 0.4 * abs(sin(Date().timeIntervalSince1970 * 3)) }
-    var elapsed: TimeInterval { clock.elapsed(at: Date()) }
+    func sample() async -> AudioSessionGate.RecorderSample? {
+        #if os(iOS) && targetEnvironment(simulator)
+        if interrupt, elapsed >= 2 {
+            interrupt = false
+            NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil,
+                userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
+        }
+        #endif
+        let level = isPaused ? 0 : 0.3 + 0.4 * abs(sin(Date().timeIntervalSince1970 * 3))
+        return .init(elapsed: elapsed, level: level, recording: !isPaused)
+    }
+    private var elapsed: TimeInterval { clock.elapsed(at: Date()) }
     func pause() { isPaused = true; clock.pause(at: Date()) }
     func resume() async throws { isPaused = false; clock.resume(at: Date()) }
     func playback() async throws -> ChatFileUpload {
