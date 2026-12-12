@@ -1147,7 +1147,7 @@ STATES.push(
     { click: 'role=menuitem[name="Pin to profile"]', waitFor: ".profile-pinned-posts" },
     { scroll: ".profile-pinned-posts" },
   ], measure: [".profile-pinned-posts", ".profile-pinned-posts h2", ".profile-pinned-posts .post-card"] },
-  ...["encrypted", "removed", "allowed", "stored", "receipt"].map((variant) => ({
+  ...["encrypted", "removed", "allowed", "stored", "receipt", "expiredReceipt"].map((variant) => ({
     id: `post-report-sheet-${variant}`, path: "/dev/preview/ReportSheet", query: { chrome: "0", variant },
     devices: guestSocialDevices, explicit: true, measure: reportSheetMeasure,
   })),

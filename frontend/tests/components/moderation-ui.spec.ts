@@ -33,6 +33,18 @@ test('a report receipt opens with the original timestamp and follow-up actions',
   await expect(sheet.getByRole('button', { name: 'Block Rowan' })).toBeEnabled();
 });
 
+test('an expired report still opens its date and outcome with hide and block', async ({ page }) => {
+  await preview(page, 'ReportSheet', 'expiredReceipt');
+  const sheet = page.getByRole('dialog', { name: 'Report post' });
+  await expect(sheet.getByRole('heading', { name: 'This post doesn’t break the community guidelines' })).toBeVisible();
+  await expect(sheet.locator('time')).toHaveAttribute('datetime', '2026-04-15T12:15:00Z');
+  await expect(sheet.locator('.report-sheet-category')).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Request human review' })).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Block Rowan' })).toBeEnabled();
+  await sheet.getByRole('button', { name: 'Hide this post' }).click();
+  await expect(sheet.getByRole('button', { name: 'Post hidden' })).toBeDisabled();
+});
+
 test('report sheet answers: removed, a person looks at it, and the stored answer', async ({ page }) => {
   await preview(page, 'ReportSheet', 'removes');
   const sheet = page.getByRole('dialog', { name: 'Report post' });

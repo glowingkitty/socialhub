@@ -199,7 +199,7 @@ fn expired_post_report_leaves_only_the_original_date_and_outcome() {
     assert_eq!(stored["receipt_key"].as_str().unwrap().len(), 64);
     assert!(!stored
         .to_string()
-        .contains(&bob.account["id"].as_str().unwrap()));
+        .contains(bob.account["id"].as_str().unwrap()));
     assert!(!stored.to_string().contains("private report note"));
 
     let receipt = bob.post_report_receipt(&post).unwrap();

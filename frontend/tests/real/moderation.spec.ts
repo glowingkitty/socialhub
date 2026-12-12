@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from '@playwright/test';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
@@ -49,7 +50,7 @@ test('reports answer at once both ways, human review, the statement of reasons w
   const captions = proofCaptions(info);
   const alice = account('author');
   const bob = account('reporter');
-  const context = await browser.newContext();
+  const context = await browser.newContext({ recordVideo: { dir: info.outputPath('reporter-recording') } });
   try {
     const b = await context.newPage();
     await signUp(page, alice);
@@ -89,7 +90,10 @@ test('reports answer at once both ways, human review, the statement of reasons w
     captions.endStep('Bob reports the ad spam: the answer comes at once, it is removed, and he asks for a person to look at it.');
 
     sheet = await report(b, calm);
+    const received = b.waitForResponse(response => response.url() === API_URL + '/reports' && response.request().method() === 'POST' && response.ok());
     await sheet.getByRole('button', { name: 'Harassment' }).click();
+    const reportId = (await (await received).json()).id;
+    expect(reportId).toMatch(/^[a-f0-9-]{36}$/);
     await expect(sheet.getByRole('heading', { name: 'This post doesn’t break the community guidelines' })).toBeVisible();
     await settled(b);
     await b.screenshot({ path: info.outputPath('report-allowed.png'), scale: 'css' });
@@ -101,6 +105,23 @@ test('reports answer at once both ways, human review, the statement of reasons w
     await expect(sheet.locator('time')).toHaveAttribute('datetime', filedAt!);
     await expect(sheet.locator('.report-sheet-category')).toHaveCount(0);
     captions.endStep('Bob reopens the original receipt and sees the same date and result.');
+    await expect(sheet.getByRole('button', { name: 'Request human review' })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    const sql = (statement: string) => execFileSync('psql', [
+      '-h', '127.0.0.1', '-p', '5457', '-U', 'socialhub', '-d', 'socialhub',
+      '-v', 'ON_ERROR_STOP=1', '-tA', '-c', statement,
+    ], { env: { ...process.env, PGPASSWORD: 'development-only-socialhub' } }).toString().trim();
+    sql(`UPDATE reports SET decided_at = now() - interval '184 days' WHERE id = '${reportId}'`);
+    await expect.poll(() => sql(`SELECT count(*) FROM reports WHERE id = '${reportId}'`), { timeout: 30_000 }).toBe('0');
+    sheet = await report(b, calm);
+    await expect(sheet.locator('time')).toHaveAttribute('datetime', filedAt!);
+    await expect(sheet.getByRole('heading', { name: 'This post doesn’t break the community guidelines' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Request human review' })).toHaveCount(0);
+    await expect(sheet.locator('.report-sheet-category')).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: /^Block / })).toBeEnabled();
+    await settled(b);
+    await b.screenshot({ path: info.outputPath('report-expired-receipt.png'), scale: 'css' });
+    captions.endStep('After the report expires, Bob still sees the outcome and original date, with Hide and Block.');
     await sheet.getByRole('button', { name: 'Hide this post' }).click();
     await expect(sheet.getByRole('button', { name: 'Post hidden' })).toBeDisabled();
     await sheet.getByRole('button', { name: 'Done' }).click();
