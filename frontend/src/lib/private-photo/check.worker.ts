@@ -1,6 +1,7 @@
 import type { PhotoAction } from "./check";
 import { photoLicenseStore } from "./license-store";
 import { photoModelFetch } from "./network";
+import { loadSmallModel, smallModels, storedSmallModelBytes, type SmallModel } from "../on-device-models";
 
 const worker = self;
 const apiKey = import.meta.env.VITE_DESERT_ANT_API_KEY?.trim() || "";
@@ -14,7 +15,7 @@ async function initialize() {
   });
   const cache = await worker.caches.open("socialhub-private-photo-6.0.1").catch(() => undefined);
   const originalFetch = worker.fetch.bind(worker);
-  Object.defineProperty(worker, "fetch", { value: photoModelFetch(originalFetch, {
+  const guardedFetch = photoModelFetch(originalFetch, {
     origin: worker.location.origin,
     appId,
     apiKey,
@@ -23,7 +24,16 @@ async function initialize() {
       const value = store.getItem(`ai.desertant.license.${apiKey || appId}`);
       if (value) return JSON.parse(value).token;
     },
-  }, cache) });
+  }, cache);
+  Object.defineProperty(worker, "fetch", { value: ((input, init) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    const model = (["face", "moderator"] as const).find(id =>
+      url.href === new URL(smallModels[id].path, worker.location.origin).href && request.method === "GET");
+    return model ? loadSmallModel(model, () => originalFetch(url.href, {
+      credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", cache: "no-store",
+    })) : guardedFetch(request);
+  }) satisfies typeof fetch });
   // The pinned browser SDK and single-threaded LiteRT runtime use fetch. Resource
   // loads also inherit the worker's response Content-Security-Policy.
   for (const transport of ["XMLHttpRequest", "WebSocket", "EventSource", "WebTransport"]) {
@@ -49,20 +59,18 @@ async function initialize() {
     },
   });
   const options = { modelBaseUrl, litertWasmDir: moduleUrl, accelerator: "wasm" as const };
-  async function loadModel<T>(model: number, version: number, asset: string, load: () => Promise<T>) {
+  async function loadModel<T>(model: number, version: number, asset: SmallModel, load: () => Promise<T>) {
     const started = performance.now();
     const loaded = await load();
     const loadTime = Math.round(performance.now() - started);
-    const response = await cache?.match(new URL(asset, modelBaseUrl)).catch(() => undefined);
-    const length = response?.headers.get("content-length");
-    const bytes = length && /^\d+$/.test(length) ? Number(length) : (await response?.blob())?.size ?? 0;
-    if (response) worker.postMessage({ type: "diagnostics", metrics: [model, version, bytes, 1, 0, 0, 1] });
+    const bytes = await storedSmallModelBytes(asset);
+    if (bytes) worker.postMessage({ type: "diagnostics", metrics: [model, version, bytes, 1, 0, 0, 1] });
     worker.postMessage({ type: "diagnostics", metrics: [model, version, bytes, 1, loadTime, 0, 2] });
     return loaded;
   }
   return {
-    detector: () => loadModel(5, 1000, "face_detect.tflite", () => FaceDetector.load(options)),
-    moderator: () => loadModel(6, 1100, "moderator.tflite", () => Moderator.load(options)),
+    detector: () => loadModel(5, 1000, "face", () => FaceDetector.load(options)),
+    moderator: () => loadModel(6, 1100, "moderator", () => Moderator.load(options)),
   };
 }
 

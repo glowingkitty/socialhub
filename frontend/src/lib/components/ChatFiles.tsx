@@ -22,7 +22,6 @@ import { fileKind, fitBars, formatBytes, isPdf, riskyFile, riskyWarning } from "
 import { notify } from "#lib/demo";
 import { ended, paused as pausedNow, playing as playingNow, sameSlot, useVoicePlayback, type VoiceSlot } from "#lib/voice-playback";
 import { prepareVoiceTiming, transcribeHere, useRoughState, useVoiceTimings, useVoiceTranscript } from "#lib/voice-transcripts";
-import { MODEL_MB } from "#lib/whistle/model";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ChatMedia, Conversation, Message } from "#lib/types";
 import { t, useLanguage } from "#lib/i18n";
@@ -209,19 +208,10 @@ export function Voice({ chat, message, index, item, summary }: {
  */
 function TranscribeHere({ chat, message, index }: { chat: Conversation; message: Message; index: number }) {
   const state = useRoughState(chat.id, message.id, index);
-  const [cached, setCached] = useState(true);
-  useEffect(() => {
-    let live = true;
-    void import("#lib/whistle/engine").then(({ modelCached }) => modelCached()).then((yes) => { if (live) setCached(yes); });
-    return () => { live = false; };
-  }, []);
-  if (state?.phase === "loading" || state?.phase === "working") {
-    const share = state.phase === "loading" ? state.share : 1;
+  if (state?.phase === "working") {
     return (
       <div className="cf-rough-busy" role="status" data-component="ChatFiles">
-        {state.phase === "loading" && !cached
-          ? <><progress max={1} value={share} aria-label={t("chats.a11yGettingTranscriber")} data-component="ChatFiles" /> {t("chats.gettingTranscriber", { percent: Math.round(share * 100) })}</>
-          : <><span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" /> {t("chats.transcribingHere")}</>}
+        <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" /> {t("chats.transcribingHere")}
       </div>
     );
   }
@@ -237,7 +227,7 @@ function TranscribeHere({ chat, message, index }: { chat: Conversation; message:
       <button type="button" onClick={() => void transcribeHere(chat, message, index)} data-component="ChatFiles">
         {state?.phase === "failed" ? t("chats.transcribeRetry") : t("chats.transcribeHere")}
       </button>
-      <small data-component="ChatFiles">{cached ? t("chats.roughNote") : t("chats.roughNoteDownload", { size: formatNumber(MODEL_MB) })}</small>
+      <small data-component="ChatFiles">{t("chats.roughNote")}</small>
     </div>
   );
 }

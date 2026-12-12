@@ -1,0 +1,18 @@
+import { expect, test } from "@playwright/test";
+
+test("Storage lists and deletes a downloaded model across reloads", async ({ page }) => {
+  await page.goto("/dev/preview/StorageSettings?chrome=0");
+  await page.evaluate(async () => {
+    const cache = await caches.open("socialhub-whistle-v1");
+    await cache.put("/models/whistle/whistle.cact", new Response(new Uint8Array(16_919_407)));
+  });
+  await page.reload();
+  const models = page.getByRole("region", { name: "On-device models" });
+  await expect(models.getByText("Whistle transcription")).toBeVisible();
+  await expect(models.getByText("16.92 MB")).toBeVisible();
+  await models.getByRole("button", { name: "Delete Whistle transcription" }).click();
+  await expect(models.getByText("Whistle transcription")).toHaveCount(0);
+  await page.reload();
+  await expect(models.getByText("Whistle transcription")).toHaveCount(0);
+  await expect(models.getByRole("button", { name: "Download speech model" })).toBeVisible();
+});

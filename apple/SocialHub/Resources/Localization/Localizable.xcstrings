@@ -11045,23 +11045,6 @@
         }
       }
     },
-    "chats.a11yGettingTranscriber": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Getting the transcriber"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transkription wird geladen"
-          }
-        }
-      }
-    },
     "chats.a11yJumpToLatest": {
       "extractionState": "manual",
       "localizations": {
@@ -15029,23 +15012,6 @@
         }
       }
     },
-    "chats.gettingTranscriber": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Getting the transcriber… %1$@ %%"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transkription wird geladen… %1$@ %%"
-          }
-        }
-      }
-    },
     "chats.guestBody1": {
       "extractionState": "manual",
       "localizations": {
@@ -18455,23 +18421,6 @@
         }
       }
     },
-    "chats.roughNoteDownload": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rough, made in this browser · %1$@ MB once. The app's is better."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grob, in diesem Browser erstellt · einmalig %1$@ MB. Die der App ist besser."
-          }
-        }
-      }
-    },
     "chats.roughTranscript": {
       "extractionState": "manual",
       "localizations": {
@@ -19393,13 +19342,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transcribing in this browser…"
+            "value": "Transcribing…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wird in diesem Browser transkribiert…"
+            "value": "Wird transkribiert…"
           }
         }
       }
@@ -82749,6 +82698,40 @@
         }
       }
     },
+    "settings.deleteModelFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t delete the model. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell konnte nicht gelöscht werden. Versuch es erneut."
+          }
+        }
+      }
+    },
+    "settings.deleteModelNamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ löschen"
+          }
+        }
+      }
+    },
     "settings.deleteNoteApple": {
       "extractionState": "manual",
       "localizations": {
@@ -83223,6 +83206,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Protokolle ansehen"
+          }
+        }
+      }
+    },
+    "settings.downloadedModelSize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ MB"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ MB"
+          }
+        }
+      }
+    },
+    "settings.downloadedModels": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On-device models"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelle auf diesem Gerät"
           }
         }
       }
@@ -84123,6 +84140,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Passkey"
+          }
+        }
+      }
+    },
+    "settings.modelFace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desert Ant face detection"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desert Ant-Gesichtserkennung"
+          }
+        }
+      }
+    },
+    "settings.modelModerator": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desert Ant photo moderation"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desert Ant-Fotomoderation"
+          }
+        }
+      }
+    },
+    "settings.modelWhistle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whistle transcription"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whistle-Transkription"
+          }
+        }
+      }
+    },
+    "settings.modelYuNet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YuNet face detection"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YuNet-Gesichtserkennung"
           }
         }
       }
@@ -95422,6 +95507,40 @@
       },
       "comment": "Download size of the on-device speech model"
     },
+    "voice.modelVoz": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz transcription"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz-Transkription"
+          }
+        }
+      }
+    },
+    "voice.modelWhisper": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhisperKit transcription"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhisperKit-Transkription"
+          }
+        }
+      }
+    },
     "voice.noSpeechDevice": {
       "extractionState": "manual",
       "localizations": {
@@ -96083,6 +96202,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wird auf diesem Gerät transkribiert …"
+          }
+        }
+      }
+    },
+    "voice.transcriptionDownloadAsk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download transcription model?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkriptionsmodell herunterladen?"
+          }
+        }
+      }
+    },
+    "voice.transcriptionDownloadNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ needs a one-time %2$@ download. It uses Wi-Fi by default. Voice messages are transcribed on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für %1$@ ist ein einmaliger Download (%2$@) nötig. Standardmäßig wird WLAN genutzt. Sprachnachrichten werden auf diesem Gerät transkribiert."
           }
         }
       }

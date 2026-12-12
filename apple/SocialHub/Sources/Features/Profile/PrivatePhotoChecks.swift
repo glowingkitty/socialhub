@@ -85,7 +85,26 @@ private final class PrivatePhotoRedirects: NSObject, URLSessionTaskDelegate, @un
 
 actor PrivatePhotoChecks {
     static let shared = PrivatePhotoChecks()
-    private struct Entry {
+    static let modelsChanged = Notification.Name("socialhub-private-photo-models-changed")
+
+    enum Model: String, CaseIterable, Sendable {
+        case face, moderator
+        var revision: String { self == .face ? "v1.0.0" : "v1.1.0" }
+        var entries: [Entry] { self == .face ? PrivatePhotoChecks.faceFiles : PrivatePhotoChecks.moderation }
+        var name: String {
+            switch self {
+            case .face: L10n.Settings.modelFace
+            case .moderator: L10n.Settings.modelModerator
+            }
+        }
+    }
+
+    struct Installed: Identifiable, Sendable {
+        let id: Model
+        let bytes: UInt64
+    }
+
+    struct Entry: Sendable {
         let path: String
         let sha256: String
     }
@@ -107,6 +126,7 @@ actor PrivatePhotoChecks {
                                      delegateQueue: nil)
     private var faceLoading: Task<FaceDetector, Error>?
     private var moderatorLoading: Task<Moderator, Error>?
+    private var removing: Set<Model> = []
 
     func check(_ jpeg: Data) async throws {
         if try await isSensitive(jpeg) { throw CoreError("422: image_explicit") }
@@ -122,9 +142,10 @@ actor PrivatePhotoChecks {
     }
 
     func isSensitive(_ data: Data) async throws -> Bool {
+        guard !removing.contains(.moderator) else { throw CancellationError() }
         let work = moderatorLoading ?? Task {
             _ = DesertAntSetup.configured
-            let folder = try await files(model: "moderator", revision: "v1.1.0", entries: Self.moderation)
+            let folder = try await files(.moderator)
             let bytes = Diagnostics.fileTotals(folder).1
             Diagnostics.record(.model, [6, 1100, bytes, 3, 0, 0, 1])
             let start = Date()
@@ -148,9 +169,10 @@ actor PrivatePhotoChecks {
     }
 
     private func faceDetector() async throws -> FaceDetector {
+        guard !removing.contains(.face) else { throw CancellationError() }
         let work = faceLoading ?? Task {
             _ = DesertAntSetup.configured
-            let folder = try await files(model: "face", revision: "v1.0.0", entries: Self.faceFiles)
+            let folder = try await files(.face)
             let bytes = Diagnostics.fileTotals(folder).1
             Diagnostics.record(.model, [5, 1000, bytes, 3, 0, 0, 1])
             let start = Date()
@@ -170,23 +192,93 @@ actor PrivatePhotoChecks {
         }
     }
 
-    private func files(model: String, revision: String, entries: [Entry]) async throws -> URL {
-        let folder = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask,
-                                                appropriateFor: nil, create: true)
-            .appendingPathComponent("SocialHub/ProfilePhotoModels/\(model)/\(revision)", isDirectory: true)
-        let hub = URL(string: "https://huggingface.co/desert-ant-labs/\(model)/resolve/\(revision)/")!
-        for file in entries {
-            let location = folder.appendingPathComponent(file.path)
-            if let cached = try? Data(contentsOf: location, options: .mappedIfSafe), Self.digest(cached) == file.sha256 {
-                continue
-            }
-            let (bytes, response) = try await session.data(from: hub.appendingPathComponent(file.path))
-            guard (response as? HTTPURLResponse)?.statusCode == 200, Self.digest(bytes) == file.sha256 else {
-                throw URLError(.cannotDecodeContentData)
-            }
-            try FileManager.default.createDirectory(at: location.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try bytes.write(to: location, options: .atomic)
+    private static var support: URL {
+        URL.applicationSupportDirectory.appendingPathComponent("SocialHub/ProfilePhotoModels")
+    }
+
+    private static var legacy: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("SocialHub/ProfilePhotoModels")
+    }
+
+    func installed() -> [Installed] {
+        Model.allCases.compactMap { model in
+            let folders = [Self.support, Self.legacy].compactMap { $0?.appendingPathComponent(model.rawValue) }
+            let bytes = folders.reduce(UInt64(0)) { $0 + Diagnostics.fileTotals($1).1 }
+            return bytes > 0 ? Installed(id: model, bytes: bytes) : nil
         }
+    }
+
+    func remove(_ model: Model) async throws {
+        guard removing.insert(model).inserted else { return }
+        defer {
+            removing.remove(model)
+            NotificationCenter.default.post(name: Self.modelsChanged, object: nil)
+        }
+        switch model {
+        case .face:
+            faceLoading?.cancel()
+            _ = await faceLoading?.result
+            faceLoading = nil
+        case .moderator:
+            moderatorLoading?.cancel()
+            _ = await moderatorLoading?.result
+            moderatorLoading = nil
+        }
+        let folders = [Self.support, Self.legacy].compactMap { $0?.appendingPathComponent(model.rawValue) }
+        for folder in folders where FileManager.default.fileExists(atPath: folder.path) {
+            try FileManager.default.removeItem(at: folder)
+        }
+    }
+
+    private func files(_ model: Model) async throws -> URL {
+        let manager = FileManager.default
+        var parent = Self.support.appendingPathComponent(model.rawValue, isDirectory: true)
+        let folder = parent.appendingPathComponent(model.revision, isDirectory: true)
+        let oldParent = Self.legacy?.appendingPathComponent(model.rawValue, isDirectory: true)
+        let old = oldParent?.appendingPathComponent(model.revision, isDirectory: true)
+        let hub = URL(string: "https://huggingface.co/desert-ant-labs/\(model.rawValue)/resolve/\(model.revision)/")!
+        var size = 0
+
+        try manager.createDirectory(at: parent, withIntermediateDirectories: true)
+        var attributes = URLResourceValues()
+        attributes.isExcludedFromBackup = true
+        try parent.setResourceValues(attributes)
+
+        for file in model.entries {
+            try Task.checkCancellation()
+            let location = folder.appendingPathComponent(file.path)
+            let candidates = [location, old?.appendingPathComponent(file.path)].compactMap { $0 }
+            let cached = candidates.lazy.compactMap { url -> (URL, Data)? in
+                guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), Self.digest(data) == file.sha256 else { return nil }
+                return (url, data)
+            }.first
+            let bytes: Data
+            if let cached { bytes = cached.1 }
+            else {
+                let (data, response) = try await session.download(from: hub.appendingPathComponent(file.path))
+                defer { try? manager.removeItem(at: data) }
+                let length = try data.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                guard OnDeviceModelPolicy.downloadsAutomatically(bytes: size + length),
+                      (response as? HTTPURLResponse)?.statusCode == 200 else {
+                    throw URLError(.cannotDecodeContentData)
+                }
+                bytes = try Data(contentsOf: data)
+                guard Self.digest(bytes) == file.sha256 else { throw URLError(.cannotDecodeContentData) }
+            }
+            size += bytes.count
+            guard OnDeviceModelPolicy.downloadsAutomatically(bytes: size) else { throw URLError(.cannotDecodeContentData) }
+            try Task.checkCancellation()
+            if cached?.0 != location {
+                try manager.createDirectory(at: location.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try bytes.write(to: location, options: .atomic)
+            }
+        }
+        for stale in try manager.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil) where stale.lastPathComponent != model.revision {
+            try manager.removeItem(at: stale)
+        }
+        if let oldParent, manager.fileExists(atPath: oldParent.path) { try manager.removeItem(at: oldParent) }
+        NotificationCenter.default.post(name: Self.modelsChanged, object: nil)
         return folder
     }
 

@@ -229,6 +229,7 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   the locked-device check and retry on unlock are Apple-only (platform convention; the web has no
   file protection); the Try again tap has a haptic on Apple (haptics). The latest-own row marks an
   unavailable thumb with a warning sign on both.
+- On-device model downloads (12 Dec 2026). `OnDeviceModelPolicyTests` checks the inclusive 30 MB cutoff and classifies both native transcription models. `TranscriptionUITests.testLargeTranscriberAsksBeforeDownloading` checks the size and cancellation, and `testWhileTheModelDownloadsTheBubbleShowsProgress` captures the progress ring. Web consent and progress references use the larger read-aloud model. Whistle’s web progress screenshot shows the small-model “Transcribing…” state. Storage uses the same per-model name, size and Delete action. Web uses Cache Storage/OPFS. Apple uses Application Support, with a different speech engine and corresponding consent because the Apple download exceeds the threshold.
 - Swipe back and chat list order (12 Dec 2026). `InteractivePopTests` (kit) checks the commit
   threshold, flick and parallax numbers shared with the web; `ChatActionsTests.testListOrderIsNewestActivityFirstPinnedOnTop`
   the order (same cases as the web unit spec). `DetailNavigationUITests.testEdgeSwipeBackFromAChat`
@@ -256,6 +257,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   matches the web reference), updated `PeopleUITests`, `WideningCirclesUITests`. Parity: Apple
   Maps circle instead of OSM tiles (allowed), MapKit/CLGeocoder instead of Photon for search and
   reverse lookup (system services), reduced-accuracy Core Location instead of browser geolocation.
+- Posts feed scroll fix (12 Dec 2026): `PostsFeedScrollUITests` scrolls the feed past several posts
+  and checks each post appears once, "Around you" stays in place and the feed does not jump back
+  to the top (cause: nested per-group lazy stacks with chunked row ids; now one flat lazy list from
+  `PostPaging.rows`). The simulator run of this and `PeopleLocationUITests` did not happen: build
+  Mac simulator jobs now go only through the shared GitHub macOS queue, which private projects skip.
 
 - `PostPollTests` checks poll drafting and results projection. `PostComposerUITests.testQuestionnaireDraftAndBallot`
   exercises completing a questionnaire and saving the first ballot. Its named references are

@@ -628,7 +628,6 @@ export interface MessageParams {
   "chats.a11yDownloadVoiceSize": { "size": string | number };
   "chats.a11yDraw": undefined;
   "chats.a11yFlash": undefined;
-  "chats.a11yGettingTranscriber": undefined;
   "chats.a11yJumpToLatest": undefined;
   "chats.a11yJumpToPinned": undefined;
   "chats.a11yLoadingLast": undefined;
@@ -849,7 +848,6 @@ export interface MessageParams {
   "chats.forward": undefined;
   "chats.forwardMessages": undefined;
   "chats.forwarded": undefined;
-  "chats.gettingTranscriber": { "percent": string | number };
   "chats.guestBody1": undefined;
   "chats.guestBody2": undefined;
   "chats.guestTitle": undefined;
@@ -1040,7 +1038,6 @@ export interface MessageParams {
   "chats.riskyArchive": { "file": string | number };
   "chats.riskyTitle": undefined;
   "chats.roughNote": undefined;
-  "chats.roughNoteDownload": { "size": string | number };
   "chats.roughTranscript": undefined;
   "chats.roughTranscriptHint": undefined;
   "chats.saveEdit": undefined;
@@ -4777,6 +4774,8 @@ export interface MessageParams {
   "settings.deleteChatMediaNamed": { "chat": string | number };
   "settings.deleteChatTitle": undefined;
   "settings.deleteFileNamed": { "file": string | number; "chat": string | number; "size": string | number };
+  "settings.deleteModelFailed": undefined;
+  "settings.deleteModelNamed": { "model": string | number };
   "settings.deleteNoteApple": undefined;
   "settings.deleteNoteWeb": undefined;
   "settings.deletedFromDevice": undefined;
@@ -4805,6 +4804,8 @@ export interface MessageParams {
   "settings.diagnosticsSend": undefined;
   "settings.diagnosticsStorageFailed": undefined;
   "settings.diagnosticsView": undefined;
+  "settings.downloadedModelSize": { "size": string | number };
+  "settings.downloadedModels": undefined;
   "settings.earlierChat": undefined;
   "settings.editProfile": undefined;
   "settings.encryptedNote": undefined;
@@ -4855,6 +4856,10 @@ export interface MessageParams {
   "settings.methodAuthenticator": undefined;
   "settings.methodEmail": undefined;
   "settings.methodPasskey": undefined;
+  "settings.modelFace": undefined;
+  "settings.modelModerator": undefined;
+  "settings.modelWhistle": undefined;
+  "settings.modelYuNet": undefined;
   "settings.moderationStatus": undefined;
   "settings.networkCellular": undefined;
   "settings.networkWifi": undefined;
@@ -5486,6 +5491,8 @@ export interface MessageParams {
   "voice.modelRemovedNote": undefined;
   "voice.modelSettingsTitle": undefined;
   "voice.modelSize": { "megabytes": number };
+  "voice.modelVoz": undefined;
+  "voice.modelWhisper": undefined;
   "voice.noSpeechDevice": undefined;
   "voice.notNow": undefined;
   "voice.onlyReceived": undefined;
@@ -5525,6 +5532,8 @@ export interface MessageParams {
   "voice.summaryWorking": undefined;
   "voice.timeLeft": { "time": string | number };
   "voice.transcribingDevice": undefined;
+  "voice.transcriptionDownloadAsk": undefined;
+  "voice.transcriptionDownloadNote": { "model": string | number; "size": string | number };
   "watch.a11yBackTo": { "title": string | number };
   "watch.a11yClearSearch": undefined;
   "watch.a11yDiscard": undefined;

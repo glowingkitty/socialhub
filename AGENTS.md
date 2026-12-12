@@ -26,6 +26,13 @@
 - Introduce a development branch after the final product name and payments are in place.
 - Ask Marco only about decisions involving costs, production, security, legal matters or architecture.
 
+## On-device AI model downloads (Marco’s rule, 12 Dec 2026)
+
+- Web and Apple automatically download models up to and including 30 MB (30,000,000 bytes), without consent or a Download button. Start when the feature first needs the model or after idle time following startup. Never block first paint.
+- Keep a persistent, versioned cache in Cache Storage or OPFS on web and Application Support on Apple. Verify the pinned hash before use, and retire stale versions. Count all files of a model toward its size.
+- Models above 30 MB require one-time consent showing the download size. Use Wi-Fi by default and show download progress with a ring.
+- Settings → Storage lists each downloaded model with its size and a delete control. A deleted small model can download again when its feature is next used.
+
 ## UI text is translated (owner rule, 7 Dec 2026)
 
 SocialHub's UI is in English, German, Spanish and French (more to come). **Never write UI text as a

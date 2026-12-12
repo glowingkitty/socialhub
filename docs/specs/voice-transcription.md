@@ -26,8 +26,7 @@ verified (what it sends, when), disabled where possible, documented here, and re
   the telemetry sends, how it was verified that no content leaves) into the handover and the
   privacy policy draft. Stop and ask only if it is fundamentally broken: the SDK sends audio or
   text off the device, the licence forbids this use outright, or it can't run on the supported
-  devices. Then say why and fall back to a Whisper-class model with the same automatic background
-  download.
+  devices. Then say why and fall back to a Whisper-class model under the applicable model download policy.
 - Open point to note in the handover (not a stop): the planned AGPL-3.0 licence of SocialHub and a
   proprietary SDK; record how it is linked and what that means for going public.
 - Known from the evaluation in chat-files.md (30 Nov 2026), to re-check against the current terms
@@ -37,9 +36,7 @@ verified (what it sends, when), disabled where possible, documented here, and re
   custom licence.
 
 ## B. Delivery
-App Store app stays small. The model downloads automatically right after install with Apple
-Background Assets: no prompt, no user action, also on mobile data. Only while downloading, a small
-"Transcription model downloading" with a progress bar where a transcript would appear.
+On Apple, Voz and WhisperKit exceed 30 MB. Request transcription from a received voice message or open Settings → Storage, then confirm the one-time download after reviewing its size. Downloads wait for an unmetered connection and show a progress ring. Installed models are reused, and deleting one in Storage requires consent before downloading it again.
 
 ## C. Voice messages
 - The **sender's** native device transcribes right after recording and sends the transcript
@@ -48,7 +45,7 @@ Background Assets: no prompt, no user action, also on mobile data. Only while do
   "Show more" (then "Show less") only when it is longer. Web, iPhone, iPad, Mac and Watch alike.
 - The receiver's native device transcribes only as a fallback when a transcript is missing.
 - Web: under a received voice message without a transcript, "Transcribe here" with the note
-  "Rough, made in this browser · 17 MB once. The app's is better." See "Web" below.
+  "Rough, made in this browser. The app's is better." See "Web" below.
 
 ### Web: rough transcripts in the browser (Marco, 7 Dec 2026)
 Decided after measuring Whistle (Cactus Compute, Apache-2.0) against the app's model on FLEURS:
@@ -57,7 +54,7 @@ about twice the word errors (en 12.8 % vs 6.3 %, de 20.4 % vs 9.3 %), fast enoug
 - Only on request: "Transcribe here" under a received voice message without a transcript. Nothing
   loads before that: then the worker, its WASM (`crates/socialhub-whistle`, 0.5 MB) and once the
   model (16.9 MB, SHA-256 pinned, from SocialHub's own origin, kept in the Cache API and checked on
-  every load). Progress while the model downloads, then "Transcribing in this browser…".
+  every load). The message shows "Transcribing…" throughout the download and transcription.
 - Audio is decoded and resampled to 16 kHz by the browser; samples and text never leave the device.
   The reader's browser language is a hint when Whistle knows it (en, de, fr, es, it, nl, pl).
 - The result is saved like the app's fallback (end-to-end encrypted owner record) with `rough`:
@@ -185,8 +182,7 @@ is implemented on web and Apple (status in D below). How Voz is wired and why:
   outside the company as production use, so a free key is needed before external TestFlight
   testers or the App Store (docs/reports/speech-to-text-models.md); it is this one build
   setting, which the TestFlight script passes from the Mac's environment when set (redacted from
-  logs). The model downloads straight from `huggingface.co/desert-ant-labs/voz` (Background Assets
-  with that manifest, or the SDK's own `Voz.download`); nothing is self-hosted.
+  logs). The model downloads directly from `huggingface.co/desert-ant-labs/voz` through the SDK after consent.
 - Engine per device: Voz has no language detection and no language parameter. The app picks the
   engine from the device's first preferred language: Voz when Voz covers it (25 languages), else
   WhisperKit (≈ 99 languages, detects the language itself). The transcript's `lang` is recognised
@@ -197,32 +193,9 @@ is implemented on web and Apple (status in D below). How Voz is wired and why:
   Engine, 10–30 s; pre-loaded right after the download), and dropped on a memory warning.
 
 **B. Delivery**
-- **Parked on 5 Dec 2026** (`dd874d28`): the TestFlight archive failed because the App IDs'
-  profiles lack the App Group `group.dev.socialhub.app`, which automatic signing with the API key
-  can't register. The extension, its App Group and the `BA*` Info.plist keys are parked in
-  `apple/project.yml`; meanwhile the app downloads the model itself with the SDK's `Voz.download`
-  from Hugging Face while it is open (same files, same source). To restore: in the developer
-  portal add the App Group `group.dev.socialhub.app` to the App IDs `dev.socialhub.app` and
-  `dev.socialhub.app.assets`, then un-park the three blocks in `apple/project.yml`.
-- A Background Assets extension (`apple/SocialHubAssets`, ExtensionKit, self-hosted/unmanaged,
-  embedded in the iOS and macOS apps) runs at install, update and periodically. It returns one
-  non-essential `BAURLDownload` per missing model file (18 files, 336,665,673 bytes, Hugging Face
-  resolve URLs at `v0.5.0`), into the app group `group.dev.socialhub.app` (macOS:
-  `<team id>.dev.socialhub.app`). Info.plist: `BAManifestURL` (the model's 584-byte `meta.json`;
-  the file list itself is pinned in SocialHubKit `VozAssets`), `BAInitialDownloadRestrictions`
-  (`BADownloadAllowance` 360,000,000; domains `huggingface.co`, `*.huggingface.co`, `*.hf.co`
-  for the CDN redirects), `BAMaxInstallSize` 340,000,000. Non-essential: the app opens at once.
-- When the app opens without the full model, it takes over without asking: it promotes the
-  extension's downloads to the foreground (or schedules the missing files itself) and reports
-  progress; when Background Assets isn't available (no extension or app group, e.g. development
-  builds) or a download fails, it downloads with `Voz.download(directory:)` into Application
-  Support instead. Devices on the WhisperKit engine download its model the same way. A failed
-  download retries after a minute and at the next launch.
-- The only visible state is `TranscriptionModelState.downloading(share)`: "Transcription model
-  downloading" with a progress bar, under received voice messages that have no transcript yet.
-- Settings → "Remove the transcription model" deletes it and it **stays removed** (also for the
-  extension's periodic runs) until "Download again" in the same place: someone who removed it to
-  free space shouldn't see it come back by itself.
+- The Background Assets extension stays parked because Voz is above the automatic download limit.
+- Apple checks for an existing installation at launch. Missing models download only after consent, using the SDK’s Application Support location over Wi-Fi or other unmetered connections. The same confirmation and progress appear from the voice message and Storage.
+- Storage lists the installed models and their on-disk sizes. Delete removes the files and clears consent for that model.
 
 **C. Voice messages**
 - Sender rule (`SenderTranscriptRule`): when Stop or hold-to-record release ends a recording, the

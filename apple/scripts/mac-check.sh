@@ -101,8 +101,6 @@ elif (( ! quick )); then
 fi
 
 step "4. generate + build for testing"
-# The bundled face-match model (also fetched by build-core.sh; needed with --skip-rust too).
-"$root/apple/scripts/fetch-face-model.sh"
 xcodegen generate --spec apple/project.yml
 simctl="$(xcrun --find simctl)" || die "the selected Xcode has no simctl"
 list="$("$simctl" list devices available)"

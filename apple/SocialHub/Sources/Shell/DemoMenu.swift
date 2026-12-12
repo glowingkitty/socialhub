@@ -297,7 +297,6 @@ struct DemoMenu: View {
             SecuritySettingsView()
         case .notifications:
             ReminderSettingsView()
-            SpeechModelSettingsView()
             EmailNotificationSettingsView()
         case .connected:
             // Cross-posting public posts through the account's Buffer (docs/specs/crossposting.md).

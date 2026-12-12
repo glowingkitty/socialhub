@@ -5,7 +5,7 @@ import { events, record } from "#lib/diagnostics/log";
  * cached) come from SocialHub's own origin. The audio is decoded and resampled to 16 kHz mono by
  * the browser; samples and text never leave the device.
  */
-import { MODEL_CACHE } from "./model";
+import { storedSmallModelBytes, watchSmallModels } from "../on-device-models";
 
 export interface TranscriptWord { word: string; start: number; end: number }
 export interface RoughTranscript { text: string; language?: string; words?: TranscriptWord[] }
@@ -15,7 +15,10 @@ let worker: Worker | null = null;
 let next = 1;
 const waiting = new Map<number, { progress: (share: number) => void; resolve: (t: RoughTranscript) => void; reject: (e: Error) => void }>();
 
+let unwatch: (() => void) | undefined;
+
 function start() {
+  unwatch ??= watchSmallModels(({ model, removed }) => { if (model === "whistle" && removed) resetWhistle(); });
   if (worker) return worker;
   worker = new Worker(new URL("./whistle.worker.ts", import.meta.url), { type: "module", name: "voice transcripts" });
   worker.onmessage = ({ data }: MessageEvent<Reply>) => {
@@ -27,12 +30,7 @@ function start() {
     if (data.type === "done") job.resolve({ text: data.text, language: data.language, words: data.words });
     else job.reject(new Error(data.error));
   };
-  worker.onerror = () => {
-    for (const job of waiting.values()) job.reject(new Error("transcriber_failed"));
-    waiting.clear();
-    worker?.terminate();
-    worker = null;
-  };
+  worker.onerror = resetWhistle;
   return worker;
 }
 
@@ -75,13 +73,14 @@ export async function roughTranscriptSamples(pcm: Float32Array, language?: strin
   });
 }
 
-/** Whether the model is already in this browser (no download note then). */
+/** Whether the model is already in this browser (for optional word timings). */
 export async function modelCached(): Promise<boolean> {
-  if (typeof caches === "undefined") return false;
-  try {
-    const cache = await caches.open(MODEL_CACHE);
-    return (await cache.keys()).length > 0;
-  } catch {
-    return false;
-  }
+  return (await storedSmallModelBytes("whistle")) > 0;
+}
+
+export function resetWhistle() {
+  for (const job of waiting.values()) job.reject(new Error("transcriber_failed"));
+  waiting.clear();
+  worker?.terminate();
+  worker = null;
 }

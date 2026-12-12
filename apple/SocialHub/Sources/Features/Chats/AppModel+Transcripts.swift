@@ -38,7 +38,7 @@ extension AppModel {
         }
     }
 
-    /// Launch: the model check or automatic download, and the sender's transcription after Stop.
+    /// Launch: check installed models and register the sender's transcription after Stop.
     func startTranscription() {
         SpeechModelStore.shared.prepare()
         voice.onRecorded = { [weak self] chatId, upload in
