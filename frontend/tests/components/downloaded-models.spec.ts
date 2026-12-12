@@ -10,6 +10,10 @@ test("Storage lists and deletes a downloaded model across reloads", async ({ pag
   const models = page.getByRole("region", { name: "On-device models" });
   await expect(models.getByText("Whistle transcription")).toBeVisible();
   await expect(models.getByText("16.92 MB")).toBeVisible();
+  const modelRow = models.getByRole("listitem").filter({ hasText: "Whistle transcription" });
+  await expect(modelRow).toHaveCSS("display", "flex");
+  await expect(modelRow.locator(".storage-name")).toHaveCSS("display", "grid");
+
   await models.getByRole("button", { name: "Delete Whistle transcription" }).click();
   await expect(models.getByText("Whistle transcription")).toHaveCount(0);
   await page.reload();

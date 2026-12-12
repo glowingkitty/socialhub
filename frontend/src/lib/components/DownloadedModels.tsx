@@ -38,17 +38,17 @@ export default function DownloadedModels() {
   }
 
   return (
-    <section aria-labelledby="downloaded-models-title" data-component="DownloadedModels">
-      <h4 id="downloaded-models-title">{t("settings.downloadedModels")}</h4>
+    <section className="storage-settings" aria-labelledby="downloaded-models-title" data-component="DownloadedModels">
+      <h4 id="downloaded-models-title" data-component="DownloadedModels">{t("settings.downloadedModels")}</h4>
       {models.length > 0 && (
-        <ul className="storage-files">
+        <ul className="storage-files" data-component="DownloadedModels">
           {models.map(({ id, bytes }) => (
-            <li key={id}>
-              <span className="storage-name">
-                <strong>{t(labels[id])}</strong>
-                <small>{t("settings.downloadedModelSize", { size: formatNumber(bytes / 1e6, { maximumFractionDigits: 2 }) })}</small>
+            <li key={id} data-component="DownloadedModels">
+              <span className="storage-name" data-component="DownloadedModels">
+                <strong data-component="DownloadedModels">{t(labels[id])}</strong>
+                <small data-component="DownloadedModels">{t("settings.downloadedModelSize", { size: formatNumber(bytes / 1e6, { maximumFractionDigits: 2 }) })}</small>
               </span>
-              <button type="button" className="storage-delete" disabled={removing !== undefined}
+              <button type="button" className="storage-delete" data-component="DownloadedModels" disabled={removing !== undefined}
                 onClick={() => void remove(id)} aria-label={t("settings.deleteModelNamed", { model: t(labels[id]) })}>
                 {t("common.delete")}
               </button>
