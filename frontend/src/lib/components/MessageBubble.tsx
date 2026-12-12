@@ -1,5 +1,5 @@
 import "./SpokenProgress.css";
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { usePostClock } from "#lib/post-time";
 import { reducedMotion } from "#lib/motion";
 import { disappearsIn } from "#lib/disappearing";
@@ -63,9 +63,10 @@ export default function MessageBubble(props: Props) {
   const spokenEnd = speech === undefined ? 0 : speech.offset + message.text.length - message.text.trimStart().length;
   let textOffset = 0;
   function colorProgress(text: string) {
-    const end = spokenEnd - textOffset;
+    const start = textOffset;
+    const end = spokenEnd - start;
     textOffset += text.length;
-    return speech && end > 0 ? <><span className="spoken-text">{text.slice(0, end)}</span>{text.slice(end)}</> : text;
+    return speech && end > 0 ? <Fragment key={start}><span className="spoken-text">{text.slice(0, end)}</span>{text.slice(end)}</Fragment> : text;
   }
   return (
       <div
