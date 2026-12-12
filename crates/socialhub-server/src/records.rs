@@ -18,7 +18,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
 
-const PURPOSES: [&str; 12] = [
+const PURPOSES: [&str; 13] = [
     "contact",
     "contact_invite",
     "private_profile",
@@ -42,8 +42,25 @@ const PURPOSES: [&str; 12] = [
     // (`media_refill`). Both are sealed with the account key; the server sees opaque envelopes.
     "media_request",
     "media_refill",
+    // Unfinished posts synced between the account's devices (docs/specs/posting.md "Drafts"):
+    // one record per draft. Its `object_refs` are the owner's own `post` media objects (every
+    // variant), which stay stored while a live draft references them.
+    POST_DRAFT,
 ];
+pub const POST_DRAFT: &str = "post_draft";
 const MAX_OBJECT_REFS: usize = 4;
+/// A draft references every object of its media: up to 20 items with their preview, feed size,
+/// poster, document and 8 keyframes each, plus a voice clip.
+const MAX_DRAFT_OBJECT_REFS: usize = 300;
+/// Drafts per account.
+pub const MAX_POST_DRAFTS: i64 = 50;
+fn max_refs(purpose: &str) -> usize {
+    if purpose == POST_DRAFT {
+        MAX_DRAFT_OBJECT_REFS
+    } else {
+        MAX_OBJECT_REFS
+    }
+}
 const MAX_BATCH: usize = 100;
 /// Tombstones are kept this long so offline devices learn about deletions.
 pub const TOMBSTONE_RETENTION_DAYS: i64 = 180;
@@ -195,7 +212,7 @@ enum Put {
 fn validate_put(id: &str, d: &RecordWrite) -> Result<()> {
     opaque_id(id)?;
     purpose(&d.purpose).map_err(|_| ApiError::invalid("invalid_request"))?;
-    if d.expected_revision < 0 || d.object_refs.len() > MAX_OBJECT_REFS {
+    if d.expected_revision < 0 || d.object_refs.len() > max_refs(&d.purpose) {
         return Err(ApiError::invalid("invalid_request"));
     }
     if let Some(w) = &d.write_id {
@@ -228,7 +245,8 @@ fn decide_put(
     if stored.map(|r| r.revision).unwrap_or(0) != d.expected_revision {
         return Err(ApiError::new(409, "stale_revision"));
     }
-    // Records may reference only the owner's own, not yet expired, contact or sticker objects.
+    // Records may reference only the owner's own, not yet expired, contact or sticker objects
+    // (a draft: the owner's own post media).
     if d.object_refs.iter().any(|r| !owned.contains(r)) {
         return Err(ApiError::invalid("invalid_object_ref"));
     }
@@ -265,9 +283,13 @@ async fn owned_objects(
     tx: &mut sqlx::PgConnection,
     owner: &str,
     refs: &[String],
+    record_purpose: &str,
 ) -> Result<std::collections::HashSet<String>> {
     if refs.is_empty() {
         return Ok(Default::default());
+    }
+    if record_purpose == POST_DRAFT {
+        return Ok(sqlx::query_scalar("SELECT id FROM media_objects WHERE id=ANY($1) AND owner_id=$2 AND purpose='post' AND status<>'expired' AND (expires_at IS NULL OR expires_at>now())").bind(refs).bind(owner).fetch_all(&mut *tx).await?.into_iter().collect());
     }
     Ok(sqlx::query_scalar("SELECT id FROM attachments WHERE id=ANY($1) AND owner_id=$2 AND purpose IN ('contact','sticker') AND status<>'expired' AND (expires_at IS NULL OR expires_at>now())").bind(refs).bind(owner).fetch_all(&mut *tx).await?.into_iter().collect())
 }
@@ -284,6 +306,7 @@ async fn library_cap(
         "sticker_pack" => (limits.stickers.packs, "sticker_pack_limit"),
         "sticker" => (limits.stickers.stickers, "sticker_limit"),
         "transcript" => (limits.transcripts, "transcript_limit"),
+        POST_DRAFT => (MAX_POST_DRAFTS as u32, "post_draft_limit"),
         _ => return Ok(()),
     };
     if new == 0 {
@@ -315,7 +338,7 @@ async fn apply_put(
 ) -> Result<Value> {
     validate_put(id, d)?;
     let rows = stored(tx, owner, &[id.to_owned()]).await?;
-    let owned = owned_objects(tx, owner, &d.object_refs).await?;
+    let owned = owned_objects(tx, owner, &d.object_refs, &d.purpose).await?;
     let revision = match decide_put(rows.get(id), d, &owned)? {
         Put::Replayed(revision) => return Ok(json!({"revision":revision,"replayed":true})),
         Put::Store(revision) => revision,
@@ -344,7 +367,12 @@ async fn bulk_put(
         .flat_map(|d| d.object_refs.iter().cloned())
         .collect();
     let rows = stored(tx, owner, &ids).await?;
-    let owned = owned_objects(tx, owner, &refs).await?;
+    // A batch has one purpose (`put_body` checks every item against it).
+    let batch_purpose = items
+        .iter()
+        .find_map(|(_, d)| d.as_ref().ok().map(|d| d.purpose.clone()))
+        .unwrap_or_default();
+    let owned = owned_objects(tx, owner, &refs, &batch_purpose).await?;
     let mut results = Vec::with_capacity(items.len());
     let mut writes = vec![];
     for (id, d) in &items {

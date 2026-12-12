@@ -347,13 +347,9 @@ async fn discard(
     if m.owner_id != a.id {
         return Err(ApiError::unavailable());
     }
-    let attached: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM post_media WHERE object_id=$1) OR EXISTS(SELECT 1 FROM rejected_posts WHERE $1=ANY(object_refs))",
-    )
-    .bind(&m.id)
-    .fetch_one(&mut *conn)
-    .await?;
-    if attached {
+    // Media a post, a rejected post or a synced draft still references stays (another device's
+    // draft may share it: docs/specs/posting.md "Drafts").
+    if attached(&mut conn, &m.id).await? || in_draft(&mut conn, &m.id, &m.owner_id).await? {
         return Err(ApiError::new(409, "media_in_use"));
     }
     for index in 0..m.chunk_count {
@@ -369,6 +365,25 @@ async fn discard(
         .await?;
     Ok(Json(json!({"id":m.id,"discarded":true})))
 }
+/// Whether a post (or a rejected post kept for its appeal) references the object.
+async fn attached(conn: &mut PgConnection, id: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM post_media WHERE object_id=$1) OR EXISTS(SELECT 1 FROM rejected_posts WHERE $1=ANY(object_refs))",
+    )
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+/// Whether one of the owner's live drafts references the object.
+async fn in_draft(conn: &mut PgConnection, id: &str, owner: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM encrypted_records WHERE owner_id=$2 AND purpose='post_draft' AND NOT deleted AND $1=ANY(object_refs))",
+    )
+    .bind(id)
+    .bind(owner)
+    .fetch_one(&mut *conn)
+    .await?)
+}
 async fn status(
     State(s): State<AppState>,
     h: HeaderMap,
@@ -378,7 +393,8 @@ async fn status(
     let mut conn = s.pool.acquire().await?;
     let m = media(&mut conn, &id, false).await?;
     readable(&mut conn, &m, &a).await?;
-    let received: Vec<i32> = if m.owner_id == a.id {
+    let owner = m.owner_id == a.id;
+    let received: Vec<i32> = if owner {
         sqlx::query_scalar(
             "SELECT chunk_index FROM media_chunks WHERE object_id=$1 ORDER BY chunk_index",
         )
@@ -388,11 +404,17 @@ async fn status(
     } else {
         vec![]
     };
-    Ok(Json(json!({
+    let mut out = json!({
         "id": m.id, "status": m.status, "purpose": m.purpose, "size": m.size,
         "chunk_count": m.chunk_count, "received": received,
         "expires_at": m.expires_at.map(|v| v.to_rfc3339()),
-    })))
+    });
+    // The owner learns whether a post already uses its post media: a draft that shares it then
+    // posts a copy under fresh keys (docs/specs/posting.md "Drafts").
+    if owner && m.purpose == "post" {
+        out["attached"] = json!(attached(&mut conn, &m.id).await?);
+    }
+    Ok(Json(out))
 }
 
 async fn upload(
@@ -643,7 +665,7 @@ pub(crate) async fn expire(state: &AppState, tx: &mut PgConnection) -> Result<us
     crate::chat_media_retirement::expire(tx).await?;
     crate::media_sync::relayed(tx).await?;
     let ids: Vec<(String, i32)> = sqlx::query_as(
-        "SELECT m.id, m.chunk_count FROM media_objects m WHERE m.status<>'expired' AND (m.expires_at<=now() OR (m.status='uploading' AND m.created_at<now()-interval '1 day') OR (m.purpose='post' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id) AND NOT EXISTS (SELECT 1 FROM rejected_posts r WHERE m.id=ANY(r.object_refs))) OR (m.purpose='profile' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images i WHERE m.id=ANY(i.objects)) AND NOT EXISTS (SELECT 1 FROM profile_pictures pp WHERE m.id=ANY(pp.objects))) OR (m.purpose='group' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM conversations c WHERE m.id=ANY(c.photo_objects)))) FOR UPDATE OF m SKIP LOCKED",
+        "SELECT m.id, m.chunk_count FROM media_objects m WHERE m.status<>'expired' AND (m.expires_at<=now() OR (m.status='uploading' AND m.created_at<now()-interval '1 day') OR (m.purpose='post' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id) AND NOT EXISTS (SELECT 1 FROM rejected_posts r WHERE m.id=ANY(r.object_refs)) AND NOT EXISTS (SELECT 1 FROM encrypted_records r WHERE r.owner_id=m.owner_id AND r.purpose='post_draft' AND NOT r.deleted AND m.id=ANY(r.object_refs))) OR (m.purpose='profile' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images i WHERE m.id=ANY(i.objects)) AND NOT EXISTS (SELECT 1 FROM profile_pictures pp WHERE m.id=ANY(pp.objects))) OR (m.purpose='group' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM conversations c WHERE m.id=ANY(c.photo_objects)))) FOR UPDATE OF m SKIP LOCKED",
     )
     .fetch_all(&mut *tx)
     .await?;

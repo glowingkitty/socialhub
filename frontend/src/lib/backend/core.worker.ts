@@ -387,6 +387,12 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     const bytes = core.stickerBytes(id, part);
     return { result: bytes.buffer, transfer: [bytes.buffer] };
   }
+  if (m.op === "draft_media") {
+    // One part of an opened synced draft's item, decrypted here (docs/specs/posting.md "Drafts").
+    const { handle, part } = m.args as { handle: string; part: string };
+    const bytes = core.draftMedia(handle, part);
+    return { result: bytes.buffer, transfer: [bytes.buffer] };
+  }
   if (m.op === "telegram_sticker_file") {
     // One file of a Telegram pack being imported, through the server's Bot API helper.
     const { file_id, ticket } = m.args as { file_id: string; ticket: string };

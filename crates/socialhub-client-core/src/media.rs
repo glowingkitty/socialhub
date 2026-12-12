@@ -776,6 +776,41 @@ impl<T: Transport> Client<T> {
         }
         result
     }
+    /// A post media item under fresh keys for a post made from a draft whose objects cannot be
+    /// used as they are (docs/specs/posting.md "Drafts"): like [`Self::rekey_media`], and with
+    /// `keep_keyframes` (a public post) the video stills the public check needs are copied too.
+    /// On failure the objects uploaded so far are discarded.
+    pub fn copy_post_media(&mut self, manifest: &Value, keep_keyframes: bool) -> Result<Value> {
+        let mut uploaded: Vec<Value> = vec![];
+        let result = self
+            .rekey_media_inner(manifest, "post", None, &mut uploaded)
+            .and_then(|mut out| {
+                if keep_keyframes && manifest["keyframes"].is_array() {
+                    let mut frames = vec![];
+                    for k in manifest["keyframes"].as_array().into_iter().flatten() {
+                        let mut bytes = vec![];
+                        self.download_media(
+                            k,
+                            &mut |b| {
+                                bytes.extend_from_slice(b);
+                                Ok(())
+                            },
+                            &mut NoCache,
+                        )?;
+                        frames.push(bytes);
+                    }
+                    self.add_keyframes(&mut out, &frames)?;
+                    uploaded.extend(out["keyframes"].as_array().cloned().unwrap_or_default());
+                }
+                Ok(out)
+            });
+        if result.is_err() {
+            for m in &uploaded {
+                let _ = self.discard_media(m);
+            }
+        }
+        result
+    }
     pub(crate) fn copy_chat_media(&mut self, manifest: &Value, chat: &str) -> Result<Value> {
         let scope = manifest["scope"].as_str().context("invalid_media_scope")?;
         ensure!(matches!(scope, "chat" | "chat_file"), "invalid_media_scope");

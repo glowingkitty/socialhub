@@ -51,6 +51,7 @@ pub mod pairing;
 pub mod passkeys;
 pub mod peer_cards;
 pub mod places;
+pub mod post_drafts;
 pub mod posting;
 pub mod pq;
 pub mod preferences;

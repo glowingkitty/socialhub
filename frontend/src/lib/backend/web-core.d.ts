@@ -12,6 +12,7 @@ export class WebCore {
   postMedia(post: string, index: number, part: string): Uint8Array;
   contactPhoto(id: string): Uint8Array;
   stickerBytes(id: string, part: string): Uint8Array;
+  draftMedia(handle: string, part: string): Uint8Array;
   chatSticker(chat: string, message: string, part: string): Uint8Array;
   telegramStickerFile(fileId: string, ticket: string): Uint8Array;
   profileImage(person: string, kind: string, size: string): Uint8Array;

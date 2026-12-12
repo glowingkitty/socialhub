@@ -167,6 +167,10 @@ impl WebCore {
     pub fn sticker_bytes(&mut self, id: &str, part: &str) -> Result<Vec<u8>, JsValue> {
         self.0.sticker_bytes(id, part).map_err(fail)
     }
+    #[wasm_bindgen(js_name = draftMedia)]
+    pub fn draft_media(&mut self, handle: &str, part: &str) -> Result<Vec<u8>, JsValue> {
+        self.0.draft_media(handle, part).map_err(fail)
+    }
     #[wasm_bindgen(js_name = telegramStickerFile)]
     pub fn telegram_sticker_file(
         &mut self,

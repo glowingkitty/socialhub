@@ -98,6 +98,41 @@ pub struct Session<T: Transport + Clone> {
     device_platform: String,
     /// The app's UI language (`language` op): sent by every client this session makes.
     language: String,
+    /// This account's synced drafts as last listed (`post_drafts`), manifests included; they
+    /// stay in the core. Used to open a draft and to find exact media to reuse.
+    drafts: Value,
+    /// Handles of media that came from a stored draft (opened or reused): a post may already
+    /// use their objects, so posting checks before using them as they are.
+    draft_media: BTreeSet<String>,
+    /// Object ids whose key went to the server (the public upload-time check, or a public draft
+    /// opened from its record): a post that is not public gets a copy under fresh keys.
+    disclosed_media: BTreeSet<String>,
+}
+
+/// A draft as the UI sees it: the record's fields with each media manifest replaced by a
+/// handle (`handles`: object id of the item's file → handle) or dropped.
+fn draft_view(draft: &Value, handles: &BTreeMap<String, String>) -> Value {
+    let mut view = draft.clone();
+    let strip = |item: &mut Value| {
+        let object = item["manifest"]["object_id"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
+        if let Some(o) = item.as_object_mut() {
+            o.remove("manifest");
+            o.remove("disclosed");
+            if let Some(h) = handles.get(&object) {
+                o.insert("handle".into(), json!(h));
+            }
+        }
+    };
+    for item in view["media"].as_array_mut().into_iter().flatten() {
+        strip(item);
+    }
+    if view["audio"].is_object() {
+        strip(&mut view["audio"]);
+    }
+    view
 }
 
 /// Replace the manifests (with keys) of every post in a page by plain descriptors and keep
@@ -201,6 +236,9 @@ impl<T: Transport + Clone> Session<T> {
             refill_parts: BTreeMap::new(),
             device_platform: "web".into(),
             language: String::new(),
+            drafts: json!([]),
+            draft_media: BTreeSet::new(),
+            disclosed_media: BTreeSet::new(),
         })
     }
     /// The platform guests register with (see `platform`).
@@ -265,6 +303,9 @@ impl<T: Transport + Clone> Session<T> {
         self.client = client;
         self.signed_in = false;
         self.pairing = None;
+        self.drafts = json!([]);
+        self.draft_media.clear();
+        self.disclosed_media.clear();
         Ok(())
     }
     /// After signup/login/pairing: attach the journal, publish this device, restore contacts.
@@ -2092,6 +2133,31 @@ impl<T: Transport + Clone> Session<T> {
                 } else {
                     (clean_media(raw, ai)?, "removed")
                 };
+                // Exact media reuse (docs/specs/posting.md "Drafts"): the same processed file in
+                // one of this account's drafts is used again instead of a second upload. The
+                // fingerprint is the SHA-256 the sealed draft records carry; it never leaves the
+                // core.
+                if scope == "post" {
+                    let sha = socialhub_client_core::post_drafts::media_sha256(&data);
+                    let found = socialhub_client_core::post_drafts::find_draft_media(&self.drafts, &sha, data.len() as u64);
+                    let provenance = args["ai_provenance"].as_str();
+                    if let Some(found) = found.filter(|f| f["item"]["manifest"]["ai_provenance"]["source"].as_str() == provenance) {
+                        let manifest = found["item"]["manifest"].clone();
+                        let handle = socialhub_client_core::uid();
+                        if found["item"]["disclosed"] == true {
+                            for id in socialhub_client_core::media::object_ids(&manifest) {
+                                self.disclosed_media.insert(id);
+                            }
+                        }
+                        let out = json!({"handle":handle,"mime":manifest["mime"],"size":manifest["size"],"chunks":manifest["chunk_count"],"metadata":metadata,"reused":true});
+                        self.draft_media.insert(handle.clone());
+                        if ai {
+                            self.ai_media.insert(handle.clone());
+                        }
+                        self.pending_media.insert(handle, manifest);
+                        return Ok(out);
+                    }
+                }
                 let mut manifest = self.authed(|c| {
                     c.prepare_media(
                         &mut socialhub_client_core::media::MemorySource(&data),
@@ -2148,12 +2214,18 @@ impl<T: Transport + Clone> Session<T> {
                     .get(handle)
                     .cloned()
                     .context("unknown_media")?;
+                // The check sends the manifest with its keys: a post that is not public later
+                // gets a copy under fresh keys.
+                for id in socialhub_client_core::media::object_ids(&manifest) {
+                    self.disclosed_media.insert(id);
+                }
                 self.authed(|c| c.media_ai_check(&manifest))?
             }
             "media_discard" | "media_forget" => {
                 let handle = arg(args, "handle")?;
                 self.pending_bytes.remove(handle);
                 self.ai_media.remove(handle);
+                self.draft_media.remove(handle);
                 if let Some(manifest) = self.pending_media.remove(handle).filter(|_| op == "media_discard") {
                     let _ = self.authed(|c| c.discard_media(&manifest));
                 }
@@ -2356,10 +2428,30 @@ impl<T: Transport + Clone> Session<T> {
                 let video_minutes = args["video_minutes"].as_u64();
                 // Paid partnership label (public: shown by the server; private: in the body).
                 let paid = args["paid_partnership"].as_bool();
-                let mut media = vec![];
-                for (index, h) in args["media"].as_array().into_iter().flatten().enumerate() {
+                // A post from a synced draft (docs/specs/posting.md "Drafts"): its objects are
+                // used as they are unless another draft shares them, a post already uses them or
+                // their key was disclosed and this post is not public; then it posts copies.
+                let draft = args["draft"].as_str().map(str::to_owned);
+                let mut items = vec![];
+                for h in args["media"].as_array().into_iter().flatten() {
                     let h = h.as_str().context("unknown_media")?;
-                    let mut manifest = self.pending_media.get(h).cloned().context("unknown_media")?;
+                    let manifest = self.pending_media.get(h).cloned().context("unknown_media")?;
+                    let disclosed = socialhub_client_core::media::object_ids(&manifest)
+                        .iter()
+                        .any(|id| self.disclosed_media.contains(id));
+                    items.push((manifest, disclosed, self.draft_media.contains(h)));
+                }
+                let needs_check = draft.is_some() || items.iter().any(|(_, d, k)| *d || *k);
+                let manifests = if needs_check && !items.is_empty() {
+                    let shared = if self.client.is_anonymous() { Default::default() } else {
+                        self.authed(|c| c.draft_shared_objects(draft.as_deref()))?
+                    };
+                    self.authed(|c| c.media_for_post(&items, &audience, &shared).map(|(m, _)| m))?
+                } else {
+                    items.into_iter().map(|(m, _, _)| m).collect()
+                };
+                let mut media = vec![];
+                for (index, mut manifest) in manifests.into_iter().enumerate() {
                     socialhub_client_core::media::attach_drawing(&mut manifest, &args["drawings"][index])?;
                     if manifest["mime"] == "audio/wav" {
                         let transcript = &args["audio_transcript"];
@@ -2391,10 +2483,118 @@ impl<T: Transport + Clone> Session<T> {
                 for h in args["media"].as_array().into_iter().flatten() {
                     if let Some(h) = h.as_str() {
                         self.pending_media.remove(h);
+                        self.draft_media.remove(h);
                     }
                 }
                 self.client.persist()?;
+                // Posted (or waiting for an answer): the draft is done on every device. A
+                // blocked post keeps it, so the author can edit and try again.
+                if let Some(id) = draft.filter(|_| r["status"] != "blocked") {
+                    let _ = self.authed(|c| c.delete_post_draft(&id, true));
+                    self.forget_draft(&id);
+                }
                 r
+            }
+            // Synced drafts (docs/specs/posting.md "Drafts"). The UI sees each draft without its
+            // keys: media items carry a `handle` once the draft is opened.
+            "post_drafts" => {
+                let list = self.authed(|c| c.post_drafts())?;
+                self.drafts = list.clone();
+                json!(list
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|d| json!({"id":d["id"],"revision":d["revision"],"draft":draft_view(&d["draft"], &BTreeMap::new())}))
+                    .collect::<Vec<_>>())
+            }
+            "post_draft_open" => {
+                let id = arg(args, "id")?;
+                let found = |l: &Value| l.as_array().and_then(|l| l.iter().find(|d| d["id"] == id)).cloned();
+                let entry = match found(&self.drafts) {
+                    Some(d) => d,
+                    None => {
+                        self.drafts = self.authed(|c| c.post_drafts())?;
+                        found(&self.drafts).context("404: draft_not_found")?
+                    }
+                };
+                let draft = &entry["draft"];
+                let mut handles = BTreeMap::new();
+                let items = draft["media"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .chain(draft["audio"].is_object().then(|| draft["audio"].clone()));
+                for item in items {
+                    let manifest = item["manifest"].clone();
+                    let Some(object) = manifest["object_id"].as_str().map(str::to_owned) else { continue };
+                    let handle = socialhub_client_core::uid();
+                    if item["disclosed"] == true {
+                        for id in socialhub_client_core::media::object_ids(&manifest) {
+                            self.disclosed_media.insert(id);
+                        }
+                    }
+                    self.draft_media.insert(handle.clone());
+                    self.pending_media.insert(handle.clone(), manifest);
+                    handles.insert(object, handle);
+                }
+                json!({"id":entry["id"],"revision":entry["revision"],"draft":draft_view(draft, &handles)})
+            }
+            "post_draft_save" => {
+                let id = args["id"].as_str().map(str::to_owned);
+                let revision = args["revision"].as_u64().unwrap_or(0);
+                let mut draft = args["draft"].clone();
+                let resolve = |item: &mut Value, s: &Self| -> Result<()> {
+                    let handle = item["handle"].as_str().context("unknown_media")?.to_owned();
+                    let manifest = s.pending_media.get(&handle).cloned().context("unknown_media")?;
+                    let disclosed = socialhub_client_core::media::object_ids(&manifest)
+                        .iter()
+                        .any(|id| s.disclosed_media.contains(id));
+                    let o = item.as_object_mut().context("invalid_draft")?;
+                    o.remove("handle");
+                    o.insert("manifest".into(), manifest);
+                    if disclosed {
+                        o.insert("disclosed".into(), json!(true));
+                    }
+                    Ok(())
+                };
+                for item in draft["media"].as_array_mut().into_iter().flatten() {
+                    resolve(item, self)?;
+                }
+                if draft["audio"].is_object() {
+                    resolve(&mut draft["audio"], self)?;
+                }
+                let saved = self.authed(|c| c.save_post_draft(id.as_deref(), revision, &draft))?;
+                // Keep the listing current, so reuse finds what was just saved.
+                if let Some(list) = self.drafts.as_array_mut() {
+                    list.retain(|d| d["id"] != saved["id"]);
+                    let mut stored = draft.clone();
+                    stored["v"] = json!(1);
+                    list.insert(0, json!({"id":saved["id"],"revision":saved["revision"],"draft":stored}));
+                }
+                saved
+            }
+            "post_draft_delete" => {
+                let id = arg(args, "id")?.to_owned();
+                // Objects an open composer still holds (by handle) are kept for it.
+                let held: BTreeSet<String> = self
+                    .pending_media
+                    .values()
+                    .flat_map(socialhub_client_core::media::object_ids)
+                    .collect();
+                let refs = self
+                    .drafts
+                    .as_array()
+                    .and_then(|l| l.iter().find(|d| d["id"] == id.as_str()))
+                    .map(|d| socialhub_client_core::post_drafts::draft_object_refs(&d["draft"]))
+                    .unwrap_or_default();
+                self.authed(|c| c.delete_post_draft(&id, false))?;
+                for object in refs.iter().filter(|o| !held.contains(*o)) {
+                    let path = format!("/media/{object}");
+                    let _ = self.authed(|c| c.call("DELETE", &path, None, std::collections::BTreeMap::new()));
+                }
+                self.forget_draft(&id);
+                json!({"deleted":true})
             }
             "post_poll" => {
                 let id = arg(args, "id")?;
@@ -2811,6 +3011,42 @@ impl<T: Transport + Clone> Session<T> {
     /// Decrypted artwork of a library sticker (`part`: main, still or anim).
     pub fn sticker_bytes(&mut self, id: &str, part: &str) -> Result<Vec<u8>> {
         self.authed(|c| c.sticker_bytes(id, part))
+    }
+
+    /// One part of an opened draft's media item (`part`: `file`, `preview`, `feed`, `poster` or
+    /// `document`), decrypted here, for a device that has no copy of its own
+    /// (docs/specs/posting.md "Drafts").
+    pub fn draft_media(&mut self, handle: &str, part: &str) -> Result<Vec<u8>> {
+        let manifest = self
+            .pending_media
+            .get(handle)
+            .cloned()
+            .context("unknown_media")?;
+        let part = match part {
+            "file" => manifest,
+            p @ ("preview" | "feed" | "poster" | "document") => manifest[p].clone(),
+            _ => anyhow::bail!("invalid_part"),
+        };
+        ensure!(part.is_object(), "404: media_part_missing");
+        self.authed(|c| {
+            let mut bytes = Vec::with_capacity(part["size"].as_u64().unwrap_or(0) as usize);
+            c.download_media(
+                &part,
+                &mut |b| {
+                    bytes.extend_from_slice(b);
+                    Ok(())
+                },
+                &mut socialhub_client_core::media::NoCache,
+            )?;
+            Ok(bytes)
+        })
+    }
+
+    /// Drops a deleted or posted draft from the listing this session keeps.
+    fn forget_draft(&mut self, id: &str) {
+        if let Some(list) = self.drafts.as_array_mut() {
+            list.retain(|d| d["id"] != id);
+        }
     }
 
     /// One file of a looked-up Telegram pack (`{file_id, ticket}` from `telegram_sticker_set`).

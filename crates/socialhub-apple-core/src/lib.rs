@@ -102,6 +102,9 @@ impl AppleCore {
     pub fn sticker_bytes(&mut self, id: &str, part: &str) -> Result<Vec<u8>> {
         self.0.sticker_bytes(id, part)
     }
+    pub fn draft_media(&mut self, handle: &str, part: &str) -> Result<Vec<u8>> {
+        self.0.draft_media(handle, part)
+    }
     pub fn chat_sticker(&mut self, chat: &str, message: &str, part: &str) -> Result<Vec<u8>> {
         self.0.chat_sticker(chat, message, part)
     }
@@ -555,6 +558,26 @@ pub unsafe extern "C" fn sh_core_sticker_bytes(
             .context("missing_core")?
             .0
             .sticker_bytes(text(id, "id")?, text(part, "part")?)
+    }))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
+    bytes_out(result, len, error)
+}
+
+/// One part of an opened synced draft's media item (`part`: "file", "preview", "feed", "poster"
+/// or "document"), decrypted here (docs/specs/posting.md "Drafts"); as `sh_core_contact_photo`.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_draft_media(
+    core: *mut SHCore,
+    handle: *const c_char,
+    part: *const c_char,
+    len: *mut usize,
+    error: *mut *mut c_char,
+) -> *mut u8 {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>> {
+        core.as_mut()
+            .context("missing_core")?
+            .0
+            .draft_media(text(handle, "handle")?, text(part, "part")?)
     }))
     .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
     bytes_out(result, len, error)

@@ -231,6 +231,23 @@ final class FFICore: CoreBridge, @unchecked Sendable {
         }
     }
 
+    /// One part of an opened synced draft's item (docs/specs/posting.md "Drafts").
+    func draftMedia(handle mediaHandle: String, part: String) async throws -> Data {
+        try await run { handle in
+            try mediaHandle.withCString { mediaHandle in
+                try part.withCString { part in
+                    var length = 0
+                    var error: UnsafeMutablePointer<CChar>?
+                    guard let bytes = sh_core_draft_media(handle, mediaHandle, part, &length, &error) else {
+                        throw CoreError(Self.take(error) ?? "draft_media_failed")
+                    }
+                    defer { sh_bytes_free(bytes, length) }
+                    return Data(bytes: bytes, count: length)
+                }
+            }
+        }
+    }
+
     func chatSticker(chat: String, message: String, part: String) async throws -> Data {
         try await run { handle in
             try chat.withCString { chat in
