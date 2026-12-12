@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+
+test("short People filter panel scrolls, unlocks age after private setup, and remembers selections", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  await page.goto("/people");
+  const open = page.getByRole("button", { name: "Search and filter", exact: true });
+  await open.click();
+  const panel = page.getByRole("dialog", { name: "Filter people", exact: true });
+  await expect(panel.getByRole("combobox", { name: "Sort" })).toBeVisible();
+  await expect(panel.getByRole("tab", { name: "Grid" })).toHaveCount(0);
+  const title = await panel.getByRole("heading").boundingBox();
+  const close = await panel.getByRole("button", { name: "Close filters" }).boundingBox();
+  expect(title!.x + title!.width).toBeLessThan(close!.x);
+  await panel.getByRole("combobox", { name: "How you met" }).scrollIntoViewIfNeeded();
+  await expect(panel.getByRole("button", { name: "Show results" })).toBeInViewport();
+  await panel.getByRole("button", { name: "Add your birth year first to filter by age" }).click();
+  const setup = page.getByRole("dialog", { name: "Age range", exact: true });
+  await setup.getByRole("spinbutton", { name: "Birth year" }).fill("1995");
+  await setup.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(setup).not.toBeVisible();
+  await expect(panel).toBeVisible();
+  await panel.getByRole("spinbutton", { name: "Minimum age" }).fill("25");
+  await panel.getByRole("spinbutton", { name: "Maximum age" }).fill("40");
+  await panel.getByRole("combobox", { name: "Sort" }).selectOption("name");
+  await panel.getByRole("button", { name: "Show results" }).click();
+  await expect(page.locator('[data-person-id="lena"]')).toHaveCount(1);
+  await expect(page.locator('[data-person-id="amina"]')).toHaveCount(0);
+  await page.reload();
+  await open.click();
+  await expect(panel.getByRole("spinbutton", { name: "Minimum age" })).toHaveValue("25");
+  await expect(panel.getByRole("combobox", { name: "Sort" })).toHaveValue("name");
+});

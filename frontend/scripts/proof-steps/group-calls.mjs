@@ -10,6 +10,9 @@ export default async function steps(page, { caption, checkpoint }) {
   const open = async () => {
     await page.getByRole("button", { name: /^Open conversation with Friday Makers, group/ }).click();
     await page.getByRole("log", { name: "Messages" }).waitFor();
+    // The "Get notified when … replies" prompt covers the header when it shows.
+    const notNow = page.getByRole("button", { name: "Not now", exact: true });
+    if (await notNow.waitFor({ timeout: 2500 }).then(() => true, () => false)) await notNow.click();
   };
   await open();
   caption("Group chats have a call button: hold it for a video call");

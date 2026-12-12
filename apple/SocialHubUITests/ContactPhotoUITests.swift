@@ -85,11 +85,20 @@ final class ContactPhotoUITests: SocialHubUITestCase {
         // The People map pin of the contact's home address uses the same photo.
         revealControlsIfNeeded(app)
         app.buttons["toggle-map"].tap()
-        waitFor(app.descendants(matching: .any).matching(identifier: "people-map").firstMatch)
+        let map = app.descendants(matching: .any).matching(identifier: "people-map").firstMatch
+        waitFor(map)
         let pin = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'map-pin-contact:'")).firstMatch
         waitFor(pin)
         XCTAssertEqual(pin.label, "Robin Example")
         waitForValue(pin, "photo")
+
+        // MapKit mounts the saved portrait again when reopening the map.
+        app.buttons["toggle-map"].tap()
+        XCTAssertTrue(map.waitForNonExistence(timeout: 5))
+        app.buttons["toggle-map"].tap()
+        waitFor(pin)
+        waitForValue(pin, "photo")
+        XCTAssertEqual(app.state, .runningForeground)
     }
 
     func testContactPhotoCanBeCroppedBeforeSaving() {

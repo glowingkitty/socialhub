@@ -56,6 +56,19 @@ extension LiveSession {
         onChange?()
     }
 
+    public func setPrivateFilterField(_ field: PeopleProfileField, profile: PeopleFilterProfile) async throws {
+        try await ensureGuestIdentity(.share)
+        let result = try await call("profile_private_filter_set", ["field": .string(field.rawValue), "value": profile.value(field)])
+        ownPrivateFilterProfile = PeopleFilterProfile(wire: result["shared"]["filter_profile"])
+        onChange?()
+    }
+
+    public func setPublicFilterProfile(_ profile: PeopleFilterProfile) async throws -> OwnPublicProfile {
+        let fields: [String: JSONValue] = ["city": profile.value(.city), "gender": profile.value(.gender),
+                                           "languages": profile.value(.languages)]
+        return OwnPublicProfile(try await call("public_profile_set", ["filter_profile": .object(fields)]))
+    }
+
     /// Your own interests: public from the account (accounts only), private from your encrypted
     /// private profile. Failures leave none shown.
     public func refreshOwnInterests() async {
@@ -67,6 +80,7 @@ extension LiveSession {
         }
         if let shared = try? await call("profile")["shared"] {
             ownPrivateInterests = Interests.fromWire(shared["interests"])
+            ownPrivateFilterProfile = PeopleFilterProfile(wire: shared["filter_profile"])
             // The own private name comes with the same private profile (web real.ts signedIn).
             let name = shared["name"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             ownPrivateName = name.isEmpty ? nil : name
@@ -92,6 +106,12 @@ extension LiveSession {
             guard let result = try? await call("private_profile_refresh", ["peer_id": .string(person.coreId)]) else {
                 peerInterestsAt[person.coreId] = now.addingTimeInterval(Self.peerInterestsRetry - Self.peerInterestsRefetch)
                 continue
+            }
+            let fields = PeopleFilterProfile(wire: result["shared"]["filter_profile"])
+            if let index = people.firstIndex(where: { $0.coreId == person.coreId }),
+               people[index].privateFilterProfile != fields {
+                people[index].privateFilterProfile = fields
+                changed = true
             }
             let keys = Interests.fromWire(result["shared"]["interests"])
             if let index = people.firstIndex(where: { $0.coreId == person.coreId }), people[index].privateInterests != keys {

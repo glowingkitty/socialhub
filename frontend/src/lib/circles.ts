@@ -4,7 +4,7 @@ import type {Person,Post} from './types';
 import {isDemoFiller} from './demo-filler';
 
 export interface CircleContext {city:string;country:string;}
-export type CircleFilter='all'|'close'|'met'|'following'|'discover';
+export type CircleFilter='all'|'connections'|'close'|'met'|'following'|'discover';
 export type PostAudienceFilter='all'|'public'|'met'|'close';
 
 /** Your city: where you are now, else your public city (accounts), else Berlin. */
@@ -23,7 +23,7 @@ function rank(id:string,seed:string):number {let result=2166136261;for(const cha
 export function orderPeople(people:Person[],seed=circleVisitSeed()):Person[]{return [...people].sort((a,b)=>rank(a.id,seed)-rank(b.id,seed)||a.id.localeCompare(b.id));}
 
 export function relationMatches(person:Person,filter:CircleFilter):boolean {
- return filter==='all'||filter==='discover'||filter==='close'&&!isDemoFiller(person)&&person.connected&&person.closeFriend===true||filter==='met'&&!isDemoFiller(person)&&person.connected||filter==='following'&&person.following;
+ return filter==='all'||filter==='discover'||filter==='close'&&!isDemoFiller(person)&&person.connected&&person.closeFriend===true||(filter==='met'||filter==='connections')&&!isDemoFiller(person)&&person.connected||filter==='following'&&person.following;
 }
 export function canViewPost(post: Post, author: Person, viewerId: string): boolean {
  // Real backend: a post is only here if the server delivered it and this device could decrypt

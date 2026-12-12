@@ -21,3 +21,10 @@
 - `E2B proof passed 4f5c3177f63e 1m34s` — post composer focus.
 - `E2B proof passed 58d464b9e218 1m49s` — map and open chat across tabs.
 - Browser evidence is in the dev host's gitignored `.local/marco-dec11-proof`. The app and Simulator tests still need the build Mac.
+
+## December 12 TestFlight follow-up
+
+- TestFlight processed SocialHub 0.2.0 build `202612120018`, revision `cce94d96e35f`, for iOS and macOS. It contains `ae3b25f441ba`.
+- App Store Connect confirmed the three December 10 reports on build `202612072339`. The map crash trapped while resolving a SwiftUI environment value. A saved-contact photo on a People map pin used a required model lookup inside MapKit-hosted content. The follow-up gives the annotation its model explicitly and makes the photo refresh optional when no model is provided. The existing saved-contact photo test now reopens the map and checks the pin again. The Swift kit built and the changed native files parsed. Simulator reproduction remains open.
+- The voice-call report is tracked in the December 10 direct-call investigation. That work reproduced a staging STUN reachability fault. The original connection's signaling had expired, and paired Apple/browser verification remained open.
+- The login feedback screenshot shows the password entry screen. It does not establish a failing request or an error code. The new-user regression and the remaining native reproduction are still separate evidence.

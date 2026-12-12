@@ -152,7 +152,14 @@ final class AppModel: DemoStateHolder {
     /// People's relationship tab, the selected interests per section (People, Events, Spaces)
     /// and Going/Saved only (Events/Spaces): the filter panels' state, kept for the app session
     /// like the web page state; the filter button counts them (AppModel+Interests.swift).
-    var peopleFilter: CircleFilter = .all
+    var peopleFilterPreferences = AppLockController.testing ? PeopleFilterPreferences() : PeopleFilterPreferences.load() {
+        didSet { if !AppLockController.testing { peopleFilterPreferences.save() } }
+    }
+    var peopleFilter: CircleFilter {
+        get { peopleFilterPreferences.relation }
+        set { peopleFilterPreferences.relation = newValue }
+    }
+    var peopleSetupField: PeopleProfileField?
     var sectionInterests: [AppSection: [String]] = [:]
     var onlyMine: Set<AppSection> = []
     /// The fixture demo's optional interests step (web ProfilePage demo signup, "Optional");
@@ -779,6 +786,8 @@ final class AppModel: DemoStateHolder {
         // Live: your interests from the account and your private profile; the fixture guest none.
         me.interests = guest.live?.ownInterests ?? []
         me.privateInterests = guest.live?.ownPrivateInterests
+        me.filterProfile = ownPublicProfile?.filterProfile
+        me.privateFilterProfile = guest.live?.ownPrivateFilterProfile
         // An account's private name (shown large on the own profile, @username below; on own met
         // and close-friends posts; web real.ts `demo.me.privateName`).
         me.privateName = signedIn ? guest.live?.ownPrivateName : (guest.name.isEmpty ? nil : guest.name)
@@ -854,7 +863,7 @@ final class AppModel: DemoStateHolder {
         profileViews = [:]
         searches = [:]
         sorts = [:]
-        peopleFilter = .all
+        peopleFilterPreferences = PeopleFilterPreferences()
         sectionInterests = [:]
         onlyMine = []
         notify(L10n.Settings.resetDone)

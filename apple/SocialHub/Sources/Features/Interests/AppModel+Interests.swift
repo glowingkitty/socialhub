@@ -43,7 +43,11 @@ extension AppModel {
 
     /// The selected interests of a section's filter panel.
     func interestsBinding(for section: AppSection) -> Binding<[String]> {
-        Binding(get: { self.sectionInterests[section] ?? [] },
+        if section == .people {
+            return Binding(get: { self.peopleFilterPreferences.interests },
+                           set: { self.peopleFilterPreferences.interests = $0 })
+        }
+        return Binding(get: { self.sectionInterests[section] ?? [] },
                 set: { self.sectionInterests[section] = $0.isEmpty ? nil : $0 })
     }
 
@@ -58,7 +62,7 @@ extension AppModel {
     func filterCount(for section: AppSection) -> Int {
         switch section {
         case .chats: chatFilter.activeCount
-        case .people: Interests.filterCount(sectionFilterOn: peopleFilter != .all, interests: sectionInterests[.people] ?? [])
+        case .people: Interests.filterCount(sectionFilterOn: peopleFilter != .all, interests: activePeopleInterests) + activePeopleFilters.count
         case .events, .spaces:
             Interests.filterCount(sectionFilterOn: onlyMine.contains(section), interests: sectionInterests[section] ?? [])
         default: 0
@@ -67,7 +71,7 @@ extension AppModel {
 
     /// Reset filters (the section's own filter and its interests).
     func resetSectionFilters(_ section: AppSection) {
-        if section == .people { peopleFilter = .all }
+        if section == .people { peopleFilterPreferences = PeopleFilterPreferences() }
         onlyMine.remove(section)
         sectionInterests[section] = nil
     }

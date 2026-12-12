@@ -23,7 +23,7 @@ import { t } from "#lib/i18n";
  * camera, mute) and the same keys, picked in `engine.ts` by that field, with mesh kept as the
  * privacy preference.
  */
-import { calls, type CallEnd, type CallMedia, type CallParticipant, type CallView, GROUP_SEATS } from "./state";
+import { calls, keepsEndedScreen, type CallEnd, type CallMedia, type CallParticipant, type CallView, GROUP_SEATS } from "./state";
 import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { GROUP_CAPTURE, GROUP_VIDEO_LEVELS, groupVideoLevel } from "./group-levels";
 import { selectedIcePair } from "./ice-stats";
@@ -616,7 +616,7 @@ export function createGroupCalls(deps: GroupDeps) {
     deps.wake();
     setTimeout(() => {
       if (session === s) session = null;
-      if (calls.current?.id === s.id && calls.current.phase === "ended") calls.current = null;
+      if (calls.current?.id === s.id && calls.current.phase === "ended" && !keepsEndedScreen(calls.current)) calls.current = null;
       calls.minimized = false;
     }, wasActive || reason !== "completed" ? 2500 : 0);
   }

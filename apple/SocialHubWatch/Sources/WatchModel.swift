@@ -87,11 +87,21 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     var path: [WatchRoute] = []
     /// The full-screen media viewer (posts with a picture or video, the one to start at).
     var viewer: ViewerState?
-    var circleFilter: CircleFilter = .all
+    var peopleFilters = WatchModel.testing ? PeopleFilterPreferences() : PeopleFilterPreferences.load() {
+        didSet { if !testing { peopleFilters.save() } }
+    }
+    var circleFilter: CircleFilter {
+        get { peopleFilters.relation }
+        set { peopleFilters.relation = newValue }
+    }
+    var ownPublicFilterProfile: PeopleFilterProfile?
     var postFilter: PostFilter = .all
     /// Posts filter as on iOS: sort, who shared it with whom, list or grid.
     var postSort: ListSort = .nearby
-    var peopleSort: ListSort = .nearby
+    var peopleSort: ListSort {
+        get { peopleFilters.sort }
+        set { peopleFilters.sort = newValue }
+    }
     var eventSort: ListSort = .nearby
     var spaceSort: ListSort = .nearby
     var postAudience: PostAudienceFilter = .all
@@ -348,6 +358,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         guard !ownIdentityLoaded else { return }
         ownIdentityLoaded = true
         await live.refreshOwnInterests()
+        if live.isSignedIn { ownPublicFilterProfile = try? await live.publicProfile().filterProfile }
         await live.refreshOwnProfileImages()
     }
 
@@ -408,6 +419,10 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             me.avatar = live.ownAvatar.path ?? ""
             me.avatarAi = live.ownAvatar.ai ? true : nil
             me.verified = nil
+            me.interests = live.ownInterests
+            me.privateInterests = live.ownPrivateInterests
+            me.filterProfile = ownPublicFilterProfile
+            me.privateFilterProfile = live.ownPrivateFilterProfile
             me.contacts = nil
         } else if let fixtureGuest {
             me.name = fixtureGuest
@@ -469,19 +484,54 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     /// The People cards in the iOS order: your saved contacts and connections, the circles
     /// (Nearby first), real public profiles, then the dummy profiles.
     var peopleEntries: [PeopleEntry] {
-        let query = PeopleDirectory.Query(filter: circleFilter, search: searches[.people] ?? "", sort: peopleSort)
+        let query = PeopleDirectory.Query(filter: circleFilter, interests: peopleFilterInterests, search: searches[.people] ?? "", sort: peopleSort, filters: peopleFilters.filters)
         let guestPreview = live != nil && !signedIn
         let connections = guestPreview ? state.people.filter { $0.id.hasPrefix(LiveMirror.personPrefix) } : []
         let available = live == nil ? allPeople : allPeople.filter { person in
             if !person.id.hasPrefix(LiveMirror.personPrefix) { return true }
             return !guestPreview && (person.connected || person.following)
         }
-        let result = PeopleDirectory.build(available: available, contacts: state.contacts, me: state.me, query: query,
+        let result = PeopleDirectory.build(available: available, contacts: state.contacts, me: me, query: query,
                                            seed: circleSeed, grouper: grouper, guestPreview: guestPreview,
                                            connections: connections, publicProfiles: directoryProfiles,
                                            publicDistances: PublicDirectory.distances(directory.people, signedIn: signedIn),
-                                           fillerLast: live != nil, fillerReady: live == nil || directory.fillerReady)
+                                           fillerLast: live != nil, fillerReady: live == nil || directory.fillerReady, events: state.events, spaces: state.spaces, conversations: state.conversations)
         return result.groups.flatMap(\.items)
+    }
+
+    var peopleFilterInterests: [String] {
+        Interests.ownMatchKeys(me).isEmpty ? [] : peopleFilters.interests
+    }
+
+    var peopleFilterCandidates: [Person] { allPeople + directoryProfiles }
+
+    var peoplePublicEditsAllowed: Bool { live?.publicInterestsAllowed ?? true }
+
+    func savePeopleProfile(field: PeopleProfileField, audience: InterestVisibility, profile: PeopleFilterProfile) async throws {
+        if let live {
+            if audience == .public {
+                var latest = ownPublicFilterProfile ?? PeopleFilterProfile()
+                latest.copy(field, from: profile)
+                ownPublicFilterProfile = try await live.setPublicFilterProfile(latest).filterProfile
+            } else {
+                try await live.setPrivateFilterField(field, profile: profile)
+            }
+        } else {
+            var latest = (audience == .public ? state.me.filterProfile : state.me.privateFilterProfile) ?? PeopleFilterProfile()
+            latest.copy(field, from: profile)
+            if audience == .public { state.me.filterProfile = latest }
+            else { state.me.privateFilterProfile = latest }
+        }
+    }
+
+    func savePeopleInterests(_ list: [OwnInterest]) async throws {
+        if let live {
+            try await live.saveInterests(list)
+        } else {
+            let values = Interests.split(list)
+            state.me.interests = values.interests
+            state.me.privateInterests = values.privateInterests
+        }
     }
 
     var peopleCity: String { PeopleDirectory.context(for: state.me).city }
@@ -1156,7 +1206,6 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             if language != L10n.language { language = L10n.language }
         }
         if let seed = preferences["circleSeed"], !seed.isEmpty { circleSeed = seed }
-        if let sort = preferences["people"].flatMap(ListSort.init(rawValue:)) { peopleSort = sort }
         if let sort = preferences["posts"].flatMap(ListSort.init(rawValue:)) { postSort = sort }
         if let sort = preferences["events"].flatMap(ListSort.init(rawValue:)) { eventSort = sort }
         if let sort = preferences["spaces"].flatMap(ListSort.init(rawValue:)) { spaceSort = sort }

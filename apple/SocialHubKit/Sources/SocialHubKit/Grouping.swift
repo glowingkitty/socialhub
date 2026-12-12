@@ -7,7 +7,7 @@
 import Foundation
 
 public enum ListSection: String, Sendable { case people, posts, events, spaces }
-public enum ListSort: String, Sendable, CaseIterable { case nearby, newest, upcoming, name }
+public enum ListSort: String, Codable, Sendable, CaseIterable { case nearby, newest, upcoming, name }
 
 public struct SortOption: Hashable, Sendable {
     public let id: ListSort

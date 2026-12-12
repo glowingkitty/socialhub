@@ -58,7 +58,8 @@ struct ContactPhotoView: View {
 /// Shows the cached thumbnail at once, else loads it in the background (`.task(id:)` restarts
 /// when the photo id or size changes, so an edited photo appears immediately).
 struct ContactPhotoContent: View {
-    @Environment(AppModel.self) private var model
+    // MapKit can mount annotation content in a separate SwiftUI host.
+    @Environment(AppModel.self) private var model: AppModel?
     let photoId: String?
     let name: String
     let showsInitials: Bool
@@ -78,7 +79,7 @@ struct ContactPhotoContent: View {
         Color.hex(0xeee6d9)
             .overlay { face }
             .clipped()
-            .task(id: "\(key):\(model.contactPhotoRevision)") { await load() }
+            .task(id: "\(key):\(model?.contactPhotoRevision ?? 0)") { await load() }
     }
 
     @ViewBuilder

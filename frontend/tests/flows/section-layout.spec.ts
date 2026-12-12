@@ -15,7 +15,9 @@ const headings = (page: Page) =>
   );
 async function sortBy(page: Page, label: string) {
   await page.getByRole('button', { name: 'Search and filter' }).click();
-  await page.getByRole('radio', { name: label }).check();
+  const dropdown = page.getByRole('combobox', { name: 'Sort', exact: true });
+  if (await dropdown.count()) await dropdown.selectOption({ label });
+  else await page.getByRole('radio', { name: label }).check();
   await page.getByRole('button', { name: 'Show results' }).click();
 }
 

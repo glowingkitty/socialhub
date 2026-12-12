@@ -496,6 +496,9 @@ pub fn public(a: &Account) -> Value {
     if let Some(interests) = crate::interests::public_interests(&a.public_profile) {
         identity["interests"] = interests;
     }
+    if let Some(fields) = a.public_profile["filter_profile"].as_object() {
+        identity["filter_profile"] = Value::Object(fields.clone());
+    }
     identity
 }
 pub fn paid(s: &Settings, a: &Account) -> Result<()> {

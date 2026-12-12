@@ -13,7 +13,7 @@
 import { demo, saveDemo } from "#lib/demo";
 import { t } from "#lib/i18n";
 import { formatTime } from "#lib/i18n/format";
-import { callLabel, calls, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
+import { callLabel, calls, keepsEndedScreen, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
 import type { CallRecord, CallTranscriptLine, CallTranscriptSection } from "#lib/types";
 import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { demoCamera, demoScreen } from "./demo-media";
@@ -157,7 +157,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
     record(call, outcome, wasActive ? seconds : 0);
     recordTranscript(call);
     later(2500, () => {
-      if (calls.current?.id === call.id) calls.current = null;
+      if (calls.current?.id === call.id && !keepsEndedScreen(calls.current)) calls.current = null;
       calls.minimized = false;
     });
   }

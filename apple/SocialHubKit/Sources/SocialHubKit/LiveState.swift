@@ -25,6 +25,8 @@ extension LivePerson {
         person.mutualIds = mutualIds
         person.avatar = picture ?? ""
         person.avatarAi = picture != nil && pictureAi ? true : nil
+        person.filterProfile = filterProfile
+        person.privateFilterProfile = privateFilterProfile
         person.interests = interests
         person.privateInterests = privateInterests
         person.privateAbout = privateAbout

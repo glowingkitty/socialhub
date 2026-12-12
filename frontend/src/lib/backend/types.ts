@@ -19,6 +19,7 @@ export type BackendMode = "fixtures" | "real";
 
 /** The private profile's shared fields (core `profile_shared_set`, docs/specs/private-profile.md). */
 export interface SharedProfile {
+  filter_profile?: import("../people-filters").PeopleFilterProfile | null;
   name?: string | null;
   username?: string | null;
   photo?: string | { mime: string; data: string } | null;
@@ -161,6 +162,7 @@ export interface ContactsBackend {
 export type PublishAudience = "public" | "met" | "close";
 
 export interface CorePerson {
+  filter_profile?: import("../people-filters").PeopleFilterProfile | null;
   id: string;
   username: string;
   /** A guest (no account; docs/specs/account-free.md). */
@@ -536,7 +538,7 @@ export interface PublicLink { platform: "signal" | "telegram" | "whatsapp" | "in
  * The public profile. On save every field is optional: a field left out keeps its value, null or
  * empty clears it. `about` is checked against the community guidelines before it is saved.
  */
-export interface PublicProfileFields { name: string | null; city: string | null; city_point: [number, number] | null; username?: string | null; about?: string | null; links?: PublicLink[]; /** About me story: the public items in order (each answer checked before it is saved). */ story?: import("../about-story").WireStoryItem[] }
+export interface PublicProfileFields { filter_profile?: import("../people-filters").PeopleFilterProfile | null; name: string | null; city: string | null; city_point: [number, number] | null; username?: string | null; about?: string | null; links?: PublicLink[]; /** About me story: the public items in order (each answer checked before it is saved). */ story?: import("../about-story").WireStoryItem[] }
 export interface DiscoverySettings { listed: boolean; message_requests: boolean }
 export interface MessageRequestsBackend {
   /** `personId`: "acct:<id>". Sending again returns the same request. */
@@ -597,6 +599,9 @@ export interface Backend {
   sharedProfile?: {
     get(): Promise<SharedProfile>;
     set(shared: SharedProfile): Promise<SharedProfile>;
+    setFilterProfile<K extends import("../people-filters").ProfileField>(
+      field: K, value: import("../people-filters").FilterProfileValues[K] | null,
+    ): Promise<void>;
     /**
      * The private name only (how you introduce yourself; empty clears it). Part of the same
      * encrypted profile; connections see it instead of your username.

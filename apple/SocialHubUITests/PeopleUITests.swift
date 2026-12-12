@@ -134,9 +134,9 @@ final class PeopleUITests: SocialHubUITestCase {
         let panel = app.descendants(matching: .any).matching(identifier: "filter-panel").firstMatch
         waitFor(panel)
         XCTAssertFalse(app.buttons["people-view-list"].exists)
-        waitFor(app.buttons["people-view-grid"])
-        waitFor(app.buttons["people-view-map"])
-        waitFor(app.buttons["sort-nearby"])
+        XCTAssertFalse(app.buttons["people-view-grid"].exists)
+        XCTAssertFalse(app.buttons["people-view-map"].exists)
+        waitFor(app.buttons["people-filter-sort"])
         waitFor(app.buttons["people-filter-close"])
         let search = app.textFields["filter-search"]
         waitFor(search)
@@ -155,6 +155,37 @@ final class PeopleUITests: SocialHubUITestCase {
         app.buttons["filter-reset"].tap()
         app.buttons["filter-close"].tap()
         waitFor(card(app, "marco"))
+    }
+
+    func testFilterSheetAndProfileSetupScroll() {
+        let app = launch()
+        app.buttons["open-filter"].tap()
+        let panel = app.descendants(matching: .any).matching(identifier: "filter-panel").firstMatch
+        waitFor(panel)
+        let close = app.buttons["filter-close"]
+        let heading = panel.staticTexts.matching(NSPredicate(format: "label ==[c] 'Filter people'")).firstMatch
+        waitFor(heading)
+        XCTAssertLessThan(heading.frame.maxX, close.frame.minX)
+        XCTAssertTrue(close.isHittable)
+        snapshot(app, "\(device)-light-people-filter")
+
+        let scroller = app.scrollViews["people-filter-scroll"]
+        let setupButton = app.buttons["people-setup-languages"]
+        for _ in 0..<12 where !setupButton.isHittable { scroller.swipeUp() }
+        XCTAssertTrue(setupButton.isHittable)
+        XCTAssertTrue(app.buttons["filter-apply"].isHittable)
+        setupButton.tap()
+        let field = app.textFields["people-setup-languages"]
+        waitFor(field)
+        field.tap()
+        typeText(into: field, "English")
+        app.buttons["people-setup-private"].tap()
+        app.buttons["people-setup-copy"].tap()
+        XCTAssertEqual(field.value as? String, "English")
+        snapshot(app, "\(device)-light-people-filter-setup")
+        app.buttons["people-setup-save"].tap()
+        waitFor(app.buttons["people-filter-language"])
+        XCTAssertTrue(app.buttons["filter-apply"].isHittable)
     }
 
     func testCloseFriendsTabHidesOtherConnections() {

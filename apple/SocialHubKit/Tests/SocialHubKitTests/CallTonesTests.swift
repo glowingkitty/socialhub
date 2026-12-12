@@ -66,6 +66,18 @@ final class CallTonesTests: XCTestCase {
         XCTAssertNil(offers.offer(call(.incoming, incoming: true, id: "c6"), now: t0.addingTimeInterval(50)))
     }
 
+    func testUnreachedOutgoingCallsStayOnScreen() {
+        XCTAssertTrue(call(.ended, ended: .declined).keepsEndedScreen)
+        XCTAssertTrue(call(.ended, ended: .busy).keepsEndedScreen)
+        XCTAssertTrue(call(.ended, ended: .missed).keepsEndedScreen)
+        XCTAssertFalse(call(.ended, ended: .cancelled).keepsEndedScreen)
+        XCTAssertFalse(call(.ended, incoming: true, ended: .declined).keepsEndedScreen)
+        var answered = call(.ended, ended: .completed)
+        answered.startedAt = Date()
+        XCTAssertFalse(answered.keepsEndedScreen)
+        XCTAssertFalse(call(.ringing).keepsEndedScreen)
+    }
+
     func testGroupCallsOfferItOnlyWhileNobodyJoined() {
         let offers = LeaveMessage()
         let t0 = Date(timeIntervalSince1970: 1000)
