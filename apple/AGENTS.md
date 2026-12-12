@@ -50,32 +50,10 @@ Page transitions use `Motion.page` (ease-in-out 360 ms), section switches `Motio
 the `-SHReduceMotion` test argument): crossfade instead of moving. Every control has an
 accessibility label; tests address controls by `accessibilityIdentifier`.
 
-## Builds and tests (owner rule, 23 Nov 2026; tightened 28 Nov 2026)
-Web/Apple parity is a hard rule (root `AGENTS.md` "Web and Apple parity: HARD RULE"): a web change
-is not done until it is implemented here for iPhone, iPad and Mac and the remaining differences
-are listed. Apple tests are not run on the Mac (owner rule, 28 Nov 2026); the Mac only builds,
-archives and uploads to TestFlight, and nobody asks Marco about running or skipping tests.
+## Builds and tests
 
-No Apple build or test may run, or be attempted, on GitHub (macOS runners), E2B or any other cloud
-service. Apple builds run only on Marco's Mac, for TestFlight, driven over SSH (Tailscale):
-
-```sh
-scripts/apple-remote-release.sh       # archive, sign, upload iOS + macOS, wait for processing (no tests)
-```
-(root `AGENTS.md` "Apple builds on Marco's Mac", `README.md` "TestFlight release"). The Mac side is
-`scripts/apple-testflight.sh`, with the disk-space pre-flight cleanup and the Mac's Xcode lock.
-The release agent handles all disk recovery over Tailscale. Never ask Marco to free space.
-`--with-tests` / `--tests-only` (mac-check) are refused unless `SOCIALHUB_APPLE_MAC_TESTS=1`, which
-is only for when Marco asks for a Mac test run in that chat.
-
-A chat on the dev server therefore:
-- writes the Apple code and its tests (XCTest/XCUITest, named screenshots matching the web states);
-- compiles the Foundation-only kit locally while editing,
-  `PATH=.tools/swift/usr/bin:$PATH swift build --package-path apple/SocialHubKit --build-path .local/swiftkit-build`;
-- commits and pushes; lists new tests in `README.md` "Written but unrun" (they are not run on the
-  Mac); makes a TestFlight build when Marco asks or the task calls for one;
-- never claims an Apple test passed without a run, and never asks Marco whether to run tests;
-- never dispatches Apple CI (`.github/workflows-disabled/apple.yml` is parked).
-
-Physical-device checks (camera scanning, NFC, haptics) and TestFlight need the Mac with the
-project's signing team; record what was verified on simulator vs device in `README.md`.
+Use `scripts/testflight-batch.sh request` for TestFlight releases. The build Mac also handles
+explicitly needed physical-device checks. Simulator and macOS app checks run on GitHub through
+`python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub` once the repository is
+public. While private, use web/E2B tests and report Apple checks as skipped. Keep XCTest/XCUITest
+coverage alongside native changes and record which exact revision and device were verified.

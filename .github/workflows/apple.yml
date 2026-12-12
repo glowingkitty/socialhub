@@ -1,0 +1,60 @@
+name: Apple CI
+run-name: Apple CI ${{ inputs.mode }} ${{ inputs.dispatch_token }}
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [apple-build, apple-unit, apple-ui]
+        required: true
+      source_commit:
+        type: string
+        required: true
+      dispatch_token:
+        type: string
+        required: true
+      devices:
+        type: string
+        required: true
+      unit_package:
+        type: string
+        default: ''
+      prepare:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  apple:
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      APPLE_CI_MODE: ${{ inputs.mode }}
+      APPLE_CI_DEVICES: ${{ inputs.devices }}
+      APPLE_CI_UNIT_PACKAGE: ${{ inputs.unit_package }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_commit }}
+          persist-credentials: false
+      - name: Verify source and Xcode
+        env:
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          xcodebuild -version
+      - name: Prepare app
+        if: inputs.prepare != ''
+        env:
+          PREPARE: ${{ inputs.prepare }}
+        run: |
+          case "$PREPARE" in
+            ./.github/apple-ci-prepare.sh) "$PREPARE" ;;
+            *) exit 2 ;;
+          esac
+      - name: Run Apple lanes
+        run: python3 .github/apple-ci-run.py

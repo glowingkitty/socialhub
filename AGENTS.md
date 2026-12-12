@@ -57,10 +57,7 @@ until all of this is true:
    shared Rust core through UniFFI against the same API as the live web build; no fixture stand-ins
    for something the web does live.
 3. **Built**: the kit compiles locally (`swift build`, below), and the app compiles on the Mac when
-   a TestFlight build is made ("Apple builds on Marco's Mac" below). **Apple tests are not run on
-   the Mac** (owner rule, 28 Nov 2026): the Mac only builds, archives and uploads to TestFlight.
-   Write the tests anyway; they stay in `apple/README.md` "Written but unrun". Never ask Marco
-   whether to run or skip Apple tests.
+   a TestFlight build is made ("Apple builds on Marco's Mac" below). Use hosted Apple checks when available and record any checks skipped while the repo is private.
 4. **Explicit parity pass**: compare the web and Apple states side by side (the web reference
    screenshots and the Apple code and views) and list every remaining difference in the done
    push and in `apple/README.md`, each marked as an allowed exception (below) or as a defect with
@@ -102,24 +99,13 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
 - **Disk-space pre-flight**: the release agent owns disk recovery over Tailscale. Never ask Marco
   to free disk space. Under the Xcode lock, the queue runs `apple/scripts/mac-free-space.sh` below
   30 GiB free, aims for 40 GiB and requires at least 10 GiB to build. The cleanup can remove
-  DerivedData, Xcode's leftover export temp folders, tool caches, old archives (keep the newest per app and platform), stale device
-  support, ignored build output, fully saved worktrees and unavailable simulator devices. It can
-  remove idle runtime images if still below the minimum. Preserve the selected Xcode's iOS
-  and watchOS platform runtimes, live workloads, personal files and unsaved work. Use
+  DerivedData, Xcode's leftover export temp folders, tool caches, old archives (keep the newest per app and platform),
+  ignored build output and fully saved worktrees. Preserve Xcode, device support, simulator devices and
+  runtimes until both hosted Apple lanes are proven. Use
   `apple/build/preflight/free-space.log` to diagnose and retry.
-- **No tests on the Mac** (owner rule, 28 Nov 2026, standing): the release skips Apple tests by
-  default. Don't pass `--with-tests` or `--tests-only` (the script refuses them unless
-  `SOCIALHUB_APPLE_MAC_TESTS=1`, which is only for when Marco asks for a Mac test run in that chat),
-  and never ask Marco about running or skipping tests.
-- **Simulator first, no real devices** (owner rule, 5 Dec 2026, standing): a requested Apple check
-  (a flow on iPhone or iPad, a crash repro) runs in the iOS/iPadOS **Simulator on the build Mac**,
-  always first and for now only there, under the Mac's Xcode lock (`xcodebuild test` against a
-  simulator UDID; record with `xcrun simctl io <udid> recordVideo`). No checks on Marco's cabled
-  iPad or iPhone until Marco asks for a real-device check. The TestFlight release still runs no
-  test suites (rule above).
-- **Busy is not broken** (owner rule, 5 Dec 2026, standing): if a simulator, device, the Xcode lock or
-  the TestFlight queue is busy or locked by another run, don't diagnose it as broken and don't
-  restart or reset it: check the shared queue and the lock first, back off, and retry later.
+- Use the build Mac for TestFlight/App Store releases and explicitly needed checks on connected devices.
+  Simulator and macOS app checks use `python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub`.
+  While this repo is private, skip those checks and continue with web/E2B tests.
 - **Batched TestFlight** (owner rule, 6 Dec 2026): chats never start a TestFlight release (or an
   archive build) themselves. After pushing, a chat whose work needs TestFlight runs
   ```sh
@@ -141,10 +127,6 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
   Bump `MARKETING_VERSION` in `apple/project.yml` only for a new version; the build number is the
   UTC time and goes up by itself. What to Test comes from `apple/TESTFLIGHT_NOTES.md`. Each build
   then needs Marco's export-compliance answer in App Store Connect.
-- **Simulator checks stay per chat** (`SOCIALHUB_APPLE_MAC_TESTS=1 scripts/apple-remote-release.sh
-  --tests-only --only-testing …`, via `scripts/job.sh`): they never hold the Xcode lock during a
-  release. While a batched release runs, the Mac has a release marker next to the Xcode lock and a
-  new check waits for it to go; a running check is capped at 90 minutes.
 - **Needs Marco** (send one `ask` push with the exact step and stop): Mac unreachable, a login or
   password prompt, an expired API key or certificate.
 
@@ -168,13 +150,9 @@ loud "No screenshot or video" line. Modelled on OpenMates' `push_proof.py`, kept
 
 ## Testing and CI (owner rule, 23 Nov 2026)
 
-**GitHub Actions is off.** The repo is private, Actions billing is blocked and Marco will not pay.
-Do not trigger, dispatch, rerun, wait for, poll or report on GitHub Actions for SocialHub while the repo
-is private and billing is blocked. Don't enable Actions, don't change the spending limit, and never
-send a Discord question about CI, billing or minutes: this is already decided. The workflows are
-manual-only and gated on an unset repository variable (`SOCIALHUB_ACTIONS`), `apple.yml` is parked in
-`.github/workflows-disabled/`, `scripts/ci-watch.sh` and `scripts/apple-proof.sh` are inert, and
-`scripts/discord-notify.sh ask` refuses CI/billing questions. Only Marco can lift this rule.
+While SocialHub is private, use web/E2B tests. The Apple workflow stays idle and the connector
+returns a skip. After Marco changes visibility, request Apple CI through the shared connector.
+The connector handles dispatch and wakes the chat. The release batch continues on the build Mac.
 
 **Linux suites run in E2B**, never on the dev server, the same way OpenMates runs its CI: a fresh
 Linux E2B sandbox (Debian, 8 vCPU / 8 GB, Rust, Node 24, Playwright Chromium; slot and budget
@@ -242,15 +220,15 @@ triggers and waits. Details and measurements: `docs/handovers/2026-12-06-e2b-hea
   sandbox (its own Vite dev server, Chromium/WebKit, ffmpeg) and brings the screenshots and videos
   back for `--attach`. Local Vite dev servers stop by themselves after 60 idle minutes, and a dev-host
   timer stops Vite servers of closed chats (`infra/dev-host/`).
-- **Long runs survive memory pressure**: start long dev-server runs (Mac simulator checks,
-  staging deploys) with `scripts/job.sh start <name> [--mac-testflight-idle] -- <command>`, then
+- **Long runs survive memory pressure**: start long dev-server runs (staging
+  deploys) with `scripts/job.sh start <name> [--mac-testflight-idle] -- <command>`, then
   `scripts/job.sh wait <name>` with Bash `run_in_background`. The job is a systemd user unit, so
   Claude Code's low-memory reaping cannot stop it, and it waits until the host has memory (and,
   with `--mac-testflight-idle`, until the Mac's TestFlight build is done) before it starts.
 - **Auto-resume, never ask**: a run stopped for low memory (Claude Code's "stopped because the
   system is running low on memory" notice, an OOM kill, a load-guard refusal) is restarted
   automatically once resources allow, in the same chat, without asking Marco. This covers staging
-  deploys, TestFlight runs, E2B waits, Mac/simulator checks and builds, and overrides the notice's
+  deploys, TestFlight runs, E2B waits and builds, and overrides the notice's
   "do not start it again". Check first what already finished (`scripts/job.sh status <name>`,
   `.local/staging/deployed.env`, the Mac's running jobs, the uploaded build), restart only what is
   missing, and name the restart in the done push. A stopped `scripts/job.sh wait` only needs to be
@@ -264,11 +242,6 @@ triggers and waits. Details and measurements: `docs/handovers/2026-12-06-e2b-hea
   small step, publish completed and verified work through the alpha workflow, keep unfinished work
   in the chat worktree, hand over and stop.
   Non-Claude timers (batched TestFlight, nightly E2B) keep running. Marco's "[override usage guard]" passes.
-
-**Apple builds run only on Marco's Mac**, never on GitHub (macOS runners), E2B or any other cloud
-service, and only for TestFlight (batched: `scripts/testflight-batch.sh request`, see "Apple builds on
-Marco's Mac" above). Apple tests are not run on the Mac (owner rule, 28 Nov 2026); locally chats compile only the
-Foundation-only kit.
 
 - Motion in tests: Playwright emulates reduced motion and starts Vite with
   `VITE_SOCIALHUB_TEST=1`, so CSS transitions finish at once (`frontend/src/lib/test-motion.css`).

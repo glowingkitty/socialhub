@@ -11,7 +11,6 @@
 #   1. Xcode DerivedData (includes the module cache), Xcode and SwiftPM caches, and the
 #      XcodeDistPipeline.* temp folders every archive export leaves behind (older than 1 hour)
 #   2. Xcode Archives except the newest one per app and platform
-#   3. device support folders for OS versions without an installed simulator runtime
 #   4. tool caches through their own commands: Homebrew, npm, pnpm, pip; Cargo registry/git caches
 #   5. rebuildable build output in the repositories and all their git worktrees: target,
 #      node_modules, .vite and dist directories, and old apple/build/testflight-* / mac-check-*
@@ -23,10 +22,7 @@
 #      branch, every commit on a remote branch, not locked, not used by a running process and not
 #      changed in the last 6 hours; removed with `git worktree remove` (never --force) + prune.
 #      Anything uncertain is skipped and listed.
-#   7. Unavailable simulator devices. If still below the minimum, remove idle, deletable runtime
-#      images in least recently used order. Preserve active devices and the runtime versions
-#      required by the selected Xcode's iOS and watchOS SDKs, even for device archives (only the
-#      most recently used image of a runtime; older duplicate images of it can go).
+
 #   8. With --reclaim-purgeable and still below the minimum, ask Time Machine to reclaim the
 #      shortfall from local snapshots only after a newer destination backup has completed.
 # Never touched: personal files, keychains, certificates,
@@ -152,20 +148,6 @@ if [[ -d "$dev/Archives" ]]; then
   rm -f "$list"
   (( dry )) || find "$dev/Archives" -mindepth 1 -maxdepth 1 -type d -empty -delete 2>/dev/null || true
 fi
-done_early
-
-# --- 3. device support for OS versions without an installed runtime -------------------------------
-runtimes="$(xcrun simctl list runtimes 2>/dev/null | grep -oE '^[A-Za-z]+ [0-9]+\.[0-9]+' | awk '{print $2}' | sort -u || true)"
-for support in "$dev/iOS DeviceSupport" "$dev/watchOS DeviceSupport" "$dev/tvOS DeviceSupport" "$dev/visionOS DeviceSupport"; do
-  [[ -d "$support" ]] || continue
-  for folder in "$support"/*; do
-    [[ -d "$folder" ]] || continue
-    version="$(basename "$folder" | grep -oE '[0-9]+\.[0-9]+' | head -1 || true)"
-    if [[ -n "$version" && -n "$runtimes" ]] && ! grep -qx "$version" <<<"$runtimes"; then
-      remove "$folder" "device support for an OS without an installed runtime"
-    fi
-  done
-done
 done_early
 
 # --- 4. tool caches -------------------------------------------------------------------------------
@@ -371,72 +353,7 @@ done
 rm -f "$trees"
 done_early
 
-# --- 7. unavailable devices and idle simulator runtimes ------------------------------------------
-minimum_reached() { (( $(free_kb) >= minimum_gb * 1048576 )); }
-if (( dry )); then
-  log "would delete unavailable simulator devices"
-else
-  xcrun simctl delete unavailable || log "could not delete unavailable simulator devices"
-fi
 
-if ! minimum_reached && command -v jq >/dev/null; then
-  # Xcode can require the matching runtime for a generic device archive too. Use the
-  # SDK's major/minor so a patch release still protects its platform runtime.
-  ios_sdk="$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1,2)" || ios_sdk=""
-  watch_sdk="$(xcrun --sdk watchos --show-sdk-version | cut -d. -f1,2)" || watch_sdk=""
-  # Several images of one runtime (e.g. iOS 26.5 builds 23F73 and 23F77 after a reinstall): only
-  # the most recently used image per runtime identifier is protected; the other copies are idle
-  # duplicates (4 Dec 2026: a never-used 7.9 GB duplicate kept the Mac under the build minimum).
-  newest_images="$(xcrun simctl runtime list -j | jq -r '
-    to_entries | map(select(.value.runtimeIdentifier | type == "string"))
-    | group_by(.value.runtimeIdentifier)[] | max_by(.value.lastUsedAt // "") | .key' 2>/dev/null)" || newest_images=""
-  if images="$(xcrun simctl runtime list -j | jq -r '
-    to_entries | map(select(.value.deletable == true and .value.state == "Ready"
-      and (.value.runtimeIdentifier | type == "string")))
-    | sort_by(.value.lastUsedAt // "") | .[]
-    | [.key, .value.runtimeIdentifier, (.value.sizeBytes // 0),
-       ((.value.version // "unknown") | split(".") | .[:2] | join("."))] | @tsv
-  ')"; then
-    while IFS=$'\t' read -r image runtime bytes version; do
-      [[ -n "$image" ]] || continue
-      minimum_reached && break
-      case "$runtime" in
-        com.apple.CoreSimulator.SimRuntime.iOS-*) sdk="$ios_sdk" ;;
-        com.apple.CoreSimulator.SimRuntime.watchOS-*) sdk="$watch_sdk" ;;
-        *) sdk="other" ;;
-      esac
-      duplicate=0
-      if [[ -n "$newest_images" ]] && ! grep -qxF "$image" <<<"$newest_images"; then duplicate=1; fi
-      if (( ! duplicate )) && [[ -z "$sdk" || "$version" == unknown || "$version" == "$sdk" ]]; then
-        log "kept $runtime (required by the selected Xcode or version could not be checked)"
-        continue
-      fi
-      if ! xcrun simctl list -j devices | jq -e --arg runtime "$runtime" '
-        (.devices | type == "object") and all(.devices[$runtime][]?; .state == "Shutdown")
-      ' >/dev/null; then
-        log "kept $runtime (devices are active or their state could not be checked)"
-        continue
-      fi
-      if (( dry )); then
-        log "would remove idle $runtime ($(human "$((bytes / 1024))"))"
-        continue
-      fi
-      if xcrun simctl runtime delete "$image"; then
-        log "removed idle $runtime ($(human "$((bytes / 1024))"))"
-        count "$((bytes / 1024))"
-        # CoreSimulator and APFS can take a moment to return this space to the volume.
-        for attempt in 1 2 3 4 5; do
-          minimum_reached && break
-          sleep 2
-        done
-      else
-        log "could not remove $runtime"
-      fi
-    done <<< "$images"
-  else
-    log "could not list installed simulator runtime images"
-  fi
-fi
 
 # --- 8. macOS-managed purgeable Time Machine space -----------------------------------------------
 reclaim_local_snapshots() {

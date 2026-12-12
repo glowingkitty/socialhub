@@ -20,9 +20,8 @@
   guard and batched TestFlight. In Claude, start E2B and job waiters with Bash
   `run_in_background: true` so completion wakes this chat. Helpers return their commit SHA
   or run their own E2B checks.
-- Apple checks: in the iOS/iPadOS Simulator on the build Mac only (owner rule, 5 Dec 2026), never on
-  Marco's real iPad or iPhone unless he asks. A busy or locked simulator, device or Xcode lock is
-  not broken: check the queue/lock, back off and retry; never restart a device for it.
+- Apple app checks go through the shared connector. While private, use web/E2B tests and skip
+  hosted Apple checks. Reserve the build Mac for TestFlight and explicitly needed connected devices.
 - Proof: done pushes attach screenshots and a short recording (`--attach`, AGENTS.md "Proof on
   Discord"): `frontend/scripts/proof-capture.mjs` for web (also the proof for Apple parity work,
   since Apple tests and screenshots are not run on the Mac).
