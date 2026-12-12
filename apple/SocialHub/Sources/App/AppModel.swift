@@ -318,6 +318,15 @@ final class AppModel: DemoStateHolder {
     @ObservationIgnored var liveMedia: [String: [PostAttachment]] = [:]
     @ObservationIgnored var liveMediaLoading: Set<String> = []
     @ObservationIgnored var liveMediaFailed: Set<String> = []
+    /// Failed attempts per post since its last success (LiveMediaRetry: two retries, then the
+    /// card says "not available").
+    @ObservationIgnored var liveMediaAttempts: [String: Int] = [:]
+    /// Posts whose media the server no longer has (gone, expired, damaged): not tried again
+    /// until the feed is refreshed or Try again is tapped.
+    @ObservationIgnored var liveMediaGone: Set<String> = []
+    /// Live posts whose media could not be loaded: the card says so with Try again instead of a
+    /// silent placeholder (Marco, 12 Dec 2026; web `mediaUnavailable`).
+    var liveMediaUnavailable: Set<String> = []
     /// Live posts whose full photos or video the viewer loaded (or is loading).
     @ObservationIgnored var liveMediaFull: Set<String> = []
     /// Keeps posting and uploads going for a while when the app leaves the foreground.

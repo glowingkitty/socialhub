@@ -269,7 +269,8 @@ struct PostCard: View {
             .padding(.top, listScope.profileID != nil && model.isOwnPost(item) ? 3 : (hasMedia ? (metrics.wide ? 16 : 7) : 17))
             .padding(.bottom, hasMedia ? (metrics.wide ? 18 : 14) : 13)
             Group {
-                if item.pendingMediaCount > 0 { pendingMedia }
+                if item.pendingMediaCount > 0, model.liveMediaUnavailable.contains(item.id) { unavailableMedia(item.id) }
+                else if item.pendingMediaCount > 0 { pendingMedia }
                 else if let attachments = item.attachments, attachments.count > 1 { mediaGrid(item, attachments) }
                 else if hasMedia { media(item) }
             }
@@ -622,6 +623,42 @@ struct PostCard: View {
             .accessibilityLabel(L10n.Posts.a11yLoadingMedia)
             .accessibilityAddTraits(.isImage)
             .accessibilityIdentifier("post-media-pending-\(post.id)")
+    }
+
+    /// Media that could not be loaded after its retries (web `.post-media-unavailable`): said
+    /// plainly, with Try again, never a silent placeholder (Marco, 12 Dec 2026).
+    private func unavailableMedia(_ id: String) -> some View {
+        let ratio: CGFloat = metrics.wide ? 700.0 / 437.0 : 1.6
+        return Color.clear
+            .aspectRatio(ratio, contentMode: .fit)
+            .frame(maxHeight: mediaHeightLimit)
+            .frame(maxWidth: .infinity)
+            .background(theme.surfaceStrong)
+            .overlay {
+                VStack(spacing: 10) {
+                    Text(L10n.Posts.mediaUnavailable)
+                        .font(.lexend(15))
+                        .foregroundStyle(theme.muted)
+                        .multilineTextAlignment(.center)
+                    Button {
+                        Haptics.tap()
+                        model.retryLiveMedia(id)
+                    } label: {
+                        Text(L10n.Common.retry)
+                            .font(.lexend(15, .semibold))
+                            .foregroundStyle(theme.ink)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 40)
+                            .background(Capsule().fill(theme.surface))
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("post-media-retry-\(id)")
+                }
+                .padding(16)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(L10n.Posts.mediaUnavailable)
+            .accessibilityIdentifier("post-media-unavailable-\(id)")
     }
 
     /// "Image is AI generated", "Item 1 of 3 is AI generated", … (web `aiDisclosure`).

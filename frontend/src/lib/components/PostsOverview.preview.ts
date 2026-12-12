@@ -1,4 +1,5 @@
 import { posts } from "#lib/fixtures";
+import { registerRemoteMedia } from "#lib/demo-post-store";
 import { hasPostMedia } from "./PostGrid";
 import { aiMixedPost, aiPhotosPost, aiVideoPost, longFeed, photosPost } from "./post-preview-media";
 export const layout = "fill";
@@ -29,6 +30,15 @@ const pagedGridGroups = [
 const long = longFeed(150);
 const ai = [aiPhotosPost(), aiVideoPost(), aiMixedPost(), photosPost()];
 
+// A live post whose photo the server no longer has (Marco, 12 Dec 2026): "Photo or video not
+// available" with Try again, never a silent placeholder. Native: `-SHPostsPreview mediaUnavailable`.
+function unavailablePost() {
+  const base = posts.find((post) => post.authorId !== "me" && post.image) ?? posts[0];
+  const post = { ...base, id: "media-unavailable", image: undefined, imageAlt: undefined };
+  registerRemoteMedia(post.id, [{ index: 0, mime: "image/jpeg", size: 1, preview: true }], async () => { throw new Error("410: expired"); });
+  return post;
+}
+
 export const variants = {
   list: { grid: false },
   // "Hide AI-generated media" on: the count line, and the latest own post (with AI media)
@@ -47,4 +57,7 @@ export const variants = {
   longUnpaged: { grid: false, groups: [{ key: "all", heading: null, items: long }] },
   ai: { grid: false, groups: [{ key: "ai", heading: null, items: ai }] },
   aiGrid: { grid: true, groups: [{ key: "ai", heading: null, items: ai }] },
+  get mediaUnavailable() {
+    return { grid: false, groups: [{ key: "unavailable", heading: null, items: [unavailablePost(), ...posts.slice(1, 3)] }] };
+  },
 };
