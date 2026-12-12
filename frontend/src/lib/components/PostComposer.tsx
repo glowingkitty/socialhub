@@ -315,6 +315,9 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     const input = field.current;
     if (!root || !input || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver((entries) => {
+      // WebKit can scroll the opener out of view when it moves focus into the modal.
+      // The top-layer audience picker owns its dismissal once opened.
+      if (state.picker === "audience") return;
       const active = document.activeElement;
       const composerLeft = entries.some((entry) => entry.target === root && !entry.isIntersecting);
       const inputLeft = entries.some((entry) => entry.target === input && !entry.isIntersecting);
