@@ -33,6 +33,9 @@ import { nameSpot } from "#lib/post-place-name";
 import { gatheringPlaces } from "#lib/gathering-geo";
 import PlacePicker from "./PlacePicker";
 import { POST_DRAFT_DISCARDED, clearPostDraft, loadPostDraft, savePostDraft, type FlaggedMedia } from "#lib/post-draft-store";
+import { localPostDrafts } from "#lib/post-drafts";
+import type { DraftContent, PostDrafts as PostDraftsApi } from "#lib/backend/types";
+import PostDrafts from "./PostDrafts";
 import { draftCost, exceeded, limitMessage, quotaError, quotaNote, type PostQuota } from "#lib/post-quota";
 import { POST_TEXT_COUNTER_FROM, POST_TEXT_LIMIT } from "#lib/post-media-limits";
 import { photoGPS } from "#lib/photo-gps";
@@ -62,6 +65,8 @@ type PostingStage = { stage: "preparing" } | PublishProgress | { stage: "done" }
 
 /** Static composer states for the bare component previews (no backend calls). */
 export interface ComposerPreview {
+  /** Drafts for the "…" menu's list (fixture). */
+  drafts?: PostDraftsApi;
   text?: string;
   audience?: PublishAudience;
   /** Offer "Everyone" as in the real build. */
@@ -348,6 +353,13 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const guestAccount = useGuestAccount();
   const live = REAL_BACKEND && !preview;
   const uploads = live ? backend().posts.uploads : testMediaUploads();
+  // Several drafts (docs/specs/posting.md "Drafts"): an account's are end-to-end encrypted and
+  // synced through the core; the demo and guests keep theirs in this browser.
+  const draftsApi: PostDraftsApi | undefined = preview ? preview.drafts
+    : shareReference ? undefined
+    : live && !guestAccount ? backend().posts.drafts ?? localPostDrafts : localPostDrafts;
+  /** Saves of the open draft run one after another. */
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
   const state = useMutableState(() => ({
     text: preview?.text ?? shareReference ?? "",
     textEngaged: false,
@@ -388,6 +400,10 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     /** Buffer channels for this public post (null: the account's defaults) and the mode. */
     cross: null as string[] | null,
     crossProblems: {} as Record<string, CrosspostProblem[]>,
+    /** The stored draft this is (none until it is first saved) and the revision it was saved at. */
+    draftId: undefined as string | undefined,
+    draftRevision: 0,
+    draftsOpen: false,
   }));
   useStore();
   // "Also post to…" through Buffer (docs/specs/crossposting.md): accounts with Buffer connected.
@@ -513,31 +529,28 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     let cancelled = false;
     const announce = firstDraftLoad;
     firstDraftLoad = false;
-    void loadPostDraft().then((draft) => {
+    void (async () => {
+      // Synced drafts: the listing also lets the core reuse their stored media for this
+      // browser's copy of the open draft instead of uploading it again.
+      const synced = draftsApi?.synced ? await draftsApi.list().catch(() => null) : null;
+      const draft = await loadPostDraft();
       if (cancelled) return;
-      draftReady.current = true;
       if (draft && !state.text && !state.media.length && !state.audio && !state.poll) {
-        state.text = draft.text;
-        state.audience = draft.audience;
-        if (draft.location !== undefined) {
-          state.location = draft.location;
-          state.place = draft.place ?? null;
+        const stored = draft.draftId && synced?.find((entry) => entry.id === draft.draftId);
+        if (synced && draft.draftId && !stored) {
+          // Posted or deleted on another device meanwhile: that draft is done.
+          void clearPostDraft();
+        } else if (stored && stored.revision > (draft.revision ?? 0)) {
+          // Changed on another device since: open the newer version.
+          await openStored(draft.draftId!).catch(() => applyDraft(draft, draft.draftId, draft.revision));
+          state.restored = announce;
         } else {
-          // A draft from before the place picker: its choice, and a spot named again on this device.
-          const restored = postLocation(draft.locationChoice ?? "none", demo.me, draft.exactSpot) ?? null;
-          state.location = restored;
-          if (restored?.precision === "exact") {
-            void nameSpot(restored).then((name) => { if (state.location === restored) state.location = { ...restored, label: name }; });
-          }
+          applyDraft(draft, draft.draftId, draft.revision);
+          state.restored = announce;
         }
-        state.media = draft.media;
-        state.audio = draft.audio;
-        state.poll = draft.poll;
-        state.includeAudio = draft.includeAudio ?? true;
-        state.flagged = draft.flagged ?? [];
-        state.restored = announce;
       }
-    });
+      draftReady.current = true;
+    })();
     const discarded = () => reset();
     window.addEventListener(POST_DRAFT_DISCARDED, discarded);
     return () => {
@@ -566,10 +579,102 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     if (preview || shareReference || !draftReady.current) return;
     const timer = setTimeout(() => {
       if (!state.text && !state.media.length && !state.audio && !state.poll) void clearPostDraft();
-      else void savePostDraft({ text: state.text, audience: state.audience, location: state.location, place: state.place, media: state.media, flagged: state.flagged, audio: state.audio, includeAudio: state.includeAudio, poll: state.poll });
+      else void savePostDraft({ ...draftContent(), draftId: state.draftId, revision: state.draftRevision });
     }, 250);
     return () => clearTimeout(timer);
-  }, [draftKey]);
+  }, [draftKey, state.draftId, state.draftRevision]);
+  // The stored draft follows a little later (synced: once each attachment has finished uploading).
+  const storedKey = draftKey + "|" + [...state.media, ...(state.audio ? [state.audio] : [])]
+    .map(({ id }) => uploads?.handle?.(id) ?? "").join(",");
+  useEffect(() => {
+    if (preview || shareReference || !draftReady.current || !draftsApi) return;
+    const timer = setTimeout(() => { void storeDraft(); }, 1200);
+    return () => clearTimeout(timer);
+  }, [storedKey]);
+
+  function draftContent(): DraftContent {
+    return { text: state.text, audience: state.audience, location: state.location, place: state.place, media: state.media,
+      flagged: state.flagged, audio: state.audio, includeAudio: state.includeAudio, poll: state.poll };
+  }
+  /** Show a stored draft (from this browser's copy or from the list). */
+  function applyDraft(draft: DraftContent, draftId?: string, revision?: number) {
+    state.text = draft.text;
+    state.audience = draft.audience;
+    if (draft.location !== undefined) {
+      state.location = draft.location;
+      state.place = draft.place ?? null;
+    } else {
+      // A draft from before the place picker: its choice, and a spot named again on this device.
+      const restored = postLocation(draft.locationChoice ?? "none", demo.me, draft.exactSpot) ?? null;
+      state.location = restored;
+      if (restored?.precision === "exact") {
+        void nameSpot(restored).then((name) => { if (state.location === restored) state.location = { ...restored, label: name }; });
+      }
+    }
+    state.media = draft.media;
+    state.audio = draft.audio;
+    state.poll = draft.poll;
+    state.includeAudio = draft.includeAudio ?? true;
+    state.flagged = draft.flagged ?? [];
+    state.draftId = draftId;
+    state.draftRevision = revision ?? 0;
+  }
+  async function openStored(id: string) {
+    const opened = await draftsApi!.open(id);
+    if (!mounted.current) return;
+    applyDraft(opened.draft, opened.id, opened.revision);
+  }
+  /**
+   * Save the open draft (one save at a time). An empty composer removes its draft. Another device's
+   * change or deletion keeps this version as a new draft; media whose stored copies are gone are
+   * left out and removed here too.
+   */
+  function storeDraft() {
+    const run = saving.current.then(async () => {
+      if (!draftsApi || state.publishing || !mounted.current) return;
+      const content = draftContent();
+      if (!content.text.trim() && !content.media.length && !content.audio && !content.poll) {
+        const gone = state.draftId;
+        state.draftId = undefined;
+        state.draftRevision = 0;
+        if (gone) await draftsApi.remove(gone).catch(() => {});
+        return;
+      }
+      const startedWith = state.draftId;
+      const result = await draftsApi.save(startedWith, state.draftRevision, content).catch(() => null);
+      // Nothing changes when it failed (the next change tries again) or another draft was opened.
+      if (!result || !mounted.current || state.draftId !== startedWith) return;
+      state.draftId = result.id;
+      state.draftRevision = result.revision;
+      if (result.forked) notify(t("composer.draftForked"));
+      if (result.dropped) {
+        const gone = new Set(result.droppedIds ?? []);
+        state.media = state.media.filter(({ id }) => !gone.has(id));
+        if (state.audio && gone.has(state.audio.id)) state.audio = undefined;
+        for (const id of gone) uploads?.forget?.(id);
+        notify(t("composer.draftMediaDropped", { count: result.dropped }));
+      }
+    });
+    saving.current = run.catch(() => {});
+    return run;
+  }
+  /** Leave the open draft (it stays stored) and let its uploads belong to it. */
+  async function leaveDraft() {
+    await storeDraft();
+    if (draftsApi?.synced) for (const item of [...state.media, ...(state.audio ? [state.audio] : [])]) uploads?.forget?.(item.id);
+    reset();
+    void clearPostDraft();
+  }
+  async function openDraft(id: string) {
+    await leaveDraft();
+    await openStored(id);
+    state.restored = false;
+    state.textEngaged = true;
+  }
+  async function deleteDraft(id: string) {
+    if (id === state.draftId) await discardDraft();
+    else await draftsApi?.remove(id);
+  }
 
   const choices = locationChoices(demo.me);
   const location = state.location ?? undefined;
@@ -654,6 +759,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   }
 
   function reset() {
+    state.draftId = undefined;
+    state.draftRevision = 0;
     setProject(null);
     setPickedMentions([]);
     setCaret(null);
@@ -688,6 +795,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   function finished(shared: string, hadMedia: boolean, scheduled = false) {
     state.posting = { stage: "done" };
     const held = state.held;
+    // Synced drafts are removed by posting; this browser's drafts here.
+    if (state.draftId && !draftsApi?.synced) void draftsApi?.remove(state.draftId);
     reset();
     state.held = held;
     if (!preview && !shareReference) void clearPostDraft();
@@ -774,13 +883,18 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     }
   }
 
-  /** Abandon the draft: cancel and delete its uploads, forget the stored copy. */
-  function discardDraft() {
-    if (shareReference) state.media.forEach(({ id }) => uploads?.discard(id));
-    else uploads?.discardAll();
+  /** Abandon the draft: delete the stored draft, then cancel and delete its uploads. */
+  async function discardDraft() {
+    const id = state.draftId;
+    const items = shareReference ? state.media.map(({ id }) => id) : null;
     reset();
     if (!preview && !shareReference) void clearPostDraft();
     field.current?.focus();
+    // The stored draft goes first: the server keeps media a draft still references.
+    await saving.current;
+    if (id) await draftsApi?.remove(id).catch(() => {});
+    if (items) items.forEach((item) => uploads?.discard(item));
+    else uploads?.discardAll();
   }
 
   /**
@@ -1051,6 +1165,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     state.restored = false;
     state.picker = "";
     try {
+      // A save of this draft that is under way finishes first, so posting removes the right one.
+      await saving.current;
       // Attachments still being prepared finish first (shown on the same bar).
       while (processing.current || edits.current.size) {
         state.posting = { stage: "preparing" };
@@ -1082,7 +1198,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       if (REAL_BACKEND || preview?.publishResult) {
         const result = preview?.publishResult
           ? await new Promise<PublishResult>((resolve) => setTimeout(() => resolve(preview.publishResult!), 150))
-          : await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media, audio, scheduleAt, poll },
+          : await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media, audio, scheduleAt, poll, draftId: draftsApi?.synced ? state.draftId : undefined },
             (progress) => { if (mounted.current) state.posting = progress; });
         const outcome: PublishResult = typeof result === "object" ? result : { id: result ?? "", status: "published" };
         if (!mounted.current) return;
@@ -1334,6 +1450,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
             state.picker = "project";
             void backend().projects?.of("me").catch(() => undefined);
           } },
+          ...(draftsApi ? [{ icon: "drafts" as const, label: t("composer.drafts"), run: () => { state.picker = ""; state.draftsOpen = true; } }] : []),
           { icon: "schedule", label: t("schedule.posts"), run: () => { setScheduleNew(false); state.picker = "scheduled"; } },
         ]}>
           <button type="button" className="composer-circle composer-audience" aria-haspopup="dialog"
@@ -1372,6 +1489,10 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         </div>
         <p className="composer-status" role="status">{bar.label}</p>
       </div>}
+      {state.draftsOpen && draftsApi && <PostDrafts load={() => draftsApi.list()} synced={draftsApi.synced} current={state.draftId}
+        busy={working || (draftsApi.synced && [...state.media, ...(state.audio ? [state.audio] : [])].some(({ id }) => !uploads?.handle?.(id)))}
+        canStartNew={hasDraft} onOpen={openDraft} onDelete={deleteDraft} onNew={leaveDraft}
+        onClose={() => { state.draftsOpen = false; }} />}
       {sketch && <SketchEditor onCancel={() => setSketch(false)} onDone={(file) => { setSketch(false); attach([file]); }} />}
       {state.picker === "audio" && <PostAudioRecorder autoStart onClose={() => { state.picker = ""; }}
         onRecorded={(clip, failed) => {

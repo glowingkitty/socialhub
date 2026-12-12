@@ -1,0 +1,17 @@
+.post-drafts .post-drafts-note { margin: -.5rem 0 1rem; color: var(--text-secondary, GrayText); font-size: .875rem; }
+.post-drafts ul { max-height: min(26rem, calc(100dvh - 14rem)); overflow-y: auto; margin: 0 0 1rem; }
+.post-drafts .post-drafts-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.post-drafts li[data-current] .post-drafts-excerpt { font-weight: 600; }
+.post-drafts small { color: var(--text-secondary, GrayText); }
+.post-drafts .post-drafts-current {
+  align-self: center;
+  padding-inline: .25rem;
+  color: var(--text-secondary, GrayText);
+  font-size: .875rem;
+}

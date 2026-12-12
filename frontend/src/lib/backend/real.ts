@@ -44,6 +44,7 @@ import type { PreparedPostMedia } from "../demo-post-media";
 import type { EventItem, ListingSource, Project, SpaceItem } from "../types";
 import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } from "../gatherings";
 import { createMediaUploads } from "./post-uploads";
+import { createSyncedDrafts } from "./post-drafts-real";
 import { clearChatList, loadChatList, saveChatList, sealedRecord, type CachedChat, type CachedPerson } from "./chat-list-cache";
 import { chatReadAt, onReconnect } from "../offline";
 import { cachedMediaLoader, cancelFeedSave, clearFeed, FEED_AVATAR_LIMIT, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
@@ -1023,6 +1024,8 @@ let feedRevision = 0;
 
 /** Composer attachments upload in the background while the post is still being written. */
 const uploads = createMediaUploads(core, () => session.phase === "signed_in");
+/** The account's synced, end-to-end encrypted drafts (docs/specs/posting.md "Drafts"). */
+const syncedDrafts = createSyncedDrafts(core, uploads);
 
 export async function refreshFeed() {
   const revision = ++feedRevision;
@@ -2324,7 +2327,8 @@ const realBackend: Backend = {
     },
     poll: (id) => core("post_poll", { id }),
     voteInPoll: (id, answers) => core("post_poll_vote", { id, answers }),
-    async publish({ text, audience, location, media, audio, paidPartnership, scheduleAt, poll }, progress) {
+    drafts: syncedDrafts,
+    async publish({ text, audience, location, media, audio, paidPartnership, scheduleAt, poll, draftId }, progress) {
       const place = location ? { precision: location.precision, label: location.label, lat_e6: Math.round(location.latitude * 1e6), lon_e6: Math.round(location.longitude * 1e6) } : null;
       const visuals = media ?? [];
       const items = audio ? [...visuals, audio] : visuals;
@@ -2332,7 +2336,7 @@ const realBackend: Backend = {
       // On an error the uploads stay, so trying again doesn't send them again.
       const handles = await uploads.ready(items, progress, audience === "public");
       progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
-      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, drawings: visuals.map((item) => item.drawing && JSON.stringify(item.drawing)), audio_transcript: audio?.transcript, ...(poll ? { poll } : {}), video_minutes: videoMinutes(visuals), schedule_at: scheduleAt, ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
+      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, drawings: visuals.map((item) => item.drawing && JSON.stringify(item.drawing)), audio_transcript: audio?.transcript, ...(poll ? { poll } : {}), ...(draftId ? { draft: draftId } : {}), video_minutes: videoMinutes(visuals), schedule_at: scheduleAt, ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
       // `post` used the handles, whatever the outcome.
       uploads.consumed(items.map(({ id }) => id));
       const status = (result.status as PublishResult["status"]) ?? "published";

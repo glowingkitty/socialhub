@@ -62,6 +62,10 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
   /** `post` used these handles: forget them without deleting anything on the server. */
   consumed(ids: string[]): void;
   discard(id: string, localOnly?: boolean): void;
+  handle(id: string): string | undefined;
+  marked(id: string): boolean;
+  adopt(item: UploadItem, handle: string, marked?: boolean): void;
+  forget(id: string): void;
 } {
   const entries = new Map<string, Entry>();
   const listeners = new Set<() => void>();
@@ -105,7 +109,7 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
         // Voice messages and files: a `chat_file` object (any type, up to 100 MB), no sizes.
         const marked = wantsMarker(entry);
         const provenance = declaration(entry);
-        const begun = await core<{ handle: string; chunks: number }>(
+        const begun = await core<{ handle: string; chunks: number; reused?: boolean }>(
           !chat && item.kind === "audio" ? "post_audio_begin" : "media_begin",
           chat ? { chat, ...(plain(item) && "filename" in item ? { file: true, filename: item.filename, mime: item.mime } : {}) } : {
             ...(marked ? { ai: true } : {}), ...(provenance ? { ai_provenance: provenance } : {}),
@@ -116,6 +120,14 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
         entry.attached = false;
         entry.state = { phase: "uploading", done: 0, total: begun.chunks || estimate(item) };
         emit();
+        // The same file is in one of this account's drafts already (docs/specs/posting.md
+        // "Drafts"): its stored object and variants are used again, nothing is uploaded.
+        if (begun.reused) {
+          entry.attached = true;
+          entry.state = { phase: "uploaded", done: entry.state.total, total: entry.state.total };
+          emit();
+          return;
+        }
       }
       if (entry.cancelled) return drop(entry);
       if (!entry.attached && plain(item)) {
@@ -224,8 +236,31 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
     remark(entry);
   }
 
+  /** An item of an opened synced draft: already uploaded, its objects named by `handle`. */
+  function adopt(item: UploadItem, handle: string, marked = false) {
+    const prior = entries.get(item.id);
+    if (prior?.handle === handle) return;
+    const total = estimate(item);
+    entries.set(item.id, { item, handle, attached: true, cancelled: false, marked, state: { phase: "uploaded", done: total, total } });
+    emit();
+  }
+
   return {
     add,
+    adopt,
+    handle: (id) => {
+      const entry = entries.get(id);
+      return entry?.state.phase === "uploaded" ? entry.handle : undefined;
+    },
+    marked: (id) => entries.get(id)?.marked ?? false,
+    forget(id) {
+      const entry = entries.get(id);
+      if (!entry) return;
+      entries.delete(id);
+      entry.cancelled = true;
+      drop(entry, true);
+      emit();
+    },
     checkAi,
     clearAi,
     ai: (id) => entries.get(id)?.ai,

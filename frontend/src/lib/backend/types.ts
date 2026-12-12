@@ -457,6 +457,43 @@ export interface MediaUploads {
   /** Forget the item's check result (the draft became Met or close friends). */
   clearAi?(id: string): void;
   ai?(id: string): MediaAiCheck | undefined;
+  /** The handle of an uploaded item (a synced draft names its media by these). */
+  handle?(id: string): string | undefined;
+  /** Whether the item was uploaded with the AI marker. */
+  marked?(id: string): boolean;
+  /** An item of an opened synced draft, already stored under `handle`. */
+  adopt?(item: PreparedPostMedia | import("../post-audio").PreparedPostAudio, handle: string, marked?: boolean): void;
+  /** Stop tracking an item without deleting anything on the server (a synced draft keeps it). */
+  forget?(id: string): void;
+}
+/** One unfinished post in the list of drafts (docs/specs/posting.md "Drafts"). */
+export interface DraftSummary {
+  id: string;
+  revision: number;
+  text: string;
+  audience: PublishAudience;
+  media: number;
+  audio: boolean;
+  poll: boolean;
+  updatedAt: number;
+}
+export type DraftContent = Omit<import("../post-draft-store").StoredPostDraft, "savedAt" | "draftId" | "revision">;
+/**
+ * Several unfinished posts: an account's are end-to-end encrypted and synced between its devices
+ * through the core; the demo and guests keep theirs in this browser.
+ */
+export interface PostDrafts {
+  synced: boolean;
+  list(): Promise<DraftSummary[]>;
+  /** The draft with its media ready to show (and, synced, already uploaded). */
+  open(id: string): Promise<{ id: string; revision: number; draft: DraftContent; marked: Record<string, boolean> }>;
+  /**
+   * Store the draft on top of `revision` (0: new). Synced: media still uploading are left out until
+   * they are done; `forked` when another device changed or deleted it meanwhile (this version was
+   * kept as a new draft), `dropped` media whose stored copies are gone.
+   */
+  save(id: string | undefined, revision: number, draft: DraftContent): Promise<{ id: string; revision: number; forked: boolean; dropped: number; droppedIds?: string[] }>;
+  remove(id: string): Promise<void>;
 }
 /** The upload-time AI check of one item; a failure shows nothing (posting checks again). */
 export type MediaAiCheck = { phase: "checking" } | { phase: "done"; ai: boolean } | { phase: "failed" };
@@ -469,7 +506,10 @@ export interface PostsBackend {
   refresh?: () => Promise<void>;
   poll?: (id: string) => Promise<import("../types").PostPollResults>;
   voteInPoll?: (id: string, answers: number[]) => Promise<import("../types").PostPollResults>;
-  publish(post: { poll?: import("../types").PostPollDefinition; text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[]; audio?: import("../post-audio").PreparedPostAudio; paidPartnership?: boolean; scheduleAt?: string },
+  /** Synced drafts (accounts only). */
+  drafts?: PostDrafts;
+  /** `draftId`: the synced draft this post finishes (removed on every device once posted). */
+  publish(post: { poll?: import("../types").PostPollDefinition; text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[]; audio?: import("../post-audio").PreparedPostAudio; paidPartnership?: boolean; scheduleAt?: string; draftId?: string },
     progress?: (progress: PublishProgress) => void): Promise<PublishResult | string | undefined>;
   /**
    * Report a post or comment by category and get the answer at once (picking the category is

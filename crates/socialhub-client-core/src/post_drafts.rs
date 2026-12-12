@@ -1,9 +1,9 @@
 //! Unfinished posts synced between the account's devices (docs/specs/posting.md "Drafts").
 //!
 //! Every draft is one end-to-end encrypted owner record (`post_draft`), sealed with the account
-//! key like contacts and stickers: `{v, text, audience, location, place, poll, include_audio,
-//! flagged, media: [{…display metadata, disclosed?, manifest}], audio?: {…, manifest},
-//! updated_at}`. A media `manifest` is the item's ordinary post media manifest (object ids and
+//! key like contacts and stickers: `{v, text, audience, ui, media: [{ui, disclosed?, manifest}],
+//! audio?: {ui, disclosed?, manifest}, updated_at}`. `ui` strings are the platform's display
+//! fields as JSON (location, place, poll, sizes, drawing…), the same on web and Apple. A media `manifest` is the item's ordinary post media manifest (object ids and
 //! keys of the file and every variant); the record lists all those object ids as `object_refs`,
 //! so the server keeps the objects while a live draft references them and refuses to discard
 //! them (another device may have reused them). The server sees only ciphertext, sizes, counts and
@@ -62,7 +62,15 @@ pub fn validate_draft(draft: &Value) -> Result<()> {
             .is_some_and(|a| AUDIENCES.contains(&a)),
         "invalid_draft"
     );
+    // The platform's display fields (location, poll, sizes…) travel as opaque JSON strings: they
+    // may hold fractions, which canonical JSON does not.
+    let ui_ok = |v: &Value| v.is_null() || v.as_str().is_some_and(|s| s.len() <= 64_000);
+    ensure!(ui_ok(&draft["ui"]), "invalid_draft");
     let items = draft["media"].as_array().map_or(&[][..], Vec::as_slice);
+    ensure!(
+        items.iter().all(|i| ui_ok(&i["ui"])) && ui_ok(&draft["audio"]["ui"]),
+        "invalid_draft"
+    );
     ensure!(
         draft["media"].is_null() || draft["media"].is_array(),
         "invalid_draft"
@@ -189,10 +197,13 @@ impl<T: Transport> Client<T> {
             false,
             0,
         );
+        let mut gone: Vec<Value> = vec![];
         for _ in 0..3 {
             match self.put_draft(&id, revision, &draft) {
                 Ok(stored) => {
-                    return Ok(json!({"id":id,"revision":stored,"forked":forked,"dropped":dropped}))
+                    return Ok(
+                        json!({"id":id,"revision":stored,"forked":forked,"dropped":dropped,"dropped_objects":gone}),
+                    )
                 }
                 // Changed or deleted on another device: keep this version as its own draft.
                 Err(e)
@@ -210,12 +221,15 @@ impl<T: Transport> Client<T> {
                     for item in draft["media"].as_array().cloned().unwrap_or_default() {
                         if self.media_present(&item["manifest"])? {
                             kept.push(item);
+                        } else {
+                            gone.push(item["manifest"]["object_id"].clone());
                         }
                     }
                     draft["media"] = json!(kept);
                     if draft["audio"].is_object()
                         && !self.media_present(&draft["audio"]["manifest"].clone())?
                     {
+                        gone.push(draft["audio"]["manifest"]["object_id"].clone());
                         draft["audio"] = Value::Null;
                     }
                     let after = draft["media"].as_array().map_or(0, Vec::len)

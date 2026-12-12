@@ -2564,7 +2564,26 @@ impl<T: Transport + Clone> Session<T> {
                 if draft["audio"].is_object() {
                     resolve(&mut draft["audio"], self)?;
                 }
-                let saved = self.authed(|c| c.save_post_draft(id.as_deref(), revision, &draft))?;
+                let mut saved = self.authed(|c| c.save_post_draft(id.as_deref(), revision, &draft))?;
+                // Media left out because their objects are gone: named by the handles the UI used.
+                let gone: BTreeSet<String> = saved["dropped_objects"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_owned)).collect();
+                let handles: Vec<String> = self.pending_media.iter()
+                    .filter(|(_, m)| m["object_id"].as_str().is_some_and(|o| gone.contains(o)))
+                    .map(|(h, _)| h.clone())
+                    .collect();
+                if let Some(o) = saved.as_object_mut() {
+                    o.remove("dropped_objects");
+                    o.insert("dropped_handles".into(), json!(handles));
+                }
+                // The listing keeps what was stored (without the dropped media).
+                if !gone.is_empty() {
+                    if let Some(items) = draft["media"].as_array_mut() {
+                        items.retain(|i| !i["manifest"]["object_id"].as_str().is_some_and(|o| gone.contains(o)));
+                    }
+                    if draft["audio"]["manifest"]["object_id"].as_str().is_some_and(|o| gone.contains(o)) {
+                        draft["audio"] = Value::Null;
+                    }
+                }
                 // Keep the listing current, so reuse finds what was just saved.
                 if let Some(list) = self.drafts.as_array_mut() {
                     list.retain(|d| d["id"] != saved["id"]);
