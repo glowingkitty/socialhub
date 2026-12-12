@@ -109,7 +109,7 @@ import { demoPostSchedules, type MessageSchedules } from "#lib/scheduled-message
 import { useScheduleHold } from "#lib/use-schedule-hold";
 
 interface Props {
-  onPublished?: (hasAttachments: boolean) => void;
+  onPublished?: (hasAttachments: boolean, scheduled: boolean) => void;
   preview?: ComposerPreview;
   shareReference?: string;
 }
@@ -803,7 +803,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     reset();
     state.held = held;
     if (!preview && !shareReference) void clearPostDraft();
-    onPublished?.(hadMedia);
+    onPublished?.(hadMedia, scheduled);
     if (shared) notify(shared);
     // The first post published asks for notifications in context (docs/specs/notification-permission.md).
     if (!preview && !scheduled) askAt("post");
