@@ -6,8 +6,10 @@ import { expect } from "@playwright/test";
 
 export default async function steps(page, { caption = () => {}, checkpoint = async () => {} } = {}) {
   caption("Share a public post from the feed to a chat");
-  const post = page.locator("article.post-card").filter({ hasText: "Eight seconds of colour" }).first();
-  await post.scrollIntoViewIfNeeded();
+  // The feed is windowed: open the post itself and share it from there.
+  await page.goto(new URL("/p/studio-motion", page.url()).href);
+  const post = page.getByRole("region", { name: "Post details" }).locator("article.post-card").first();
+  await expect(post).toContainText("Eight seconds of colour");
   await post.getByRole("button", { name: "Share", exact: true }).click();
   const panel = post.getByRole("region", { name: "Share post" });
   await panel.getByRole("group", { name: "Recent contacts and groups" }).getByRole("button", { name: "Christopher", exact: true }).click();
