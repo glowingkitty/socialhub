@@ -17,7 +17,7 @@ export default async function steps(page, { caption = () => {}, checkpoint = asy
   await expect(panel.getByRole("status").filter({ hasText: "Sent to Christopher." })).toBeVisible();
 
   caption("The chat shows a post card: author, time, text, the photo or video and the AI label");
-  await page.goto("/?panel=chat:christopher#chats");
+  await page.goto(new URL("/?panel=chat:christopher#chats", page.url()).href);
   const chat = page.getByRole("region", { name: "Conversation with Christopher", exact: true });
   const messages = chat.getByRole("log", { name: "Messages" });
   const card = messages.getByTestId("shared-post-card").last();
@@ -40,7 +40,7 @@ export default async function steps(page, { caption = () => {}, checkpoint = asy
   await checkpoint("opened");
 
   caption("A met post of someone you haven't met: the card says nothing about it");
-  await page.goto("/?panel=chat:christopher#chats");
+  await page.goto(new URL("/?panel=chat:christopher#chats", page.url()).href);
   const composer = chat.getByRole("textbox", { name: "Message", exact: true });
   await composer.fill(new URL("/p/canal-loop", page.url()).href);
   await chat.getByRole("button", { name: "Send", exact: true }).click();
