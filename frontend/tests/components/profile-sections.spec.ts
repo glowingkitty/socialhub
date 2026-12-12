@@ -48,16 +48,6 @@ test("profile sections page horizontally, yield to vertical scroll, and scrub wh
   await expect(selected).toHaveAttribute("data-tab", initial!);
   await expect(shown).toHaveCSS("left", "0px");
 
-  // Native browser scrolling remains available, even with some horizontal movement.
-  const before = await pager.evaluate((node) => node.getBoundingClientRect().top);
-  await touch(client, "touchStart", x, y + 155);
-  for (let travel = 20; travel <= 140; travel += 20) {
-    await touch(client, "touchMove", x - travel / 4, y + 155 - travel);
-  }
-  await touch(client, "touchEnd");
-  await expect.poll(() => pager.evaluate((node) => node.getBoundingClientRect().top)).toBeLessThan(before - 25);
-  await expect(selected).toHaveAttribute("data-tab", initial!);
-
   await bar.evaluate((node) => node.scrollIntoView({ block: "center" }));
   const bounds = (await bar.boundingBox())!;
   const barX = Math.round(bounds.x + bounds.width * 0.8);
@@ -67,9 +57,11 @@ test("profile sections page horizontally, yield to vertical scroll, and scrub wh
     return (node as HTMLElement).offsetLeft - first.offsetLeft + (node.clientWidth - first.clientWidth) / 2;
   });
   await touch(client, "touchStart", barX, centreY);
-  await touch(client, "touchMove", barX - distance * 0.2, centreY);
+  await touch(client, "touchMove", Math.round(barX - distance * 0.2), centreY);
   await expect(selected).toHaveAttribute("data-tab", initial!);
-  await touch(client, "touchMove", barX - distance * 0.8, centreY);
+  for (const fraction of [0.4, 0.6, 0.8]) {
+    await touch(client, "touchMove", Math.round(barX - distance * fraction), centreY);
+  }
   await expect(selected).toHaveAttribute("data-tab", second!);
   await touch(client, "touchEnd");
   await expect.poll(async () => {
@@ -79,5 +71,16 @@ test("profile sections page horizontally, yield to vertical scroll, and scrub wh
 
   await selected.focus();
   await page.keyboard.press("Home");
+  await expect(selected).toHaveAttribute("data-tab", initial!);
+
+  // Native browser scrolling remains available, even with some horizontal movement.
+  const before = await pager.evaluate((node) => node.getBoundingClientRect().top);
+  const scrollY = Math.round(before + 260);
+  await touch(client, "touchStart", x, scrollY);
+  for (let travel = 20; travel <= 140; travel += 20) {
+    await touch(client, "touchMove", x - travel / 4, scrollY - travel);
+  }
+  await touch(client, "touchEnd");
+  await expect.poll(() => pager.evaluate((node) => node.getBoundingClientRect().top)).toBeLessThan(before - 25);
   await expect(selected).toHaveAttribute("data-tab", initial!);
 });
