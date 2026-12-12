@@ -149,6 +149,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Space and Event creation uses the same Rust operations as the web. Space owners can edit
+  the Space from its detail page. The create forms start with a blank location and a compact
+  interest picker. `LiveSessionTests.testSpaceWritesUseLiveCoreAndReturnOwnedRecord` checks the
+  shared request and response shape. `EventsUITests.testAddSpaceLocationAndInterestsStartEmptyAndCompact`
+  and `LiveCatalogUITests.testGuestIsPromptedBeforeCreatingSpaceOrEvent` cover the composer and
+  signed-out gate. Compare `space-composer`, `space-composer-expanded`, and
+  `event-composer-location-interests` in the web reference. Allowed platform differences are
+  the native date and time controls and keyboard behaviour. Native runtime screenshots for this
+  change still require an eligible Apple test run.
+
 - Call transcript as one list and call transcription quality (Marco, 12 Dec 2026):
   `CallTranscriptFileTests` (shared vectors with the web: one continuous list, times, the exported
   text file and its name), `CallSpeechTapeTests` (pieces are lossless, cut at pauses, timed by
