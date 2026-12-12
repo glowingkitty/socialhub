@@ -7,11 +7,11 @@ import { listingAttribution } from "#lib/listing-attribution";
 import { t } from "#lib/i18n";
 import "./EventDetailParts.css";
 
-export default function CommunityListingSource({ source, website }: { source: ListingSource; website?: string }) {
+export default function CommunityListingSource({ source, website, kind = "event" }: { source: ListingSource; website?: string; kind?: "event" | "space" }) {
   const credit = listingAttribution(source);
   return (
     <div className="event-links" data-component="CommunityListingSource">
-      <small className="event-muted">{t("places.communityListing")}</small>
+      <small className="event-muted">{t(kind === "space" ? "places.spaceListing" : "places.communityListing")}</small>
       {website ? (
         <a className="button outline" href={website} target="_blank" rel="noopener noreferrer nofollow"
           referrerPolicy="no-referrer" aria-label={t("places.website")}>

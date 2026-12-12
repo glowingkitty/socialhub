@@ -152,7 +152,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
       pin.on("click", () => handlers.current.onSelect(item.id));
       pin.on("add", () => {
         const element = pin.getElement();
-        element?.setAttribute("aria-label", `View ${item.title} on ${kind === "event" ? "events" : "communities"} map`);
+        element?.setAttribute("aria-label", t(kind === "event" ? "places.viewOnEventsMap" : "places.viewOnSpacesMap", { title: item.title }));
         element?.setAttribute("aria-pressed", String(selected));
       });
       return pin;
@@ -179,7 +179,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
           continue;
         }
         const count = props.point_count!;
-        const noun = handlers.current.kind === "event" ? "events" : "communities";
+        const label = handlers.current.kind === "event" ? "places.clusterEvents" : "places.clusterSpaces";
         const bubble = L.marker([latitude, longitude], {
           icon: L.divIcon({
             className: "community-marker community-bubble",
@@ -190,7 +190,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
           keyboard: true,
           riseOnHover: true,
         });
-        bubble.on("add", () => bubble.getElement()?.setAttribute("aria-label", `${count} ${noun} here. Zoom in`));
+        bubble.on("add", () => bubble.getElement()?.setAttribute("aria-label", t(label, { count })));
         // A tap zooms in until the bubble splits.
         bubble.on("click", () => {
           const target = Math.min(clusters.getClusterExpansionZoom(props.cluster_id!), 18);

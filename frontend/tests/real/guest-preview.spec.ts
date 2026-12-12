@@ -102,7 +102,7 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   expect(await samplePosts.locator(".dummy-label").count()).toBe(await samplePosts.count());
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   // Events and Communities show the live public catalog only, no samples (25e3762e, a30172fb).
-  for (const section of ["Events", "Communities"]) {
+  for (const section of ["Events", "Spaces"]) {
     await nav.getByRole("link", { name: section }).click();
     const cards = page.locator(".collection-card-list button[data-component=GatheringCard]");
     await expect(cards.first().or(page.getByText(`There are no ${section.toLowerCase()} yet.`, { exact: true }))).toBeVisible();

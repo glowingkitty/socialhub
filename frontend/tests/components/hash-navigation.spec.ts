@@ -22,7 +22,7 @@ test('compact navigation opens with the keyboard and links every section to the 
  const toggle=page.getByRole('button',{name:'Switch section',exact:true});await toggle.focus();await page.keyboard.press('Enter');
  await expect(toggle).toHaveAttribute('aria-expanded','true');
  const nav=page.getByRole('navigation',{name:'Compact main navigation'});
- for(const [name,section]of [['People','people'],['Posts','posts'],['Events','events'],['Communities','communities'],['Chats','chats'],['Contact','add_contact'],['Profile','profile']]){
+ for(const [name,section]of [['People','people'],['Posts','posts'],['Events','events'],['Spaces','communities'],['Chats','chats'],['Contact','add_contact'],['Profile','profile']]){
   const href=await nav.getByRole('link',{name,exact:true}).getAttribute('href');expect(href).toBe(`/?palette=terracotta#${section}`);
  }
  await healthy(page);

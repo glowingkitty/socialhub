@@ -8,7 +8,7 @@ const chips = (page: Page) => page.locator('.interest-chip-row').first();
 
 async function openFilter(page: Page, section: string) {
   await page.getByRole('button', { name: 'Search and filter', exact: true }).click();
-  return page.getByRole('dialog', { name: `Filter ${section === 'spaces' ? 'communities' : section}`, exact: true });
+  return page.getByRole('dialog', { name: `Filter ${section}`, exact: true });
 }
 
 test('own profile: pick by synonym, add own tags (checked, at most five), save as public or private', async ({ page }) => {

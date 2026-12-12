@@ -297,15 +297,15 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
 
   await page.goto('/#spaces');
   await signedIn(page, a);
-  await page.getByRole('button', { name: 'Add community', exact: true }).click();
-  const space = page.getByRole('dialog', { name: 'Add community' });
-  await space.getByLabel('Community name').fill(spaceName);
+  await page.getByRole('button', { name: 'Add space', exact: true }).click();
+  const space = page.getByRole('dialog', { name: 'Add space' });
+  await space.getByLabel('Space name').fill(spaceName);
   await space.getByLabel('Location').fill('10 Canal Road');
   await space.getByLabel('City').fill('Berlin');
   await space.getByLabel('Category').fill('Workshop');
   await space.getByLabel('Hours').fill('16:00–18:00');
   await space.getByLabel('Description').fill('Tools and tables for local groups.');
-  await space.getByRole('button', { name: 'Add community' }).click();
+  await space.getByRole('button', { name: 'Add space' }).click();
   await page.getByRole('button', { name: `View ${spaceName}`, exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();

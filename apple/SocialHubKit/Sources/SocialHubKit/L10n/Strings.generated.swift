@@ -61,8 +61,8 @@ extension L10n {
         public static var showList: String { L10n.string("a11y.showList", "Show list") }
         /// Show map
         public static var showMap: String { L10n.string("a11y.showMap", "Show map") }
-        /// Community details
-        public static var spaceDetails: String { L10n.string("a11y.spaceDetails", "Community details") }
+        /// Space details
+        public static var spaceDetails: String { L10n.string("a11y.spaceDetails", "Space details") }
         /// Start a new chat
         public static var startNewChat: String { L10n.string("a11y.startNewChat", "Start a new chat") }
         /// Switch section
@@ -1264,8 +1264,8 @@ extension L10n {
         public static var a11yMediaTimer: String { L10n.string("chats.a11yMediaTimer", "Media timer") }
         /// Fullscreen chat media
         public static var a11yMediaViewer: String { L10n.string("chats.a11yMediaViewer", "Fullscreen chat media") }
-        /// Mention a community, event or project
-        public static var a11yMentionPicker: String { L10n.string("chats.a11yMentionPicker", "Mention a community, event or project") }
+        /// Mention a space, event or project
+        public static var a11yMentionPicker: String { L10n.string("chats.a11yMentionPicker", "Mention a space, event or project") }
         /// Mentioned
         public static var a11yMentioned: String { L10n.string("chats.a11yMentioned", "Mentioned") }
         /// Message
@@ -1294,8 +1294,8 @@ extension L10n {
         public static func a11yOpenProfileOf(name: String) -> String { L10n.format("chats.a11yOpenProfileOf", "Open %1$@’s profile", [L10n.Arg.string(name)]) }
         /// Open project {name}
         public static func a11yOpenProject(name: String) -> String { L10n.format("chats.a11yOpenProject", "Open project %1$@", [L10n.Arg.string(name)]) }
-        /// Open community {name}
-        public static func a11yOpenSpace(name: String) -> String { L10n.format("chats.a11yOpenSpace", "Open community %1$@", [L10n.Arg.string(name)]) }
+        /// Open space {name}
+        public static func a11yOpenSpace(name: String) -> String { L10n.format("chats.a11yOpenSpace", "Open space %1$@", [L10n.Arg.string(name)]) }
         /// Pause playback
         public static var a11yPausePlayback: String { L10n.string("chats.a11yPausePlayback", "Pause playback") }
         /// Pause recording
@@ -1786,10 +1786,10 @@ extension L10n {
         public static var mediaViewed: String { L10n.string("chats.mediaViewed", "Viewed") }
         /// Been there
         public static var mentionBeenThere: String { L10n.string("chats.mentionBeenThere", "Been there") }
-        /// No communities, events or projects match “{query}”
-        public static func mentionNoMatch(query: String) -> String { L10n.format("chats.mentionNoMatch", "No communities, events or projects match “%1$@”", [L10n.Arg.string(query)]) }
-        /// No communities, events or projects yet
-        public static var mentionNone: String { L10n.string("chats.mentionNone", "No communities, events or projects yet") }
+        /// No spaces, events or projects match “{query}”
+        public static func mentionNoMatch(query: String) -> String { L10n.format("chats.mentionNoMatch", "No spaces, events or projects match “%1$@”", [L10n.Arg.string(query)]) }
+        /// No spaces, events or projects yet
+        public static var mentionNone: String { L10n.string("chats.mentionNone", "No spaces, events or projects yet") }
         /// Message actions
         public static var messageActions: String { L10n.string("chats.messageActions", "Message actions") }
         /// Message deleted
@@ -2317,8 +2317,8 @@ extension L10n {
         public static var showLess: String { L10n.string("common.showLess", "Show less") }
         /// Show more
         public static var showMore: String { L10n.string("common.showMore", "Show more") }
-        /// Communities
-        public static var spaces: String { L10n.string("common.spaces", "Communities") }
+        /// Spaces
+        public static var spaces: String { L10n.string("common.spaces", "Spaces") }
         /// Yes
         public static var yes: String { L10n.string("common.yes", "Yes") }
     }
@@ -3341,8 +3341,8 @@ extension L10n {
     public enum Events {
         /// Opens the profile
         public static var a11yOpensProfile: String { L10n.string("events.a11yOpensProfile", "Opens the profile") }
-        /// Opens the community
-        public static var a11yOpensSpace: String { L10n.string("events.a11yOpensSpace", "Opens the community") }
+        /// Opens the space
+        public static var a11yOpensSpace: String { L10n.string("events.a11yOpensSpace", "Opens the space") }
         /// Accept
         public static var accept: String { L10n.string("events.accept", "Accept") }
         /// Accept {name}
@@ -3563,8 +3563,8 @@ extension L10n {
         public static var eventPending: String { L10n.string("events.eventPending", "Your event is being checked. It appears once the check is done.") }
         /// Event updated. People who answered get a notice.
         public static var eventUpdated: String { L10n.string("events.eventUpdated", "Event updated. People who answered get a notice.") }
-        /// Explore the project’s community
-        public static var exploreSpace: String { L10n.string("events.exploreSpace", "Explore the project’s community") }
+        /// Explore the project’s space
+        public static var exploreSpace: String { L10n.string("events.exploreSpace", "Explore the project’s space") }
         /// This event is on an external platform
         public static var externalCheck: String { L10n.string("events.externalCheck", "This event is on an external platform") }
         /// Add the link to the event page. SocialHub never opens or copies that page: you enter the details here yourself.
@@ -6705,8 +6705,8 @@ extension L10n {
         public static var filterAny: String { L10n.string("people.filterAny", "Any") }
         /// Close friends
         public static var filterClose: String { L10n.string("people.filterClose", "Close friends") }
-        /// Shared communities
-        public static var filterCommunities: String { L10n.string("people.filterCommunities", "Shared communities") }
+        /// Shared spaces
+        public static var filterCommunities: String { L10n.string("people.filterCommunities", "Shared spaces") }
         /// Connected
         public static var filterConnected: String { L10n.string("people.filterConnected", "Connected") }
         /// Connections
@@ -6739,8 +6739,8 @@ extension L10n {
         public static var filterNearby: String { L10n.string("people.filterNearby", "Nearby") }
         /// Met online
         public static var filterOnline: String { L10n.string("people.filterOnline", "Met online") }
-        /// Shared communities or events
-        public static var filterShared: String { L10n.string("people.filterShared", "Shared communities or events") }
+        /// Shared spaces or events
+        public static var filterShared: String { L10n.string("people.filterShared", "Shared spaces or events") }
         /// Close friends & people you met
         public static var groupConnections: String { L10n.string("people.groupConnections", "Close friends & people you met") }
         /// SocialHub account
@@ -7007,10 +7007,10 @@ extension L10n {
         public static func clusterPosts(count: Int) -> String { L10n.plural("places.clusterPosts", count: count, english: L10n.Forms(one: "%1$lld post here. Zoom in", other: "%1$lld posts here. Zoom in"), [L10n.Arg.int(count)], countIndex: 0) }
         /// {count, plural, one {# post here. {action}} other {# posts here. {action}}}
         public static func clusterPostsAction(count: Int, action: String) -> String { L10n.plural("places.clusterPostsAction", count: count, english: L10n.Forms(one: "%1$lld post here. %2$@", other: "%1$lld posts here. %2$@"), [L10n.Arg.int(count), L10n.Arg.string(action)], countIndex: 0) }
-        /// {count, plural, one {# community here. Zoom in} other {# communities here. Zoom in}}
-        public static func clusterSpaces(count: Int) -> String { L10n.plural("places.clusterSpaces", count: count, english: L10n.Forms(one: "%1$lld community here. Zoom in", other: "%1$lld communities here. Zoom in"), [L10n.Arg.int(count)], countIndex: 0) }
-        /// {count, plural, one {# community} other {# communities}}
-        public static func clusterSpacesTitle(count: Int) -> String { L10n.plural("places.clusterSpacesTitle", count: count, english: L10n.Forms(one: "%1$lld community", other: "%1$lld communities"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# space here. Zoom in} other {# spaces here. Zoom in}}
+        public static func clusterSpaces(count: Int) -> String { L10n.plural("places.clusterSpaces", count: count, english: L10n.Forms(one: "%1$lld space here. Zoom in", other: "%1$lld spaces here. Zoom in"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# space} other {# spaces}}
+        public static func clusterSpacesTitle(count: Int) -> String { L10n.plural("places.clusterSpacesTitle", count: count, english: L10n.Forms(one: "%1$lld space", other: "%1$lld spaces"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Community listing
         public static var communityListing: String { L10n.string("places.communityListing", "Community listing") }
         /// Date and time
@@ -7021,10 +7021,10 @@ extension L10n {
         public static var gatheringJustEnded: String { L10n.string("places.gatheringJustEnded", "Event · just ended") }
         /// Event · now
         public static var gatheringNow: String { L10n.string("places.gatheringNow", "Event · now") }
-        /// Community
-        public static var gatheringSpace: String { L10n.string("places.gatheringSpace", "Community") }
-        /// Community · {kind}
-        public static func gatheringSpaceKind(kind: String) -> String { L10n.format("places.gatheringSpaceKind", "Community · %1$@", [L10n.Arg.string(kind)]) }
+        /// Space
+        public static var gatheringSpace: String { L10n.string("places.gatheringSpace", "Space") }
+        /// Space · {kind}
+        public static func gatheringSpaceKind(kind: String) -> String { L10n.format("places.gatheringSpaceKind", "Space · %1$@", [L10n.Arg.string(kind)]) }
         /// Event · starts in {span}
         public static func gatheringStartsIn(span: String) -> String { L10n.format("places.gatheringStartsIn", "Event · starts in %1$@", [L10n.Arg.string(span)]) }
         /// Here
@@ -7059,8 +7059,8 @@ extension L10n {
         public static var mapOfMeetingPlace: String { L10n.string("places.mapOfMeetingPlace", "Map of the meeting place") }
         /// Map of people
         public static var mapOfPeople: String { L10n.string("places.mapOfPeople", "Map of people") }
-        /// Map of communities
-        public static var mapOfSpaces: String { L10n.string("places.mapOfSpaces", "Map of communities") }
+        /// Map of spaces
+        public static var mapOfSpaces: String { L10n.string("places.mapOfSpaces", "Map of spaces") }
         /// Map pins
         public static var mapPins: String { L10n.string("places.mapPins", "Map pins") }
         /// Meeting place
@@ -7139,8 +7139,8 @@ extension L10n {
         public static var seeEvents: String { L10n.string("places.seeEvents", "See events") }
         /// See people
         public static var seePeople: String { L10n.string("places.seePeople", "See people") }
-        /// See communities
-        public static var seeSpaces: String { L10n.string("places.seeSpaces", "See communities") }
+        /// See spaces
+        public static var seeSpaces: String { L10n.string("places.seeSpaces", "See spaces") }
         /// Selected place
         public static var selected: String { L10n.string("places.selected", "Selected place") }
         /// Show results
@@ -7149,6 +7149,8 @@ extension L10n {
         public static var sort: String { L10n.string("places.sort", "Sort") }
         /// Source {name}
         public static func sourceName(name: String) -> String { L10n.format("places.sourceName", "Source %1$@", [L10n.Arg.string(name)]) }
+        /// Space listing
+        public static var spaceListing: String { L10n.string("places.spaceListing", "Space listing") }
         /// {count, plural, other {# h}}
         public static func spanHours(count: Int) -> String { L10n.plural("places.spanHours", count: count, english: L10n.Forms(other: "%1$lld h"), [L10n.Arg.int(count)], countIndex: 0) }
         /// {count, plural, other {# min}}
@@ -7161,8 +7163,8 @@ extension L10n {
         public static var usedBefore: String { L10n.string("places.usedBefore", "Used before") }
         /// View {title} on events map
         public static func viewOnEventsMap(title: String) -> String { L10n.format("places.viewOnEventsMap", "View %1$@ on events map", [L10n.Arg.string(title)]) }
-        /// View {title} on communities map
-        public static func viewOnSpacesMap(title: String) -> String { L10n.format("places.viewOnSpacesMap", "View %1$@ on communities map", [L10n.Arg.string(title)]) }
+        /// View {title} on spaces map
+        public static func viewOnSpacesMap(title: String) -> String { L10n.format("places.viewOnSpacesMap", "View %1$@ on spaces map", [L10n.Arg.string(title)]) }
         /// View people
         public static var viewPeople: String { L10n.string("places.viewPeople", "View people") }
         /// View profile
@@ -7670,8 +7672,8 @@ extension L10n {
         public static var onlyYou: String { L10n.string("posts.onlyYou", "Only you can see it.") }
         /// Only you can see it until then.
         public static var onlyYouUntilThen: String { L10n.string("posts.onlyYouUntilThen", "Only you can see it until then.") }
-        /// Open community
-        public static var openCommunityReference: String { L10n.string("posts.openCommunityReference", "Open community") }
+        /// Open space
+        public static var openCommunityReference: String { L10n.string("posts.openCommunityReference", "Open space") }
         /// Open event
         public static var openEventReference: String { L10n.string("posts.openEventReference", "Open event") }
         /// Open original
@@ -9589,8 +9591,8 @@ extension L10n {
         public static var spotlightPost: String { L10n.string("settings.spotlightPost", "Post") }
         /// Post by {name}
         public static func spotlightPostBy(name: String) -> String { L10n.format("settings.spotlightPostBy", "Post by %1$@", [L10n.Arg.string(name)]) }
-        /// Profiles, events, communities and posts can appear in system search. The index stays on this device. Turning this off removes it.
-        public static var spotlightSummary: String { L10n.string("settings.spotlightSummary", "Profiles, events, communities and posts can appear in system search. The index stays on this device. Turning this off removes it.") }
+        /// Profiles, events, spaces and posts can appear in system search. The index stays on this device. Turning this off removes it.
+        public static var spotlightSummary: String { L10n.string("settings.spotlightSummary", "Profiles, events, spaces and posts can appear in system search. The index stays on this device. Turning this off removes it.") }
         /// Show SocialHub in Spotlight
         public static var spotlightTitle: String { L10n.string("settings.spotlightTitle", "Show SocialHub in Spotlight") }
         /// Photos, videos, voice messages and files from your chats are kept on this device, so they open at once, also when the server’s copy is gone.
@@ -9673,8 +9675,8 @@ extension L10n {
     public enum Shell {
         /// Add event
         public static var addEvent: String { L10n.string("shell.addEvent", "Add event") }
-        /// Add community
-        public static var addSpace: String { L10n.string("shell.addSpace", "Add community") }
+        /// Add space
+        public static var addSpace: String { L10n.string("shell.addSpace", "Add space") }
         /// Added only to this browser demo.
         public static var addedDemoOnly: String { L10n.string("shell.addedDemoOnly", "Added only to this browser demo.") }
         /// SocialHub couldn’t open
@@ -9747,8 +9749,8 @@ extension L10n {
         public static var filterPosts: String { L10n.string("shell.filterPosts", "Filter posts") }
         /// Filter profile
         public static var filterProfile: String { L10n.string("shell.filterProfile", "Filter profile") }
-        /// Filter communities
-        public static var filterSpaces: String { L10n.string("shell.filterSpaces", "Filter communities") }
+        /// Filter spaces
+        public static var filterSpaces: String { L10n.string("shell.filterSpaces", "Filter spaces") }
         /// You’re going! Added to your events.
         public static var goingAdded: String { L10n.string("shell.goingAdded", "You’re going! Added to your events.") }
         /// You’re no longer marked as going.
@@ -9769,8 +9771,8 @@ extension L10n {
         public static var kindProject: String { L10n.string("shell.kindProject", "Project") }
         /// Projects
         public static var kindProjects: String { L10n.string("shell.kindProjects", "Projects") }
-        /// Community
-        public static var kindSpace: String { L10n.string("shell.kindSpace", "Community") }
+        /// Space
+        public static var kindSpace: String { L10n.string("shell.kindSpace", "Space") }
         /// Later
         public static var later: String { L10n.string("shell.later", "Later") }
         /// Loading preview…
@@ -9795,8 +9797,8 @@ extension L10n {
         public static var newEventTitle: String { L10n.string("shell.newEventTitle", "Make a plan. Invite your people.") }
         /// New post
         public static var newPost: String { L10n.string("shell.newPost", "New post") }
-        /// New community
-        public static var newSpace: String { L10n.string("shell.newSpace", "New community") }
+        /// New space
+        public static var newSpace: String { L10n.string("shell.newSpace", "New space") }
         /// A new place for people to meet. Created in this browser demo.
         public static var newSpaceDescription: String { L10n.string("shell.newSpaceDescription", "A new place for people to meet. Created in this browser demo.") }
         /// A new place to connect.
@@ -9851,8 +9853,8 @@ extension L10n {
         public static var searchPosts: String { L10n.string("shell.searchPosts", "Search posts") }
         /// Search profile
         public static var searchProfile: String { L10n.string("shell.searchProfile", "Search profile") }
-        /// Search communities
-        public static var searchSpaces: String { L10n.string("shell.searchSpaces", "Search communities") }
+        /// Search spaces
+        public static var searchSpaces: String { L10n.string("shell.searchSpaces", "Search spaces") }
         /// Search this section
         public static var searchThisSection: String { L10n.string("shell.searchThisSection", "Search this section") }
         /// Add contact
@@ -9869,20 +9871,20 @@ extension L10n {
         public static var sortNewest: String { L10n.string("shell.sortNewest", "Newest") }
         /// Upcoming
         public static var sortUpcoming: String { L10n.string("shell.sortUpcoming", "Upcoming") }
-        /// Community added.
-        public static var spaceAdded: String { L10n.string("shell.spaceAdded", "Community added.") }
-        /// Your community has been added to the demo.
-        public static var spaceAddedDemo: String { L10n.string("shell.spaceAddedDemo", "Your community has been added to the demo.") }
-        /// Community name
-        public static var spaceName: String { L10n.string("shell.spaceName", "Community name") }
+        /// Space added.
+        public static var spaceAdded: String { L10n.string("shell.spaceAdded", "Space added.") }
+        /// Your space has been added to the demo.
+        public static var spaceAddedDemo: String { L10n.string("shell.spaceAddedDemo", "Your space has been added to the demo.") }
+        /// Space name
+        public static var spaceName: String { L10n.string("shell.spaceName", "Space name") }
         /// Space saved.
         public static var spaceSaved: String { L10n.string("shell.spaceSaved", "Space saved.") }
         /// Space removed from saved.
         public static var spaceUnsaved: String { L10n.string("shell.spaceUnsaved", "Space removed from saved.") }
-        /// Communities around
-        public static var spacesAround: String { L10n.string("shell.spacesAround", "Communities around") }
-        /// Communities nearby
-        public static var spacesNearby: String { L10n.string("shell.spacesNearby", "Communities nearby") }
+        /// Spaces around
+        public static var spacesAround: String { L10n.string("shell.spacesAround", "Spaces around") }
+        /// Spaces nearby
+        public static var spacesNearby: String { L10n.string("shell.spacesNearby", "Spaces nearby") }
         /// Start a chat
         public static var startChat: String { L10n.string("shell.startChat", "Start a chat") }
         /// Start time
@@ -9918,68 +9920,68 @@ extension L10n {
         public static var a11yShowsMap: String { L10n.string("spaces.a11yShowsMap", "Shows the map") }
         /// A new place to connect.
         public static var addHeading: String { L10n.string("spaces.addHeading", "A new place to connect.") }
-        /// Add community
-        public static var addSpace: String { L10n.string("spaces.addSpace", "Add community") }
-        /// Your community has been added to the demo.
-        public static var addedToDemo: String { L10n.string("spaces.addedToDemo", "Your community has been added to the demo.") }
+        /// Add space
+        public static var addSpace: String { L10n.string("spaces.addSpace", "Add space") }
+        /// Your space has been added to the demo.
+        public static var addedToDemo: String { L10n.string("spaces.addedToDemo", "Your space has been added to the demo.") }
         /// One address per line
         public static var addressPerLine: String { L10n.string("spaces.addressPerLine", "One address per line") }
-        /// All communities
-        public static var allSpaces: String { L10n.string("spaces.allSpaces", "All communities") }
+        /// All spaces
+        public static var allSpaces: String { L10n.string("spaces.allSpaces", "All spaces") }
         /// Also meets here
         public static var alsoMeetsHere: String { L10n.string("spaces.alsoMeetsHere", "Also meets here") }
         /// Come say hello
         public static var comeSayHello: String { L10n.string("spaces.comeSayHello", "Come say hello") }
-        /// Communities
-        public static var communitySpaces: String { L10n.string("spaces.communitySpaces", "Communities") }
-        /// No communities match your search.
-        public static var emptyNoMatch: String { L10n.string("spaces.emptyNoMatch", "No communities match your search.") }
-        /// There are no communities yet.
-        public static var emptyNone: String { L10n.string("spaces.emptyNone", "There are no communities yet.") }
-        /// You haven’t saved any matching communities yet.
-        public static var emptySaved: String { L10n.string("spaces.emptySaved", "You haven’t saved any matching communities yet.") }
+        /// Spaces
+        public static var communitySpaces: String { L10n.string("spaces.communitySpaces", "Spaces") }
+        /// No spaces match your search.
+        public static var emptyNoMatch: String { L10n.string("spaces.emptyNoMatch", "No spaces match your search.") }
+        /// There are no spaces yet.
+        public static var emptyNone: String { L10n.string("spaces.emptyNone", "There are no spaces yet.") }
+        /// You haven’t saved any matching spaces yet.
+        public static var emptySaved: String { L10n.string("spaces.emptySaved", "You haven’t saved any matching spaces yet.") }
         /// Familiar faces
         public static var familiarFaces: String { L10n.string("spaces.familiarFaces", "Familiar faces") }
-        /// Community name
-        public static var fieldName: String { L10n.string("spaces.fieldName", "Community name") }
+        /// Space name
+        public static var fieldName: String { L10n.string("spaces.fieldName", "Space name") }
         /// Saved
         public static var filterSaved: String { L10n.string("spaces.filterSaved", "Saved") }
-        /// Filter communities
-        public static var filterSpaces: String { L10n.string("spaces.filterSpaces", "Filter communities") }
-        /// Loading the community…
-        public static var loadingSpace: String { L10n.string("spaces.loadingSpace", "Loading the community…") }
+        /// Filter spaces
+        public static var filterSpaces: String { L10n.string("spaces.filterSpaces", "Filter spaces") }
+        /// Loading the space…
+        public static var loadingSpace: String { L10n.string("spaces.loadingSpace", "Loading the space…") }
         /// navigate
         public static var navigate: String { L10n.string("spaces.navigate", "navigate") }
-        /// Communities nearby
-        public static var nearby: String { L10n.string("spaces.nearby", "Communities nearby") }
+        /// Spaces nearby
+        public static var nearby: String { L10n.string("spaces.nearby", "Spaces nearby") }
         /// Make this your next place
         public static var nextPlace: String { L10n.string("spaces.nextPlace", "Make this your next place") }
         /// No familiar visits recorded yet.
         public static var noFamiliarVisits: String { L10n.string("spaces.noFamiliarVisits", "No familiar visits recorded yet.") }
-        /// No website is available for this community.
-        public static var noWebsite: String { L10n.string("spaces.noWebsite", "No website is available for this community.") }
-        /// No website is provided for this sample community.
-        public static var noWebsiteSample: String { L10n.string("spaces.noWebsiteSample", "No website is provided for this sample community.") }
+        /// No website is available for this space.
+        public static var noWebsite: String { L10n.string("spaces.noWebsite", "No website is available for this space.") }
+        /// No website is provided for this sample space.
+        public static var noWebsiteSample: String { L10n.string("spaces.noWebsiteSample", "No website is provided for this sample space.") }
         /// Other meeting places (optional)
         public static var otherMeetingPlaces: String { L10n.string("spaces.otherMeetingPlaces", "Other meeting places (optional)") }
         /// Save
         public static var save: String { L10n.string("spaces.save", "Save") }
         /// Saved
         public static var saved: String { L10n.string("spaces.saved", "Saved") }
-        /// Search communities
-        public static var searchSpaces: String { L10n.string("spaces.searchSpaces", "Search communities") }
-        /// Search communities…
-        public static var searchSpacesPrompt: String { L10n.string("spaces.searchSpacesPrompt", "Search communities…") }
-        /// Sign in to save a community.
-        public static var signInToSave: String { L10n.string("spaces.signInToSave", "Sign in to save a community.") }
-        /// Community saved.
-        public static var spaceSaved: String { L10n.string("spaces.spaceSaved", "Community saved.") }
-        /// Community removed from saved.
-        public static var spaceUnsaved: String { L10n.string("spaces.spaceUnsaved", "Community removed from saved.") }
+        /// Search spaces
+        public static var searchSpaces: String { L10n.string("spaces.searchSpaces", "Search spaces") }
+        /// Search spaces…
+        public static var searchSpacesPrompt: String { L10n.string("spaces.searchSpacesPrompt", "Search spaces…") }
+        /// Sign in to save a space.
+        public static var signInToSave: String { L10n.string("spaces.signInToSave", "Sign in to save a space.") }
+        /// Space saved.
+        public static var spaceSaved: String { L10n.string("spaces.spaceSaved", "Space saved.") }
+        /// Space removed from saved.
+        public static var spaceUnsaved: String { L10n.string("spaces.spaceUnsaved", "Space removed from saved.") }
         /// It may have been removed, or it isn’t listed for you.
         public static var unavailableBody: String { L10n.string("spaces.unavailableBody", "It may have been removed, or it isn’t listed for you.") }
-        /// This community isn’t available
-        public static var unavailableTitle: String { L10n.string("spaces.unavailableTitle", "This community isn’t available") }
+        /// This space isn’t available
+        public static var unavailableTitle: String { L10n.string("spaces.unavailableTitle", "This space isn’t available") }
         /// {count, plural, one {{name} and # other were here} other {{name} and # others were here}}
         public static func visitorsMore(count: Int, name: String) -> String { L10n.plural("spaces.visitorsMore", count: count, english: L10n.Forms(one: "%2$@ and %1$lld other were here", other: "%2$@ and %1$lld others were here"), [L10n.Arg.int(count), L10n.Arg.string(name)], countIndex: 0) }
         /// {name} was here
@@ -10734,14 +10736,22 @@ extension L10n {
         public static var speakMessageFailed: String { L10n.string("voice.speakMessageFailed", "Couldn’t speak this message.") }
         /// Download speech model
         public static var speechDownloadAction: String { L10n.string("voice.speechDownloadAction", "Download speech model") }
+        /// {received} MB of {total} MB downloaded
+        public static func speechDownloadAmount(received: String, total: String) -> String { L10n.format("voice.speechDownloadAmount", "%1$@ MB of %2$@ MB downloaded", [L10n.Arg.string(received), L10n.Arg.string(total)]) }
         /// Download speech model?
         public static var speechDownloadAsk: String { L10n.string("voice.speechDownloadAsk", "Download speech model?") }
         /// Cancel download
         public static var speechDownloadCancel: String { L10n.string("voice.speechDownloadCancel", "Cancel download") }
+        /// Speech model download
+        public static var speechDownloadDetails: String { L10n.string("voice.speechDownloadDetails", "Speech model download") }
         /// Couldn’t download the speech model. Try again.
         public static var speechDownloadFailed: String { L10n.string("voice.speechDownloadFailed", "Couldn’t download the speech model. Try again.") }
-        /// Supertonic 3 needs a one-time {size} download. Messages are spoken on this device. You can remove the model in Settings → Storage.
-        public static func speechDownloadNote(size: String) -> String { L10n.format("voice.speechDownloadNote", "Supertonic 3 needs a one-time %1$@ download. Messages are spoken on this device. You can remove the model in Settings → Storage.", [L10n.Arg.string(size)]) }
+        /// Supertonic 3 needs a one-time {size} download. It uses Wi-Fi by default. Messages are spoken on this device. You can remove the model in Settings → Storage.
+        public static func speechDownloadNote(size: String) -> String { L10n.format("voice.speechDownloadNote", "Supertonic 3 needs a one-time %1$@ download. It uses Wi-Fi by default. Messages are spoken on this device. You can remove the model in Settings → Storage.", [L10n.Arg.string(size)]) }
+        /// Speech download, {percent, number}%. Show details
+        public static func speechDownloadProgress(percent: Int) -> String { L10n.format("voice.speechDownloadProgress", "Speech download, %1$lld%%. Show details", [L10n.Arg.int(percent)]) }
+        /// {speed} MB/s
+        public static func speechDownloadSpeed(speed: String) -> String { L10n.format("voice.speechDownloadSpeed", "%1$@ MB/s", [L10n.Arg.string(speed)]) }
         /// Downloading speech model…
         public static var speechDownloading: String { L10n.string("voice.speechDownloading", "Downloading speech model…") }
         /// Supertonic 3 · {size}
@@ -10758,6 +10768,8 @@ extension L10n {
         public static var speechRemoving: String { L10n.string("voice.speechRemoving", "Removing speech model…") }
         /// The speech model is unavailable.
         public static var speechUnavailable: String { L10n.string("voice.speechUnavailable", "The speech model is unavailable.") }
+        /// Waiting for Wi-Fi…
+        public static var speechWaitingForWifi: String { L10n.string("voice.speechWaitingForWifi", "Waiting for Wi-Fi…") }
         /// Recording didn’t start.
         public static var startFailed: String { L10n.string("voice.startFailed", "Recording didn’t start.") }
         /// Stop recording
@@ -10885,8 +10897,8 @@ extension L10n {
         public static func commentsCount(count: Int) -> String { L10n.plural("watch.commentsCount", count: count, english: L10n.Forms(one: "%1$lld comment", other: "%1$lld comments"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Community Guidelines
         public static var communityGuidelines: String { L10n.string("watch.communityGuidelines", "Community Guidelines") }
-        /// Community listing
-        public static var communityListing: String { L10n.string("watch.communityListing", "Community listing") }
+        /// Space listing
+        public static var communityListing: String { L10n.string("watch.communityListing", "Space listing") }
         /// Write, dictate or scribble…
         public static var composePlaceholder: String { L10n.string("watch.composePlaceholder", "Write, dictate or scribble…") }
         /// What’s happening?
@@ -10957,8 +10969,8 @@ extension L10n {
         public static var liked: String { L10n.string("watch.liked", "Liked") }
         /// List
         public static var list: String { L10n.string("watch.list", "List") }
-        /// Community listing from {source}
-        public static func listingFrom(source: String) -> String { L10n.format("watch.listingFrom", "Community listing from %1$@", [L10n.Arg.string(source)]) }
+        /// Listing from {source}
+        public static func listingFrom(source: String) -> String { L10n.format("watch.listingFrom", "Listing from %1$@", [L10n.Arg.string(source)]) }
         /// Lives in:
         public static var livesIn: String { L10n.string("watch.livesIn", "Lives in:") }
         /// Loading private picture

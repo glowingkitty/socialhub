@@ -3569,6 +3569,7 @@ export interface MessageParams {
   "places.showResults": undefined;
   "places.sort": undefined;
   "places.sourceName": { "name": string | number };
+  "places.spaceListing": undefined;
   "places.spanHours": { "count": number };
   "places.spanMinutes": { "count": number };
   "places.suggestions": undefined;
@@ -5434,10 +5435,14 @@ export interface MessageParams {
   "voice.speakMessage": undefined;
   "voice.speakMessageFailed": undefined;
   "voice.speechDownloadAction": undefined;
+  "voice.speechDownloadAmount": { "received": string | number; "total": string | number };
   "voice.speechDownloadAsk": undefined;
   "voice.speechDownloadCancel": undefined;
+  "voice.speechDownloadDetails": undefined;
   "voice.speechDownloadFailed": undefined;
   "voice.speechDownloadNote": { "size": string | number };
+  "voice.speechDownloadProgress": { "percent": number };
+  "voice.speechDownloadSpeed": { "speed": string | number };
   "voice.speechDownloading": undefined;
   "voice.speechModelSize": { "size": string | number };
   "voice.speechRemoveAction": undefined;
@@ -5446,6 +5451,7 @@ export interface MessageParams {
   "voice.speechRemoveNote": { "size": string | number };
   "voice.speechRemoving": undefined;
   "voice.speechUnavailable": undefined;
+  "voice.speechWaitingForWifi": undefined;
   "voice.startFailed": undefined;
   "voice.stopRecording": undefined;
   "voice.stopSpeaking": undefined;

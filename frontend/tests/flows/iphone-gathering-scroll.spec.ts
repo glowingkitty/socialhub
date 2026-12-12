@@ -27,7 +27,7 @@ for (const section of ["events", "spaces"]) {
       saveDemo();
     }, { count, section });
     await page.getByRole("navigation", { name: "Main navigation" })
-      .getByRole("link", { name: section === "events" ? "Events" : "Communities", exact: true }).click();
+      .getByRole("link", { name: section === "events" ? "Events" : "Spaces", exact: true }).click();
     const cards = page.locator(fixtureCard);
     await expect(cards).toHaveCount(count);
     await expect(page.locator(".section-map-wrap .leaflet-container")).toHaveCount(1);

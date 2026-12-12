@@ -531,6 +531,19 @@ export const STATES = [
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [{ press: '[data-message-id="m3"]', key: "Shift+F10" }],
     measure: [".chat-message-menu", ".chat-quick-reactions", ".chat-message-row[data-menu-open] .bubble", ".chat-menu-actions"] },
+  { id: "read-aloud-download", path: "/dev/preview/ReadAloudButton", query: { chrome: "0", variant: "consent" },
+    devices: composerDevices, measure: [".read-aloud-sheet", ".storage-confirm-actions"] },
+  { id: "read-aloud-ring", path: "/dev/preview/ReadAloudButton", query: { chrome: "0", variant: "progress" },
+    devices: composerDevices, measure: [".read-aloud-play", ".read-aloud-ring"] },
+  { id: "read-aloud-details", path: "/dev/preview/ReadAloudButton", query: { chrome: "0", variant: "progress" },
+    devices: composerDevices, click: ".read-aloud-play", measure: [".read-aloud-sheet", ".read-aloud-sheet progress"] },
+  { id: "sketch-multiple-strokes", hash: "chats", fresh: true, devices: composerDevices,
+    steps: [openVoiceChat,
+      { click: 'role=button[name="Add a sketch"]', waitFor: ".drawing-surface" },
+      ...[[.23, .22], [.45, .46], [.73, .72]].map(([from, to]) => ({
+        draw: ".drawing-surface", from: [.15, from], to: [.82, to],
+      }))],
+    measure: [".drawing-surface", ".drawing-tools"] },
   { id: "chat-sketch-editor", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [{ click: 'role=button[name="Add a sketch"]', waitFor: "dialog.sketch-editor" }],
@@ -1549,7 +1562,7 @@ async function main() {
           let failed = false;
           for (const step of state.steps ?? []) {
             try {
-              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.wheel ?? step.top ?? step.followLink ?? step.click).first();
+              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.draw ?? step.wheel ?? step.top ?? step.followLink ?? step.click).first();
               if (step.fill) await target.fill(step.value);
               // Open the link a field shows in this tab (share links: the key rides in the fragment).
               else if (step.followLink) {
@@ -1559,6 +1572,14 @@ async function main() {
                 await page.goto(next.href);
               }
               else if (step.top) await page.evaluate(() => window.scrollTo(0, 0));
+              else if (step.draw) {
+                const box = await target.boundingBox();
+                const point = ([x, y]) => [box.x + box.width * x, box.y + box.height * y];
+                await page.mouse.move(...point(step.from));
+                await page.mouse.down();
+                await page.mouse.move(...point(step.to), { steps: 12 });
+                await page.mouse.up();
+              }
               else if (step.wheel) {
                 await target.hover();
                 await page.mouse.wheel(0, step.deltaY);

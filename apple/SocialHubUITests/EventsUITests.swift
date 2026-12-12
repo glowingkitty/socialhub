@@ -44,9 +44,19 @@ final class EventsUITests: SocialHubUITestCase {
         XCTAssertTrue(app.buttons["tab-spaces"].isSelected)
     }
 
+    func testSpacesTabAndHeading() {
+        let app = launch(section: "spaces")
+        let tab = app.buttons["tab-spaces"]
+        waitFor(tab)
+        XCTAssertEqual(tab.label, "Spaces")
+        XCTAssertTrue(tab.isSelected)
+        waitFor(app.staticTexts["Spaces nearby"])
+        snapshot(app, "\(device)-light-spaces")
+    }
+
     func testSpaceSavedToggle() {
         let app = launch(section: "spaces")
-        waitFor(app.staticTexts["Communities nearby"])
+        waitFor(app.staticTexts["Spaces nearby"])
         app.buttons["space-xhain"].tap()
         let save = app.buttons["space-save"]
         waitFor(save)

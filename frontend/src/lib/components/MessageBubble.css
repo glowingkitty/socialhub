@@ -173,3 +173,5 @@
   font-synthesis: style;
   opacity: 0.75;
 }
+
+.bubble-footer[data-component] { display: flex; align-items: center; justify-content: flex-end; gap: .25rem; }
