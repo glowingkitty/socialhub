@@ -80,7 +80,7 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
     await opened(other);
     await showToCamera(other, bytes!);
     await other.getByRole('button', { name: 'Add contact', exact: true }).click();
-    await other.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
+
     await acceptProfileSheet(other, guest);
     await other.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
     await showToCamera(other, null);

@@ -103,10 +103,14 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
     };
   }, []);
   function arrows(event: KeyboardEvent) {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     const list = [...(panel.current?.querySelectorAll<HTMLElement>("[data-menu-item]") ?? [])];
     if (!list.length) return;
     event.preventDefault();
+    if (event.key === "Home" || event.key === "End") {
+      list.at(event.key === "Home" ? 0 : -1)?.focus();
+      return;
+    }
     const index = list.indexOf(document.activeElement as HTMLElement);
     list[(index + (event.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
   }

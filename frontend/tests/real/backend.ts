@@ -197,7 +197,7 @@ export async function addContact(page: Page, c: { name: string; phone?: string; 
   // The scanner opens with the camera: make sure no QR from an earlier test is in front of it.
   await showToCamera(page, null);
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
+
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
   // Fixture people behind the form are marked demo filler only, never real contacts.
   await expect(page.locator('.contact-people .profile-card').filter({ hasText: 'Lena' }).filter({ hasNot: page.locator('.dummy-label') })).toHaveCount(0);

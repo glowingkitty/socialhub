@@ -26,7 +26,7 @@ async function connect(scanner: Page, shower: Page, _scannerName: string, _showe
   await scanner.goto('/#people');
   await showToCamera(scanner, bytes);
   await scanner.getByRole('button', { name: 'Add contact', exact: true }).click();
-  await scanner.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
+
   // The scan continues in the contact form, prefilled from their decrypted private profile.
   await scanner.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
   await showToCamera(scanner, null);

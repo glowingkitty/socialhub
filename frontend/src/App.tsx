@@ -1,3 +1,4 @@
+import BottomSheet from "#lib/components/BottomSheet";
 import AppLockScreen from "#lib/components/AppLockScreen";
 import { startAppLock } from "#lib/app-lock";
 import {
@@ -65,9 +66,9 @@ function Screen({ section }: { section: Section }) {
         return <div className="signal-import-shell"><ContactRecovery onRecover={recoverLocalContacts}
           onClose={() => goto(sectionHref("people", { query: { recover: null } }))} /></div>;
       }
-      return ["contacts", "signal", "telegram"].includes(page.url.searchParams.get("import") ?? "") ? <SignalImportPage url={page.url} /> : <AddContactPage peopleBehind={REAL_BACKEND
-        ? guestAccount ? <GuestBrowse section="people" onSignup={() => guestAccount("signup")} /> : <PeoplePage inShell />
-        : undefined} />;
+      return ["contacts", "signal", "telegram"].includes(page.url.searchParams.get("import") ?? "")
+        ? <SignalImportPage url={page.url} />
+        : <AddContactPage inSheet />;
     case "profile":
       return <ProfilePage />;
   }
@@ -250,6 +251,18 @@ export default function App() {
   else if (/^\/dev\/preview\/?$/.test(page.url.pathname))
     content = <PreviewLibrary />;
   else if (page.url.pathname.startsWith("/dev/preview/")) content = <Preview />;
+  else if (section === "add_contact" && page.url.searchParams.get("recover") !== "contacts")
+    content = (
+      <AppShell section="people">
+        <AnimatedSections section="people" />
+        <BottomSheet aria-label={t("shell.sectionAddContact")} className="add-contact-sheet"
+          onClose={() => goto(sectionHref("people", { preservePanel: false, query: {
+            panel: page.url.searchParams.get("edit") ? `contact:${page.url.searchParams.get("edit")}` : null,
+          } }))}>
+          <Screen section="add_contact" />
+        </BottomSheet>
+      </AppShell>
+    );
   else
     content = (
       <AppShell section={section}>

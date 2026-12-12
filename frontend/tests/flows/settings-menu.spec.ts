@@ -23,7 +23,6 @@ const ITEMS: [SettingsGroup, string, string][] = [
   ['Storage & data', 'heading', 'Storage in this browser'],
   ['Data: export and import', 'button', 'Export my data'],
   ['Data: export and import', 'link', 'Add a contact'],
-  ['Data: export and import', 'link', 'Import contacts'],
   ['Data: export and import', 'link', 'Contact data recovery'],
   ['Legal', 'link', 'Imprint'],
   ['Legal', 'link', 'Terms of Use'],

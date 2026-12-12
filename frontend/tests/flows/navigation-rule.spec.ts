@@ -2,8 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 import { settled } from '../settle';
 
-// Viewing something = top bar + sticky breadcrumb; making something = full-screen task
-// mode with Close (and a small Back inside the flow). Maps are real OSM maps.
+// Details keep the top bar and a sticky breadcrumb. Add contact opens in a bottom sheet.
 
 const phone = (page: Page) => page.viewportSize()!.width < 900;
 const topBar = (page: Page) => page.locator('header.app-header');
@@ -60,14 +59,14 @@ for (const [name, url, crumbName] of [
   });
 }
 
-test('add contact is a full-screen task: Close on the scanner, Back and Close on the form', async ({ page }) => {
+test('add contact keeps Back in view through the scanner and scrolling form', async ({ page }) => {
   await mockPlaces(page);
   // A short viewport, so the form is taller than the screen (with "Where did you meet"
   // collapsed to a button it fits a tall phone without scrolling).
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 600 });
   await page.goto('/#people');
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
+
   // One navigation control: "‹ People" at the top left, no Close.
   const leave = page.getByRole('button', { name: 'Back to people' });
   await expect(leave).toBeInViewport({ ratio: 1 });
@@ -76,13 +75,7 @@ test('add contact is a full-screen task: Close on the scanner, Back and Close on
   expect(box.x).toBeLessThan(panel.x + 80);
   await expect(page.getByRole('link', { name: 'Close add contact' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Back to scanner' })).toHaveCount(0);
-  if (phone(page)) {
-    // Phones: the global top bar is hidden by the task screen (once it has finished entering).
-    await expect.poll(() => topBar(page).getByRole('button', { name: 'Open menu' }).evaluate((element) => {
-      const rect = element.getBoundingClientRect();
-      return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-    })).toBe(false);
-  }
+  await expect(page.getByRole('dialog', { name: 'Add contact' })).toBeVisible();
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
   const form = page.getByRole('region', { name: 'Enter a contact' });
   await form.getByLabel('Name', { exact: true }).fill('Robin Lee');
@@ -93,7 +86,7 @@ test('add contact is a full-screen task: Close on the scanner, Back and Close on
   await expect(form.getByLabel('Take or choose a photo of you two')).toHaveCount(1);
   await expect(form.locator('input[type=file]')).toHaveCount(1);
   // The whole page scrolls (no inner scroll box): the photo circle leaves the screen, Back stays.
-  const scroller = phone(page) ? page.locator('.add-page') : page.getByTestId('contact-desktop-panel');
+  const scroller = page.getByTestId('contact-desktop-panel');
   const inner = await form.evaluate((element) =>
     [...element.querySelectorAll('*')].filter((node) => node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(node).overflowY)).length,
   );

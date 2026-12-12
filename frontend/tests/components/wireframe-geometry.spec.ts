@@ -89,8 +89,6 @@ test('profile page preserves header origin in bare preview and app route',async(
 for(const screen of [
  // Posts: the inline composer (a666093a) and the compact "Your latest post" row (fe012a23)
  // sit above the two-line group heading, so the first other person's card starts lower.
- // People: the import action moved into the Add contact menu in 9539946e, so the first
- // card moves up 68px. Events and Communities still start below their mini map and heading.
  // People starts with the "Shown around …" line, its pull hint (first two visits) and the "In town now" kicker (docs/specs/people-location.md).
  {route:'people',selector:'.people-grid .profile-card',box:{x:15,y:232,width:174,height:174}},
  {route:'posts',selector:'.post-card',box:{x:14,y:416.9,width:362}},

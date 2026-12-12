@@ -13,7 +13,7 @@ const fab = (page: Page) => page.getByRole('button', { name: 'Add contact', exac
 async function openScanner(page: Page) {
   await page.goto('/#people');
   await fab(page).click();
-  await page.getByRole("menuitem", { name: "Add contact", exact: true }).click();
+
   await expect(page.getByRole('heading', { name: 'Tap via NFC or scan QR code' })).toBeVisible();
 }
 

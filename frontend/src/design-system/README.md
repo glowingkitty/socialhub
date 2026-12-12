@@ -13,3 +13,18 @@ node frontend/src/design-system/generate.mjs frontend/src/lib/design/tokens.json
 Append `--check` to verify that the generated files match the source. Commit the source and generated outputs together. Use named palette roles for colours, the shared scales for common values, and component aliases for decisions that apply to one component. Keep feature-specific measurements near their component.
 
 The source represents colours as sRGB hex, font sizes as logical sizes, dimensions as logical lengths, durations in milliseconds, curves as four coordinates, and shadows as offsets, blur and a colour role. The web exporter translates font sizes into rem and Apple uses points with Dynamic Type where applicable. A Compose exporter can map the same data to Color, dp, sp, milliseconds and CubicBezierEasing.
+
+## Sheets and action menus
+
+Creation starts in a bottom sheet on phone, tablet and desktop. The sheet rises from the bottom and
+blurs the app behind it. Respect Reduce Motion. Use web `BottomSheet` and SwiftUI `BottomSheet`.
+Use the shared blurred modal or menu backdrop for all other app-owned overlays. System-owned
+pickers and permission prompts follow their platform presentation.
+
+Open the requested destination directly. Add an intermediate chooser only when the owner has
+explicitly requested one. In People, the plus opens Add contact and the scanner's Import instead
+link opens the contact import flow.
+
+Each menu, list or chooser row that represents an action uses a glyph from the app's icon set.
+Preserve existing semantic colours where the design calls for colour. Solid dots can communicate
+status, selection or pagination. They cannot represent an action.

@@ -26,7 +26,7 @@ async function probe(page: Page) {
 test('no photo scan and no show-my-QR in the scanner; one back button, no Close', async ({ page }) => {
   await page.goto('/#people');
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
+
   await expect(page.getByRole('heading', { name: 'Tap via NFC or scan QR code' })).toBeVisible();
   await expect(page.getByLabel('Scan QR from a photo')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Show my QR' })).toHaveCount(0);

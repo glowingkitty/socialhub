@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 test("imports Signal contacts offline into the normal contacts store", async ({ page, context }) => {
   await page.goto("/#people");
   await page.getByRole("button", { name: "Add contact", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Import contacts", exact: true }).click();
+  await page.getByRole("link", { name: "Import instead", exact: true }).click();
   await page.getByRole("button", { name: "Signal", exact: true }).click();
   await expect(page.getByText(/Processed only on this device/)).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeHidden();
@@ -46,8 +46,7 @@ test("imports Signal contacts offline into the normal contacts store", async ({ 
   context.off("request", recordRequest);
   await context.setOffline(false);
   await page.getByRole("button", { name: "Done", exact: true }).click();
-  await page.getByRole("button", { name: "Add contact", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Import contacts", exact: true }).click();
+  await page.getByRole("link", { name: "Import instead", exact: true }).click();
   await page.getByRole("button", { name: "Signal", exact: true }).click();
   await page.waitForLoadState("networkidle");
   context.on("request", recordRequest);
@@ -59,10 +58,12 @@ test("imports Signal contacts offline into the normal contacts store", async ({ 
   expect(requests).toEqual([]);
 });
 
-test("opens from settings, discards results on close, and rejects an unrelated file", async ({ page }) => {
+test("settings leads to Add contact and closing import discards results", async ({ page }) => {
   await page.goto("/#people");
   await openSettings(page, "Data: export and import");
-  await page.getByRole("link", { name: "Import contacts" }).click();
+  await expect(page.getByRole("link", { name: "Import contacts" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Add a contact" }).click();
+  await page.getByRole("link", { name: "Import instead" }).click();
   await page.getByRole("button", { name: "Signal", exact: true }).click();
   await page.locator('input[type=file][accept]').setInputFiles({
     name: "main.jsonl", mimeType: "application/json", buffer: Buffer.from('{"text":"NEVER-READ"}'),
@@ -180,7 +181,7 @@ test("Unicode imports and corrupted browser contacts survive opening People", as
 test("imports a UTF-8 vCard from the People plus menu", async ({ page }) => {
   await page.goto("/#people");
   await page.getByRole("button", { name: "Add contact", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Import contacts", exact: true }).click();
+  await page.getByRole("link", { name: "Import instead", exact: true }).click();
   await page.getByRole("button", { name: /Device contacts/ }).click();
   await page.locator('input[accept*=".vcf"]').setInputFiles({
     name: "testing.vcf",
