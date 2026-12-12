@@ -38,6 +38,9 @@ struct PostsScreen: View {
     @State private var visibility: PostAudienceFilter = .all
     private var sort: ListSort { model.listSort(for: .posts) }
     @State private var modal: PostsModal?
+    @State private var composer = PostComposerModel()
+    @State private var composerInSheet = false
+    @State private var createSheetHeight: CGFloat?
     @State private var composeRequest = 0
     @State private var composeTap: PostComposerTap?
     /// Posts shown (no infinite scroll): 10 more after each "Show more posts".
@@ -68,8 +71,8 @@ struct PostsScreen: View {
                         withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(id, anchor: .center) }
                     })
                     .opacity(mapOn ? 0 : 1)
-                    .allowsHitTesting(!mapOn)
-                    .accessibilityHidden(mapOn)
+                    .allowsHitTesting(!mapOn && !composerInSheet)
+                    .accessibilityHidden(mapOn || composerInSheet)
                     .onChange(of: composeRequest) { _, _ in reader.scrollTo("discovery-composer", anchor: .top) }
                     // Closing the map clears a tapped place's focus (web PostsOverview `onCollapse`)
                     // and brings the list back with that post in view.
@@ -89,6 +92,7 @@ struct PostsScreen: View {
                          latestID: pinned?.id,
                          focus: focus,
                          open: { ids in present(.posts(ids)) })
+                    .accessibilityHidden(composerInSheet)
                     .transition(postsViewTransition(reduced: reduced))
             }
             if model.overlay == .filter {
@@ -97,6 +101,10 @@ struct PostsScreen: View {
                                  compose: focusComposer)
                     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
                     .zIndex(5)
+            }
+            if composerInSheet {
+                createPostSheet
+                    .zIndex(6)
             }
         }
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded {
@@ -185,10 +193,13 @@ struct PostsScreen: View {
         return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0,
                              collectionMaxWidth: grid ? CollectionLayout.maxWidth : CollectionLayout.postsListMaxWidth) {
             VStack(alignment: .leading, spacing: 12) {
-                PostComposer(focusRequest: composeRequest, pageTap: composeTap)
-                    .frame(maxWidth: CollectionLayout.postsListMaxWidth)
-                    .frame(maxWidth: .infinity)
-                    .id("discovery-composer")
+                if !composerInSheet {
+                    PostComposer(focusRequest: composeRequest, pageTap: composeTap, sharedComposer: composer,
+                                 onSent: closeCreatePostSheet)
+                        .frame(maxWidth: CollectionLayout.postsListMaxWidth)
+                        .frame(maxWidth: .infinity)
+                        .id("discovery-composer")
+                }
                 // A share link: "Opening the shared post…", or the note that it no longer works
                 // (web PostsOverview `top`, SharedVisitPost `where="feed"`).
                 if model.sharedVisit.phase == .loading || model.sharedVisit.phase == .expired {
@@ -352,6 +363,48 @@ struct PostsScreen: View {
 
     // MARK: Modals
 
+    private var createPostSheet: some View {
+        BottomSheet(close: closeCreatePostSheet) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text(L10n.A11y.createPost)
+                            .font(.lexend(20, .bold))
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        Button(action: closeCreatePostSheet) {
+                            Text(verbatim: "×")
+                                .font(.lexend(20.8))
+                                .frame(width: 34, height: 34)
+                                .background(Circle().fill(theme.surfaceSoft))
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(L10n.A11y.closeNewItem)
+                        .accessibilityIdentifier("post-create-close")
+                    }
+                    PostComposer(sharedComposer: composer, onSent: closeCreatePostSheet)
+                }
+                .padding(16)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { createSheetHeight = $0 }
+            }
+            .frame(maxHeight: createSheetHeight ?? .infinity)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(L10n.A11y.createPost)
+            .accessibilityIdentifier("post-create-sheet")
+        }
+        .onAppear { model.sectionModalOpen = true }
+        .onDisappear { model.sectionModalOpen = false }
+    }
+
+    private func closeCreatePostSheet() {
+        guard composerInSheet else { return }
+        composer.picker = nil
+        composerInSheet = false
+        createSheetHeight = nil
+    }
+
     @ViewBuilder
     private func modalContent(_ item: PostsModal) -> some View {
         switch item {
@@ -372,7 +425,10 @@ struct PostsScreen: View {
     private func takePendingAdd() {
         guard model.pendingAdd == .posts else { return }
         model.pendingAdd = nil
-        focusComposer()
+        model.overlay = .none
+        composer.picker = nil
+        composeRequest = 0
+        composerInSheet = true
     }
 
     private func focusComposer() {
