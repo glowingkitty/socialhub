@@ -299,8 +299,13 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
     await expect(messages(owner).locator('[data-system="call"]').filter({ hasText: 'Declined voice call' })).toBeVisible(LONG);
     captions.endStep('The guest declines; the chat says so.');
 
-    // Missed: nobody answers within the ring time (12 s in the test stack).
+    // A declined call stays on screen with "Leave a voice message" and Close (FaceTime;
+    // docs/specs/calls.md "Leave a message").
+    await expect(callScreen(owner).getByRole('button', { name: 'Leave a voice message' })).toBeVisible(LONG);
+    await callScreen(owner).getByRole('button', { name: 'Close' }).click();
     await expect(callScreen(owner)).toHaveCount(0, LONG);
+
+    // Missed: nobody answers within the ring time (12 s in the test stack).
     await owner.getByRole('button', { name: `Call ${friendName}` }).click();
     await expect(incoming(friend)).toBeVisible(LONG);
     await expect(callScreen(owner).getByRole('status')).toHaveText('No answer', { timeout: 60_000 });
@@ -310,6 +315,7 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
     captions.endStep('Nobody answers: “Missed voice call” for the guest.');
 
     // "Always relay" on: even someone met in person never learns the owner's address.
+    await callScreen(owner).getByRole('button', { name: 'Close' }).click();
     await expect(callScreen(owner)).toHaveCount(0, LONG);
     await openSettings(owner, 'Privacy and security');
     await owner.getByRole('switch', { name: 'Always relay calls to hide my IP address' }).check();

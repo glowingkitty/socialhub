@@ -695,7 +695,7 @@ extension CallEngine {
             try? await self?.sleep(.milliseconds(delay))
             guard let self else { return }
             if self.group === s { self.group = nil }
-            if self.current?.id == s.id, self.current?.phase == .ended { self.current = nil }
+            if self.current?.id == s.id, self.current?.phase == .ended, self.current?.keepsEndedScreen != true { self.current = nil }
             self.minimized = false
         }
     }
@@ -1108,7 +1108,7 @@ final class DemoGroupCalls {
         record(call, wasActive ? .completed : .missed, seconds: wasActive ? seconds : 0)
         engine.running[call.chatId] = nil
         later(2500) { [weak self] in
-            if self?.engine.current?.id == call.id { self?.engine.current = nil }
+            if self?.engine.current?.id == call.id, self?.engine.current?.keepsEndedScreen != true { self?.engine.current = nil }
             self?.engine.minimized = false
         }
     }

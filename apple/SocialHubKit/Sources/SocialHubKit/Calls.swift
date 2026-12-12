@@ -774,7 +774,7 @@ public final class CallEngine: CallSurface {
             try? await self?.sleep(.milliseconds(2500))
             guard let self else { return }
             if self.session === s { self.session = nil }
-            if self.current?.id == s.view.id, self.current?.phase == .ended { self.current = nil }
+            if self.current?.id == s.view.id, self.current?.phase == .ended, self.current?.keepsEndedScreen != true { self.current = nil }
             self.minimized = false
         }
     }
@@ -1345,7 +1345,7 @@ public final class DemoCallEngine: CallSurface {
         }
 
         later(2500) { [weak self] in
-            if self?.current?.id == call.id { self?.current = nil }
+            if self?.current?.id == call.id, self?.current?.keepsEndedScreen != true { self?.current = nil }
             self?.minimized = false
         }
     }

@@ -17,7 +17,7 @@ import { events, record as recordDiagnostic, recordRTC } from "#lib/diagnostics/
  * id, `account:join`) and, when meant for one device, `to`.
  */
 import { t } from "#lib/i18n";
-import { calls, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
+import { calls, keepsEndedScreen, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
 import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { toggleAction, transcribeIdle, transcribeStep, type TranscribeEvent } from "./transcribe";
 import { createGroupCalls, type GroupCallRecord } from "./group";
@@ -547,7 +547,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     }
     setTimeout(() => {
       if (session === s) session = null;
-      if (calls.current?.id === s.view.id && calls.current.phase === "ended") calls.current = null;
+      if (calls.current?.id === s.view.id && calls.current.phase === "ended" && !keepsEndedScreen(calls.current)) calls.current = null;
       calls.minimized = false;
     }, 2500);
   }

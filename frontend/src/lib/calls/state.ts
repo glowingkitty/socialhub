@@ -388,3 +388,16 @@ function groupCallLabel(call: { outcome: string; seconds: number; outgoing?: boo
     default: return t("calls.groupLineMissed", { kind });
   }
 }
+
+/**
+ * An outgoing call that ended without reaching anyone (declined, busy, failed, missed; a group
+ * call nobody joined) stays on screen until you choose: "Leave a message" or Close, like FaceTime
+ * (lib/calls/leave-message.ts). Every other ended call clears itself after 2.5 seconds.
+ */
+export function keepsEndedScreen(view: CallView | null | undefined): boolean {
+  if (!view || view.direction !== "outgoing" || view.phase !== "ended" || view.startedAt) return false;
+  if (view.group) {
+    return !view.group.participants.some((p) => !p.self) && (view.ended === "nobody_joined" || view.ended === "failed");
+  }
+  return view.ended === "declined" || view.ended === "busy" || view.ended === "failed" || view.ended === "missed";
+}

@@ -360,6 +360,8 @@ Like FaceTime: when you call and nobody answers, the call screen offers to leave
 - **When**: an outgoing call that is still ringing after **5 seconds**; at once when it was
   declined, busy, missed or couldn't connect. A group call only while **nobody has joined** (and
   when it ended with nobody joining). Never on an answered call, an incoming one or one you ended.
+  Such an unanswered call **stays on screen** with the button and Close until you choose; every
+  other ended call clears itself after 2.5 seconds (`keepsEndedScreen`, web and Apple).
 - **Voice calls**: "Leave a voice message". Tapping it ends the call attempt (history: cancelled),
   opens the chat and starts the voice recorder at once with the call's already open microphone
   (pause, resume, cancel, send). It goes out as a normal end-to-end encrypted voice message with

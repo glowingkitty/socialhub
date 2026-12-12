@@ -6,7 +6,7 @@
  * an account's group call writes ("Group voice call started", "Group voice call · 4 min").
  */
 import { demo, personById, saveDemo } from "#lib/demo";
-import { callLabel, calls, GROUP_SEATS, type CallEnd, type CallMedia, type CallParticipant, type CallView } from "./state";
+import { callLabel, calls, keepsEndedScreen, GROUP_SEATS, type CallEnd, type CallMedia, type CallParticipant, type CallView } from "./state";
 import type { CallRecord } from "#lib/types";
 import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { demoCamera } from "./demo-media";
@@ -102,7 +102,7 @@ export function createDemoGroupCalls() {
     delete calls.running[call.chatId];
     calls.current = { ...call };
     later(2500, () => {
-      if (calls.current?.id === call.id) calls.current = null;
+      if (calls.current?.id === call.id && !keepsEndedScreen(calls.current)) calls.current = null;
       calls.minimized = false;
     });
   }

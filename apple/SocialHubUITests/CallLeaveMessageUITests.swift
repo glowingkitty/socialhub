@@ -49,6 +49,10 @@ final class CallLeaveMessageUITests: SocialHubUITestCase {
         waitFor(leave, timeout: 6)
         XCTAssertEqual(app.staticTexts["call-status"].label, "Declined")
         snapshot(app, "call-leave-message-declined-light")
+        // It stays until you choose (other ended calls clear themselves after 2.5 seconds).
+        pause(3.5)
+        XCTAssertTrue(leave.exists)
+        XCTAssertTrue(app.buttons["Close"].exists)
     }
 
     func testABusyVideoCallOffersAVideoMessage() {

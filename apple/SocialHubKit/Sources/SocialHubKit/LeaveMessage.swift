@@ -60,3 +60,16 @@ public final class LeaveMessage {
         finished.remove(key)
     }
 }
+
+public extension CallView {
+    /// An outgoing call that ended without reaching anyone (declined, busy, failed, missed; a
+    /// group call nobody joined) stays on screen until you choose: "Leave a message" or Close,
+    /// like FaceTime. Every other ended call clears itself after 2.5 seconds (web `keepsEndedScreen`).
+    var keepsEndedScreen: Bool {
+        guard !incoming, phase == .ended, startedAt == nil else { return false }
+        if let group {
+            return !group.participants.contains { !$0.isSelf } && (ended == .nobodyJoined || ended == .failed)
+        }
+        return ended == .declined || ended == .busy || ended == .failed || ended == .missed
+    }
+}
