@@ -67,7 +67,7 @@ struct PostDetailsDialog: View {
             if let links = post.crosspostLinks, !links.isEmpty { PublicCrosspostLinks(links: links) }
         } actions: {
             ChatDialogButton(title: L10n.Common.close, identifier: "post-details-close", action: close)
-            if own {
+            if own && post.poll == nil {
                 ChatDialogButton(title: L10n.Posts.changeAudience, kind: .primary, identifier: "post-details-change") {
                     model.postDialog = .audience(post.id)
                 }

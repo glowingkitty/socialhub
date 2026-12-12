@@ -20,16 +20,17 @@ public struct StoredPostDraft: Codable, Equatable, Sendable {
     public var exactSpot: GeoPoint?
     public var media: [PreparedPostMedia]
     public var includeAudio: Bool?
+    public var poll: PostPollDefinition?
     /// Items the check flagged in this draft (content hashes only): never sent again.
     public var flagged: [FlaggedMedia]?
     public var savedAt: Date
 
     public init(text: String, audience: String, location: PostLocation? = nil, place: MeetingPlace? = nil,
                 locationChoice: String? = nil, exactSpot: GeoPoint? = nil, media: [PreparedPostMedia] = [],
-                flagged: [FlaggedMedia]? = nil, includeAudio: Bool? = nil, savedAt: Date = Date()) {
+                flagged: [FlaggedMedia]? = nil, includeAudio: Bool? = nil, poll: PostPollDefinition? = nil, savedAt: Date = Date()) {
         self.text = text; self.audience = audience; self.location = location; self.place = place
         self.locationChoice = locationChoice; self.exactSpot = exactSpot; self.media = media
-        self.flagged = flagged?.isEmpty == true ? nil : flagged; self.includeAudio = includeAudio; self.savedAt = savedAt
+        self.flagged = flagged?.isEmpty == true ? nil : flagged; self.includeAudio = includeAudio; self.poll = poll; self.savedAt = savedAt
     }
 
     /// The location a restored draft carries (web PostComposer restore): a new draft's as saved;
@@ -40,7 +41,7 @@ public struct StoredPostDraft: Codable, Equatable, Sendable {
         return (restored, nil, restored?.precision == "exact")
     }
 
-    public var isEmpty: Bool { text.isEmpty && media.isEmpty }
+    public var isEmpty: Bool { text.isEmpty && media.isEmpty && poll == nil }
 }
 
 public struct PostDraftStore: Sendable, Equatable {

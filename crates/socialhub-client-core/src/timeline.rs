@@ -110,6 +110,9 @@ impl<T: Transport> Client<T> {
                 view["parent_id"] = record["parent_id"].clone();
                 view["root_id"] = record["root_id"].clone();
                 view["text"] = view["body"]["text"].clone();
+                if view["body"]["poll"].is_object() {
+                    view["poll"] = view["body"]["poll"].clone();
+                }
                 view["media"] = view["body"]["media"].clone();
                 // Own posts: the moderation state of a public post (published, held, ...).
                 view["status"] = record["status"].clone();

@@ -1276,12 +1276,17 @@ impl<T: Transport> Client<T> {
                     "text",
                     "media",
                     "location",
-                    "paid_partnership"
+                    "paid_partnership",
+                    "poll"
                 ]
                 .contains(&k.as_str())))
                 && (payload["paid_partnership"].is_null()
                     || payload["paid_partnership"].is_boolean()),
             "invalid_post"
+        );
+        ensure!(
+            payload["poll"].is_null() || (audience == "public" && parent.is_none()),
+            "public_poll_required"
         );
         if let Some(p) = parent {
             ensure!(schedule_at.is_none(), "invalid_scheduled_post");

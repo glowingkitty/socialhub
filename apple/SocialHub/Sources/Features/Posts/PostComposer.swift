@@ -137,7 +137,7 @@ struct PostComposer: View {
     private typealias Picker = PostComposerModel.Picker
     private var picker: Picker? { composer.picker }
     private var canPost: Bool {
-        composer.hasDraft && !composer.audioBlockedForPublic && picker != .audio && !composer.overText && !composer.publishing && composer.locating.isEmpty && !composer.suspended
+        composer.hasDraft && !composer.audioBlockedForPublic && !composer.pollBlocked && picker != .audio && !composer.overText && !composer.publishing && composer.locating.isEmpty && !composer.suspended
             && composer.paidQuestion == nil && !composer.hasFlags && composer.crossTextIssue == nil
             && !(composer.paused && composer.audience == "public") && composer.overQuota == nil
     }
@@ -149,7 +149,7 @@ struct PostComposer: View {
         return QuotaCopy.note(composer.quota, audience: composer.audience)
     }
     private var expanded: Bool {
-        textFocused || composer.audio != nil || !composer.media.isEmpty || !composer.preparing.isEmpty
+        textFocused || composer.audio != nil || composer.poll != nil || !composer.media.isEmpty || !composer.preparing.isEmpty
             || composer.blocked != nil || composer.publishing || composer.paidQuestion != nil
     }
     private var audienceLabel: String {
@@ -200,6 +200,11 @@ struct PostComposer: View {
                 flagNote(ComposerCopy.textFlagNote(category: flag.category, reason: flag.reason), identifier: "post-text-flag")
             }
             if let clip = composer.audio { audioDraft(clip) }
+            if let poll = composer.poll {
+                PostPollEditor(definition: poll, requiresPublic: composer.audience != "public",
+                               change: composer.changePoll)
+                    .disabled(composer.locked)
+            }
             if !composer.media.isEmpty || !composer.preparing.isEmpty { previews.transition(.opacity) }
             if let first = composer.flaggedItems.first {
                 flagNote(ComposerCopy.mediaFlagNote(count: composer.flaggedItems.count, category: first.category, reason: first.reason),
@@ -826,6 +831,9 @@ struct PostComposer: View {
             if composer.audio == nil {
                 items.append(PostMenuItem(id: "post-record-audio", title: L10n.Composer.recordAudio))
             }
+            if composer.poll == nil {
+                items.append(PostMenuItem(id: "post-add-poll", title: L10n.Posts.pollAdd))
+            }
             items.append(PostMenuItem(id: "post-add-media", title: L10n.Composer.a11yAddMedia))
             if composer.media.count < PostMediaLimits.maxImages && !composer.media.contains(where: \.isVideo) {
                 items.append(PostMenuItem(id: "post-add-sketch", title: L10n.Composer.a11yAddSketch))
@@ -840,6 +848,7 @@ struct PostComposer: View {
     private func runMoreSelection() {
         defer { moreSelection = nil }
         switch moreSelection {
+        case "post-add-poll": composer.changePoll(PostPollDefinition())
         case "post-record-audio": textFocused = false; composer.picker = .audio
         case "post-add-media": pickMedia()
         case "post-add-sketch": textFocused = false; sketch = true

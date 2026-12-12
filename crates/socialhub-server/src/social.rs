@@ -1781,25 +1781,7 @@ async fn post_create(
         if !h["epoch_id"].is_null() || !wrapped.is_null() || d.schedule_audience.is_some() {
             return Err(ApiError::invalid("invalid_public_post"));
         }
-        let o = d
-            .payload
-            .as_object()
-            .ok_or_else(|| ApiError::invalid("invalid_public_body"))?;
-        if !o.contains_key("text")
-            || o.keys()
-                .any(|k| !["text", "location", "media"].contains(&k.as_str()))
-            || (o.contains_key("location") && !valid_location(&d.payload["location"]))
-            || (o.contains_key("media")
-                && !crate::moderation_flow::valid_public_media(&d.payload["media"], &d.media_refs))
-            || d.payload["text"]
-                .as_str()
-                .is_none_or(|t| t.chars().count() > MAX_POST_TEXT)
-        {
-            return Err(ApiError::invalid("invalid_public_body"));
-        }
-        if !o.contains_key("media") && !d.media_refs.is_empty() {
-            return Err(ApiError::invalid("invalid_public_body"));
-        }
+        valid_public_body(&d, false)?;
         crate::moderation_flow::validate_public_documents(&s, &d.payload["media"]).await?;
         if s.settings.allow_development_fixtures && s.settings.moderation.provider == "none" {
             // Development fixtures without a moderation provider stay unchecked fixtures.
@@ -2392,7 +2374,7 @@ fn valid_public_body(d: &PostCreate, comment: bool) -> Result<()> {
     let allowed: &[&str] = if comment {
         &["text"]
     } else {
-        &["text", "location", "media"]
+        &["text", "location", "media", "poll"]
     };
     let max = if comment {
         MAX_COMMENT_TEXT
@@ -2410,6 +2392,9 @@ fn valid_public_body(d: &PostCreate, comment: bool) -> Result<()> {
             .is_none_or(|t| t.chars().count() > max)
     {
         return Err(bad());
+    }
+    if let Some(poll) = o.get("poll") {
+        crate::post_polls::validate(poll)?;
     }
     Ok(())
 }
@@ -2654,6 +2639,9 @@ async fn post_edit(
         if !wrapped.is_null() || !hd["epoch_id"].is_null() {
             return Err(ApiError::invalid("invalid_public_post"));
         }
+        if d.payload["poll"] != old.payload["poll"] {
+            return Err(ApiError::new(409, "post_poll_questions_fixed"));
+        }
         valid_public_body(&d, old.parent_id.is_some())?;
     } else {
         envelope(&d.payload, false)?;
@@ -2818,6 +2806,9 @@ async fn post_audience(
         .ok_or_else(ApiError::unavailable)?;
     if old.author_id != a.id || old.kind != "post" || old.status == "deleted" {
         return Err(ApiError::unavailable());
+    }
+    if old.visibility == "public" && !old.payload["poll"].is_null() {
+        return Err(ApiError::new(409, "post_poll_audience_fixed"));
     }
     if old.parent_id.is_some() {
         // Replies follow the post they answer.

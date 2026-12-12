@@ -38,7 +38,8 @@ struct LatestOwnRow: View {
     static let avatar: CGFloat = 47
 
     var body: some View {
-        let visibleText = SharedPostLink.gatheringReferences(in: post.text).text
+        let caption = SharedPostLink.gatheringReferences(in: post.text).text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let visibleText = caption.isEmpty ? post.poll?.questions.first?.prompt ?? "" : caption
         let excerpt = {
             var copy = post
             copy.text = visibleText

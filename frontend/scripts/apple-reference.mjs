@@ -722,6 +722,13 @@ export const STATES = [
       { click: 'role=button[name="Create demo profile"s]' },
       { click: 'role=button[name="Skip for now"s]', waitFor: 'dialog .signal-sources' },
     ], measure: ["dialog .signal-import h1", "dialog .signal-sources", "dialog .contact-import-privacy"] },
+  { id: "post-composer-questionnaire", path: "/dev/preview/PostComposer", explicit: true, devices: ["iphone", "ipad", "mac"],
+    query: { chrome: "0", variant: "questionnaire" }, measure: [".post-poll-editor", ".post-poll-editor fieldset"] },
+  { id: "post-poll-voted", path: "/dev/preview/PostPoll", explicit: true, devices: ["iphone", "ipad", "mac"],
+    query: { chrome: "0", variant: "firstBallot" },
+    steps: [{ click: 'role=radio[name=/The Harbour/]' }, { click: 'role=radio[name=/Sunday/]' },
+      { click: 'role=button[name="Submit answers"]', waitFor: 'text=Answers saved.' }],
+    measure: [".post-poll", ".post-poll fieldset", ".poll-option"] },
   { id: "post-composer-audioClip", path: "/dev/preview/PostComposer", explicit: true, devices: ["iphone", "ipad", "mac"],
     query: { chrome: "0", variant: "audioClip" }, measure: [".composer-audio", ".composer-tools"] },
   { id: "post-audio-recorder", path: "/dev/preview/PostAudioRecorder", explicit: true, devices: ["iphone", "ipad", "mac"],
@@ -1096,7 +1103,7 @@ STATES.push(
       { click: 'role=button[name="Save"]', waitFor: ".report-error" },
     ], measure: [...editDialogMeasure, ".report-error"],
   })),
-  ...[["post-edit-history", "previousVersions"], ["post-edit-history-guest", "guestHistory"]].map(([id, variant]) => ({
+  ...[["post-edit-history", "previousVersions"], ["post-edit-history-guest", "guestHistory"], ["post-edit-history-shared", "sharedHistory"]].map(([id, variant]) => ({
     id, path: "/dev/preview/PostCard", query: { chrome: "0", variant },
     devices: guestSocialDevices, explicit: true, steps: [
       { click: 'role=button[name="Post options"]' },

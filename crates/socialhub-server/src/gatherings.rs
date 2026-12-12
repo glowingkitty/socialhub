@@ -795,6 +795,22 @@ pub fn moderation_text(payload: &Value) -> String {
             parts.push(t);
         }
     }
+    for question in payload["poll"]["questions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        if let Some(prompt) = question["prompt"].as_str() {
+            parts.push(prompt);
+        }
+        parts.extend(
+            question["options"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str),
+        );
+    }
     for l in payload["links"].as_array().into_iter().flatten() {
         for k in ["label", "url"] {
             if let Some(t) = l[k].as_str() {

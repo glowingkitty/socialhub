@@ -226,6 +226,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   compiled on Linux (`swift build --build-tests`; Linux XCTest can't list the kit's `@MainActor`
   tests, so none ran); app, Watch and UI test files not compiled here. No Apple tests on the Mac.
 
+- `PostPollTests` checks poll drafting and results projection. `PostComposerUITests.testQuestionnaireDraftAndBallot`
+  exercises completing a questionnaire and saving the first ballot. Its named references are
+  `post-composer-questionnaire` and `post-poll-voted` for iPhone, iPad and Mac.
+
 ### 12 December TestFlight feedback
 
 - `DrawingTests.testStrokeTraceAccuracy` replays the web's 34 hand-authored,
@@ -367,6 +371,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - Post edit cutoffs and history. Kit `ModerationTests` checks the three rejection messages and
   dates and fields in the history response. `ModerationUITests` drives all three rejection states
   and opens two versions as a reader, with names matching the web reference screenshots.
+  `PostSharingTests` checks the prior versions returned for private links. The
+  `post-edit-history-shared` XCUITest shows Edit history as the only menu action.
 
 - Image protection. `ProfileCropTests.testNormalizedFaceBoundsDetermineTheSquareCrop` covers the
   shared face geometry. `ProfileImagesUITests` includes the `faceCrop` picker state.
@@ -3798,6 +3804,10 @@ private notice is triggered only on a device running a voice transcription engin
 display available transcripts and currently have no voice transcription engine.
 
 ## Pending web changes
+
+- Questionnaire parity. The browser and SwiftUI use the same question and option limits, one
+  response per question, update states, and public results. Apple uses the platform keyboard and
+  standard safe areas. Compare the named simulator screenshots against the browser references.
 - People request stack "…" menu (11 Dec 2026): on Apple the Report/Block menu opens in place under
   the card's "…" button without the blurred, dimmed backdrop of the web FocusMenu. Follow-up: present
   it on the shell's `AnchoredActionsMenu` layer like the People plus menu.
@@ -3851,7 +3861,8 @@ display available transcripts and currently have no voice transcription engine.
 - Post edit rules and history. Phone and laptop web captures show the three rejection messages and
   the reader’s list of prior versions. The SwiftUI source uses the same menu order, text, dated
   rows and Done action. History spacing, typography, and focus still need a native simulator
-  comparison. Private share links still show the latest revision only on both platforms.
+  comparison. Private share links show the history encrypted for the same key and audience on
+  both clients. Simulator proof of the shared-link menu and history sheet is pending.
 
 - Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). The web references and SwiftUI view review agree on the account rows, actions, defaults and public audience toggles. OS paste and keyboard behavior are allowed differences. The TestFlight invitation belongs to the browser landing screen and Core Spotlight belongs to iOS/iPadOS system search. Simulator evidence is still needed for the native screens and index lifecycle.
 

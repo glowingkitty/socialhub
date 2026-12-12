@@ -8,7 +8,7 @@ import type { PublishAudience } from "./backend/types";
 import { packPostMedia, unpackPostMedia, type StoredPostMedia } from "./stored-post-media";
 import type { PreparedPostMedia } from "./demo-post-media";
 import type { LocationChoice } from "./post-location";
-import type { GeoPoint, MeetingPlace, PostLocation } from "./types";
+import type { GeoPoint, MeetingPlace, PostLocation, PostPollDefinition } from "./types";
 
 /**
  * An item the moderation check flagged in this draft: the SHA-256 hashes of its prepared bytes
@@ -36,6 +36,7 @@ export interface StoredPostDraft {
   media: PreparedPostMedia[];
   audio?: PreparedPostAudio;
   includeAudio?: boolean;
+  poll?: PostPollDefinition;
   /** Items the check flagged in this draft (content hashes only). */
   flagged?: FlaggedMedia[];
   savedAt: string;
@@ -78,7 +79,7 @@ type DraftRecord = Omit<StoredPostDraft, "media" | "audio"> & { media: StoredPos
 export async function loadPostDraft(): Promise<StoredPostDraft | null> {
   try {
     const draft = await transact<DraftRecord | undefined>("readonly", (store) => store.get(KEY));
-    if (!draft || (!draft.text && !draft.media?.length && !draft.audio)) return null;
+    if (!draft || (!draft.text && !draft.media?.length && !draft.audio && !draft.poll)) return null;
     const { audio, ...rest } = draft;
     return {
       ...rest, media: (draft.media ?? []).map(unpackPostMedia),

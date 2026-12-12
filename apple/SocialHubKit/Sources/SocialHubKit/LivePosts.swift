@@ -382,6 +382,7 @@ public enum LivePosts {
         if let revision = json["revision"].int, revision > 0 { post.revision = revision }
         post.editedAt = json["edited_at"].string.flatMap(date)
         post.profilePinnedAt = json["profile_pinned_at"].string.flatMap(date)
+        post.poll = PostPollDefinition(json["poll"])
         if json["paid_partnership"].bool == true { post.paidPartnership = true }
         post.statement = ModerationStatement(json["moderation"]["statement"])
         if let status = json["appeal"]["status"].string {
@@ -497,13 +498,14 @@ extension LiveSession {
     /// because the draft stays in the composer, except the items the check flagged (never sent
     /// again; docs/specs/posting.md "Strikes").
     public func publishPost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
-                            paidPartnership: Bool? = nil, scheduleAt: Date? = nil,
+                            paidPartnership: Bool? = nil, scheduleAt: Date? = nil, poll: PostPollDefinition? = nil,
                             progress: (@MainActor (PostingStage) -> Void)? = nil) async throws -> PublishOutcome {
         guard phase == .signedIn else { throw CoreError.accountRequired }
         let handles = try await uploads.ready(media, publicDraft: audience == "public", progress: progress)
         progress?(audience == "public" ? .checking : .sending)
         var args = LivePosts.publishArgs(text: text, audience: audience, location: location, handles: handles,
                                         videoMinutes: QuotaCopy.videoMinutes(media), paidPartnership: paidPartnership)
+        if let poll { args["poll"] = poll.coreValue }
         if let scheduleAt { args["schedule_at"] = .string(scheduleAt.ISO8601Format()) }
         args["drawings"] = .array(media.map { $0.drawing?.encoded.map(JSONValue.string) ?? .null })
         if let clip = media.first(where: \.isAudio) {
@@ -522,6 +524,16 @@ extension LiveSession {
             try? await refreshFeed()
         }
         return outcome
+    }
+
+    public func pollResults(_ id: String) async throws -> PostPollResults {
+        let result = try await call("post_poll", ["id": .string(id)])
+        return try JSONDecoder().decode(PostPollResults.self, from: Data(result.prettyText.utf8))
+    }
+
+    public func voteInPoll(_ id: String, answers: [Int]) async throws -> PostPollResults {
+        let result = try await call("post_poll_vote", ["id": .string(id), "answers": .array(answers.map { .number(Double($0)) })])
+        return try JSONDecoder().decode(PostPollResults.self, from: Data(result.prettyText.utf8))
     }
 
     public func likePost(_ id: String, like: Bool) async throws {
