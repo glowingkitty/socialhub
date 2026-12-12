@@ -94,11 +94,13 @@ test("a failed accept puts the card back and says so", async ({ page }) => {
 motionTest("the card tilts while dragged and stays a card", { tag: "@motion" }, async ({ page }) => {
   await page.goto("/dev/preview/RequestCards?chrome=0");
   await drag(page, 70);
-  const transform = await page.getByTestId("request-card").evaluate((node) => getComputedStyle(node).transform);
-  const [a, b] = transform.replace(/^matrix\(|\)$/g, "").split(",").map(Number);
-  const degrees = (Math.atan2(b, a) * 180) / Math.PI;
-  expect(degrees).toBeGreaterThan(2);
-  expect(degrees).toBeLessThan(15);
+  // React renders pointer moves on a later tick: wait for the dragged frame, not the resting one.
+  const tilt = () => page.getByTestId("request-card").evaluate((node) => {
+    const [a, b] = getComputedStyle(node).transform.replace(/^matrix\(|\)$/g, "").split(",").map(Number);
+    return (Math.atan2(b, a) * 180) / Math.PI;
+  });
+  await expect.poll(tilt).toBeGreaterThan(2);
+  expect(await tilt()).toBeLessThan(15);
   await expect(page.locator(".request-stamp.accept")).toHaveCSS("opacity", "1");
   const box = (await page.getByTestId("request-card").boundingBox())!;
   expect(box.width).toBeLessThan(400);
