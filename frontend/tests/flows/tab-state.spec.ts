@@ -25,8 +25,14 @@ test('returning to Chats keeps its conversation, scroll position and unsent draf
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Profile details' })).toBeVisible();
 
+  // An unread update that arrives while Posts is open must not move this reading position.
+  await page.evaluate(async () => {
+    const { demo } = await import('/src/lib/demo.ts' as string) as typeof import('../../src/lib/demo');
+    demo.conversations.find(chat => chat.id === 'makers')!.unread = 1;
+  });
   await tab(page, 'Chats');
   await expect(draft).toHaveValue(text);
+  await expect(messages.locator('.chat-unread-divider')).toHaveCount(1);
   await expect.poll(() => messages.evaluate(el => el.scrollTop)).toBe(24);
   await expect(messages.getByText(text, { exact: true })).toHaveCount(0);
   await tab(page, 'Chats');
