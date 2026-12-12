@@ -1,7 +1,7 @@
 // The compact name and consent sheet (opened by `GuestSession.require`; guests enter only their
 // private name since 30 Nov 2026, no username) and the small sheet container it uses (the own
 // name is edited in place in About me since 5 Dec 2026): bottom-anchored on
-// phones, centred from 700pt, over a dimmed backdrop that closes it.
+// phones, centred from 700pt, over a blurred, dimmed backdrop that closes it.
 //
 // Web counterparts: frontend/src/lib/components/LocalProfileForm.tsx, LocalProfileSheet.tsx,
 // LocalProfileSheet.css
@@ -88,13 +88,16 @@ struct LocalNameField: View {
     @Binding var text: String
     var invalid = false
     var identifier: String
+    var focus: FocusState<Bool>.Binding? = nil
     var onSubmit: () -> Void = {}
+    @FocusState private var fieldFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(PrivateName.sheetLabel).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
             TextField("", text: Binding(get: { text }, set: { text = String($0.prefix(PrivateName.maxLength)) }),
                       prompt: Text(PrivateName.sheetPlaceholder).foregroundStyle(theme.muted))
+                .focused(focus ?? $fieldFocused)
                 .font(.lexend(16))
                 .foregroundStyle(theme.ink)
                 .textFieldStyle(.plain)
@@ -122,6 +125,7 @@ struct LocalProfileSheet: View {
     @State private var name = ""
     @State private var agreed = false
     @State private var touched = false
+    @FocusState private var nameFocused: Bool
 
     private var problem: String { PrivateName.problem(name, required: true) }
 
@@ -138,7 +142,7 @@ struct LocalProfileSheet: View {
                 .foregroundStyle(theme.muted)
                 .lineSpacing(3)
                 .accessibilityIdentifier("local-profile-note")
-            LocalNameField(text: $name, invalid: touched && !problem.isEmpty, identifier: "local-profile-name", onSubmit: submit)
+            LocalNameField(text: $name, invalid: touched && !problem.isEmpty, identifier: "local-profile-name", focus: $nameFocused, onSubmit: submit)
             Text(touched && !problem.isEmpty ? problem : PrivateName.sheetHelp)
                 .font(.lexend(13.6, touched && !problem.isEmpty ? .semibold : .regular))
                 .foregroundStyle(touched && !problem.isEmpty ? theme.accent : theme.muted)
@@ -169,7 +173,14 @@ struct LocalProfileSheet: View {
                     .opacity(!problem.isEmpty || !agreed ? 0.6 : 1)
             }
             .padding(.top, 4)
+            if prompt.reason == .profile && model.guest.active && model.guest.isLive {
+                ProfileButton(title: L10n.Onboarding.logIn, kind: .outline, identifier: "local-profile-login", fillsRow: true) {
+                    nameFocused = false
+                    model.guest.profileLoginOpen = true
+                }
+            }
         }
+        .accessibilityHidden(model.guest.profileLoginOpen)
         .onAppear { name = model.guest.name }
         .accessibilityIdentifier("local-profile-sheet")
     }

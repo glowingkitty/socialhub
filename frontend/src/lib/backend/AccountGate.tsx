@@ -7,7 +7,7 @@ import type { InkStroke } from "#lib/drawing";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "qrcode";
 import Modal from "../Modal";
-import { GuestAccount, type GuestAccountTab } from "./guest";
+import { GuestAccount, type GuestAccountTab, type OpenGuestAccount } from "./guest";
 import { observable, useStore } from "../store";
 import { ContactImportFlow } from "../pages/SignalImportPage";
 import ProfilePhotosStep from "../components/ProfilePhotosStep";
@@ -21,7 +21,7 @@ import type { CropPoint } from "../profile-crop";
 import { notify } from "../demo";
 import { adoptStatus, answerUseHere, claimDevice, core, deviceLock, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow, useHere } from "./real";
 import type { CoreConnection, CorePerson, CoreStatus } from "./types";
-import { localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
+import { dismissLocalProfile, localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
 import { nextSignupStep, signupProgress, type ProfileStepId } from "../signup-steps";
 import { accountSheet } from "./account-sheet";
 import { ReauthDialog } from "../components/SecuritySettings";
@@ -476,7 +476,7 @@ function LinkDevice() {
   );
 }
 
-function SignedOut({ initialTab, onClose }: { initialTab: GuestAccountTab; onClose: () => void }) {
+function SignedOut({ initialTab, fromProfile, onClose }: { initialTab: GuestAccountTab; fromProfile?: boolean; onClose: () => void }) {
   const [tab, setTab] = useState(initialTab);
   const tabs = [
     ["signup", "onboarding.signUp"],
@@ -489,11 +489,13 @@ function SignedOut({ initialTab, onClose }: { initialTab: GuestAccountTab; onClo
     <Modal className="ag-card ag-guest-dialog" aria-label={t("onboarding.a11yAccountDialog")} onClose={onClose}>
       <div className="ag-guest-heading">
         <h2>{title}</h2>
-        <button className="ag-guest-close" type="button" aria-label={t("common.close")} onClick={onClose}>
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-        </button>
+        {fromProfile ? <button className="button outline" type="button" onClick={onClose}>{t("common.back")}</button> : (
+          <button className="ag-guest-close" type="button" aria-label={t("common.close")} onClick={onClose}>
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+          </button>
+        )}
       </div>
       <div className="ag-tabs" role="tablist" aria-label={t("onboarding.a11yAccountTabs")}>
         {tabs.map(([id, label]) => (
@@ -732,12 +734,17 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   useStore();
   const sheet = accountSheet.open;
   const setSheet = (open: boolean) => { accountSheet.open = open; };
-  const [guestTab, setGuestTab] = useState<GuestAccountTab | null>(null);
+  const [guestRoute, setGuestRoute] = useState<{ tab: GuestAccountTab; fromProfile: boolean } | null>(null);
+  const openGuestAccount: OpenGuestAccount = (tab, options) => setGuestRoute({ tab, fromProfile: options?.fromProfile ?? false });
   const phase = session.phase;
   useEffect(() => {
-    if (phase === "signed_in") setGuestTab(null);
-    else signupPhotos.step = null;
-  }, [phase]);
+    if (phase !== "signed_in") {
+      signupPhotos.step = null;
+      return;
+    }
+    if (guestRoute?.fromProfile) dismissLocalProfile();
+    setGuestRoute(null);
+  }, [phase, guestRoute]);
   // No username on screen (owner, 28 Nov 2026); tests and styles read the signed-in state here.
   const signedInAs = phase === "signed_in" ? session.status?.account?.username ?? "" : null;
   useEffect(() => {
@@ -762,12 +769,12 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   if (session.phase === "passive") return <OpenElsewhere />;
   if (session.phase !== "signed_in")
     return (
-      <GuestAccount.Provider value={setGuestTab}>
+      <GuestAccount.Provider value={openGuestAccount}>
         {children}
         <UseHereDialog />
-        {guestTab || approve || enterPairCode ? (
-          <SignedOut key={guestTab ?? "login"} initialTab={guestTab ?? "login"} onClose={() => {
-            setGuestTab(null);
+        {guestRoute || approve || enterPairCode ? (
+          <SignedOut key={guestRoute?.tab ?? "login"} initialTab={guestRoute?.tab ?? "login"} fromProfile={guestRoute?.fromProfile} onClose={() => {
+            setGuestRoute(null);
             if (approve || enterPairCode) closeApprove();
           }} />
         ) : null}

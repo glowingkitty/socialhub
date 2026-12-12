@@ -3,6 +3,15 @@
 SwiftUI app matching the web UI demo (`frontend/`, deployed at the Vercel demo) screen for
 screen, with native-only extras. Rules for agents: [AGENTS.md](AGENTS.md).
 
+## Signed-out profile sheet
+
+The top-right profile button opens the name and consent sheet. Continue creates a local
+profile. The secondary Log in button opens the existing account dialog on its Log in tab.
+Back keeps the name and consent draft. Both overlays blur the underlying view. Web uses a
+dialog backdrop filter and Apple uses SwiftUI material, with the usual native safe-area
+and keyboard behavior. Compare `guest-profile-choice` and `guest-profile-login` in the
+web reference and the matching iPhone, iPad and Mac screenshots.
+
 ## Build and verification
 
 Request TestFlight with `scripts/testflight-batch.sh request`. The build Mac signs,

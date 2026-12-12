@@ -64,6 +64,7 @@ free_kb() { df -k "$HOME" | awk 'NR==2 {print $4}'; }
 human() { awk -v k="$1" 'BEGIN { if (k >= 1048576) printf "%.1f GB", k/1048576; else printf "%.0f MB", k/1024 }'; }
 size_kb() { du -sk "$1" 2>/dev/null | awk '{print $1}'; }
 reached() { (( $(free_kb) >= target_gb * 1048576 )); }
+minimum_reached() { (( $(free_kb) >= minimum_gb * 1048576 )); }
 
 # Running total in a file: removals also happen inside pipelines (subshells).
 acc="$(mktemp)"

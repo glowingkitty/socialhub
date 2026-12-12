@@ -256,12 +256,16 @@ struct RootView: View {
                         DeviceApprovalView(code: code) { model.deviceApprovalCode = nil }
                     }
                     .transition(.opacity)
+                } else if model.guest.profileLoginOpen {
+                    GuestSignupPreview(initialTab: "Log in", fromProfile: true, onClose: model.guest.closeProfileLogin) // i18n-ignore: tab id
+                        .transition(.opacity)
                 } else if model.guest.signupOpen {
                     GuestSignupPreview(initialTab: model.guest.signupTab) { model.guest.signupOpen = false }
                         .transition(.opacity)
                 }
             }
             .animation(Motion.fade, value: model.guest.signupOpen)
+            .animation(Motion.fade, value: model.guest.profileLoginOpen)
             .animation(Motion.fade, value: model.deviceApprovalCode)
             .overlay {
                 if showsDesign {

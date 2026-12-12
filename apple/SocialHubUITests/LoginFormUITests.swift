@@ -25,6 +25,39 @@ final class LoginFormUITests: SocialHubUITestCase {
         return app
     }
 
+    func testProfileImageOpensLoginAndBackKeepsDraft() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHReduceMotion", "-SHAppearance", "light", "-SHSection", "people"]
+        app.launch()
+
+        let profile = app.buttons["my-profile"].firstMatch
+        waitFor(profile)
+        profile.tap()
+        let name = app.textFields["local-profile-name"]
+        let login = app.buttons["local-profile-login"]
+        let create = app.buttons["local-profile-continue"]
+        waitFor(login)
+        XCTAssertLessThan(create.frame.maxY, login.frame.minY)
+        snapshot(app, "\(device)-light-guest-profile-choice")
+        typeText(into: name, "Mika")
+        login.tap()
+
+        waitFor(app.buttons["login-passkey"])
+        waitFor(app.textFields["login-email"])
+        XCTAssertTrue(app.secureTextFields["login-password"].exists)
+        XCTAssertFalse(name.exists)
+        snapshot(app, "\(device)-light-guest-profile-login")
+
+        app.buttons["profile-login-back"].tap()
+        waitFor(name)
+        XCTAssertEqual(name.value as? String, "Mika")
+        XCTAssertFalse(app.buttons["login-passkey"].exists)
+        XCTAssertTrue(app.buttons["local-profile-consent"].exists)
+        app.buttons["local-profile-cancel"].tap()
+        XCTAssertTrue(login.waitForNonExistence(timeout: 5))
+    }
+
     func testPasskeyFirstThenEmailAndPasswordAlwaysShown() {
         let app = openLogIn()
         let passkey = app.buttons["login-passkey"], email = app.textFields["login-email"]

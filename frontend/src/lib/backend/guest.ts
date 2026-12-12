@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
 export type GuestAccountTab = "signup" | "login" | "link";
-export const GuestAccount = createContext<((tab: GuestAccountTab) => void) | null>(null);
+export type OpenGuestAccount = (tab: GuestAccountTab, options?: { fromProfile: boolean }) => void;
+export const GuestAccount = createContext<OpenGuestAccount | null>(null);
 export const useGuestAccount = () => useContext(GuestAccount);
