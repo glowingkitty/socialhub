@@ -21,13 +21,20 @@ final class ProfileSectionsUITests: SocialHubUITestCase {
         // iPad uses the wide order when the app is at least 900 pt wide.
         let second = app.frame.width >= 900 ? events : about
         let third = app.frame.width >= 900 ? app.buttons["profile-tab-Projects"] : events
-        let bodyY = max(pager.frame.minY + 45, 80)
-        let left = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.22, dy: bodyY))
-        let right = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.78, dy: bodyY))
-        right.press(forDuration: 0.05, thenDragTo: left, withVelocity: .slow, thenHoldForDuration: 0.1)
+        func dragContent(towardLeadingEdge: Bool) {
+            let bodyY = max(pager.frame.minY + 45, 80)
+            let left = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: app.frame.width * 0.22, dy: bodyY))
+            let right = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: app.frame.width * 0.78, dy: bodyY))
+            let start = towardLeadingEdge ? right : left
+            let end = towardLeadingEdge ? left : right
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        dragContent(towardLeadingEdge: true)
         expectSelected(second)
         snapshot(app, "\(device)-light-profile-section-switched")
-        left.press(forDuration: 0.05, thenDragTo: right, withVelocity: .slow, thenHoldForDuration: 0.1)
+        dragContent(towardLeadingEdge: false)
         expectSelected(posts)
 
         let bar = app.descendants(matching: .any)["profile-tabs"].firstMatch
