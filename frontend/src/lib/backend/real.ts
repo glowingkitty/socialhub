@@ -33,7 +33,7 @@ import { t } from "#lib/i18n";
 import type { PlainMessageKey } from "./errors";
 import { API_URL } from "./mode";
 import { homeFromPlace, sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
-import type { CommunityBackend, CommunityView, GroupBackend, GroupPhoto, SpaceCommunity } from "./types";
+import type { CommunityBackend, CommunityRequest, CommunityView, GroupBackend, GroupPhoto, SpaceCommunity } from "./types";
 import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureReply, PictureVerification, PictureVisibility, ProfilePicture } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
@@ -982,12 +982,12 @@ function registerItemMedia(view: CoreItemView) {
 type SpaceRow = {
   id: string; title: string; category: string; description: string; address: string | null;
   hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
-  listing_source?: ListingSource | null; website?: string | null;
+  listing_source?: ListingSource | null; website?: string | null; owned?: boolean;
   meeting_places?: { id: string; address: string; city: string | null; latitude: number | null; longitude: number | null }[];
 };
 function toSpace(space: SpaceRow): SpaceItem {
   return {
-    id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved, live: true,
+    id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved, live: true, owned: space.owned,
     address: space.address ?? "", hours: space.hours ?? "", city: space.city ?? undefined,
     latitude: space.latitude ?? undefined, longitude: space.longitude ?? undefined,
     distance: space.city ?? "", rating: `${space.saves} saved`, image: "", visitors: [], x: 0, y: 0,
@@ -1546,6 +1546,17 @@ const realCommunities: CommunityBackend = {
     const response = await fetch(`${API_URL}/communities/${encodeURIComponent(id)}`);
     if (!response.ok) throw new Error(t("errors.publicListingsUnavailable"));
     return response.json() as Promise<CommunityView>;
+  },
+  async mine() {
+    if (session.phase !== "signed_in") return [];
+    const result = await core<{ communities: { id: string; title: string; state: string }[] }>("communities_mine");
+    return result.communities.filter(community => community.state === "active");
+  },
+  async requests(id) {
+    return (await core<{ requests: CommunityRequest[] }>("community_requests", { id })).requests;
+  },
+  async decide(id, request, approve) {
+    await core(approve ? "community_approve" : "community_decline", { id, request });
   },
   async join(id, answers) { await core("community_join", { id, answers }); },
   async setHidden(id, hidden) { await core("community_set_hidden", { id, hidden }); },
@@ -2621,6 +2632,10 @@ const realBackend: Backend = {
     },
     async create(space) {
       await core("space_create", space);
+      await realBackend.spaces!.refresh();
+    },
+    async update(id, details) {
+      await core("space_update", { id, details });
       await realBackend.spaces!.refresh();
     },
     async save(id, saved) {

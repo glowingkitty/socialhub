@@ -508,6 +508,10 @@ export const STATES = [
   // Group chats (docs/specs/group-chats.md; GroupChatsUITests): "New group" (the name first, then
   // "Invite people" with the 4 most recent chats and two chosen; owner, 5 Dec 2026), the Friday
   // Makers group chat, and its group info.
+  { id: "community-create", path: "/dev/preview/CommunityCreateSheet", query: { chrome: "0" },
+    measure: ["dialog.community-create-sheet", ".community-create-sheet input", ".community-create-sheet textarea"] },
+  { id: "community-create-from-space", path: "/dev/preview/CommunityCreateSheet", query: { chrome: "0", variant: "fromSpace" },
+    measure: ["dialog.community-create-sheet", ".community-create-sheet input[type=checkbox]"] },
   { id: "chat-new-group", hash: "chats", fresh: true, click: 'role=button[name="Start a new chat"]', steps: [
     { click: 'role=button[name=/New group/]' },
   ], measure: ["dialog.new-group-dialog", ".ng-details input", ".ng-photo", ".ng-actions .button"] },

@@ -4090,6 +4090,8 @@ extension L10n {
         public static var communityJoin: String { L10n.string("groups.communityJoin", "Join") }
         /// Your request is waiting for approval.
         public static var communityJoinPending: String { L10n.string("groups.communityJoinPending", "Your request is waiting for approval.") }
+        /// Join requests
+        public static var communityJoinRequests: String { L10n.string("groups.communityJoinRequests", "Join requests") }
         /// No communities are linked to this Space yet.
         public static var communityLinksEmpty: String { L10n.string("groups.communityLinksEmpty", "No communities are linked to this Space yet.") }
         /// Could not load communities. Try again.
@@ -4100,6 +4102,8 @@ extension L10n {
         public static var communityName: String { L10n.string("groups.communityName", "Community name") }
         /// New chat
         public static var communityNewChat: String { L10n.string("groups.communityNewChat", "New chat") }
+        /// No pending join requests.
+        public static var communityNoRequests: String { L10n.string("groups.communityNoRequests", "No pending join requests.") }
         /// No matching Spaces
         public static var communityNoSpaces: String { L10n.string("groups.communityNoSpaces", "No matching Spaces") }
         /// Official
@@ -4108,6 +4112,10 @@ extension L10n {
         public static var communityOpen: String { L10n.string("groups.communityOpen", "Open join") }
         /// Waiting for approval
         public static var communityPendingLink: String { L10n.string("groups.communityPendingLink", "Waiting for approval") }
+        /// Join questions
+        public static var communityQuestions: String { L10n.string("groups.communityQuestions", "Join questions") }
+        /// Enter up to five questions, one per line.
+        public static var communityQuestionsHint: String { L10n.string("groups.communityQuestionsHint", "Enter up to five questions, one per line.") }
         /// Remove link
         public static var communityRemoveLink: String { L10n.string("groups.communityRemoveLink", "Remove link") }
         /// Request to join
@@ -10209,6 +10217,22 @@ extension L10n {
         public static var comeSayHello: String { L10n.string("spaces.comeSayHello", "Come say hello") }
         /// Spaces
         public static var communitySpaces: String { L10n.string("spaces.communitySpaces", "Spaces") }
+        /// Address
+        public static var editAddress: String { L10n.string("spaces.editAddress", "Address") }
+        /// Category
+        public static var editCategory: String { L10n.string("spaces.editCategory", "Category") }
+        /// City
+        public static var editCity: String { L10n.string("spaces.editCity", "City") }
+        /// Description
+        public static var editDescription: String { L10n.string("spaces.editDescription", "Description") }
+        /// Hours
+        public static var editHours: String { L10n.string("spaces.editHours", "Hours") }
+        /// Name
+        public static var editName: String { L10n.string("spaces.editName", "Name") }
+        /// Edit Space
+        public static var editSpace: String { L10n.string("spaces.editSpace", "Edit Space") }
+        /// Could not save this Space. Try again.
+        public static var editSpaceFailed: String { L10n.string("spaces.editSpaceFailed", "Could not save this Space. Try again.") }
         /// No spaces match your search.
         public static var emptyNoMatch: String { L10n.string("spaces.emptyNoMatch", "No spaces match your search.") }
         /// There are no spaces yet.

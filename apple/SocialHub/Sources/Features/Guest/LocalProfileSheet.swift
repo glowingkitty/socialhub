@@ -14,13 +14,14 @@ struct CompactSheet<Content: View>: View {
     let label: String
     var maxWidth: CGFloat = 420
     var connection = false
+    var bottomAnchored = false
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     let onClose: () -> Void
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         GeometryReader { proxy in
-            let centred = !connection && proxy.size.width >= 700
+            let centred = !connection && !bottomAnchored && proxy.size.width >= 700
             ZStack(alignment: centred ? .center : .bottom) {
                 Color.black.opacity(0.4)
                     .background(.ultraThinMaterial)
@@ -39,7 +40,7 @@ struct CompactSheet<Content: View>: View {
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
                 .frame(maxWidth: min(maxWidth, proxy.size.width - 24))
-                .padding(.bottom, centred ? 0 : 12)
+                .padding(.bottom, centred || bottomAnchored ? 0 : 12)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(label)
                 .accessibilityAddTraits(.isModal)

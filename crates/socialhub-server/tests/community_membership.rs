@@ -57,6 +57,38 @@ fn token(c: &Sdk) -> String {
     c.token.as_str().unwrap().to_owned()
 }
 
+#[test]
+fn starting_a_community_provisions_one_encrypted_general_on_retry() {
+    let s = system();
+    let mut owner = person(&s, "creator", "mls-rs");
+    let id = socialhub_client_core::uid();
+    let details = json!({"id":id,"title":"Repair Club","description":"Fix things together"});
+    let created = owner
+        .create_community_with_general(&details, None, None)
+        .unwrap();
+    assert_eq!(
+        owner
+            .create_community_with_general(&details, None, None)
+            .unwrap(),
+        created
+    );
+    let channel = created["channel_id"].as_str().unwrap();
+    let rows = owner.chat_list().unwrap();
+    assert_eq!(
+        rows["chats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["community_id"] == id)
+            .count(),
+        1
+    );
+    assert_eq!(owner.group_info(channel).unwrap()["name"], "General");
+    owner.send_chat(channel, "See you on Sunday").unwrap();
+    owner.sync_chat(channel).unwrap();
+    assert!(kept(&owner, channel).contains(&"See you on Sunday".to_owned()));
+}
+
 fn removal(adapter: &str) {
     let s = system();
     let mut alice = s.user_adapter("alice", true, adapter);

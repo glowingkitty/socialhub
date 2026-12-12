@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import Modal from "#lib/Modal";
 import { backend } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
-import type { CommunityView } from "#lib/backend/types";
+import type { CommunityRequest, CommunityView } from "#lib/backend/types";
 import { notify } from "#lib/demo";
 import { canCreateGroups } from "#lib/group-chats";
 import { t, useLanguage } from "#lib/i18n";
@@ -16,14 +16,18 @@ interface Props {
   channels: Conversation[];
   onChannel: (id: string) => void;
   onClose: () => void;
+  onJoined?: () => void;
 }
 
-export default function CommunityDetailSheet({ id, channels, onChannel, onClose }: Props) {
+export default function CommunityDetailSheet({ id, channels, onChannel, onClose, onJoined }: Props) {
   useLanguage();
   const heading = useId();
   const [detail, setDetail] = useState<CommunityView>();
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [channelName, setChannelName] = useState("");
+  const [requests, setRequests] = useState<CommunityRequest[]>([]);
+  const [admission, setAdmission] = useState<CommunityView["join_mode"]>("open");
+  const [questionDraft, setQuestionDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const api = backend().communities;
@@ -31,7 +35,16 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose 
   useEffect(() => {
     if (!api) return;
     let active = true;
-    void api.get(id).then(view => { if (active) setDetail(view); }, () => {
+    void api.get(id).then(async view => {
+      if (!active) return;
+      setDetail(view);
+      setAdmission(view.join_mode);
+      setQuestionDraft(view.questions.join("\n"));
+      if (view.admin) {
+        const pending = await api.requests(id);
+        if (active) setRequests(pending);
+      }
+    }).catch(() => {
       if (active) setError(t("groups.communityListError"));
     });
     return () => { active = false; };
@@ -43,7 +56,9 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose 
     setBusy(true);
     try {
       await action();
-      setDetail(await api.get(id));
+      const view = await api.get(id);
+      setDetail(view);
+      if (view.admin) setRequests(await api.requests(id));
     } catch (failure) {
       setError((failure as Error).message.includes("community_full")
         ? t("groups.communityFull") : friendlyError(failure, t("groups.communityListError")));
@@ -77,7 +92,10 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose 
       {api && detail && !member && !pending && !detail.full && canCreateGroups() &&
         <form onSubmit={event => {
           event.preventDefault();
-          void change(() => api.join(id, detail.questions.map((_, index) => answers[index] ?? "")));
+          void change(async () => {
+            await api.join(id, detail.questions.map((_, index) => answers[index] ?? ""));
+            onJoined?.();
+          });
         }}>
           {detail.join_mode === "approval" && detail.questions.map((question, index) =>
             <label key={index}>{question}<textarea required maxLength={500} value={answers[index] ?? ""}
@@ -106,6 +124,33 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose 
             <label>{t("groups.communityChannelName")}<input required maxLength={60} value={channelName} onChange={event => setChannelName(event.target.value)} /></label>
             <button type="submit" className="button outline" disabled={busy || !channelName.trim()}>{t("groups.communityAddChannel")}</button>
           </form>
+          <form onSubmit={event => {
+            event.preventDefault();
+            const questions = admission === "open" ? [] : questionDraft.split("\n").map(line => line.trim()).filter(Boolean);
+            void change(() => api.settings(id, admission, questions, detail.history_policy));
+          }}>
+            <label>{t("groups.communityAdmission")}
+              <select value={admission} disabled={busy} onChange={event => setAdmission(event.target.value as CommunityView["join_mode"])}>
+                <option value="open">{t("groups.communityOpen")}</option>
+                <option value="approval">{t("groups.communityApproval")}</option>
+              </select>
+            </label>
+            {admission === "approval" && <label>{t("groups.communityQuestions")}
+              <textarea rows={3} maxLength={1004} value={questionDraft} onChange={event => setQuestionDraft(event.target.value)} />
+              <small>{t("groups.communityQuestionsHint")}</small>
+            </label>}
+            <button type="submit" className="button outline" disabled={busy}>{t("common.save")}</button>
+          </form>
+          <section aria-label={t("groups.communityJoinRequests")}>
+            <h3>{t("groups.communityJoinRequests")}</h3>
+            {!requests.length && <p>{t("groups.communityNoRequests")}</p>}
+            {requests.map(request => <article key={request.id}>
+              <strong>{request.account.username}</strong>
+              {request.answers.map((answer, index) => <p key={index}>{answer}</p>)}
+              <button type="button" className="button outline" disabled={busy} onClick={() => void change(() => api.decide(id, request.id, true))}>{t("groups.accept")}</button>
+              <button type="button" className="button outline" disabled={busy} onClick={() => void change(() => api.decide(id, request.id, false))}>{t("groups.decline")}</button>
+            </article>)}
+          </section>
           <label className="community-history-setting">{t("groups.communityHistory")}
             <select value={detail.history_policy} disabled={busy} onChange={event => {
               const policy = event.target.value as CommunityView["history_policy"];

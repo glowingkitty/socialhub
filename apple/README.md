@@ -149,6 +149,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Community creation covers the open default and selection from Chats and Spaces in
+  `CommunityCreationUITests`, with matching web reference states. Native uses the
+  system photo picker. Simulator results come from the shared Apple CI queue.
+
+
 - Call transcript as one list and call transcription quality (Marco, 12 Dec 2026):
   `CallTranscriptFileTests` (shared vectors with the web: one continuous list, times, the exported
   text file and its name), `CallSpeechTapeTests` (pieces are lossless, cut at pauses, timed by

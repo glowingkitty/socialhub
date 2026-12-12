@@ -14,6 +14,7 @@ use crate::{array, canonical, decode_json, purpose, text, uid, verify_packet, Cl
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Largest sealed handover plaintext; the newest records that fit are handed over.
@@ -74,15 +75,31 @@ impl<T: Transport> Client<T> {
         body["title"] = json!(title);
         self.post_json("/communities", body)?;
 
-        // A retry after the first commit can reuse the already-created channel.
+        // The community id is randomly generated. Derive a stable, different UUID for
+        // General so retries after an incomplete MLS startup reuse the same channel.
+        let digest = Sha256::digest(format!("socialhub-community-general-v1:{id}").as_bytes());
+        let mut bytes = [0; 16];
+        bytes.copy_from_slice(&digest[..16]);
+        let channel = uuid::Builder::from_random_bytes(bytes)
+            .into_uuid()
+            .to_string();
+        if self.state["outbox"]["chat_id"].as_str() == Some(channel.as_str()) {
+            self.retry_outbox()?;
+        }
         let chats = self.chat_list()?;
-        let existing = array(&chats["chats"])?
-            .iter()
-            .find(|chat| chat["community_id"] == id && chat["sequence"].as_u64().unwrap_or(0) > 0);
-        let channel = match existing {
-            Some(chat) => text(&chat["id"])?.to_owned(),
-            None => self.create_community_general(id, photo, evidence)?,
-        };
+        let existing = array(&chats["chats"])?.iter().any(|chat| {
+            chat["id"] == channel
+                && chat["community_id"] == id
+                && chat["sequence"].as_u64().unwrap_or(0) > 0
+        });
+        if existing {
+            // A response or the photo upload can be lost after the first MLS commit.
+            if photo.is_some() && self.group_info(&channel)?["photo"] != true {
+                self.group_set_photo_checked(&channel, photo, evidence)?;
+            }
+        } else {
+            self.create_community_general(id, &channel, photo, evidence)?;
+        }
         Ok(json!({"id":id,"channel_id":channel}))
     }
 

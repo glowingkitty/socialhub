@@ -212,6 +212,8 @@ struct RootView: View {
             let arguments = ProcessInfo.processInfo.arguments
             if arguments.contains("-SHUITest") && arguments.contains("-SHContactDiscoveryPreview") {
                 ContactDiscoveryPreview(match: arguments.contains("-SHContactDiscoveryMatch"))
+            } else if arguments.contains("-SHUITest") && arguments.contains("-SHCommunityCreatePreview") {
+                CommunityCreatePreview(fromSpace: arguments.contains("-SHCommunityFromSpace"))
             } else {
                 AppShell()
             }

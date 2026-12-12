@@ -37,5 +37,13 @@
   "otherMeetingPlaces": "Weitere Treffpunkte (optional)",
   "addressPerLine": "Eine Adresse pro Zeile",
   "alsoMeetsHere": "Trifft sich auch hier",
-  "noLinkedEvents": "Für diesen Ort sind keine Veranstaltungen geplant."
+  "noLinkedEvents": "Für diesen Ort sind keine Veranstaltungen geplant.",
+  "editSpace": "Ort bearbeiten",
+  "editSpaceFailed": "Der Ort konnte nicht gespeichert werden. Versuche es erneut.",
+  "editName": "Name",
+  "editCategory": "Kategorie",
+  "editDescription": "Beschreibung",
+  "editAddress": "Adresse",
+  "editCity": "Stadt",
+  "editHours": "Öffnungszeiten"
 }

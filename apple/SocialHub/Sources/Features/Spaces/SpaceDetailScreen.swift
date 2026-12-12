@@ -17,6 +17,21 @@ struct SpaceDetailScreen: View {
     private var query: String { model.searches[.spaces] ?? "" }
 
     @State private var websiteInfo = false
+    private enum Tab: String, CaseIterable {
+        case about, events, communities
+        var title: String {
+            switch self {
+            case .about: L10n.Profile.tabAbout
+            case .events: L10n.Common.events
+            case .communities: L10n.Groups.communityTab
+            }
+        }
+    }
+    @State private var tab: Tab = .about
+    @State private var newCommunity = false
+    @State private var editingSpace = false
+    @State private var selectedCommunity: String?
+    @State private var communitiesRevision = 0
 
     var body: some View {
         ScrollViewReader { reader in
@@ -26,6 +41,19 @@ struct SpaceDetailScreen: View {
                 } else {
                     GatheringUnavailable(kind: .space)
                 }
+            }
+        }
+        .overlay {
+            if newCommunity {
+                CommunityCreateView(initialSpace: spaceId, close: { newCommunity = false }, created: {
+                    newCommunity = false
+                    selectedCommunity = $0
+                    communitiesRevision += 1
+                })
+            } else if editingSpace, let space = model.space(spaceId) {
+                SpaceEditView(space: space, close: { editingSpace = false })
+            } else if let selectedCommunity {
+                CommunityDetailView(id: selectedCommunity, close: { self.selectedCommunity = nil })
             }
         }
     }
@@ -55,6 +83,11 @@ struct SpaceDetailScreen: View {
                 .padding(.bottom, 27.2)
             actions(space, reader: reader)
                 .padding(.bottom, websiteInfo || model.isFiller(space: space) ? 16 : 32)
+            if space.owned == true {
+                Button(L10n.Spaces.editSpace) { editingSpace = true }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("space-edit")
+            }
             if !model.isFiller(space: space) { GatheringShareButton(kind: "space", id: space.id) }
             if model.isFiller(space: space) {
                 DummyHint(DemoFiller.Hint.space).padding(.bottom, websiteInfo ? 16 : 32)
@@ -67,7 +100,40 @@ struct SpaceDetailScreen: View {
                     .accessibilityAddTraits(.updatesFrequently)
                     .accessibilityIdentifier("website-note")
             }
-            information(space)
+            HStack(spacing: 8) {
+                ForEach(Tab.allCases, id: \.self) { item in
+                    Button { tab = item } label: {
+                        Text(item.title).font(.lexend(14, .medium))
+                            .foregroundStyle(theme.ink)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(theme.surfaceSoft, in: Capsule())
+                            .overlay(Capsule().strokeBorder(tab == item ? theme.ink : theme.line))
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityAddTraits(tab == item ? .isSelected : [])
+                    .accessibilityIdentifier("space-tab-" + item.rawValue)
+                }
+            }
+            .padding(.bottom, 12)
+            switch tab {
+            case .about:
+                information(space)
+            case .events:
+                let events = model.catalogEvents.filter { $0.spaceId == space.id }
+                VStack(alignment: .leading, spacing: 12) {
+                    if events.isEmpty { Text(L10n.Spaces.noLinkedEvents).font(.lexend(14)) }
+                    ForEach(events) { event in
+                        Button(event.title) { model.openEvent(event.id) }
+                            .buttonStyle(.pressable)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+            case .communities:
+                SpaceCommunitiesView(space: space.id, create: { newCommunity = true }, open: { selectedCommunity = $0 })
+                    .id(communitiesRevision)
+            }
         }
     }
 
@@ -80,7 +146,11 @@ struct SpaceDetailScreen: View {
                 .accessibilityValue(websiteInfo ? L10n.Spaces.a11yExpanded : L10n.Spaces.a11yCollapsed)
             }
             roundAction(L10n.Spaces.navigate, on: false, identifier: "space-navigate") {
-                animate(reduced, Motion.page(reduced:)) { reader.scrollTo("space-location", anchor: .center) }
+                tab = .about
+                Task { @MainActor in
+                    await Task.yield()
+                    animate(reduced, Motion.page(reduced:)) { reader.scrollTo("space-location", anchor: .center) }
+                }
             }
             .accessibilityHint(L10n.Spaces.a11yShowsMap)
             roundAction(space.saved ? L10n.Spaces.saved : L10n.Spaces.save, on: space.saved, identifier: "space-save") {

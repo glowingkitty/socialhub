@@ -37,5 +37,13 @@
   "otherMeetingPlaces": "Other meeting places (optional)",
   "addressPerLine": "One address per line",
   "alsoMeetsHere": "Also meets here",
-  "noLinkedEvents": "No events are scheduled at this Space."
+  "noLinkedEvents": "No events are scheduled at this Space.",
+  "editSpace": "Edit Space",
+  "editSpaceFailed": "Could not save this Space. Try again.",
+  "editName": "Name",
+  "editCategory": "Category",
+  "editDescription": "Description",
+  "editAddress": "Address",
+  "editCity": "City",
+  "editHours": "Hours"
 }

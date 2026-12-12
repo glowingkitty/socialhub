@@ -356,7 +356,7 @@ impl<T: Transport> Client<T> {
         members: &[String],
         photo: Option<(&[u8], &[u8])>,
     ) -> Result<String> {
-        self.create_group_with_community(name, members, photo, None, None)
+        self.create_group_with_community(name, members, photo, None, None, None)
     }
 
     /// `create_group` with the App Attest `evidence` of the official Apple apps for the photo
@@ -368,7 +368,7 @@ impl<T: Transport> Client<T> {
         photo: Option<(&[u8], &[u8])>,
         evidence: Option<&Value>,
     ) -> Result<String> {
-        self.create_group_with_community(name, members, photo, None, evidence)
+        self.create_group_with_community(name, members, photo, None, evidence, None)
     }
 
     pub fn create_community_channel(
@@ -377,16 +377,24 @@ impl<T: Transport> Client<T> {
         name: &str,
         members: &[String],
     ) -> Result<String> {
-        self.create_group_with_community(name, members, None, Some(community_id), None)
+        self.create_group_with_community(name, members, None, Some(community_id), None, None)
     }
 
     pub(crate) fn create_community_general(
         &mut self,
         community_id: &str,
+        channel: &str,
         photo: Option<(&[u8], &[u8])>,
         evidence: Option<&Value>,
     ) -> Result<String> {
-        self.create_group_with_community("General", &[], photo, Some(community_id), evidence)
+        self.create_group_with_community(
+            "General",
+            &[],
+            photo,
+            Some(community_id),
+            evidence,
+            Some(channel),
+        )
     }
 
     fn create_group_with_community(
@@ -396,6 +404,7 @@ impl<T: Transport> Client<T> {
         photo: Option<(&[u8], &[u8])>,
         community_id: Option<&str>,
         evidence: Option<&Value>,
+        requested_id: Option<&str>,
     ) -> Result<String> {
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(
@@ -421,7 +430,7 @@ impl<T: Transport> Client<T> {
                 "409: peer_key_package_pending"
             );
         }
-        let chat = uid();
+        let chat = requested_id.map(str::to_owned).unwrap_or_else(uid);
         let mut request = json!({"id":chat,"adapter":adapter,"members":people,"kind":"group"});
         if let Some(community_id) = community_id {
             request["community_id"] = json!(community_id);

@@ -604,7 +604,7 @@ async fn chat_create(
         return Ok(Json(json!({"id":d.id,"sequence":c.sequence})));
     }
     if let Some(community_id) = &d.community_id {
-        if !crate::community::owns(&mut tx, community_id, &a.id).await? {
+        if !crate::community::can_create_channel(&mut tx, community_id, &a.id).await? {
             return Err(ApiError::unavailable());
         }
         // Only the community's members can be in its channels; membership is what vouches.

@@ -156,6 +156,15 @@ export default function ChatsPage({
   const guestAccount = useGuestAccount();
   const pinDescriptionId = useId();
   const [showLatest, setShowLatest] = useState(false);
+  const [joinedCommunities, setJoinedCommunities] = useState<{ id: string; title: string }[]>([]);
+  const [communityRefresh, setCommunityRefresh] = useState(0);
+  const communities = backend().communities;
+  useEffect(() => {
+    if (!communities || panel || !canCreateGroups()) return;
+    let active = true;
+    void communities.mine().then(rows => { if (active) setJoinedCommunities(rows); }).catch(() => {});
+    return () => { active = false; };
+  }, [communities, panel, communityRefresh, demo.conversations.length, guestAccount]);
 
   const state = useMutableState(() => ({
     selectionOverride: null as string | null,
@@ -271,6 +280,8 @@ export default function ChatsPage({
     communityChannels.set(community.id, [chat]);
     return true;
   });
+  const waitingCommunities = !state.showArchived && !filtering ? joinedCommunities.filter(community =>
+    !demo.conversations.some(chat => chat.community?.id === community.id) && matchesSearch(ui.search, community.title)) : [];
   const now = new Date();
   const recent = listEntries.filter((chat) => !isEarlierChat(chat, now));
   const earlier = listEntries.filter((chat) => isEarlierChat(chat, now));
@@ -1015,6 +1026,8 @@ export default function ChatsPage({
               <button type="button" className="sc-chatspage" onClick={clearFilters}>{t("chats.clearFilter")}</button>
             </p>
           ) : null}
+          {waitingCommunities.map(community => <CommunityChatRow key={community.id} title={community.title} unread={0}
+            onOpen={() => { state.communityId = community.id; }}>{null}</CommunityChatRow>)}
           {state.showArchived ? (
             <div className="sc-chatspage archived-header">
               <button type="button" className="sc-chatspage archived-back" onClick={() => (state.showArchived = false)}>
@@ -1745,6 +1758,7 @@ export default function ChatsPage({
       {state.communityId && backend().communities && <CommunityDetailSheet key={state.communityId} id={state.communityId}
         channels={demo.conversations.filter(chat => chat.community?.id === state.communityId)}
         onChannel={id => { state.communityId = null; select(id); }}
+        onJoined={() => setCommunityRefresh(revision => revision + 1)}
         onClose={() => {
           state.communityId = null;
           const url = new URL(location.href);

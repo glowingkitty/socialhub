@@ -11,6 +11,7 @@ import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
 import InterestFilter from "#lib/components/InterestFilter";
 import InterestChips from "#lib/components/InterestChips";
+import SpaceEditSheet from "#lib/components/SpaceEditSheet";
 import SpaceCommunities from "#lib/components/SpaceCommunities";
 import CommunityListingSource from "#lib/components/CommunityListingSource";
 import { t, useLanguage } from "#lib/i18n";
@@ -82,6 +83,7 @@ export default function SpacesPage({
     filter: "all",
     interests: [] as string[],
     websiteInfo: false,
+    editing: false,
     detailTab: "about" as "about" | "events" | "communities",
   }));
   const refs = useRef({
@@ -124,6 +126,7 @@ export default function SpacesPage({
 
   function select(id: string) {
     state.detailTab = "about";
+    state.editing = false;
     if (inShell || panel) {
       if (id) openPanel({ kind: "space", id });
       else (onClose || closePanel)();
@@ -326,6 +329,10 @@ export default function SpacesPage({
                     </button>
                   </div>
                   {fillerSelected ? <DummyHint>{FILLER_HINT.space}</DummyHint> : null}
+                  {selected.owned && backend().spaces?.update && <button className="button outline" type="button" onClick={() => (state.editing = true)}>
+                    {t("spaces.editSpace")}
+                  </button>}
+                  {state.editing && selected.owned && <SpaceEditSheet key={selected.id} space={selected} onClose={() => (state.editing = false)} />}
                   {!selected.dummy && <GatheringShare kind="space" id={selected.id} />}
                   {state.websiteInfo && !selected.listingSource ? (
                     <>

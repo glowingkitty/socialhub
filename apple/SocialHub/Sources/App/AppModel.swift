@@ -690,6 +690,14 @@ final class AppModel: DemoStateHolder {
             if topRoute != .post(id) { push(.post(id)) }
             return
         }
+        if url.fragment == "chats",
+           let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "community" })?.value,
+           !id.isEmpty, id.utf8.count <= 80,
+           id.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95 }) {
+            select(.chats)
+            openedCommunityId = id
+            return
+        }
         guard let destination = OwnPostDestination(url: url) else { return }
         if let fragment = url.fragment, let origin = AppSection(rawValue: fragment), AppSection.tabs.contains(origin) {
             select(origin)
@@ -698,6 +706,8 @@ final class AppModel: DemoStateHolder {
         }
         openOwnPost(destination)
     }
+
+    var openedCommunityId: String?
 
     func clearOwnPostTarget() {
         guard case .ownPost? = topRoute, var stack = routes[paneOwner] else { return }

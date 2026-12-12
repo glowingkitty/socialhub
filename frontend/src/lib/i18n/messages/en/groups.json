@@ -215,5 +215,9 @@
   "communityHistoryNone": "No history",
   "communityHistoryHelp": "With Full history, anyone admitted can read earlier retained messages.",
   "communityMembershipVisible": "Show my community membership",
-  "communityNewChat": "New chat"
+  "communityNewChat": "New chat",
+  "communityJoinRequests": "Join requests",
+  "communityQuestions": "Join questions",
+  "communityQuestionsHint": "Enter up to five questions, one per line.",
+  "communityNoRequests": "No pending join requests."
 }

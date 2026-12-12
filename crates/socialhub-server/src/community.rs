@@ -493,18 +493,13 @@ pub(crate) fn channel_capacity(s: &AppState) -> usize {
 }
 
 /// The account can create channels in `community` (its owner).
-pub(crate) async fn owns(conn: &mut PgConnection, community: &str, account: &str) -> Result<bool> {
-    Ok(
-        // FOR SHARE orders a new channel with concurrent admissions and removals (both lock the
-        // community row), so neither misses the other.
-        sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM communities WHERE id=$1 AND owner_id=$2 FOR SHARE)",
-        )
-        .bind(community)
-        .bind(account)
-        .fetch_one(conn)
-        .await?,
-    )
+pub(crate) async fn can_create_channel(
+    conn: &mut PgConnection,
+    id: &str,
+    account: &str,
+) -> Result<bool> {
+    let c = community(conn, id, true).await?;
+    is_admin(conn, &c, account).await
 }
 
 /// Account deletion, first: lock the communities the account owns, in the order admissions and

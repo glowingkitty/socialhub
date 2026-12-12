@@ -11,7 +11,7 @@ public enum SpaceViews {
                          interests: value["interests"].array?.compactMap(\.text), hours: value["hours"].string ?? "",
                          x: 0, y: 0, latitude: value["latitude"].double, longitude: value["longitude"].double,
                          listingSource: ItemViews.decode(value["listing_source"], as: ListingSource.self),
-                         website: value["website"].text, live: true,
+                         website: value["website"].text, live: true, owned: value["owned"].bool,
                          meetingPlaces: ItemViews.decode(value["meeting_places"], as: [CommunityPlace].self))
     }
 
@@ -29,6 +29,10 @@ extension LiveSession {
         if let near { args["lat"] = .number(near.latitude); args["lon"] = .number(near.longitude) }
         let response = try await call("spaces", args)
         return (response["spaces"].array ?? []).compactMap(SpaceViews.item)
+    }
+
+    public func updateSpace(_ id: String, details: JSONValue) async throws {
+        try await call("space_update", ["id": .string(id), "details": details])
     }
 
     public func saveSpace(_ id: String, saved: Bool) async throws {

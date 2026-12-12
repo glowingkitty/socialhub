@@ -215,5 +215,9 @@
   "communityHistoryNone": "Kein Verlauf",
   "communityHistoryHelp": "Beim gesamten Verlauf können neue Mitglieder alle früheren gespeicherten Nachrichten lesen.",
   "communityMembershipVisible": "Meine Community-Mitgliedschaft anzeigen",
-  "communityNewChat": "Neuer Chat"
+  "communityNewChat": "Neuer Chat",
+  "communityJoinRequests": "Beitrittsanfragen",
+  "communityQuestions": "Fragen zum Beitritt",
+  "communityQuestionsHint": "Gib bis zu fünf Fragen ein, eine pro Zeile.",
+  "communityNoRequests": "Keine offenen Beitrittsanfragen."
 }

@@ -611,6 +611,15 @@ export interface MessageRequestsBackend {
   restore(id: string): Promise<void>;
   declined(): Promise<import("../social").MessageRequest[]>;
 }
+export interface SpaceDetails {
+  title: string;
+  category: string;
+  description: string;
+  address: string;
+  city: string;
+  hours: string;
+}
+
 export interface CommunityDraft {
   id: string;
   title: string;
@@ -643,6 +652,12 @@ export interface CommunityView {
   admin?: boolean;
 }
 
+export interface CommunityRequest {
+  id: string;
+  account: { username: string };
+  answers: string[];
+}
+
 export interface CommunityBackend {
   create(draft: CommunityDraft, photo?: GroupPhoto): Promise<{ id: string; channelId: string }>;
   atSpace(space: string): Promise<SpaceCommunity[]>;
@@ -651,6 +666,9 @@ export interface CommunityBackend {
   removeLink(space: string, id: string): Promise<void>;
   createChannel(id: string, name: string): Promise<string>;
   get(id: string): Promise<CommunityView>;
+  mine(): Promise<{ id: string; title: string }[]>;
+  requests(id: string): Promise<CommunityRequest[]>;
+  decide(id: string, request: string, approve: boolean): Promise<void>;
   join(id: string, answers: string[]): Promise<void>;
   setHidden(id: string, hidden: boolean): Promise<void>;
   settings(id: string, join_mode: CommunityView["join_mode"], questions: string[], history_policy: CommunityView["history_policy"]): Promise<void>;
@@ -749,7 +767,8 @@ export interface Backend {
   projects?: ProjectsBackend;
   spaces?: {
     refresh(): Promise<void>;
-    create(space: { title: string; address: string; city: string; category: string; description: string; hours: string; interests?: string[]; meeting_places?: { address: string; city?: string }[] }): Promise<void>;
+    create(space: SpaceDetails & { interests?: string[]; meeting_places?: { address: string; city?: string }[] }): Promise<void>;
+    update?(id: string, details: SpaceDetails): Promise<void>;
     save(id: string, saved: boolean): Promise<void>;
   };
   canSearchPeople?: () => boolean;

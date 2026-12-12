@@ -104,5 +104,33 @@ fn the_space_owner_controls_listing_a_visiting_community() {
         )
         .unwrap();
     assert_eq!(visitor.get(&public).unwrap(), json!({"communities":[]}));
+    let details = json!({"title":"Workshop updated","category":"Workshop","description":"",
+                         "address":"Updated address","city":"Berlin","hours":"Sundays"});
+    fail(
+        visitor.call(
+            "PATCH",
+            &format!("/spaces/{space}"),
+            Some(details.clone()),
+            Default::default(),
+        ),
+        "space_owner_required",
+    );
+    owner
+        .call(
+            "PATCH",
+            &format!("/spaces/{space}"),
+            Some(details),
+            Default::default(),
+        )
+        .unwrap();
+    let places = owner.get("/spaces").unwrap();
+    let owned = places["spaces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == space)
+        .unwrap();
+    assert_eq!(owned["title"], "Workshop updated");
+    assert_eq!(owned["owned"], true);
     assert!(visitor.community(&community).is_ok());
 }

@@ -26,6 +26,9 @@ struct ChatsScreen: View {
     @State private var chooserOpen = false
     /// "New group" (from the chooser; GroupViews.swift).
     @State private var newGroupOpen = false
+    @State private var newCommunityOpen = false
+    @State private var joinedCommunities: [ChatCommunity] = []
+    @State private var communityRefresh = 0
     /// Chat actions: the archived view, the one open swipe row, the "⋯" menu, an open dialog.
     @State private var showArchived = false
     @State private var openRow: String?
@@ -72,6 +75,14 @@ struct ChatsScreen: View {
                         olderHeading
                         rows(earlier, now: now)
                     }
+                    if !showArchived && !model.chatFilter.isActive {
+                        ForEach(joinedCommunities.filter { community in
+                            !model.state.conversations.contains { $0.community?.id == community.id }
+                        }, id: \.id) { community in
+                            CommunityChatRow(community: community, unread: 0, initiallyExpanded: false,
+                                             open: { model.openedCommunityId = community.id }) { EmptyView() }
+                        }
+                    }
                     // No rows yet and no sync confirmed the list: skeleton rows, never "no chats".
                     if model.chatListLoading { ChatListSkeleton(large: large) } else if all.isEmpty { emptyState }
                 }
@@ -92,7 +103,10 @@ struct ChatsScreen: View {
                     .zIndex(1)
             }
             if chooserOpen {
-                NewChatChooser(close: closeChooser, newGroup: openNewGroup)
+                NewChatChooser(close: closeChooser, newGroup: openNewGroup, newCommunity: model.guest.live?.canCreateGroups == true ? {
+                    closeChooser()
+                    newCommunityOpen = true
+                } : nil)
                     .transition(.opacity)
                     .zIndex(2)
             }
@@ -101,10 +115,31 @@ struct ChatsScreen: View {
                     .transition(.opacity)
                     .zIndex(2)
             }
+            if newCommunityOpen {
+                CommunityCreateView(initialSpace: nil, close: { newCommunityOpen = false }, created: {
+                    newCommunityOpen = false
+                    model.openedCommunityId = $0
+                })
+                .zIndex(3)
+            }
+            if let community = model.openedCommunityId {
+                CommunityDetailView(id: community, close: { model.openedCommunityId = nil }, joined: { communityRefresh += 1 })
+                    .id(community)
+                    .zIndex(3)
+            }
             if let dialog, let chat = model.conversation(dialog.chatId) {
                 dialogView(dialog.kind, chat: chat, now: now)
                     .transition(.opacity)
                     .zIndex(3)
+            }
+        }
+        .task(id: model.state.conversations.count + communityRefresh) {
+            guard let live = model.guest.live, live.isSignedIn else { return }
+            if let rows = try? await live.joinedCommunities() {
+                joinedCommunities = rows.compactMap { row in
+                    guard let id = row["id"].text, let title = row["title"].text else { return nil }
+                    return ChatCommunity(id: id, title: title)
+                }
             }
         }
         .coverPresentation(isPresented: Binding(get: { model.historySetupOpen && model.history != nil },
@@ -198,7 +233,10 @@ struct ChatsScreen: View {
     private func listRow(_ entry: ChatList.Row, now: Date) -> some View {
         if let community = entry.chat.community {
             let unread = entry.channels.reduce(0) { $0 + $1.unread }
-            CommunityChatRow(community: community, unread: unread, initiallyExpanded: isOpen(entry.channels)) {
+            CommunityChatRow(community: community, unread: unread, initiallyExpanded: isOpen(entry.channels),
+                             photo: entry.channels.first { $0.title == "General" }?.group?.photo,
+                             preview: entry.chat.messages.last?.text,
+                             open: model.guest.isLive ? { model.openedCommunityId = community.id } : nil) {
                 ForEach(entry.channels) { channel in row(channel, now: now) }
             }
         } else {
@@ -447,26 +485,38 @@ private struct CommunityChatRow<Channels: View>: View {
     @State private var expanded: Bool
     let community: ChatCommunity
     let unread: Int
+    let photo: Data?
+    let preview: String?
+    let open: (() -> Void)?
     @ViewBuilder let channels: () -> Channels
 
     init(community: ChatCommunity, unread: Int, initiallyExpanded: Bool,
+         photo: Data? = nil, preview: String? = nil, open: (() -> Void)? = nil,
          @ViewBuilder channels: @escaping () -> Channels) {
         self.community = community
         self.unread = unread
         self.channels = channels
+        self.photo = photo
+        self.preview = preview
+        self.open = open
         _expanded = State(initialValue: initiallyExpanded)
     }
 
     var body: some View {
         VStack(spacing: 8) {
-            Button { expanded.toggle() } label: {
+            Button { if let open { open() } else { expanded.toggle() } } label: {
                 HStack(spacing: 12) {
-                    IconView(.people, width: 26, height: 26)
-                        .frame(width: 40, height: 40)
-                    Text(community.title)
-                        .font(.lexend(16, .semibold))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Group {
+                        if let image = PlatformImage.image(photo) { image.resizable().scaledToFill() }
+                        else { IconView(.people, width: 26, height: 26) }
+                    }
+                    .frame(width: 40, height: 40)
+                    .clipShape(Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(community.title).font(.lexend(16, .semibold))
+                        if let preview { Text(preview).font(.lexend(12)).lineLimit(1) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     if unread > 0 {
                         Text(unread, format: .number)
                             .font(.lexend(12, .semibold))
@@ -492,7 +542,7 @@ private struct CommunityChatRow<Channels: View>: View {
             .buttonStyle(.pressableFlat)
             .accessibilityValue(expanded ? L10n.Spaces.a11yExpanded : L10n.Spaces.a11yCollapsed)
             .accessibilityIdentifier("community-chat-" + community.id)
-            if expanded {
+            if expanded && open == nil {
                 VStack(spacing: 8, content: channels)
                     .padding(.leading, 12)
             }
@@ -758,6 +808,8 @@ struct NewChatChooser: View {
     let close: () -> Void
     /// Opens "New group" (web: the chooser's first entry).
     var newGroup: (() -> Void)? = nil
+    var newCommunity: (() -> Void)? = nil
+    @FocusState private var directSearchFocused: Bool
     @State private var query = ""
 
     /// Real connections only (no demo filler), the newest not-yet-chatted first (ChatCandidates.swift,
@@ -771,6 +823,23 @@ struct NewChatChooser: View {
         chooser
             .onAppear { model.sectionModalOpen = true }
             .onDisappear { model.sectionModalOpen = false }
+    }
+
+    private func communityChooserEntry(_ title: String, icon: ShIcon, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                IconView(icon, width: 22, height: 22)
+                    .foregroundStyle(theme.accent)
+                    .frame(width: 44.8, height: 44.8)
+                    .background(Circle().fill(theme.page))
+                Text(title).font(.lexend(13.6, .bold)).foregroundStyle(theme.ink)
+                Spacer(minLength: 0)
+            }
+            .padding(11.2)
+            .background(RoundedRectangle(cornerRadius: 16).fill(theme.accentSoft))
+        }
+        .buttonStyle(.pressable)
+        .padding(.bottom, 12)
     }
 
     private var chooser: some View {
@@ -802,6 +871,9 @@ struct NewChatChooser: View {
                 .accessibilityIdentifier("close-chooser")
             }
             .padding(.bottom, 24)
+            if newCommunity != nil {
+                communityChooserEntry(L10n.Groups.communityNewChat, icon: .chats) { directSearchFocused = true }
+            }
             if let newGroup, model.canCreateGroups {
                 Button {
                     Haptics.tap()
@@ -831,6 +903,9 @@ struct NewChatChooser: View {
                     .padding(.bottom, 16)
                     .accessibilityIdentifier("chooser-new-group-locked")
             }
+            if let newCommunity {
+                communityChooserEntry(L10n.Groups.newCommunity, icon: .people, action: newCommunity)
+            }
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.Chats.searchPeople).font(.lexend(12)).foregroundStyle(theme.ink)
                 TextField("", text: $query, prompt: Text(L10n.Chats.searchPlaceholder).foregroundStyle(theme.muted))
@@ -844,6 +919,7 @@ struct NewChatChooser: View {
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
                     .accessibilityLabel(L10n.Chats.searchPeople)
                     .accessibilityIdentifier("chooser-search")
+                    .focused($directSearchFocused)
             }
             ScrollView {
                 LazyVStack(spacing: 8) {

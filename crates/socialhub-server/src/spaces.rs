@@ -14,7 +14,7 @@ use crate::{
 use axum::{
     extract::{Path, State},
     http::HeaderMap,
-    routing::{get, post},
+    routing::{get, patch, post},
     Json, Router,
 };
 use serde::Deserialize;
@@ -29,6 +29,7 @@ pub fn router() -> Router<AppState> {
         .route("/posts/likes", get(likes))
         .route("/posts/{id}/like", post(like).delete(unlike))
         .route("/spaces", post(space_create).get(spaces))
+        .route("/spaces/{id}", patch(space_update))
         .route("/public/spaces", get(public_spaces))
         .route("/public/spaces/{id}/communities", get(space_communities))
         .route("/spaces/{id}/save", post(save).delete(unsave))
@@ -254,6 +255,61 @@ async fn space_create(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpaceUpdate {
+    title: String,
+    category: String,
+    description: String,
+    address: String,
+    hours: String,
+    city: String,
+}
+
+async fn space_update(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<SpaceUpdate>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&id)?;
+    let title = d.title.trim();
+    if title.is_empty()
+        || title.chars().count() > 200
+        || d.category.chars().count() > 80
+        || d.description.chars().count() > 4000
+        || d.address.chars().count() > 300
+        || d.hours.chars().count() > 200
+        || d.city.chars().count() > 120
+    {
+        return Err(ApiError::invalid("invalid_request"));
+    }
+    let row = sqlx::query(
+        "UPDATE spaces SET title=$3,category=$4,description=$5,address=nullif($6,''),
+            hours=nullif($7,''),city=nullif($8,''),
+            lat_e6=CASE WHEN address IS NOT DISTINCT FROM nullif($6,'')
+                    AND city IS NOT DISTINCT FROM nullif($8,'') THEN lat_e6 END,
+            lon_e6=CASE WHEN address IS NOT DISTINCT FROM nullif($6,'')
+                    AND city IS NOT DISTINCT FROM nullif($8,'') THEN lon_e6 END
+         WHERE id=$1 AND owner_id=$2",
+    )
+    .bind(&id)
+    .bind(&a.id)
+    .bind(title)
+    .bind(d.category.trim())
+    .bind(d.description.trim())
+    .bind(d.address.trim())
+    .bind(d.hours.trim())
+    .bind(d.city.trim())
+    .execute(&s.pool)
+    .await?;
+    if row.rows_affected() == 0 {
+        return Err(ApiError::new(403, "space_owner_required"));
+    }
+    Ok(Json(json!({"id": id})))
+}
+
+#[derive(Deserialize)]
 struct SpaceQuery {
     #[serde(default)]
     city: Option<String>,
@@ -302,6 +358,7 @@ async fn list_spaces(s: AppState, account_id: Option<&str>, q: SpaceQuery) -> Re
     // newest first, as before.
     let rows = sqlx::query("SELECT s.*,
         (SELECT count(*) FROM space_saves v WHERE v.space_id=s.id) AS saves,
+        coalesce(s.owner_id=$1,false) AS owned,
         EXISTS(SELECT 1 FROM space_saves v WHERE v.space_id=s.id AND v.account_id=$1) AS saved,
         COALESCE((SELECT jsonb_agg(jsonb_build_object('id',p.place_key,'address',p.address,'city',p.city,
                  'latitude',p.lat_e6/1e6,'longitude',p.lon_e6/1e6) ORDER BY p.is_primary DESC,p.place_key)
@@ -331,6 +388,7 @@ async fn list_spaces(s: AppState, account_id: Option<&str>, q: SpaceQuery) -> Re
         "longitude": e6(r.get("lon_e6")),
         "saves": r.get::<i64,_>("saves"),
         "saved": r.get::<bool,_>("saved"),
+        "owned": r.get::<bool,_>("owned"),
         "interests": r.get::<Vec<String>,_>("interests"),
         "listing_source": r.get::<Option<String>,_>("source_name").map(|name| {
             let mut source = json!({"name": name, "url": r.get::<String,_>("source_url")});

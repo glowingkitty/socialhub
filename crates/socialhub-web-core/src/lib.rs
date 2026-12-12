@@ -2107,6 +2107,10 @@ impl<T: Transport + Clone> Session<T> {
                 space["id"] = json!(socialhub_client_core::uid());
                 self.authed(|c| c.post_json("/spaces", space.clone()))?
             }
+            "space_update" => self.authed(|c| {
+                c.call("PATCH", &format!("/spaces/{}", arg(args, "id")?),
+                    Some(args["details"].clone()), BTreeMap::new())
+            })?,
             "space_save" => {
                 let method = if args["saved"] == true {
                     "POST"
