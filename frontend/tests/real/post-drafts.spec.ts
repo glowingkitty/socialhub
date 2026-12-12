@@ -68,11 +68,16 @@ test('drafts are encrypted, synced to a second device with their photo, kept apa
     // The phone writes a draft with a photo. The record the server stores is ciphertext only.
     const records: string[] = [];
     page.on('request', (r) => { if (r.url().startsWith(API_URL + '/records/') && r.method() === 'PUT') records.push(r.postData() ?? ''); });
-    const composer = await openComposer(page);
+    await page.goto('/#posts');
+    const composer = composerOf(page);
+    const createSheet = page.getByRole('dialog', { name: 'Create post', exact: true });
     await composer.getByRole('textbox', { name: 'Your post' }).fill('Picnic by the canal');
     const chooser = page.waitForEvent('filechooser');
     await openPostAttachmentChooser(composer);
     await (await chooser).setFiles({ name: 'canal.jpg', mimeType: 'image/jpeg', buffer: await drawn(page, '#2f8f5b') });
+    await page.getByRole('button', { name: 'Create post', exact: true }).click();
+    await expect(createSheet.getByRole('form', { name: 'Create a post' })).toBeVisible();
+    await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('Picnic by the canal');
     await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 60_000 });
     await draftListed(page, composer, 'Picnic by the canal');
     expect(records.length).toBeGreaterThan(0);
@@ -82,7 +87,10 @@ test('drafts are encrypted, synced to a second device with their photo, kept apa
       expect(body).toContain('"purpose":"post_draft"');
     }
     await page.screenshot({ path: info.outputPath('phone-draft.png'), scale: 'css' });
-    captions.endStep('The phone writes a draft with a photo. It is stored end-to-end encrypted.');
+    captions.endStep('The phone opens the same draft in the creation sheet while its photo uploads. The draft is stored end-to-end encrypted.');
+    await createSheet.getByRole('button', { name: 'Close new item' }).click();
+    await expect(createSheet).toHaveCount(0);
+    await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible();
 
     // The laptop lists the draft and opens it with its photo, decrypted there.
     const laptopComposer = await openComposer(laptop);
