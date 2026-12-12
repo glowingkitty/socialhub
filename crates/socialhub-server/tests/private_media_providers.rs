@@ -51,9 +51,7 @@ fn system(base: &str) -> System {
 fn configured(base: &str, jev: bool) -> System {
     let base = base.to_string();
     System::configured(move |s| {
-        if jev {
-            s.moderation.provider = "jev".into();
-        }
+        s.moderation.provider = if jev { "jev" } else { "mock" }.into();
         s.moderation.typesafe_url = format!("{base}/jev/typesafe");
         s.moderation.openrouter_url = format!("{base}/jev/openrouter");
         s.moderation.typesafe_api_key = Some("test".into());
