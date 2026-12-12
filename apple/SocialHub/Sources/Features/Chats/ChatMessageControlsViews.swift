@@ -143,7 +143,9 @@ struct ChatMessageControlSheet: View {
                     let top = beside ? min(max(8, anchor.minY), max(8, size.height - height - 8))
                         : below + height <= size.height - 8 ? below
                         : (above >= 8 ? above : max(8, size.height - height - 8))
-                    Color.clear.contentShape(Rectangle()).onTapGesture { if !busy { close() } }
+                    OverlayBackdrop(tint: Color.black.opacity(0.15), focusedRect: anchor.insetBy(dx: -4, dy: -4)) {
+                        if !busy { close() }
+                    }
                     ViewThatFits(in: .vertical) {
                         card
                         ScrollView { card }.scrollBounceBehavior(.basedOnSize)
@@ -156,7 +158,7 @@ struct ChatMessageControlSheet: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             } else {
-                Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { if !busy { close() } }
+                OverlayBackdrop(tint: Color.black.opacity(0.35)) { if !busy { close() } }
                 ViewThatFits(in: .vertical) {
                     card
                     ScrollView { card }.scrollBounceBehavior(.basedOnSize)
@@ -295,20 +297,20 @@ struct ChatMessageControlSheet: View {
         let visible = !message.isUnsent && message.details?.deleted != true && message.details?.expiry == nil
         VStack(alignment: .leading, spacing: 0) {
             if visible {
-                actionRow("Reply", icon: "arrowshape.turn.up.left") { reply(message); close() }
+                actionRow(L10n.Chats.actionReply, icon: .reply) { reply(message); close() }
                 if !message.text.isEmpty {
-                    actionRow("Copy", icon: "doc.on.doc") { Pasteboard.copy(message.text); close() }
+                    actionRow(L10n.Common.copy, icon: .copy) { Pasteboard.copy(message.text); close() }
                 }
             }
-            if message.mayEdit { actionRow("Edit", icon: "pencil") { show(.edit(message.id)) } }
+            if message.mayEdit { actionRow(L10n.Common.edit, icon: .edit) { show(.edit(message.id)) } }
             if visible {
                 let pinned = message.details?.pinnedAt != nil
-                actionRow(pinned ? "Unpin" : "Pin", icon: pinned ? "pin.slash" : "pin") { perform { try await submit(.pin(message.id, !pinned)) } }
+                actionRow(pinned ? L10n.Chats.actionUnpin : L10n.Chats.actionPin, icon: pinned ? .unpin : .pin) { perform { try await submit(.pin(message.id, !pinned)) } }
             }
-            if message.mayForward { actionRow("Forward", icon: "arrowshape.turn.up.right") { show(.forward([message.id])) } }
-            actionRow("Delete", icon: "trash", danger: true) { show(.delete([message.id])) }
+            if message.mayForward { actionRow(L10n.Chats.forward, icon: .forward) { show(.forward([message.id])) } }
+            actionRow(L10n.Common.delete, icon: .delete, danger: true) { show(.delete([message.id])) }
             if !message.isUnsent {
-                actionRow("Select", icon: "checkmark.circle") { select(message); close() }
+                actionRow(L10n.Chats.actionSelect, icon: .select) { select(message); close() }
             }
         }
         .padding(4)
@@ -318,10 +320,10 @@ struct ChatMessageControlSheet: View {
         .disabled(busy)
     }
 
-    private func actionRow(_ label: String, icon: String, danger: Bool = false, action: @escaping () -> Void) -> some View {
+    private func actionRow(_ label: String, icon: MenuActionIcon, danger: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: icon).frame(width: 20).accessibilityHidden(true)
+                StrokeGlyph(path: icon.path, size: 20)
                 Text(label)
             }
             .font(.lexend(14, .semibold))
@@ -331,6 +333,7 @@ struct ChatMessageControlSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
+        .accessibilityIdentifier("message-action-\(icon.rawValue)")
     }
 
     private func react(_ message: Message, _ emoji: String) {

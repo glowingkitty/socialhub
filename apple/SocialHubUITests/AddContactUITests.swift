@@ -36,8 +36,6 @@ final class AddContactUITests: SocialHubUITestCase {
         let app = launch(extra: ["-SHNoLocation"])
         waitFor(app.buttons["add-fab"])
         app.buttons["add-fab"].tap()
-        waitFor(app.buttons["people-add-scan"])
-        app.buttons["people-add-scan"].tap()
         let title = any(app, "add-contact-scanner-title")
         waitFor(title)
         waitForLabel(title, containing: "Tap via NFC or scan QR code")
@@ -47,10 +45,16 @@ final class AddContactUITests: SocialHubUITestCase {
         waitFor(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Scan the QR code from SocialHub'")).firstMatch)
         waitFor(app.textFields["contact-search"])
         waitFor(app.buttons["manual-entry"])
-        // No top bar or tab bar in this task screen; one back button, labelled with where it goes.
+        XCTAssertFalse(app.buttons["people-add-scan"].exists)
+        waitFor(app.buttons["signal-open"])
+        let sheet = any(app, "add-contact")
+        XCTAssertGreaterThan(sheet.frame.minY, app.frame.minY)
+        XCTAssertLessThan(abs(app.frame.maxY - sheet.frame.maxY), 55)
+        // The sheet hides the app chrome from accessibility while it is open.
         XCTAssertFalse(app.buttons["tab-people"].exists)
         XCTAssertFalse(app.buttons["add-contact-close"].exists)
         XCTAssertEqual(app.buttons["task-back"].label, "Back to people")
+        snapshot(app, "\(device)-light-people-add-contact-sheet")
         app.buttons["task-back"].tap()
         waitFor(app.buttons["tab-people"])
     }
@@ -59,8 +63,6 @@ final class AddContactUITests: SocialHubUITestCase {
         let app = launch(extra: ["-SHNoLocation"])
         waitFor(app.buttons["add-fab"])
         app.buttons["add-fab"].tap()
-        waitFor(app.buttons["people-add-scan"])
-        app.buttons["people-add-scan"].tap()
 
         let search = app.textFields["contact-search"]
         waitFor(search)

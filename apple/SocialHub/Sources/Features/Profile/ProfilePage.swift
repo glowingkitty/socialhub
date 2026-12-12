@@ -644,10 +644,7 @@ struct ProfilePage: View {
 
     private func relationMenu(_ person: Person, trigger: CGRect, size: CGSize) -> some View {
         ZStack(alignment: .topLeading) {
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture { menuOpen = false }
-                .accessibilityHidden(true)
+            OverlayBackdrop { menuOpen = false }
             ProfileRelationMenu(relation: ProfileInfo.relation(person), canRemove: true, choose: { value in
                 menuOpen = false
                 guard value != ProfileInfo.relation(person) else { return }

@@ -181,10 +181,7 @@ struct ContactDetailScreen: View {
         let current = relation(contact)
         let first = ProfileInfo.firstName(ContactBook.displayName(contact))
         return ZStack(alignment: .topLeading) {
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture { menuOpen = false }
-                .accessibilityHidden(true)
+            OverlayBackdrop { menuOpen = false }
             ProfileRelationMenu(relation: current, canRemove: false, choose: { value in
                 menuOpen = false
                 guard value != current else { return }

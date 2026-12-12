@@ -4757,3 +4757,17 @@ microphone permission denial, interruption, iPad rotation between layout widths,
 and backgrounding a locked recording. The interruption case uses a synthetic
 audio source and sends the same notification as AVAudioSession. These are native
 lifecycle checks. The web composer behavior and reference states are unchanged.
+
+
+### Overlay and action icon parity
+
+The People plus presents the Add contact scanner directly in a bottom sheet on web, iPhone, iPad
+and Mac. Import instead opens the import flow inside that sheet. The sheet obscures the People
+controls and preserves the platform's safe area and camera or NFC entry points, the existing
+allowed exceptions. The Add contact scanner, import sources and the message long-press menu have
+named web and Apple screenshot states.
+
+Message actions, post and comment actions, and chat-list actions use shared glyph names and
+matching artwork on each platform. The selected message stays in place. The backdrop blurs the
+surrounding conversation. The new group, event, project and space creation screens rise from the
+bottom. The Apple queue owns native app compilation, interaction tests and screenshot verification.

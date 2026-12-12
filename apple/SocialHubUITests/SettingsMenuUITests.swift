@@ -44,12 +44,14 @@ final class SettingsMenuUITests: SocialHubUITestCase {
         let app = launch()
         app.buttons["open-menu"].tap()
         for item in ["menu-edit-profile", "menu-verify", "reply-reminders-3", "appearance-0", "palette-0", "Use Lagoon palette",
-                     "card-style-0", "menu-export-data", "menu-add-contact", "Import contacts", "Contact data recovery",
+                     "card-style-0", "menu-export-data", "menu-add-contact", "Contact data recovery",
                      "menu-legal-imprint", "menu-legal-terms", "menu-legal-privacy", "menu-legal-guidelines",
                      "population-0", "Search this section", "Reset demo data"] {
             openSettingsGroup(app, SettingsGroupID.holding(item))
             waitFor(app.buttons[item].firstMatch)
         }
+        openSettingsGroup(app, "data")
+        XCTAssertFalse(app.buttons["Import contacts"].exists)
     }
 
     func testDeleteAccountOpensItsConfirmation() {
