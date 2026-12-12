@@ -8,8 +8,8 @@ test("publish and pin a naming poll, then vote and read results from its public 
   const captions = proofCaptions(info);
   const author = account("gardenhost");
   const voter = account("gardenvoter");
-  const voters = await browser.newContext();
-  const visitors = await browser.newContext();
+  const voters = await browser.newContext({ recordVideo: { dir: info.outputPath("voter-recording") } });
+  const visitors = await browser.newContext({ recordVideo: { dir: info.outputPath("visitor-recording") } });
   try {
     const votingPage = await voters.newPage();
     const publicPage = await visitors.newPage();
@@ -48,14 +48,15 @@ test("publish and pin a naming poll, then vote and read results from its public 
     const link = await pinned.getByRole("textbox", { name: "Post link" }).inputValue();
     captions.endStep("The poll is published and pinned above the other posts on the author’s profile.");
     await votingPage.goto(link);
-    const poll = votingPage.getByRole("region", { name: "Poll" });
+    const poll = votingPage.getByRole("region", { name: "Post details" }).getByRole("region", { name: "Poll" });
     await poll.getByRole("radio", { name: /The Harbour/ }).check();
     await poll.getByRole("button", { name: "Submit answers" }).click();
     await expect(poll.getByRole("status")).toHaveText("Answers saved.");
     await votingPage.reload();
     await expect(poll.getByRole("radio", { name: /The Harbour 1 vote/ })).toBeChecked();
+    await votingPage.screenshot({ path: info.outputPath("questionnaire-voted.png"), scale: "css" });
     await publicPage.goto(link);
-    const publicPoll = publicPage.getByRole("region", { name: "Poll" });
+    const publicPoll = publicPage.getByRole("region", { name: "Post details" }).getByRole("region", { name: "Poll" });
     await expect(publicPoll.getByText("1 vote", { exact: true })).toBeVisible();
     await expect(publicPoll.getByRole("radio")).toHaveCount(0);
     await publicPage.screenshot({ path: info.outputPath("questionnaire-public-results.png"), scale: "css" });
