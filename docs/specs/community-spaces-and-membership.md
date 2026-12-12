@@ -1,6 +1,12 @@
 # Spaces, communities, and chat history
 
-A Space is a physical place. A community is a group of people that can meet at several Spaces. Space details have About, Events, Communities, and Posts tabs. About keeps the location and hours. Communities lists the groups linked to the Space. Links use Space IDs and community IDs so a change of address or title preserves saved places and membership. Existing chat-backed communities retain their IDs and channel relationships. Catalog-only places do not create groups or assign ownership.
+A Space is a physical place. A community is a group of people that can meet at several Spaces. Space details have About, Events, and Communities tabs. About keeps the location and hours. Communities lists the groups linked to the Space. Links use Space IDs and community IDs so a change of address or title preserves saved places and membership. Existing chat-backed communities retain their IDs and channel relationships. Catalog-only places do not create groups or assign ownership.
+
+## Creating communities and linking places
+
+The Space Communities tab and the Chats creation menu open the same sheet. Starting from a Space selects it. Starting from Chats allows zero or more initial selections, so a group can be created before it finds a place. Submit a name, optional picture and short description, and the admission setting. Creation opens the community and provisions General using the existing MLS group setup.
+
+Only the Space owner can approve or remove an association on the Space. Community admins can request or withdraw a link. When a Space owner creates a community from that Space, the association is immediately approved and marked official. Other associations require owner consent unless the requester is also the Space owner. A pending association is visible to the Space owner and community admins. It stays out of the public Space list and conveys no community permissions.
 
 ## Joining and membership
 

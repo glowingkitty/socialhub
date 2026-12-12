@@ -49,11 +49,23 @@ const GRANT_DAYS: i64 = 30;
 /// Joins and requests per account; communities created per account.
 const JOINS: Window = Window::new(Some(5), Some(20), Some(50));
 const CREATES: Window = Window::new(Some(3), Some(10), Some(20));
+const LINK_REQUESTS: Window = Window::new(Some(10), Some(30), Some(60));
+const MAX_LINKS: i64 = 20;
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/communities", post(create))
         .route("/communities/{id}", get(view))
+        .route("/communities/{id}/spaces", get(community_links))
+        .route("/spaces/{space}/community-links", get(space_links))
+        .route(
+            "/communities/{id}/spaces/{space}",
+            put(request_link).delete(remove_link),
+        )
+        .route(
+            "/spaces/{space}/community-links/{id}/approve",
+            post(approve_link),
+        )
         .route("/communities/{id}/join", post(join))
         .route("/communities/{id}/leave", post(leave))
         .route("/communities/{id}/membership", put(membership_write))
@@ -95,6 +107,7 @@ pub fn router() -> Router<AppState> {
 struct Community {
     id: String,
     title: String,
+    description: String,
     owner_id: String,
     join_mode: String,
     questions: Value,
@@ -105,9 +118,9 @@ struct Community {
 async fn community(conn: &mut PgConnection, id: &str, lock: bool) -> Result<Community> {
     opaque_id(id)?;
     let sql = if lock {
-        "SELECT id,title,owner_id,join_mode,questions,history_policy,policy_version FROM communities WHERE id=$1 FOR UPDATE"
+        "SELECT id,title,description,owner_id,join_mode,questions,history_policy,policy_version FROM communities WHERE id=$1 FOR UPDATE"
     } else {
-        "SELECT id,title,owner_id,join_mode,questions,history_policy,policy_version FROM communities WHERE id=$1"
+        "SELECT id,title,description,owner_id,join_mode,questions,history_policy,policy_version FROM communities WHERE id=$1"
     };
     sqlx::query_as(sql)
         .bind(id)
@@ -568,6 +581,12 @@ struct Create {
     title: String,
     #[serde(default)]
     space_id: Option<String>,
+    #[serde(default)]
+    space_ids: Vec<String>,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    join_mode: Option<String>,
 }
 
 /// Start a community (accounts). Its creator is the owner and first member.
@@ -582,14 +601,30 @@ async fn create(
     if title.is_empty() || title.chars().count() > 80 {
         return Err(ApiError::invalid("invalid_community_title"));
     }
+    let description = d.description.trim();
+    let join_mode = d.join_mode.as_deref().unwrap_or("open");
+    if description.chars().count() > 400 || !matches!(join_mode, "open" | "approval") {
+        return Err(ApiError::invalid("invalid_community_settings"));
+    }
+    let mut spaces: std::collections::BTreeSet<_> = d.space_ids.iter().collect();
+    spaces.extend(d.space_id.iter());
+    if spaces.len() > MAX_LINKS as usize {
+        return Err(ApiError::invalid("too_many_community_spaces"));
+    }
     let mut tx = s.pool.begin().await?;
-    if let Some((owner, old_title)) =
-        sqlx::query_as::<_, (String, String)>("SELECT owner_id,title FROM communities WHERE id=$1")
-            .bind(&d.id)
-            .fetch_optional(&mut *tx)
-            .await?
+    if let Some((owner, old_title, old_description, old_mode)) =
+        sqlx::query_as::<_, (String, String, String, String)>(
+            "SELECT owner_id,title,description,join_mode FROM communities WHERE id=$1",
+        )
+        .bind(&d.id)
+        .fetch_optional(&mut *tx)
+        .await?
     {
-        if owner != a.id || old_title != title {
+        if owner != a.id
+            || old_title != title
+            || old_description != description
+            || old_mode != join_mode
+        {
             return Err(ApiError::new(409, "idempotency_conflict"));
         }
         return Ok(Json(json!({"id":d.id})));
@@ -604,12 +639,16 @@ async fn create(
         "community_rate_limited",
     )
     .await?;
-    sqlx::query("INSERT INTO communities (id,title,owner_id) VALUES ($1,$2,$3)")
-        .bind(&d.id)
-        .bind(&title)
-        .bind(&a.id)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        "INSERT INTO communities (id,title,owner_id,description,join_mode) VALUES ($1,$2,$3,$4,$5)",
+    )
+    .bind(&d.id)
+    .bind(&title)
+    .bind(&a.id)
+    .bind(description)
+    .bind(join_mode)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query(
         "INSERT INTO community_members (community_id,account_id,state,role) VALUES ($1,$2,'active','owner')",
     )
@@ -617,18 +656,178 @@ async fn create(
     .bind(&a.id)
     .execute(&mut *tx)
     .await?;
-    if let Some(space) = &d.space_id {
-        opaque_id(space)?;
-        sqlx::query(
-            "INSERT INTO community_spaces (community_id,space_id) SELECT $1,id FROM spaces WHERE id=$2",
+    for space in spaces {
+        insert_link(
+            &mut tx,
+            &d.id,
+            space,
+            &a.id,
+            d.space_id.as_ref() == Some(space),
         )
-        .bind(&d.id)
-        .bind(space)
-        .execute(&mut *tx)
         .await?;
     }
     tx.commit().await?;
     Ok(Json(json!({"id":d.id})))
+}
+
+async fn space_owner(conn: &mut PgConnection, space: &str) -> Result<Option<String>> {
+    opaque_id(space)?;
+    sqlx::query_scalar("SELECT owner_id FROM spaces WHERE id=$1")
+        .bind(space)
+        .fetch_optional(conn)
+        .await?
+        .ok_or_else(ApiError::unavailable)
+}
+
+/// Caller holds the community lock or is creating the community in the same transaction.
+async fn insert_link(
+    conn: &mut PgConnection,
+    id: &str,
+    space: &str,
+    actor: &str,
+    official: bool,
+) -> Result<()> {
+    let owned = space_owner(conn, space).await?.as_deref() == Some(actor);
+    let links: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM community_spaces WHERE community_id=$1 AND space_id<>$2",
+    )
+    .bind(id)
+    .bind(space)
+    .fetch_one(&mut *conn)
+    .await?;
+    if links >= MAX_LINKS {
+        return Err(ApiError::invalid("too_many_community_spaces"));
+    }
+    sqlx::query(
+        "INSERT INTO community_spaces (community_id,space_id,approved,official)
+         VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING",
+    )
+    .bind(id)
+    .bind(space)
+    .bind(owned)
+    .bind(official && owned)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+async fn community_links(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    h: HeaderMap,
+) -> Result<Json<Value>> {
+    let viewer = if signed_in(&h) {
+        Some(security::current_device(&s, &h).await?)
+    } else {
+        None
+    };
+    let mut conn = s.pool.acquire().await?;
+    let c = community(&mut conn, &id, false).await?;
+    let admin = match viewer {
+        Some(a) => is_admin(&mut conn, &c, &a.id).await?,
+        None => false,
+    };
+    let rows: Vec<Value> = sqlx::query_scalar(
+        "SELECT jsonb_build_object('id',s.id,'title',s.title,'approved',l.approved,'official',l.official)
+         FROM community_spaces l JOIN spaces s ON s.id=l.space_id
+         WHERE l.community_id=$1 AND (l.approved OR $2) ORDER BY lower(s.title),s.id",
+    )
+    .bind(&id)
+    .bind(admin)
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(Json(json!({"spaces": rows})))
+}
+
+async fn space_links(
+    State(s): State<AppState>,
+    Path(space): Path<String>,
+    h: HeaderMap,
+) -> Result<Json<Value>> {
+    let actor = security::current(&s, &h).await?;
+    let mut conn = s.pool.acquire().await?;
+    if space_owner(&mut conn, &space).await?.as_deref() != Some(&actor.id) {
+        return Err(ApiError::new(403, "space_owner_required"));
+    }
+    let rows: Vec<Value> = sqlx::query_scalar(
+        "SELECT jsonb_build_object('id',c.id,'title',c.title,'description',c.description,
+                                  'approved',l.approved,'official',l.official)
+         FROM community_spaces l JOIN communities c ON c.id=l.community_id
+         WHERE l.space_id=$1 ORDER BY l.approved,lower(c.title),c.id",
+    )
+    .bind(&space)
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(Json(json!({"communities": rows})))
+}
+
+async fn request_link(
+    State(s): State<AppState>,
+    Path((id, space)): Path<(String, String)>,
+    h: HeaderMap,
+) -> Result<Json<Value>> {
+    let actor = security::current(&s, &h).await?;
+    limits::check(
+        &s,
+        &[Subject {
+            scope: "community-space-link",
+            who: &actor.id,
+            window: &LINK_REQUESTS,
+        }],
+        "community_rate_limited",
+    )
+    .await?;
+    let mut tx = s.pool.begin().await?;
+    let c = community(&mut tx, &id, true).await?;
+    require_admin(&mut tx, &c, &actor.id).await?;
+    insert_link(&mut tx, &id, &space, &actor.id, false).await?;
+    tx.commit().await?;
+    Ok(Json(json!({"linked": true})))
+}
+
+async fn approve_link(
+    State(s): State<AppState>,
+    Path((space, id)): Path<(String, String)>,
+    h: HeaderMap,
+) -> Result<Json<Value>> {
+    let actor = security::current(&s, &h).await?;
+    let mut tx = s.pool.begin().await?;
+    community(&mut tx, &id, true).await?;
+    if space_owner(&mut tx, &space).await?.as_deref() != Some(&actor.id) {
+        return Err(ApiError::new(403, "space_owner_required"));
+    }
+    let update = sqlx::query(
+        "UPDATE community_spaces SET approved=true WHERE community_id=$1 AND space_id=$2",
+    )
+    .bind(&id)
+    .bind(&space)
+    .execute(&mut *tx)
+    .await?;
+    if update.rows_affected() == 0 {
+        return Err(ApiError::unavailable());
+    }
+    tx.commit().await?;
+    Ok(Json(json!({"approved": true})))
+}
+
+async fn remove_link(
+    State(s): State<AppState>,
+    Path((id, space)): Path<(String, String)>,
+    h: HeaderMap,
+) -> Result<Json<Value>> {
+    let actor = security::current(&s, &h).await?;
+    let mut tx = s.pool.begin().await?;
+    let c = community(&mut tx, &id, true).await?;
+    if space_owner(&mut tx, &space).await?.as_deref() != Some(&actor.id) {
+        require_admin(&mut tx, &c, &actor.id).await?;
+    }
+    sqlx::query("DELETE FROM community_spaces WHERE community_id=$1 AND space_id=$2")
+        .bind(&id)
+        .bind(&space)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"removed": true})))
 }
 
 async fn accounts(
@@ -661,7 +860,7 @@ async fn view(
     let c = community(&mut conn, &id, false).await?;
     let count = active_count(&mut conn, &c.id).await?;
     let mut v = json!({
-        "id": c.id, "title": c.title, "members": count, "capacity": capacity(&s),
+        "id": c.id, "title": c.title, "description": c.description, "members": count, "capacity": capacity(&s),
         "full": count >= capacity(&s), "join_mode": c.join_mode, "questions": c.questions,
         "history_policy": c.history_policy,
     });
