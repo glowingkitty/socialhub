@@ -15,6 +15,7 @@ import {
 } from "#lib/chat-actions";
 import type { Conversation } from "#lib/types";
 import { t } from "#lib/i18n";
+import ActionIcon from "./ActionIcon";
 import "./ChatSwipeRow.css";
 
 /** Spring-like settle with a small overshoot (snap open), and a soft ease-out (close). */
@@ -28,14 +29,6 @@ function vibrate(ms: number) {
 /** Only one row is open at a time. */
 export const swipeRows = observable({ openId: "" });
 
-const ICONS: Record<ChatAction, ReactNode> = {
-  unread: <path d="M4 6h16v12H4zM4 7l8 6 8-6" />,
-  pin: <path d="M14 3l7 7-3 1-4 4 1 5-2 1-4-5-5 5-1-1 5-5-5-4 1-2 5 1 4-4z" />,
-  remind: <path d="M12 21a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zM18 16V11a6 6 0 0 0-12 0v5l-2 2h16z" />,
-  archive: <path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" />,
-  delete: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />,
-  mute: <path d="M11 5 6 9H3v6h3l5 4zM16 9l6 6M22 9l-6 6" />,
-};
 /** Accessible names of the action buttons. */
 export function actionName(action: ChatAction, chat: Conversation, now: Date) {
   if (action === "unread") return isUnread(chat) ? t("chats.markRead") : t("chats.markUnread");
@@ -279,9 +272,7 @@ export default function ChatSwipeRow({ chat, now, onAction, onMenu, children }: 
               }}
               data-component="ChatSwipeRow"
             >
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
-                {ICONS[action]}
-              </svg>
+              <ActionIcon name={action} size={22} />
               <span>{ACTION_LABEL(action, chat, now)}</span>
             </button>
           ))}

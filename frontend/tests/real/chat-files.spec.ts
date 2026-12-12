@@ -243,7 +243,7 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     await opened(b);
     await showToCamera(b, bytes);
     await b.getByRole('button', { name: 'Add contact', exact: true }).click();
-    await b.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
+
     await expect(b.getByRole('dialog', { name: 'Where did you meet?' })).toBeVisible();
     // Where they met, typed (docs/specs/chat-where-met.md): Ben's private note about Ana.
     // After a scan the picker may already be open (it tries the location by itself).

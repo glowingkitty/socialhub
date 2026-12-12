@@ -633,7 +633,10 @@ struct ChatCallButton: View {
                 } onPressingChanged: { pressing in held = pressing && !busy }
                 #if os(macOS)
                 .contextMenu {
-                    Button(L10n.Calls.videoCall) { model.startCall(conversation.id, media: .video) }.disabled(busy)
+                    Button { model.startCall(conversation.id, media: .video) } label: {
+                        Label(L10n.Calls.videoCall, systemImage: "video")
+                    }
+                    .disabled(busy)
                 }
                 #endif
                 .opacity(busy ? 0.45 : 1)

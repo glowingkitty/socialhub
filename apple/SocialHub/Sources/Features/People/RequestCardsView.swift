@@ -118,6 +118,7 @@ extension RequestCardsCopy where Item == PeopleRequestItem {
 struct RequestMenuItem: Identifiable {
     let id: String
     let title: String
+    let icon: MenuActionIcon
     var danger = false
     let run: () -> Void
 }
@@ -271,7 +272,7 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, FollowUp: View>: Vi
         }
         .overlay(alignment: .topTrailing) {
             if menuOpen, let items = menu?(request, { hidden.append(request.id) }), !items.isEmpty {
-                PostActionsMenu(items: items.map { PostMenuItem(id: $0.id, title: $0.title, danger: $0.danger) },
+                PostActionsMenu(items: items.map { PostMenuItem(id: $0.id, title: $0.title, icon: $0.icon, danger: $0.danger) },
                                 label: PeopleRequestStack.optionsLabel(request.name),
                                 menuIdentifier: "request-menu", itemPrefix: "request-menu-") { chosen in
                     menuOpen = false

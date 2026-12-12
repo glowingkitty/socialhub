@@ -38,7 +38,8 @@ struct ChatActionsMenu: View {
                     onAction(action)
                 } label: {
                     HStack(spacing: 10) {
-                        Circle().fill(ChatActionStyle.color(action)).frame(width: 10, height: 10)
+                        StrokeGlyph(path: ChatActionStyle.path(action), size: 20)
+                            .foregroundStyle(ChatActionStyle.color(action))
                         Text(ChatActions.menuTitle(action, chat, now: now))
                             .font(.lexend(14.4, .semibold))
                             .foregroundStyle(action == .delete ? Color.hex(0xc62f2f) : theme.ink)

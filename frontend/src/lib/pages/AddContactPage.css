@@ -912,3 +912,27 @@
 .scanner.sc-addcontactpage h1:where(.sc-addcontactpage) {
   padding-inline: 6.5rem;
 }
+
+dialog.add-contact-sheet:modal {
+  width: min(100%, 44rem);
+  height: min(92dvh, 52rem);
+  padding: 0;
+  overflow: hidden;
+}
+.add-contact-sheet .add-page.sc-addcontactpage {
+  position: relative;
+  inset: auto;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: auto;
+}
+.add-contact-sheet .contact-panel.sc-addcontactpage,
+.add-contact-sheet .signal-import-shell {
+  --contact-panel-height: 100%;
+  position: relative;
+  inset: auto;
+  height: 100%;
+  border-radius: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}

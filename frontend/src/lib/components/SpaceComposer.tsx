@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import Modal from "#lib/Modal";
+import BottomSheet from "./BottomSheet";
 import { friendlyError } from "#lib/backend/errors";
 import type { SpaceDraft } from "#lib/backend/types";
 import { notify } from "#lib/demo";
@@ -75,7 +75,7 @@ export default function SpaceComposer({ space, onClose, onSave, lookup = searchP
   }
 
   return (
-    <Modal className="space-composer modal" aria-label={heading} onClose={() => { if (!saving) onClose(); }}>
+    <BottomSheet className="space-composer modal" aria-label={heading} onClose={() => { if (!saving) onClose(); }}>
       <button type="button" className="close" disabled={saving} aria-label={t("a11y.closeNewItem")} onClick={onClose}>×</button>
       <h2>{heading}</h2>
       <form className="space-form" onSubmit={(event) => void save(event)}>
@@ -120,6 +120,6 @@ export default function SpaceComposer({ space, onClose, onSave, lookup = searchP
           {saving ? t("events.saving") : space ? t("events.saveChanges") : heading}
         </button>
       </form>
-    </Modal>
+    </BottomSheet>
   );
 }

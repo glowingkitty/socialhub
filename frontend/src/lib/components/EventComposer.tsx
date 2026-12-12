@@ -1,3 +1,4 @@
+import BottomSheet from "./BottomSheet";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import Modal from "#lib/Modal";
@@ -206,8 +207,9 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
   }
 
   const status = progressText(progress);
+  const Presentation = editing ? Modal : BottomSheet;
   return (
-    <Modal className={editing ? "item-composer" : "item-composer item-compose-sheet"} aria-label={editing ? t("events.editEvent") : t("events.createEvent")} onClose={onClose} data-component="EventComposer">
+    <Presentation className={editing ? "item-composer" : "item-composer item-compose-sheet"} aria-label={editing ? t("events.editEvent") : t("events.createEvent")} onClose={onClose} data-component="EventComposer">
       <form onSubmit={submit} aria-label={editing ? t("events.editEvent") : t("events.createEvent")} noValidate>
         <header className="item-composer-header">
           <h2>{editing ? t("events.editEvent") : t("events.composerHeading")}</h2>
@@ -410,6 +412,6 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
         </footer>
       </form>
       {guidelines ? <LegalDialog doc="guidelines" onClose={() => setGuidelines(false)} /> : null}
-    </Modal>
+    </Presentation>
   );
 }

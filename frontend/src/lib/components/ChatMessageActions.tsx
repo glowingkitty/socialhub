@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Modal from "#lib/Modal";
+import ActionIcon, { type ActionIconName } from "./ActionIcon";
 import FocusMenu from "./FocusMenu";
 import { demo, personById } from "#lib/demo";
 import { searchEmoji } from "#lib/emoji";
@@ -47,17 +48,6 @@ interface WrapperProps {
   children: ReactNode;
 }
 
-const icon = (path: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>;
-const icons = {
-  reply: icon(<><path d="M9 7 4 12l5 5" /><path d="M4 12h10a6 6 0 0 1 6 6v1" /></>),
-  copy: icon(<><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>),
-  edit: icon(<><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></>),
-  pin: icon(<><path d="M9 4h6l-1 6 4 3v2H6v-2l4-3-1-6Z" /><path d="M12 15v5" /></>),
-  forward: icon(<><path d="M15 7l5 5-5 5" /><path d="M20 12H10a6 6 0 0 0-6 6v1" /></>),
-  delete: icon(<><path d="M4 7h16" /><path d="M9 7V4.5h6V7" /><path d="M6 7l1 13h10l1-13" /><path d="M10 11v5M14 11v5" /></>),
-  select: icon(<><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>),
-};
-
 /**
  * A message row. Long press (touch), right click or Shift+F10 / the context-menu key / Enter on
  * the focused message open its menu: the reaction bar, then one action per line with an icon
@@ -89,11 +79,11 @@ export function ChatMessageActions({ message, checked, playing, onSelect, onRepl
   }
   const mine = message.reactions?.filter((reaction) => reaction.mine).map((reaction) => reaction.emoji) ?? [];
   const visible = !message.deleted && !message.expiry;
-  const actions: { id: keyof typeof icons; label: string; run: () => void; danger?: boolean }[] = [
+  const actions: { id: ActionIconName; label: string; run: () => void; danger?: boolean }[] = [
     ...(visible ? [{ id: "reply" as const, label: t("chats.actionReply"), run: onReply }] : []),
     ...(message.text && visible ? [{ id: "copy" as const, label: t("common.copy"), run: onCopy }] : []),
     ...(canEdit(message) ? [{ id: "edit" as const, label: t("common.edit"), run: () => onDialog("edit") }] : []),
-    ...(visible ? [{ id: "pin" as const, label: message.pinnedAt ? t("chats.actionUnpin") : t("chats.actionPin"), run: onPin }] : []),
+    ...(visible ? [{ id: message.pinnedAt ? "unpin" as const : "pin" as const, label: message.pinnedAt ? t("chats.actionUnpin") : t("chats.actionPin"), run: onPin }] : []),
     ...(canForward(message) ? [{ id: "forward" as const, label: t("chats.forward"), run: () => onDialog("forward") }] : []),
     { id: "delete", label: t("common.delete"), run: () => onDialog("delete"), danger: true },
     { id: "select", label: t("chats.actionSelect"), run: onSelect },
@@ -178,7 +168,7 @@ export function ChatMessageActions({ message, checked, playing, onSelect, onRepl
         <div className="focus-menu-list chat-menu-actions" aria-label={t("chats.a11yActions")} role="group">
           {actions.filter((action) => !unsent || action.id === "delete").map((action) => <button key={action.id} type="button" className="focus-menu-item" data-menu-item data-action={action.id}
             data-danger={action.danger || undefined} onClick={() => close(action.run)}>
-            {icons[action.id]}<span>{action.label}</span>
+            <ActionIcon name={action.id} /><span>{action.label}</span>
           </button>)}
         </div>
       </>}

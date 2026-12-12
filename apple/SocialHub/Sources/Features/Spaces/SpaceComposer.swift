@@ -40,7 +40,8 @@ struct SpaceComposer: View {
     private var canSave: Bool { !trimmed(title).isEmpty && !trimmed(address).isEmpty && !saving }
 
     var body: some View {
-        ItemComposerCard(label: heading, identifier: "space-composer", close: { if !saving { close() } }) {
+        ItemComposerCard(label: heading, identifier: "space-composer", close: { if !saving { close() } },
+                         bottomSheet: true, sheetWidth: 560) {
             ItemHeading(text: heading)
             ItemTextField(label: L10n.Shell.spaceName, identifier: "space-title", text: $title, limit: 120)
             location

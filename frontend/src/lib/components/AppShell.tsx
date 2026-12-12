@@ -1,7 +1,7 @@
 import { GATHERING_FIXTURES } from "#lib/backend/mode";
 import SpaceComposer from "./SpaceComposer";
 import AddGlyph from "./AddGlyph";
-import ActionsMenu from "./ActionsMenu";
+
 import { watchScrollActivity } from "#lib/scroll-activity";
 import { congressEvents } from "#lib/conference-schedule";
 import ConnectionScanSheet from "./ConnectionScanSheet";
@@ -121,6 +121,7 @@ import { avatarSrc, mediaOff, PROOF_GALLERY } from "#lib/media";
 import EventComposer from "./EventComposer";
 type Props = {
   section: Section;
+  obscured?: boolean;
 } & (
   | {
       preview: true;
@@ -154,6 +155,7 @@ export default function AppShell({
   section,
   children,
   preview = false,
+  obscured = false,
 }: Props) {
   useStore();
   const ownAvatar = avatarSrc(demo.me);
@@ -419,7 +421,6 @@ export default function AppShell({
     goto(url.pathname + url.search + url.hash, { reset: false });
   }
 
-  const [peopleAdd, setPeopleAdd] = useState<{ x: number; y: number; opener: HTMLElement }>();
   const fabVisible = ["people", "posts", "events", "spaces", "chats"].includes(section) &&
     (section !== "spaces" || REAL_BACKEND) && (section !== "events" || REAL_BACKEND || GATHERING_FIXTURES) &&
     !(section === "posts" && panel?.kind === "profile");
@@ -442,7 +443,7 @@ export default function AppShell({
   // An open chat never hides its bars while scrolling (Marco, 29 Nov 2026: the header, the field
   // and the tab bar stay); People, Posts, Events, Spaces and profiles keep the scroll-hide.
   const canHideChrome = section !== "add_contact" && panel?.kind !== "share" && panel?.kind !== "chat" && !(state.desktop && panel);
-  const blocked = state.blockingSurface || state.menuOpen || state.searchOpen || state.adding || !!peopleAdd ||
+  const blocked = obscured || state.blockingSurface || state.menuOpen || state.searchOpen || state.adding ||
     section === "add_contact" || panel?.kind === "share";
   const chromeHidden = canHideChrome && !blocked && state.chromeHidden;
   const restoreChrome = useCallback(() => {
@@ -593,16 +594,13 @@ export default function AppShell({
     };
   }, [state]);
 
-  function add(event: React.MouseEvent<HTMLButtonElement>) {
+  function add() {
     if (guestAccount && section !== "people" && section !== "chats") {
       guestAccount("signup");
       return;
     }
-    if (section === "people") {
-      const opener = event.currentTarget;
-      const rect = opener.getBoundingClientRect();
-      setPeopleAdd({ x: rect.right, y: rect.top, opener });
-    }
+    if (section === "people")
+      goto(sectionHref("add_contact", { preservePanel: false }));
     else if (section === "posts")
       goto(sectionHref("posts", { query: { compose: "1" } }));
     else if (section === "chats")
@@ -615,6 +613,8 @@ export default function AppShell({
     <ViewChromeContext.Provider value={{ canHide: canHideChrome, blocked, hidden: chromeHidden, hide: hideChrome, restore: restoreChrome }}>
     <LayoutMotion open={!!panel} root={()=>refs.shellNode}>
       <div
+        inert={obscured || undefined}
+        aria-hidden={obscured || undefined}
         data-chrome-hidden={chromeHidden || undefined}
         data-section={section}
         className={[
@@ -958,7 +958,9 @@ export default function AppShell({
                 href={sectionHref("add_contact", {
                   palette: ui.palette,
                   url: page.url,
+                  preservePanel: false,
                 })}
+                onClick={() => { state.menuOpen = false; }}
                 className={["sc-appshell", "menu-item"]
                   .filter(Boolean)
                   .join(" ")}
@@ -970,8 +972,6 @@ export default function AppShell({
               </a>
               {!REAL_BACKEND && (
                 <>
-                  <a href={sectionHref("add_contact", { url: page.url, preservePanel: false, query: { import: "contacts" } })}
-                    className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; }}>{t("settings.importContacts")}</a>
                   <a href={sectionHref("add_contact", { url: page.url, preservePanel: false, query: { recover: "contacts" } })}
                     className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; }}>{t("settings.contactRecovery")}</a>
                 </>
@@ -1186,20 +1186,11 @@ export default function AppShell({
           inert={!fabVisible || covered}
           tabIndex={fabVisible ? undefined : -1}
           onClick={add}
-          aria-haspopup={section === "people" ? "menu" : undefined}
-          aria-expanded={section === "people" ? !!peopleAdd : undefined}
+          aria-haspopup={section === "people" ? "dialog" : undefined}
           className={["sc-appshell", "add-fab", fabVisible ? "" : "fab-hidden"].filter(Boolean).join(" ")}
         >
           <AddGlyph />
         </button>
-        {peopleAdd && <ActionsMenu label={t("a11y.addContact")} anchor={peopleAdd} opener={peopleAdd.opener}
-          onClose={() => setPeopleAdd(undefined)}
-          actions={[
-            { id: "add", label: t("a11y.addContact"), run: () => void goto(sectionHref("add_contact", { preservePanel: false })) },
-            { id: "import", label: t("addContact.importContacts"), run: () => void goto(sectionHref("add_contact", {
-              preservePanel: false, query: { import: "contacts", from: "people" },
-            })) },
-          ]} />}
         <NotificationBanners />
         {notificationAsk.card ? (
           <NotificationAskCard kind={notificationAsk.card.kind} title={notificationAsk.card.title} body={notificationAsk.card.body}

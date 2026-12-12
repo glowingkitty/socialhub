@@ -15,6 +15,7 @@ export default async function spaceComposer(page, { caption, checkpoint }) {
   await dialog.getByRole("button", { name: "Community Workshop, 10 Canal Road, Berlin" }).click();
   await expect(location).toHaveValue("Community Workshop, 10 Canal Road, Berlin");
   caption("Choose a search result to fill in the location.");
+  await hold("location-chosen");
   const suggested = dialog.getByRole("list", { name: "Suggested interests" });
   await suggested.scrollIntoViewIfNeeded();
   await expect(suggested.getByRole("button")).toHaveCount(6);

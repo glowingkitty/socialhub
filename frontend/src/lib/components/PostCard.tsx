@@ -481,19 +481,19 @@ export default function PostCard(props: Props) {
       {menu ? (
         <ActionsMenu label={t("posts.a11yPostOptions")} anchor={menu} opener={menu.opener} onClose={() => setMenu(null)}
           actions={[
-            ...(canReadHistory ? [{ id: "history", label: t("posts.editHistory"), run: () => setDialog("history") }] : []),
+            ...(canReadHistory ? [{ id: "history", icon: "history" as const, label: t("posts.editHistory"), run: () => setDialog("history") }] : []),
             ...(own && canManage ? [
-              ...(posts.edit ? [{ id: "edit", label: t("posts.editTitle"), run: () => setDialog("edit") }] : []),
-              ...(posts.setProfilePin && shareable ? [{ id: "profile-pin",
+              ...(posts.edit ? [{ id: "edit", icon: "edit" as const, label: t("posts.editTitle"), run: () => setDialog("edit") }] : []),
+              ...(posts.setProfilePin && shareable ? [{ id: "profile-pin", icon: "pin" as const,
                 label: post.profilePinnedAt ? t("posts.unpinProfile") : t("posts.pinProfile"), run: () => void setProfilePin() }] : []),
               // The stored photos and videos (no metadata but the AI marker); only the author.
-              ...(attachments.length ? [{ id: "download", label: attachments.some((m) => m.document) ? t("posts.downloadAttachments") : downloadLabel(attachments.map((m) => m.kind)), run: () => void downloadPostMedia(post).catch(() => notify(t("posts.downloadError"))) }] : []),
-              ...(posts.setPaidPartnership ? [{ id: "paid", label: post.paidPartnership ? t("posts.paidRemove") : t("posts.paidMark"), run: () => void togglePaid() }] : []),
-              ...(!post.poll && posts.changeAudience ? [{ id: "audience", label: t("posts.changeAudience"), run: () => setDialog("audience") }] : []),
-              ...(post.sharedByLink && post.audience !== "public" && posts.stopSharing ? [{ id: "stop-sharing", label: t("posts.stopSharingLink"), run: () => setDialog("stop") }] : []),
-              { id: "delete", label: t("posts.deletePost"), danger: true, run: () => setDialog("delete") },
+              ...(attachments.length ? [{ id: "download", icon: "download" as const, label: attachments.some((m) => m.document) ? t("posts.downloadAttachments") : downloadLabel(attachments.map((m) => m.kind)), run: () => void downloadPostMedia(post).catch(() => notify(t("posts.downloadError"))) }] : []),
+              ...(posts.setPaidPartnership ? [{ id: "paid", icon: "paid" as const, label: post.paidPartnership ? t("posts.paidRemove") : t("posts.paidMark"), run: () => void togglePaid() }] : []),
+              ...(!post.poll && posts.changeAudience ? [{ id: "audience", icon: "audience" as const, label: t("posts.changeAudience"), run: () => setDialog("audience") }] : []),
+              ...(post.sharedByLink && post.audience !== "public" && posts.stopSharing ? [{ id: "stop-sharing", icon: "unlink" as const, label: t("posts.stopSharingLink"), run: () => setDialog("stop") }] : []),
+              { id: "delete", icon: "delete" as const, label: t("posts.deletePost"), danger: true, run: () => setDialog("delete") },
             ]
-            : canManage ? [{ id: "report", label: t("posts.reportPost"), danger: true, run: () => setDialog("report") }] : []),
+            : canManage ? [{ id: "report", icon: "report" as const, label: t("posts.reportPost"), danger: true, run: () => setDialog("report") }] : []),
           ]} />
       ) : null}
       {dialog === "report" && <PostReport post={post} authorName={postAuthorName(author, post, shared, own)}

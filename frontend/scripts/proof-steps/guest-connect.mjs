@@ -45,7 +45,7 @@ export default async function steps(page, { device, caption, checkpoint }) {
     const base = new URL(page.url());
     await b.goto(`${base.origin}/#people`);
     await b.getByRole("button", { name: "Add contact", exact: true }).click();
-    await b.getByRole("menuitem", { name: "Add contact", exact: true }).click();
+
     await b.getByLabel("Scan QR from a photo", { exact: true }).setInputFiles({ name: "qr.png", mimeType: "image/png", buffer: Buffer.from(image.split(",")[1], "base64") });
     await b.getByRole("button", { name: "Send connection request" }).click();
     await acceptSheet(b, friend);

@@ -49,6 +49,7 @@ interface Props {
   /** Open the camera when the scanner shows (previews pass false). */
   camera?: boolean;
   peopleBehind?: ReactNode;
+  inSheet?: boolean;
 }
 
 type Mode = "scan" | "form" | "requested";
@@ -138,7 +139,7 @@ export function scannerStartsMinimized() {
   return matchMedia("(pointer: fine) and (hover: hover) and (min-width: 900px)").matches && navigator.maxTouchPoints === 0;
 }
 
-export default function AddContactPage({ initialView = "scan", camera = true, peopleBehind }: Props) {
+export default function AddContactPage({ initialView = "scan", camera = true, peopleBehind, inSheet = false }: Props) {
   useStore();
   const page = usePage();
   const editId = page.url.searchParams.get("edit") ?? undefined;
@@ -234,7 +235,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   // The column keeps the People grid's order (read once, as the grid is still on screen
   // when this page first renders), so each card moves to its new place without reshuffling.
   const [peopleOrder] = useState(() => (typeof document === "undefined" ? [] : personCardOrder()));
-  const asidePeople = peopleBehind ? [] : (() => {
+  const asidePeople = peopleBehind || inSheet ? [] : (() => {
     const people = REAL_BACKEND
       ? contactPeople.filter((person) => person.connected || person.following)
       : populationPeople(contactPeople, demoSettings.nearbyPeople);
@@ -818,7 +819,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                 ) : null}
               </div>
             </form> : null}
-            {!REAL_BACKEND && !scanPlatform && !backToForm && !query && (
+            {!scanPlatform && !backToForm && !query && (
               <a className="scan-import-link" href={sectionHref("add_contact", { query: { import: "contacts" } })}>{t("addContact.importInstead")}</a>
             )}
             </div>
@@ -856,7 +857,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
 
   return (
     <div className="sc-addcontactpage add-page">
-      {peopleBehind ? <aside aria-label={t("common.people")} className="sc-addcontactpage contact-people contact-people-live">
+      {inSheet ? null : peopleBehind ? <aside aria-label={t("common.people")} className="sc-addcontactpage contact-people contact-people-live">
         {peopleBehind}
       </aside> : <aside aria-label={REAL_BACKEND ? t("addContact.yourPeople") : t("addContact.peopleNearby")} className="sc-addcontactpage contact-people">
         <h2 className="sc-addcontactpage">

@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 test('space composer starts empty and browses interests on demand', async ({ page }) => {
   await page.goto('/dev/preview/SpaceComposer?chrome=0');
   const dialog = page.getByRole('dialog', { name: 'Add space' });
+  await expect(dialog).toHaveAttribute('data-bottom-sheet', '');
   const location = dialog.getByRole('searchbox', { name: 'Location', exact: true });
   await expect(location).toHaveValue('');
   await expect(dialog.getByRole('button', { name: 'Add space', exact: true })).toBeDisabled();

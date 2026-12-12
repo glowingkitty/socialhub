@@ -76,9 +76,11 @@ struct StickerMessageView: View {
                 .accessibilityIdentifier("sticker-add-pack")
             }
             Menu {
-                Button(reported ? L10n.Stickers.reported : L10n.Stickers.reportSticker, role: .destructive) { reporting = true }
-                    .disabled(reported)
-                    .accessibilityIdentifier("sticker-report")
+                Button(role: .destructive) { reporting = true } label: {
+                    Label(reported ? L10n.Stickers.reported : L10n.Stickers.reportSticker, systemImage: "flag")
+                }
+                .disabled(reported)
+                .accessibilityIdentifier("sticker-report")
             } label: {
                 Text("⋯").font(.lexend(16, .bold)).foregroundStyle(theme.ink)
                     .frame(width: 32, height: 32)
