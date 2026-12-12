@@ -16,7 +16,9 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   await page.waitForTimeout(1200);
   await checkpoint("offer");
   await page.getByRole("button", { name: "Transcribe here" }).click();
-  caption("The browser downloads and caches the 17 MB speech model.");
+  await page.getByText("Transcribing…", { exact: true }).waitFor();
+  caption("On first use, Whistle downloads automatically while the message shows Transcribing…");
+  await checkpoint("transcribing");
   await page.getByText("Rough transcript").waitFor({ timeout: 180_000 });
   caption("The rough transcript, marked; the app replaces it with its own");
   await page.waitForTimeout(1500);
@@ -47,4 +49,15 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   caption("The post video uses the same on-device word timing.");
   await checkpoint("post-spoken-word");
   await postAudio();
+  await page.goto(new URL("/dev/preview/StorageSettings?chrome=0", page.url()).href);
+  const models = page.getByRole("region", { name: "On-device models" });
+  const remove = models.getByRole("button", { name: "Delete Whistle transcription" });
+  await remove.scrollIntoViewIfNeeded();
+  await models.getByText("16.92 MB").waitFor();
+  caption("Storage shows the downloaded Whistle model and its size.");
+  await checkpoint("downloaded-models");
+  await remove.click();
+  await remove.waitFor({ state: "hidden" });
+  caption("Deleting Whistle frees its cached model.");
+  await checkpoint("model-deleted");
 };

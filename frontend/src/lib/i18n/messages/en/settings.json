@@ -221,5 +221,13 @@
   "diagnosticsStorageFailed": "Couldn’t update local diagnostics storage.",
   "diagnosticsScreenshotHint": "Report this?",
   "diagnosticsChooseScreenshot": "Choose screenshot",
-  "diagnosticsIncludeCrashes": "Include crash details"
+  "diagnosticsIncludeCrashes": "Include crash details",
+  "downloadedModels": "On-device models",
+  "modelWhistle": "Whistle transcription",
+  "modelFace": "Desert Ant face detection",
+  "modelModerator": "Desert Ant photo moderation",
+  "modelYuNet": "YuNet face detection",
+  "downloadedModelSize": "{size} MB",
+  "deleteModelNamed": "Delete {model}",
+  "deleteModelFailed": "Couldn’t delete the model. Try again."
 }

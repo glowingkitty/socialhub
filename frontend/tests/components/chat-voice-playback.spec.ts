@@ -60,12 +60,17 @@ test('without a transcript, Transcribe here makes a rough one in this browser', 
   await page.addInitScript(() => {
     (window as any).__socialhubRoughTranscript = async (language?: string) => {
       (window as any).__roughLanguage = language;
+      await new Promise<void>(resolve => { (window as any).__finishRoughTranscript = resolve; });
       return { text: 'Bin gleich da, bring die Lampe mit.', language: 'de' };
     };
   });
   await preview(page, 'ChatFiles', 'untranscribed');
   await expect(page.getByText('Rough, made in this browser', { exact: false })).toBeVisible();
+  await expect(page.getByText(/17 MB|download/i)).toHaveCount(0);
   await page.getByRole('button', { name: 'Transcribe here' }).click();
+  await expect(page.getByRole('status')).toContainText('Transcribing…');
+  await page.waitForFunction(() => typeof (window as any).__finishRoughTranscript === 'function');
+  await page.evaluate(() => (window as any).__finishRoughTranscript());
   await expect(page.getByLabel('Transcript')).toHaveText('Bin gleich da, bring die Lampe mit.');
   await expect(page.getByLabel('Transcript')).toHaveAttribute('lang', 'de');
   await expect(page.getByText('Rough transcript')).toBeVisible();

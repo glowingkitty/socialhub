@@ -221,5 +221,13 @@
   "diagnosticsStorageFailed": "Der lokale Diagnosespeicher konnte nicht aktualisiert werden.",
   "diagnosticsScreenshotHint": "Problem melden?",
   "diagnosticsChooseScreenshot": "Screenshot auswählen",
-  "diagnosticsIncludeCrashes": "Absturzinformationen anhängen"
+  "diagnosticsIncludeCrashes": "Absturzinformationen anhängen",
+  "downloadedModels": "Modelle auf diesem Gerät",
+  "modelWhistle": "Whistle-Transkription",
+  "modelFace": "Desert Ant-Gesichtserkennung",
+  "modelModerator": "Desert Ant-Fotomoderation",
+  "modelYuNet": "YuNet-Gesichtserkennung",
+  "downloadedModelSize": "{size} MB",
+  "deleteModelNamed": "{model} löschen",
+  "deleteModelFailed": "Das Modell konnte nicht gelöscht werden. Versuch es erneut."
 }

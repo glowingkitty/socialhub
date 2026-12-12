@@ -36,8 +36,8 @@ async function load(chatId: string) {
   }
 }
 
-/** A rough transcript being made here: model download share (until 1), then "working"; or failed. */
-export type RoughState = { phase: "loading"; share: number } | { phase: "working" } | { phase: "failed"; error: string };
+/** A rough transcript being made here: working (including model loading) or failed. */
+export type RoughState = { phase: "working" } | { phase: "failed"; error: string };
 const rough = new Map<string, RoughState>();
 const timings = new Map<string, { text: string; words: TranscriptWord[] }>();
 const roughKey = (chatId: string, messageId: string, index: number) => `${chatId}/${messageId}/${index}`;
@@ -62,14 +62,11 @@ export async function transcribeHere(chat: Conversation, message: Message, index
   const id = roughKey(chat.id, message.id, index);
   const state = rough.get(id);
   if (state && state.phase !== "failed") return;
-  rough.set(id, { phase: "loading", share: 0 });
+  rough.set(id, { phase: "working" });
   changed();
   try {
     const [{ roughTranscript }, audio] = await Promise.all([import("./whistle/engine"), chatMediaBlob(chat, message, index)]);
-    const result = await roughTranscript(audio, navigator.language, (share) => {
-      rough.set(id, share >= 1 ? { phase: "working" } : { phase: "loading", share });
-      changed();
-    });
+    const result = await roughTranscript(audio, navigator.language);
     if (!result.text.trim()) throw new Error("transcriber_empty");
     const transcript: VoiceTranscript = { text: result.text.trim(), ...(result.language ? { lang: result.language } : {}), rough: true };
     const key = `${message.id}/${index}`;

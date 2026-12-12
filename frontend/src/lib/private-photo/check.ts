@@ -1,3 +1,4 @@
+import { watchSmallModels } from "../on-device-models";
 import { events, record } from "#lib/diagnostics/log";
 export type FaceBox = { x0: number; y0: number; x1: number; y1: number };
 export type PhotoAction = "profile" | "face" | "moderate";
@@ -7,14 +8,17 @@ let worker: Worker | undefined;
 let nextID = 0;
 const pending = new Map<number, (reply: PhotoReply) => void>();
 
-function resetWorker() {
+export function resetPhotoModels() {
   worker?.terminate();
   worker = undefined;
   for (const [id, resolve] of pending) resolve({ id, result: "image_check_unavailable" });
   pending.clear();
 }
 
+let unwatch: (() => void) | undefined;
+
 function analyze(photo: Blob, action: PhotoAction, timeout = 60_000): Promise<PhotoReply> {
+  unwatch ??= watchSmallModels(({ model, removed }) => { if ((model === "face" || model === "moderator") && removed) resetPhotoModels(); });
   const id = ++nextID;
   return new Promise((resolve) => {
     if (!worker) {
@@ -23,8 +27,8 @@ function analyze(photo: Blob, action: PhotoAction, timeout = 60_000): Promise<Ph
         if ("metrics" in data) { record(events.model, ...data.metrics); return; }
         pending.get(data.id)?.(data);
       };
-      worker.onerror = resetWorker;
-      worker.onmessageerror = resetWorker;
+      worker.onerror = resetPhotoModels;
+      worker.onmessageerror = resetPhotoModels;
     }
     const finish = (reply: PhotoReply) => {
       clearTimeout(timer);

@@ -1268,8 +1268,6 @@ extension L10n {
         public static var a11yDraw: String { L10n.string("chats.a11yDraw", "Draw") }
         /// Flash
         public static var a11yFlash: String { L10n.string("chats.a11yFlash", "Flash") }
-        /// Getting the transcriber
-        public static var a11yGettingTranscriber: String { L10n.string("chats.a11yGettingTranscriber", "Getting the transcriber") }
         /// Jump to latest message
         public static var a11yJumpToLatest: String { L10n.string("chats.a11yJumpToLatest", "Jump to latest message") }
         /// Jump to pinned message
@@ -1710,8 +1708,6 @@ extension L10n {
         public static var forwardMessages: String { L10n.string("chats.forwardMessages", "Forward messages") }
         /// Forwarded
         public static var forwarded: String { L10n.string("chats.forwarded", "Forwarded") }
-        /// Getting the transcriber… {percent} %
-        public static func gettingTranscriber(percent: String) -> String { L10n.format("chats.gettingTranscriber", "Getting the transcriber… %1$@ %%", [L10n.Arg.string(percent)]) }
         /// A private social network for the people you’ve met in person. Your chats are end-to-end encrypted.
         public static var guestBody1: String { L10n.string("chats.guestBody1", "A private social network for the people you’ve met in person. Your chats are end-to-end encrypted.") }
         /// Sign up to keep your chats on all your devices, post, and use everything else. This chat comes with you.
@@ -2092,8 +2088,6 @@ extension L10n {
         public static var riskyTitle: String { L10n.string("chats.riskyTitle", "Open this file?") }
         /// Rough, made in this browser. The app's is better.
         public static var roughNote: String { L10n.string("chats.roughNote", "Rough, made in this browser. The app's is better.") }
-        /// Rough, made in this browser · {size} MB once. The app's is better.
-        public static func roughNoteDownload(size: String) -> String { L10n.format("chats.roughNoteDownload", "Rough, made in this browser · %1$@ MB once. The app's is better.", [L10n.Arg.string(size)]) }
         /// Rough transcript
         public static var roughTranscript: String { L10n.string("chats.roughTranscript", "Rough transcript") }
         /// Made by a smaller model in a browser; the app replaces it with its own
@@ -2198,8 +2192,8 @@ extension L10n {
         public static var transcribeHere: String { L10n.string("chats.transcribeHere", "Transcribe here") }
         /// Couldn't transcribe. Try again
         public static var transcribeRetry: String { L10n.string("chats.transcribeRetry", "Couldn't transcribe. Try again") }
-        /// Transcribing in this browser…
-        public static var transcribingHere: String { L10n.string("chats.transcribingHere", "Transcribing in this browser…") }
+        /// Transcribing…
+        public static var transcribingHere: String { L10n.string("chats.transcribingHere", "Transcribing…") }
         /// Try again
         public static var tryAgain: String { L10n.string("chats.tryAgain", "Try again") }
         /// That didn’t work. Try again.
@@ -9395,6 +9389,10 @@ extension L10n {
         public static var deleteChatTitle: String { L10n.string("settings.deleteChatTitle", "Delete media in this chat?") }
         /// Delete {file} from {chat}, {size}
         public static func deleteFileNamed(file: String, chat: String, size: String) -> String { L10n.format("settings.deleteFileNamed", "Delete %1$@ from %2$@, %3$@", [L10n.Arg.string(file), L10n.Arg.string(chat), L10n.Arg.string(size)]) }
+        /// Couldn’t delete the model. Try again.
+        public static var deleteModelFailed: String { L10n.string("settings.deleteModelFailed", "Couldn’t delete the model. Try again.") }
+        /// Delete {model}
+        public static func deleteModelNamed(model: String) -> String { L10n.format("settings.deleteModelNamed", "Delete %1$@", [L10n.Arg.string(model)]) }
         /// Deleting only frees space on this device. It never affects other people or your other devices.
         public static var deleteNoteApple: String { L10n.string("settings.deleteNoteApple", "Deleting only frees space on this device. It never affects other people or your other devices.") }
         /// Deleting only frees space in this browser. It never affects other people or your other devices.
@@ -9451,6 +9449,10 @@ extension L10n {
         public static var diagnosticsStorageFailed: String { L10n.string("settings.diagnosticsStorageFailed", "Couldn’t update local diagnostics storage.") }
         /// View logs
         public static var diagnosticsView: String { L10n.string("settings.diagnosticsView", "View logs") }
+        /// {size} MB
+        public static func downloadedModelSize(size: String) -> String { L10n.format("settings.downloadedModelSize", "%1$@ MB", [L10n.Arg.string(size)]) }
+        /// On-device models
+        public static var downloadedModels: String { L10n.string("settings.downloadedModels", "On-device models") }
         /// Earlier chat
         public static var earlierChat: String { L10n.string("settings.earlierChat", "Earlier chat") }
         /// Edit profile
@@ -9551,6 +9553,14 @@ extension L10n {
         public static var methodEmail: String { L10n.string("settings.methodEmail", "Code by email") }
         /// Passkey
         public static var methodPasskey: String { L10n.string("settings.methodPasskey", "Passkey") }
+        /// Desert Ant face detection
+        public static var modelFace: String { L10n.string("settings.modelFace", "Desert Ant face detection") }
+        /// Desert Ant photo moderation
+        public static var modelModerator: String { L10n.string("settings.modelModerator", "Desert Ant photo moderation") }
+        /// Whistle transcription
+        public static var modelWhistle: String { L10n.string("settings.modelWhistle", "Whistle transcription") }
+        /// YuNet face detection
+        public static var modelYuNet: String { L10n.string("settings.modelYuNet", "YuNet face detection") }
         /// Moderation status
         public static var moderationStatus: String { L10n.string("settings.moderationStatus", "Moderation status") }
         /// Mobile data

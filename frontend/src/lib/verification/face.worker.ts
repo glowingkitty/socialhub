@@ -2,6 +2,7 @@
 /** Run YuNet locally to locate an avatar in an imported screenshot. */
 import init, { FaceDetector } from "socialhub-face-wasm";
 import wasmUrl from "socialhub-face-wasm-binary?url";
+import { loadSmallModel } from "../on-device-models";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -15,8 +16,7 @@ let ready: Promise<unknown> | null = null;
 async function model(url: string) {
   ready ??= init({ module_or_path: wasmUrl });
   await ready;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("face_model_unavailable");
+  const response = await loadSmallModel("yunet", () => fetch(url, { cache: "no-store" }));
   return new Uint8Array(await response.arrayBuffer());
 }
 
