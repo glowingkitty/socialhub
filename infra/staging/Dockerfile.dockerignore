@@ -8,6 +8,9 @@
 !scripts/cargo.sh
 !scripts/build-web-core.sh
 !scripts/build-signal-import.sh
+!scripts/build-face.sh
+!scripts/build-whistle.sh
+!scripts/pack-face-model.sh
 !catalog/
 !catalog/congress-40c3.json
 !apple/
@@ -20,6 +23,11 @@
 !frontend/pnpm-lock.yaml
 !frontend/index.html
 !frontend/vite.config.ts
+!frontend/pwa-build.ts
+!frontend/scripts/
+!frontend/scripts/fetch-face-models.mjs
+!frontend/scripts/fetch-whistle-model.mjs
+!frontend/scripts/fetch-profile-photo-models.mjs
 !frontend/static/
 !frontend/static/**
 !frontend/src/
