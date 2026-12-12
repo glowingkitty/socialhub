@@ -104,6 +104,9 @@ fn default_group_checks() -> Window {
 fn default_group_members() -> usize {
     20
 }
+fn default_community_members() -> usize {
+    500
+}
 fn default_interest_checks() -> Window {
     Window::new(Some(20), Some(60), Some(200))
 }
@@ -186,6 +189,10 @@ pub struct Limits {
     /// value for every group; links stop admitting at it and pending requests wait for room.
     #[serde(default = "default_group_members")]
     pub group_members: usize,
+    /// Most active accounts in one community (docs/specs/community-spaces-and-membership.md):
+    /// 500 by default. Several devices and channels count once; requests reserve no place.
+    #[serde(default = "default_community_members")]
+    pub community_members: usize,
     /// Monthly and daily posting quotas per plan (docs/specs/subscriptions.md). They apply on
     /// top of the short-window `posts` limits above. Partial overrides keep the other numbers.
     pub quotas: Quotas,
@@ -523,6 +530,7 @@ impl Default for Limits {
             guest_daily_connections: 20,
             guest_daily_call_minutes: 30,
             group_members: default_group_members(),
+            community_members: default_community_members(),
             quotas: Quotas::default(),
             promo: Promo::default(),
             stickers: StickerLimits::default(),

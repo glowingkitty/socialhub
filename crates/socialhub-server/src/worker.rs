@@ -155,6 +155,7 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
             .await?;
     }
     crate::account_security::maintain(&mut tx).await?;
+    crate::community::maintain(&mut tx).await?;
     sqlx::query("DELETE FROM private_photo_attest_challenges WHERE expires_at<=now()")
         .execute(&mut *tx)
         .await?;

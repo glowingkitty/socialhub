@@ -11,7 +11,8 @@ test('one community entry opens separate encrypted channels @phone', async ({ pa
   const cli = cliDevice();
   await cli.login(owner.email);
   cli.run(['development-entitlement']);
-  const community = cli.run(['space-create', communityTitle, '--city', 'Berlin', '--address', 'Workshop 1', '--coordinates', '52.52,13.405']);
+  const space = cli.run(['space-create', 'Workshop 1', '--city', 'Berlin', '--address', 'Workshop 1', '--coordinates', '52.52,13.405']);
+  const community = cli.run(['community-create', communityTitle, '--space', space.id]);
   const woodworking = cli.run(['community-channel-create', community.id, 'Woodworking']);
   const sewing = cli.run(['community-channel-create', community.id, 'Sewing']);
   cli.run(['chat-send', woodworking.id, 'The workbench is free this evening.']);

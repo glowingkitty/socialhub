@@ -172,7 +172,7 @@ pub(crate) async fn member(
     let sql = if lock {
         "SELECT * FROM conversations WHERE id=$1 FOR UPDATE"
     } else {
-        "SELECT c.*, s.title AS community_title FROM conversations c LEFT JOIN spaces s ON s.id=c.community_id WHERE c.id=$1"
+        "SELECT c.*, s.title AS community_title FROM conversations c LEFT JOIN communities s ON s.id=c.community_id WHERE c.id=$1"
     };
     let conversation = sqlx::query_as(sql)
         .bind(id)
@@ -219,7 +219,7 @@ async fn pending_removals(conn: &mut PgConnection, chat: &str) -> Result<Vec<Str
 }
 /// After a member leaves or is deleted: a group without an active admin gets one (the member
 /// who joined first), so it can still be managed.
-async fn ensure_admin(conn: &mut PgConnection, chat: &str) -> Result<()> {
+pub(crate) async fn ensure_admin(conn: &mut PgConnection, chat: &str) -> Result<()> {
     sqlx::query(
         "UPDATE conversation_members SET role='admin' WHERE conversation_id=$1 AND account_id=(
            SELECT account_id FROM conversation_members WHERE conversation_id=$1 AND active
@@ -370,6 +370,7 @@ async fn packages(
     if viewer.id != id
         && !crate::api::peer_visible(&mut conn, &viewer.id, &id).await?
         && !crate::group_links::asked_to_join_with(&mut conn, &viewer.id, &id).await?
+        && !crate::community::waits_in_channel_of(&mut conn, &viewer.id, &id).await?
         && !crate::profile_links::linked_pair(&mut conn, &viewer.id, &id).await?
     {
         paid(&s.settings, &viewer)?;
@@ -397,7 +398,9 @@ async fn package_claim(
     // (their own new phone, say), so multi-device does not wait for an admin.
     // Someone asking to join through the group's invite link (docs/specs/group-invite-links.md):
     // any member's device may add them, after checking the request's proof on the device.
-    let via_link = crate::group_links::has_open_request(&mut tx, &chat, &id).await?;
+    // Someone admitted to the channel's community: any member's device adds them.
+    let via_link = crate::group_links::has_open_request(&mut tx, &chat, &id).await?
+        || crate::community::pending_add(&mut tx, &chat, &id).await?;
     if !admin(&mut tx, &chat, &a.id).await?
         && !active_member(&mut tx, &chat, &id).await?
         && !via_link
@@ -563,7 +566,12 @@ async fn chat_create(
             return Err(ApiError::invalid("community_channel_requires_group"));
         }
     }
-    let cap = s.settings.limits.group_members;
+    // A community channel holds up to the community's capacity (500 by default).
+    let cap = if d.community_id.is_some() {
+        crate::community::channel_capacity(&s)
+    } else {
+        s.settings.limits.group_members
+    };
     // A group can start with only its creator (people join later by link; owner, 5 Dec 2026).
     if (d.members.is_empty() && !group) || d.members.len() > cap {
         return Err(ApiError::invalid("invalid_request"));
@@ -596,17 +604,31 @@ async fn chat_create(
         return Ok(Json(json!({"id":d.id,"sequence":c.sequence})));
     }
     if let Some(community_id) = &d.community_id {
-        let owner: Option<String> =
-            sqlx::query_scalar("SELECT id FROM spaces WHERE id=$1 AND owner_id=$2 FOR KEY SHARE")
-                .bind(community_id)
-                .bind(&a.id)
-                .fetch_optional(&mut *tx)
-                .await?;
-        if owner.is_none() {
+        if !crate::community::owns(&mut tx, community_id, &a.id).await? {
             return Err(ApiError::unavailable());
         }
+        // Only the community's members can be in its channels; membership is what vouches.
+        let members: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM community_members WHERE community_id=$1 AND account_id=ANY($2) AND state='active'",
+        )
+        .bind(community_id)
+        .bind(ids.iter().cloned().collect::<Vec<_>>())
+        .fetch_one(&mut *tx)
+        .await?;
+        if members != ids.len() as i64 {
+            return Err(ApiError::new(403, "community_membership_required"));
+        }
     }
-    check_new_members(&mut tx, &s.settings, &a.id, &ids, None, group, false).await?;
+    check_new_members(
+        &mut tx,
+        &s.settings,
+        &a.id,
+        &ids,
+        None,
+        group,
+        d.community_id.is_some(),
+    )
+    .await?;
     if group {
         crate::limits::check(
             &s,
@@ -632,6 +654,9 @@ async fn chat_create(
     for id in ids {
         let role = if id == a.id { "admin" } else { "member" };
         sqlx::query("INSERT INTO conversation_members (conversation_id,account_id,active,role) VALUES ($1,$2,true,$3)").bind(&d.id).bind(&id).bind(role).execute(&mut *tx).await?;
+    }
+    if let Some(community_id) = &d.community_id {
+        crate::community::channel_created(&mut tx, community_id, &d.id).await?;
     }
     tx.commit().await?;
     Ok(Json(json!({"id":d.id,"sequence":0})))
@@ -681,7 +706,7 @@ async fn community_policy_write(
     let community = chat.community_id.ok_or_else(ApiError::unavailable)?;
     let saved = sqlx::query(
         "INSERT INTO community_moderation_policies (community_id,enabled,moderators_only,messages_per_minute)
-         SELECT id,$3,$4,$5 FROM spaces WHERE id=$1 AND owner_id=$2
+         SELECT id,$3,$4,$5 FROM communities WHERE id=$1 AND owner_id=$2
          ON CONFLICT (community_id) DO UPDATE SET enabled=excluded.enabled,
             moderators_only=excluded.moderators_only,messages_per_minute=excluded.messages_per_minute",
     )
@@ -717,7 +742,7 @@ async fn chats(
     // Deleted chats stay out until another member writes (migration 0047).
     // A 1:1 chat that someone the viewer blocked opened after the block stays out of the list
     // (docs/specs/message-requests.md "Block"); its messages are hidden anyway.
-    let rows:Vec<Conversation>=sqlx::query_as("SELECT c.*, s.title AS community_title FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id LEFT JOIN spaces s ON s.id=c.community_id WHERE m.account_id=$1 AND m.active
+    let rows:Vec<Conversation>=sqlx::query_as("SELECT c.*, s.title AS community_title FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id LEFT JOIN communities s ON s.id=c.community_id WHERE m.account_id=$1 AND m.active
       AND NOT (c.kind='direct' AND c.owner_id<>$1 AND EXISTS (SELECT 1 FROM account_blocks b WHERE b.blocker_id=$1 AND b.blocked_id=c.owner_id AND b.created_at<=m.joined_at))
       AND NOT EXISTS (SELECT 1 FROM chat_deletions d WHERE d.account_id=m.account_id AND d.conversation_id=c.id AND NOT EXISTS (SELECT 1 FROM chat_send_log x WHERE x.conversation_id=c.id AND x.kind='application' AND x.sender_id<>m.account_id AND x.sequence>d.through_sequence AND x.expires_at>now() AND NOT EXISTS (SELECT 1 FROM chat_clears k WHERE k.conversation_id=c.id AND (k.clear_sequence=x.sequence OR x.sequence<=k.through_sequence))))").bind(&a.id).fetch_all(&mut *conn).await?;
     // Chats deleted earlier and back because someone wrote since: devices show only the
@@ -881,7 +906,25 @@ async fn chat_get(
     .fetch_all(&mut *conn)
     .await?;
     let pending = pending_removals(&mut conn, &id).await?;
+    let community = c.community_id.is_some();
+    // When this account (last) joined: a device holding older MLS state learns it was removed
+    // and added again.
+    let joined: Option<DateTime<Utc>> = sqlx::query_scalar(
+        "SELECT joined_at FROM conversation_members WHERE conversation_id=$1 AND account_id=$2",
+    )
+    .bind(&id)
+    .bind(&a.id)
+    .fetch_optional(&mut *conn)
+    .await?;
     let mut v = serde_json::to_value(c).expect("conversation JSON");
+    if let Some(joined) = joined {
+        v["joined_at"] = json!(joined.to_rfc3339());
+    }
+    if community {
+        let extra = crate::community::channel_view(&mut conn, &id).await?;
+        v["community_adds"] = extra["community_adds"].clone();
+        v["epoch_cutover"] = extra["epoch_cutover"].clone();
+    }
     v["members"] = json!(people.iter().map(public).collect::<Vec<_>>());
     v["admins"] = json!(admins);
     v["pending_removals"] = json!(pending);
@@ -1299,6 +1342,26 @@ async fn chat_send(
         (_, Some(_)) => return Err(ApiError::invalid("invalid_request")),
         _ => false,
     };
+    // Someone admitted to the channel's community: any member's device may commit the add.
+    let via_community = match (add, &c.community_id) {
+        (Some(id), Some(_)) => {
+            opaque_id(id)?;
+            crate::community::pending_add(&mut tx, &c.id, id).await?
+        }
+        _ => false,
+    };
+    // History from join date: a fresh epoch starts after an admission before anything is sent.
+    if m["kind"] == "application"
+        && c.community_id.is_some()
+        && crate::community::cutover_pending(&mut tx, &c.id).await?
+    {
+        return Err(ApiError::new(409, "pending_epoch_cutover"));
+    }
+    // A community channel with a removal due takes that removal and nothing else: no new epoch
+    // (an add, a cutover) is made while the removed account still holds the tree.
+    if !pending.is_empty() && !removes_leaver && c.community_id.is_some() {
+        return Err(ApiError::new(409, "pending_group_removal"));
+    }
     // Nothing new is encrypted to someone who left: their removal is committed first.
     if !pending.is_empty()
         && !removes_leaver
@@ -1307,7 +1370,7 @@ async fn chat_send(
         return Err(ApiError::new(409, "pending_group_removal"));
     }
     if add.is_some() || remove.is_some() {
-        if !(is_admin || removes_leaver || via_link)
+        if !(is_admin || removes_leaver || via_link || via_community)
             || m["kind"] != "commit"
             || add.is_some() == remove.is_some()
         {
@@ -1319,8 +1382,27 @@ async fn chat_send(
                 return Err(ApiError::new(409, "invalid_membership_change"));
             }
             members.insert(id.into());
-            if members.len() > s.settings.limits.group_members {
+            let cap = if c.community_id.is_some() {
+                crate::community::channel_capacity(&s)
+            } else {
+                s.settings.limits.group_members
+            };
+            if members.len() > cap {
                 return Err(ApiError::new(409, "group_full"));
+            }
+            // A community channel admits only the community's active members (never someone
+            // removed or banned, whoever commits); membership vouches instead of a connection.
+            if let Some(community) = &c.community_id {
+                let admitted: bool = sqlx::query_scalar(
+                    "SELECT EXISTS(SELECT 1 FROM community_members WHERE community_id=$1 AND account_id=$2 AND state='active')",
+                )
+                .bind(community)
+                .bind(id)
+                .fetch_one(&mut *tx)
+                .await?;
+                if !admitted {
+                    return Err(ApiError::new(403, "community_membership_required"));
+                }
             }
             check_new_members(
                 &mut tx,
@@ -1329,7 +1411,7 @@ async fn chat_send(
                 &members,
                 Some(id),
                 c.group(),
-                via_link,
+                via_link || c.community_id.is_some(),
             )
             .await?;
             sqlx::query("INSERT INTO conversation_members (conversation_id,account_id,active,role,joined_at,pending_removal,removed_by_admin) VALUES($1,$2,true,'member',now(),false,false) ON CONFLICT(conversation_id,account_id) DO UPDATE SET active=true,role='member',joined_at=now(),pending_removal=false,removed_by_admin=false").bind(&c.id).bind(id).execute(&mut *tx).await?;
@@ -1357,7 +1439,8 @@ async fn chat_send(
         // A new epoch: an admin's commit or reset, or any member's commit that adds a device of
         // someone already in the chat or removes someone who left (checked above).
         if !matches!(m["kind"].as_str(), Some("commit" | "reset"))
-            || (!is_admin && (m["kind"] == "reset" || (add.is_some() && !via_link)))
+            || (!is_admin
+                && (m["kind"] == "reset" || (add.is_some() && !via_link && !via_community)))
         {
             return Err(ApiError::new(403, "epoch_change_not_authorized"));
         }
@@ -1376,7 +1459,7 @@ async fn chat_send(
             &ep["manifest"],
             string(ep, "signature")?,
         )?;
-        sqlx::query("INSERT INTO chat_epochs(id,conversation_id,manifest) VALUES($1,$2,$3)")
+        sqlx::query("INSERT INTO chat_epochs(id,conversation_id,manifest,created_at) VALUES($1,$2,$3,clock_timestamp())")
             .bind(epoch_id)
             .bind(&c.id)
             .bind(json!({"message":ep["manifest"],"signature":ep["signature"]}))
@@ -1422,6 +1505,10 @@ async fn chat_send(
             c.info = Some(info.clone());
         }
         c.epoch_id = Some(epoch_id.into());
+        if c.community_id.is_some() {
+            // The cutover is done; an added member's history handover is queued.
+            crate::community::after_epoch(&mut tx, &c.id, add, c.sequence + 1).await?;
+        }
     } else if !d.grants.is_empty() || d.info.is_some() {
         return Err(ApiError::invalid("unexpected_grants"));
     }

@@ -30,7 +30,28 @@ pub fn router() -> Router<AppState> {
         .route("/posts/{id}/like", post(like).delete(unlike))
         .route("/spaces", post(space_create).get(spaces))
         .route("/public/spaces", get(public_spaces))
+        .route("/public/spaces/{id}/communities", get(space_communities))
         .route("/spaces/{id}/save", post(save).delete(unsave))
+}
+
+/// The publicly listed communities at a place. This catalog response has no membership data.
+async fn space_communities(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    opaque_id(&id)?;
+    let rows: Option<Value> = sqlx::query_scalar(
+        "SELECT COALESCE(jsonb_agg(jsonb_build_object('id', c.id, 'title', c.title)
+             ORDER BY lower(c.title), c.id) FILTER (WHERE c.id IS NOT NULL), '[]'::jsonb)
+         FROM spaces s LEFT JOIN community_spaces l ON l.space_id=s.id
+         LEFT JOIN communities c ON c.id=l.community_id WHERE s.id=$1 GROUP BY s.id",
+    )
+    .bind(id)
+    .fetch_optional(&s.pool)
+    .await?;
+    Ok(Json(
+        json!({"communities":rows.ok_or_else(ApiError::unavailable)?}),
+    ))
 }
 
 /// The post's author if `reader` may open its body; otherwise "unavailable" (never

@@ -1519,6 +1519,63 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.group_remove(arg(args, "id")?, arg(args, "member")?))?
             }
             "group_leave" => self.authed(|c| c.group_leave(arg(args, "id")?))?,
+            // Communities (docs/specs/community-spaces-and-membership.md).
+            "community_create" => self.authed(|c| {
+                Ok(json!({"id": c.community_create(arg(args, "title")?, args["space_id"].as_str())?}))
+            })?,
+            "community_channel_create" => {
+                let members: Vec<String> = serde_json::from_value(args["members"].clone())
+                    .unwrap_or_default();
+                self.authed(|c| {
+                    Ok(json!({"id": c.create_community_channel(arg(args, "community_id")?, arg(args, "name")?, &members)?}))
+                })?
+            }
+            "community_get" => self.authed(|c| c.community(arg(args, "id")?))?,
+            "community_join" => {
+                let answers: Vec<String> = serde_json::from_value(args["answers"].clone())
+                    .unwrap_or_default();
+                self.authed(|c| c.community_join(arg(args, "id")?, &answers))?
+            }
+            "community_leave" => self.authed(|c| c.community_leave(arg(args, "id")?))?,
+            "community_set_hidden" => self.authed(|c| {
+                c.community_set_hidden(arg(args, "id")?, args["hidden"].as_bool().context("invalid_request")?)
+            })?,
+            "community_settings" => {
+                let questions: Vec<String> = serde_json::from_value(args["questions"].clone())
+                    .unwrap_or_default();
+                self.authed(|c| {
+                    c.community_settings(
+                        arg(args, "id")?,
+                        arg(args, "join_mode")?,
+                        &questions,
+                        arg(args, "history_policy")?,
+                    )
+                })?
+            }
+            "community_members" => self.authed(|c| c.community_members(arg(args, "id")?))?,
+            "community_requests" => self.authed(|c| c.community_requests(arg(args, "id")?))?,
+            "community_approve" => {
+                self.authed(|c| c.community_approve(arg(args, "id")?, arg(args, "request")?))?
+            }
+            "community_decline" => {
+                self.authed(|c| c.community_decline(arg(args, "id")?, arg(args, "request")?))?
+            }
+            "community_remove" => self.authed(|c| {
+                c.community_remove(arg(args, "id")?, arg(args, "member")?, args["ban"].as_bool().unwrap_or(false))
+            })?,
+            "community_unban" => {
+                self.authed(|c| c.community_unban(arg(args, "id")?, arg(args, "member")?))?
+            }
+            "community_set_role" => self.authed(|c| {
+                c.community_set_role(arg(args, "id")?, arg(args, "member")?, args["admin"].as_bool().unwrap_or(false))
+            })?,
+            "communities_mine" => self.authed(|c| c.my_communities())?,
+            "person_communities" => self.authed(|c| c.person_communities(arg(args, "id")?))?,
+            // History handover: the new member's device publishes its key and imports (an import
+            // is acknowledged by the next call, after the platform's durable commit); member
+            // devices serve open handovers. Both are safe to call on every maintenance pass.
+            "community_history_sync" => self.authed(|c| c.community_history_sync())?,
+            "community_history_serve" => self.authed(|c| c.community_history_serve())?,
             // Delivered and read receipts (docs/specs/chat-receipts.md).
             "chat_receipts" => self.authed(|c| c.chat_receipts(arg(args, "id")?))?,
             "chat_mark_read" => self.authed(|c| {

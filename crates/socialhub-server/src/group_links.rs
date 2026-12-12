@@ -150,8 +150,24 @@ pub(crate) async fn pending_counts(
     Ok(rows.into_iter().collect())
 }
 
-/// A valid open join request of `account` for `chat` (current link version), if there is one:
-/// what lets any member's device add someone it is not connected with.
+/// A community channel admits through the community (its capacity, approval and bans), never by
+/// an invite link of the channel itself.
+async fn community_channel_refused(conn: &mut PgConnection, chat: &str) -> Result<()> {
+    let community: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM conversations WHERE id=$1 AND community_id IS NOT NULL)",
+    )
+    .bind(chat)
+    .fetch_one(conn)
+    .await?;
+    if community {
+        return Err(ApiError::new(409, "community_channel_link"));
+    }
+    Ok(())
+}
+
+/// A valid open join request of `account` for `chat` (current link version, approved when the
+/// link asks for approval), if there is one: what lets any member's device add someone it is not
+/// connected with.
 pub(crate) async fn open_request(
     conn: &mut PgConnection,
     chat: &str,
@@ -162,6 +178,7 @@ pub(crate) async fn open_request(
         "SELECT EXISTS(SELECT 1 FROM group_join_requests r
            JOIN group_invite_links l ON l.conversation_id=r.conversation_id AND l.version=r.link_version
           WHERE r.id=$3 AND r.conversation_id=$1 AND r.account_id=$2 AND r.state='pending'
+            AND (NOT l.approval OR r.approved)
             AND r.created_at > now() - make_interval(days => $4))",
     )
     .bind(chat)
@@ -181,6 +198,7 @@ pub(crate) async fn has_open_request(
         "SELECT EXISTS(SELECT 1 FROM group_join_requests r
            JOIN group_invite_links l ON l.conversation_id=r.conversation_id AND l.version=r.link_version
           WHERE r.conversation_id=$1 AND r.account_id=$2 AND r.state='pending'
+            AND (NOT l.approval OR r.approved)
             AND r.created_at > now() - make_interval(days => $3))",
     )
     .bind(chat)
@@ -297,6 +315,7 @@ async fn link_put(
     write_limit(&s, &a).await?;
     let mut tx = s.pool.begin().await?;
     group_admin(&mut tx, &chat, &a).await?;
+    community_channel_refused(&mut tx, &chat).await?;
     let hash = d.token_hash.to_ascii_lowercase();
     let current: Option<(i32, String)> = sqlx::query_as(
         "SELECT version, token_hash FROM group_invite_links WHERE conversation_id=$1 FOR UPDATE",
@@ -573,6 +592,7 @@ async fn join(
     if m["conversation_id"] != link.chat.as_str() || m["link_version"] != link.version {
         return Err(ApiError::new(409, "group_link_version"));
     }
+    community_channel_refused(&mut tx, &link.chat).await?;
     if active_member(&mut tx, &link.chat, &a.id).await? {
         return Ok(Json(
             json!({"id":null,"state":"member","chat_id":link.chat}),

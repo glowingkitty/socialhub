@@ -91,6 +91,10 @@ impl<T: Transport> Client<T> {
             info = self.get(&format!("/chats/{chat}"))?;
             self.sync_chat(chat)?;
         }
+        if self.community_cutover(chat, &info)? {
+            info = self.get(&format!("/chats/{chat}"))?;
+            self.sync_chat(chat)?;
+        }
         let current = self.get(&format!("/chats/{chat}"))?;
         ensure!(
             info["epoch_id"] == current["epoch_id"],

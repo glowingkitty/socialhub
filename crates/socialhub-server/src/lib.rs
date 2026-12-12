@@ -12,6 +12,7 @@ pub mod calls;
 mod catalog_map_images;
 pub mod chat;
 mod chat_media_retirement;
+pub mod community;
 pub mod community_catalog;
 pub mod community_quorum;
 mod connection_codes;
@@ -126,6 +127,7 @@ pub fn app(state: AppState) -> Router {
         .merge(chat::router())
         .merge(relay::router())
         .merge(group_links::router())
+        .merge(community::router())
         .merge(calls::router())
         .merge(pairing::router())
         .merge(passkeys::router())

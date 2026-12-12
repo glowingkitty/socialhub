@@ -42,10 +42,7 @@ fn scheduled_messages_respect_the_community_rate_across_channels() {
     let s = System::configured(|settings| settings.moderation.provider = "mock".into());
     let mut alice = s.user("alice", true);
     alice.publish_device().unwrap();
-    let community = socialhub_client_core::uid();
-    alice
-        .post_json("/spaces", json!({"id":community,"title":"Workshop"}))
-        .unwrap();
+    let community = alice.community_create("Workshop", None).unwrap();
     let woodworking = alice
         .create_community_channel(&community, "Woodworking", &[])
         .unwrap();

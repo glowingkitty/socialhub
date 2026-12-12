@@ -126,6 +126,15 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("private_photo_attest_challenges", "account_id"),
     ("scheduled_messages", "sender_id"),
     ("scheduled_post_creations", "author_id"),
+    // Communities: an owner's community goes to another member first (community::hand_over).
+    ("communities", "owner_id"),
+    ("community_members", "account_id"),
+    ("community_members", "ended_by"),
+    ("community_join_requests", "account_id"),
+    ("community_join_requests", "decided_by"),
+    ("community_channel_adds", "account_id"),
+    ("community_history_grants", "account_id"),
+    ("community_history_grants", "holder_account_id"),
 ];
 
 fn table_exists(s: &System, table: &str) -> bool {

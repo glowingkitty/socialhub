@@ -917,6 +917,17 @@ impl<T: Transport> Client<T> {
         if pending_joins && self.process_join_requests(chat).unwrap_or(0) > 0 {
             changed = true;
         }
+        // Communities: the epoch cutover, admitted members, and history handovers.
+        if info["community_id"].is_string() {
+            let current = self.get(&format!("/chats/{chat}"))?;
+            if self.community_cutover(chat, &current)? {
+                changed = true;
+            }
+            if self.process_community_adds(chat)? > 0 {
+                changed = true;
+            }
+            let _ = self.community_history_serve();
+        }
         let info = self.get(&format!("/chats/{chat}"))?;
         if ids(&info["admins"]).contains(&me) {
             if let Ok(Some(record)) = self.current_record(chat, &info) {
