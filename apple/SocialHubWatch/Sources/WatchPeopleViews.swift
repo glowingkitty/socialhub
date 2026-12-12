@@ -550,11 +550,7 @@ struct FilterScreen: View {
                 } onSubmit: { model.searches[tab] = $0 }
                 switch tab {
                 case .people:
-                    heading(L10n.Watch.sort)
-                    ForEach(Sorts.options(for: .people), id: \.id) { option in
-                        choice(option.label, model.peopleSort == option.id) { model.peopleSort = option.id }
-                    }
-                    ForEach(CircleFilter.allCases, id: \.self) { item in choice(item.label, model.circleFilter == item) { model.circleFilter = item } }
+                    WatchPeopleFilters()
                 case .posts:
                     heading(L10n.Watch.view)
                     choice(L10n.Watch.list, !model.postsGrid) { model.postsGrid = false }

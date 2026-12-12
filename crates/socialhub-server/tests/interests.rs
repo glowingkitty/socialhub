@@ -376,6 +376,45 @@ fn public_interests_need_valid_checks_and_show_on_the_public_profile() {
 }
 
 #[test]
+fn filter_profile_keeps_birth_year_and_private_languages_off_the_public_profile() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    let owner = id(&alice.account);
+    alice
+        .set_public_profile(json!({"filter_profile":{"languages":["English"]}}))
+        .unwrap();
+    assert!(alice
+        .set_public_profile(json!({"filter_profile":{"birthYear":1997}}))
+        .is_err());
+
+    let saved = alice
+        .set_private_filter_field("languages", &json!(["Finnish"]))
+        .unwrap();
+    assert_eq!(
+        saved["shared"]["filter_profile"]["languages"],
+        json!(["Finnish"])
+    );
+    alice
+        .set_private_filter_field("birthYear", &json!(1997))
+        .unwrap();
+    let public = bob.directory_person(&owner).unwrap();
+    assert_eq!(public["filter_profile"], json!({"languages":["English"]}));
+    assert!(bob.private_profile_refresh(&owner).is_err());
+    let packet = s.json("SELECT packet FROM private_profiles").to_string();
+    assert!(!packet.contains("Finnish") && !packet.contains("birthYear"));
+
+    // Updating or clearing one private field preserves the others.
+    alice
+        .set_private_filter_field("languages", &Value::Null)
+        .unwrap();
+    assert_eq!(
+        alice.private_profile_view()["shared"]["filter_profile"],
+        json!({"birthYear":1997})
+    );
+}
+
+#[test]
 fn private_interests_stay_inside_the_encrypted_private_profile() {
     let s = system();
     let mut alice = s.user("alice", false);

@@ -304,8 +304,9 @@ struct ProfileAboutMe: View {
     }
 
     @ViewBuilder private var others: some View {
-        let met = CircleOrder.isMet(person)
+        let met = CircleOrder.isMet(person) && PeopleDirectory.meetingKind(person, contacts: model.state.contacts) == .inPerson
         let shown = model.withPublicDetails(person)
+        let details = PeopleFilterProfile.allowed(shown, met: met)
         let first = ProfileInfo.firstName(person.name)
         let text = OwnAbout.text(shown, connected: met)
         VStack(spacing: 18) {
@@ -330,9 +331,16 @@ struct ProfileAboutMe: View {
                 }
                 // Public first, then private ones for people they've met; shared ones are
                 // highlighted (compared on this device; Features/Interests/InterestViews.swift).
-                InterestChipsView(items: Interests.visible(person, own: false, met: met),
+                InterestChipsView(items: Interests.visible(shown, own: false, met: met),
                                   mine: model.myInterestKeys, own: false)
-                if let from = OwnAbout.fromLine(city: OwnAbout.city(shown, connected: met), country: person.country) {
+                if let gender = details.gender, gender.kind != .preferNotToSay {
+                    Text(gender.description ?? gender.kind.label).font(.lexend(16))
+                }
+                if let languages = details.languages, !languages.isEmpty {
+                    Text(languages.joined(separator: ", ")).font(.lexend(16))
+                }
+                if let from = OwnAbout.fromLine(city: details.city ?? OwnAbout.city(shown, connected: met),
+                                               country: details.city == nil ? person.country : nil) {
                     Rectangle().fill(theme.line).frame(height: 1)
                     Text(from)
                         .font(.lexend(16)).foregroundStyle(theme.muted).lineSpacing(9)

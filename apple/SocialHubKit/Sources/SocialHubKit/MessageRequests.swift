@@ -110,6 +110,7 @@ public struct OwnPublicProfile: Equatable, Sendable {
     public var city: String?
     /// The city's centre (the server keeps two decimals, about 1 km: the city, not an address).
     public var cityPoint: GeoPoint?
+    public var filterProfile: PeopleFilterProfile? = nil
     public var username: String?
     /// The public "about me" (moderated) and the messenger links marked public (OwnAbout.swift).
     public var about: String?
@@ -130,6 +131,9 @@ public struct OwnPublicProfile: Equatable, Sendable {
         username = json["username"].text
         about = json["about"].text
         links = PublicLink.list(json["links"])
+        var fields = PeopleFilterProfile(wire: json["filter_profile"])
+        fields.city = fields.city ?? city
+        filterProfile = fields
         story = StoryItem.list(json["story"], visibility: .everyone)
     }
 }

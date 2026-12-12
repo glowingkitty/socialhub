@@ -28,11 +28,12 @@ extension AppSection {
 
 extension AppModel {
     func listSort(for section: AppSection) -> ListSort {
-        sorts[section] ?? .nearby
+        section == .people ? peopleFilterPreferences.sort : sorts[section] ?? .nearby
     }
 
     func setListSort(_ sort: ListSort, for section: AppSection) {
-        if sort == .nearby { sorts[section] = nil } else { sorts[section] = sort }
+        if section == .people { peopleFilterPreferences.sort = sort }
+        else if sort == .nearby { sorts[section] = nil } else { sorts[section] = sort }
         #if os(iOS)
         WatchCompanion.shared.sendPreferences()
         #endif
@@ -97,7 +98,7 @@ struct FilterPanel<Options: View>: View {
         GeometryReader { proxy in
             // Above the floating controls: nav (59) + 12 + 60, plus the nav's own bottom gap.
             let bottom: CGFloat = max(0, 10 - proxy.safeAreaInsets.bottom) + BottomNav.height + 12 + 60
-            let maxHeight: CGFloat = max(200, min(620, proxy.size.height - bottom - 16))
+            let maxHeight: CGFloat = max(0, min(620, proxy.size.height - bottom - 16))
             ZStack(alignment: .bottomLeading) {
                 Color.black.opacity(0.001)
                     .contentShape(Rectangle())
@@ -116,15 +117,32 @@ struct FilterPanel<Options: View>: View {
     private var panel: some View {
         VStack(alignment: .leading, spacing: 20) {
             header
-            search
-            if let sort, let list = section.listSection {
-                sortOptions(Sorts.options(for: list), selection: sort)
-            }
-            ViewThatFits(in: .vertical) {
-                optionStack
-                ScrollView { optionStack.padding(3) }
-                    .padding(-3)
-                    .scrollIndicators(.automatic)
+            if section == .people {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        search
+                        if let sort {
+                            FilterMenu(title: L10n.Shell.sort, identifier: "people-filter-sort",
+                                       choices: Sorts.options(for: .people).map { ($0.id, $0.label) }, selection: sort)
+                        }
+                        optionStack
+                    }
+                    .padding(3)
+                }
+                .padding(-3)
+                .scrollIndicators(.visible)
+                .accessibilityIdentifier("people-filter-scroll")
+            } else {
+                search
+                if let sort, let list = section.listSection {
+                    sortOptions(Sorts.options(for: list), selection: sort)
+                }
+                ViewThatFits(in: .vertical) {
+                    optionStack
+                    ScrollView { optionStack.padding(3) }
+                        .padding(-3)
+                        .scrollIndicators(.automatic)
+                }
             }
             footer
         }
@@ -237,6 +255,52 @@ struct FilterPanel<Options: View>: View {
         model.searches[section] = nil
         if sort != nil { model.setListSort(.nearby, for: section) }
         onReset()
+    }
+}
+
+/// A short dropdown button that expands its options inside the surrounding scroll view.
+struct FilterMenu<Value: Hashable>: View {
+    @Environment(\.theme) private var theme
+    @State private var expanded = false
+    let title: String
+    let identifier: String
+    let choices: [(Value, String)]
+    @Binding var selection: Value
+
+    private var selectedTitle: String { choices.first { $0.0 == selection }?.1 ?? L10n.People.filterAny }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
+                .accessibilityHidden(true)
+            Button {
+                expanded.toggle()
+            } label: {
+                HStack {
+                    Text(selectedTitle).font(.lexend(16, .semibold))
+                    Spacer()
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 12, weight: .semibold))
+                }
+                .foregroundStyle(theme.ink)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 46)
+                .background(RoundedRectangle(cornerRadius: 12).fill(theme.page))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, lineWidth: 1))
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(title)
+            .accessibilityValue(selectedTitle)
+            .accessibilityIdentifier(identifier)
+            if expanded {
+                ForEach(choices.indices, id: \.self) { index in
+                    let choice = choices[index]
+                    FilterChip(title: choice.1, selected: selection == choice.0) {
+                        selection = choice.0
+                        expanded = false
+                    }
+                }
+            }
+        }
     }
 }
 

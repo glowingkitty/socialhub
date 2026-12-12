@@ -175,10 +175,19 @@ export default function PeoplePage({
   const activeFilters = activePeopleFilters(savedFilters, myProfile, mine.size > 0);
   const filterCount = peopleFilterCount(activeFilters);
   const sharedEvents = new Set(demo.events.flatMap((event) => {
-    if (event.live) return event.rsvp?.mine === "going" ? event.rsvp.connectionsGoing.map(({ id }) => id) : [];
+    if (event.live) return event.going ? event.rsvp?.connectionsGoing.map(({ id }) => id) ?? [] : [];
     return event.going ? event.attendees : [];
   }));
-  const sharedCommunities = new Set(demo.spaces.flatMap((space) => space.saved ? space.visitors : []));
+  const sharedCommunities = new Set([
+    ...demo.conversations.flatMap((chat) => chat.community ? chat.personIds : []),
+    ...demo.spaces.flatMap((space) => space.saved ? space.visitors : []),
+  ]);
+  const onlineContacts = new Set(demo.conversations.flatMap((chat) => {
+    if (chat.group || chat.personIds.length !== 1) return [];
+    const peer = chat.personIds[0];
+    const authors = new Set(chat.messages.filter((message) => !message.system).map(({ authorId }) => authorId));
+    return authors.has(demo.me.id) && authors.has(peer) ? [peer] : [];
+  }));
   const metInPerson = (person: Person) => person.connected && person.meetingKind !== "online" && !isDemoFiller(person);
   const meetingOf = (person: Person) => {
     const record = person.id.startsWith(CONTACT_PREFIX)
@@ -186,7 +195,7 @@ export default function PeoplePage({
       : privateRecordFor(person.id, demo.contacts);
     const meeting = record?.meetingPlace ?? person.meetingPlace;
     if (meeting?.name.trim().toLowerCase() === "online") return "online";
-    return person.meetingKind ?? (metInPerson(person) || meeting ? "inPerson" : undefined);
+    return person.meetingKind ?? (metInPerson(person) || meeting ? "inPerson" : onlineContacts.has(person.id) ? "online" : undefined);
   };
   const advancedMatch = (person: Person) => matchesPeopleFilters(activeFilters, myProfile,
     allowedProfile(person, metInPerson(person) && meetingOf(person) !== "online"), {
@@ -201,7 +210,7 @@ export default function PeoplePage({
     matchesInterests(interestKeysOf(person, privateAllowed(person)), activeFilters.interests) &&
     matchesSearch(ui.search, person.name, person.handle, person.tagline, person.homeCity ?? person.location,
       person.connected ? person.currentCity ?? undefined : undefined, person.country,
-      interestKeysOf(person, privateAllowed(person)).map(interestLabel).join(" "));
+      mine.size ? interestKeysOf(person, privateAllowed(person)).map(interestLabel).join(" ") : "");
   const matches = availablePeople.filter((person) => relationMatches(person, activeFilters.relation) && personMatches(person));
   // Filler has no relationship with anyone: it shows under Nearby and Discover only.
   const fillerMatches = activeFilters.relation === "all" || activeFilters.relation === "discover" ? fillerPool.filter(personMatches) : [];
