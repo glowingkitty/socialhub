@@ -120,6 +120,7 @@ test('invite link: a guest and an account join end to end; text only for guests;
     // No history from before joining.
     await expect(messages(guestPage).getByText('Before the link: seedlings on Saturday.')).toHaveCount(0);
     // Guests: text only; the attach button explains why.
+    await guestPage.locator(".composer-action-toggle").click();
     await expect(guestPage.getByRole('button', { name: 'Attach a file' })).toHaveAttribute('aria-disabled', 'true');
     await expect(guestPage.locator('#composer-attach-hint')).toHaveText('Create a free account to send photos and files');
     await send(guestPage, 'Hi all, I can water on Sundays.');
@@ -142,6 +143,7 @@ test('invite link: a guest and an account join end to end; text only for guests;
     await carolSheet.getByRole('button', { name: 'Join group' }).click();
     await expect(carolSheet).toHaveCount(0, { timeout: 90_000 });
     await expect(carolPage.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
+    await carolPage.locator(".composer-action-toggle").click();
     await expect(carolPage.getByRole('button', { name: 'Attach a file' })).not.toHaveAttribute('aria-disabled', 'true');
     captions.endStep('With "Anyone with the link can join", Carol, signed in, joins with one tap.');
 

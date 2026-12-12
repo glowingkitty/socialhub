@@ -100,6 +100,7 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
     await page.screenshot({ path: info.outputPath('photo-editor-drawing.png') });
     captions.endStep('Alice draws on the cropped photo, zooms in, and restores a stroke.');
     await editor.getByRole('button', { name: 'Done' }).click();
+    await composer.locator(".composer-action-toggle").click();
     await composer.getByRole('button', { name: 'Add a sketch' }).click();
     const sketchEditor = page.getByRole('dialog', { name: 'Sketch' });
     const canvas = (await sketchEditor.getByRole('group', { name: 'Drawing canvas' }).boundingBox())!;

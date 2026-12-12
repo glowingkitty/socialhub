@@ -661,7 +661,8 @@ export default function MessageComposer(props: Props) {
   const pollReady = poll.questions.every(({ prompt, options }) =>
     prompt.trim() && options.length >= 2 && options.every((option) => option.trim()));
   const chatActions: ComposerAction[] = [
-    { icon: "attachment", label: t(onSendFile ? "chats.a11yAttachFile" : "chats.a11yAttachLocalFile"), run: () => {
+    { icon: "attachment", label: t(onSendFile ? "chats.a11yAttachFile" : "chats.a11yAttachLocalFile"),
+      unavailable: !!attachLockedReason, run: () => {
       if (attachLockedReason) showHint();
       else fileInputRef.current?.click();
     } },

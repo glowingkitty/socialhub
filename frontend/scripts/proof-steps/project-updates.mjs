@@ -5,8 +5,8 @@ export default async function steps(page, { caption = () => {}, checkpoint = asy
   const composer = page.locator("#main-content").getByRole("form", { name: "Create a post" });
   const field = composer.getByRole("textbox", { name: "Your post" });
   await field.fill("Two studies for the sketchbook.");
-  await composer.getByRole("button", { name: "More", exact: true }).click();
-  await composer.getByRole("menuitem", { name: "Reference a project", exact: true }).click();
+  await composer.getByRole("button", { name: "Add", exact: true }).click();
+  await composer.getByRole("button", { name: "Reference a project", exact: true }).click();
   await composer.getByRole("button", { name: "An open sketchbook", exact: true }).click();
   const first = await generatedPostPhoto(page);
   const second = await page.evaluate(() => {
@@ -22,7 +22,7 @@ export default async function steps(page, { caption = () => {}, checkpoint = asy
     first, { name: "generated-sketch.png", mimeType: "image/png", buffer: Buffer.from(second, "base64") },
   ]);
   await expect(composer.getByAltText("Photo preview")).toHaveCount(2);
-  caption("Reference a project in the composer’s More menu attaches it to the post.");
+  caption("Reference a project in the composer’s extra buttons attaches it to the post.");
   await checkpoint("project-picked");
   await composer.getByRole("button", { name: "Post", exact: true }).click();
   const latest = page.locator("[data-pinned-post]");

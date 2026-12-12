@@ -90,6 +90,7 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     captions.endStep("The scan opens the saved profile in People with Signal before the bio.");
     await profile.getByRole("button", { name: "Message", exact: true }).click();
 
+    await guest.locator(".composer-action-toggle").click();
     const attach = guest.getByRole("button", { name: "Attach a file" });
     await expect(attach).toHaveAttribute("aria-disabled", "true");
     await attach.click({ force: true });

@@ -6,10 +6,10 @@ export default async function (page, { caption, checkpoint }) {
     const tools = page.getByRole("group", { name: "Post attachments and audience" });
     await expect(tools.getByRole("button")).toHaveCount(5);
     caption("The composer has four tools and a separate Post button.");
-    await tools.getByRole("button", { name: "More", exact: true }).click();
-    await expect(page.getByRole("menuitem", { name: "Reference a project" })).toBeVisible();
+    await tools.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Reference a project" })).toBeVisible();
     await checkpoint("composer-more");
-    await page.getByRole("menuitem", { name: "Add a sketch", exact: true }).click();
+    await page.getByRole("button", { name: "Add a sketch", exact: true }).click();
     const board = page.getByRole("group", { name: "Drawing canvas" });
     await expect(board).toBeVisible();
     await board.evaluate((element) => Promise.allSettled(
@@ -37,7 +37,7 @@ export default async function (page, { caption, checkpoint }) {
     caption("The second stroke snaps into a circle after the rectangle.");
     await checkpoint("both-shapes-corrected");
     await page.getByRole("button", { name: "Add sketch", exact: true }).click();
-    await expect(tools.getByRole("button", { name: "More", exact: true })).toHaveAttribute("data-extra-attached", "true");
+    await expect(tools.getByRole("button", { name: "Add", exact: true })).toHaveAttribute("data-extra-attached", "true");
     caption("The More button gains a dot after the sketch is attached.");
     await checkpoint("composer-attachment-dot");
     return;

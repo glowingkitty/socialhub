@@ -12,8 +12,8 @@ async function draw(page, points) {
 export default async function steps(page, { caption, checkpoint }) {
   const form = page.getByRole("form", { name: "Create a post" });
   const canvas = page.getByRole("group", { name: "Drawing canvas" });
-  await form.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Add a sketch", exact: true }).click();
+  await form.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Add a sketch", exact: true }).click();
   const width = page.getByRole("button", { name: "Thick pen" });
   await page.getByRole("button", { name: "Blue", exact: true }).click();
   await width.click();

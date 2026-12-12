@@ -95,6 +95,7 @@ test('two browser users exchange encrypted chat text and a file, then reopen his
     // soon as the file is chosen: listen before choosing it.
     const upload = recipient.waitForRequest((req) => /\/media\/[^/]+\/chunks\/\d+$/.test(req.url()) && req.method() === 'PUT');
     const fileChooser = recipient.waitForEvent('filechooser');
+    await recipient.locator(".composer-action-toggle").click();
     await recipient.getByRole('button', { name: 'Attach a file', exact: true }).click();
     await (await fileChooser).setFiles({ name: 'meeting.txt', mimeType: 'text/plain', buffer: Buffer.from(fileText) });
     await recipient.getByRole('textbox', { name: 'Message', exact: true }).fill('See the meeting notes.');

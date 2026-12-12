@@ -11,6 +11,7 @@ export interface ComposerAction {
   icon: ActionIcon;
   label: string;
   disabled?: boolean;
+  unavailable?: boolean;
   run: () => void;
 }
 
@@ -62,8 +63,8 @@ export default function ComposerActionRow({ open, onOpen, actions, children, dis
       <div className="composer-action-normal" inert={open} aria-hidden={open || undefined}>{children}</div>
       <div className="composer-action-strip" ref={strip} id={id} inert={!open} aria-hidden={!open || undefined}>
         <div className="composer-action-options">
-          {actions.map(({ icon, label, disabled, run }) => <button key={icon} type="button" className="composer-circle"
-            aria-label={label} title={label} disabled={disabled} onClick={() => { close(); run(); }}>
+          {actions.map(({ icon, label, disabled, unavailable, run }) => <button key={icon} type="button" className="composer-circle"
+            aria-label={label} title={label} aria-disabled={unavailable || undefined} disabled={disabled} onClick={() => { close(); run(); }}>
             <ComposerActionIcon icon={icon} />
           </button>)}
         </div>

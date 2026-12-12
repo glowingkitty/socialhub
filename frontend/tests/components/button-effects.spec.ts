@@ -26,7 +26,7 @@ test('hover and held press change shadow and scale while disabled buttons remain
  await link.evaluate(element=>element.addEventListener('click',event=>event.preventDefault(),{once:true}));await page.mouse.down();
  await expect.poll(()=>link.evaluate(element=>Number(getComputedStyle(element).scale))).toBeCloseTo(.97,2);
  await expect.poll(()=>link.evaluate(element=>getComputedStyle(element).filter)).not.toBe(hovered);await page.mouse.up();
- await preview(page,'MessageComposer','disabled');const disabled=page.getByRole('button',{name:'Attach a local file',exact:true});await expect(disabled).toBeDisabled();
+ await preview(page,'MessageComposer','disabled');const disabled=page.getByRole('button',{name:'Add',exact:true});await expect(disabled).toBeDisabled();
  const baseline=await disabled.evaluate(element=>({shadow:getComputedStyle(element).filter,scale:getComputedStyle(element).scale}));await disabled.hover();await page.mouse.down();
  expect(await disabled.evaluate(element=>({shadow:getComputedStyle(element).filter,scale:getComputedStyle(element).scale}))).toEqual(baseline);await page.mouse.up();
 });
