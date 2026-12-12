@@ -93,6 +93,7 @@ export const STATES = [
     steps: [
       { click: 'role=button[name=/^Open conversation with Friday Makers/]', waitFor: '#chat-messages' },
       { fill: '#context-pane [data-composer-input]', value: "I can bring the spare lamp." },
+      { wheel: "#chat-messages", deltaY: -380 },
       { click: '.bottom-nav [data-section="posts"]' },
       { click: '.bottom-nav [data-section="chats"]', waitFor: '#chat-messages' },
     ],

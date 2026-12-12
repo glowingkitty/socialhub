@@ -15,16 +15,20 @@ export default async function steps(page, { caption, checkpoint }) {
   await log.evaluate(el => { el.scrollTop = 24; });
   await expect.poll(() => log.evaluate(el => el.scrollTop)).toBe(24);
   await checkpoint("chat-before");
+  await page.waitForTimeout(1700);
 
   caption("Switch to Posts, then back to Chats.");
   await switchTo("Posts");
   await expect(tabs.getByRole("link", { name: "Posts", exact: true })).toHaveAttribute("aria-current", "page");
   if (page.viewportSize().width >= 900) await expect(chat).toBeVisible();
   else await expect(chat).toHaveCount(0);
+  await page.waitForTimeout(1300);
   await checkpoint("posts");
   await switchTo("Chats");
   await expect(draft).toHaveValue(text);
   await expect.poll(() => log.evaluate(el => el.scrollTop)).toBe(24);
   caption("The conversation, reading position and unsent draft are still there.");
+  await page.waitForTimeout(800);
   await checkpoint("chat-returned");
+  await page.waitForTimeout(1700);
 }
