@@ -140,6 +140,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+### Sketch zoom and pen width
+
+- `DrawingTests` checks canvas coordinates after zoom, pan and resize, plus width preservation through shape correction and vector encoding. `DrawingUITests.testSketchPinchFitAndPenWidthPersistence` covers pinch, fit, undo and reopening with the last pen width. The matching web reference is `sketch-zoom-pen-width`. No Apple simulator run for the private repository.
+- Both apps use a 1–5× bounded viewport, a 44-point fit control, and thin, medium and thick pen widths with colour previews. Web remembers the choice in browser storage and Apple uses app preferences. The fit icon uses SF Symbols on Apple and a matching line icon on web. Apple draws from native touch samples, including Pencil coalesced samples. The browser uses Pointer Events.
+
 - Opening Posts (12 Dec 2026, iPad TestFlight 202612121139, `81fe4282`). The crash's main
   thread hit its stack guard in Swift generic metadata resolution. The matching arm64 dSYM
   places the first app caller in `PostComposer.toolbar(wide:)` at its `HStack` initializer.

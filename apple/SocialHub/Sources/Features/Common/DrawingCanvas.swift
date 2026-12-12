@@ -38,6 +38,7 @@ struct DrawingToolbar: View {
     @Environment(\.theme) private var theme
     @Binding var tools: DrawingToolsState
     @Binding var strokes: [InkStroke]
+    var penWidth: Binding<SketchPenWidth>?
     private static var palette: [(String, String)] {
         [
             (L10n.Drawing.colorBlack, "#151515"), (L10n.Drawing.colorWhite, "#ffffff"), (L10n.Drawing.colorRed, "#e32f49"),
@@ -65,9 +66,33 @@ struct DrawingToolbar: View {
                     }
                 }
             }
+            if let penWidth {
+                FlowLayout(spacing: 4) {
+                    ForEach(SketchPenWidth.allCases, id: \.self) { preset in
+                        control(widthLabel(preset), penWidth.wrappedValue == preset) {
+                            penWidth.wrappedValue = preset
+                            tools.eraser = false
+                        } content: {
+                            Circle().fill(Color(cgColor: DrawingRendering.color(tools.color)))
+                                .overlay { Circle().strokeBorder(.gray) }
+                                .frame(width: preset.previewDiameter, height: preset.previewDiameter)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(L10n.Drawing.penWidth)
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.Drawing.tools)
+    }
+
+    private func widthLabel(_ preset: SketchPenWidth) -> String {
+        switch preset {
+        case .thin: L10n.Drawing.penThin
+        case .medium: L10n.Drawing.penMedium
+        case .thick: L10n.Drawing.penThick
+        }
     }
 
     private func button(_ label: String, _ symbol: String, _ selected: Bool, action: @escaping () -> Void) -> some View {
@@ -95,97 +120,109 @@ struct DrawingCanvas<Background: View>: View {
     @Binding var strokes: [InkStroke]
     @Binding var tools: DrawingToolsState
     var zoomable = false
+    var showsFit = false
+    var penWidth = SketchPenWidth.medium.width
     @ViewBuilder var background: () -> Background
     @State private var draft: [InkPoint] = []
     @State private var erased: Set<Int> = []
-    @State private var scale: CGFloat = 1
-    @State private var offset = CGPoint.zero
-    @State private var pinchStart: (scale: CGFloat, offset: CGPoint)?
+    @State private var draftWidth = SketchPenWidth.medium.width
+    @State private var viewport = DrawingViewport()
+    @State private var pinchStart: DrawingViewport?
 
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
+            let offset = viewport.pixelOffset(in: size)
             ZStack(alignment: .topLeading) {
                 ZStack {
                     background()
                     Canvas { context, canvasSize in
                         context.withCGContext { cg in
                             var visible = strokes.enumerated().filter { !erased.contains($0.offset) }.map(\.element)
-                            if !draft.isEmpty { visible.append(InkStroke(color: tools.color, width: 0.012, points: draft)) }
+                            if !draft.isEmpty { visible.append(InkStroke(color: tools.color, width: draftWidth, points: draft)) }
                             DrawingRendering.paint(cg, strokes: visible, size: canvasSize)
                         }
                     }
                 }
                 .frame(width: size.width, height: size.height)
-                .scaleEffect(scale, anchor: .topLeading)
+                .scaleEffect(viewport.scale, anchor: .topLeading)
                 .offset(x: offset.x, y: offset.y)
                 .allowsHitTesting(false)
                 #if os(iOS)
                 DrawingTouchSurface(
                     point: { add($0, size: size) },
                     end: { finish(save: $0, size: size) },
-                    pinch: { phase, center, start, ratio in
-                        if !zoomable { return }
+                    pinch: zoomable ? { phase, center, start, ratio in
                         switch phase {
-                        case .began:
-                            finish(save: false, size: size)
-                            pinchStart = (scale, offset)
-                        case .changed: magnify(ratio, at: start, toward: center, size: size)
+                        case .began: pinchStart = viewport
+                        case .changed:
+                            if let pinchStart {
+                                viewport = pinchStart.transformed(by: ratio, from: start, to: center, in: size)
+                            }
                         default: pinchStart = nil
                         }
-                    })
+                    } : nil)
                 #else
                 DrawingPointerSurface(point: { add($0, size: size) }, end: { finish(save: true, size: size) },
-                                      zoom: zoomable ? { zoomBy($0, at: $1, size: size) } : nil)
+                                      zoom: zoomable ? { zoomBy($0, at: $1, size: size) } : nil,
+                                      pan: showsFit ? { delta in
+                                          viewport = viewport.transformed(by: 1, from: .zero, to: delta, in: size)
+                                      } : nil)
                 #endif
+                if showsFit, viewport.scale > 1 {
+                    fitButton
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .padding(8)
+                }
             }
             .clipped()
             .onKeyPress(keys: ["+", "-", "0"]) { press in
                 guard zoomable else { return .ignored }
-                if press.key == "0" { scale = 1; offset = .zero }
+                if press.key == "0" { viewport = DrawingViewport() }
                 else { zoomBy(press.key == "+" ? 1.25 : 0.8, at: CGPoint(x: size.width / 2, y: size.height / 2), size: size) }
                 return .handled
             }
         }
         #if os(macOS)
-        .accessibilityElement()
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.Drawing.canvas)
         .accessibilityIdentifier("drawing-canvas")
         .focusable(zoomable)
         #endif
     }
 
-    private func zoomBy(_ ratio: CGFloat, at anchor: CGPoint, size: CGSize) {
-        pinchStart = (scale, offset)
-        magnify(ratio, at: anchor, toward: anchor, size: size)
-        pinchStart = nil
+    private var fitButton: some View {
+        Button { viewport = DrawingViewport() } label: {
+            Image(systemName: "viewfinder")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color(white: 0.08))
+                .frame(width: 44, height: 44)
+                .background(.white, in: Circle())
+                .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel(L10n.Drawing.fitCanvas)
+        .accessibilityIdentifier("drawing-fit")
+        .help(L10n.Drawing.fitCanvas)
     }
 
-    private func magnify(_ ratio: CGFloat, at start: CGPoint, toward center: CGPoint, size: CGSize) {
-        guard let previous = pinchStart else { return }
-        let next = max(1, min(5, previous.scale * ratio))
-        func position(_ a: CGFloat, _ b: CGFloat, _ old: CGFloat, _ length: CGFloat) -> CGFloat {
-            max(length * (1 - next), min(0, b - (a - old) * next / previous.scale))
-        }
-        scale = next
-        offset = CGPoint(x: position(start.x, center.x, previous.offset.x, size.width),
-                         y: position(start.y, center.y, previous.offset.y, size.height))
+    private func zoomBy(_ ratio: CGFloat, at anchor: CGPoint, size: CGSize) {
+        viewport = viewport.transformed(by: ratio, from: anchor, to: anchor, in: size)
     }
 
     private func add(_ location: CGPoint, size: CGSize) {
-        guard pinchStart == nil, size.width > 0, size.height > 0 else { return }
-        let point = InkPoint(x: min(1, max(0, (location.x - offset.x) / (size.width * scale))),
-                             y: min(1, max(0, (location.y - offset.y) / (size.height * scale))))
+        guard let point = viewport.canvasPoint(at: location, in: size) else { return }
         if tools.eraser {
             func pixel(_ p: InkPoint) -> InkPoint { InkPoint(x: p.x * size.width, y: p.y * size.height) }
             let hit = pixel(point)
             for (index, stroke) in strokes.enumerated() where !erased.contains(index) {
-                let radius = min(size.width, size.height) * (stroke.width / 2 + 0.025 / scale)
+                let radius = min(size.width, size.height) * (stroke.width / 2 + 0.025 / viewport.scale)
                 if stroke.points.indices.contains(where: {
                     hit.distance(toSegment: pixel(stroke.points[max(0, $0 - 1)]), pixel(stroke.points[$0])) < radius
                 }) { erased.insert(index) }
             }
         } else if draft.count < 1024, draft.last.map({ $0.distance(to: point) > 0.0005 }) ?? true {
+            if draft.isEmpty { draftWidth = penWidth }
             draft.append(point)
         }
     }
@@ -197,12 +234,10 @@ struct DrawingCanvas<Background: View>: View {
             tools.record(strokes)
             strokes = strokes.enumerated().filter { !erased.contains($0.offset) }.map(\.element)
         } else if !tools.eraser, !draft.isEmpty {
-            let w = size.width * scale, h = size.height * scale
-            let points = tools.correction && w > 0 && h > 0
-                ? ShapeCorrection.correct(draft.map { InkPoint(x: $0.x * w, y: $0.y * h) }).map { InkPoint(x: $0.x / w, y: $0.y / h) }
-                : draft
+            let display = CGSize(width: size.width * viewport.scale, height: size.height * viewport.scale)
+            let stroke = InkStroke(color: tools.color, width: draftWidth, points: draft)
             tools.record(strokes)
-            strokes.append(InkStroke(color: tools.color, width: 0.012, points: points))
+            strokes.append(tools.correction ? stroke.correctingShape(in: display) : stroke)
         }
     }
 }
@@ -211,7 +246,7 @@ struct DrawingCanvas<Background: View>: View {
 private struct DrawingTouchSurface: UIViewRepresentable {
     let point: (CGPoint) -> Void
     let end: (Bool) -> Void
-    let pinch: (UIGestureRecognizer.State, CGPoint, CGPoint, CGFloat) -> Void
+    let pinch: ((UIGestureRecognizer.State, CGPoint, CGPoint, CGFloat) -> Void)?
 
     func makeUIView(context: Context) -> InputView { InputView() }
     func updateUIView(_ view: InputView, context: Context) {
@@ -228,62 +263,92 @@ private struct DrawingTouchSurface: UIViewRepresentable {
         var end: ((Bool) -> Void)?
         var pinch: ((UIGestureRecognizer.State, CGPoint, CGPoint, CGFloat) -> Void)?
         private var tracked: UITouch?
-        private var origin = CGPoint.zero
+        private var fingers: [UITouch] = []
+        private var pinchOrigin: (center: CGPoint, distance: CGFloat)?
 
         init() {
             super.init(frame: .zero)
             isMultipleTouchEnabled = true
-            let gesture = UIPinchGestureRecognizer(target: self, action: #selector(zoom(_:)))
-            gesture.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
-            addGestureRecognizer(gesture)
         }
 
         required init?(coder: NSCoder) { nil }
 
-        @objc private func zoom(_ gesture: UIPinchGestureRecognizer) {
-            let center = gesture.location(in: self)
-            if gesture.state == .began { origin = center; tracked = nil }
-            pinch?(gesture.state, center, origin, gesture.scale)
+        private func touchGeometry() -> (center: CGPoint, distance: CGFloat) {
+            let first = fingers[0].location(in: self), second = fingers[1].location(in: self)
+            return (CGPoint(x: (first.x + second.x) / 2, y: (first.y + second.y) / 2),
+                    max(1, hypot(first.x - second.x, first.y - second.y)))
         }
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-            guard tracked == nil, let touch = touches.first(where: { $0.type == .pencil }) ?? touches.first else { return }
-            tracked = touch
-            point?(touch.location(in: self))
+            if pinch != nil, fingers.count < 2 {
+                fingers.append(contentsOf: touches.filter { $0.type == .direct }.prefix(2 - fingers.count))
+                if fingers.count == 2 {
+                    let origin = touchGeometry()
+                    pinchOrigin = origin
+                    pinch?(.began, origin.center, origin.center, 1)
+                    if tracked?.type == .direct {
+                        tracked = nil
+                        end?(false)
+                    }
+                }
+            }
+            if let pencil = touches.first(where: { $0.type == .pencil }), tracked?.type != .pencil {
+                if tracked != nil { end?(false) }
+                tracked = pencil
+                point?(pencil.location(in: self))
+            } else if tracked == nil, pinchOrigin == nil, let touch = touches.first(where: {
+                pinch == nil || $0.type != .direct || fingers.contains($0)
+            }) {
+                tracked = touch
+                point?(touch.location(in: self))
+            }
         }
+
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            if let origin = pinchOrigin, fingers.contains(where: touches.contains) {
+                let current = touchGeometry()
+                pinch?(.changed, current.center, origin.center, current.distance / origin.distance)
+            }
             guard let touch = tracked, touches.contains(touch) else { return }
             for sample in event?.coalescedTouches(for: touch) ?? [touch] { point?(sample.location(in: self)) }
         }
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+
+        private func finish(_ touches: Set<UITouch>, save: Bool) {
+            fingers.removeAll(where: touches.contains)
+            if let origin = pinchOrigin, fingers.count < 2 {
+                pinchOrigin = nil
+                pinch?(save ? .ended : .cancelled, origin.center, origin.center, 1)
+            }
             guard let touch = tracked, touches.contains(touch) else { return }
             tracked = nil
-            point?(touch.location(in: self))
-            end?(true)
+            if save { point?(touch.location(in: self)) }
+            end?(save)
         }
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-            guard let touch = tracked, touches.contains(touch) else { return }
-            tracked = nil
-            end?(false)
-        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { finish(touches, save: true) }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { finish(touches, save: false) }
     }
 }
+
 #else
 private struct DrawingPointerSurface: NSViewRepresentable {
     let point: (CGPoint) -> Void
     let end: () -> Void
     let zoom: ((CGFloat, CGPoint) -> Void)?
+    let pan: ((CGPoint) -> Void)?
 
     func makeNSView(context: Context) -> InputView { InputView() }
     func updateNSView(_ view: InputView, context: Context) {
         view.point = point
         view.end = end
         view.zoom = zoom
+        view.pan = pan
     }
     final class InputView: NSView {
         var point: ((CGPoint) -> Void)?
         var end: (() -> Void)?
         var zoom: ((CGFloat, CGPoint) -> Void)?
+        var pan: ((CGPoint) -> Void)?
         override var isFlipped: Bool { true }
         private func location(_ event: NSEvent) -> CGPoint { convert(event.locationInWindow, from: nil) }
         override func mouseDown(with event: NSEvent) { point?(location(event)) }
@@ -294,8 +359,13 @@ private struct DrawingPointerSurface: NSViewRepresentable {
             zoom(1 + event.magnification, location(event))
         }
         override func scrollWheel(with event: NSEvent) {
-            guard let zoom else { super.scrollWheel(with: event); return }
-            zoom(exp(event.scrollingDeltaY / 400), location(event))
+            if let pan, !event.modifierFlags.contains(.control) {
+                pan(CGPoint(x: -event.scrollingDeltaX, y: event.scrollingDeltaY))
+            } else if let zoom {
+                zoom(exp(event.scrollingDeltaY / 400), location(event))
+            } else {
+                super.scrollWheel(with: event)
+            }
         }
     }
 }
@@ -358,6 +428,7 @@ struct SketchEditorView: View {
     let onDone: (Data, DrawingVectors) -> Void
     @State private var strokes: [InkStroke] = []
     @State private var tools = DrawingToolsState()
+    @AppStorage("sketchPenWidth") private var penWidth = SketchPenWidth.medium
     @State private var error: String?
 
     var body: some View {
@@ -373,10 +444,10 @@ struct SketchEditorView: View {
                     } catch { self.error = L10n.Drawing.saveFailed }
                 }.disabled(strokes.isEmpty)
             }
-            DrawingCanvas(strokes: $strokes, tools: $tools) { Color.white }
+            DrawingCanvas(strokes: $strokes, tools: $tools, zoomable: true, showsFit: true, penWidth: penWidth.width) { Color.white }
                 .aspectRatio(4.0 / 3.0, contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            DrawingToolbar(tools: $tools, strokes: $strokes)
+            DrawingToolbar(tools: $tools, strokes: $strokes, penWidth: $penWidth)
             if let error { Text(error).font(.lexend(13)) }
         }
         .padding(14)

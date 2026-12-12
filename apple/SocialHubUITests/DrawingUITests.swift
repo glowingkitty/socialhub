@@ -66,6 +66,45 @@ final class DrawingUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-sketch-multiple-strokes")
     }
 
+    #if os(iOS)
+    func testSketchPinchFitAndPenWidthPersistence() {
+        let app = launch(section: "chats")
+        waitFor(app.buttons["chat-christopher"])
+        app.buttons["chat-christopher"].tap()
+        let notificationPrompt = app.buttons["notification-ask-not-now"]
+        if notificationPrompt.exists { notificationPrompt.tap() }
+        let sketch = app.buttons["chat-add-sketch"]
+        waitFor(sketch)
+        sketch.tap()
+        let board = canvas(app)
+        waitFor(board)
+        app.buttons["Thick pen"].tap()
+        XCTAssertTrue(app.buttons["Thick pen"].isSelected)
+        let start = board.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.35))
+        let end = board.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.6))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        let add = app.buttons["Add sketch"]
+        XCTAssertTrue(add.isEnabled)
+
+        board.pinch(withScale: 1.25, velocity: 1)
+        let fit = app.buttons["drawing-fit"]
+        waitFor(fit)
+        snapshot(app, "\(device)-light-sketch-zoom-pen-width")
+        fit.tap()
+        XCTAssertFalse(fit.exists)
+        XCTAssertTrue(add.isEnabled)
+        app.buttons["Undo drawing"].tap()
+        XCTAssertFalse(add.isEnabled, "Pinching should leave only the original stroke in history")
+
+        app.buttons["Cancel"].tap()
+        waitFor(sketch)
+        sketch.tap()
+        waitFor(app.buttons["Thick pen"])
+        XCTAssertTrue(app.buttons["Thick pen"].isSelected)
+        app.buttons["Medium pen"].tap()
+    }
+    #endif
+
     func testChatOffersSketch() {
         let app = launch(section: "chats")
         waitFor(app.buttons["chat-christopher"])

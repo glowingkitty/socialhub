@@ -24,6 +24,65 @@ public struct InkStroke: Codable, Hashable, Sendable {
     public init(color: String, width: Double, points: [InkPoint]) {
         self.color = color; self.width = width; self.points = points
     }
+
+    public func correctingShape(in display: CGSize) -> Self {
+        guard display.width > 0, display.height > 0 else { return self }
+        let fitted = ShapeCorrection.correct(points.map {
+            InkPoint(x: $0.x * display.width, y: $0.y * display.height)
+        })
+        return Self(color: color, width: width,
+                    points: fitted.map { InkPoint(x: $0.x / display.width, y: $0.y / display.height) })
+    }
+}
+
+public enum SketchPenWidth: Int, CaseIterable, Sendable {
+    case thin, medium, thick
+
+    public var width: Double {
+        switch self {
+        case .thin: 0.005
+        case .medium: 0.012
+        case .thick: 0.024
+        }
+    }
+
+    public var previewDiameter: CGFloat {
+        switch self {
+        case .thin: 6
+        case .medium: 12
+        case .thick: 20
+        }
+    }
+}
+
+/// A view transform only. Ink stays in normalized canvas coordinates.
+public struct DrawingViewport: Equatable, Sendable {
+    public private(set) var scale: CGFloat = 1
+    public private(set) var offset = CGPoint.zero
+    public init() {}
+
+    public func pixelOffset(in size: CGSize) -> CGPoint {
+        CGPoint(x: offset.x * size.width, y: offset.y * size.height)
+    }
+
+    public func canvasPoint(at location: CGPoint, in size: CGSize) -> InkPoint? {
+        guard size.width > 0, size.height > 0 else { return nil }
+        return InkPoint(x: min(1, max(0, (location.x / size.width - offset.x) / scale)),
+                        y: min(1, max(0, (location.y / size.height - offset.y) / scale)))
+    }
+
+    public func transformed(by ratio: CGFloat, from anchor: CGPoint, to center: CGPoint, in size: CGSize) -> Self {
+        guard size.width > 0, size.height > 0 else { return self }
+        var result = self
+        let next = max(1, min(5, scale * ratio))
+        func position(_ start: CGFloat, _ end: CGFloat, _ old: CGFloat, _ length: CGFloat) -> CGFloat {
+            max(1 - next, min(0, end / length - (start / length - old) * next / scale))
+        }
+        result.scale = next
+        result.offset = CGPoint(x: position(anchor.x, center.x, offset.x, size.width),
+                                y: position(anchor.y, center.y, offset.y, size.height))
+        return result
+    }
 }
 
 public struct DrawingVectors: Codable, Hashable, Sendable {

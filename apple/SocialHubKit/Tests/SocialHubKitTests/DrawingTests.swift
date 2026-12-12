@@ -57,6 +57,38 @@ final class DrawingTests: XCTestCase {
 }
 
 extension DrawingTests {
+    func testSketchZoomAndPanPreserveCanvasPosition() throws {
+        let fit = DrawingViewport()
+        let size = CGSize(width: 400, height: 300)
+        let anchor = CGPoint(x: 200, y: 150)
+        let center = CGPoint(x: 232, y: 174)
+        let zoomed = fit.transformed(by: 2, from: anchor, to: center, in: size)
+        XCTAssertEqual(zoomed.scale, 2)
+        let point = try XCTUnwrap(zoomed.canvasPoint(at: center, in: size))
+        XCTAssertEqual(point.x, 0.5, accuracy: 0.00001)
+        XCTAssertEqual(point.y, 0.5, accuracy: 0.00001)
+        XCTAssertEqual(fit.canvasPoint(at: anchor, in: size), InkPoint(x: 0.5, y: 0.5))
+
+        let resized = try XCTUnwrap(zoomed.canvasPoint(at: CGPoint(x: 116, y: 87), in: CGSize(width: 200, height: 150)))
+        XCTAssertEqual(resized.x, point.x, accuracy: 0.00001)
+        XCTAssertEqual(resized.y, point.y, accuracy: 0.00001)
+        XCTAssertEqual(zoomed.transformed(by: 0.1, from: center, to: anchor, in: size), fit)
+        XCTAssertEqual(zoomed.transformed(by: 9, from: center, to: anchor, in: size).scale, 5)
+    }
+
+    func testSnappingPreservesEachSketchPenWidth() throws {
+        for preset in SketchPenWidth.allCases {
+            let input = InkStroke(color: "#2675e6", width: preset.width, points: [
+                InkPoint(x: 0.15, y: 0.3), InkPoint(x: 0.45, y: 0.304), InkPoint(x: 0.75, y: 0.3),
+            ])
+            let snapped = input.correctingShape(in: CGSize(width: 800, height: 600))
+            XCTAssertEqual(snapped.points.count, 2)
+            XCTAssertEqual(snapped.width, preset.width)
+            XCTAssertEqual(snapped.color, input.color)
+            XCTAssertEqual(try JSONDecoder().decode(InkStroke.self, from: JSONEncoder().encode(snapped)), snapped)
+        }
+    }
+
     func testNearClosedCircleAfterRectangle() {
         let rectangle = [InkPoint(x: 0, y: 0), InkPoint(x: 85, y: 0), InkPoint(x: 85, y: 55),
                          InkPoint(x: 0, y: 55), InkPoint(x: 0, y: 0)]
