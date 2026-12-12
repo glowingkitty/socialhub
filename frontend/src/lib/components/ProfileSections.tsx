@@ -20,6 +20,7 @@ interface Drag {
   centre: number;
   time: number;
   width: number;
+  height: number;
   horizontal: boolean;
 }
 
@@ -41,7 +42,7 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
   const suppressClick = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [centres, setCentres] = useState<number[]>([]);
-  const [motion, setMotion] = useState<{ page: number; from: number; dragging: boolean } | null>(null);
+  const [motion, setMotion] = useState<{ page: number; from: number; height: number; dragging: boolean } | null>(null);
   const active = Math.max(0, tabs.indexOf(selected));
   const page = motion?.page ?? active;
   const left = Math.floor(page);
@@ -108,7 +109,7 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
           const current = drag.current;
           if (event.pointerType === "touch" && current?.surface === surface) {
             drag.current = null;
-            if (current.horizontal) settle(active);
+            if (current.horizontal) settle(active, current.height);
           }
           return;
         }
@@ -121,7 +122,9 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
             target.closest("input, textarea, [contenteditable]")?.contains(document.activeElement)) return;
         drag.current = {
           id: event.pointerId, surface, x: event.clientX, y: event.clientY, start: active,
-          centre: bar.current?.scrollLeft ?? 0, time: event.timeStamp, width: Math.max(1, pager.current?.clientWidth ?? 1), horizontal: false,
+          centre: bar.current?.scrollLeft ?? 0, time: event.timeStamp,
+          width: Math.max(1, pager.current?.clientWidth ?? 1), height: pager.current?.offsetHeight ?? 0,
+          horizontal: false,
         };
       },
       onPointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -149,7 +152,7 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
           ? Math.max(current.start - 1, Math.min(current.start + 1, next))
           : next;
         position.current = movedTo;
-        setMotion({ page: movedTo, from: movedTo, dragging: true });
+        setMotion({ page: movedTo, from: movedTo, height: current.height, dragging: true });
         if (surface === "bar") selectIndex(Math.round(movedTo));
       },
       onPointerUp: finish,
@@ -186,14 +189,14 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
       }
     }
     if (current.surface === "bar") next = Math.round(position.current ?? page);
-    settle(next);
+    settle(next, current.height);
   }
 
-  function settle(next: number) {
+  function settle(next: number, height: number) {
     const from = position.current ?? page;
     position.current = null;
     selectIndex(next);
-    setMotion({ page: next, from, dragging: false });
+    setMotion({ page: next, from, height, dragging: false });
     timer.current = setTimeout(() => setMotion(null), snapDuration);
   }
 
@@ -212,7 +215,7 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
         </div>
       </div>
       <div ref={pager} className="profile-sections-pager" data-dragging={motion?.dragging || undefined}
-        data-moving={!!motion || undefined} {...handlers("content")}>
+        data-moving={!!motion || undefined} style={{ minHeight: motion?.height }} {...handlers("content")}>
         {tabs.map((tab, index) => {
           if (index !== active && (!motion || ![left, right, Math.floor(motion.from), Math.ceil(motion.from)].includes(index))) return null;
           return (

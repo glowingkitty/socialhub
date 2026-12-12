@@ -21,9 +21,11 @@ test("profile sections page horizontally, yield to vertical scroll, and scrub wh
   const shown = pager.locator(".profile-section-pane:not([inert])");
   await expect(selected).toHaveAttribute("data-tab", initial!);
   await bar.evaluate((node) => node.scrollIntoView({ block: "start" }));
-  const point = await pager.boundingBox();
-  const x = Math.round(point!.x + point!.width * 0.6);
-  const y = Math.round(point!.y + 112);
+  const position = async () => {
+    const box = (await pager.boundingBox())!;
+    return { x: Math.round(box.x + box.width * 0.6), y: Math.round(box.y + 112) };
+  };
+  let { x, y } = await position();
   const client = await page.context().newCDPSession(page);
 
   await touch(client, "touchStart", x, y);
@@ -33,12 +35,17 @@ test("profile sections page horizontally, yield to vertical scroll, and scrub wh
   await touch(client, "touchMove", x - 110, y + 6);
   await touch(client, "touchEnd");
   await expect(selected).toHaveAttribute("data-tab", second!);
+  await expect(pager).not.toHaveAttribute("data-moving", "true");
   await expect(shown).toHaveCSS("left", "0px");
 
+  // A shorter section can move when the scroll view clamps to its new height.
+  ({ x, y } = await position());
   // A short cancelled drag returns both the content and the indicator to the same section.
   await touch(client, "touchStart", x, y);
   await touch(client, "touchMove", x + 34, y);
+  await expect(shown).toHaveCSS("left", /^3[0-9](\.\d+)?px$/);
   await touch(client, "touchCancel");
+  await expect(pager).not.toHaveAttribute("data-moving", "true");
   await expect(shown).toHaveCSS("left", "0px");
   await expect(selected).toHaveAttribute("data-tab", second!);
 
@@ -46,6 +53,7 @@ test("profile sections page horizontally, yield to vertical scroll, and scrub wh
   await touch(client, "touchMove", x, y + 2);
   await touch(client, "touchEnd");
   await expect(selected).toHaveAttribute("data-tab", initial!);
+  await expect(pager).not.toHaveAttribute("data-moving", "true");
   await expect(shown).toHaveCSS("left", "0px");
 
   await bar.evaluate((node) => node.scrollIntoView({ block: "center" }));

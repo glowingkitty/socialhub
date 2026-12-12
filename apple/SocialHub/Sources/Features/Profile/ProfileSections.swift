@@ -21,6 +21,8 @@ struct ProfileSections<Content: View>: View {
     @State private var position: CGFloat?
     @State private var start: Int?
     @State private var settlingFrom: CGFloat?
+    @State private var contentHeight: CGFloat = 0
+    @State private var heldHeight: CGFloat?
     @State private var snapID = UUID()
 
     private let gap: CGFloat = 32
@@ -54,6 +56,8 @@ struct ProfileSections<Content: View>: View {
                 }
             }
             .frame(width: width)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            .frame(minHeight: heldHeight, alignment: .top)
             .clipped()
             .contentShape(Rectangle())
             .accessibilityIdentifier("profile-section-content")
@@ -65,6 +69,7 @@ struct ProfileSections<Content: View>: View {
             start = nil
             position = nil
             settlingFrom = nil
+            heldHeight = nil
         }
     }
 
@@ -131,6 +136,7 @@ struct ProfileSections<Content: View>: View {
             start = origin
             snapID = UUID()
             settlingFrom = nil
+            heldHeight = contentHeight
         }
         switch surface {
         case .bar:
@@ -165,6 +171,7 @@ struct ProfileSections<Content: View>: View {
             guard snapID == token else { return }
             position = nil
             settlingFrom = nil
+            heldHeight = nil
         }
     }
 
