@@ -109,14 +109,13 @@ test("Unicode imports and corrupted browser contacts survive opening People", as
   await page.getByRole("button", { name: "Import selected (1)" }).click();
   await expect(page.getByRole("status")).toHaveText("1 contact added.");
 
-  await page.evaluate(async () => {
+  const corrupted = await page.evaluate(async () => {
     const key = "socialhub-ui-demo-v1";
     const state = JSON.parse(localStorage.getItem(key)!);
     state.contacts[0].name = "\ud83c " + state.contacts[0].name;
     state.contacts[0].notes = "\ud83c private synthetic note";
     state.contacts[0].photoId = "synthetic-corrupt-photo";
     state.contacts.push(null, { id: "manual-fake", name: "Fern Manual", phone: "+12025550102", notes: "" });
-    localStorage.setItem(key, JSON.stringify(state));
 
     await new Promise<void>((resolve, reject) => {
       const open = indexedDB.open("socialhub-ui-demo-photos", 1);
@@ -130,7 +129,13 @@ test("Unicode imports and corrupted browser contacts survive opening People", as
         tx.onerror = reject;
       };
     });
+    return JSON.stringify(state);
   });
+  await page.addInitScript((value) => {
+    if (sessionStorage.getItem("test-corrupt-contacts-seeded")) return;
+    sessionStorage.setItem("test-corrupt-contacts-seeded", "1");
+    localStorage.setItem("socialhub-ui-demo-v1", value);
+  }, corrupted);
 
   await page.goto("/#people");
   const cards = page.getByRole("button", { name: /^View .*👩🏽‍💻/ });

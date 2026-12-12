@@ -10,8 +10,9 @@ test("a group bubble keeps the sender, safe inline URL and edit time visible", a
   await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   await expect(bubble.locator("p")).toHaveText("Bring the checklist (https://example.com/repair-guide).");
   const time = bubble.locator("time");
-  await expect(time).toHaveText(/^Edited \d/);
-  await expect(time).toHaveAttribute("datetime", "2026-10-23T09:38:00.000Z");
+  await expect(time).toHaveText(/ · Edited$/);
+  await expect(time).toHaveAttribute("datetime", "2026-10-23T09:30:00Z");
+  await expect(time).toHaveAttribute("title", /9:38/);
 });
 
 test("the full-screen composer shows the real retention and makes each selected photo accessible", async ({ page }) => {
