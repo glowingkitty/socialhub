@@ -31,10 +31,10 @@ enum DocumentAttachment {
     private static func pdfPreview(_ page: CGPDFPage, pixels: CGFloat) -> Data? {
         let crop = page.getBoxRect(.cropBox)
         guard crop.width.isFinite, crop.height.isFinite, crop.width > 0, crop.height > 0 else { return nil }
-        let scale = pixels / max(crop.width, crop.height)
+        let longest = max(crop.width, crop.height)
         let swapped = page.rotationAngle % 180 != 0
-        let width = max(1, Int(ceil((swapped ? crop.height : crop.width) * scale)))
-        let height = max(1, Int(ceil((swapped ? crop.width : crop.height) * scale)))
+        let width = max(1, Int(ceil((swapped ? crop.height : crop.width) / longest * pixels)))
+        let height = max(1, Int(ceil((swapped ? crop.width : crop.height) / longest * pixels)))
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                       bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }

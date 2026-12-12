@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import { t } from "#lib/i18n";
 import "./ChatMediaViewer.css";
@@ -9,6 +9,7 @@ interface Props {
 }
 
 type Point = { x: number; y: number };
+type SafariGesture = Event & { clientX: number; clientY: number; scale: number };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const clampZoom = (value: number) => Math.max(1, Math.min(4, value));
@@ -125,6 +126,40 @@ export default function ChatPdfViewer({ url, name }: Props) {
     };
     setZoom(next);
   }
+
+  const handleTrackpad = useEffectEvent((event: Event, previousScale: number) => {
+    if (!currentShape || pointers.current.size) return;
+    if (event.type === "wheel") {
+      const wheel = event as WheelEvent;
+      if (!wheel.ctrlKey) return;
+      wheel.preventDefault();
+      zoomAt(zoom * Math.exp(-wheel.deltaY * 0.01), { x: wheel.clientX, y: wheel.clientY });
+    } else {
+      const gesture = event as SafariGesture;
+      gesture.preventDefault();
+      if (gesture.type === "gesturechange" && previousScale > 0) {
+        zoomAt(zoom * gesture.scale / previousScale, { x: gesture.clientX, y: gesture.clientY });
+      }
+    }
+  });
+
+  useEffect(() => {
+    const view = viewport.current!;
+    let trackpadScale = 1;
+    const onWheel = (event: WheelEvent) => handleTrackpad(event, 1);
+    const onGesture = (event: Event) => {
+      handleTrackpad(event, trackpadScale);
+      trackpadScale = (event as SafariGesture).scale;
+    };
+    view.addEventListener("wheel", onWheel, { passive: false });
+    view.addEventListener("gesturestart", onGesture, { passive: false });
+    view.addEventListener("gesturechange", onGesture, { passive: false });
+    return () => {
+      view.removeEventListener("wheel", onWheel);
+      view.removeEventListener("gesturestart", onGesture);
+      view.removeEventListener("gesturechange", onGesture);
+    };
+  }, []);
 
   function down(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || !currentShape || pointers.current.size === 2) return;

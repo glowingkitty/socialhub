@@ -44,6 +44,10 @@ test("renders visible PDF pixels and moves between pages without a browser PDF v
   await document.getByRole("button", { name: "Next page" }).click();
   await expect(document.getByRole("img", { name: "Workshop plan.pdf, page 2" })).toBeVisible();
   await expect(document.getByRole("button", { name: "Next page" })).toBeDisabled();
+  const second = document.getByRole("img", { name: "Workshop plan.pdf, page 2" });
+  const fitted = await second.evaluate((canvas: HTMLCanvasElement) => canvas.width);
+  await pane.dispatchEvent("wheel", { ctrlKey: true, deltaY: -67, clientX: center.x, clientY: center.y });
+  await expect.poll(() => second.evaluate((canvas: HTMLCanvasElement) => canvas.width)).toBeGreaterThan(fitted * 1.8);
 });
 
 test("shows a clear error for a damaged PDF", async ({ page }) => {

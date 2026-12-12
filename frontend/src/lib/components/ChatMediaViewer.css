@@ -64,6 +64,7 @@
   padding-inline: 0.75rem;
   color: #fff;
 }
+.cmv-pdf > p,
 .cmv-pdf-scroll > p {
   margin: auto;
   text-align: center;

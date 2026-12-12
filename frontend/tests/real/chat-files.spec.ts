@@ -371,6 +371,7 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
         if (proof) await recipient.screenshot({ path: info.outputPath('recipient-pdf-zoom.png') });
         await viewer.getByRole('button', { name: 'Next page' }).click();
         await expect(viewer.getByRole('img', { name: `${name}, page 2` })).toBeVisible();
+        recipientCaption.endStep('Open the original, zoom in, then use the arrow to turn the page.');
       }
       const download = recipient.waitForEvent('download');
       await viewer.getByRole('button', { name: 'Download', exact: true }).click();
