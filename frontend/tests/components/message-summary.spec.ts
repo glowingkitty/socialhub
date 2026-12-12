@@ -58,3 +58,21 @@ test('a downloadable model is left untouched and the full text stays visible', a
   await expect(page.getByText('Please leave the key with the caretaker.', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Show full message' })).toHaveCount(0);
 });
+
+test('a failure in the installed model leaves the transcript available', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(globalThis, 'Summarizer', {
+      value: {
+        availability: async () => 'available',
+        create: async () => ({
+          summarize: async () => { throw new Error('test model failure'); },
+          destroy: () => { document.documentElement.dataset.summarySession = 'closed'; },
+        }),
+      },
+    });
+  });
+  await preview(page, 'ChatFiles', 'long');
+  await expect(page.locator('html')).toHaveAttribute('data-summary-session', 'closed');
+  await expect(page.getByLabel('Transcript')).toContainText('leave the room key with the caretaker');
+  await expect(page.getByRole('button', { name: /Show (full message|summary|more)/i })).toHaveCount(0);
+});
