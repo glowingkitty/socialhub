@@ -28,7 +28,7 @@
   font-size: 1rem;
   font-weight: 700;
   line-height: 20px;
-  transition: color 300ms ease-in-out;
+  transition: color 300ms cubic-bezier(.333, 0, .667, 1);
 }
 
 .profile-sections-pager {
@@ -46,7 +46,7 @@
 }
 
 .profile-sections-pager[data-moving] .profile-section-pane {
-  transition: left 300ms ease-in-out;
+  transition: left 300ms cubic-bezier(.333, 0, .667, 1);
 }
 
 .profile-section-pane[inert] {

@@ -146,7 +146,10 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
       },
       onPointerUp: finish,
       onPointerCancel: finish,
-      onLostPointerCapture: finish,
+      onLostPointerCapture(event: PointerEvent<HTMLDivElement>) {
+        // Transferring implicit touch capture from a child emits its own bubbling loss event.
+        if (event.target === event.currentTarget) finish(event);
+      },
       onPointerLeave(event: PointerEvent<HTMLDivElement>) {
         if (drag.current?.id === event.pointerId && !drag.current.horizontal) drag.current = null;
       },

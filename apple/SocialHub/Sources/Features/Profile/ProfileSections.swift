@@ -26,7 +26,7 @@ struct ProfileSections<Content: View>: View {
     private let gap: CGFloat = 32
     private var active: Int { tabs.firstIndex(of: selected) ?? 0 }
     private var page: CGFloat { position ?? CGFloat(active) }
-    private var snap: Animation? { reduced ? nil : .easeInOut(duration: 0.3) }
+    private var snap: Animation? { reduced ? nil : .timingCurve(1.0 / 3, 0, 2.0 / 3, 1, duration: 0.3) }
     private var centres: [CGFloat] {
         var offset: CGFloat = 0
         return tabs.map { tab in
@@ -127,9 +127,11 @@ struct ProfileSections<Content: View>: View {
 
     private func move(_ surface: Surface, travel: CGFloat) {
         let origin = start ?? active
-        start = origin
-        snapID = UUID()
-        settlingFrom = nil
+        if start == nil {
+            start = origin
+            snapID = UUID()
+            settlingFrom = nil
+        }
         switch surface {
         case .bar:
             let originCentre = ProfilePaging.centre(at: CGFloat(origin), centres: centres)
