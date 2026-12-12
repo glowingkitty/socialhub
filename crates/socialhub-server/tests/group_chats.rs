@@ -529,10 +529,11 @@ fn the_chat_list_is_ordered_by_the_last_message_sent_or_received() {
     alice.send_chat(&with_bob, "first").unwrap();
     alice.send_chat(&with_carol, "second").unwrap();
     // Bob's chat: Bob answered last (received counts like sent); Carol's: an hour earlier; the
-    // quiet group: joined a day ago, no messages.
+    // quiet group: created a day ago (its "created" event is its last activity).
     s.sql(&format!("UPDATE chat_send_log SET created_at=now()-interval '2 hours' WHERE conversation_id='{with_bob}'"));
     s.sql(&format!("UPDATE chat_send_log SET created_at=now()-interval '3 hours' WHERE conversation_id='{with_carol}'"));
     s.sql(&format!("UPDATE conversation_members SET joined_at=now()-interval '1 day' WHERE conversation_id='{quiet}'"));
+    s.sql(&format!("UPDATE chat_send_log SET created_at=now()-interval '1 day' WHERE conversation_id='{quiet}'"));
     bob.sync_chat(&with_bob).unwrap();
     bob.send_chat(&with_bob, "reply").unwrap();
     let list = alice.get("/chats").unwrap();
