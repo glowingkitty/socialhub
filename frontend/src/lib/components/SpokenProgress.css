@@ -1,0 +1,8 @@
+/* The playback surface keeps both word colors readable in either app theme. */
+.speech-progress {
+  background: #30333b;
+  color: #b6b9c3;
+  border-radius: 0.2em;
+}
+.speech-progress :is(a, .mention-inline) { color: inherit; }
+.speech-progress .spoken-text { color: #fff; }

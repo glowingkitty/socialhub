@@ -1,3 +1,4 @@
+import type { Message } from "./types";
 import { fnv1a } from "./media";
 
 /** Linkify explicit web URLs and www addresses without rewriting the message text. */
@@ -21,14 +22,13 @@ export function messageTextParts(text: string): { text: string; href?: string }[
   return parts;
 }
 
-export function messageEditedTime(editedAt: number, sentAt?: string) {
-  const edit = new Date(editedAt);
-  const sent = sentAt ? new Date(sentAt) : new Date();
-  return edit.toLocaleString([], {
-    ...(edit.toDateString() !== sent.toDateString() ? { month: "short", day: "numeric" } as const : {}),
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const recentMessageTime = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+const olderMessageTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+export function messageTime(message: Pick<Message, "sentAt" | "time">, now = Date.now()) {
+  const sent = message.sentAt ? Date.parse(message.sentAt) : NaN;
+  if (!Number.isFinite(sent)) return message.time;
+  return (now - sent > 86_400_000 ? olderMessageTime : recentMessageTime).format(sent);
 }
 
 /** Give each sender its own palette slot, including authors who have since left the group. */

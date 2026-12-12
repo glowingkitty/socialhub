@@ -1,3 +1,5 @@
+import { messageTime } from "#lib/message-presentation";
+import { usePostClock } from "#lib/post-time";
 import {
   Fragment,
   useEffect,
@@ -32,6 +34,7 @@ interface Props {
 export default function ChatListItem(props: Props) {
   useStore();
   const { conversation, selected = false, compact = false, pinned = false, muted = false, unanswered = false, inCall = false, onOpen } = props;
+  const now = usePostClock();
   const latest = conversation.messages.at(-1);
   // A voice message without its own transcript: this account's saved one, once loaded.
   const fallbackTranscript = useListVoiceTranscript(conversation.id, latest);
@@ -103,7 +106,7 @@ export default function ChatListItem(props: Props) {
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6.6 3.5h2.6l1.4 4.1-2 1.5a11.5 11.5 0 0 0 6.3 6.3l1.5-2 4.1 1.4v2.6a2 2 0 0 1-2.2 2A16.4 16.4 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z" /></svg>
               </span>
             ) : null}
-            <time data-component="ChatListItem">{latest?.time ?? (conversation.previewPending ? "" : t("chats.newBadge"))}</time>
+            <time dateTime={latest?.sentAt} data-component="ChatListItem">{latest ? messageTime(latest, now) : conversation.previewPending ? "" : t("chats.newBadge")}</time>
           </span>
           <span
             id={`chat-excerpt-${conversation.id}`}

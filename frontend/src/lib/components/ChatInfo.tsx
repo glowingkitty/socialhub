@@ -1,3 +1,4 @@
+import { messageTime } from "#lib/message-presentation";
 /**
  * Chat info (owner, 5 Dec 2026, like Telegram's chat info): "…" in a chat's header opens it full
  * screen in place of the chat, with Back to the chat. At the top the person's picture and name
@@ -202,7 +203,7 @@ function ChatHistoryMedia({ chat, message, index, open }: {
   const item = message.media![index];
   const thumb = chatMediaUrl(chat, message, index, "thumb");
   const protection = useChatPhotoProtection(chat.id, message, index, thumb.url);
-  const time = message.time;
+  const time = messageTime(message);
   const label = message.authorId === "me"
     ? t(item.kind === "video" ? "chats.videoFromYou" : "chats.photoFromYou", { time })
     : t(item.kind === "video" ? "chats.videoFrom" : "chats.photoFrom", { name: personById(message.authorId).name, time });
@@ -219,7 +220,7 @@ function ChatHistoryMedia({ chat, message, index, open }: {
 }
 
 function metaLine(message: Message) {
-  return `${message.authorId === "me" ? t("chats.you") : personById(message.authorId).name.split(" ")[0]} · ${message.time}`;
+  return `${message.authorId === "me" ? t("chats.you") : personById(message.authorId).name.split(" ")[0]} · ${messageTime(message)}`;
 }
 
 

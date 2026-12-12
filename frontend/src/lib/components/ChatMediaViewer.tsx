@@ -1,3 +1,4 @@
+import { messageTime } from "#lib/message-presentation";
 /**
  * Full-screen photos and videos of a chat (docs/specs/chat-media.md): the post viewer's surface,
  * gestures and controls (`PostMediaViewer.css`, `useViewerGestures`: pinch and double-tap zoom,
@@ -270,7 +271,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
             <div className="cmv-meta">
               <strong>{item.kind === "file" ? item.filename ?? t("chats.documentFallback") : sender}</strong>
               {/* i18n-ignore: a name and a separator */}
-              <small>{item.kind === "file" ? `${sender} · ` : ""}{message.time}{count > 1 ? ` · ${t("chats.positionOf", { position: position + 1, count })}` : ""}</small>
+              <small>{item.kind === "file" ? `${sender} · ` : ""}{messageTime(message)}{count > 1 ? ` · ${t("chats.positionOf", { position: position + 1, count })}` : ""}</small>
               {message.text ? <p>{message.text}</p> : null}
               {message.expiry?.policy.kind === "timed" && <MediaExpiryTile message={message} onExpire={dismiss} />}
               {message.expiry?.policy.kind === "once" && <small>{t("chats.browserScreenshots")}</small>}

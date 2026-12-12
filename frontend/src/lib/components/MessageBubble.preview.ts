@@ -1,6 +1,10 @@
 import { demoPhoto, demoSticker } from '#lib/media';
 export default {message:{id:'m1',authorId:'christopher',text:'How was your weekend? Did you end up going to the meetup?',time:'21:42'},own:false};
+const oldMessage = { id: 'old', authorId: 'lena', text: 'Bring the little lamp to the workshop.', time: '10:24', sentAt: '2026-10-23T09:30:00Z' };
 export const variants = {
+  older: { message: oldMessage, own: false },
+  speaking: { message: oldMessage, own: false, spoken: { text: oldMessage.text, offset: 'Bring the little lamp'.length } },
+  spoken: { message: oldMessage, own: false, spoken: { text: oldMessage.text, offset: oldMessage.text.length } },
   deleted: { message: { id: 'deleted', authorId: 'me', text: 'This message was deleted', deleted: true, time: '21:42' }, own: true },
   compact: { message: { id: 'compact', authorId: 'christopher', text: 'How was your weekend? And did you end up going to the meetup? How was it?', time: '21:42' }, own: false },
   outgoing: { message: { id: 'm2', authorId: 'me', text: 'Hey there, how are you?', time: '21:42' }, own: true },

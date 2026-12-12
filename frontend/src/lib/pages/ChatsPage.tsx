@@ -1,3 +1,4 @@
+import { messageTime } from "#lib/message-presentation";
 import ReadAloudButton from "#lib/components/ReadAloudButton";
 import { canSpeakMessage, cancelSpeechDownload, confirmSpeechDownload, dismissSpeechDownload, leaveSpeechChat, requestSpeech, resumeSpeech, sameSpeech, speechText, stopSpeech, useSpeech } from "#lib/read-aloud/player";
 import { demoSchedules } from "#lib/scheduled-messages";
@@ -1404,7 +1405,7 @@ export default function ChatsPage({
                   ) : message.system ? (
                     <p key={message.id} className="sc-chatspage system-line" data-system={message.system.type}>
                       {systemText(message.system, message.authorId)}
-                      <time className="sc-chatspage">{message.time}</time>
+                      <time className="sc-chatspage" dateTime={message.sentAt}>{messageTime(message)}</time>
                     </p>
                   ) : (
                     <Fragment key={message.id}>
@@ -1419,6 +1420,7 @@ export default function ChatsPage({
                       <MessageBubble
                         chatId={selected.id}
                         message={message}
+                        spoken={speech.progressChat === selected.id ? speech.spoken?.get(message.id) : undefined}
                         readAloud={!selected.request && (speechText(message) || ((firstUnread === message.id || speaking) && canSpeakMessage(message))) ? <ReadAloudButton
                           speaking={speaking && !speech.paused} disabled={speech.phase === "removing" || (speech.phase === "downloading" && !speechOwner)}
                           progress={speechOwner ? speech.progress : undefined} error={speechOwner ? speech.error : undefined}

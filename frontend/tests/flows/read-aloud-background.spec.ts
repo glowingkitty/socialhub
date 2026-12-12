@@ -75,6 +75,12 @@ test("the read-aloud transport advances through text and original voice while hi
     Object.defineProperty(document, "hidden", { value: true });
     document.dispatchEvent(new Event("visibilitychange"));
   });
+  const offset = () => page.evaluate(async () => {
+    const path = "/src/lib/read-aloud/player.ts";
+    const { speechProgress } = await import(/* @vite-ignore */ path);
+    return speechProgress().spoken?.get("first")?.offset;
+  });
+  await expect.poll(offset).toBeGreaterThan(0);
   await action("pause");
   await expect.poll(playing).toBe("paused");
   await action("nexttrack");

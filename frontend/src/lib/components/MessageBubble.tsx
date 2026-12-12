@@ -1,9 +1,11 @@
+import "./SpokenProgress.css";
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { usePostClock } from "#lib/post-time";
 import { reducedMotion } from "#lib/motion";
 import { disappearsIn } from "#lib/disappearing";
 import { useStore } from "#lib/store";
 import { avatarSrc, fnv1a } from "#lib/media";
-import { messageEditedTime, messageTextParts } from "#lib/message-presentation";
+import { messageTime, messageTextParts } from "#lib/message-presentation";
 import { standaloneChatLink } from "#lib/link-preview";
 import "./MessageBubble.css";
 import type { Message } from "#lib/types";
@@ -30,6 +32,7 @@ interface Props {
   media?: ReactNode;
   quote?: ReactNode;
   readAloud?: ReactNode;
+  spoken?: { text: string; offset: number };
   /** Tapping a mentioned space or event opens its page. */
   onMention?: (mention: MessageMention) => void;
   /** Tapping a shared post opens it full screen; events, spaces and projects open their page. */
@@ -50,12 +53,20 @@ export default function MessageBubble(props: Props) {
   const customHue = color >= 8 ? ((color - 8) * 137.508) % 360 : undefined;
   const avatar = author ? avatarSrc({ id: message.authorId, name: author, avatar: authorAvatar ?? "" }) : undefined;
   const edit = message.editedAt !== undefined ? new Date(message.editedAt) : undefined;
-  const time = edit ? messageEditedTime(edit.getTime(), message.sentAt) : message.time;
+  const time = messageTime(message, usePostClock());
   // Only mentions still named in the (possibly edited) text count.
   const mentions = message.deleted || message.sticker ? [] : mentionsInText(message.text, message.mentions ?? []);
   // A shared post, event, space or project shows as its card instead of the link
   // (docs/specs/chat-shared-items.md).
   const shared = media ? undefined : messageShared(message);
+  const speech = props.spoken?.text === message.text.trim() ? props.spoken : undefined;
+  const spokenEnd = speech === undefined ? 0 : speech.offset + message.text.length - message.text.trimStart().length;
+  let textOffset = 0;
+  function colorProgress(text: string) {
+    const end = spokenEnd - textOffset;
+    textOffset += text.length;
+    return speech && end > 0 ? <><span className="spoken-text">{text.slice(0, end)}</span>{text.slice(end)}</> : text;
+  }
   return (
       <div
         className={["message-row", own ? "own" : "", avatar ? "has-author" : ""].filter(Boolean).join(" ")}
@@ -95,16 +106,16 @@ export default function MessageBubble(props: Props) {
           ) : !media && !message.attachment && standaloneChatLink(message.text) ? (
             <ChatLinkCard text={message.text} preview={message.linkPreview} />
           ) : (
-            <p data-component="MessageBubble">{mentionParts(message.text, mentions).map((run, runIndex) => run.mention ? (
+            <p className={speech ? "speech-progress" : undefined} data-component="MessageBubble">{mentionParts(message.text, mentions).map((run, runIndex) => run.mention ? (
               props.onMention ? <button key={`m${runIndex}`} type="button" className="mention-inline" data-component="MessageBubble"
                 aria-label={t(run.mention.kind === "space" ? "chats.a11yOpenSpace" : "chats.a11yOpenEvent", { name: run.mention.name })}
-                onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{run.text}</button>
-                : <strong key={`m${runIndex}`} className="mention-inline" data-component="MessageBubble">{run.text}</strong>
+                onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{colorProgress(run.text)}</button>
+                : <strong key={`m${runIndex}`} className="mention-inline" data-component="MessageBubble">{colorProgress(run.text)}</strong>
             ) : messageTextParts(run.text).map((part, index) => {
-              if (!part.href) return part.text;
+              if (!part.href) return colorProgress(part.text);
               const external = new URL(part.href).origin !== location.origin;
               return <a key={`${runIndex}-${index}`} href={part.href} target={external ? "_blank" : undefined}
-                rel={external ? "noopener noreferrer" : undefined}>{part.text}</a>;
+                rel={external ? "noopener noreferrer" : undefined}>{colorProgress(part.text)}</a>;
             }))}</p>
           )}
           {mentions.length > 0 && (
@@ -113,7 +124,7 @@ export default function MessageBubble(props: Props) {
             </div>
           )}
           <div className="bubble-footer" data-component="MessageBubble">
-          <time data-component="MessageBubble" dateTime={edit?.toISOString() ?? message.sentAt}
+          <time data-component="MessageBubble" dateTime={message.sentAt}
             title={edit?.toLocaleString()}>{message.expiresAt ? (
               // Disappearing messages (docs/specs/disappearing-messages.md): a small timer glyph.
               <svg className="bubble-timer" data-testid="message-timer" role="img" aria-label={disappearsIn(message.expiresAt)}
@@ -122,7 +133,7 @@ export default function MessageBubble(props: Props) {
                 <circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeDasharray="3.4 2.4" />
                 <path d="M12 9v4.4l2.8 1.6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
-            ) : null}{edit ? t("chats.editedAt", { time }) : message.edited ? t("chats.edited") : time}</time>
+            ) : null}{time}{edit || message.edited ? <>{" · "}{t("chats.edited")}</> : null}</time>
           {props.readAloud}
           </div>
         </div>

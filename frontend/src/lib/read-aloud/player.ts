@@ -1,9 +1,10 @@
+import { estimatedSpokenOffset } from "#lib/spoken-progress";
 import { useSyncExternalStore } from "react";
 import { language } from "#lib/i18n";
 import { chatMediaUrl } from "#lib/chat-media";
 import { subscribeStore } from "#lib/store";
 import type { Conversation, Message } from "#lib/types";
-import { stopVoicePlayback } from "#lib/voice-playback";
+import { stopVoicePlayback, type VoiceSlot } from "#lib/voice-playback";
 import type { DownloadProgress, WorkerRequest, WorkerResponse } from "./model";
 
 export type SpeechSlot = { chatId: string; messageId: string };
@@ -14,6 +15,9 @@ export interface SpeechState {
   owner?: SpeechSlot;
   speaking?: SpeechSlot;
   paused?: boolean;
+  progressChat?: string;
+  spoken?: ReadonlyMap<string, { text: string; offset: number }>;
+  voiceTimes?: ReadonlyMap<string, number>;
   confirmation?: boolean;
   progress?: DownloadProgress;
   error?: ErrorKind;
@@ -41,13 +45,13 @@ export const sameSpeech = (a: SpeechSlot | undefined, b: SpeechSlot) => a?.chatI
 
 let state: SpeechState = { phase: "unknown" };
 const listeners = new Set<() => void>();
-const get = () => state;
+export const speechProgress = () => state;
 function update(next: SpeechState) { state = next; for (const listener of listeners) listener(); }
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
-export const useSpeech = () => useSyncExternalStore(subscribe, get, get);
+export const useSpeech = () => useSyncExternalStore(subscribe, speechProgress, speechProgress);
 
 let worker: Worker | undefined;
 let queued: Request | undefined;
@@ -190,6 +194,7 @@ export function stopSpeech() {
 }
 export function leaveSpeechChat(chatId?: string) {
   if (state.speaking?.chatId === chatId) stopSpeech();
+  if (state.progressChat === chatId) update({ ...state, progressChat: undefined, spoken: undefined, voiceTimes: undefined });
   if (state.owner?.chatId === chatId && state.confirmation) dismissSpeechDownload();
   if (state.phase !== "downloading" && queued?.chatId === chatId) queued = undefined;
 }
@@ -304,7 +309,7 @@ function voiceSource(chat: Conversation, message: Message, index: number, signal
   });
 }
 
-function play(url: string, signal: AbortSignal, stillAvailable: () => boolean) {
+function play(url: string, signal: AbortSignal, stillAvailable: () => boolean, progress: (time: number, duration: number) => void) {
   signal.throwIfAborted();
   if (!audio) {
     audio = new Audio();
@@ -320,7 +325,7 @@ function play(url: string, signal: AbortSignal, stillAvailable: () => boolean) {
       finished = true;
       clearInterval(check);
       signal.removeEventListener("abort", stop);
-      element.onended = element.onerror = element.onpause = null;
+      element.onended = element.onerror = element.onpause = element.ontimeupdate = null;
       element.pause();
       element.removeAttribute("src");
       element.load();
@@ -330,7 +335,8 @@ function play(url: string, signal: AbortSignal, stillAvailable: () => boolean) {
     const stop = () => finish();
     const check = setInterval(() => { if (!stillAvailable()) stop(); }, 100);
     signal.addEventListener("abort", stop, { once: true });
-    element.onended = stop;
+    element.ontimeupdate = () => progress(element.currentTime, element.duration);
+    element.onended = () => { progress(Infinity, element.duration); stop(); };
     element.onerror = () => finish(new Error("audio unavailable"));
     element.onpause = () => { if (!element.ended && element.paused) pause(); };
     element.src = url;
@@ -346,9 +352,16 @@ function play(url: string, signal: AbortSignal, stillAvailable: () => boolean) {
   });
 }
 
-export function stopSpeechForVoice() {
+export const voiceProgressKey = (messageId: string, index: number) => JSON.stringify([messageId, index]);
+
+export function stopSpeechForVoice(slot: VoiceSlot) {
   // Voice playback may interrupt active speech but must leave a pending model download alone.
   stopSpeech();
+  if (state.progressChat === slot.chatId && state.voiceTimes?.has(voiceProgressKey(slot.messageId, slot.index))) {
+    const voiceTimes = new Map(state.voiceTimes);
+    voiceTimes.delete(voiceProgressKey(slot.messageId, slot.index));
+    update({ ...state, voiceTimes });
+  }
 }
 
 function playMessage(chain: NonNullable<typeof active>, index: number) {
@@ -369,7 +382,12 @@ function playMessage(chain: NonNullable<typeof active>, index: number) {
     else stopSpeech();
   };
   if (!chat || !message || !content) { advance(); return; }
-  update({ phase: "ready", speaking: { chatId: request.chatId, messageId: id }, paused: chain.paused });
+  const spoken = new Map(state.spoken);
+  if (content.text !== undefined) spoken.set(id, { text: content.text, offset: 0 });
+  const voiceTimes = new Map(state.voiceTimes);
+  for (const attachment of content.voices ?? []) voiceTimes.delete(voiceProgressKey(id, attachment));
+  update({ phase: "ready", progressChat: request.chatId, spoken, voiceTimes,
+    speaking: { chatId: request.chatId, messageId: id }, paused: chain.paused });
   if (navigator.mediaSession && typeof MediaMetadata !== "undefined") {
     navigator.mediaSession.metadata = new MediaMetadata({ title: request.sender(message) });
     transportState();
@@ -387,7 +405,13 @@ function playMessage(chain: NonNullable<typeof active>, index: number) {
               speechContent(latest)?.voices?.includes(attachment) === true;
           };
           const url = await voiceSource(chat, message, attachment, signal);
-          if (url && stillAvailable()) await play(url, signal, stillAvailable);
+          if (url && stillAvailable()) {
+            const key = voiceProgressKey(id, attachment);
+            update({ ...state, voiceTimes: new Map(state.voiceTimes).set(key, 0) });
+            await play(url, signal, stillAvailable, (time) => {
+              update({ ...state, voiceTimes: new Map(state.voiceTimes).set(key, time) });
+            });
+          }
           signal.throwIfAborted();
         }
       } else {
@@ -396,14 +420,25 @@ function playMessage(chain: NonNullable<typeof active>, index: number) {
           const latest = current();
           return !!latest && speechText(latest) === text;
         };
+        let offset = 0;
+        const showProgress = (end: number) => {
+          if (state.spoken?.get(id)?.offset === end) return;
+          update({ ...state, spoken: new Map(state.spoken).set(id, { text, offset: end }) });
+        };
         for (const part of chunks(text)) {
+          const start = text.indexOf(part, offset);
+          offset = start + part.length;
           const result = await render(part, signal);
           signal.throwIfAborted();
           if (!result) throw new Error("speech synthesis failed");
           if (!stillAvailable()) break;
           if (!result.samples.length) continue;
           const url = URL.createObjectURL(wave(result.samples, result.rate));
-          try { await play(url, signal, stillAvailable); }
+          const wordEnds = Array.from(part.matchAll(/\S+/gu), (word) => word.index + word[0].length);
+          try { await play(url, signal, stillAvailable, (time, duration) => {
+            const end = estimatedSpokenOffset(wordEnds, time, duration);
+            if (end > 0) showProgress(start + end);
+          }); }
           finally { URL.revokeObjectURL(url); }
         }
       }
@@ -425,6 +460,7 @@ function startSpeech() {
   const start = messages.findIndex((message) => message.id === request.messageId);
   if (start < 0) return;
   stopVoicePlayback();
+  update({ ...state, spoken: undefined, voiceTimes: undefined });
   active = { request, ids: messages.slice(start).map(({ id }) => id), index: 0, paused: false };
   setMediaAction("play", resumeSpeech);
   setMediaAction("pause", pause);

@@ -10,6 +10,7 @@ const withLast = (id: string, last: Partial<Conversation["messages"][number]>) =
   conversation: { ...voiceChat("lena", voice(12)), id, messages: [{ id, authorId: "lena", text: "", time: "10:41", ...last }] }, onOpen,
 });
 export const variants={watch:{conversation:conversations[0],onOpen},compact:{conversation:conversations[0],compact:true,onOpen},selected:{conversation:conversations[0],selected:true,onOpen},read:{conversation:conversations[1],onOpen},group:{conversation:conversations[2],onOpen},empty:{conversation:{id:'new',title:'Lena',personIds:['lena'],unread:0,messages:[]},onOpen},pendingPreview:{conversation:{id:'loading',title:'Lena',personIds:['lena'],unread:0,messages:[],listSequence:4,previewPending:true},onOpen},
+  older: withLast("older", { text: "Bring the little lamp", sentAt: "2026-10-23T09:30:00Z" }),
   photoCaption: withLast("photo", { text: "Look at this", media: [{ kind: "image", width: 4, height: 3 }] }),
   videoOnly: withLast("video", { media: [{ kind: "video", width: 16, height: 9 }] }),
   fileCaption: withLast("file", { text: "Workshop plan", media: [{ kind: "file", width: 1, height: 1, filename: "plan.pdf" }] }),

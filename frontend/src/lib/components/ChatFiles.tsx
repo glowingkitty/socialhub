@@ -1,4 +1,6 @@
-import { stopSpeechForVoice } from "#lib/read-aloud/player";
+import "./SpokenProgress.css";
+import { estimatedSpokenOffset, spokenWordCount } from "#lib/spoken-progress";
+import { stopSpeechForVoice, useSpeech, voiceProgressKey } from "#lib/read-aloud/player";
 /**
  * Voice messages and files in a chat bubble (docs/specs/chat-files.md).
  *
@@ -49,6 +51,9 @@ export function Voice({ chat, message, index, item, summary }: {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
+  const [transcriptTime, setTranscriptTime] = useState<number>();
+  const speech = useSpeech();
+  const readAloudTime = speech.progressChat === chat.id ? speech.voiceTimes?.get(voiceProgressKey(message.id, index)) : undefined;
   const [speed, setSpeed] = useState(1);
   const [wanted, setWanted] = useState(false);
   const duration = item.duration ?? 0;
@@ -60,8 +65,8 @@ export function Voice({ chat, message, index, item, summary }: {
   // The audio is decrypted when you first press play (the waveform is already in the message).
   const source = wanted ? chatMediaUrl(chat, message, index, "full") : null;
   useEffect(() => {
-    if (playing && source?.url && transcript && !timings) void prepareVoiceTiming(chat, message, index, transcript);
-  }, [playing, source?.url, transcript, timings]);
+    if (((playing && source?.url) || Number.isFinite(readAloudTime)) && transcript && !timings) void prepareVoiceTiming(chat, message, index, transcript);
+  }, [playing, source?.url, transcript, timings, Number.isFinite(readAloudTime)]);
   // Unknown senders (and the auto-download settings): a download button instead of play.
   const tap = !wanted && mediaPolicy(chat, message, index) === "tap";
   // The sender's 64 bars, resampled to what fits (3 px bars, 2 px gaps), so the whole message
@@ -118,7 +123,7 @@ export function Voice({ chat, message, index, item, summary }: {
   }, [playing]);
   function toggle() {
     if (current) { pausedNow(slot); return; }
-    stopSpeechForVoice();
+    stopSpeechForVoice(slot);
     allowMedia(chat, message, index);
     setWanted(true);
     playingNow(slot);
@@ -128,6 +133,7 @@ export function Voice({ chat, message, index, item, summary }: {
   function seek(seconds: number) {
     const value = Math.max(0, Math.min(duration, seconds));
     setTime(value);
+    setTranscriptTime(value);
     if (audio.current?.src) audio.current.currentTime = value;
   }
   function scrub(event: PointerEvent<HTMLDivElement>) {
@@ -176,11 +182,13 @@ export function Voice({ chat, message, index, item, summary }: {
       </button>
       {source?.url ? (
         <audio ref={audio} src={source.url} preload="auto"
-          onPlay={({ currentTarget }) => { if (current) setPlaying(true); else currentTarget.pause(); }}
+          onPlay={({ currentTarget }) => { if (current) { setPlaying(true); setTranscriptTime(currentTarget.currentTime); } else currentTarget.pause(); }}
           onPause={({ currentTarget }) => { setPlaying(false); if (!currentTarget.ended) pausedNow(slot); }}
-          onEnded={() => { setPlaying(false); setTime(0); ended(chat, slot); }}
+          onEnded={() => { setPlaying(false); setTime(0); setTranscriptTime(Infinity); ended(chat, slot); }}
           onError={() => pausedNow(slot)}
-          onTimeUpdate={({ currentTarget }) => setTime(currentTarget.currentTime)} data-component="ChatFiles" />
+          onTimeUpdate={({ currentTarget }) => {
+            if (!currentTarget.ended) { setTime(currentTarget.currentTime); setTranscriptTime(currentTarget.currentTime); }
+          }} data-component="ChatFiles" />
       ) : null}
       {transcript && summary?.length ? (
         <div className="cf-summary" data-component="ChatFiles">
@@ -195,7 +203,8 @@ export function Voice({ chat, message, index, item, summary }: {
           </ul>
         </div>
       ) : null}
-      {transcript ? <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} timings={timings} time={playing ? time : undefined} />
+      {transcript ? <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} timings={timings} time={readAloudTime ?? (playing ? time : transcriptTime)} duration={duration}
+        followingPlayback={playing || (Number.isFinite(readAloudTime) && speech.speaking?.messageId === message.id)} />
         : !mine ? <TranscribeHere chat={chat} message={message} index={index} /> : null}
     </div>
   );
@@ -233,16 +242,20 @@ function TranscribeHere({ chat, message, index }: { chat: Conversation; message:
 }
 
 /** The first two lines of the transcript; "Show more" opens all of it when it is longer (docs/specs/voice-transcription.md). */
-export function Transcript({ text, lang, rough, timings, time }: {
-  text: string; lang?: string; rough?: boolean; timings?: TranscriptWord[]; time?: number;
+export function Transcript({ text, lang, rough, timings, time, duration, followingPlayback }: {
+  text: string; lang?: string; rough?: boolean; timings?: TranscriptWord[]; time?: number; duration?: number; followingPlayback?: boolean;
 }) {
   const clean = text.trim();
   const segments = useMemo(() => clean.split(/(\s+)/u), [clean]);
   const aligned = useMemo(() => timings && segments.length === timings.length * 2 - 1
     && timings.every((word, i) => word.word.trim() === segments[i * 2]) ? timings : undefined, [segments, timings]);
-  const following = !!aligned && time !== undefined;
-  const active = time === undefined ? -1
+  const wordEnds = useMemo(() => Array.from(clean.matchAll(/\S+/gu), (word) => word.index + word[0].length), [clean]);
+  const progressive = duration !== undefined && time !== undefined;
+  const following = time !== undefined && (followingPlayback ?? !!aligned);
+  const active = time === undefined || duration !== undefined ? -1
     : aligned?.findIndex((word) => word.start <= time && time < word.end) ?? -1;
+  const spokenEnd = time === undefined ? 0 : time === Infinity ? clean.length
+    : aligned ? wordEnds[spokenWordCount(aligned, time) - 1] ?? 0 : estimatedSpokenOffset(wordEnds, time, duration ?? 0);
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
   const body = useRef<HTMLParagraphElement>(null);
@@ -259,7 +272,10 @@ export function Transcript({ text, lang, rough, timings, time }: {
   }, [text, expanded]);
   return (
     <div className="cf-transcript" data-open={expanded || undefined} data-component="ChatFiles">
-      <p ref={body} lang={lang} aria-label={t("chats.a11yTranscript")} data-component="ChatFiles">{active < 0 ? clean : <>{segments.slice(0, active * 2).join("")}<mark>{segments[active * 2]}</mark>{segments.slice(active * 2 + 1).join("")}</>}</p>
+      <p ref={body} lang={lang} aria-label={t("chats.a11yTranscript")} data-component="ChatFiles" className={progressive ? "speech-progress" : undefined}>
+        {progressive ? <><span className="spoken-text">{clean.slice(0, spokenEnd)}</span>{clean.slice(spokenEnd)}</>
+          : active < 0 ? clean : <>{segments.slice(0, active * 2).join("")}<mark>{segments[active * 2]}</mark>{segments.slice(active * 2 + 1).join("")}</>}
+      </p>
       {!following && (long || open) ? (
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} data-component="ChatFiles">{open ? t("common.showLess") : t("common.showMore")}</button>
       ) : null}

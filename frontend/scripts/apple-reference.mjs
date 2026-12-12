@@ -238,6 +238,10 @@ export const STATES = [
     ["chat-preview-video", "ChatListItem", "videoOnly", ".excerpt"],
     ["chat-preview-file", "ChatListItem", "fileCaption", ".excerpt"],
     ["chat-preview-deleted", "ChatListItem", "deleted", ".excerpt"],
+    ["chat-older-message", "MessageBubble", "older", "time"],
+    ["chat-older-list", "ChatListItem", "older", "time"],
+    ["chat-read-aloud-progress", "MessageBubble", "speaking", ".spoken-text"],
+    ["chat-read-aloud-complete", "MessageBubble", "spoken", ".spoken-text"],
     ["chat-bubble-deleted", "MessageBubble", "deleted", ".deleted-message"],
     ["chat-unsent-failed", "ChatMessageActions", "failed", ".chat-message-row"],
     ["chat-unsent-sending", "ChatMessageActions", "sending", ".chat-message-row"],
@@ -255,6 +259,12 @@ export const STATES = [
   // A rough transcript from the web's in-browser model, marked (docs/specs/voice-transcription.md "Web").
   { id: "post-spoken-subtitles", path: "/dev/preview/PostMediaViewer", query: { chrome: "0", variant: "video" },
     explicit: true, devices: ["iphone", "ipad"], measure: [".viewer-audio-captions", ".viewer-playback"] },
+  { id: "chat-voice-progress", path: "/dev/preview/ChatFiles", query: { chrome: "0" },
+    devices: composerDevices, explicit: true, steps: [{ click: ".cf-play", waitFor: ".spoken-text:not(:empty)" }],
+    measure: [".cf-transcript", ".spoken-text"] },
+  { id: "chat-voice-complete", path: "/dev/preview/ChatFiles", query: { chrome: "0" },
+    devices: composerDevices, explicit: true, steps: [{ click: ".cf-play", waitFor: '.cf-voice:not([data-playing]) .spoken-text:not(:empty)' }],
+    measure: [".cf-transcript", ".spoken-text"] },
   { id: "chat-voice-rough", path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "rough" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".cf-transcript", ".cf-rough"] },
   // Calls only between people marked as met (docs/specs/calls.md "Who can call whom"): the dimmed

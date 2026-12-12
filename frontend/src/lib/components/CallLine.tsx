@@ -1,3 +1,4 @@
+import { messageTime } from "#lib/message-presentation";
 /** An encrypted call record displayed as an incoming or outgoing chat bubble. */
 import CallIcon from "./CallIcons";
 import { callLabel } from "#lib/calls/state";
@@ -26,7 +27,7 @@ export default function CallLine({ message, by }: { message: Message; by?: strin
         <strong>{callLabel(call)}</strong>
         <span className="call-line-detail">
           {call.group && !call.outgoing && by ? <>{by} · </>
-            : call.outcome === "completed" ? null : <>{call.outgoing ? t("calls.outgoing") : t("calls.incoming")} · </>}<time>{message.time}</time>
+            : call.outcome === "completed" ? null : <>{call.outgoing ? t("calls.outgoing") : t("calls.incoming")} · </>}<time dateTime={message.sentAt}>{messageTime(message)}</time>
         </span>
       </span>
     </p>
