@@ -77,7 +77,7 @@ async function transfer(asset: Asset, file: FileSystemFileHandle, signal: AbortS
     if (bytes === asset.sizeBytes) return;
     const origin = new URL(asset.url);
     const response = await fetch(origin, {
-      credentials: "omit", referrerPolicy: "no-referrer", signal,
+      credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", signal,
       headers: bytes ? { Range: `bytes=${bytes}-` } : undefined,
     });
     const resume = response.status === 206 &&
