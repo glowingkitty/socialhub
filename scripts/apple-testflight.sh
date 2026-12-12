@@ -257,7 +257,6 @@ if (( ! resume )); then
   # Recheck after the optional git pull and after preflight cleanup.
   if verified_core_build "$keep_build" "$commit"; then
     say "reusing the verified Rust XCFramework from $keep_build"
-    run_logged face-model 'error|fetch-face-model' "$root/apple/scripts/fetch-face-model.sh" || die "$step"
   else
     run_logged rust-core 'error(\[|:)' "$root/apple/scripts/build-core.sh" || die "$step"
   fi

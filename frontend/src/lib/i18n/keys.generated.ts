@@ -5489,6 +5489,8 @@ export interface MessageParams {
   "voice.modelRemovedNote": undefined;
   "voice.modelSettingsTitle": undefined;
   "voice.modelSize": { "megabytes": number };
+  "voice.modelVoz": undefined;
+  "voice.modelWhisper": undefined;
   "voice.noSpeechDevice": undefined;
   "voice.notNow": undefined;
   "voice.onlyReceived": undefined;
@@ -5528,6 +5530,8 @@ export interface MessageParams {
   "voice.summaryWorking": undefined;
   "voice.timeLeft": { "time": string | number };
   "voice.transcribingDevice": undefined;
+  "voice.transcriptionDownloadAsk": undefined;
+  "voice.transcriptionDownloadNote": { "model": string | number; "size": string | number };
   "watch.a11yBackTo": { "title": string | number };
   "watch.a11yClearSearch": undefined;
   "watch.a11yDiscard": undefined;

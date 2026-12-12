@@ -10844,6 +10844,10 @@ extension L10n {
         public static var modelSettingsTitle: String { L10n.string("voice.modelSettingsTitle", "Voice message transcripts") }
         /// {megabytes, number} MB
         public static func modelSize(megabytes: Int) -> String { L10n.format("voice.modelSize", "%1$lld MB", [L10n.Arg.int(megabytes)]) }
+        /// Voz transcription
+        public static var modelVoz: String { L10n.string("voice.modelVoz", "Voz transcription") }
+        /// WhisperKit transcription
+        public static var modelWhisper: String { L10n.string("voice.modelWhisper", "WhisperKit transcription") }
         /// No speech was found in this voice message.
         public static var noSpeechDevice: String { L10n.string("voice.noSpeechDevice", "No speech was found in this voice message.") }
         /// Not now
@@ -10922,6 +10926,10 @@ extension L10n {
         public static func timeLeft(time: String) -> String { L10n.format("voice.timeLeft", "%1$@ left", [L10n.Arg.string(time)]) }
         /// Transcribing on this device…
         public static var transcribingDevice: String { L10n.string("voice.transcribingDevice", "Transcribing on this device…") }
+        /// Download transcription model?
+        public static var transcriptionDownloadAsk: String { L10n.string("voice.transcriptionDownloadAsk", "Download transcription model?") }
+        /// {model} needs a one-time {size} download. It uses Wi-Fi by default. Voice messages are transcribed on this device.
+        public static func transcriptionDownloadNote(model: String, size: String) -> String { L10n.format("voice.transcriptionDownloadNote", "%1$@ needs a one-time %2$@ download. It uses Wi-Fi by default. Voice messages are transcribed on this device.", [L10n.Arg.string(model), L10n.Arg.string(size)]) }
     }
 
     public enum Watch {

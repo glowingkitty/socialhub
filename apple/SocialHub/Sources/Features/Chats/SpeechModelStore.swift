@@ -23,21 +23,13 @@
 // Both stores are app-wide singletons (`SpeechModelStore.shared`, `TranscriptStore.shared`) and
 // @Observable, so views reading the seam update by themselves.
 //
-// Model delivery (docs/specs/voice-transcription.md "B"): the Voz model (337 MB) is not in the
-// app. The Background Assets extension (apple/SocialHubAssets) downloads it right after install or
-// update into the app group. When the app opens without the full model (first launch before the
-// extension finished, a macOS development build, no app group), it takes over: it promotes the
-// extension's downloads to the foreground (or schedules the missing files itself) and, if
-// Background Assets is not available or fails, downloads with the Voz SDK into Application Support.
-// No prompt, Wi-Fi or mobile data. Devices whose language Voz doesn't cover download WhisperKit's
-// model (216 MB) the same way instead. Settings can remove the model; it then stays removed until
-// "Download again" (the extension honours that too).
+// Voz (337 MB) and WhisperKit (216 MB) are installed only after the person grants consent.
+// Downloads wait for an unmetered network. Existing installs are available immediately.
 //
 // Sender side: `VoiceSession` hands every stopped recording to `TranscriptStore.beginSender`, and
 // `AppModel.sendChatMedia` waits for it under `SenderTranscriptRule` (at most 10 s after Stop).
 // The Desert Ant SDK is imported only in SpeechEngines.swift and VozLiveTranscriber.swift (its
 // modules export names such as JSONDecoder and SHA that would clash here).
-import BackgroundAssets
 import CryptoKit
 import Foundation
 import Observation
@@ -54,13 +46,15 @@ import UIKit
 final class SpeechModelStore {
     static let shared = SpeechModelStore()
 
-    private(set) var state: TranscriptionModelState = .downloading(0)
+    private(set) var state: TranscriptionModelState = .unavailable("")
+    private(set) var waitingForWifi = false
+    private(set) var needsDownload = false
+    private(set) var storageRevision = 0
     /// The engine this device uses (its preferred language; TranscriptionLanguage.engine).
     let engine: TranscriptionLanguage.Engine
 
     @ObservationIgnored private var started = false
     @ObservationIgnored private var job: Task<Void, Never>?
-    @ObservationIgnored private var background: VozBackgroundDownloads?
     @ObservationIgnored private var memoryObserver: NSObjectProtocol?
     private let arguments = ProcessInfo.processInfo.arguments
     private var testing: Bool { arguments.contains("-SHTestTranscriber") }
@@ -95,7 +89,10 @@ final class SpeechModelStore {
     /// The folder with the complete Voz model, if any.
     var vozFolder: URL? {
         if let folder = VozAssetLocations.backgroundFolder, VozAssets.isComplete(folder) { return folder }
-        return VozFiles.isDownloaded(sdkFolder) ? sdkFolder : nil
+        if VozFiles.isDownloaded(sdkFolder) { return sdkFolder }
+        guard let folder = VozAssetLocations.groupModels?.appendingPathComponent((VozAssets.folderName as NSString).lastPathComponent),
+              VozAssets.isComplete(folder) else { return nil }
+        return folder
     }
 
     // MARK: The engine for transcribing
@@ -119,12 +116,17 @@ final class SpeechModelStore {
 
     // MARK: Delivery
 
-    /// At launch: ready, or download automatically in the background (no prompt).
+    /// At launch, read local availability. Downloads start only on request.
     func prepare() {
         guard !started else { return }
         started = true
         if testing {
-            state = arguments.contains("-SHTestTranscriberDownloading") ? .downloading(0.4) : .ready
+            if arguments.contains("-SHTestTranscriberConsent") {
+                needsDownload = true
+                state = .unavailable(L10n.Voice.modelNotOnDevice)
+            } else {
+                state = arguments.contains("-SHTestTranscriberDownloading") ? .downloading(0.4) : .ready
+            }
             return
         }
         // Other UI tests never download 337 MB.
@@ -133,21 +135,40 @@ final class SpeechModelStore {
     }
 
     private func refresh() {
-        if engine == .whisper {
-            if whisperFolder != nil { becameReady(); return }
-            if VozAssetLocations.removedByUser { state = .unavailable(Self.removedNote); return }
-            downloadWhisper()
-            return
+        if (engine == .whisper && whisperFolder != nil) || (engine == .voz && vozFolder != nil) {
+            becameReady()
+        } else {
+            needsDownload = true
+            state = .unavailable(L10n.Voice.modelNotOnDevice)
         }
-        if vozFolder != nil { becameReady(); return }
-        if VozAssetLocations.removedByUser { state = .unavailable(Self.removedNote); return }
-        downloadVoz()
     }
 
-    static var removedNote: String { L10n.Voice.modelRemovedNote }
+    private func consentKey(for model: TranscriptionLanguage.Engine) -> String {
+        switch model {
+        case .voz: "speech-model-consent-voz-\(VozAssets.revision)"
+        case .whisper: "speech-model-consent-whisper-\(TranscriptionLogic.modelVariant)"
+        }
+    }
+
+    var hasConsent: Bool { !testing && UserDefaults.standard.bool(forKey: consentKey(for: engine)) }
+
+    func requestDownload() {
+        prepare()
+        guard needsDownload, hasConsent, job == nil else { return }
+        download()
+    }
+
+    func confirmDownload() {
+        guard !testing else { return }
+        UserDefaults.standard.set(true, forKey: consentKey(for: engine))
+        VozAssetLocations.setRemovedByUser(false)
+        requestDownload()
+    }
 
     private func becameReady() {
+        needsDownload = false
         state = .ready
+        storageRevision += 1
         if engine == .voz {
             Diagnostics.record(.model, [3, 500, UInt64(VozAssets.totalBytes), 3, 0, 0, 1])
         } else {
@@ -161,211 +182,119 @@ final class SpeechModelStore {
         TranscriptStore.shared.modelBecameReady()
     }
 
-    /// Background Assets first (the extension's own downloads, promoted to the foreground), then
-    /// the Voz SDK's download from Hugging Face.
-    private func downloadVoz() {
-        if let folder = VozAssetLocations.backgroundFolder {
-            state = .downloading(VozAssets.progress(in: folder))
-            let downloads = VozBackgroundDownloads(folder: folder)
-            downloads.onProgress = { [weak self] share in
-                guard let self, case .downloading = self.state else { return }
-                self.state = .downloading(share)
-            }
-            downloads.onComplete = { [weak self] in
-                self?.background = nil
-                self?.becameReady()
-            }
-            downloads.onFailure = { [weak self] in
-                self?.background = nil
-                self?.downloadWithSDK()
-            }
-            background = downloads
-            // Background Assets talks to a system service: never on the main thread.
-            Task.detached(priority: .utility) {
-                do {
-                    try downloads.start()
-                } catch {
-                    // No extension or app group (development builds): the SDK's own download.
-                    await MainActor.run {
-                        guard SpeechModelStore.shared.background === downloads else { return }
-                        SpeechModelStore.shared.background = nil
-                        SpeechModelStore.shared.downloadWithSDK()
-                    }
-                }
-            }
-            return
-        }
-        downloadWithSDK()
-    }
-
-    private func downloadWithSDK() {
-        guard job == nil else { return }
+    private func download() {
         state = .downloading(0)
+        let engine = engine
         let folder = sdkFolder
-        job = Task { [weak self] in
-            do {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try await VozFiles.download(folder) { share in
-                    Task { @MainActor in
-                        if case .downloading = SpeechModelStore.shared.state { SpeechModelStore.shared.state = .downloading(share) }
-                    }
-                }
-                self?.job = nil
-                self?.becameReady()
-            } catch {
-                self?.job = nil
-                self?.failed()
-            }
-        }
-    }
-
-    private func downloadWhisper() {
-        guard job == nil else { return }
-        state = .downloading(0)
         let base = whisperBase
+        let generation = UUID()
+        downloadGeneration = generation
+        let update: @Sendable (Double) -> Void = { share in
+            Task { @MainActor in
+                let store = SpeechModelStore.shared
+                if store.downloadGeneration == generation { store.state = .downloading(min(1, max(0, share))) }
+            }
+        }
         job = Task { [weak self] in
             do {
-                try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-                let folder = try await WhisperKit.download(variant: TranscriptionLogic.modelVariant, downloadBase: base,
-                                                           from: TranscriptionLogic.modelRepo) { progress in
-                    let share = progress.fractionCompleted
+                let downloaded = try await UnmeteredModelDownload.run(waiting: { waiting in
                     Task { @MainActor in
-                        if case .downloading = SpeechModelStore.shared.state { SpeechModelStore.shared.state = .downloading(share) }
+                        let store = SpeechModelStore.shared
+                        if store.downloadGeneration == generation { store.waitingForWifi = waiting }
+                    }
+                }) { () async throws -> URL? in
+                    switch engine {
+                    case .voz:
+                        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                        try await VozFiles.download(folder, progress: update)
+                        return nil
+                    case .whisper:
+                        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+                        let folder = try await WhisperKit.download(variant: TranscriptionLogic.modelVariant, downloadBase: base,
+                                                                   from: TranscriptionLogic.modelRepo) { update($0.fractionCompleted) }
+                        // Cache the tokenizer when the network is allowed. Inference loads offline.
+                        let config = WhisperKitConfig(modelFolder: folder.path, tokenizerFolder: folder, verbose: false,
+                                                      logLevel: .none, prewarm: false, load: true, download: false)
+                        _ = try await WhisperKit(config)
+                        return folder
                     }
                 }
-                // One load while the network is allowed caches the tokenizer next to the model.
-                let config = WhisperKitConfig(modelFolder: folder.path, tokenizerFolder: folder, verbose: false, logLevel: .none,
-                                              prewarm: false, load: true, download: false)
-                _ = try await WhisperKit(config)
-                UserDefaults.standard.set(folder.path, forKey: self?.whisperKey ?? "speech-model-folder")
-                self?.job = nil
-                self?.becameReady()
+                guard let self, self.downloadGeneration == generation else { return }
+                self.finishDownload()
+                if let downloaded { UserDefaults.standard.set(downloaded.path, forKey: self.whisperKey) }
+                self.becameReady()
             } catch {
-                self?.job = nil
-                self?.failed()
+                guard let self, self.downloadGeneration == generation else { return }
+                self.finishDownload()
+                self.state = .unavailable(L10n.Voice.speechDownloadFailed)
             }
         }
     }
 
-    /// A failed download is tried again a minute later, and at the next launch.
-    private func failed() {
-        state = .unavailable(L10n.Voice.modelDownloadFailed)
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(60))
-            guard let self, case .unavailable = self.state, !VozAssetLocations.removedByUser else { return }
-            self.refresh()
-        }
-    }
+    @ObservationIgnored private var downloadGeneration: UUID?
 
-    // MARK: Settings
-
-    var sizeText: String { engine == .whisper ? ChatFilesLogic.format(TranscriptionLogic.modelBytes) : VozAssets.sizeText }
-    var isRemoved: Bool { VozAssetLocations.removedByUser }
-
-    /// Remove the model from this device; it stays removed until "Download again".
-    func remove() {
-        job?.cancel()
+    private func finishDownload() {
+        downloadGeneration = nil
         job = nil
-        background?.cancelAll()
-        background = nil
-        Task { await VozEngine.shared.unload() }
-        if let folder = VozAssetLocations.backgroundFolder { try? FileManager.default.removeItem(at: folder) }
-        try? FileManager.default.removeItem(at: sdkFolder)
-        try? FileManager.default.removeItem(at: whisperBase)
-        UserDefaults.standard.removeObject(forKey: whisperKey)
-        VozAssetLocations.setRemovedByUser(true)
-        state = .unavailable(Self.removedNote)
+        waitingForWifi = false
     }
 
-    /// Settings → "Download again".
-    func downloadAgain() {
-        VozAssetLocations.setRemovedByUser(false)
-        started = true
-        refresh()
-    }
-}
-
-// MARK: - Background Assets in the app
-
-/// Takes over the extension's downloads while the app runs (or schedules missing files itself),
-/// places finished files in the app group and reports progress.
-final class VozBackgroundDownloads: NSObject, BADownloadManagerDelegate, @unchecked Sendable {
-    let folder: URL
-    /// Called on the main actor; set before `start()`.
-    var onProgress: @MainActor (Double) -> Void = { _ in }
-    var onComplete: @MainActor () -> Void = {}
-    var onFailure: @MainActor () -> Void = {}
-    private let lock = NSLock()
-    private var written: [String: Int64] = [:]
-    private var finished = false
-
-    init(folder: URL) { self.folder = folder }
-
-    /// Throws when Background Assets can't be used here (no extension, no app group).
-    func start() throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let manager = BADownloadManager.shared
-        manager.delegate = self
-        let current = try manager.fetchCurrentDownloads()
-        let missing = VozAssets.missing(in: folder)
-        guard !missing.isEmpty else { report(); return }
-        for file in missing {
-            let id = VozAssets.identifier(file)
-            let download = current.first { $0.identifier == id }
-                ?? BAURLDownload(identifier: id, request: URLRequest(url: VozAssets.url(file)), essential: false, fileSize: file.bytes,
-                                 applicationGroupIdentifier: VozAssetLocations.appGroup, priority: .default)
-            if download.state == .failed { throw CocoaError(.fileReadUnknown) }
-            try manager.startForegroundDownload(download)
+    func cancelDownload() {
+        job?.cancel()
+        downloadGeneration = nil
+        waitingForWifi = false
+        state = .unavailable(L10n.Voice.modelNotOnDevice)
+        // Keep the task until cancellation finishes, so an SDK cannot write to the same folder
+        // concurrently with a new attempt.
+        let cancelling = job
+        Task { [weak self] in
+            await cancelling?.value
+            self?.job = nil
         }
     }
 
-    func cancelAll() {
-        guard let current = try? BADownloadManager.shared.fetchCurrentDownloads() else { return }
-        for download in current where VozAssets.file(forIdentifier: download.identifier) != nil {
-            try? BADownloadManager.shared.cancel(download)
-        }
+    var sizeText: String {
+        let bytes = engine == .whisper ? TranscriptionLogic.modelBytes : VozAssets.totalBytes
+        return L10n.Voice.modelSize(megabytes: Int((Double(bytes) / 1_000_000).rounded()))
     }
 
-    private func report() {
-        let inFlight = lock.withLock { written.values.reduce(0, +) }
-        let complete = VozAssets.isComplete(folder)
-        let share = VozAssets.progress(in: folder, inFlight: Int(inFlight))
-        let first = lock.withLock { () -> Bool in
-            guard complete, !finished else { return false }
-            finished = true
-            return true
-        }
-        Task { @MainActor in
-            if first { self.onComplete() } else if !complete { self.onProgress(share) }
-        }
+    struct Installed: Identifiable {
+        let id: TranscriptionLanguage.Engine
+        let bytes: UInt64
     }
 
-    func download(_ download: BADownload, didWriteBytes bytesWritten: Int64, totalBytesWritten: Int64,
-                  totalBytesExpectedToWrite totalExpectedBytes: Int64) {
-        guard VozAssets.file(forIdentifier: download.identifier) != nil else { return }
-        lock.withLock { written[download.identifier] = totalBytesWritten }
-        report()
+    var installed: [Installed] {
+        _ = storageRevision
+        return [
+            vozFolder.map { Installed(id: .voz, bytes: Diagnostics.fileTotals($0).1) },
+            whisperFolder.map { Installed(id: .whisper, bytes: Diagnostics.fileTotals($0).1) },
+        ].compactMap { $0 }
     }
 
-    func download(_ download: BADownload, finishedWithFileURL fileURL: URL) {
-        // Move it now: the system deletes the file when this returns.
-        let placed = try? VozAssets.place(identifier: download.identifier, from: fileURL, in: folder)
-        guard placed != nil else { return }
-        lock.withLock { written[download.identifier] = nil }
-        report()
-    }
-
-    func download(_ download: BADownload, failedWithError error: any Error) {
-        // The manifest's own failure is not one of ours.
-        guard VozAssets.file(forIdentifier: download.identifier) != nil else { return }
-        let first = lock.withLock { () -> Bool in
-            guard !finished else { return false }
-            finished = true
-            return true
+    func remove(_ model: TranscriptionLanguage.Engine) async throws {
+        if model == engine {
+            let cancelling = job
+            if cancelling != nil { cancelDownload(); await cancelling?.value }
         }
-        guard first else { return }
-        cancelAll()
-        Task { @MainActor in self.onFailure() }
+        UserDefaults.standard.removeObject(forKey: consentKey(for: model))
+        let folders: [URL]
+        switch model {
+        case .voz:
+            VozAssetLocations.setRemovedByUser(true)
+            await VozEngine.shared.unload()
+            let groupFolder = VozAssetLocations.groupModels?.appendingPathComponent((VozAssets.folderName as NSString).lastPathComponent)
+            folders = [sdkFolder, groupFolder].compactMap { $0 }
+        case .whisper:
+            folders = [whisperBase]
+        }
+        defer {
+            storageRevision += 1
+            if model == engine { refresh() }
+        }
+        for folder in folders where FileManager.default.fileExists(atPath: folder.path) {
+            try FileManager.default.removeItem(at: folder)
+        }
+        if model == .whisper { UserDefaults.standard.removeObject(forKey: whisperKey) }
     }
 }
 
@@ -579,45 +508,6 @@ final class TranscriptStore {
 }
 
 // MARK: - Settings and credits
-
-/// Settings: the transcription model (on this device only; size; Remove / Download again).
-struct SpeechModelSettingsView: View {
-    @Environment(\.theme) private var theme
-    private var store: SpeechModelStore { SpeechModelStore.shared }
-
-    private var note: String {
-        switch store.state {
-        case .ready:
-            return L10n.Voice.modelReadyNote(size: store.sizeText)
-        case .downloading(let share):
-            return L10n.Voice.modelDownloading(size: store.sizeText, percent: Int(share * 100))
-        case .unavailable(let reason):
-            return reason
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(L10n.Voice.modelSettingsTitle).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
-            Text(note).font(.lexend(10.4)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("speech-model-note")
-            if store.state == .ready || store.isRemoved {
-                Button { if store.isRemoved { store.downloadAgain() } else { store.remove() } } label: {
-                    Text(store.isRemoved ? L10n.Voice.modelDownloadAgain : L10n.Voice.modelRemove)
-                        .font(.lexend(12, .semibold)).foregroundStyle(theme.accent)
-                        .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 36)
-                        .background(Capsule().fill(theme.accentSoft))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier(store.isRemoved ? "speech-model-download-again" : "speech-model-remove")
-            }
-        }
-        .padding(.top, 12)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("speech-model-settings")
-    }
-}
 
 /// About → acknowledgements for on-device transcription (Desert Ant Labs licence §10 attribution,
 /// NVIDIA Parakeet CC BY 4.0 via Voz's THIRD_PARTY_NOTICES, WhisperKit MIT).

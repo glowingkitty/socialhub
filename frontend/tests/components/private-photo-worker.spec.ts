@@ -17,6 +17,11 @@ test("the pinned browser models reject a faceless photo without posting it", asy
     }
   });
   await page.goto("/dev/preview/PhotoConfirmation?chrome=0");
+  await page.evaluate(async () => {
+    const cache = await caches.open("socialhub-private-photo-6.0.1");
+    await cache.put("/models/private-photo/face_detect.tflite", new Response("corrupt cached model"));
+    await cache.put("/models/private-photo/moderator.tflite", new Response("corrupt cached model"));
+  });
   const result = await page.evaluate(async () => {
     const url = "/src/lib/private-photo/check.ts";
     const { checkPrivatePhoto } = await import(url);
@@ -34,4 +39,13 @@ test("the pinned browser models reject a faceless photo without posting it", asy
   });
   expect(result).toBe("image_no_face");
   expect(unexpected).toEqual([]);
+  const sizes = await page.evaluate(async () => {
+    const moduleUrl = "/src/lib/on-device-models.ts";
+    const { storedSmallModelBytes } = await import(moduleUrl);
+    return Promise.all(["face", "moderator"].map(model => storedSmallModelBytes(model)));
+  });
+  for (const size of sizes) {
+    expect(size).toBeGreaterThan(1_000_000);
+    expect(size).toBeLessThanOrEqual(30_000_000);
+  }
 });

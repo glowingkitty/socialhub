@@ -215,6 +215,7 @@ App Store Connect manages the distribution territories. For French App Store dis
 upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
+- On-device model downloads (12 Dec 2026). `OnDeviceModelPolicyTests` checks the inclusive 30 MB cutoff and classifies both native transcription models. `TranscriptionUITests.testLargeTranscriberAsksBeforeDownloading` checks the size and cancellation, and `testWhileTheModelDownloadsTheBubbleShowsProgress` captures the progress ring. Web consent and progress references use the larger read-aloud model. Whistle’s web progress screenshot shows the small-model “Transcribing…” state. Storage uses the same per-model name, size and Delete action. Web uses Cache Storage/OPFS. Apple uses Application Support, with a different speech engine and corresponding consent because the Apple download exceeds the threshold.
 - Swipe back and chat list order (12 Dec 2026). `InteractivePopTests` (kit) checks the commit
   threshold, flick and parallax numbers shared with the web; `ChatActionsTests.testListOrderIsNewestActivityFirstPinnedOnTop`
   the order (same cases as the web unit spec). `DetailNavigationUITests.testEdgeSwipeBackFromAChat`

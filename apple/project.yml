@@ -71,11 +71,6 @@ targets:
       - path: SocialHub/Resources/Legal
         type: folder
         buildPhase: resources
-      # Profile verification: the pinned SFace model, fetched by apple/scripts/fetch-face-model.sh
-      # (run by build-core.sh), bundled as FaceModels/ (packed SFace and YuNet).
-      - path: SocialHub/Resources/FaceModels
-        type: folder
-        buildPhase: resources
       - path: ../frontend/src/lib/interests
         type: folder
         buildPhase: resources
@@ -172,8 +167,7 @@ targets:
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
         # Background Assets keys (BAManifestURL = the model's meta.json on Hugging Face at v0.5.0,
-        # BAInitialDownloadRestrictions allowing huggingface.co / *.hf.co, 360 MB, BAMaxInstallSize
-        # 340 MB) are parked with the extension (dependencies above); restore them together.
+        # BAInitialDownloadRestrictions and BAMaxInstallSize) stay parked: Voz requires consent.
         # The app group shared with the extension (build setting SOCIALHUB_APP_GROUP).
         SocialHubAppGroup: $(SOCIALHUB_APP_GROUP)
         # The Keychain access group shared with the Notification Service Extension (notification key).
@@ -311,11 +305,6 @@ targets:
       - path: SocialHub/Resources/Legal
         type: folder
         buildPhase: resources
-      # Profile verification: the pinned SFace model, fetched by apple/scripts/fetch-face-model.sh
-      # (run by build-core.sh), bundled as FaceModels/ (packed SFace and YuNet).
-      - path: SocialHub/Resources/FaceModels
-        type: folder
-        buildPhase: resources
       - path: ../frontend/src/lib/interests
         type: folder
         buildPhase: resources
@@ -378,8 +367,7 @@ targets:
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
         # Background Assets keys (BAManifestURL = the model's meta.json on Hugging Face at v0.5.0,
-        # BAInitialDownloadRestrictions allowing huggingface.co / *.hf.co, 360 MB, BAMaxInstallSize
-        # 340 MB) are parked with the extension (dependencies above); restore them together.
+        # BAInitialDownloadRestrictions and BAMaxInstallSize) stay parked: Voz requires consent.
         # The app group shared with the extension (build setting SOCIALHUB_APP_GROUP).
         SocialHubAppGroup: $(SOCIALHUB_APP_GROUP)
         SocialHubKeychainGroup: $(AppIdentifierPrefix)dev.socialhub.shared

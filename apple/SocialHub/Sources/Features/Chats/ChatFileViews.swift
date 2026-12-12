@@ -221,6 +221,10 @@ struct VoiceMessageView: View {
                 transcript
             }
         }
+        .task(id: needsTap) {
+            guard received, !needsTap, !expired, syncState == nil else { return }
+            model.ensureTranscript(for: message, index: index)
+        }
         // The time label (the waveform reads the player every frame itself). The end comes from
         // the player's delegate: AVAudioPlayer puts currentTime back to 0 when it finishes.
         .onReceive(tick) { _ in
@@ -340,9 +344,8 @@ struct VoiceMessageView: View {
                         .accessibilityIdentifier("voice-transcript-rough")
                 }
             }
-        } else if received, case .downloading(let share) = model.transcriptionModelState {
-            ProgressView(value: share) { Text(L10n.Voice.modelProgress).font(.lexend(12)).foregroundStyle(theme.muted) }
-                .accessibilityIdentifier("speech-model-progress")
+        } else if received, SpeechModelStore.shared.needsDownload || model.transcriptionModelState.isDownloading {
+            TranscriptionModelDownload(title: L10n.Chats.transcribeHere)
         } else if store.isBusy(chat.id, message.id, index) {
             HStack(spacing: 6) { ProgressView(); Text(L10n.Voice.transcribingDevice).font(.lexend(12)).foregroundStyle(theme.muted) }
         }

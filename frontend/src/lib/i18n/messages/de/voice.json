@@ -66,5 +66,9 @@
   "speechDownloadAmount": "{received} MB von {total} MB geladen",
   "speechDownloadSpeed": "{speed} MB/s",
   "speechDownloadProgress": "Sprachmodell-Download, {percent, number} %. Details anzeigen",
-  "speechWaitingForWifi": "Warten auf WLAN …"
+  "speechWaitingForWifi": "Warten auf WLAN …",
+  "modelVoz": "Voz-Transkription",
+  "modelWhisper": "WhisperKit-Transkription",
+  "transcriptionDownloadAsk": "Transkriptionsmodell herunterladen?",
+  "transcriptionDownloadNote": "Für {model} ist ein einmaliger Download ({size}) nötig. Standardmäßig wird WLAN genutzt. Sprachnachrichten werden auf diesem Gerät transkribiert."
 }

@@ -95473,6 +95473,40 @@
       },
       "comment": "Download size of the on-device speech model"
     },
+    "voice.modelVoz": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz transcription"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz-Transkription"
+          }
+        }
+      }
+    },
+    "voice.modelWhisper": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhisperKit transcription"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhisperKit-Transkription"
+          }
+        }
+      }
+    },
     "voice.noSpeechDevice": {
       "extractionState": "manual",
       "localizations": {
@@ -96134,6 +96168,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wird auf diesem Gerät transkribiert …"
+          }
+        }
+      }
+    },
+    "voice.transcriptionDownloadAsk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download transcription model?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkriptionsmodell herunterladen?"
+          }
+        }
+      }
+    },
+    "voice.transcriptionDownloadNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ needs a one-time %2$@ download. It uses Wi-Fi by default. Voice messages are transcribed on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für %1$@ ist ein einmaliger Download (%2$@) nötig. Standardmäßig wird WLAN genutzt. Sprachnachrichten werden auf diesem Gerät transkribiert."
           }
         }
       }

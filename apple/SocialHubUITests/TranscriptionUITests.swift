@@ -92,11 +92,26 @@ final class TranscriptionUITests: SocialHubUITestCase {
         XCTAssertTrue(reopened.staticTexts["voice-transcription-notice"].waitForNonExistence(timeout: 5))
     }
 
+    func testLargeTranscriberAsksBeforeDownloading() {
+        let app = launch(section: "chats", extra: ["-SHTestTranscriber", "-SHTestTranscriberConsent"])
+        app.buttons["chat-christopher"].tap()
+        let transcribe = app.buttons["transcription-model-download"].firstMatch
+        waitFor(transcribe)
+        XCTAssertFalse(app.descendants(matching: .any)["speech-model-progress"].exists)
+        transcribe.tap()
+        waitFor(app.staticTexts["Download transcription model?"])
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "337 MB")).firstMatch.exists)
+        snapshot(app, "\(device)-light-chat-voice-model-consent")
+        app.buttons["Cancel"].tap()
+        XCTAssertFalse(app.descendants(matching: .any)["speech-model-progress"].exists)
+    }
+
     func testWhileTheModelDownloadsTheBubbleShowsProgress() {
         let app = launch(section: "chats", extra: ["-SHTestTranscriber", "-SHTestTranscriberDownloading"])
         app.buttons["chat-christopher"].tap()
         waitFor(app.descendants(matching: .any)["speech-model-progress"], timeout: 30)
         XCTAssertEqual(transcripts(app).count, 0)
+        snapshot(app, "\(device)-light-chat-voice-model-progress")
     }
 
     /// The chat list shows the voice message's transcript once it exists (docs/specs/
