@@ -341,7 +341,7 @@ struct ItemMediaField: View {
             }
         }
         .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: Swift.max(1, room),
-                      matching: .any(of: [.images, .videos]))
+                      matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }
             picked = []
@@ -406,13 +406,14 @@ struct ItemMediaField: View {
         Task {
             defer { preparing -= 1; busy = preparing > 0 }
             do {
-                let item = try await Task.detached {
+                var item = try await Task.detached {
                     try PhotoEditRenderer.prepare(target.origin.source, edit: edit, id: id, files: files)
                 }.value
                 guard let position = entries.firstIndex(where: { $0.id == target.id }) else {
                     files.remove(id)
                     return
                 }
+                if case .new(let previous) = entries[position] { item.aiProvenance = previous.aiProvenance }
                 originals[target.id] = nil
                 originals[id] = PhotoEditOrigin(source: target.origin.source, edit: edit, kept: target.origin.kept)
                 model.liveItems?.uploads.discard(target.id)

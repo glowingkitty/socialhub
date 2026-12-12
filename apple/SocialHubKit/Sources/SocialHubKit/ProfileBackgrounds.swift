@@ -449,6 +449,7 @@ public enum BackgroundPickerState: Equatable, Sendable {
 }
 
 public struct PreparedBackground: Equatable, Sendable {
+    public var aiProvenance: AiProvenance?
     public var card: Data
     public var header: Data
     public var width: Int

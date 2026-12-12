@@ -215,6 +215,15 @@ App Store Connect manages the distribution territories. For French App Store dis
 upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
+
+- Public media provenance (12 Dec 2026). iPhone, iPad and Mac use the same local Rust reader and
+  positive declaration as the web. `PostComposerTests.testDeclaredAiNeedsNeitherAProviderCheckNorAnExportMarker`
+  covers the upload arguments, direct label and audience changes.
+  `PostComposerUITests.testDeclaredAiShowsTheExistingLabelWithoutACheckingState` takes
+  `post-composer-aiDeclared`, matching the web reference. The existing AI badge and composer hint
+  are shared with the detector path. Source comparison covers the original-file pickers, manifest,
+  and public versus private draft states.
+
 - Post photos that can't be loaded (12 Dec 2026, iPhone build 202612120018: every post photo,
   own posts included, stayed a grey box). Cause: decrypted post media is written with complete
   file protection; a call or push that started the app while the iPhone was locked made every

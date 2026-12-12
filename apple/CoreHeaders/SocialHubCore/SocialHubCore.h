@@ -19,6 +19,9 @@ SHCore *sh_core_new_watch(const char *api_url, SHNetworkRequest request);
 void sh_core_free(SHCore *core);
 char *sh_core_restore(SHCore *core, const char *record_json, const char *master_b64);
 char *sh_core_call(SHCore *core, const char *op, const char *args_json, const uint8_t *bytes, size_t len);
+// Original local media provenance, 0 unknown, 1 trusted C2PA, 2 IPTC self-declaration.
+uint8_t sh_core_image_provenance(const uint8_t *bytes, size_t len);
+uint8_t sh_core_video_provenance(const char *path);
 char *sh_core_link_preview(const char *address);
 char *sh_core_take_journal(SHCore *core);
 char *sh_core_master(SHCore *core);

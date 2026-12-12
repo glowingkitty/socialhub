@@ -570,21 +570,25 @@ final class PostComposerModel {
     /// check flagged is recognised when it is attached again.
     nonisolated static func processKeepingOriginal(_ source: PostAttachSource, id: String, files: PostDraftFiles,
                                                    progress: @escaping PostMediaProcessing.Progress) async throws -> (PreparedPostMedia, Data?, [String], GeoPoint?) {
-        let prepared: PreparedPostMedia
+        var prepared: PreparedPostMedia
+        var provenance: AiProvenance?
         var original: Data?
         var sourceHash: String?
         var gps: GeoPoint?
         switch source {
         case .photo(let data), .rasterSVG(let data, _):
+            provenance = MediaProvenance.image(data)
             gps = PostMediaProcessing.photoGPS(data)
             prepared = try PostMediaProcessing.photo(data, id: id, files: files)
             original = data
         case .drawnPhoto(let data, _, _):
+            provenance = MediaProvenance.image(data)
             prepared = try await process(source, id: id, files: files, progress: progress)
             original = data
         case .picker(let item) where !source.isVideo:
             guard let photo = try await item.loadTransferable(type: PickerPostImage.self) else { throw PostMediaError.unreadableImage }
             try Task.checkCancellation()
+            provenance = MediaProvenance.image(photo.data)
             let data = try await rasterPickerImage(photo.data, item: item)
             gps = PostMediaProcessing.photoGPS(data)
             prepared = try PostMediaProcessing.photo(data, id: id, files: files)
@@ -592,17 +596,20 @@ final class PostComposerModel {
         case .picker(let item):
             guard let file = try await item.loadTransferable(type: PickerPostVideo.self) else { throw PostMediaError.unreadableVideo }
             defer { try? FileManager.default.removeItem(at: file.url) }
+            provenance = MediaProvenance.video(file.url)
             sourceHash = ContentHash.hex(fileAt: file.url)
             prepared = try await PostMediaProcessing.video(file.url, id: id, files: files, progress: progress)
         case .document(let data, _):
             sourceHash = ContentHash.hex(data)
             prepared = try await process(source, id: id, files: files, progress: progress)
         case .videoFile(let url):
+            provenance = MediaProvenance.video(url)
             sourceHash = ContentHash.hex(fileAt: url)
             prepared = try await process(source, id: id, files: files, progress: progress)
         default:
             prepared = try await process(source, id: id, files: files, progress: progress)
         }
+        prepared.aiProvenance = provenance
         var found = hashPrepared(prepared, files: files)
         if let hash = original.map({ ContentHash.hex($0) }) ?? sourceHash, !found.contains(hash) { found.append(hash) }
         return (prepared, original, found, gps)
@@ -778,8 +785,10 @@ final class PostComposerModel {
         let files = app.postDraft.files
         let newID = UUID().uuidString
         applying.append(id)
+        let provenance = media.first(where: { $0.id == id })?.aiProvenance
         let work = Task.detached { () throws -> (PreparedPostMedia, [String]) in
             var prepared = try PhotoEditRenderer.prepare(original.source, edit: next, id: newID, files: files)
+            prepared.aiProvenance = provenance
             if let base {
                 prepared.drawing = try next.flatMap { try PhotoEditRenderer.vectors(original.source, edit: $0, base: base) } ?? base
             }
@@ -1371,6 +1380,14 @@ final class PostComposerModel {
             previewPublic = true
             quota = Self.previewQuota([.publicPosts: (10, 10)])
         // Upload-time AI check of a public draft (owner decision, 29 Nov 2026).
+        case "aiDeclared":
+            text = "Generatively edited photo." // i18n-ignore: preview fixture
+            audience = "public"
+            previewPublic = true
+            media = Array(photos.prefix(1))
+            if !media.isEmpty { media[0].aiProvenance = .iptc }
+            previewUploads = ["photo-a": MediaUploadState(phase: .uploaded, done: 8, total: 8)]
+            previewAi = ["photo-a": .done(ai: true)]
         case "aiChecking", "aiLabelled", "aiPrivate", "aiFailed":
             text = "Market morning." // i18n-ignore: preview fixture
             audience = name == "aiPrivate" ? "met" : "public"

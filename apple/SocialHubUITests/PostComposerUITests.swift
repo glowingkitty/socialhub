@@ -550,6 +550,15 @@ final class PostComposerUITests: SocialHubUITestCase {
         }
     }
 
+    func testDeclaredAiShowsTheExistingLabelWithoutACheckingState() {
+        snapshots("aiDeclared") { app in
+            let label = element(app, "post-ai-label")
+            waitFor(label)
+            XCTAssertEqual(label.label, "AI generated")
+            XCTAssertFalse(element(app, "post-ai-checking").exists)
+        }
+    }
+
     func testMetAndCloseFriendsDraftsNeverShowACheckOrLabel() {
         snapshots("aiPrivate") { app in
             XCTAssertEqual(app.buttons["post-audience"].label, "Audience: Met")

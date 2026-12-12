@@ -238,7 +238,7 @@ impl<T: Transport> Client<T> {
         let wire: Vec<String> = variants.iter().map(encoded).collect();
         let check = self.post_json(
             "/images/check",
-            image_check_request(kind, wire, ai_provenance),
+            image_check_request(kind, &wire, ai_provenance),
         )?;
         let check_id = text(&check["check_id"])?.to_owned();
         let r = self.call(
@@ -727,11 +727,7 @@ impl<T: Transport> Client<T> {
         };
         let check = self.post_json(
             "/images/check",
-            image_check_request(
-                check_kind,
-                vec![encoded(card), encoded(header)],
-                ai_provenance,
-            ),
+            image_check_request(check_kind, &[encoded(card), encoded(header)], ai_provenance),
         )?;
         let check_id = text(&check["check_id"])?.to_owned();
         let ai = check["ai"] == true;
@@ -987,7 +983,7 @@ mod tests {
     }
 }
 
-fn image_check_request(kind: &str, variants: Vec<String>, source: Option<&str>) -> Value {
+fn image_check_request(kind: &str, variants: &[String], source: Option<&str>) -> Value {
     let mut request = json!({"kind":kind,"variants":variants});
     if matches!(kind, "public" | "background") {
         if let Some(source @ ("c2pa" | "iptc")) = source {

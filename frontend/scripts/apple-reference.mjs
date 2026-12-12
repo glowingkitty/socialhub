@@ -1196,7 +1196,7 @@ STATES.push(...["uploading", "preparingVideo", "posting", "checking", "blockedTe
 // Upload-time AI check of a public draft (29 Nov 2026; docs/specs/posting.md "AI labels",
 // tests/components/post-composer-ai.spec.ts): the checking dot, the AI label with its hint, a Met
 // draft without either, a failed check showing nothing. PostComposerUITests take the same names.
-STATES.push(...["aiChecking", "aiLabelled", "aiPrivate", "aiFailed"].map((variant) => ({
+STATES.push(...["aiChecking", "aiLabelled", "aiDeclared", "aiPrivate", "aiFailed"].map((variant) => ({
   id: `post-composer-${variant}`, path: "/dev/preview/PostComposer", query: { chrome: "0", variant },
   devices: guestSocialDevices, explicit: true,
   measure: [...composerStateMeasure, ".composer-tile-ai-checking", ".composer-tile-ai"],

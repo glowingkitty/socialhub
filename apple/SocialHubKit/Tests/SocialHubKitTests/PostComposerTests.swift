@@ -395,6 +395,27 @@ final class PostComposerTests: XCTestCase {
         XCTAssertEqual(checks.first?.args, ["handle": "h1"])
     }
 
+    func testDeclaredAiNeedsNeitherAProviderCheckNorAnExportMarker() async throws {
+        let core = FakeUploadCore()
+        let uploads = queue(core)
+        var item = try Self.prepared(uploads.files, kind: .image)
+        item.aiProvenance = .iptc
+
+        _ = try await uploads.ready([item], publicDraft: true)
+        XCTAssertEqual(uploads.ai(item.id), .done(ai: true))
+        XCTAssertFalse(core.ops().contains("media_ai_check"))
+        let begins = core.lock.withLock { core.calls.filter { $0.op == "media_begin" } }
+        XCTAssertEqual(begins.count, 1)
+        XCTAssertEqual(begins.first?.args["ai_provenance"].text, "iptc")
+        XCTAssertNil(begins.first?.args["ai"].bool)
+
+        uploads.syncAi([item.id], publicDraft: false)
+        XCTAssertNil(uploads.ai(item.id))
+        uploads.syncAi([item.id], publicDraft: true)
+        XCTAssertEqual(uploads.ai(item.id), .done(ai: true))
+        XCTAssertFalse(core.ops().contains("media_ai_check"))
+    }
+
     func testAPrivateDraftNeverChecksAndLeavingPublicDropsTheResult() async throws {
         let core = FakeUploadCore()
         let uploads = queue(core)

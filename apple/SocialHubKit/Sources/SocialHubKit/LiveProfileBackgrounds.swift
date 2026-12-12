@@ -41,10 +41,10 @@ extension LiveSession: ProfileBackgroundBackend {
 
     public func setBackground(_ kind: BackgroundKind, _ picture: PreparedBackground, crop: BackgroundCrop) async throws -> Bool {
         guard phase == .signedIn else { throw CoreError("403: account_required") }
-        let result = try await call("profile_background_set", ["kind": .string(kind.rawValue),
-                                                               "card": .string(picture.card.base64EncodedString()),
-                                                               "crop": crop.wire],
-                                    bytes: picture.header)
+        var args: JSONValue = ["kind": .string(kind.rawValue),
+                               "card": .string(picture.card.base64EncodedString()), "crop": crop.wire]
+        if kind == .public, let source = picture.aiProvenance { args["ai_provenance"] = .string(source.rawValue) }
+        let result = try await call("profile_background_set", args, bytes: picture.header)
         let ai = result["ai"].bool == true
         setOwnBackground(kind, ProfileBackground(card: profileImageStore.add(picture.card, name: "me-background-\(kind.rawValue)-card"), // i18n-ignore: image cache key
                                                  header: profileImageStore.add(picture.header, name: "me-background-\(kind.rawValue)-header"), // i18n-ignore: image cache key
