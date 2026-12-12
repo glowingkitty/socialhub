@@ -179,8 +179,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   actor too.
 - Own thumbnails now survive a relaunch in an account-bound sealed file excluded from backups.
   The first launch after upgrading fills the file when the photo is downloaded or saved. The
-  browser still refreshes the own picture over the network after a reload (parity follow-up in
-  Pending web changes).
+  browser uses its existing IndexedDB sealed-store convention for the same thumbnail. Browser
+  storage can be evicted independently of the Apple Keychain and protected file.
 - `OfflineCacheTests.testColdLaunchPublishesThumbnailAndFullChatWithinOneSecondWhileSyncWaits`
   asserts a one-second publication budget for the full cached history and the own thumbnail
   while background network calls are held open. The test uses synthetic data and fake bridges.
@@ -3904,11 +3904,6 @@ private notice is triggered only on a device running a voice transcription engin
 display available transcripts and currently have no voice transcription engine.
 
 ## Pending web changes
-
-- Own profile pictures appear from the device cache on Apple. The browser still fetches them
-  after reload. Follow-up: add the application's own thumbnail to the web worker's
-  account-bound encrypted cache and restore it before network refresh.
-
 
 - Questionnaire parity. The browser and SwiftUI use the same question and option limits, one
   response per question, update states, and public results. Apple uses the platform keyboard and
