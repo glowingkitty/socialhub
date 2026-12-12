@@ -2316,6 +2316,9 @@ impl<T: Transport + Clone> Session<T> {
                     if !media.is_empty() {
                         payload["media"] = json!(media);
                     }
+                    if !args["poll"].is_null() {
+                        payload["poll"] = args["poll"].clone();
+                    }
                     if let Some(paid) = paid {
                         payload["paid_partnership"] = json!(paid);
                     }
@@ -2328,6 +2331,18 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 self.client.persist()?;
                 r
+            }
+            "post_poll" => {
+                let id = arg(args, "id")?;
+                if self.signed_in {
+                    self.authed(|c| c.post_poll(id))?
+                } else {
+                    self.client.post_poll(id)?
+                }
+            }
+            "post_poll_vote" => {
+                let answers: Vec<i32> = serde_json::from_value(args["answers"].clone())?;
+                self.authed(|c| c.vote_in_post_poll(arg(args, "id")?, &answers))?
             }
             "scheduled_posts" => self.authed(|c| c.scheduled_posts())?,
             "post_reschedule" => self.authed(|c| c.update_scheduled_post(arg(args, "id")?, arg(args, "scheduled_at")?, args["text"].as_str()))?,

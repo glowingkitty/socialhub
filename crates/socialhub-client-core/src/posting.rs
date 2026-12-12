@@ -33,6 +33,19 @@ pub const NOTICE_REASONS: [&str; 6] = [
 ];
 
 impl<T: Transport> Client<T> {
+    pub fn post_poll(&mut self, post_id: &str) -> Result<Value> {
+        self.get(&format!("/posts/{post_id}/poll"))
+    }
+
+    pub fn vote_in_post_poll(&mut self, post_id: &str, answers: &[i32]) -> Result<Value> {
+        self.call(
+            "PUT",
+            &format!("/posts/{post_id}/poll"),
+            Some(json!({"answers": answers})),
+            BTreeMap::new(),
+        )
+    }
+
     /// The content key of a private post (opened with the author's audience key).
     pub fn post_key(&mut self, record: &Value) -> Result<Value> {
         let header = &record["header"];
