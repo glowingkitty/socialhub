@@ -93,7 +93,6 @@ private struct ChatFilesUploadRow: View {
     private(set) var current: VoiceSlot?
     private(set) var auto = false
     private let rule = VoicePlayback.shared
-    private var sequence: (slot: VoiceSlot, continuation: CheckedContinuation<Bool, Never>)?
 
     private init() {
         rule.onChange = { [weak self] in
@@ -104,37 +103,10 @@ private struct ChatFilesUploadRow: View {
 
     func playing(_ slot: VoiceSlot) { rule.playing(slot) }
 
-    func paused(_ slot: VoiceSlot) {
-        rule.paused(slot)
-        if sequence?.slot == slot { finishSequence(false) }
-    }
+    func paused(_ slot: VoiceSlot) { rule.paused(slot) }
 
     func ended(_ slot: VoiceSlot, messages: [Message]) {
-        guard current == slot else { return }
-        if sequence?.slot == slot {
-            rule.paused(slot)
-            finishSequence(true)
-        } else {
-            rule.ended(slot, messages: messages)
-        }
-    }
-
-    func playInSequence(_ slot: VoiceSlot) async -> Bool {
-        guard !Task.isCancelled else { return false }
-        return await withCheckedContinuation { continuation in
-            sequence = (slot, continuation)
-            rule.startAutomatically(slot)
-        }
-    }
-
-    func cancelSequence() {
-        if let slot = sequence?.slot { paused(slot) }
-    }
-
-    private func finishSequence(_ completed: Bool) {
-        let waiting = sequence
-        sequence = nil
-        waiting?.continuation.resume(returning: completed)
+        rule.ended(slot, messages: messages)
     }
 }
 

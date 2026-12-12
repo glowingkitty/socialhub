@@ -1,5 +1,9 @@
 // Web counterpart: read-aloud/player.ts.
 import AVFoundation
+import MediaPlayer
+#if os(iOS)
+import UIKit
+#endif
 import Observation
 import SocialHubKit
 
@@ -9,6 +13,8 @@ final class ReadAloudPlayer {
         let chat: String
         let ids: [String]
         let message: (String) -> Message?
+        let sender: (Message) -> String
+        let voiceData: (Message, Int) async throws -> Data
         let failed: () -> Void
     }
 
@@ -24,16 +30,34 @@ final class ReadAloudPlayer {
     private static let consentKey = "read-aloud-model-consent"
     #if DEBUG
     private let testing = ProcessInfo.processInfo.arguments.contains("-SHTestReadAloudDownload")
+    private static let testPlayback = ProcessInfo.processInfo.arguments.contains("-SHTestReadAloudPlayback")
     #else
     private let testing = false
+    private static let testPlayback = false
     #endif
 
     static let shared = ReadAloudPlayer()
     private let model = try? ReadAloudModel()
     private let runtime = ReadAloudRuntime()
+    private var installedDirectory: URL? {
+        Self.testPlayback ? FileManager.default.temporaryDirectory : model?.installed
+    }
     private var downloadTask: Task<Void, Never>?
     private var playbackTask: Task<Void, Never>?
     private var player: AVAudioPlayer?
+    private var finish: VoicePlayerFinish?
+    private var prepared: Task<Data?, Error>?
+    private var request: Request?
+    private var clips: [ReadAloud.Clip] = []
+    private var index = 0
+    private var transport = ReadAloud.Transport()
+    private var resumeTask: Task<Void, Never>?
+    private var sessionRequested = false
+    private var remoteSession: UUID?
+    private var remoteTargets: [(MPRemoteCommand, Any)] = []
+    #if os(iOS)
+    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+    #endif
     private var queued: Request?
     private var generation = 0
     private var speedSample = (bytes: Int64(0), time: TimeInterval.zero)
@@ -44,6 +68,7 @@ final class ReadAloudPlayer {
     private(set) var confirmation = false
     private(set) var state: ModelState
     private(set) var error: String?
+    var isPaused: Bool { transport.paused }
     var requestingChat: String? { queued?.chat }
     var requestingMessage: String? { queued?.ids.first }
     var download: Download? {
@@ -57,7 +82,10 @@ final class ReadAloudPlayer {
     }
 
     private init() {
-        state = testing || model?.installed == nil ? .missing : .ready
+        state = !Self.testPlayback && (testing || model?.installed == nil) ? .missing : .ready
+        #if os(iOS)
+        observeAudioSession()
+        #endif
     }
 
     func request(_ request: Request) {
@@ -189,65 +217,276 @@ final class ReadAloudPlayer {
     }
 
     func stop() {
-        generation += 1
-        playbackTask?.cancel()
-        playbackTask = nil
-        VoicePlaybackModel.shared.cancelSequence()
-        player?.stop()
-        player = nil
+        cancelPlayback()
+        if request != nil {
+            remoteSession = nil
+            for (command, target) in remoteTargets { command.removeTarget(target) }
+            remoteTargets.removeAll()
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            #if os(macOS)
+            MPNowPlayingInfoCenter.default().playbackState = .stopped
+            #endif
+        }
+        if sessionRequested {
+            sessionRequested = false
+            AudioSessionGate.release()
+        }
+        request = nil
+        clips.removeAll()
+        transport = .init()
         currentChat = nil
         currentMessage = nil
         if download == nil { queued = nil }
     }
 
+    private func cancelPlayback() {
+        generation += 1
+        playbackTask?.cancel()
+        playbackTask = nil
+        resumeTask?.cancel()
+        resumeTask = nil
+        prepared?.cancel()
+        prepared = nil
+        finish?.done = nil
+        finish = nil
+        player?.stop()
+        player = nil
+        endPreparation()
+    }
+
     private func startQueued() {
-        guard let request = queued, let directory = model?.installed else { return }
+        guard let request = queued, let directory = installedDirectory else { return }
         queued = nil
         error = nil
         errorTarget = nil
         if let voice = VoicePlaybackModel.shared.current { VoicePlaybackModel.shared.paused(voice) }
+        clips = request.ids.compactMap(request.message).flatMap { ReadAloud.clips(for: $0) }
+        guard !clips.isEmpty else { return }
+        self.request = request
         currentChat = request.chat
-        currentMessage = request.ids.first
+        attachRemoteCommands()
+        play(from: 0, directory: directory)
+    }
+
+    private func available(_ clip: ReadAloud.Clip) -> Bool {
+        request?.message(clip.messageID).map { clip.matches($0) } == true
+    }
+
+    private func prepare(_ clip: ReadAloud.Clip, directory: URL, request: Request) -> Task<Data?, Error> {
+        Task {
+            try Task.checkCancellation()
+            guard let message = request.message(clip.messageID), clip.matches(message) else { return nil }
+            switch clip.source {
+            case .speech(let text):
+                #if DEBUG
+                if Self.testPlayback { return try ReadAloudRuntime.testClip() }
+                #endif
+                return try await runtime.synthesize(text, from: directory)
+            case .voice(let attachment):
+                // The existing loader enforces media consent, expiry and availability.
+                return try? await request.voiceData(message, attachment)
+            }
+        }
+    }
+
+    private func play(from start: Int, directory: URL) {
+        guard let request else { return }
+        cancelPlayback()
+        index = start
+        currentMessage = clips[start].messageID
+        updateNowPlaying()
         let id = generation
+        beginPreparation()
         playbackTask = Task { [weak self] in
             guard let self else { return }
-            defer { if self.generation == id { self.stop() } }
+            defer { if generation == id { stop() } }
             do {
-                for messageID in request.ids {
+                for position in start..<clips.count {
                     try Task.checkCancellation()
-                    guard let message = request.message(messageID), let content = ReadAloud.content(message) else { continue }
-                    self.currentMessage = messageID
-                    switch content {
-                    case .voice(let indices):
-                        for index in indices {
-                            try Task.checkCancellation()
-                            let slot = VoiceSlot(chatId: request.chat, messageId: messageID, index: index)
-                            guard await VoicePlaybackModel.shared.playInSequence(slot) else { return }
-                        }
-                    case .speech(let text):
-                        for chunk in ReadAloud.chunks(text) {
-                            let speech = try await self.runtime.synthesize(chunk, from: directory)
-                            try Task.checkCancellation()
-                            guard request.message(messageID).flatMap({ ReadAloud.text($0) }) == text else { break }
-                            await AudioSessionGate.prepare(.voice)
-                            try Task.checkCancellation()
-                            let player = try AVAudioPlayer(data: speech)
-                            self.player = player
-                            guard player.play() else { throw ReadAloudModel.ModelError.unavailable }
-                            while player.isPlaying {
-                                try await Task.sleep(for: .milliseconds(100))
-                                if request.message(messageID).flatMap({ ReadAloud.text($0) }) != text {
-                                    player.stop()
-                                    break
-                                }
-                            }
-                            self.player = nil
-                        }
+                    index = position
+                    let clip = clips[position]
+                    currentMessage = clip.messageID
+                    updateNowPlaying()
+                    let work = prepared ?? prepare(clip, directory: directory, request: request)
+                    prepared = work
+                    let data = try await work.value
+                    try Task.checkCancellation()
+                    prepared = nil
+                    guard let data, available(clip) else { continue }
+                    let ready = try AVAudioPlayer(data: data)
+                    let completion = VoicePlayerFinish()
+                    var completed: Bool?
+                    completion.done = { completed = $0 }
+                    ready.delegate = completion
+                    finish = completion
+                    player = ready
+                    if !transport.paused {
+                        try await startAudio(ready, clip: clip)
+                        try Task.checkCancellation()
                     }
+                    endPreparation()
+                    updateNowPlaying()
+                    // Prepare one clip ahead while real audio is playing. Playback owns the only
+                    // decoded copies, and switching messages cancels the prepared clip.
+                    if position + 1 < clips.count {
+                        prepared = prepare(clips[position + 1], directory: directory, request: request)
+                    }
+                    while completed == nil && available(clip) {
+                        if ready.isPlaying, ready.duration - ready.currentTime < 0.3 {
+                            beginPreparation()
+                        }
+                        try await Task.sleep(for: .milliseconds(50))
+                    }
+                    if completed == false { throw ReadAloudModel.ModelError.unavailable }
+                    beginPreparation()
+                    completion.done = nil
+                    ready.stop()
+                    player = nil
+                    finish = nil
                 }
             } catch {
                 if !Task.isCancelled { request.failed() }
             }
         }
     }
+
+    private func startAudio(_ player: AVAudioPlayer, clip: ReadAloud.Clip) async throws {
+        if !sessionRequested {
+            sessionRequested = true
+            let id = generation
+            do { try await AudioSessionGate.activate(.voice) }
+            catch {
+                if generation == id { sessionRequested = false }
+                throw error
+            }
+        }
+        try Task.checkCancellation()
+        guard self.player === player, !transport.paused, available(clip) else { return }
+        guard player.play() else { throw ReadAloudModel.ModelError.unavailable }
+    }
+
+    private func pause() {
+        guard request != nil else { return }
+        transport.pause()
+        if player != nil { endPreparation() }
+        player?.pause()
+        updateNowPlaying()
+    }
+
+    func resume() {
+        guard request != nil, transport.paused else { return }
+        transport.resume()
+        updateNowPlaying()
+        guard let player else { return }
+        let clip = clips[index]
+        resumeTask?.cancel()
+        resumeTask = Task {
+            do {
+                try await startAudio(player, clip: clip)
+                updateNowPlaying()
+            } catch {
+                guard !Task.isCancelled else { return }
+                pause()
+            }
+        }
+    }
+
+    private func adjacent(_ forward: Bool) -> Int? {
+        ReadAloud.adjacentMessage(in: clips, at: index, forward: forward, available: available)
+    }
+
+    private func skip(_ forward: Bool) {
+        guard let next = adjacent(forward), let directory = installedDirectory else { return }
+        play(from: next, directory: directory)
+    }
+
+    private func attachRemoteCommands() {
+        let center = MPRemoteCommandCenter.shared()
+        let session = UUID()
+        remoteSession = session
+        let bindings: [(MPRemoteCommand, @MainActor @Sendable (ReadAloudPlayer) -> Void)] = [
+            (center.playCommand, { $0.resume() }),
+            (center.pauseCommand, { $0.pause() }),
+            (center.togglePlayPauseCommand, { if $0.transport.paused { $0.resume() } else { $0.pause() } }),
+            (center.nextTrackCommand, { $0.skip(true) }),
+            (center.previousTrackCommand, { $0.skip(false) }),
+        ]
+        for (command, action) in bindings {
+            let target = command.addTarget { [weak self] _ in
+                Task { @MainActor in
+                    if let self, self.remoteSession == session { action(self) }
+                }
+                return .success
+            }
+            remoteTargets.append((command, target))
+        }
+    }
+
+    private func updateNowPlaying() {
+        guard let request, let currentMessage, let message = request.message(currentMessage) else { return }
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.isEnabled = true
+        center.pauseCommand.isEnabled = true
+        center.togglePlayPauseCommand.isEnabled = true
+        center.nextTrackCommand.isEnabled = adjacent(true) != nil
+        center.previousTrackCommand.isEnabled = adjacent(false) != nil
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: request.sender(message),
+            MPNowPlayingInfoPropertyPlaybackRate: player?.isPlaying == true ? 1.0 : 0.0,
+        ]
+        if let player {
+            info[MPMediaItemPropertyPlaybackDuration] = player.duration
+            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = player.currentTime
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        #if os(macOS)
+        MPNowPlayingInfoCenter.default().playbackState = player?.isPlaying == true ? .playing : .paused
+        #endif
+    }
+
+    private func beginPreparation() {
+        #if os(iOS)
+        guard backgroundTask == .invalid else { return }
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Read-aloud audio") { [weak self] in
+            self?.stop()
+        }
+        #endif
+    }
+
+    private func endPreparation() {
+        #if os(iOS)
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
+        #endif
+    }
+
+    #if os(iOS)
+    private func observeAudioSession() {
+        // This player is an app-lifetime singleton.
+        let center = NotificationCenter.default
+        _ = center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            MainActor.assumeIsolated {
+                guard let self, self.request != nil else { return }
+                if type == AVAudioSession.InterruptionType.began.rawValue {
+                    self.sessionRequested = false
+                    self.transport.interruptionBegan()
+                    if self.player != nil { self.endPreparation() }
+                    self.player?.pause()
+                    self.updateNowPlaying()
+                } else if type == AVAudioSession.InterruptionType.ended.rawValue,
+                          self.transport.interruptionEnded(shouldResume: AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume)) {
+                    self.resume()
+                }
+            }
+        }
+        _ = center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            guard reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
+            MainActor.assumeIsolated { self?.pause() }
+        }
+    }
+    #endif
 }

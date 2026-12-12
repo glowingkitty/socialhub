@@ -160,6 +160,12 @@ extension AppModel {
         let ids = ReadAloud.messageIDs(in: conversation, startingAt: id)
         ReadAloudPlayer.shared.request(.init(chat: chat, ids: ids, message: { [weak self] id in
             self?.conversation(chat)?.messages.first { $0.id == id }
+        }, sender: { [weak self] message in
+            if !GroupChats.isGroup(conversation), message.authorId != "me" { return conversation.title }
+            return self?.person(message.authorId)?.name ?? L10n.Chats.someone
+        }, voiceData: { [weak self] message, index in
+            guard let self, let current = self.conversation(chat) else { throw URLError(.resourceUnavailable) }
+            return try await self.chatMediaData(current, message, index: index, part: .full)
         }, failed: { [weak self] in
             self?.notify(L10n.Voice.speakMessageFailed)
         }))

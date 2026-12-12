@@ -39,6 +39,13 @@ actor ReadAloudRuntime {
         directory = nil
     }
 
+    #if DEBUG
+    static func testClip() throws -> Data {
+        let rate = 8_000
+        return try wav((0..<(rate * 4)).map { 0.075 * sin(Float($0) * 2 * .pi * 440 / Float(rate)) }, rate: rate)
+    }
+    #endif
+
     private static func wav(_ samples: [Float], rate: Int) throws -> Data {
         guard (8_000...96_000).contains(rate), !samples.isEmpty, samples.count <= rate * 120,
               samples.allSatisfy(\.isFinite) else { throw ReadAloudModel.ModelError.incomplete }

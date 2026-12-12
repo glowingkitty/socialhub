@@ -59,4 +59,30 @@ final class ReadAloudUITests: SocialHubUITestCase {
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 4))
         XCTAssertTrue(buttons.firstMatch.isEnabled, "Read-aloud buttons should be enabled after cancellation")
     }
+    #if os(iOS)
+    func testReadAloudAdvancesAcrossMessagesWhileHomeIsVisible() {
+        let app = launch(section: "chats", extra: ["-SHTestReadAloudPlayback"])
+        let chat = app.buttons["chat-christopher"]
+        waitFor(chat)
+        chat.tap()
+        let first = app.buttons.matching(identifier: "read-aloud-message").firstMatch
+        waitFor(first)
+        first.tap()
+        let stopping = app.buttons.matching(identifier: "read-aloud-message")
+            .matching(NSPredicate(format: "label == %@", "Stop speaking")).firstMatch
+        waitFor(stopping)
+        snapshot(app, "\(device)-light-read-aloud-background-playing")
+
+        XCUIDevice.shared.press(.home)
+        // Four seconds per fixture clip, three messages. Beyond the first clip, a
+        // visible Stop control on return confirms the app retained its active queue.
+        let elapsed = expectation(description: "The next clip can start with the app backgrounded")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { elapsed.fulfill() }
+        wait(for: [elapsed], timeout: 7)
+        app.activate()
+        waitFor(stopping)
+        stopping.tap()
+        XCTAssertTrue(stopping.waitForNonExistence(timeout: 3))
+    }
+    #endif
 }
