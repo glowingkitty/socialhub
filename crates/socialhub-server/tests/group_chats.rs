@@ -517,10 +517,12 @@ fn the_chat_list_is_ordered_by_the_last_message_sent_or_received() {
     let mut alice = s.user("alorder", false);
     alice.publish_device().unwrap();
     let mut bob = member(&s, "boborder", "openmls", &mut alice);
-    let carol = member(&s, "carorder", "openmls", &mut alice);
+    let mut carol = member(&s, "carorder", "openmls", &mut alice);
     let with_bob = alice.create_chat(&[id(&bob.account)]).unwrap();
-    bob.publish_device().unwrap();
     let with_carol = alice.create_chat(&[id(&carol.account)]).unwrap();
+    // Each chat took a key package: fresh ones for the group.
+    bob.publish_device().unwrap();
+    carol.publish_device().unwrap();
     let quiet = alice
         .create_group("Quiet", &[id(&bob.account), id(&carol.account)], None)
         .unwrap();
