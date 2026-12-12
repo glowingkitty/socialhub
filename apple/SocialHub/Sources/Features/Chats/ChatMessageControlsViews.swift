@@ -143,7 +143,7 @@ struct ChatMessageControlSheet: View {
                     let top = beside ? min(max(8, anchor.minY), max(8, size.height - height - 8))
                         : below + height <= size.height - 8 ? below
                         : (above >= 8 ? above : max(8, size.height - height - 8))
-                    OverlayBackdrop(tint: Color.black.opacity(0.15), focusedRect: anchor.insetBy(dx: -4, dy: -4)) {
+                    OverlayBackdrop(tint: Color.black.opacity(0.15), focusedRect: anchor) {
                         if !busy { close() }
                     }
                     ViewThatFits(in: .vertical) {

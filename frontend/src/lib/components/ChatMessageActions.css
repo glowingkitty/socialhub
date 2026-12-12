@@ -66,12 +66,6 @@
   background: rgb(0 0 0 / .15);
   -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
-  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
-    var(--message-left, 0px) var(--message-top, 0px),
-    var(--message-left, 0px) var(--message-bottom, 0px),
-    var(--message-right, 0px) var(--message-bottom, 0px),
-    var(--message-right, 0px) var(--message-top, 0px),
-    var(--message-left, 0px) var(--message-top, 0px));
 }
 .chat-message-menu .chat-menu-actions,
 .chat-message-menu .chat-quick-reactions,

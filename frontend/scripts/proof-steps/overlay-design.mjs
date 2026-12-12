@@ -8,7 +8,9 @@ export default async function overlayDesign(page, { caption, checkpoint, device 
   const sheet = page.getByRole("dialog", { name: "Add contact", exact: true });
   await expect(sheet).toBeVisible();
   await expect.poll(() => sheet.evaluate((node) => getComputedStyle(node, "::backdrop").backdropFilter)).toContain("blur(");
-  await expect(sheet.getByRole("link", { name: "Import instead" })).toBeVisible();
+  await expect.poll(() => sheet.evaluate((node) => Math.abs(node.getBoundingClientRect().bottom - innerHeight))).toBeLessThan(1);
+  await expect(sheet.locator(".camera-area")).not.toHaveAttribute("data-camera", "starting");
+  await expect(sheet.getByRole("link", { name: "Import instead" })).toBeInViewport();
   await expect(page.getByRole("menu")).toHaveCount(0);
   await checkpoint("people-add-contact-sheet");
 
@@ -37,6 +39,7 @@ export default async function overlayDesign(page, { caption, checkpoint, device 
   }
   const menu = page.getByRole("dialog", { name: "Message actions" });
   await expect(menu.locator(".chat-action-backdrop")).toHaveCSS("backdrop-filter", /blur/);
+  await expect(menu.locator(".chat-action-backdrop")).toHaveCSS("clip-path", /path/);
   const rows = menu.getByRole("group", { name: "Actions" }).getByRole("button");
   await expect(rows.first()).toBeVisible();
   for (const action of await rows.all()) await expect(action.locator("svg[data-action-icon]")).toBeVisible();

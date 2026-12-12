@@ -63,11 +63,22 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
         const { bubble, own, media, status } = messageAnchor;
         const rect = bubble.getBoundingClientRect();
         // Keep the selected bubble and its status in focus without lifting them out of the conversation.
-        const layer = backdrop.current;
-        layer?.style.setProperty("--message-left", `${Math.max(0, rect.left - 4)}px`);
-        layer?.style.setProperty("--message-right", `${Math.min(innerWidth, rect.right + 4)}px`);
-        layer?.style.setProperty("--message-top", `${Math.max(0, rect.top - 4)}px`);
-        layer?.style.setProperty("--message-bottom", `${Math.min(innerHeight, Math.max(rect.bottom, status?.getBoundingClientRect().bottom ?? 0) + 4)}px`);
+        const leftEdge = Math.max(0, rect.left);
+        const rightEdgeOfBubble = Math.min(innerWidth, rect.right);
+        const topEdgeOfBubble = Math.max(0, rect.top);
+        const bottomEdgeOfBubble = Math.min(innerHeight, Math.max(rect.bottom, status?.getBoundingClientRect().bottom ?? 0));
+        const radius = Math.max(0, Math.min(16, rect.width / 2, rect.height / 2));
+        if (backdrop.current && bottomEdgeOfBubble > topEdgeOfBubble && rightEdgeOfBubble > leftEdge) {
+          const outer = `M0 0 H${innerWidth} V${innerHeight} H0 Z`;
+          const hole = `M${leftEdge + radius} ${topEdgeOfBubble} H${rightEdgeOfBubble - radius}
+            Q${rightEdgeOfBubble} ${topEdgeOfBubble} ${rightEdgeOfBubble} ${topEdgeOfBubble + radius}
+            V${bottomEdgeOfBubble - radius}
+            Q${rightEdgeOfBubble} ${bottomEdgeOfBubble} ${rightEdgeOfBubble - radius} ${bottomEdgeOfBubble}
+            H${leftEdge + radius} Q${leftEdge} ${bottomEdgeOfBubble} ${leftEdge} ${bottomEdgeOfBubble - radius}
+            V${topEdgeOfBubble + radius}
+            Q${leftEdge} ${topEdgeOfBubble} ${leftEdge + radius} ${topEdgeOfBubble} Z`;
+          backdrop.current.style.clipPath = `path(evenodd, "${outer} ${hole.replace(/\s+/g, " ")}")`;
+        }
         const viewport = window.visualViewport;
         const topEdge = (viewport?.offsetTop ?? 0) + 8;
         const bottomEdge = (viewport?.offsetTop ?? 0) + (viewport?.height ?? innerHeight) - 8;

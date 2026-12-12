@@ -3,7 +3,7 @@ import SwiftUI
 
 struct OverlayBackdrop: View {
     var tint = Color.black.opacity(0.28)
-    var focusedRect: CGRect?
+    var focusedRect: CGRect? = nil
     let close: () -> Void
 
     var body: some View {
@@ -13,7 +13,7 @@ struct OverlayBackdrop: View {
                     GeometryReader { proxy in
                         Path { path in
                             path.addRect(CGRect(origin: .zero, size: proxy.size))
-                            path.addRect(focusedRect)
+                            path.addRoundedRect(in: focusedRect, cornerSize: CGSize(width: 16, height: 16))
                         }
                         .fill(style: FillStyle(eoFill: true))
                     }
@@ -30,7 +30,6 @@ struct OverlayBackdrop: View {
     private var material: some View {
         Rectangle().fill(.ultraThinMaterial).overlay(tint)
     }
-
 }
 
 struct BottomSheet<Content: View>: View {
