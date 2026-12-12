@@ -61,13 +61,12 @@ done
 (( ios || mac )) || die "--ios-only and --macos-only exclude each other"
 (( ! mac_tests )) || [[ "${SOCIALHUB_APPLE_MAC_TESTS:-}" == 1 ]] \
   || die "Apple tests are not run on the Mac (owner rule, 28 Nov 2026); run without --with-tests/--tests-only (SOCIALHUB_APPLE_MAC_TESTS=1 only when Marco asks for a Mac test run)"
-# Batched TestFlight (owner rule, 6 Dec 2026): chats never start a release or archive build; they
-# run scripts/testflight-batch.sh request, and its hourly scheduler runs this script with
-# SOCIALHUB_TESTFLIGHT_BATCH=1 from latest main. SOCIALHUB_TESTFLIGHT_DIRECT=1 only when Marco asks.
+# Releases normally run from the shared Mac queue. Keep accepting a request from the
+# older hourly scheduler so a queued batch can finish during the transition.
 batch_release=0
 if (( ! tests_only )); then
-  [[ "${SOCIALHUB_TESTFLIGHT_BATCH:-}${SOCIALHUB_TESTFLIGHT_DIRECT:-}" == *1* ]] \
-    || die "TestFlight releases are batched: run scripts/testflight-batch.sh request (after pushing) and end your turn; the chat is woken with the build number (AGENTS.md \"Batched TestFlight\")"
+  [[ "${MAC_TESTFLIGHT_QUEUE_WORKER:-}" == 1 || "${SOCIALHUB_TESTFLIGHT_BATCH:-}${SOCIALHUB_TESTFLIGHT_DIRECT:-}" == *1* ]] \
+    || die "Queue the release with mac_testflight_queue.py enqueue --app socialhub --commit SHA"
   [[ "${SOCIALHUB_TESTFLIGHT_BATCH:-}" == 1 ]] && batch_release=1
 else
   # A short simulator check holds the Xcode lock only for a bounded time.
