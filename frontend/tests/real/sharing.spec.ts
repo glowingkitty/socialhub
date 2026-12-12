@@ -4,6 +4,7 @@ import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, openAccount, signUp, type Account } from './backend';
 import { ownPostOnProfile } from '../latest-own-post';
+import { settled } from '../settle';
 
 // Changing who can see a post and share links against the real server (WASM core): Alice
 // moves an encrypted photo post between audiences, shares it by link, a browser without an
@@ -161,5 +162,52 @@ test('the author changes a post’s audience and shares it by link; stopping end
     await captions.save();
   } finally {
     for (const context of contexts) await context.close();
+  }
+});
+
+test('a guest opens prior revisions from an encrypted share link', async ({ page, browser }, info) => {
+  test.setTimeout(240_000);
+  const captions = proofCaptions(info);
+  const writer = account('sharehistory');
+  const context = await browser.newContext();
+  try {
+    const author = await context.newPage();
+    await signUp(author, writer);
+    const cli = cliDevice();
+    await cli.login(writer.email);
+    cli.run(['development-entitlement']);
+    const original = 'Tea on Saturday by the canal.';
+    const edited = 'Tea on Saturday at noon by the canal.';
+    await author.goto('/#posts');
+    await publishMet(author, original, await blocks(author));
+    const postId = (await author.locator('#main-content [data-pinned-post]').getAttribute('data-post-id'))!;
+    const card = await ownPostOnProfile(author, postId);
+    await card.getByRole('button', { name: 'Post options' }).click();
+    await author.getByRole('menuitem', { name: 'Edit post' }).click();
+    const edit = author.getByRole('dialog', { name: 'Edit post' });
+    await edit.getByRole('textbox', { name: 'Post text' }).fill(edited);
+    await edit.getByRole('button', { name: 'Save' }).click();
+    await expect(edit).toHaveCount(0);
+
+    await card.locator('[data-post-action="share"]').click();
+    const linkInput = card.getByRole('textbox', { name: 'Post link' });
+    await expect(linkInput).toHaveValue(/#k=/);
+    const link = await linkInput.inputValue();
+
+    captions.begin();
+    await page.goto(link);
+    const shared = page.getByRole('region', { name: 'Profile details' }).locator('[data-shared-visit]');
+    await expect(shared).toContainText(edited);
+    await shared.getByRole('button', { name: 'Post options' }).click();
+    await expect(page.getByRole('menuitem')).toHaveText('Edit history');
+    await page.getByRole('menuitem', { name: 'Edit history' }).click();
+    const history = page.getByRole('dialog', { name: 'Edit history' });
+    await expect(history.getByRole('listitem')).toContainText(original);
+    await settled(page);
+    await page.screenshot({ path: info.outputPath('shared-post-edit-history.png'), scale: 'css' });
+    captions.endStep('A guest opens a private link and reads the post’s previous version.');
+    await captions.save();
+  } finally {
+    await context.close();
   }
 });

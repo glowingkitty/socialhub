@@ -2279,9 +2279,9 @@ const realBackend: Backend = {
       await refreshFeed();
     },
     async openShared(token, key) {
-      let view: CorePost;
+      let view: CorePost & { previous_versions?: { revision: number; created_at: string; text: string; place: string | null }[] };
       try {
-        view = await core<CorePost>("shared_post_open", { token, key });
+        view = await core<typeof view>("shared_post_open", { token, key });
       } catch {
         // Stopped, expired or a cut-off link: the same plain answer for all of them.
         return null;
@@ -2296,6 +2296,10 @@ const realBackend: Backend = {
         time: new Date(view.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
         // Shown without any audience label (PostCard `sharedLink`).
         audience: "public", liked: false, likes: 0, comments: [],
+        editedAt: view.edited_at ?? undefined,
+        previousVersions: view.previous_versions?.map(({ revision, created_at, text, place }) => ({
+          revision, createdAt: created_at, text, place: place ?? undefined,
+        })),
         ...(location ? { location } : {}),
       };
       const authorId = view.author_id ? personId(view.author_id) : undefined;

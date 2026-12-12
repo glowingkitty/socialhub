@@ -124,7 +124,7 @@ extension AppModel {
                                               createdAt: now.addingTimeInterval(-2 * day), seen: true,
                                               link: "/profile/own/posts/post-reported?notice=notice-1#posts")]
             demoModeration = store
-        case "previousVersions", "guestHistory":
+        case "previousVersions", "guestHistory", "sharedHistory":
             let publicReader = variant == "guestHistory"
             let author = publicReader ? PublicPreviewAPI.authorPrefix + "lena" : "lena"
             var edited = post("seed-edit-history", author: author, audience: publicReader ? "public" : "met", text: "Meet for tea on Saturday at noon.")
@@ -136,7 +136,11 @@ extension AppModel {
                 PostEditVersion(revision: 0, createdAt: SharedFormatters.parseISO("2026-11-30T08:51:00Z") ?? now,
                                 text: "Meet for tea on Saturday."),
             ]
+            if variant == "sharedHistory" { edited.sharedByLink = true }
             state.posts.insert(edited, at: 0)
+            if variant == "sharedHistory" {
+                openSharedLink(ShareLinkTarget(token: ShareLinks.demoToken(postId: edited.id), key: ShareLinks.demoKey))
+            }
         case "card":
             if let index = state.posts.firstIndex(where: { $0.id == "drawing" }) {
                 state.posts[index].editedAt = SharedFormatters.parseISO("2026-11-30T09:12:00Z")

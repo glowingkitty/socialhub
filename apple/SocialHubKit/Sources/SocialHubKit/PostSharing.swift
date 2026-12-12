@@ -223,6 +223,8 @@ public enum ShareLinks {
                         image: post.image, imageAlt: post.imageAlt, video: post.video, mediaLayout: post.mediaLayout,
                         ai: post.ai, liked: false, likes: 0, comments: [], location: post.location)
         view.createdAt = post.createdAt
+        view.editedAt = post.editedAt
+        view.previousVersions = post.previousVersions
         view.attachments = post.attachments
         view.aiMedia = post.aiMedia
         view.mediaCount = post.mediaCount
@@ -468,6 +470,7 @@ extension LivePosts {
         post.moderationReason = nil
         post.sharedByLink = nil
         post.live = nil
+        post.previousVersions = json["previous_versions"].array?.compactMap(PostEditVersion.init)
         return SharedPostView(post: post, author: json["author"].text ?? "", corePostId: id, media: media(json),
                               authorCoreId: json["author_id"].text.flatMap { $0.isEmpty ? nil : $0 })
     }

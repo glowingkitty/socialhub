@@ -361,6 +361,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - Post edit cutoffs and history. Kit `ModerationTests` checks the three rejection messages and
   dates and fields in the history response. `ModerationUITests` drives all three rejection states
   and opens two versions as a reader, with names matching the web reference screenshots.
+  `PostSharingTests` checks the prior versions returned for private links. The
+  `post-edit-history-shared` XCUITest shows Edit history as the only menu action.
 
 - Image protection. `ProfileCropTests.testNormalizedFaceBoundsDetermineTheSquareCrop` covers the
   shared face geometry. `ProfileImagesUITests` includes the `faceCrop` picker state.
@@ -3830,7 +3832,8 @@ display available transcripts and currently have no voice transcription engine.
 - Post edit rules and history. Phone and laptop web captures show the three rejection messages and
   the reader’s list of prior versions. The SwiftUI source uses the same menu order, text, dated
   rows and Done action. History spacing, typography, and focus still need a native simulator
-  comparison. Private share links still show the latest revision only on both platforms.
+  comparison. Private share links show the history encrypted for the same key and audience on
+  both clients. Simulator proof of the shared-link menu and history sheet is pending.
 
 - Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). The web references and SwiftUI view review agree on the account rows, actions, defaults and public audience toggles. OS paste and keyboard behavior are allowed differences. The TestFlight invitation belongs to the browser landing screen and Core Spotlight belongs to iOS/iPadOS system search. Simulator evidence is still needed for the native screens and index lifecycle.
 

@@ -48,6 +48,8 @@ import { avatarSrc, picturePlaceholder, pictureSrc, videoOff } from "#lib/media"
 import { t } from "#lib/i18n";
 import { formatList } from "#lib/i18n/format";
 import { dayFirstDate, type PlainKey } from "#lib/moderation-copy";
+const sharedEditHistory = async (post: Post) => post.previousVersions ?? [];
+
 interface Props {
   post: Post & {
     video?: string;
@@ -117,7 +119,8 @@ export default function PostCard(props: Props) {
   // Demo filler (demo-filler.ts): likes stay on this device, nothing else is sent.
   const dummy = !!props.dummy || !!post.dummy;
   const canManage = !shared && !props.guestPublic && !dummy && !!(own ? posts.remove : posts.report);
-  const canReadHistory = !shared && !dummy && !!post.editedAt && !!posts.editHistory &&
+  const getEditHistory = shared ? (post.previousVersions?.length ? sharedEditHistory : undefined) : posts.editHistory;
+  const canReadHistory = !dummy && !!post.editedAt && !!getEditHistory &&
     (!post.status || post.status === "published");
   const shareable = !dummy && (!post.status || post.status === "published");
   async function setProfilePin() {
@@ -483,8 +486,8 @@ export default function PostCard(props: Props) {
       ) : null}
       {dialog === "report" && <PostReport post={post} authorName={postAuthorName(author, post, shared, own)}
         onClose={() => setDialog("")} />}
-      {dialog === "history" && posts.editHistory && (
-        <PostEditHistory post={post} getHistory={posts.editHistory} onClose={() => setDialog("")} />
+      {dialog === "history" && getEditHistory && (
+        <PostEditHistory post={post} getHistory={getEditHistory} onClose={() => setDialog("")} />
       )}
       {dialog === "edit" && posts.edit ? (
         <PostEditDialog post={post} onClose={() => setDialog("")}

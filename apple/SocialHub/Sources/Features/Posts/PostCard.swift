@@ -408,7 +408,7 @@ struct PostCard: View {
 
     /// Delete your own post or report someone else's (web `canManage`).
     private func showsOptions(_ item: Post) -> Bool {
-        guard !shared else { return false }
+        if shared { return item.editedAt != nil && item.previousVersions?.isEmpty == false }
         if PublicPreviewAPI.isPublicAuthor(item.authorId) { return item.editedAt != nil }
         return model.canManagePost(item)
     }
