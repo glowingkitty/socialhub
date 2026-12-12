@@ -22,7 +22,7 @@ import { requestFields } from "#lib/diagnostics/log";
  */
 // `socialhub-web-core` is the wasm-bindgen output of scripts/build-web-core.sh (git-ignored); type checks
 // without a WASM build fall back to the checked-in declarations in web-core.d.ts.
-import init, { WebCore } from "socialhub-web-core";
+import init, { mediaProvenance, WebCore } from "socialhub-web-core";
 import wasmUrl from "socialhub-web-core-wasm?url";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -316,6 +316,13 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
   if (m.testAccount) testAccount = m.testAccount;
   if (m.op === "start") return { result: await start(m.apiUrl!, "quiet") };
   if (m.op === "take_over") return { result: await start(m.apiUrl!, "take") };
+  if (m.op === "media_provenance") {
+    wasm ??= init({ module_or_path: wasmUrl });
+    await wasm;
+    const { file } = m.args as { file: Blob };
+    const format = file.type || (file instanceof File ? file.name.split(".").at(-1) : "");
+    return { result: mediaProvenance(file, format || "") };
+  }
   if (m.op === "diagnostic_report") {
     apiUrl = m.apiUrl!;
     wasm ??= init({ module_or_path: wasmUrl });

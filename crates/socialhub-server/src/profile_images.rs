@@ -105,6 +105,8 @@ struct CheckRequest {
     /// medium ≈1024, large ≈2048]` (older clients: `[thumb ≈480, large ≈1280]`), backgrounds
     /// `[card, header]`, group photos `[thumb, large]`.
     variants: Vec<String>,
+    #[serde(default)]
+    ai_provenance: Value,
 }
 
 fn reject(code: &str) -> ApiError {
@@ -314,10 +316,12 @@ async fn check(
     }
     // 3. Nudity and AI generation on the largest variant: Sightengine,
     //    or Jev's reading of the same photo when Sightengine can't answer.
+    let declared = matches!(d.kind.as_str(), "public" | BACKGROUND)
+        && crate::moderation_flow::positive_provenance(&d.ai_provenance);
     let ai_settings = &s.settings.ai_detection;
     let largest = images.last().expect("one variant");
     let models = "genai,nudity-2.1";
-    let analysis = if ai_settings.provider == "none" {
+    let analysis = if declared || ai_settings.provider == "none" {
         Err(crate::ai_detect::Failure::NotConfigured)
     } else if let Some(problem) = crate::provider_health::paused(&s, "sightengine").await {
         // It failed moments ago: don't make this upload wait for it again.
@@ -329,6 +333,16 @@ async fn check(
     // is then checked for AI generation again later (ai_recheck.rs) and its label updated.
     let mut deferred: Option<&'static str> = None;
     let (ai_generated, explicit, checked_by) = match analysis {
+        _ if declared => {
+            // A positive declaration changes the AI label only. Jev still has to answer
+            // the independent nudity check before this public image can be saved.
+            let explicit = verdict
+                .photo
+                .as_ref()
+                .ok_or_else(|| unavailable("jev", "moderation_unavailable"))?
+                .explicit;
+            (None, explicit, "jev")
+        }
         Ok(analysis) => {
             crate::provider_health::worked(&s, "sightengine").await;
             (
@@ -365,7 +379,7 @@ async fn check(
             }
         }
     };
-    let ai = ai_generated.is_some_and(|g| g >= ai_settings.threshold);
+    let ai = declared || ai_generated.is_some_and(|g| ai_settings.labels(g));
     let code = if explicit >= crate::ai_detect::EXPLICIT_AT {
         Some("image_explicit")
     } else {

@@ -601,7 +601,7 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
   async confirmPhoto(person, check, yes) {
     await core("profile_photo_confirm", { person: person.replace(/^acct:/, ""), check_id: check, looks_like_them: yes });
   },
-  async set(kind, { small, medium, large }, options) {
+  async set(kind, { small, medium, large, aiProvenance }, options) {
     if (session.phase !== "signed_in") throw new Error("403: account_required");
     if (kind === "private") {
       const { checkPrivatePhoto } = await import("../private-photo/check");
@@ -609,7 +609,7 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
     }
     const r = await core<{ kind: string; ai?: boolean; version?: number; verification?: PictureVerification }>(
       kind === "private" ? "private_profile_image_set_checked" : "profile_image_set",
-      { kind, small: await base64(small), medium: await base64(medium), ...(options?.samePicture ? { same_picture: true } : {}) },
+      { kind, small: await base64(small), medium: await base64(medium), ai_provenance: aiProvenance, ...(options?.samePicture ? { same_picture: true } : {}) },
       await large.arrayBuffer());
     const url = URL.createObjectURL(small);
     setOwnImage(kind, { url, ai: kind === "public" && !!r.ai, sizes: 3 });
@@ -2495,6 +2495,8 @@ const realBackend: Backend = {
     await refreshConnections();
   },
   ensureIdentity: ensureGuestIdentity,
+  readAiProvenance: (file, signal) =>
+    core<import("./media-provenance").AiProvenance | undefined>("media_provenance", { file }, undefined, { signal }),
   canAttachFiles: () => session.phase === "signed_in",
   canCreateGroups: () => session.phase === "signed_in",
   profileImages,

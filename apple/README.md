@@ -139,6 +139,15 @@ App Store Connect manages the distribution territories. For French App Store dis
 upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
+
+- Public media provenance (12 Dec 2026). iPhone, iPad and Mac use the same local Rust reader and
+  positive declaration as the web. `PostComposerTests.testDeclaredAiNeedsNeitherAProviderCheckNorAnExportMarker`
+  covers the upload arguments, direct label and audience changes.
+  `PostComposerUITests.testDeclaredAiShowsTheExistingLabelWithoutACheckingState` takes
+  `post-composer-aiDeclared`, matching the web reference. The existing AI badge and composer hint
+  are shared with the detector path. Source comparison covers the original-file pickers, manifest,
+  and public versus private draft states.
+
 - Post photos that can't be loaded (12 Dec 2026, iPhone build 202612120018: every post photo,
   own posts included, stayed a grey box). Cause: decrypted post media is written with complete
   file protection; a call or push that started the app while the iPhone was locked made every
@@ -187,7 +196,9 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   post that isn't here shows the neutral card, which opens nothing; screenshot
   `<device>-light-chat-shared-post` against the web state `chat-shared-post`). Kit and kit tests
   compiled on Linux (`swift build --build-tests`; Linux XCTest can't list the kit's `@MainActor`
-  tests, so none ran); app, Watch and UI test files not compiled here. No Apple tests on the Mac.
+  tests, so none ran). The simulator run of `ChatSharedItemsUITests` and `ChatMentionsUITests` was
+  tried on 761ce274 and refused (Mac simulator jobs now go through the hosted queue, which skips
+  private repos), so app, Watch and UI tests stay unrun until the batched TestFlight build compiles them.
 - People default order and "Shown around …" (12 Dec 2026, docs/specs/people-location.md). Kit:
   `PeopleOrderTests` (in town now / new people / met here / elsewhere, visiting, coarse location,
   names-only wire), updated `PeopleTests` and `CircleOrderTests` ("New people" kickers); compiled

@@ -91,24 +91,33 @@ pub fn registration_work(challenge_id: &str, nonce: &str, counter: u64, bits: u8
 }
 
 pub fn canonical(value: &Value) -> Result<Vec<u8>> {
-    fn validate(v: &Value) -> Result<()> {
+    fn validate(v: &Value, needs_sort: &mut bool) -> Result<()> {
         match v {
             Value::Number(n) => ensure!(n.is_i64() || n.is_u64(), "invalid_metadata"),
             Value::Array(a) => {
                 for v in a {
-                    validate(v)?;
+                    validate(v, needs_sort)?;
                 }
             }
             Value::Object(m) => {
+                *needs_sort |= !m.keys().is_sorted();
                 for v in m.values() {
-                    validate(v)?;
+                    validate(v, needs_sort)?;
                 }
             }
             _ => (),
         }
         Ok(())
     }
-    validate(value)?;
+    let mut needs_sort = false;
+    validate(value, &mut needs_sort)?;
+    // serde_json can use insertion-ordered maps when another dependency enables preserve_order.
+    // The existing wire format requires sorted keys regardless of how this binary was built.
+    if needs_sort {
+        let mut sorted = value.clone();
+        sorted.sort_all_objects();
+        return Ok(serde_json::to_vec(&sorted)?);
+    }
     Ok(serde_json::to_vec(value)?)
 }
 fn working_key(key: &[u8], context: &Value) -> Result<Zeroizing<[u8; 32]>> {
@@ -643,6 +652,15 @@ pub mod stream {
 #[cfg(test)]
 mod commitment_tests {
     use super::*;
+
+    #[test]
+    fn canonical_metadata_has_the_same_wire_order_with_or_without_insertion_order() {
+        let value: Value = serde_json::from_str(r#"{"z":[{"y":2,"a":1}],"a":0}"#).unwrap();
+        assert_eq!(
+            canonical(&value).unwrap(),
+            br#"{"a":0,"z":[{"a":1,"y":2}]}"#
+        );
+    }
 
     #[test]
     fn a_post_key_commitment_binds_the_key_and_the_post() {

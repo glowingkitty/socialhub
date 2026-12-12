@@ -99,6 +99,7 @@ enum ProfileImageProcessing {
     }
 
     static func preparePictureNow(_ data: Data, crop: CropPoint, strokes: [InkStroke] = []) throws -> PreparedProfilePicture {
+        let provenance = MediaProvenance.image(data)
         let (source, oriented) = try open(data)
         let rect = ProfileCrop.rect(width: Double(oriented.width), height: Double(oriented.height),
                                     aspect: ProfileCrop.pictureAspect, point: crop)
@@ -112,8 +113,10 @@ enum ProfileImageProcessing {
                 let image = size == .large ? large : try PostMediaProcessing.scaled(large, maxEdge: max(pixels.width, pixels.height))
                 return try PostMediaProcessing.encodeJPEG(image, maxBytes: size.maxBytes)
             }
-            return PreparedProfilePicture(small: try encoded(.small), medium: try encoded(.medium), large: try encoded(.large),
-                                          width: large.width, height: large.height)
+            var picture = PreparedProfilePicture(small: try encoded(.small), medium: try encoded(.medium), large: try encoded(.large),
+                                                 width: large.width, height: large.height)
+            picture.aiProvenance = provenance
+            return picture
         } catch {
             throw ProfilePhotoError.unreadable
         }
@@ -126,6 +129,7 @@ enum ProfileImageProcessing {
     }
 
     static func prepareBackgroundNow(_ data: Data, crop: CropPoint, strokes: [InkStroke] = []) throws -> PreparedBackground {
+        let provenance = MediaProvenance.image(data)
         let (source, oriented) = try open(data)
         let rect = ProfileCrop.rect(width: Double(oriented.width), height: Double(oriented.height),
                                     aspect: ProfileCrop.headerAspect, point: crop)
@@ -135,10 +139,12 @@ enum ProfileImageProcessing {
             let projected = strokes.map { $0.projected(width: Double(oriented.width), height: Double(oriented.height), crop: rect) }
             let header = projected.isEmpty ? base : try DrawingRendering.flatten(base, width: base.width, height: base.height, strokes: projected)
             let card = try PostMediaProcessing.scaled(header, maxEdge: max(sizes.card.width, sizes.card.height))
-            return PreparedBackground(
+            var picture = PreparedBackground(
                 card: try PostMediaProcessing.encodeJPEG(card, maxBytes: ProfileBackgrounds.cardMaxBytes),
                 header: try PostMediaProcessing.encodeJPEG(header, maxBytes: ProfileBackgrounds.headerMaxBytes),
                 width: header.width, height: header.height)
+            picture.aiProvenance = provenance
+            return picture
         } catch {
             throw ProfilePhotoError.unreadable
         }

@@ -194,3 +194,58 @@ impl WebCore {
         self.0.master().as_str().map(str::to_owned)
     }
 }
+
+/// Bounded, seekable reads from the original File in the worker. Large videos are never copied
+/// into a single WASM allocation.
+struct OriginalFile {
+    blob: web_sys::Blob,
+    reader: web_sys::FileReaderSync,
+    offset: u64,
+    size: u64,
+}
+
+impl std::io::Read for OriginalFile {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        let count = self
+            .size
+            .saturating_sub(self.offset)
+            .min(out.len() as u64)
+            .min(1024 * 1024);
+        if count == 0 {
+            return Ok(0);
+        }
+        let end = self.offset + count;
+        let bytes = self
+            .blob
+            .slice_with_f64_and_f64(self.offset as f64, end as f64)
+            .and_then(|part| self.reader.read_as_array_buffer(&part))
+            .map_err(|_| std::io::Error::other("cannot read original media"))?;
+        Uint8Array::new(&bytes).copy_to(&mut out[..count as usize]);
+        self.offset = end;
+        Ok(count as usize)
+    }
+}
+
+impl std::io::Seek for OriginalFile {
+    fn seek(&mut self, position: std::io::SeekFrom) -> std::io::Result<u64> {
+        use std::io::SeekFrom;
+        let next = match position {
+            SeekFrom::Start(next) => Some(next),
+            SeekFrom::End(delta) => self.size.checked_add_signed(delta),
+            SeekFrom::Current(delta) => self.offset.checked_add_signed(delta),
+        };
+        self.offset = next.ok_or(std::io::ErrorKind::InvalidInput)?;
+        Ok(self.offset)
+    }
+}
+
+#[wasm_bindgen(js_name = mediaProvenance)]
+pub fn media_provenance(blob: web_sys::Blob, format: &str) -> Option<String> {
+    let source = OriginalFile {
+        size: blob.size() as u64,
+        blob,
+        reader: web_sys::FileReaderSync::new().ok()?,
+        offset: 0,
+    };
+    crate::declared_ai(source, format).map(str::to_owned)
+}

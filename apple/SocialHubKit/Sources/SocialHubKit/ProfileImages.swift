@@ -287,6 +287,7 @@ public enum ProfileImageSize: String, CaseIterable, Sendable {
 
 /// A profile picture prepared on this device in its three sizes (web `prepareProfilePicture`).
 public struct PreparedProfilePicture: Equatable, Sendable {
+    public var aiProvenance: AiProvenance?
     public var small: Data
     public var medium: Data
     public var large: Data

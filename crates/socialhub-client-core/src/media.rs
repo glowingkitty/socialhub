@@ -820,6 +820,9 @@ impl<T: Transport> Client<T> {
             Ok(fresh)
         };
         let mut out = copy(self, manifest)?;
+        if scope == "post" && manifest["ai_provenance"].is_object() {
+            out["ai_provenance"] = manifest["ai_provenance"].clone();
+        }
         for field in ["preview", "feed", "poster"] {
             if manifest[field].is_object() {
                 out[field] = copy(self, &manifest[field])?;

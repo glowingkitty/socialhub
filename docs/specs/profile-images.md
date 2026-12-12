@@ -89,7 +89,7 @@ in order, and stores **only the outcome and the SHA-256 of each variant** (`imag
 4. Sightengine on the large variant: explicit nudity or sexual content (`image_explicit`; the
    Instagram-like standard: swimwear, bikinis and swimming shorts are fine; sexual activity,
    sexual display and erotica are not, at probability ≥ 0.5) and AI generation (the "AI
-   generated" label at the AI threshold, default 0.8). Models `genai,nudity-2.1`; no face check.
+   generated" label at the AI threshold, default 0.90). Models `genai,nudity-2.1`; no face check.
 
 Jev's call for a profile picture also asks its photo questions (AI-generated or drawn, nudity or
 sexual content) in the same request. When Sightengine can't answer (step 4), these answers decide

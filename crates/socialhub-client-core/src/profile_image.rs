@@ -181,7 +181,7 @@ impl<T: Transport> Client<T> {
         medium: &[u8],
         large: &[u8],
     ) -> Result<Value> {
-        self.set_profile_image_variants(kind, &[small, medium, large], false)
+        self.set_profile_image_variants(kind, &[small, medium, large], false, None)
     }
 
     /// Reposition the public picture: the same picture in a new crop. It stays the same picture
@@ -194,7 +194,7 @@ impl<T: Transport> Client<T> {
         medium: &[u8],
         large: &[u8],
     ) -> Result<Value> {
-        self.set_profile_image_variants(kind, &[small, medium, large], true)
+        self.set_profile_image_variants(kind, &[small, medium, large], true, None)
     }
 
     /// A verified person's new private picture that this device found to clearly show the same
@@ -213,21 +213,22 @@ impl<T: Transport> Client<T> {
             crate::verification::METHODS.contains(&method),
             "invalid_verification"
         );
-        self.set_profile_image_variants("private", &[small, medium, large], false)
+        self.set_profile_image_variants("private", &[small, medium, large], false, None)
     }
 
     /// The older two-size upload (`thumb` ≈480 px, `large` ≈1280 px), still accepted so older
     /// apps keep working; such a picture is backfilled to three sizes later (server for the
     /// public one, the owner's device for the private one; profile_image_backfill.rs).
     pub fn set_profile_image(&mut self, kind: &str, thumb: &[u8], large: &[u8]) -> Result<Value> {
-        self.set_profile_image_variants(kind, &[thumb, large], false)
+        self.set_profile_image_variants(kind, &[thumb, large], false, None)
     }
 
-    fn set_profile_image_variants(
+    pub fn set_profile_image_variants(
         &mut self,
         kind: &str,
         variants: &[&[u8]],
         same_picture: bool,
+        ai_provenance: Option<&str>,
     ) -> Result<Value> {
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(matches!(kind, "public" | "private"), "invalid_image_kind");
@@ -235,7 +236,10 @@ impl<T: Transport> Client<T> {
         // The legacy check uploads plaintext. Pause private changes until a local check is available.
         ensure!(kind != "private", "503: image_check_paused");
         let wire: Vec<String> = variants.iter().map(encoded).collect();
-        let check = self.post_json("/images/check", json!({"kind":kind,"variants":wire}))?;
+        let check = self.post_json(
+            "/images/check",
+            image_check_request(kind, &wire, ai_provenance),
+        )?;
         let check_id = text(&check["check_id"])?.to_owned();
         let r = self.call(
             "PUT",
@@ -704,6 +708,17 @@ impl<T: Transport> Client<T> {
         header: &[u8],
         crop: &Value,
     ) -> Result<Value> {
+        self.set_profile_background_with_provenance(kind, card, header, crop, None)
+    }
+
+    pub fn set_profile_background_with_provenance(
+        &mut self,
+        kind: &str,
+        card: &[u8],
+        header: &[u8],
+        crop: &Value,
+        ai_provenance: Option<&str>,
+    ) -> Result<Value> {
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(matches!(kind, "public" | "private"), "invalid_image_kind");
         ensure!(valid_crop(crop), "invalid_crop");
@@ -712,7 +727,11 @@ impl<T: Transport> Client<T> {
         ensure!(kind == "public", "503: image_check_paused");
         let check = self.post_json(
             "/images/check",
-            json!({"kind":"background","variants":[encoded(card),encoded(header)]}),
+            image_check_request(
+                "background",
+                &[encoded(card), encoded(header)],
+                ai_provenance,
+            ),
         )?;
         let check_id = text(&check["check_id"])?.to_owned();
         let r = self.call(
@@ -931,6 +950,16 @@ fn qr_thumbnail(bytes: &[u8]) -> Result<Vec<u8>> {
         }
     }
     anyhow::bail!("photo_too_large")
+}
+
+fn image_check_request(kind: &str, variants: &[String], source: Option<&str>) -> Value {
+    let mut request = json!({"kind":kind,"variants":variants});
+    if matches!(kind, "public" | "background") {
+        if let Some(source @ ("c2pa" | "iptc")) = source {
+            request["ai_provenance"] = json!({"version":1,"source":source});
+        }
+    }
+    request
 }
 
 #[cfg(test)]

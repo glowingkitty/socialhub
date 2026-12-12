@@ -50,10 +50,10 @@ extension LiveSession: ProfileBackgroundBackend {
             if let evidence = try await privateBackgroundEvidence(picture) { args["evidence"] = evidence }
             result = try await call("private_profile_background_set_checked", .object(args), bytes: picture.header)
         } else {
-            result = try await call("profile_background_set", ["kind": .string(kind.rawValue),
-                                                               "card": .string(picture.card.base64EncodedString()),
-                                                               "crop": crop.wire],
-                                    bytes: picture.header)
+            var args: JSONValue = ["kind": .string(kind.rawValue),
+                                   "card": .string(picture.card.base64EncodedString()), "crop": crop.wire]
+            if let source = picture.aiProvenance { args["ai_provenance"] = .string(source.rawValue) }
+            result = try await call("profile_background_set", args, bytes: picture.header)
         }
         let ai = result["ai"].bool == true
         setOwnBackground(kind, ProfileBackground(card: profileImageStore.add(picture.card, name: "me-background-\(kind.rawValue)-card"), // i18n-ignore: image cache key

@@ -318,7 +318,7 @@ async fn recheck_post(
             .map(|(_, i)| i)
             .unwrap_or_default();
         let p = ai_score(s, &images).await?;
-        (p, p >= s.settings.ai_detection.threshold)
+        (p, s.settings.ai_detection.labels(p))
     };
     // Same label as a check up front; only if the post still shows exactly this media.
     let mut tx = s.pool.begin().await.map_err(db)?;
@@ -406,7 +406,7 @@ async fn recheck_picture(
         return Ok(Outcome::Stale);
     };
     let p = ai_score(s, std::slice::from_ref(&image)).await?;
-    let is_ai = p >= s.settings.ai_detection.threshold;
+    let is_ai = s.settings.ai_detection.labels(p);
     let score = (p * 1000.0).round() / 1000.0;
     // Public pictures and backgrounds may be AI-generated: they get the label, nothing else.
     let updated = sqlx::query(

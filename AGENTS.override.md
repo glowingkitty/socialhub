@@ -27,7 +27,7 @@
   then register it for the shared TestFlight batch with `scripts/testflight-batch.sh request`.
   Run full test suites only in E2B, away from the dev server.
 - Introduce a development branch after the final product name and payments are in place.
-- Ask Marco only about decisions involving costs, production, security, legal matters or architecture.
+- Handle routine build and queue operations directly, including unblocking, requeueing, clearing confirmed stale locks and retrying. Ask Marco only about decisions involving costs, production, security or privacy trade-offs, architecture, legal matters, data deletion or publishing.
 
 ## On-device AI model downloads (Marco’s rule, 12 Dec 2026)
 

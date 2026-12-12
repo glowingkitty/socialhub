@@ -6,6 +6,7 @@ import { EditorIconSvg } from "./PhotoEditorIcons";
 import PhotoEditor from "./PhotoEditor";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { backend } from "#lib/backend";
+import { mediaProvenance } from "#lib/backend/media-provenance";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import type { ItemMedia } from "#lib/backend/types";
 import { POST_MEDIA_ACCEPT, isPostVideo, preparePostMedia, type PreparedPostMedia } from "#lib/demo-post-media";
@@ -78,8 +79,10 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
     for (const file of chosen) {
       setPreparing((n) => n + 1);
       try {
+        const provenance = uploads ? mediaProvenance(file) : undefined;
         const source = await rasterAttachment(file);
         const prepared: PreparedPostMedia = await preparePostMedia(source);
+        prepared.aiProvenance = await provenance;
         if (prepared.kind === "image") originals.current.set(prepared.id, { source, edit: null, kept: true });
         uploads?.add(prepared);
         const next = max === 1 ? [prepared] : [...latest.current, prepared];

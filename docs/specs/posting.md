@@ -92,7 +92,8 @@ Owner decision, 30 Nov 2026. Implemented in web, shared core and server; the App
   `http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia`) into the file and
   every variant (JPEG APP1, PNG iTXt `XML:com.adobe.xmp`, WebP `XMP ` chunk with VP8X, MP4 XMP
   `uuid` box at the end). Media that are not AI get **no field** (never "digitalCapture": nothing
-  proves a camera took them). No C2PA or other content credentials. Leaving the public audience
+  proves a camera took them). Original provenance is removed from the file and travels as the
+  small manifest flag described under “AI labels”. Leaving the public audience
   uploads the item again without the marker (Met and close-friends media are never checked and
   carry no field); returning to Everyone reuses the item's verdict without a new check. Posting a
   public draft waits for every item's check (a failed check is retried once), so the stored bytes
@@ -244,13 +245,31 @@ checked like a public post and the same rules apply (see "Strikes" and "Reports"
 
 ## AI labels
 
-Public photos and videos are checked for AI generation or modification (Sightengine `genai`;
-`ai_detect.rs`): one image per photo (the feed variant), a video's poster plus its keyframes.
-Media scoring at or above the threshold (0.8) get the "AI generated" label on the post, in the
-grid and in the viewer. Met and close-friends media are end-to-end encrypted and never sent.
+Web and Apple read the original public photo or video on the device before resizing, metadata
+stripping, transcoding or frame extraction. C2PA must validate both the asset binding and the
+signature against the bundled C2PA conformance trust list (snapshot
+`c68494b5954bcd19ec528d092377665ae9f62879`). The reader checks the active manifest's actions and
+uses no remote manifests or online revocation requests. IPTC Digital Source Type is an uploader
+self-declaration. The accepted IPTC values are `trainedAlgorithmicMedia` and
+`compositeWithTrainedAlgorithmicMedia`. Ordinary edits and computational photography fall
+through to detection. Supported embedded XMP inputs include JPEG, PNG, WebP and MP4/MOV XMP
+UUID boxes. Unreadable or unsupported provenance falls through to detection.
 
-**At upload, not only at Post** (owner decision, 29 Nov 2026): while a draft is public, the
-composer asks for each item's check as soon as its upload is complete
+The device includes only `ai_provenance: {version: 1, source: "c2pa" | "iptc"}` in the
+signed post media manifest. The same positive-only flag is available on checked public profile
+pictures and backgrounds. The flag adds the label and bypasses Sightengine for that item,
+including its video frames. Independent guidelines, explicit-content and required
+known-content safety checks still run. The original metadata and credentials do not travel
+with the prepared file. [C2PA trust list](https://github.com/c2pa-org/conformance-public/tree/c68494b5954bcd19ec528d092377665ae9f62879/trust-list) · [IPTC source types](https://cv.iptc.org/newscodes/digitalsourcetype/)
+
+Without a positive declaration, Sightengine `genai` checks the photo's feed variant or the
+video's poster and keyframes. Use the maximum full-precision score and label at or above 0.90.
+Deployments may raise the cutoff. The previous default was 0.80. Below the cutoff, on failure
+or while a retry is pending, the UI shows no AI label. Met and close-friends media are
+end-to-end encrypted and never sent to Sightengine.
+
+**At upload, not only at Post** (owner decision, 29 Nov 2026): the public composer shows
+a local declaration directly. For the other items the composer asks for each item's check as soon as its upload is complete
 (`POST /media/ai-check` with the item's manifest; web-core and Apple op `media_ai_check`). The tile
 shows a quiet "checking" dot, then, for AI media, the same AI label as published posts with the
 hint "This looks AI-generated. It will be labelled as AI on your post." Typing and adding media

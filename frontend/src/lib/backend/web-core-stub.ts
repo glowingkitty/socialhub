@@ -10,3 +10,7 @@ export default async function init() {
 }
 /** Stand-in for the WASM file URL. */
 export const url = "";
+
+export function mediaProvenance() {
+  throw new Error("core_not_in_this_build");
+}

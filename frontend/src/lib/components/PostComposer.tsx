@@ -19,6 +19,7 @@ import Modal from "#lib/Modal";
 import "./ReportDialog.css";
 import { backend } from "#lib/backend";
 import { askAt } from "#lib/notification-ask-flow";
+import { mediaProvenance } from "#lib/backend/media-provenance";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { useGuestAccount } from "#lib/backend/guest";
 import type { MediaAiCheck, MediaUploadState, ModerationStanding, PostModeration, PublishAudience, PublishProgress, PublishResult } from "#lib/backend/types";
@@ -888,6 +889,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       controllers.current.set(tile.id, controller);
       state.preparing = [...state.preparing, tile];
       try {
+        // The original still carries provenance before HEIC conversion, canvas export or transcoding.
+        const provenance = document ? undefined : mediaProvenance(file, controller.signal);
         const source = video || document ? file : await rasterAttachment(file);
         const gps = !video && !document ? await photoGPS(source) : undefined;
         const prepared = document ? await preparePostDocument(file, tile.id) : await preparePostMedia(source, {
@@ -899,6 +902,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
             state.preparing = state.preparing.map((entry) => entry.id === tile.id ? { ...entry, progress: share } : entry);
           },
         });
+        const declaration = await provenance;
+        if (declaration) prepared.aiProvenance = declaration;
         if (!mounted.current || controller.signal.aborted) continue;
         if (!document) originals.current.set(prepared.id, { source, edit: null, kept: true });
         // Known content hashes first: an item the check flagged in this draft is never uploaded.

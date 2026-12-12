@@ -31,6 +31,8 @@
 use std::fmt;
 
 pub mod files;
+#[cfg(all(feature = "provenance", not(target_os = "watchos")))]
+pub mod provenance;
 pub use files::{clean_file, Cleaned};
 
 /// IPTC Digital Source Type for media made by a trained model (the AI marker's only value).

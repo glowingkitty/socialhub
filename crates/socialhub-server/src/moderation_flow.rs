@@ -45,6 +45,18 @@ fn manifest_shape(m: &Value) -> bool {
         && m["context"]["object_id"] == m["object_id"]
 }
 
+pub(crate) fn positive_provenance(flag: &Value) -> bool {
+    flag["version"] == 1 && matches!(flag["source"].as_str(), Some("c2pa" | "iptc"))
+}
+
+fn provenance_declared(m: &Value) -> bool {
+    m["document"].is_null()
+        && positive_provenance(&m["ai_provenance"])
+        && m["mime"]
+            .as_str()
+            .is_some_and(|mime| mime.starts_with("image/") || mime.starts_with("video/"))
+}
+
 fn plain_manifest(m: &Value) -> bool {
     manifest_shape(m)
         && m["mime"]
@@ -183,9 +195,8 @@ pub struct Collected {
     /// The guideline check's images per media item (for telling the author which one broke
     /// the guidelines).
     pub items: Vec<Vec<Image>>,
-    /// Items whose files carry the AI marker (IPTC Digital Source Type "trainedAlgorithmicMedia",
-    /// written by the author's device after an upload-time check said AI): labelled AI without
-    /// another provider call. Declaring AI only ever adds the label.
+    /// Items with a positive producer declaration or an older app's AI export marker.
+    /// Both can add a label without using the provider to score the item.
     pub declared: Vec<usize>,
 }
 
@@ -245,6 +256,9 @@ pub async fn collect(state: &AppState, media: &Value) -> Option<Collected> {
                 out.declared.push(index);
             }
             decoded.push((name, dhash(&img), bytes));
+        }
+        if provenance_declared(m) && !out.declared.contains(&index) {
+            out.declared.push(index);
         }
         let reference = decoded[0].1;
         if decoded
@@ -563,7 +577,24 @@ pub async fn moderate_post_nudged(
             if scheduled && pass.deferred.is_some() {
                 return still_pending(state, id, "sightengine_unavailable").await;
             }
-            let explicit_by = if scheduled_explicit {
+            let declared_explicit = if beta || scheduled {
+                false // Jev already read the complete set.
+            } else {
+                let items: Vec<_> = ai_items
+                    .iter()
+                    .filter(|(index, _)| provenance_declared(&payload["media"][*index]))
+                    .cloned()
+                    .collect();
+                if items.is_empty() {
+                    false
+                } else {
+                    match jev_beta_safety(state, &author, &items).await {
+                        Some(explicit) => explicit,
+                        None => return still_pending(state, id, "jev_unavailable").await,
+                    }
+                }
+            };
+            let explicit_by = if scheduled_explicit || declared_explicit {
                 Some("jev")
             } else if beta {
                 beta_explicit.then_some("jev")
@@ -894,6 +925,14 @@ pub fn ai_fingerprint(m: &Value) -> String {
     let mut ids = vec![];
     manifest_ids(m, &mut ids);
     ids.sort();
+    if provenance_declared(m) {
+        // A retry scheduled before a declaration arrived may be in flight for the same objects.
+        // Fence the old result without changing fingerprints for already queued ordinary media.
+        ids.push(format!(
+            "provenance:{}",
+            m["ai_provenance"]["source"].as_str().unwrap_or_default()
+        ));
+    }
     ids.join(",")
 }
 
@@ -909,6 +948,7 @@ async fn cached_ai(state: &AppState, m: &Value) -> Option<(f64, bool)> {
     .await
     .ok()
     .flatten()
+    .map(|(score, ai)| (score, ai && state.settings.ai_detection.labels(score)))
 }
 
 // These are independent checks of the exact renditions sent to the provider.
@@ -982,17 +1022,13 @@ async fn media_pass_of(
     ai_only: bool,
 ) -> MediaPass {
     let s = &state.settings.ai_detection;
-    if s.provider == "none" {
-        return MediaPass {
-            labels: Value::Null,
-            ..MediaPass::default()
-        };
-    }
     let mut labels = vec![];
     let mut fresh = vec![];
     for (index, _) in items {
         if declared.contains(index) {
             labels.push(json!({"index":index,"ai_generated":1.0,"ai":true}));
+        } else if s.provider == "none" {
+            continue;
         } else if let Some((score, ai)) = cached_ai(state, &media[*index]).await {
             labels.push(
                 json!({"index":index,"ai_generated":(score * 1000.0).round() / 1000.0,"ai":ai}),
@@ -1000,6 +1036,16 @@ async fn media_pass_of(
         } else {
             fresh.push(*index);
         }
+    }
+    if s.provider == "none" {
+        return MediaPass {
+            labels: if labels.is_empty() {
+                Value::Null
+            } else {
+                json!(labels)
+            },
+            ..MediaPass::default()
+        };
     }
     let (mut calls, mut nudity_missing) = (0, false);
     let mut explicit_items = vec![];
@@ -1010,6 +1056,9 @@ async fn media_pass_of(
         .await
         .map(|p| crate::ai_detect::paused_failure(&p));
     for (index, images) in items {
+        if provenance_declared(&media[*index]) {
+            continue;
+        }
         let label = fresh.contains(index);
         let mut best: Option<f64> = None;
         let mut explicit = false;
@@ -1055,7 +1104,7 @@ async fn media_pass_of(
             explicit_items.push(*index);
         }
         if let (true, Some(p)) = (label && failure.is_none(), best) {
-            labels.push(json!({"index":index,"ai_generated":(p * 1000.0).round() / 1000.0,"ai":p >= s.threshold}));
+            labels.push(json!({"index":index,"ai_generated":p,"ai":s.labels(p)}));
             fresh.retain(|i| i != index);
         }
     }
@@ -1203,7 +1252,10 @@ pub(crate) async fn recheck_nudity(
         return Ok(NudityRecheck::Stale);
     };
     let mut explicit = false;
-    for (_, images) in &collected.ai {
+    for (index, images) in &collected.ai {
+        if provenance_declared(&payload["media"][*index]) {
+            continue;
+        }
         for image in images {
             let a = crate::ai_detect::analyze_checked(
                 &state.settings.ai_detection,
@@ -1279,7 +1331,7 @@ pub(crate) async fn recheck_nudity(
 pub async fn ai_check_item(state: &AppState, owner: &str, m: &Value) -> Result<Option<Value>> {
     let s = &state.settings.ai_detection;
     let beta = state.settings.beta_media_exception();
-    if s.provider == "none" && !beta {
+    if s.provider == "none" && !beta && !provenance_declared(m) {
         return Ok(Some(json!({"ai":false,"checked":false})));
     }
     let Some(collected) = collect(state, &json!([m])).await else {
@@ -1306,10 +1358,10 @@ pub async fn ai_check_item(state: &AppState, owner: &str, m: &Value) -> Result<O
         ),
         beta_check,
     );
-    if s.provider == "none" {
+    if s.provider == "none" && collected.declared.is_empty() {
         return Ok(Some(json!({"ai":false,"checked":false})));
     }
-    if let Some((score, ai)) = known_ai {
+    if let Some((score, ai)) = known_ai.filter(|_| collected.declared.is_empty()) {
         return Ok(Some(
             json!({"ai":ai,"ai_generated":(score * 1000.0).round() / 1000.0,"cached":true}),
         ));

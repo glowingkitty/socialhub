@@ -43,6 +43,10 @@ public struct PostDocument: Codable, Hashable, Sendable {
     }
 }
 
+public enum AiProvenance: String, Codable, Hashable, Sendable {
+    case c2pa, iptc
+}
+
 public struct PreparedPostMedia: Codable, Hashable, Identifiable, Sendable {
     public enum Kind: String, Codable, Sendable { case image, video, audio }
 
@@ -57,6 +61,7 @@ public struct PreparedPostMedia: Codable, Hashable, Identifiable, Sendable {
     public var audioTranscript: PostAudioTranscript?
     public var drawing: DrawingVectors?
     public var fromCamera: Bool?
+    public var aiProvenance: AiProvenance?
     public var document: PostDocument? = nil
     /// Videos: the poster frame at full size.
     public var hasPoster: Bool
@@ -256,7 +261,10 @@ public final class PostUploadQueue {
             if entry.handle == nil {
                 var options: JSONValue = [:]
                 if let chat { options["chat"] = .string(chat) }
-                else if entry.wantsMarker { options["ai"] = .bool(true) }
+                else {
+                    if entry.wantsMarker { options["ai"] = .bool(true) }
+                    if let source = item.aiProvenance { options["ai_provenance"] = .string(source.rawValue) }
+                }
                 let begun = try await core(item.isAudio ? "post_audio_begin" : "media_begin", options, try await read(item, .full))
                 entry.marked = entry.wantsMarker
                 guard let handle = begun["handle"].text else { throw CoreError("invalid_media_handle") }
@@ -336,6 +344,10 @@ public final class PostUploadQueue {
               let handle = entry.handle else { return }
         if entry.ai == .checking { return }
         if case .done = entry.ai { return }
+        if entry.item.aiProvenance != nil {
+            setAi(entry, .done(ai: true))
+            return
+        }
         entry.aiRun += 1
         let run = entry.aiRun
         setAi(entry, .checking)
@@ -440,7 +452,7 @@ public final class PostUploadQueue {
                 checkAi(item.id)
                 await entry.aiTimer?.value
             }
-            let needsMarker = publicDraft && chat == nil && entry.ai?.labelled == true
+            let needsMarker = publicDraft && chat == nil && item.aiProvenance == nil && entry.ai?.labelled == true
             if entry.state.phase == .uploaded, !entry.cancelled, entry.marked != needsMarker {
                 drop(entry)
                 entry.wantsMarker = needsMarker

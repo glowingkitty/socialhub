@@ -220,7 +220,7 @@ export const profileBackgrounds: ProfileBackgroundsBackend = {
   available: () => session.phase === "signed_in",
   // A background still loading is not one the sheet can reposition or remove yet.
   current: (kind) => (own[kind]?.loading ? null : own[kind]),
-  async set(kind, { card, header }, c) {
+  async set(kind, { card, header, aiProvenance }, c) {
     if (session.phase !== "signed_in") throw new Error("403: account_required");
     let r: { ai?: boolean };
     if (kind === "private") {
@@ -229,7 +229,7 @@ export const profileBackgrounds: ProfileBackgroundsBackend = {
       await checkPrivateBackground(header);
       r = await core<{ ai?: boolean }>("private_profile_background_set_checked", { card: await base64(card), crop: cropToWire(c) }, await header.arrayBuffer());
     } else {
-      r = await core<{ ai?: boolean }>("profile_background_set", { kind, card: await base64(card), crop: cropToWire(c) }, await header.arrayBuffer());
+      r = await core<{ ai?: boolean }>("profile_background_set", { kind, card: await base64(card), crop: cropToWire(c), ai_provenance: aiProvenance }, await header.arrayBuffer());
     }
     const cardUrl = URL.createObjectURL(card);
     const headerUrl = URL.createObjectURL(header);

@@ -183,6 +183,29 @@ test('an AI-generated public photo carries only the IPTC Digital Source Type mar
   expectClean(saved.bytes, true, 'download');
 });
 
+test('IPTC AI edits in the original bypass the detector and publish clean bytes @phone', async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  await ready(page, 'metadeclared');
+  let checks = 0;
+  page.on('request', (request) => { if (request.url() === API_URL + '/media/ai-check') checks++; });
+  const image = withPhoneMetadata(await drawn(page, '#1e78c8'));
+  const packet = Buffer.from('http://ns.adobe.com/xap/1.0/\0'
+    + '<rdf:Description xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
+    + 'xmlns:p="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" '
+    + 'p:DigitalSourceType="https://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia"/>');
+  const original = Buffer.concat([image.subarray(0, 2), segment(0xe1, packet), image.subarray(2)]);
+  const composer = await attach(page, { name: 'edited.jpg', mimeType: 'image/jpeg', buffer: original }, 'photo');
+  await audience(composer, 'Everyone');
+  await expect(composer.locator('[data-ai-check="ai"]')).toBeVisible();
+  await page.screenshot({path: testInfo.outputPath('provenance-composer.png')});
+  const { pin, result } = await post(page, composer, 'Blue door, generatively edited.');
+  expect(checks).toBe(0);
+  expect(result.moderation.ai_detection_calls).toBe(0);
+  await expect(pin.locator('[data-media-badge="ai"]').first()).toBeVisible();
+  await page.screenshot({path: testInfo.outputPath('provenance-published.png')});
+  expectClean((await download(page, pin, 'Download photo')).bytes, false, 'declared photo');
+});
+
 /** The fixture video with a capture date, a location, a camera make and a day in its header. */
 function phoneVideo() {
   const b = Buffer.from(readFileSync(new URL('../fixtures/video/h264.mp4', import.meta.url)));

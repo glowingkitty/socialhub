@@ -137,6 +137,58 @@ fn guarded(body: impl FnOnce() -> Result<Value>) -> *mut c_char {
     to_c(envelope(result))
 }
 
+#[cfg(not(target_os = "watchos"))]
+fn provenance_code(source: Option<&str>) -> u8 {
+    match source {
+        Some("c2pa") => 1,
+        Some("iptc") => 2,
+        _ => 0,
+    }
+}
+
+/// Read the original image, independently of any authenticated core session.
+///
+/// # Safety
+/// `bytes` must point to `len` readable bytes for the duration of the call.
+#[cfg(not(target_os = "watchos"))]
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_image_provenance(bytes: *const u8, len: usize) -> u8 {
+    catch_unwind(|| {
+        if bytes.is_null() || len == 0 || len > isize::MAX as usize {
+            return 0;
+        }
+        let bytes = unsafe { std::slice::from_raw_parts(bytes, len) };
+        provenance_code(socialhub_web_core::declared_ai(
+            std::io::Cursor::new(bytes),
+            "",
+        ))
+    })
+    .unwrap_or(0)
+}
+
+/// Read the original video via a seekable file handle, without loading the complete video.
+///
+/// # Safety
+/// `path` must point to a valid NUL-terminated UTF-8 string.
+#[cfg(not(target_os = "watchos"))]
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_video_provenance(path: *const c_char) -> u8 {
+    catch_unwind(|| {
+        let path = std::path::Path::new(unsafe { text(path, "path") }.ok()?);
+        let file = std::fs::File::open(path).ok()?;
+        let format = path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or_default();
+        Some(provenance_code(socialhub_web_core::declared_ai(
+            file, format,
+        )))
+    })
+    .ok()
+    .flatten()
+    .unwrap_or(0)
+}
+
 /// Fetch link metadata on this device, independently of any authenticated core session.
 ///
 /// # Safety

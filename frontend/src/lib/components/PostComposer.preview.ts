@@ -192,6 +192,11 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
     uploads: { 'photo-a': { phase: 'uploaded', done: 8, total: 8 }, 'photo-b': { phase: 'uploaded', done: 6, total: 6 } },
     ai: { 'photo-a': { phase: 'done', ai: true }, 'photo-b': { phase: 'done', ai: false } },
   } },
+  aiDeclared: { preview: {
+    text: 'Generatively edited photo.', audience: 'public', publicAudience: true, media: [{ ...photos[0], aiProvenance: 'iptc' }],
+    uploads: { 'photo-a': { phase: 'uploaded', done: 8, total: 8 } },
+    ai: { 'photo-a': { phase: 'done', ai: true } },
+  } },
   // Met and close friends: never checked; a result from a public moment is not shown.
   aiPrivate: { preview: {
     text: 'Market morning.', audience: 'met', publicAudience: true, media: photos,

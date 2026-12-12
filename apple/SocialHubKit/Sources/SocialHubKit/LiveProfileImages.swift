@@ -75,6 +75,7 @@ extension LiveSession: ProfileImageBackend {
         var args: [String: JSONValue] = ["kind": .string(kind.rawValue),
                                          "small": .string(photo.small.base64EncodedString()),
                                          "medium": .string(photo.medium.base64EncodedString())]
+        if kind == .public, let source = photo.aiProvenance { args["ai_provenance"] = .string(source.rawValue) }
         if samePicture, ownProfileImages[kind] != nil {
             // Reposition: the same picture in a new crop (no past picture, likes kept).
             args["same_picture"] = .bool(true)
