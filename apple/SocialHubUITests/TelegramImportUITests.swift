@@ -93,7 +93,7 @@ final class TelegramImportUITests: SocialHubUITestCase {
         waitFor(juniper)
         XCTAssertFalse(juniper.isEnabled)
         app.buttons["Close"].tap()
-        app.buttons["Close add contact"].tap()
+        app.buttons["task-back"].tap()
         let telegramOnly = app.buttons["View 👩🏽‍💻 Élodie's profile"].firstMatch
         for _ in 0..<8 where !telegramOnly.isHittable { app.swipeUp() }
         waitFor(telegramOnly)
