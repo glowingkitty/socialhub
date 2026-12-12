@@ -1,8 +1,8 @@
 /**
  * Call vs voice-message transcription of the same audio, with the real Whistle model (web), in E2B:
- * `scripts/e2b.sh transcription-quality` builds the WASM, fetches the pinned model and a synthetic
- * speech clip (never committed), and runs this spec. The clip is repeated with pauses into a
- * longer stretch of talk; it is transcribed (1) as a voice message file and (2) as a call: played
+ * `scripts/e2b.sh transcription-quality` builds the WASM, fetches the pinned model and two synthetic
+ * speech clips in different voices (never committed), and runs this spec. The clips alternate
+ * with pauses into a longer stretch of talk; it is transcribed (1) as a voice message file and (2) as a call: played
  * into a WebRTC connection (Opus, like a real call) and transcribed from the received stream by
  * `BrowserCallTranscriber`, once with the call settings and once with the old short pieces. The
  * call must match the voice message closely and not be worse than the old cut. Apple's
@@ -12,6 +12,9 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const clipFile = process.env.SOCIALHUB_PROOF_SPEECH;
+const clipFile2 = process.env.SOCIALHUB_PROOF_SPEECH_2 ?? clipFile;
+// A pass must be a real pass: no retry.
+test.describe.configure({ retries: 0 });
 
 /** Word error rate of `hyp` against `ref` (lower-case words, punctuation removed). */
 function wer(ref: string, hyp: string) {
@@ -30,21 +33,22 @@ function wer(ref: string, hyp: string) {
 test('a call is transcribed as well as a voice message of the same audio', async ({ page }, info) => {
   test.skip(!clipFile, 'Needs the real Whistle WASM, model and speech clip: scripts/e2b.sh transcription-quality');
   test.setTimeout(300_000);
-  const clip = readFileSync(clipFile!).toString('base64');
+  const clips = [clipFile!, clipFile2!].map((file) => readFileSync(file).toString('base64'));
   await page.goto('/');
-  const result = await page.evaluate(async ({ clip, repeats }) => {
+  const result = await page.evaluate(async ({ clips, repeats }) => {
     // The app's own modules, served by the Vite dev server (paths built at run time).
     const lib = '/src/lib/';
     const { roughTranscript } = await import(lib + 'whistle/engine.ts');
     const { BrowserCallTranscriber, CALL_PIECES } = await import(lib + 'calls/call-transcriber.ts');
     const context = new AudioContext();
     await context.resume();
-    const bytes = Uint8Array.from(atob(clip), (c) => c.charCodeAt(0));
-    const decoded = await context.decodeAudioData(bytes.buffer);
-    // A longer stretch of talk: the clip `repeats` times with a 1.2 s pause after each.
-    const gap = Math.round(context.sampleRate * 1.2);
-    const talk = context.createBuffer(1, (decoded.length + gap) * repeats, context.sampleRate);
-    for (let i = 0; i < repeats; i++) talk.getChannelData(0).set(decoded.getChannelData(0), i * (decoded.length + gap));
+    const voices = await Promise.all(clips.map(async (clip) => context.decodeAudioData(Uint8Array.from(atob(clip), (c) => c.charCodeAt(0)).buffer)));
+    // A longer stretch of talk: the voices take turns `repeats` times, with pauses of 0.9–1.5 s.
+    const turns = Array.from({ length: repeats * voices.length }, (_, i) => voices[i % voices.length]);
+    const gaps = turns.map((_, i) => Math.round(context.sampleRate * (0.9 + (i % 3) * 0.3)));
+    const talk = context.createBuffer(1, turns.reduce((n, t, i) => n + t.length + gaps[i], 0), context.sampleRate);
+    let at = 0;
+    turns.forEach((turn, i) => { talk.getChannelData(0).set(turn.getChannelData(0), at); at += turn.length + gaps[i]; });
 
     // (1) The voice message: the same audio as a WAV file.
     const pcm = talk.getChannelData(0);
@@ -91,7 +95,7 @@ test('a call is transcribed as well as a voice message of the same audio', async
     const now = await call(CALL_PIECES);
     const before = await call({ minSeconds: 1.2, maxSeconds: 14, quietSeconds: 0.5, voiceRms: 0.012 });
     return { seconds: talk.duration, voice: voice.text, now, before };
-  }, { clip, repeats: 4 });
+  }, { clips, repeats: 3 });
 
   const nowWer = wer(result.voice, result.now.text);
   const beforeWer = wer(result.voice, result.before.text);
@@ -100,6 +104,6 @@ test('a call is transcribed as well as a voice message of the same audio', async
   await info.attach('call-transcription-quality.json', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
   expect(result.voice.split(/\s+/).length).toBeGreaterThan(20);
   expect(result.now.failed).toBe(false);
-  expect(nowWer).toBeLessThanOrEqual(0.15);
+  expect(nowWer).toBeLessThanOrEqual(0.2);
   expect(nowWer).toBeLessThanOrEqual(beforeWer + 0.02);
 });

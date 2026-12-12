@@ -106,6 +106,10 @@ run_suite() {
       scripts/build-whistle.sh
       (cd frontend && node scripts/fetch-whistle-model.mjs)
       proof_speech
+      # A second voice for the same stretch of talk (same pinned test data, never committed).
+      export SOCIALHUB_PROOF_SPEECH_2=/tmp/proof-speech-2.wav
+      curl -fsSL -o "$SOCIALHUB_PROOF_SPEECH_2" \
+        https://raw.githubusercontent.com/larsbrubaker/whistle-rust/8ade7ab7920183dfa145bf7f04d9685ab6c839d8/test-data/clips/en_daniel.wav
       [[ $# -gt 0 ]] || set -- tests/quality --project=laptop
       playwright_specs skip "$@" ;;
     motion)

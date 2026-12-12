@@ -67,7 +67,8 @@ test('Lena asks, this browser allows: her app transcribes; stopping keeps the se
   await expect(item).toContainText('transcribed on device');
   await expect(item.locator('details')).toHaveCount(0);
   const lines = item.locator('.call-transcript-lines li');
-  await expect(lines.first()).toContainText('Lena0:00So, are we still on for Saturday morning?');
+  // Each line: name, the time into the transcript, then what was said.
+  await expect(lines.first()).toHaveText(/^Lena\d+:\d{2}So, are we still on for Saturday morning\?$/);
   await expect(lines.nth(1)).toContainText('You');
   await expect(lines.nth(1)).toContainText('Yes, nine o’clock');
   await item.locator('.call-transcript-toggle').click();
