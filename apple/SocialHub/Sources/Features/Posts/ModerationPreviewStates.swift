@@ -71,6 +71,13 @@ extension AppModel {
                 ? PostLocation(precision: "city", label: "Porto", latitude: 41.15, longitude: -8.61)
                 : PostLocation(precision: "city", label: "Berlin", latitude: 52.52, longitude: 13.41)
             state.posts.insert(editing, at: 0)
+        case "expiredReceipt":
+            let reported = post("seed-expired-report", author: "rowan", audience: "public", text: "The bike path along the canal is open again.")
+            state.posts.insert(reported, at: 0)
+            var store = DemoModerationStore()
+            _ = store.report(id: reported.id, text: reported.text, revision: reported.revision, category: .harassment, reportId: "")
+            store.answers["seed-expired-report:0"]?.reportedAt = SharedFormatters.parseISO("2026-04-15T12:15:00Z")
+            demoModeration = store
         case "flows":
             let spam = post("seed-spam", author: "lena", audience: "public", text: "Limited offer: buy now and get free followers today.")
             let own = post("seed-own", author: me, audience: "public", text: "Sardines with lemon tonight.", comments: [

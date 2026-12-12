@@ -312,7 +312,9 @@ public enum ReportSheetCopy {
     }
     public static func offersHide(_ answer: ReportAnswer) -> Bool { answer.result != .removed }
     /// Human review: offered when the check decided (removed or allowed), not when a person already will.
-    public static func offersReview(_ answer: ReportAnswer) -> Bool { answer.result == .removed || answer.result == .allowed }
+    public static func offersReview(_ answer: ReportAnswer) -> Bool {
+        !answer.id.isEmpty && (answer.result == .removed || answer.result == .allowed)
+    }
 
     public static func blockButton(_ author: String, blocked: Bool) -> String { blocked ? L10n.Moderation.personBlocked(name: author) : L10n.Moderation.blockPerson(name: author) }
     public static func blockQuestion(_ author: String) -> String { L10n.Moderation.blockQuestion(name: author) }

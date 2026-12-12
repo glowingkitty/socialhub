@@ -140,6 +140,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- `ModerationUITests.testExpiredReportShowsDateAndOutcomeWithoutReview` and the Kit’s report
+  sheet test cover the original date, outcome, Hide and Block after the complaint window. The
+  screenshot state is `post-report-sheet-expiredReceipt`. Both surfaces use the same receipt
+  response. Apple uses its standard sheet presentation and system safe areas.
+
 - iPhone and iPad communication notifications: `NotificationAvatarCacheTests` exercises the
   encrypted cache, missing images, replacement, per-sender authentication and the read limit.
   `ContentNotificationsTests.testCommunicationPresentationRequiresAnOpenedMessageAndOpaqueIDs`

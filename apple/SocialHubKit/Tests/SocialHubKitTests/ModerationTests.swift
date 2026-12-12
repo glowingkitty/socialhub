@@ -191,6 +191,10 @@ final class ModerationTests: XCTestCase {
         XCTAssertEqual(ReportSheetCopy.answer(removed), "Thanks for reporting. It’s hidden for everyone now (spam or ads).")
         XCTAssertFalse(ReportSheetCopy.offersHide(removed))
         XCTAssertTrue(ReportSheetCopy.offersReview(removed))
+        let expired = ReportAnswer(["id": "", "result": "allowed", "reported_at": "2026-04-15T12:15:00Z"])!
+        XCTAssertNotNil(expired.reportedAt)
+        XCTAssertTrue(ReportSheetCopy.offersHide(expired))
+        XCTAssertFalse(ReportSheetCopy.offersReview(expired))
         let allowed = ReportAnswer(id: "r", result: .allowed, category: "harassment", stored: true)
         XCTAssertEqual(ReportSheetCopy.title(allowed, noun: .comment), "This comment doesn’t break the community guidelines")
         XCTAssertEqual(ReportSheetCopy.stored(.post), "This post was checked before. This is the same answer.")
