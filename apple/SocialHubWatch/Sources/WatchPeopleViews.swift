@@ -25,6 +25,13 @@ struct PeopleScreen: View {
                     }
                     .buttonStyle(.plain)
                 }
+                if model.peopleLoading {
+                    // Never sample people while the real list loads (Marco, 12 Dec 2026).
+                    ProgressView(L10n.Watch.peopleLoading)
+                        .font(WatchFont.meta).foregroundStyle(WatchColor.muted)
+                        .frame(maxWidth: .infinity).padding(.top, 16)
+                        .accessibilityIdentifier("watch-people-loading")
+                }
                 ForEach(model.peopleEntries) { entry in
                     NavigationLink(value: PersonLink.route(entry.person)) {
                         PersonSquare(person: entry.person, dummy: model.isFiller(entry.person))
