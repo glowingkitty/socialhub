@@ -14,8 +14,8 @@
 import { closePanel } from "./panels";
 import { reducedMotion } from "./motion";
 import { paneBehind } from "./pane-snapshots";
-import { DIM, EDGE, behindOffset, commits, progress } from "./edge-swipe-geometry";
-export { DIM, EDGE, PARALLAX, behindOffset, commits, progress } from "./edge-swipe-geometry";
+import { DIM, EDGE, behindOffset, commits, progress, releaseVelocity } from "./edge-swipe-geometry";
+export { DIM, EDGE, PARALLAX, behindOffset, commits, progress, releaseVelocity } from "./edge-swipe-geometry";
 
 const appDepth = () => ((history.state as { appDepth?: number } | null)?.appDepth ?? 0);
 
@@ -140,10 +140,7 @@ export function installEdgeSwipeBack() {
     if (!d.active) return;
     if (event.cancelable) event.preventDefault();
     event.stopPropagation();
-    const first = d.samples[0];
-    const last = d.samples.at(-1)!;
-    const elapsed = (last.t - first.t) / 1000;
-    const velocity = elapsed > 0 ? (last.x - first.x) / elapsed : 0;
+    const velocity = releaseVelocity(d.samples, event.timeStamp);
     settle(d, event.type === "touchend" && commits(d.x, velocity, d.width));
   };
 
