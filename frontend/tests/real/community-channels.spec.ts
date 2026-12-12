@@ -19,10 +19,10 @@ test('one community entry opens separate encrypted channels @phone', async ({ pa
   cli.run(['chat-send', sewing.id, 'I brought spare thread.']);
   await page.goto('/#chats');
   const entry = page.getByRole('button', { name: new RegExp(communityTitle) });
-  const wood = page.getByRole('button', { name: /Open conversation with Woodworking/ });
-  const sew = page.getByRole('button', { name: /Open conversation with Sewing/ });
+  const sheet = page.getByRole('dialog', { name: communityTitle });
+  const wood = sheet.getByRole('button', { name: 'Woodworking', exact: true });
+  const sew = sheet.getByRole('button', { name: 'Sewing', exact: true });
   await expect(entry).toHaveCount(1);
-  await expect(entry).toHaveAttribute('aria-expanded', 'false');
   await expect(wood).toHaveCount(0);
   captions.begin();
   await page.screenshot({ path: info.outputPath('community-channels-collapsed.png') });
@@ -38,5 +38,28 @@ test('one community entry opens separate encrypted channels @phone', async ({ pa
   await expect(messages.getByText('I brought spare thread.')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('woodworking-channel.png') });
   captions.endStep('Woodworking opens its own encrypted conversation.');
+  await captions.save();
+});
+
+test('the Chats creation menu opens a new community with General @phone', async ({ page }, info) => {
+  const captions = proofCaptions(info);
+  const owner = account('repairhost');
+  await signUp(page, owner);
+  await page.goto('/#chats');
+  captions.begin();
+  await page.getByRole('button', { name: 'Start a new chat', exact: true }).click();
+  const chooser = page.getByRole('dialog', { name: 'Say hello to someone' });
+  await chooser.getByRole('button', { name: 'New community', exact: true }).click();
+  const create = page.getByRole('dialog', { name: 'New community' });
+  await expect(create.getByRole('radio', { name: 'Open join' })).toBeChecked();
+  await create.getByLabel('Community name').fill('Repair Club');
+  await create.getByLabel('Short description').fill('Fix things together');
+  await page.screenshot({ path: info.outputPath('community-create.png') });
+  captions.endStep('Use the Chats menu to name the community.');
+  await create.getByRole('button', { name: 'Create community' }).click();
+  const result = page.getByRole('dialog', { name: 'Repair Club' });
+  await expect(result.getByRole('button', { name: 'General', exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: info.outputPath('community-general.png') });
+  captions.endStep('The new community opens with its encrypted General channel.');
   await captions.save();
 });

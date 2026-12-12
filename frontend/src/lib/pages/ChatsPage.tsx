@@ -1624,7 +1624,10 @@ export default function ChatsPage({
             </button>
           </div>
           {backend().communities && !state.directChooser && <button type="button" className="sc-chatspage new-group-entry"
-            onClick={() => (state.directChooser = true)}>
+            onClick={() => {
+              state.directChooser = true;
+              document.querySelector<HTMLInputElement>("dialog .people-search input")?.focus();
+            }}>
             <span className="sc-chatspage new-group-icon" aria-hidden="true"><Icon name="chats" width={22} height={22} /></span>
             <strong>{t("groups.communityNewChat")}</strong>
           </button>}
@@ -1659,7 +1662,6 @@ export default function ChatsPage({
             <strong>{t("groups.newCommunity")}</strong>
           </button>}
           </>}
-          {(!backend().communities || state.directChooser) && <>
           <label
             className={["sc-chatspage", "people-search"]
               .filter(Boolean)
@@ -1730,7 +1732,6 @@ export default function ChatsPage({
               </>
             )}
           </div>
-          </>}
         </Modal>
       ) : null}
       {state.newCommunity && backend().communities && <CommunityCreateSheet

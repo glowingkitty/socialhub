@@ -1312,6 +1312,7 @@ async function maintainAll(ids: string[]) {
   if (maintaining) return;
   maintaining = true;
   try {
+    await core("community_history_sync").catch(() => {});
     let added = false;
     for (const id of ids) {
       const now = Date.now();
