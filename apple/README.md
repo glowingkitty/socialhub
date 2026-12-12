@@ -215,6 +215,14 @@ App Store Connect manages the distribution territories. For French App Store dis
 upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
+- Swipe back and chat list order (12 Dec 2026). `InteractivePopTests` (kit) checks the commit
+  threshold, flick and parallax numbers shared with the web; `ChatActionsTests.testListOrderIsNewestActivityFirstPinnedOnTop`
+  the order (same cases as the web unit spec). `DetailNavigationUITests.testEdgeSwipeBackFromAChat`
+  and `testEdgeSwipeBackFromAProfileToItsSection` drive the edge swipe on iPhone. Kit compiled on
+  Linux (`swift build --build-tests`); app and UI test files `swiftc -parse` only. Parity: web and
+  Apple share the order rule, the threshold and the parallax; allowed differences: the edge swipe
+  itself is platform convention (Apple: system screen-edge recognizer, live page behind; web: touch
+  handler in the phone layout, a still copy of a previous page behind; Mac: drag from the window edge).
 - Unread chat positioning and continuous playback. `ReadAloudTests` checks the unread boundary,
   the mixed queue and original voice selection. `VoicePlaybackTests` checks sender boundaries,
   intervening messages and pause. `ReadAloudUITests` and `VoicePlaybackUITests` cover

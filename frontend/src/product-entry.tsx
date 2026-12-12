@@ -9,6 +9,7 @@ import App from "./App";
 import BrowserApp from "#lib/components/BrowserApp";
 import { initI18n } from "#lib/i18n";
 import { installPinchNavigation } from "#lib/pinch-navigation";
+import { installEdgeSwipeBack } from "#lib/edge-swipe";
 import RenderBoundary from "./RenderBoundary";
 import { API_URL, REAL_BACKEND } from "#lib/backend/mode";
 import { startDiagnostics } from "#lib/diagnostics/log";
@@ -40,6 +41,7 @@ export async function startProduct() {
   // The demo's media-sync fixtures (`?media-demo`; docs/specs/media-sync.md), off by default.
   if (!REAL_BACKEND && mediaDemo()) void ensureMediaDemo();
   installPinchNavigation();
+  installEdgeSwipeBack();
   // Hidden test build only (VITE_BACKEND_MODE=real): start the WASM core worker. The constant is
   // false in the public demo, where `socialhub-real-entry` is an empty stub (vite.config.ts).
   if (REAL_BACKEND) void startRealBackend();

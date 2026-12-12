@@ -4,6 +4,7 @@ import type { Person } from "./types";
 import { observable } from "./store";
 import { goto } from "./router";
 import { ownPostTarget } from "./own-post-route";
+import { rememberPaneBehind } from "./pane-snapshots";
 import { t, type MessageKey as AnyMessageKey, type MessageParams } from "#lib/i18n";
 /** A message key without placeholders. */
 type MessageKey = { [K in AnyMessageKey]: MessageParams[K] extends undefined ? K : never }[AnyMessageKey];
@@ -124,6 +125,8 @@ function navigate(next: Panel | null, preserveParent = false) {
     } else url.searchParams.delete("panel");
     // Opening a panel inside the app records the way back; a fallback close (deep link) does not.
     const state: HistoryState = next ? { appDepth: (behind.appDepth ?? 0) + 1, backLabel: screenLabel(from) } : {};
+    // The page this one opens over, for the back swipe to show behind it (lib/edge-swipe.ts).
+    if (state.appDepth) rememberPaneBehind(state.appDepth);
     await goto(url, { state, shallow: true, reset: false });
     panels.selected = panelFromUrl(new URL(window.location.href));
   };

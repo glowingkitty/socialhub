@@ -114,6 +114,8 @@ struct AppShell: View {
     @FocusState private var focusedControl: String?
     /// The shell is at least `wideBreakpoint` wide (the recording pill floats instead of insetting).
     @State private var shellWide = false
+    /// The interactive back swipe (InteractivePop.swift): how far the page in front follows the finger.
+    @State private var popDrag: CGFloat = 0
 
     static let wideBreakpoint: CGFloat = 900
     static let listColumn: CGFloat = 430
@@ -201,21 +203,45 @@ struct AppShell: View {
                 } else {
                     // A section's dialog (New group, add event …) covers the top and bottom bars and
                     // the floating buttons, like the web modal (they sit at z-index 2–3).
-                    sectionHost(width: proxy.size.width, wide: wide, paneOpen: false)
+                    let routes = model.currentRoutes
+                    let width = proxy.size.width
+                    // The interactive back swipe: the page behind (the previous page, or the
+                    // section list) slides in from -30% and brightens as the page in front leaves.
+                    let behind = CGFloat(InteractivePop.behindOffset(drag: popDrag, width: width))
+                    let shade = InteractivePop.dim * (1 - InteractivePop.progress(drag: popDrag, width: width))
+                    sectionHost(width: width, wide: wide, paneOpen: false)
+                        .offset(x: !wide && popDrag > 0 && routes.count == 1 ? behind : 0)
+                        .overlay { if !wide && popDrag > 0 && routes.count == 1 { Color.black.opacity(shade).ignoresSafeArea().allowsHitTesting(false) } }
                         .accessibilityHidden(!wide && model.topRoute != nil)
                         .zIndex(model.sectionModalOpen && (wide || model.topRoute == nil) ? 4 : 0)
                     if let route = model.topRoute, !wide {
-                        RouteView(route: route)
-                            .id(route)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            // The page owns every touch in its area, safe-area strips included:
-                            // nothing reaches the section list underneath.
-                            .background(theme.page.contentShape(Rectangle()).onTapGesture {}.ignoresSafeArea())
-                            .transition(reduced ? .opacity : .move(edge: .trailing))
-                            // A dialog on the page (group info, Invite people) covers the bars too.
-                            .zIndex(model.sectionModalOpen ? 4 : 1)
-                            .gesture(backSwipe)
-                            .onPinchClose(enabled: route.supportsPinchClose, back)
+                        // The last page, and while swiping back the one behind it too (keyed by its
+                        // place in the history, so it stays the same view once the top one goes).
+                        let shown = routes.indices.suffix(popDrag > 0 && routes.count > 1 ? 2 : 1)
+                        ZStack {
+                            ForEach(shown, id: \.self) { index in
+                                let top = index == routes.count - 1
+                                RouteView(route: routes[index])
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    // The page owns every touch in its area, safe-area strips included:
+                                    // nothing reaches the section list underneath.
+                                    .background(theme.page.contentShape(Rectangle()).onTapGesture {}.ignoresSafeArea())
+                                    .overlay { if !top { Color.black.opacity(shade).ignoresSafeArea().allowsHitTesting(false) } }
+                                    .shadow(color: .black.opacity(top && popDrag > 0 ? 0.18 : 0), radius: 10, x: -2)
+                                    .offset(x: top ? popDrag : behind)
+                                    .allowsHitTesting(top)
+                                    .accessibilityHidden(!top)
+                                    .id(RouteKey(index: index, route: routes[index]))
+                                    .transition(reduced ? .opacity : .move(edge: .trailing))
+                            }
+                        }
+                        // A dialog on the page (group info, Invite people) covers the bars too.
+                        .zIndex(model.sectionModalOpen ? 4 : 1)
+                        .interactivePop(enabled: !model.sectionModalOpen && model.overlay == .none,
+                                        changed: { popDrag = min($0, width) },
+                                        ended: { finishPop(translation: $0, velocity: $1, width: width) })
+                        .onPinchClose(enabled: route.supportsPinchClose, back)
+                        .onChange(of: routes.count) { popDrag = 0 }
                     }
                 }
 
@@ -676,11 +702,23 @@ struct AppShell: View {
         collapsedControls = nil
     }
 
-    private var backSwipe: some Gesture {
-        DragGesture(minimumDistance: 24)
-            .onEnded { value in
-                if value.startLocation.x < 40, value.translation.width > 80 { back() }
+    /// Released: back with the page sliding the rest of the way out, or snapped back in place.
+    private func finishPop(translation: CGFloat, velocity: CGFloat, width: CGFloat) {
+        guard InteractivePop.commits(translation: translation, velocity: velocity, width: width) else {
+            withAnimation(reduced ? Motion.fade : .interactiveSpring(response: 0.3, dampingFraction: 0.9)) { popDrag = 0 }
+            return
+        }
+        withAnimation(reduced ? Motion.fade : .easeOut(duration: 0.22)) {
+            popDrag = width
+        } completion: {
+            // Already off screen: no second slide-out.
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            withTransaction(instant) {
+                model.pop()
+                popDrag = 0
             }
+        }
     }
 
     // MARK: Actions
@@ -819,4 +857,10 @@ struct ToastView: View {
                 .accessibilityIdentifier("toast")
         }
     }
+}
+
+/// A page in the shell's history: its place and route (the same route can be open twice).
+private struct RouteKey: Hashable {
+    let index: Int
+    let route: Route
 }

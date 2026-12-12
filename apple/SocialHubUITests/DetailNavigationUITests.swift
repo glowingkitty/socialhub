@@ -55,6 +55,41 @@ final class DetailNavigationUITests: SocialHubUITestCase {
         expectTabBar(app)
     }
 
+    /// Owner, 12 Dec 2026: an edge swipe from the left drags the page out with the finger (the
+    /// list behind it), goes back past half the width and snaps back short of it
+    /// (InteractivePop.swift; web tests/flows/edge-swipe-back.spec.ts).
+    func testEdgeSwipeBackFromAChat() throws {
+        guard phone else { throw XCTSkip("phones: pages cover the list (iPad and Mac use the pane)") }
+        let app = launch(section: "chats")
+        app.buttons["chat-christopher"].tap()
+        let field = app.descendants(matching: .any).matching(identifier: "message-field").firstMatch
+        waitFor(field)
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
+        // Short of half: the chat stays.
+        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)),
+                   withVelocity: .slow, thenHoldForDuration: 0.1)
+        XCTAssertTrue(field.waitForExistence(timeout: 2))
+        XCTAssertLessThan(field.frame.minX, app.frame.width * 0.2, "snapped back in place")
+        // Past half: back to the list.
+        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)),
+                   withVelocity: .slow, thenHoldForDuration: 0.05)
+        waitFor(app.buttons["chat-christopher"])
+        XCTAssertTrue(app.buttons["chat-christopher"].isHittable)
+        XCTAssertFalse(field.exists)
+    }
+
+    func testEdgeSwipeBackFromAProfileToItsSection() throws {
+        guard phone else { throw XCTSkip("phones only") }
+        let app = launch(section: "people")
+        app.buttons["person-lena"].tap()
+        expectHeader(app, back: "People")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.6))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.6)),
+                   withVelocity: .fast, thenHoldForDuration: 0)
+        waitFor(app.buttons["person-lena"])
+        XCTAssertTrue(app.buttons["person-lena"].isHittable)
+    }
+
     func testShareFromYourProfileGoesBackToYourProfile() {
         let app = launch(section: "posts")
         app.buttons["my-profile"].tap()

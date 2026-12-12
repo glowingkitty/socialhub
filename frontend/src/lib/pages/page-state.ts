@@ -1,4 +1,5 @@
 import { easeInOut, fadeDuration, freezeClone, pageDuration, reducedMotion, takeMotionHint } from "#lib/motion";
+import { swipingBack } from "#lib/edge-swipe";
 import {
   useCallback,
   useEffect,
@@ -62,7 +63,10 @@ export function usePaneMotion(
   return useCallback((node: HTMLElement | null) => {
     const old = current.current;
     const replacing = !!old && !!node && old !== node;
-    if (old && old !== node) {
+    // Swiped back (lib/edge-swipe.ts): the page is already out and the one behind in place.
+    const swiped = swipingBack();
+    if (old && old !== node && swiped) closingDepth.current = Number(old.dataset.panelDepth) || 1;
+    if (old && old !== node && !swiped) {
       const distance = slideDistance(old);
       const clone = freezeClone(old);
       clone.scrollTop = old.scrollTop;
@@ -95,7 +99,8 @@ export function usePaneMotion(
     if (node) {
       const crossfade = takeMotionHint() === "crossfade";
       const returning = closingDepth.current > (Number(node.dataset.panelDepth) || 1);
-      const animation = reducedMotion()
+      if (swiped) closingDepth.current = 0;
+      const animation = swiped ? undefined : reducedMotion()
         ? node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fadeDuration, easing: easeInOut })
         : crossfade || replacing
           ? node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pageDuration, easing: easeInOut })
