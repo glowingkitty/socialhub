@@ -13,6 +13,7 @@ export interface SpeechState {
   phase: "unknown" | "missing" | "downloading" | "ready" | "removing";
   owner?: SpeechSlot;
   speaking?: SpeechSlot;
+  paused?: boolean;
   confirmation?: boolean;
   progress?: DownloadProgress;
   error?: ErrorKind;
@@ -28,6 +29,7 @@ function speechContent(message: Message) {
   if (text) return { text };
 }
 export function speechText(message: Message) { return speechContent(message)?.text ?? ""; }
+export function canSpeakMessage(message: Message) { return !!speechContent(message); }
 
 const consentKey = "socialhub.speech-model-consent";
 let consent = false;
@@ -184,7 +186,7 @@ export function stopSpeech() {
       navigator.mediaSession.playbackState = "none";
     }
   }
-  if (state.speaking) update({ ...state, speaking: undefined });
+  if (state.speaking) update({ ...state, speaking: undefined, paused: undefined });
 }
 export function leaveSpeechChat(chatId?: string) {
   if (state.speaking?.chatId === chatId) stopSpeech();
@@ -233,14 +235,16 @@ function transportState() {
 
 function pause() {
   if (!active) return;
+  if (!active.paused) update({ ...state, paused: true });
   active.paused = true;
   audio?.pause();
   transportState();
 }
 
-function resume() {
-  if (!active) return;
+export function resumeSpeech() {
+  if (!active?.paused) return;
   active.paused = false;
+  update({ ...state, paused: false });
   if (audio?.src) {
     const clip = active.clip;
     void audio.play().catch(() => { if (active?.clip === clip) pause(); });
@@ -302,7 +306,13 @@ function voiceSource(chat: Conversation, message: Message, index: number, signal
 
 function play(url: string, signal: AbortSignal, stillAvailable: () => boolean) {
   signal.throwIfAborted();
-  const element = audio ??= new Audio();
+  if (!audio) {
+    audio = new Audio();
+    audio.hidden = true;
+    audio.dataset.readAloudAudio = "";
+    document.body.append(audio);
+  }
+  const element = audio;
   return new Promise<void>((resolve, reject) => {
     let finished = false;
     const finish = (error?: Error) => {
@@ -359,7 +369,7 @@ function playMessage(chain: NonNullable<typeof active>, index: number) {
     else stopSpeech();
   };
   if (!chat || !message || !content) { advance(); return; }
-  update({ phase: "ready", speaking: { chatId: request.chatId, messageId: id } });
+  update({ phase: "ready", speaking: { chatId: request.chatId, messageId: id }, paused: chain.paused });
   if (navigator.mediaSession && typeof MediaMetadata !== "undefined") {
     navigator.mediaSession.metadata = new MediaMetadata({ title: request.sender(message) });
     transportState();
@@ -416,7 +426,7 @@ function startSpeech() {
   if (start < 0) return;
   stopVoicePlayback();
   active = { request, ids: messages.slice(start).map(({ id }) => id), index: 0, paused: false };
-  setMediaAction("play", resume);
+  setMediaAction("play", resumeSpeech);
   setMediaAction("pause", pause);
   playMessage(active, 0);
 }
