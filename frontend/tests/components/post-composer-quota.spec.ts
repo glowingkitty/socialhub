@@ -33,7 +33,7 @@ test('a used-up quota is a clear note with the reset, Post waits, and another au
   const note = form.locator('.composer-quota-reached');
   await expect(note).toHaveText('You’ve shared all 10 public posts for today. You can post publicly again tomorrow, or share this with Met or Close friends now. Your draft is still here.');
   await expect(note).toHaveAttribute('role', 'status');
-  await expect(post).toBeDisabled();
+  await expect(post).toHaveCount(0);
   await expect(form.locator('[data-quota]')).toHaveCount(0);
 
   await form.getByRole('button', { name: 'Audience: Everyone' }).click();
@@ -47,7 +47,7 @@ test('too many public photos name what is left and how to go on', async ({ page 
   const form = await open(page, 'quotaMediaReached');
   await expect(form.locator('.composer-quota-reached')).toHaveText(
     'This post has more public photos than you have left today: 1 of 5. Remove some, share it with Met or Close friends, or post it publicly tomorrow. Your draft is still here.');
-  await expect(form.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
+  await expect(form.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
   await form.getByRole('button', { name: 'Remove photo' }).first().click();
   await expect(form.locator('.composer-quota-reached')).toHaveCount(0);
   await expect(form.getByRole('button', { name: 'Post', exact: true })).toBeEnabled();

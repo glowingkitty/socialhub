@@ -2120,6 +2120,8 @@ extension L10n {
         public static var sending: String { L10n.string("chats.sending", "Sending…") }
         /// Set a reminder
         public static var setReminder: String { L10n.string("chats.setReminder", "Set a reminder") }
+        /// Share a place
+        public static var sharePlace: String { L10n.string("chats.sharePlace", "Share a place") }
         /// Sign up
         public static var signUp: String { L10n.string("chats.signUp", "Sign up") }
         /// Slide to cancel

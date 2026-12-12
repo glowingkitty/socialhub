@@ -1,5 +1,8 @@
 import SketchEditor from "./SketchEditor";
-import { EditorIconSvg } from "./PhotoEditorIcons";
+import ComposerActionRow, { ComposerActionIcon, type ComposerAction } from "./ComposerActionRow";
+import PlacePicker from "./PlacePicker";
+import PostPollEditor, { blankQuestion } from "./PostPollEditor";
+import { projectCover } from "./StoryView";
 import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { isChatMediaFile, mediaClock, MAX_CHAT_MEDIA, type PreparedChatMedia } from "#lib/chat-media";
 import { isSvgFile } from "#lib/svg-attachments";
@@ -9,7 +12,7 @@ import { useLocalValue } from "./component-state";
 import "./MessageComposer.css";
 import Icon from "./Icon";
 import { easeInOut, reducedMotion } from "#lib/motion";
-import type { ChatMediaPolicy, LinkPreview, MessageMention, MessageSticker } from "#lib/types";
+import type { ChatMediaPolicy, LinkPreview, MeetingPlace, MessageMention, MessageSticker, PostPollDefinition } from "#lib/types";
 import { canFetchLinkPreview, fetchLinkPreview, standaloneChatLink } from "#lib/link-preview";
 import { ownMessageSticker } from "#lib/sticker-library";
 import { chatFileSizeError, MAX_VOICE_SECONDS, VOICE_WARN_SECONDS, type PreparedChatFile } from "#lib/chat-files";
@@ -25,12 +28,13 @@ import { takeVideoMessage, videoMessage, VIDEO_MESSAGE_SECONDS } from "#lib/call
 import ChatLinkCard from "./ChatLinkCard";
 import { congressEvents } from "#lib/conference-schedule";
 import { itemProjects } from "#lib/gatherings";
+import { projectOptions } from "#lib/post-gatherings";
 import MentionPicker from "./MentionPicker";
 import MentionCard from "./MentionCard";
 import { backend } from "#lib/backend";
 import { circleContext } from "#lib/circles";
 import { knownCity } from "#lib/places";
-import { insertMention, mentionCandidates, mentionQuery, mentionsInText, type MentionCandidate } from "#lib/chat-mentions";
+import { insertMention, mentionCandidates, mentionQuery, mentionsInText, projectMention, type MentionCandidate } from "#lib/chat-mentions";
 
 import MessageSchedule from "./MessageSchedule";
 import { useScheduleHold } from "#lib/use-schedule-hold";
@@ -128,6 +132,10 @@ export default function MessageComposer(props: Props) {
   const previewAudio = useRef<HTMLAudioElement>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [sketch, setSketch] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [inlinePanel, setInlinePanel] = useState<"location" | "poll" | "project" | "schedule" | null>(null);
+  const [sharedPlace, setSharedPlace] = useState<MeetingPlace | null>(null);
+  const [poll, setPoll] = useState<PostPollDefinition>({ questions: [blankQuestion()] });
   const [mediaDraft, setMediaDraft] = useState<File[]>();
   const jobs = useRef(new Map<string, Promise<void>>());
   // The latest list (preparations finish while Send waits for them).
@@ -254,15 +262,15 @@ export default function MessageComposer(props: Props) {
   const hasContent = !!draftRef.current.trim() || !!attachmentRef.current || attachments.length > 0 || voice?.phase === "preview"
     || (!hold && (voice?.phase === "recording" || voice?.phase === "paused"));
 
-  const [scheduleView, setScheduleView] = useState<"new" | "list" | null>(null);
+  const [scheduleView, setScheduleView] = useState<"new" | null>(null);
   const [scheduleHint, setScheduleHint] = useState(false);
   const canSchedule = !!props.schedules && !!draftRef.current.trim() && !disabled
     && !attachments.length && !attachmentRef.current && !voice && !mediaDraft;
-  const hasScheduled = props.schedules?.items.some((item) => item.status !== "sent") ?? false;
   const hintKey = "socialhub.schedule-hint-seen";
   const holdToSchedule = useScheduleHold(canSchedule, () => {
     try { localStorage.setItem(hintKey, "1"); } catch { /* Optional onboarding storage. */ }
     setScheduleHint(false);
+    setInlinePanel("schedule");
     setScheduleView("new");
   });
   useEffect(() => {
@@ -300,6 +308,7 @@ export default function MessageComposer(props: Props) {
     if (attachLockedReason) { showHint(); return; }
     if (voice || !voiceChat) return;
     if (panelRef.current) closePanel(false);
+    setInlinePanel(null);
     void startRecording(voiceChat.id, voiceChat.title).then((started) => { if (started) showMicHint(); });
   }
   const micPointerClick = useRef(false);
@@ -332,6 +341,7 @@ export default function MessageComposer(props: Props) {
     event.preventDefault();
     micPointerClick.current = true;
     if (panelRef.current) closePanel(false);
+    setInlinePanel(null);
     setMicHint(false);
     const rect = event.currentTarget.getBoundingClientRect();
     const x0 = event.clientX, y0 = event.clientY, id = event.pointerId, chatId = voiceChat.id;
@@ -632,7 +642,11 @@ export default function MessageComposer(props: Props) {
 
   // Escape closes the panel from anywhere inside the composer.
   function wrapKeys(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape" && panelRef.current) {
+    if (event.key === "Escape" && inlinePanel) {
+      event.preventDefault();
+      event.stopPropagation();
+      setInlinePanel(null);
+    } else if (event.key === "Escape" && panelRef.current) {
       event.preventDefault();
       event.stopPropagation();
       closePanel();
@@ -643,6 +657,33 @@ export default function MessageComposer(props: Props) {
   }, [disabled]);
 
   const panelOpen = panelRef.current;
+  const ownProjects = projectOptions().filter((item) => item.own || item.ownerId === demo.me.id);
+  const pollReady = poll.questions.every(({ prompt, options }) =>
+    prompt.trim() && options.length >= 2 && options.every((option) => option.trim()));
+  const chatActions: ComposerAction[] = [
+    { icon: "attachment", label: t(onSendFile ? "chats.a11yAttachFile" : "chats.a11yAttachLocalFile"), run: () => {
+      if (attachLockedReason) showHint();
+      else fileInputRef.current?.click();
+    } },
+    ...(props.mentions ? [
+      { icon: "location" as const, label: t("chats.sharePlace"), run: () => { setSharedPlace(null); setInlinePanel("location"); } },
+      { icon: "poll" as const, label: t("posts.pollAdd"), run: () => setInlinePanel("poll") },
+    ] : []),
+    ...(onSendFile ? [{ icon: "sketch" as const, label: t("chats.a11yAddSketch"),
+      disabled: !!attachLockedReason || attachments.length >= MAX_CHAT_MEDIA, run: () => setSketch(true) }] : []),
+    ...(props.mentions ? [{ icon: "project" as const, label: t("composer.referenceProject"), run: () => {
+      setInlinePanel("project");
+      void backend().projects?.of("me").catch(() => undefined);
+    } }] : []),
+    ...(props.schedules ? [{ icon: "schedule" as const, label: t("schedule.messages"),
+      run: () => { setScheduleHint(false); setScheduleView(null); setInlinePanel("schedule"); } }] : []),
+  ];
+
+  function appendDraft(text: string) {
+    setDraft([draftRef.current.trimEnd(), text].filter(Boolean).join("\n"));
+    setInlinePanel(null);
+  }
+
   return (
     <div className="composer-wrap" data-component="MessageComposer" onKeyDown={wrapKeys}>
       {!disabled && mention && mentionResults && !voice && (
@@ -765,28 +806,6 @@ export default function MessageComposer(props: Props) {
         {cameraOpen ? <ChatCamera onClose={() => setCameraOpen(false)} onCapture={(file) => addFiles([file])} /> : null}
         {callVideo ? <ChatCamera message={{ stream: callVideo.stream, maxSeconds: VIDEO_MESSAGE_SECONDS }}
           onClose={() => setCallVideo(null)} onCapture={(file) => addFiles([file])} /> : null}
-        <button
-          type="button"
-          aria-label={onSendFile ? t("chats.a11yAttachFile") : t("chats.a11yAttachLocalFile")}
-          aria-disabled={attachLockedReason ? true : undefined}
-          aria-describedby={attachLockedReason ? "composer-attach-hint" : undefined}
-          {...hintHover}
-          onClick={() => {
-            if (attachLockedReason) {
-              showHint();
-              return;
-            }
-            fileInputRef.current?.click();
-          }}
-          disabled={disabled || sendingRef.current}
-          className={["icon-button", attachLockedReason ? "locked" : ""].filter(Boolean).join(" ")}
-          data-component="MessageComposer"
-        >
-          <Icon name="attachment"></Icon>
-        </button>
-        {onSendFile && <button type="button" aria-label={t("chats.a11yAddSketch")} title={t("chats.a11yAddSketch")} className="icon-button"
-          data-component="MessageComposer" disabled={disabled || sendingRef.current || !!attachLockedReason || attachments.length >= MAX_CHAT_MEDIA}
-          onClick={() => setSketch(true)}><EditorIconSvg name="draw" size={20} /></button>}
         {attachLockedReason ? (
           <span id="composer-attach-hint" role="status" className={["attach-hint", attachHint.current ? "shown" : "sr-only"].join(" ")} data-component="MessageComposer">
             {attachLockedReason}
@@ -814,6 +833,15 @@ export default function MessageComposer(props: Props) {
             </span>
           </div>
         ) : null}
+        <ComposerActionRow open={toolsOpen} onOpen={(open) => {
+          if (open) {
+            inputRef.current?.blur();
+            setMention(null);
+            setInlinePanel(null);
+            if (panelRef.current) closePanel(false);
+          }
+          setToolsOpen(open);
+        }} actions={chatActions} disabled={disabled || !!voice}>
         {holding && voice && voice.phase !== "preview" ? (
           <div className="voice-strip voice-holding" data-phase={voice.phase} data-component="MessageComposer">
             <span className="voice-dot" aria-hidden="true" data-component="MessageComposer" />
@@ -895,7 +923,7 @@ export default function MessageComposer(props: Props) {
               // Desktop: keep the caret in the field while toggling.
               if (!touchFirst()) event.preventDefault();
             }}
-            onClick={() => (panelOpen ? closePanel() : openPanel())}
+            onClick={() => { setInlinePanel(null); if (panelOpen) closePanel(); else openPanel(); }}
             disabled={disabled || sendingRef.current}
             className="emoji"
             data-component="MessageComposer"
@@ -909,14 +937,16 @@ export default function MessageComposer(props: Props) {
               <Icon name="emoji"></Icon>
             )}
           </button>
-          {onSendFile && cameraKind !== "none" && !voice && !draftRef.current.trim() ? (
-            <button type="button" className="camera" aria-label={t("chats.a11yTakePhotoVideo")}
+        </div>
+          {onSendFile && cameraKind !== "none" && !voice && !hasContent ? (
+            <button type="button" className="camera composer-circle" aria-label={t("chats.a11yTakePhotoVideo")}
               aria-disabled={attachLockedReason ? true : undefined}
               aria-describedby={attachLockedReason ? "composer-attach-hint" : undefined}
               {...hintHover}
               onClick={() => {
                 if (attachLockedReason) { showHint(); return; }
                 if (panelRef.current) closePanel(false);
+                setInlinePanel(null);
                 if (cameraKind === "camera") setCameraOpen(true);
                 else cameraInputRef.current?.click();
               }}
@@ -928,8 +958,8 @@ export default function MessageComposer(props: Props) {
               </svg>
             </button>
           ) : null}
-          {onSendVoice ? (
-            <button type="button" className="mic" aria-label={t("chats.a11yRecordVoice")}
+          {onSendVoice && (holding || (!voice && !hasContent)) ? (
+            <button type="button" className="mic composer-circle" aria-label={t("chats.a11yRecordVoice")}
               aria-disabled={attachLockedReason ? true : undefined}
               aria-describedby={attachLockedReason ? "composer-attach-hint" : micHint ? "composer-mic-hint" : undefined}
               {...hintHover}
@@ -945,10 +975,6 @@ export default function MessageComposer(props: Props) {
               </svg>
             </button>
           ) : null}
-        </div>
-        {(hasScheduled || canSchedule) && <button type="button" className="composer-schedule-clock"
-          data-has-scheduled={hasScheduled || undefined} aria-label={t("schedule.messages")}
-          onClick={() => { setScheduleHint(false); setScheduleView("list"); }} />}
         <div className="send-slot" data-component="MessageComposer">
           {scheduleHint && canSchedule && !scheduleView && <button type="button" className="composer-schedule-hint"
             onClick={() => setScheduleHint(false)}>{t("schedule.holdHint")}</button>}
@@ -958,6 +984,7 @@ export default function MessageComposer(props: Props) {
             onKeyDown={(event) => {
               if (canSchedule && event.shiftKey && event.key === "F10") {
                 event.preventDefault();
+                setInlinePanel("schedule");
                 setScheduleView("new");
               }
             }}
@@ -972,10 +999,42 @@ export default function MessageComposer(props: Props) {
             {t("common.send")}
           </button>
         </div>
+        </ComposerActionRow>
       </form>
-      {props.schedules && scheduleView && <MessageSchedule
+      {props.schedules && inlinePanel === "schedule" && <MessageSchedule inline
         schedules={props.schedules} compose={scheduleView === "new"} canCompose={canSchedule}
-        onCompose={scheduleDraft} onClose={() => setScheduleView(null)} />}
+        onCompose={scheduleDraft} onClose={() => { setInlinePanel(null); setScheduleView(null); }} />}
+      {inlinePanel === "location" && <section className="composer-chat-panel" aria-label={t("chats.sharePlace")}>
+        <PlacePicker purpose="chat" value={sharedPlace} onChange={setSharedPlace} />
+        <button type="button" className="button outline" onClick={() => setInlinePanel(null)}>{t("common.cancel")}</button>
+        <button type="button" className="button primary" disabled={!sharedPlace} onClick={() => {
+          if (!sharedPlace) return;
+          const { name, latitude, longitude } = sharedPlace;
+          const link = latitude != null && longitude != null ? `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}` : "";
+          appendDraft([name, link].filter(Boolean).join("\n"));
+        }}>{t("common.add")}</button>
+      </section>}
+      {inlinePanel === "project" && <section className="composer-chat-panel" aria-label={t("composer.yourProjects")}>
+        {ownProjects.length ? ownProjects.map((project) => {
+          const cover = projectCover(project);
+          return <button type="button" className="composer-project-row button outline" key={project.id} onClick={() => {
+            const item = projectMention(project);
+            setChosenMentions([...chosenMentions.current.filter(({ id }) => id !== item.id), item]);
+            appendDraft(`@${item.name}`);
+          }}>
+            {cover ? <img src={cover} alt="" width={48} height={48} /> : <ComposerActionIcon icon="project" />}
+            <strong>{project.title}</strong>
+          </button>;
+        }) : <p>{t("profile.projectsEmpty")}</p>}
+      </section>}
+      {inlinePanel === "poll" && <section className="composer-chat-panel" aria-label={t("posts.pollPoll")}>
+        <PostPollEditor poll={poll} onChange={setPoll} onRemove={() => { setPoll({ questions: [blankQuestion()] }); setInlinePanel(null); }} />
+        <button type="button" className="button primary" disabled={!pollReady} onClick={() => {
+          appendDraft(poll.questions.map(({ prompt, options }) => [prompt.trim(), ...options.map((option, index) =>
+            `${index + 1}. ${option.trim()}`)].join("\n")).join("\n\n"));
+          setPoll({ questions: [blankQuestion()] });
+        }}>{t("common.add")}</button>
+      </section>}
       {panelMountedRef.current ? (
         <div
           className="panel-reveal"

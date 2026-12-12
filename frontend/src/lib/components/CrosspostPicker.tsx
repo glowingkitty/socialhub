@@ -1,7 +1,7 @@
 import { t } from "#lib/i18n";
 /** Buffer destinations inside the public audience selector. */
 import { channelName, isDirect, serviceName, usable, type BufferChannel, type CrosspostProblem, type CrosspostMode } from "#lib/crosspost";
-import { ServiceBadge } from "./BufferSettings";
+import ComposerCrosspostIcon from "./ComposerCrosspostIcon";
 import "./CrosspostPicker.css";
 
 export interface CrosspostPickerProps {
@@ -33,7 +33,7 @@ export default function CrosspostPicker({ id, channels, selected, kinds, problem
               <label className="crosspost-channel">
                 <input type="checkbox" checked={on && !blocked} disabled={blocked} onChange={(event) => onToggle(channel.id, event.currentTarget.checked)}
                   aria-describedby={list.length || note ? `${id}-${channel.id}-problems` : undefined} />
-                <ServiceBadge service={channel.service} />
+                <ComposerCrosspostIcon service={channel.service} />
                 <span className="crosspost-name">{channelName(channel)}<small>{serviceName(channel.service)}{queueBlocked ? " · " + t("crosspost.requiredNow") : ""}{channel.account_hint ? " · " + t("crosspost.accountKeyEnding", { hint: channel.account_hint }) : ""}</small></span>
               </label>
               {list.length || note ? <ul id={`${id}-${channel.id}-problems`} className="crosspost-problems">

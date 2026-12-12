@@ -174,51 +174,24 @@ textarea[data-component="MessageComposer"]::placeholder {
 }
 
 @media (max-width: 260px) {
-  .composer-wrap[data-component="MessageComposer"] {
-    padding: 0.2rem 0 0;
-  }
-  .composer[data-component="MessageComposer"] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 2.4375rem;
-    gap: 0.25rem;
-    align-items: end;
-  }
-  .input-wrap[data-component="MessageComposer"] {
-    grid-column: 1;
-    grid-row: 1;
-    border-radius: 0.7rem;
-    padding: 0;
-  }
-  .icon-button[data-component="MessageComposer"],
-  .emoji[data-component="MessageComposer"],
-  .send-slot[data-component="MessageComposer"] {
-    --send-width: 2.4375rem;
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
-    margin-inline-start: 0;
-  }
-  .composer[data-component="MessageComposer"]:not([data-has-content]) {
-    grid-template-columns: minmax(0, 1fr) 0;
-  }
-  .send[data-component="MessageComposer"] {
-    height: 2.4375rem;
-    min-height: 0;
-    font-size: 0.65rem;
-    padding: 0;
-  }
-  .attachment[data-component="MessageComposer"] {
-    font-size: 0.6rem;
-    padding: 0.45rem;
-  }
-  textarea[data-component="MessageComposer"] {
-    font-size: 1rem;
-    min-height: 2.4375rem;
-    max-height: 4rem;
-    padding: 0.45rem 0.35rem;
-  }
+  .composer-wrap[data-component="MessageComposer"] { padding-inline: 0; }
+  .composer .composer-action-row { gap: 3px; }
+  .composer .composer-action-normal { gap: 3px; }
+  .composer .send-slot[data-component="MessageComposer"] { --send-width: 2.75rem; }
 }
-
+.composer .composer-action-normal > .composer-circle { align-self: flex-end; }
+.composer .input-wrap[hidden] { display: none; }
+.composer-chat-panel {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  background: var(--surface-soft);
+  border-radius: 12px;
+}
+.composer-chat-panel .composer-project-row {
+  grid-template-columns: 48px minmax(0, 1fr);
+  text-align: start;
+}
 /* Guests: files are for accounts; the button stays in place, dimmed, and explains why. */
 /* Only the icon dims: fading the whole button let its drop shadow show through the see-through
    background as a second, offset circle (Marco, 30 Nov 2026). */

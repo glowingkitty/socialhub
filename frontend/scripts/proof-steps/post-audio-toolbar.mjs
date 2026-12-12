@@ -26,13 +26,11 @@ export default async (page, { caption, checkpoint }) => {
   caption("The toolbar: camera, location, audience and More on the left, Post on the right.");
   await checkpoint("toolbar");
   await page.waitForTimeout(1200);
-  await composer.getByRole("button", { name: "More", exact: true }).click();
   caption("Scheduled posts now lives in More. Holding Post schedules a new one.");
   await checkpoint("more-menu");
   await page.waitForTimeout(1200);
-  await page.getByRole("menuitem", { name: "Record audio clip" }).click();
-  const recorder = page.getByRole("dialog", { name: "Record audio clip" });
-  await recorder.getByRole("button", { name: "Start recording" }).click();
+  await composer.getByRole("button", { name: "Record audio clip" }).click();
+  const recorder = page.getByRole("region", { name: "Record audio clip" });
   await recorder.getByText(/^0:04/).waitFor();
   await recorder.getByRole("button", { name: "Stop recording" }).click();
   const transcript = composer.getByRole("textbox", { name: "Transcript" });

@@ -36,11 +36,11 @@ test("a questionnaire keeps its submit disabled until every question is complete
   await expect(post).toBeEnabled();
   await composer.getByRole("button", { name: "Add question", exact: true }).click();
   const question = composer.getByRole("group", { name: "Question 3", exact: true });
-  await expect(post).toBeDisabled();
+  await expect(post).toHaveCount(0);
   await question.getByRole("textbox", { name: "Question 3" }).fill("What should we plant?");
   await question.getByRole("textbox", { name: "Option 1" }).fill("Tulips");
   await question.getByRole("textbox", { name: "Option 2" }).fill("Tulips");
-  await expect(post).toBeDisabled();
+  await expect(post).toHaveCount(0);
   await question.getByRole("textbox", { name: "Option 2" }).fill("Daffodils");
   await expect(post).toBeEnabled();
   await question.getByRole("button", { name: "Remove question 3" }).click();

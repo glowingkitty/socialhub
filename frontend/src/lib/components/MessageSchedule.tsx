@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState } from "react";
 import Modal from "#lib/Modal";
 import { t } from "#lib/i18n";
 import { formatDateTime } from "#lib/i18n/format";
@@ -9,6 +9,7 @@ interface Props {
   schedules: MessageSchedules;
   kind?: "message" | "post";
   compose: boolean;
+  inline?: boolean;
   canCompose: boolean;
   onCompose: (dueAt: string) => Promise<unknown>;
   onClose: () => void;
@@ -25,7 +26,7 @@ function showDate(value: string) {
   return formatDateTime(value, { dateStyle: "medium", timeStyle: "short" });
 }
 
-export default function MessageSchedule({ kind = "message", schedules, compose, canCompose, onCompose, onClose }: Props) {
+export default function MessageSchedule({ kind = "message", schedules, compose, inline = false, canCompose, onCompose, onClose }: Props) {
   const titleId = useId();
   const post = kind === "post";
   const listLabel = t(post ? "schedule.posts" : "schedule.messages");
@@ -51,8 +52,7 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
     setMode("edit");
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function save() {
     const due = new Date(date);
     const now = Date.now();
     if (!(due.getTime() > now && due.getTime() <= now + 30 * day)) {
@@ -93,8 +93,8 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
     }
   }
 
-  return (
-    <Modal className="message-schedule" aria-labelledby={titleId} onClose={() => { if (!busy) onClose(); }} data-component="MessageSchedule">
+  const Editor = inline ? "div" : "form";
+  const content = <>
       <h2 id={titleId}>{mode === "new" ? newLabel : mode === "edit" ? t("schedule.edit") : listLabel}</h2>
       {mode === "list" ? <>
         {items.length > 0 ? <ul>
@@ -124,7 +124,8 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
           <button type="button" className="button outline" disabled={busy} onClick={onClose}>{t("common.close")}</button>
           {canCompose && <button type="button" className="button primary" onClick={() => { setError(""); setMode("new"); }}>{newLabel}</button>}
         </div>
-      </> : <form onSubmit={save}>
+      </> : <Editor className="message-schedule-editor"
+        onSubmit={inline ? undefined : (event) => { event.preventDefault(); void save(); }}>
         {mode === "edit" && <div className="message-schedule-text">
           <label htmlFor={titleId + "-text"}>{t(post ? "schedule.postText" : "schedule.message")}</label>
           <textarea id={titleId + "-text"} value={text} onChange={(event) => setText(event.currentTarget.value)}
@@ -135,12 +136,18 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
           onChange={(event) => setDate(event.currentTarget.value)} required disabled={busy} /></label>
         <div className="message-schedule-actions">
           <button type="button" className="button outline" disabled={busy} onClick={() => { setError(""); setMode("list"); }}>{listLabel}</button>
-          <button type="submit" className="button primary" disabled={busy || (mode === "edit" && !post && !text.trim())}>
+          <button type={inline ? "button" : "submit"} className="button primary" onClick={inline ? () => void save() : undefined}
+            disabled={busy || (mode === "edit" && !post && !text.trim())}>
             {mode === "edit" ? t("common.save") : t("schedule.action")}
           </button>
         </div>
-      </form>}
+      </Editor>}
       {error && <p role="alert">{error}</p>}
-    </Modal>
-  );
+    </>;
+  return inline
+    ? <section className="message-schedule message-schedule-inline" aria-labelledby={titleId} onKeyDown={(event) => {
+        if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
+      }}>{content}</section>
+    : <Modal className="message-schedule" aria-labelledby={titleId} onClose={() => { if (!busy) onClose(); }}
+        data-component="MessageSchedule">{content}</Modal>;
 }

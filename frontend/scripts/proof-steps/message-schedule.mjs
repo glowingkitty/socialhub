@@ -9,14 +9,14 @@ export default async function recordSchedule(page, { caption, checkpoint }) {
   await draft.fill("I’ll meet you at the station at ten.");
   await send.hover();
   await page.mouse.down();
-  const dialog = page.getByRole("dialog", { name: "Schedule message" });
+  const dialog = page.getByRole("region", { name: "Schedule message" });
   await expect(dialog.getByLabel("Date and time")).toBeVisible();
   await page.mouse.up();
   caption("Holding Send opens the schedule picker.");
   await checkpoint("date");
   await page.waitForTimeout(1700);
   await dialog.getByRole("button", { name: "Schedule", exact: true }).click();
-  const list = page.getByRole("dialog", { name: "Scheduled messages" });
+  const list = page.getByRole("region", { name: "Scheduled messages" });
   await expect(list.getByText("I’ll meet you at the station at ten.")).toBeVisible();
   await expect(draft).toHaveValue("");
   await expect(page.getByRole("log", { name: "Messages" }).getByText("I’ll meet you at the station at ten.")).toHaveCount(0);
@@ -24,7 +24,7 @@ export default async function recordSchedule(page, { caption, checkpoint }) {
   await checkpoint("list");
   await page.waitForTimeout(1700);
   await list.getByRole("button", { name: "Edit schedule" }).click();
-  const editor = page.getByRole("dialog", { name: "Edit schedule" });
+  const editor = page.getByRole("region", { name: "Edit schedule" });
   await editor.getByLabel("Message", { exact: true }).fill("I’ll meet you at the station at eleven.");
   const newTime = new Date(Date.now() + 2 * 60 * 60_000);
   const local = new Date(newTime.getTime() - newTime.getTimezoneOffset() * 60_000);

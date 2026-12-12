@@ -3,10 +3,8 @@ import QRCode from "qrcode";
 
 async function recordClip(page: Page) {
   const composer = page.locator("[data-post-composer]");
-  await composer.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Record audio clip" }).click();
-  const dialog = page.getByRole("dialog", { name: "Record audio clip" });
-  await dialog.getByRole("button", { name: "Start recording" }).click();
+  await composer.getByRole("button", { name: "Record audio clip" }).click();
+  const dialog = page.getByRole("region", { name: "Record audio clip" });
   await expect(dialog).toContainText("0:02");
   await dialog.getByRole("button", { name: "Stop recording" }).click();
   await expect(composer.getByRole("textbox", { name: "Transcript" })).toHaveValue("A garden update.");

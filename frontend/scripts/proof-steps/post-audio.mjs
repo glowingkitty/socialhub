@@ -28,10 +28,8 @@ export default async (page, { caption, checkpoint, armAudio }) => {
     });
     await composer.getByRole("button", { name: "Open video preview" }).waitFor();
   }
-  await composer.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Record audio clip" }).click();
-  const recorder = page.getByRole("dialog", { name: "Record audio clip" });
-  await recorder.getByRole("button", { name: "Start recording" }).click();
+  await composer.getByRole("button", { name: "Record audio clip" }).click();
+  const recorder = page.getByRole("region", { name: "Record audio clip" });
   caption("Record an audio clip from the post composer.");
   await recorder.getByText(/^0:05/).waitFor();
   await recorder.getByRole("button", { name: "Stop recording" }).click();

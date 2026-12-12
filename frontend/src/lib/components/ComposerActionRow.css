@@ -1,0 +1,85 @@
+.composer-action-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+}
+.composer-action-row button.composer-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--surface-strong);
+  box-shadow: var(--shadow);
+}
+.composer-circle > svg { width: 22px; height: 22px; }
+.composer-action-toggle > svg { transition: rotate 180ms ease-in-out; }
+.composer-action-row[data-actions-open] .composer-action-toggle > svg { rotate: 45deg; }
+.composer-action-stage {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.composer-action-normal, .composer-action-strip {
+  grid-area: 1 / 1;
+  min-width: 0;
+  transition: opacity 180ms ease, translate 180ms ease;
+}
+.composer-action-normal {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.composer-action-row[data-actions-open] .composer-action-normal {
+  opacity: 0;
+  translate: 16px;
+  pointer-events: none;
+}
+.composer-action-strip {
+  align-self: end;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+.composer-action-row:not([data-actions-open]) .composer-action-strip {
+  opacity: 0;
+  translate: 16px;
+  pointer-events: none;
+  overflow: clip;
+}
+.composer-action-options {
+  display: flex;
+  gap: 6px;
+  width: max-content;
+  padding: 2px 2px 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-action-toggle > svg, .composer-action-normal, .composer-action-strip { transition: none; }
+}
+
+.composer-project-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.composer-project-row > :is(img, svg) {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.composer-project-row > svg { padding: 10px; background: var(--accent-soft); }
+.composer-project-row > strong { overflow-wrap: anywhere; }

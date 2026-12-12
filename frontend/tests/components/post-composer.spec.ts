@@ -18,13 +18,13 @@ test('bare composer has keyboard-operable icon controls and expands smoothly', a
   const audience = form.getByRole('button', { name: 'Audience: Met' });
   const location = form.getByRole('button', { name: 'Add location' });
   await expect(text).toBeVisible();
-  await expect(post).toBeDisabled();
+  await expect(post).toHaveCount(0);
   await expect(form.locator('details, select')).toHaveCount(0);
   const collapsed = await text.boundingBox();
   await text.focus();
   await expect.poll(async () => (await text.boundingBox())!.height).toBeGreaterThan(collapsed!.height);
   await expect(text).toHaveCSS('transition-duration', '0s');
-  for (const button of [post, audience, location, form.getByRole('button', { name: 'More', exact: true })]) {
+  for (const button of [audience, location, form.getByRole('button', { name: 'Add', exact: true })]) {
     const bounds = await button.boundingBox();
     expect(bounds!.width).toBeGreaterThanOrEqual(44);
     expect(bounds!.height).toBeGreaterThanOrEqual(44);
@@ -40,7 +40,7 @@ test('bare composer has keyboard-operable icon controls and expands smoothly', a
   await form.getByRole('button', { name: 'Remove location Berlin' }).press('Enter');
   await expect(form.getByRole('button', { name: 'Remove location Berlin' })).toHaveCount(0);
   await text.fill('   ');
-  await expect(post).toBeDisabled();
+  await expect(post).toHaveCount(0);
   await text.fill('A post');
   await expect(post).toBeEnabled();
 });
@@ -65,7 +65,6 @@ test('narrow composer scrolls attachments in one row and fits all toolbar action
   const toolbar = page.getByRole('group', { name: 'Post attachments and audience' });
   const audience = toolbar.getByRole('button', { name: 'Audience: Everyone' });
   const post = toolbar.getByRole('button', { name: 'Post', exact: true });
-  await expect(audience.locator('.composer-audience-label')).toBeHidden();
   await expect(post).toBeEnabled();
   expect(await toolbar.evaluate((row) => row.scrollWidth)).toBe(await toolbar.evaluate((row) => row.clientWidth));
   const [audienceRect, postRect] = await Promise.all([audience.boundingBox(), post.boundingBox()]);

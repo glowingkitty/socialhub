@@ -170,7 +170,7 @@ test('Composer: selected platforms constrain text and incompatible attachments t
   await expect(picker.getByRole('checkbox', { name: /Ada on Mastodon/ })).toBeDisabled();
   await expect(picker.getByRole('checkbox', { name: /Ada on Mastodon/ })).not.toBeChecked();
   const post = page.locator('.composer-submit');
-  await expect(post).toBeDisabled();
+  await expect(post).toHaveCount(0);
   await expect(page.getByRole('radio')).toHaveCount(0);
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByLabel('Your post').fill('Market day!');

@@ -147,7 +147,7 @@ test('composer: a promotional public post asks the paid partnership question, a 
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   const question = composer.getByRole('region', { name: 'Is this a paid partnership or ad?' });
   await expect(question).toBeVisible();
-  await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
+  await expect(composer.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
   await question.getByRole('button', { name: 'Yes, add the label' }).click();
   await expect(question).toHaveCount(0);
   await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('');

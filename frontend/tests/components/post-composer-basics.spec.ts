@@ -70,7 +70,7 @@ test('the counter appears near 2,200 characters and Post is blocked above it', a
   await text.fill('a'.repeat(2205));
   await expect(form.getByRole('alert')).toHaveText('5 characters over the limit of 2,200. Shorten your post to share it.');
   await expect(text).toHaveAttribute('aria-invalid', 'true');
-  await expect(post).toBeDisabled();
+  await expect(post).toHaveCount(0);
 });
 
 test('the camera offers photo and video', async ({ page }) => {

@@ -33,7 +33,7 @@ interface Props {
   previousPlaces?: MeetingPlace[];
 }
 
-export type PlacePurpose = "met" | "post";
+export type PlacePurpose = "met" | "post" | "chat";
 
 /** The picker's wording per purpose; lookups, map and choices are the same for both. */
 const COPY: Record<PlacePurpose, { title: PlainKey; add: PlainKey; search: PlainKey; hint: PlainKey; map: PlainKey }> = {
@@ -43,6 +43,13 @@ const COPY: Record<PlacePurpose, { title: PlainKey; add: PlainKey; search: Plain
     search: "places.metSearch",
     hint: "places.metHint",
     map: "places.metMap",
+  },
+  chat: {
+    title: "chats.sharePlace",
+    add: "chats.sharePlace",
+    search: "places.postSearch",
+    hint: "places.postHint",
+    map: "places.postMap",
   },
   post: {
     title: "places.postTitle",

@@ -56,10 +56,8 @@ test("recorded post audio survives reload and is published through the encrypted
   await page.goto("/#posts");
   captions.begin();
   const composer = page.locator("[data-post-composer]");
-  await composer.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Record audio clip" }).click();
-  const recorder = page.getByRole("dialog", { name: "Record audio clip" });
-  await recorder.getByRole("button", { name: "Start recording" }).click();
+  await composer.getByRole("button", { name: "Record audio clip" }).click();
+  const recorder = page.getByRole("region", { name: "Record audio clip" });
   await expect(recorder).toContainText(speech ? "0:05" : "0:02");
   await recorder.getByRole("button", { name: "Stop recording" }).click();
   const transcript = composer.getByRole("textbox", { name: "Transcript" });
@@ -98,7 +96,7 @@ test("recorded post audio survives reload and is published through the encrypted
   });
   await postButton.hover();
   await page.mouse.down();
-  const schedule = page.getByRole("dialog", { name: "Schedule post" });
+  const schedule = page.getByRole("region", { name: "Schedule post" });
   await expect(schedule).toBeVisible();
   await page.mouse.up();
   const request = page.waitForResponse((response) =>
@@ -110,7 +108,7 @@ test("recorded post audio survives reload and is published through the encrypted
   })).json();
   expect(result.status).toBe("scheduled");
   expect(result.id).toMatch(/^[a-f0-9-]{36}$/);
-  await expect(page.getByRole("dialog", { name: "Scheduled posts" }).getByText(caption)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Scheduled posts" }).getByText(caption)).toBeVisible();
   await page.screenshot({ path: info.outputPath("scheduled-post-audio.png") });
   captions.endStep("Schedule the post with its audio and encrypted transcript.");
 

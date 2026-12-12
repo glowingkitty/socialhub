@@ -18718,6 +18718,23 @@
         }
       }
     },
+    "chats.sharePlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share a place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort teilen"
+          }
+        }
+      }
+    },
     "chats.signUp": {
       "extractionState": "manual",
       "localizations": {

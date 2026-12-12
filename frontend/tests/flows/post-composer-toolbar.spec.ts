@@ -1,27 +1,48 @@
 import { expect, test } from "@playwright/test";
 
-// Owner bug, 11 Dec 2026: a clock button sat after "…". The toolbar is camera, location,
-// audience and "…", then Post; scheduling is press-and-hold on Post and the scheduled list is
-// in "…".
-for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-  test(`post toolbar has no schedule button (${viewport.width}px)`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await page.goto("/#posts");
-    const tools = page.locator("[data-post-composer]").getByRole("group", { name: "Post attachments and audience" });
-    await expect(tools).toBeVisible();
-    await expect(tools.getByRole("button", { name: "Scheduled posts" })).toHaveCount(0);
-    await expect(tools.locator(".composer-schedule-clock")).toHaveCount(0);
-    const names = await tools.getByRole("button").evaluateAll((buttons) =>
-      buttons.filter((b) => (b as HTMLElement).offsetParent !== null)
-        .map((b) => b.getAttribute("aria-label") ?? b.textContent?.trim() ?? ""));
-    expect(names).toHaveLength(5);
-    expect(names[0]).toBe("Take a photo or video");
-    expect(names[1]).toBe("Add location");
-    expect(names[3]).toBe("More");
-    expect(names[4]).toBe("Post");
+test("post tools swap inline and the CTA appears in the design-system accent", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 750 });
+  await page.goto("/#posts");
+  const composer = page.getByRole("form", { name: "Create a post" });
+  const tools = composer.getByRole("group", { name: "Post attachments and audience" });
+  const add = tools.getByRole("button", { name: "Add", exact: true });
+  const close = tools.getByRole("button", { name: "Close", exact: true });
+  const post = tools.getByRole("button", { name: "Post", exact: true });
+  const camera = tools.getByRole("button", { name: "Take a photo or video" });
+  const microphone = tools.getByRole("button", { name: "Record audio clip" });
+  await expect(add).toBeVisible();
+  await expect(camera).toBeVisible();
+  await expect(microphone).toBeVisible();
+  await expect(post).toHaveCount(0);
 
-    await tools.getByRole("button", { name: "More", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Scheduled posts" }).click();
-    await expect(page.getByRole("dialog", { name: "Scheduled posts" })).toBeVisible();
-  });
-}
+  await add.click();
+  await expect(close).toHaveAttribute("aria-expanded", "true");
+  await expect(tools.getByRole("button", { name: "Add photos, video or documents" })).toBeVisible();
+  await expect(camera).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await close.click();
+  await expect(add).toBeFocused();
+  await expect(camera).toBeVisible();
+
+  await composer.getByRole("textbox", { name: "Your post" }).fill("A draft");
+  await expect(post).toBeEnabled();
+  await expect(camera).toHaveCount(0);
+  await expect(microphone).toHaveCount(0);
+  expect(await post.evaluate((button) => {
+    const swatch = document.createElement("span");
+    swatch.style.backgroundColor = "var(--accent)";
+    button.append(swatch);
+    const matches = getComputedStyle(swatch).backgroundColor === getComputedStyle(button).backgroundColor;
+    swatch.remove();
+    return matches;
+  })).toBe(true);
+
+  await add.click();
+  await tools.getByRole("button", { name: "Scheduled posts" }).click();
+  await expect(composer.getByRole("region", { name: "Scheduled posts" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await add.click();
+  await tools.getByRole("button", { name: "Add poll" }).click();
+  await expect(composer.getByRole("region", { name: "Poll" })).toBeVisible();
+  await expect(composer.getByRole("region", { name: "Scheduled posts" })).toHaveCount(0);
+});

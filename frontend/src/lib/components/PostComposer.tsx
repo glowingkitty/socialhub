@@ -4,11 +4,12 @@ import { gatheringLink, projectOptions } from "#lib/post-gatherings";
 import { congressEvents } from "#lib/conference-schedule";
 import type { MessageMention } from "#lib/types";
 import MentionIcon from "./MentionIcon";
+import { projectCover } from "./StoryView";
 import MentionPicker from "./MentionPicker";
 import { isDocumentFile } from "#lib/chat-files";
 import { isPublicDocumentName, preparePostDocument, publicDocumentError } from "#lib/document-preview";
 import { rasterAttachment } from "#lib/svg-attachments";
-import ActionsMenu from "./ActionsMenu";
+import ComposerActionRow, { ComposerActionIcon } from "./ComposerActionRow";
 import { withDrawing } from "#lib/drawing";
 import SketchEditor from "./SketchEditor";
 import { EditorIconSvg } from "./PhotoEditorIcons";
@@ -356,7 +357,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     includeAudio: true,
     audioTranscriptionFailed: false,
     preparing: preview?.preparing ?? [] as PreparingTile[],
-    picker: (preview?.crosspost?.picker ? "audience" : preview?.picker ?? "") as "" | "location" | "audience" | "camera" | "audio",
+    picker: (preview?.crosspost?.picker ? "audience" : preview?.picker ?? "") as "" | "location" | "audience" | "camera" | "audio" | "project" | "scheduled",
     error: "",
     dragging: false,
     /** The place picked in the shared place picker (a venue, a spot on the map, or a search result). */
@@ -582,12 +583,14 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const audiences = ALL_AUDIENCES.filter(([value]) => value !== "public" || REAL_BACKEND || preview?.publicAudience || state.poll);
   const audienceKey = audiences.find(([value]) => value === state.audience)?.[1];
   const audienceLabel = state.audience === "met" || !audienceKey ? t("composer.audienceMetShort") : t(audienceKey);
-  const [choosingProject, setChoosingProject] = useState(false);
   const [project, setProject] = useState<MessageMention | null>(null);
   const [pickedMentions, setPickedMentions] = useState<MessageMention[]>([]);
   const [caret, setCaret] = useState<number | null>(null);
   const [activeMention, setActiveMention] = useState(0);
-  const ownProjects = projectOptions().filter((item) => item.own || item.ownerId === demo.me.id || (!item.body && item.memberIds.includes(demo.me.id)));
+  const availableProjects = projectOptions();
+  const linkedProject = project ? availableProjects.find(({ id }) => id === project.id) : undefined;
+  const linkedCover = linkedProject && projectCover(linkedProject);
+  const ownProjects = availableProjects.filter((item) => item.own || item.ownerId === demo.me.id || (!item.body && item.memberIds.includes(demo.me.id)));
   const mention = caret === null ? null : mentionQuery(state.text, caret, pickedMentions.map(({ name }) => name));
   const results = mention && mentionCandidates(mention.query, {
     spaces: demo.spaces, events: [...demo.events, ...congressEvents], projects: projectOptions(), meId: demo.me.id,
@@ -857,7 +860,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     state.picker = "";
   }
 
-  const [more, setMore] = useState<{ x: number; y: number; opener: HTMLElement }>();
+  const [more, setMore] = useState(false);
 
   function attach(files: File[], fromCamera = false) {
     if (!files.length || state.preparing.length || state.publishing || suspended) return;
@@ -992,7 +995,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     return t("composer.errorShare");
   }
 
-  const [scheduleView, setScheduleView] = useState<"new" | "list" | null>(null);
+  const [scheduleNew, setScheduleNew] = useState(false);
   const [liveSchedules, setLiveSchedules] = useState<MessageSchedules>();
   const postBackend = backend().posts;
   const schedules = REAL_BACKEND ? liveSchedules : demoPostSchedules();
@@ -1003,10 +1006,13 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   }
 
   useEffect(() => {
-    if (scheduleView) void loadSchedules().catch(() => {});
-  }, [scheduleView]);
+    if (scheduleNew || state.picker === "scheduled") void loadSchedules().catch(() => {});
+  }, [scheduleNew, state.picker]);
 
-  const holdToSchedule = useScheduleHold(canSchedule, () => setScheduleView("new"));
+  const holdToSchedule = useScheduleHold(canSchedule, () => {
+    setScheduleNew(true);
+    state.picker = "scheduled";
+  });
 
   const displayedSchedules: MessageSchedules = {
     items: schedules?.items ?? [],
@@ -1081,7 +1087,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
           // Looks like paid promotion: one quick question, then it is published as checked.
           state.paidQuestion = { id: outcome.id, scheduleAt, targets };
           if (scheduleAt) {
-            setScheduleView(null);
+            setScheduleNew(false);
             return true;
           }
           // Buffer waits for the answer (the cross-posts stay pending until it is published).
@@ -1161,7 +1167,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const engaged = state.textEngaged || hasDraft;
   // Open while being written, or while it shows attachments, a posting bar or a question. A
   // text-only draft collapses to the one-line field when the composer is left (the text stays).
-  const expanded = !!(state.textEngaged || state.audio || state.poll || state.media.length || state.preparing.length || state.blocked || state.publishing || state.paidQuestion);
+  const expanded = !!(state.textEngaged || state.picker === "scheduled" || state.audio || state.poll || state.media.length || state.preparing.length || state.blocked || state.publishing || state.paidQuestion);
   // Only near the limit (2 or fewer left); the server enforces it in the background.
   const quotaText = engaged && !suspended && !state.blocked && !(paused && state.audience === "public")
     ? quotaNote(state.quota, state.audience) : "";
@@ -1259,8 +1265,12 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       {mention && results && <MentionPicker id={id + "-mentions"} query={mention.query}
         spaces={results.spaces} events={results.events} projects={results.projects}
         active={activeMention} onHover={setActiveMention} onPick={pickMention} />}
-      {project && <button type="button" className="button outline" onClick={() => setProject(null)} disabled={locked}
-        aria-label={t("composer.removeProject", { name: project.name })}>{project.name} ×</button>}
+      {project && <div className="composer-project-row">
+        {linkedCover ? <img src={linkedCover} alt="" width={48} height={48} /> : <MentionIcon kind="project" />}
+        <strong>{project.name}</strong>
+        <button type="button" className="button outline" onClick={() => setProject(null)} disabled={locked}
+          aria-label={t("composer.removeProject", { name: project.name })}><Icon name="close" /></button>
+      </div>}
       {textFlagged && <p id={id + "-text-flag"} className="composer-flag-note" data-flag-note="text">
         <strong>{t("composer.textFlagged", { category: flagLabel(state.flaggedText!.category) })}</strong>{" "}
         {state.flaggedText!.reason} {t("composer.textFlaggedFix")}
@@ -1284,7 +1294,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         </label>
         {publicAudio && <p role="status">{t("composer.publicAudio")}</p>}
       </section>}
-      {state.poll && <PostPollEditor poll={state.poll} disabled={locked} requiresPublic={state.audience !== "public"}
+      {state.poll && !state.picker && <PostPollEditor poll={state.poll} disabled={locked} requiresPublic={state.audience !== "public"}
         onChange={(next) => {
           state.poll = next;
           state.flaggedText = null;
@@ -1308,48 +1318,50 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         <input ref={input} hidden type="file" accept={POST_MEDIA_ACCEPT} multiple onChange={chooseFiles} />
         {/* Photo and video: iOS Safari opens the camera with both modes for this accept list. */}
         <input ref={camera} hidden type="file" accept="image/*,video/*" capture="environment" onChange={chooseFiles} />
-        <button type="button" className="composer-camera" data-available={hasCamera || undefined}
-          aria-label={t("composer.a11yTakePhoto")} title={t("composer.a11yTakePhoto")} disabled={working || suspended} aria-expanded={state.picker === "camera"}
-          onClick={() => {
-            if (matchMedia("(pointer: coarse)").matches) camera.current?.click();
-            else state.picker = state.picker === "camera" ? "" : "camera";
-          }}><Icon name="camera" width={20} height={20} /></button>
-        <button type="button" aria-label={t("composer.a11yAddLocation")} title={t("composer.a11yAddLocation")} aria-controls={state.picker === "location" ? id + "-picker" : undefined}
-          aria-expanded={state.picker === "location"} data-active={!!location || undefined} disabled={locked}
-          onClick={() => { state.picker = state.picker === "location" ? "" : "location"; }}><Icon name="spaces" width={18} height={20} /></button>
-        <button type="button" className="composer-audience" aria-haspopup="dialog" aria-label={t("composer.a11yAudience", { audience: audienceLabel })}
-          aria-controls={state.picker === "audience" ? id + "-picker" : undefined}
-          aria-expanded={state.picker === "audience"} data-active={state.audience === "close" || undefined} disabled={locked}
-          onClick={() => { state.picker = state.picker === "audience" ? "" : "audience"; }}>
-          <AudienceIcon kind={state.audience} /><span className="composer-audience-label">{audienceLabel}</span>
-        </button>
-        <button type="button" className="composer-more" aria-label={t("common.more")} aria-haspopup="menu" aria-expanded={!!more}
-          data-extra-attached={!!project || state.media.some((item) => !item.fromCamera) || undefined} disabled={locked}
-          onClick={(event) => {
-            const opener = event.currentTarget;
-            const rect = opener.getBoundingClientRect();
-            setMore({ x: rect.right, y: rect.bottom, opener });
-          }}><Icon name="more" width={20} height={20} /></button>
-        <button type="submit" {...holdToSchedule} className="button primary composer-submit" data-posting={state.publishing || undefined}
-          aria-label={state.publishing ? t("composer.posting") : undefined}
-          disabled={!hasDraft || publicAudio || pollBlocked || state.picker === "audio" || overText || !!crossTextIssue || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
-          <span className="composer-post-label">{t("composer.post")}</span>{state.publishing && <span className="composer-posting-label">{t("composer.posting")}</span>}
-        </button>
-      </div>
-      {more && <ActionsMenu label={t("common.more")} anchor={more} opener={more.opener} onClose={() => setMore(undefined)}
-        actions={[
-          ...(!working && !state.audio ? [{ id: "audio", label: t("composer.recordAudio"), run: () => { state.picker = "audio"; } }] : []),
-          ...(!working && !state.poll ? [{ id: "poll", label: t("posts.pollAdd"), run: () => { state.poll = { questions: [blankQuestion()] }; } }] : []),
-          ...(!working ? [{ id: "media", label: t("composer.a11yAddMedia"), run: () => input.current?.click() }] : []),
-          ...(!working && state.media.length < MAX_POST_IMAGES && !state.media.some(({ kind }) => kind === "video")
-            ? [{ id: "sketch", label: t("composer.a11yAddSketch"), run: () => setSketch(true) }] : []),
-          { id: "project", label: t("composer.referenceProject"), run: () => {
-            setChoosingProject(true);
+        <ComposerActionRow open={more} onOpen={setMore} disabled={locked} actions={[
+          { icon: "attachment", label: t("composer.a11yAddMedia"), disabled: working, run: () => { state.picker = ""; input.current?.click(); } },
+          { icon: "poll", label: t(state.poll ? "posts.pollPoll" : "posts.pollAdd"), disabled: working, run: () => {
+            state.picker = "";
+            state.poll ??= { questions: [blankQuestion()] };
+          } },
+          { icon: "sketch", label: t("composer.a11yAddSketch"),
+            disabled: working || state.media.length >= MAX_POST_IMAGES || state.media.some(({ kind }) => kind === "video"),
+            run: () => { state.picker = ""; setSketch(true); } },
+          { icon: "project", label: t("composer.referenceProject"), run: () => {
+            state.picker = "project";
             void backend().projects?.of("me").catch(() => undefined);
           } },
-          // Scheduling itself is press-and-hold on Post; this only lists what is already scheduled.
-          ...(!preview ? [{ id: "scheduled", label: t("schedule.posts"), run: () => setScheduleView("list") }] : []),
-        ]} />}
+          { icon: "schedule", label: t("schedule.posts"), run: () => { setScheduleNew(false); state.picker = "scheduled"; } },
+        ]}>
+          <button type="button" className="composer-circle composer-audience" aria-haspopup="dialog"
+            aria-label={t("composer.a11yAudience", { audience: audienceLabel })} title={audienceLabel}
+            aria-controls={state.picker === "audience" ? id + "-picker" : undefined}
+            aria-expanded={state.picker === "audience"} data-active={state.audience === "close" || undefined} disabled={locked}
+            onClick={() => { state.picker = state.picker === "audience" ? "" : "audience"; }}>
+            <AudienceIcon kind={state.audience} />
+          </button>
+          <button type="button" className="composer-circle" aria-label={t("composer.a11yAddLocation")}
+            title={t("composer.a11yAddLocation")} aria-controls={state.picker === "location" ? id + "-picker" : undefined}
+            aria-expanded={state.picker === "location"} data-active={!!location || undefined} disabled={locked}
+            onClick={() => { state.picker = state.picker === "location" ? "" : "location"; }}><ComposerActionIcon icon="location" /></button>
+          {!hasDraft ? <>
+            <button type="button" className="composer-circle composer-camera" data-available={hasCamera || undefined}
+              aria-label={t("composer.a11yTakePhoto")} title={t("composer.a11yTakePhoto")} disabled={working || suspended}
+              aria-expanded={state.picker === "camera"} onClick={() => {
+                if (matchMedia("(pointer: coarse)").matches) {
+                  state.picker = "";
+                  camera.current?.click();
+                } else state.picker = state.picker === "camera" ? "" : "camera";
+              }}><ComposerActionIcon icon="camera" /></button>
+            <button type="button" className="composer-circle" aria-label={t("composer.recordAudio")}
+              title={t("composer.recordAudio")} aria-expanded={state.picker === "audio"} disabled={working || suspended}
+              onClick={() => { state.picker = state.picker === "audio" ? "" : "audio"; }}><ComposerActionIcon icon="microphone" /></button>
+          </> : !publicAudio && !pollBlocked && state.picker !== "audio" && !overText && !crossTextIssue
+            && !state.publishing && !state.paidQuestion && !state.locating && !suspended && !flaggedMedia && !textFlagged
+            && !(paused && state.audience === "public") && !overQuota &&
+              <button type="submit" {...holdToSchedule} className="button primary composer-submit">{t("composer.post")}</button>}
+        </ComposerActionRow>
+      </div>
       {bar && <div className="composer-posting">
         <div className="composer-bar composer-bar-large" role="progressbar" aria-label={t("composer.a11yPostingProgress")}
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={bar.value} aria-valuetext={bar.label}>
@@ -1358,7 +1370,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         <p className="composer-status" role="status">{bar.label}</p>
       </div>}
       {sketch && <SketchEditor onCancel={() => setSketch(false)} onDone={(file) => { setSketch(false); attach([file]); }} />}
-      {state.picker === "audio" && <PostAudioRecorder onClose={() => { state.picker = ""; }}
+      {state.picker === "audio" && <PostAudioRecorder autoStart onClose={() => { state.picker = ""; }}
         onRecorded={(clip, failed) => {
           state.audio = clip;
           state.includeAudio = true;
@@ -1409,13 +1421,19 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         <p><strong>{t("composer.publicPaused", { date: formatDate(state.standing?.public_posts_until) })}</strong></p>
         <p>{t("composer.publicPausedPrivateOk")}</p>
       </div>}
-      {choosingProject && <section className="composer-picker" aria-label={t("composer.yourProjects")}>
+      {state.picker === "project" && <section className="composer-picker" aria-label={t("composer.yourProjects")}>
         {ownProjects.length ? ownProjects.map((item) =>
           <button type="button" className="button outline" key={item.id} onClick={() => {
-            setProject(projectMention(item)); setChoosingProject(false);
+            setProject(projectMention(item)); state.picker = "";
           }}>{item.title}</button>
         ) : <p>{t("profile.projectsEmpty")}</p>}
       </section>}
+      {state.picker === "scheduled" && <MessageSchedule kind="post" compose={scheduleNew} inline canCompose={canSchedule}
+        schedules={displayedSchedules} onCompose={async (at) => {
+          if (!await publish(at)) throw new Error("scheduled_post_not_approved");
+          setScheduleNew(false);
+          state.picker = "scheduled";
+        }} onClose={() => { setScheduleNew(false); state.picker = ""; }} />}
       {location && <span className="composer-location-chip">
         <button type="button" className="composer-location" aria-label={t("composer.a11yChangeLocation", { place: location.label })} disabled={locked}
           aria-expanded={state.picker === "location"} aria-controls={state.picker === "location" ? id + "-picker" : undefined}
@@ -1475,10 +1493,6 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       {state.locating && <p className="composer-status" role="status">{state.locating}</p>}
       {state.error && <p className="composer-status" role="alert">{state.error}</p>}
     </form>
-    {scheduleView && <MessageSchedule kind="post" compose={scheduleView === "new"} canCompose={canSchedule}
-      schedules={displayedSchedules} onCompose={async (at) => {
-        if (!await publish(at)) throw new Error("scheduled_post_not_approved");
-      }} onClose={() => setScheduleView(null)} />}
     {viewing >= 0 && state.media.length > 0 && <ComposerMediaPreview media={state.media} index={viewing} applying={applying}
       original={(mediaId) => originals.current.get(mediaId) ?? (() => {
         const item = state.media.find(({ id }) => id === mediaId);

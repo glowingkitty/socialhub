@@ -21,8 +21,8 @@ test("publish and pin a naming poll, then vote and read results from its public 
     await page.goto("/#posts");
     await page.getByRole("button", { name: "Create post", exact: true }).click();
     const composer = page.getByRole("form", { name: "Create a post" });
-    await composer.getByRole("button", { name: "More", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Add poll" }).click();
+    await composer.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByRole("button", { name: "Add poll" }).click();
     await composer.getByRole("button", { name: /^Audience:/ }).click();
     await composer.getByRole("button", { name: "Everyone", exact: true }).click();
     const question = composer.getByRole("group", { name: "Question 1", exact: true });

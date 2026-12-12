@@ -154,7 +154,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(field).toHaveValue('I know where you live.');
     await expect(field).toHaveAttribute('data-flagged', 'true');
     await expect(composer.locator('[data-flag-note="text"]')).toContainText('threat of violence');
-    await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
+    await expect(composer.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
     await expect(composer.getByRole('link', { name: 'Community Guidelines' })).toBeVisible();
     await expect(composer.getByRole('button', { name: 'Edit and try again' })).toBeVisible();
     await expect(page.locator('[data-pinned-post]')).not.toContainText('I know where you live.');
@@ -185,7 +185,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(tile.getByRole('button', { name: 'Remove this image' })).toBeVisible();
     await expect(composer.locator('[data-flag-note="media"]')).toContainText('graphic violence');
     await expect(composer.getByRole('textbox', { name: 'Your post' })).not.toHaveAttribute('data-flagged', 'true');
-    await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
+    await expect(composer.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
     await settled(page);
     await page.screenshot({ path: info.outputPath('flagged-image.png'), scale: 'css' });
     await tile.getByRole('button', { name: 'Remove this image' }).click();
@@ -194,7 +194,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await openPostAttachmentChooser(composer);
     await (await chooser).setFiles({ name: 'stripes.png', mimeType: 'image/png', buffer: flaggedPhoto });
     await expect(composer.locator('.composer-media-preview[data-flagged]')).toHaveCount(1);
-    await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
+    await expect(composer.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
     await composer.getByRole('button', { name: 'Discard post' }).click();
     captions.endStep('A flagged image is marked “Remove this image”; Post waits, and the same image attached again is caught on this device.');
 

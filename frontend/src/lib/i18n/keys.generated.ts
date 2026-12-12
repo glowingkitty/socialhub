@@ -1054,6 +1054,7 @@ export interface MessageParams {
   "chats.sendTo": { "name": string | number };
   "chats.sending": undefined;
   "chats.setReminder": undefined;
+  "chats.sharePlace": undefined;
   "chats.signUp": undefined;
   "chats.slideToCancel": undefined;
   "chats.someone": undefined;

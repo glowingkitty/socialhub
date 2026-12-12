@@ -42,7 +42,7 @@ test('a flagged image is marked "Remove this image" with the reason; Post waits;
   await expect(note).toContainText('It shows or glorifies graphic violence.');
   await expect(remove).toHaveAccessibleDescription(/graphic violence/);
   await expect(form.getByRole('alert').filter({ hasText: 'This post violates the community guidelines' })).toContainText('Remove the marked image');
-  await expect(post).toBeDisabled();
+  await expect(post).toHaveCount(0);
   await expect(form).not.toContainText(NO_STRIKES);
 
   await remove.click();
@@ -53,7 +53,7 @@ test('a flagged image is marked "Remove this image" with the reason; Post waits;
   await form.locator('input[type=file][multiple]').setInputFiles(file);
   await expect(form.getByAltText('Photo preview')).toHaveCount(1);
   await expect(form.locator('.composer-media-preview[data-flagged]')).toHaveCount(1);
-  await expect(post).toBeDisabled();
+  await expect(post).toHaveCount(0);
   await form.getByRole('button', { name: 'Remove this image' }).click();
 
   // A different picture is fine.
@@ -74,7 +74,7 @@ test('flagged text is highlighted with the reason until it changes', async ({ pa
   await expect(field).toHaveAccessibleDescription(/threat of violence/);
   await expect(form.locator('[data-flag-note="text"]')).toContainText('This text breaks the community guidelines: threat of violence.');
   await expect(form.locator('[data-flag-note="text"]')).toContainText('It looks like a threat of violence.');
-  await expect(post).toBeDisabled();
+  await expect(post).toHaveCount(0);
   await expect(form).not.toContainText(NO_STRIKES);
   await field.fill('See you at the market.');
   await expect(field).not.toHaveAttribute('data-flagged');
@@ -86,7 +86,7 @@ test('static states: marked image and highlighted text', async ({ page }) => {
   await preview(page, 'PostComposer', 'flaggedImage');
   await expect(page.locator('.composer-media-preview[data-flagged]')).toHaveCount(1);
   await expect(page.locator('.composer-media-preview:not([data-flagged])')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
   await preview(page, 'PostComposer', 'blockedText');
   await expect(page.getByRole('textbox', { name: 'Your post' })).toHaveAttribute('data-flagged', 'true');
   await expect(page.getByRole('alert').filter({ hasText: 'This post violates the community guidelines: threat of violence' })).toBeVisible();

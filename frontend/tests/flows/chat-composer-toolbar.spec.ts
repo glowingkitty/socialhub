@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+
+test("chat tools scroll beside one toggle and Send replaces the microphone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 750 });
+  await page.goto("/#chats");
+  await page.getByRole("button", { name: /^Open conversation with Christopher/ }).click();
+  const composer = page.locator(".composer-wrap");
+  const add = composer.getByRole("button", { name: "Add", exact: true });
+  const close = composer.getByRole("button", { name: "Close", exact: true });
+  const field = composer.getByRole("textbox", { name: "Message", exact: true });
+  const mic = composer.locator("button.mic");
+  await expect(field).toBeVisible();
+  await expect(mic).toBeVisible();
+  await add.click();
+  await expect(close).toHaveAttribute("aria-expanded", "true");
+  await expect(field).toHaveCount(0);
+  await expect(composer.getByRole("button", { name: "Share a place" })).toBeVisible();
+  const strip = composer.locator(".composer-action-strip");
+  expect(await strip.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  await composer.getByRole("button", { name: "Scheduled messages" }).click();
+  await expect(composer.getByRole("region", { name: "Scheduled messages" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await add.click();
+  await expect(composer.getByRole("region", { name: "Scheduled messages" })).toHaveCount(0);
+  await close.click();
+  await field.fill("Hello");
+  await expect(mic).toHaveCount(0);
+  await expect(composer.getByRole("button", { name: "Send", exact: true })).toBeVisible();
+  await field.clear();
+  await expect(mic).toBeVisible();
+});
