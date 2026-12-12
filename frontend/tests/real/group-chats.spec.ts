@@ -50,12 +50,14 @@ async function send(page: Page, text: string) {
   await expect(messages(page).getByText(text)).toBeVisible();
 }
 
-/** An in-app banner (a connection accepted moments earlier: "You can chat now") can sit over the
- * chat header for its 5 s; dismiss any before clicking the header. */
+/** In-app banners (a connection accepted moments earlier, "You can chat now"; new group messages)
+ * stack over the chat header for 5 s each; dismiss the whole stack before clicking the header. */
 async function clearBanners(page: Page) {
   const close = page.locator('.notification-stack .notification-close');
-  for (let i = 0; i < 6 && (await close.count()) > 0; i++) await close.first().click().catch(() => {});
-  await expect(close).toHaveCount(0, { timeout: 10_000 });
+  await expect.poll(async () => {
+    if ((await close.count()) > 0) await close.first().click({ timeout: 2000 }).catch(() => {});
+    return close.count();
+  }, { timeout: 30_000, intervals: [100, 250, 500] }).toBe(0);
 }
 
 test('three browsers: create a group, chat, rename, admin rules, remove with a key update, leave', async ({ page, browser }, info) => {
