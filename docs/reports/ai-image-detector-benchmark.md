@@ -52,8 +52,8 @@ Q4 comparison measures the model artifact on the same inputs. Other weights used
 their own published normalization and input size.
 [OwensLab reference](https://huggingface.co/OwensLab/commfor-model-384) · [Upstream evaluation code](https://github.com/JeongsooP/Community-Forensics) · [ONNX artifacts](https://huggingface.co/onnx-community/CommunityForensics-DeepfakeDet-ViT-ONNX/tree/main/onnx)
 
-Sightengine staging reported `quota_exhausted` before testing. A later provider check
-at 12:33 UTC on 12 December confirmed the rolling 30-day usage limit was still exhausted.
+Sightengine staging reported `quota_exhausted` before testing. Its latest provider check
+at 15:33 UTC on 12 December still reported the rolling 30-day usage limit as exhausted.
 The run did not consume paid capacity or submit research images to the service. The
 same-image Sightengine baseline remains open. Published cross-corpus scores cannot fill
 that row.
@@ -64,7 +64,7 @@ its checkpoints. The share listed `model_epoch_best.pth` at 12.1 MB and prompted
 account login when Download was selected. I found no directly downloadable, pinned
 artifact in the authors' repository or a model registry. The checkpoint was
 unavailable to the E2B evaluator, so its paper metrics are excluded from this table.
-[AIGI-26 code and checkpoint instructions](https://github.com/Dingding250/AIGI-26/tree/main/checkpoints) · [AIGI-26 paper](https://arxiv.org/abs/2611.30236)
+[AIGI-26 code and checkpoint instructions](https://github.com/Dingding250/AIGI-26/tree/e85ec414856658247e93cb630e22e071af0b311c/checkpoints) · [AIGI-26 paper](https://arxiv.org/abs/2611.30236)
 
 ## Results
 
@@ -97,13 +97,20 @@ common diagnostic cutoff of 0.50. Against the export's own FP32 artifact, mean
 absolute difference was 0.022, p95 was 0.041 and 29 decisions differed. Q4 and the FP32
 export both missed every positive at their calibrated cutoffs. The larger upstream
 difference cannot be assigned to quantization alone. Export lineage, weights and the
-export model card's different input normalization would need separate verification.
+export model card's different input normalization also matter. The ONNX Community
+artifact is pinned to a different repository from the newer 15.79 MB Q4 release.
+Its model configuration still lists the 3,072-wide MLP and 12 attention heads that
+the port maintainer corrected to 1,536 and six when regenerating the exports from the
+training checkpoint.
+[24.42 MB artifact configuration](https://huggingface.co/onnx-community/CommunityForensics-DeepfakeDet-ViT-ONNX/blob/f9fc6516b37cd7d1bec3b94847b3682ce97249f0/config.json) · [Port maintainer's changelog](https://huggingface.co/buildborderless/CommunityForensics-DeepfakeDet-ViT/blob/ac6ee457bea904a373065754107451793b56db00/CHANGELOG.md)
 
 **Keep Sightengine for now.** Tamarillo was the strongest candidate in this experiment at
 the calibration target, with 27/152 positives detected and 1/103 false positives in
 evaluation. Its removal and replacement recall is too low to support a switch. One false
 positive in 103 controls also gives a wide 95% Wilson interval of approximately 0.17–5.30%.
-Repeat the Sightengine comparison on the same images when the free quota resets, and
-include MAFDNet when its authors' checkpoint can be obtained. A replacement needs stronger
-recall on a larger, independent set of genuine photos and object edits at the same
+When the free quota resets and the MAFDNet checkpoint is available, rerun the available
+detectors together on a frozen set of renditions. The first run saved aggregate results,
+so its exact Wikimedia sample cannot be guaranteed from the live category queries alone.
+A replacement needs stronger recall on a larger, independent set of genuine photos and
+object edits at the same
 false-positive target. Leave the product and retry queue on the current provider in the meantime.
