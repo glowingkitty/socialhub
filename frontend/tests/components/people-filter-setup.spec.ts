@@ -14,6 +14,7 @@ test("Public and Private interest selections are independent and can be copied",
   await setup.getByRole("button", { name: "Private", exact: true }).click();
   await expect(setup.getByRole("button", { name: "Remove LGBTQ+", exact: true })).toHaveCount(0);
   await setup.getByRole("button", { name: "Copy from public" }).click();
+  await expect(setup.getByRole("button", { name: "Remove Climbing", exact: true })).toBeVisible();
   await setup.getByRole("button", { name: "Remove LGBTQ+", exact: true }).click();
   await setup.getByRole("button", { name: "Public", exact: true }).click();
   await expect(setup.getByRole("button", { name: "Remove LGBTQ+", exact: true })).toBeVisible();

@@ -97,7 +97,8 @@ struct FilterPanel<Options: View>: View {
     var body: some View {
         GeometryReader { proxy in
             // Above the floating controls: nav (59) + 12 + 60, plus the nav's own bottom gap.
-            let bottom: CGFloat = max(0, 10 - proxy.safeAreaInsets.bottom) + BottomNav.height + 12 + 60
+            let bottom: CGFloat = section == .people && proxy.size.height < 440 ? 10 :
+                max(0, 10 - proxy.safeAreaInsets.bottom) + BottomNav.height + 12 + 60
             let maxHeight: CGFloat = max(0, min(620, proxy.size.height - bottom - 16))
             ZStack(alignment: .bottomLeading) {
                 Color.black.opacity(0.001)

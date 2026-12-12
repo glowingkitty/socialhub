@@ -3,7 +3,7 @@ import Modal from "#lib/Modal";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
 import { demo, saveDemo } from "#lib/demo";
-import { fold, ownInterests, type OwnInterest } from "#lib/interests";
+import { addInterest, fold, ownInterests, type OwnInterest } from "#lib/interests";
 import { t } from "#lib/i18n";
 import { KNOWN_CITIES, knownCity } from "#lib/places";
 import { genderLabel, genders, type Gender, type PeopleFilterProfile, type ProfileField } from "#lib/people-filters";
@@ -57,7 +57,15 @@ export default function PeopleFilterSetup({ field, onClose }: Props) {
   function copy() {
     if (field === "interests") {
       const publicInterests = interests.filter((tag) => tag.visibility === "public");
-      setInterests([...publicInterests, ...publicInterests.map((tag) => ({ ...tag, visibility: "private" as const }))]);
+      let privateInterests = interests.filter((tag) => tag.visibility === "private");
+      for (const tag of publicInterests) {
+        const next = addInterest(privateInterests, tag.key, "private");
+        if (next.problem) { setError(next.problem); return; }
+        privateInterests = next.list;
+      }
+      setInterests([...publicInterests, ...privateInterests]);
+    } else if (field === "languages") {
+      edit({ ...draft, text: [draft.text, drafts.public.text].filter(Boolean).join(", ") });
     } else {
       edit({ ...drafts.public });
     }
@@ -146,7 +154,7 @@ export default function PeopleFilterSetup({ field, onClose }: Props) {
         {readOnly ? <p>{t("people.setupPublicAccount")}</p> : field === "interests" ? (
           <InterestPicker key={audience} value={interests.filter((item) => item.visibility === audience)}
             onChange={(next) => setInterests([...interests.filter((item) => item.visibility !== audience), ...next])}
-            audience={audience} checkTag={interestsBackend?.check} />
+            audience={audience} checkTag={audience === "public" ? interestsBackend?.check : undefined} />
         ) : field === "gender" ? (
           <>
             <label>{t("people.filterGender")}

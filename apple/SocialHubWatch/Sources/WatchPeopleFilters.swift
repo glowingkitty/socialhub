@@ -217,7 +217,18 @@ private struct WatchPeopleFilterSetup: View {
     private func copy() {
         if field == .interests {
             let publicInterests = interests.filter { $0.visibility == .public }
-            interests = publicInterests + publicInterests.map { OwnInterest(key: $0.key, visibility: .private) }
+            var privateInterests = interests.filter { $0.visibility == .private }
+            for tag in publicInterests {
+                let next = Interests.add(privateInterests, key: tag.key, visibility: .private)
+                if let problem = next.problem { error = problem; return }
+                privateInterests = next.list
+            }
+            interests = publicInterests + privateInterests
+        } else if field == .languages {
+            var seen = Set<String>()
+            privateProfile.languages = ((privateProfile.languages ?? []) + (publicProfile.languages ?? []))
+                .filter { seen.insert(Interests.fold($0)).inserted }
+            edited.insert(.private)
         } else {
             privateProfile.copy(field, from: publicProfile)
             edited.insert(.private)
