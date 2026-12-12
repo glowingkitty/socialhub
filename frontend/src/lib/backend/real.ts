@@ -3468,6 +3468,7 @@ if (typeof BroadcastChannel !== "undefined") {
 function becomePassive() {
   holdsLock = false;
   saverStop?.();
+  forgetProfileImages();
   stopSyncLoop();
   stopSocial();
   void import("../calls/real").then(({ stopRealCalls }) => stopRealCalls());
