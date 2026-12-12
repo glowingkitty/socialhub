@@ -1572,9 +1572,7 @@ export default function AppShell({
               >
                 {section === "events" ? t("shell.addEvent") : t("shell.addSpace")}
               </button>
-              <small className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {REAL_BACKEND ? t("shell.visibleSignedIn") : t("shell.addedDemoOnly")}
-              </small>
+              {REAL_BACKEND && <small className="sc-appshell">{t("shell.visibleSignedIn")}</small>}
             </form>
           </BottomSheet>
         </>

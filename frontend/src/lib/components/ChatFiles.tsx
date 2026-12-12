@@ -329,11 +329,16 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
   }
   const download = () => (riskyFile(name) ? setWarning(true) : void save());
   return (
-    <div className="cf-file" data-component="ChatFiles">
+    <div className="cf-file" data-pdf-preview={pdf && !!thumb ? "" : undefined} data-component="ChatFiles">
+      {pdf && thumb && (
+        <button type="button" className="cf-pdf-preview" onClick={onOpen} aria-label={t("chats.previewOf", { file: name })} data-component="ChatFiles">
+          <img className="cf-document-thumb" src={thumb} alt="" />
+        </button>
+      )}
       {(() => {
         const body = (
           <>
-            {thumb ? <img className="cf-document-thumb" src={thumb} alt="" /> : <FileIcon name={name} mime={item.mime} />}
+            {pdf && thumb ? null : thumb ? <img className="cf-document-thumb" src={thumb} alt="" /> : <FileIcon name={name} mime={item.mime} />}
             <span className="cf-file-text" data-component="ChatFiles">
               <strong data-component="ChatFiles">{name}</strong>
               <small data-component="ChatFiles">{[item.size ? formatBytes(item.size) : null, item.pages ? t("chats.pageCount", { count: item.pages }) : null, riskyFile(name) ? t("chats.checkBeforeOpening") : null].filter(Boolean).join(" · ")}</small>
@@ -349,6 +354,12 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
         {busy ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
           : <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
       </button>
+      {pdf && !!item.summary?.length && (
+        <div className="cf-document-summary" data-component="ChatFiles">
+          <strong><span aria-hidden="true">✦ </span>{t("voice.summaryTitle")}</strong>
+          <ul>{item.summary.map((bullet, index) => <li key={index}>{bullet}</li>)}</ul>
+        </div>
+      )}
       {warning ? <RiskyFileDialog name={name} onCancel={() => setWarning(false)} onConfirm={() => void save()} /> : null}
     </div>
   );

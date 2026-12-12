@@ -150,6 +150,8 @@ struct SpaceCreate {
     lon_e6: Option<i64>,
     #[serde(default)]
     meeting_places: Vec<MeetingPlaceInput>,
+    #[serde(default)]
+    save_to_account: bool,
     /// Curated interest ids (docs/specs/interests.md), at most five.
     #[serde(default)]
     interests: Vec<String>,
@@ -215,6 +217,13 @@ async fn space_create(
         .execute(&mut *tx)
         .await?;
     if created.rows_affected() != 0 {
+        if d.save_to_account {
+            sqlx::query("INSERT INTO space_saves(space_id,account_id) VALUES($1,$2)")
+                .bind(&d.id)
+                .bind(&a.id)
+                .execute(&mut *tx)
+                .await?;
+        }
         for place in d.meeting_places {
             let city = place.city.as_ref().or(d.city.as_ref());
             sqlx::query(
@@ -287,7 +296,7 @@ async fn list_spaces(s: AppState, account_id: Option<&str>, q: SpaceQuery) -> Re
                  FROM community_meeting_places p WHERE p.community_id=s.id), '[]'::jsonb) AS meeting_places
         FROM spaces s WHERE ($2::text IS NULL OR lower(s.city)=lower($2) OR EXISTS(
              SELECT 1 FROM community_meeting_places p WHERE p.community_id=s.id AND lower(p.city)=lower($2)))
-        ORDER BY CASE WHEN $4::float8 IS NULL THEN NULL ELSE
+        ORDER BY saved DESC, CASE WHEN $4::float8 IS NULL THEN NULL ELSE
             (SELECT min(power(p.lat_e6/1e6-$4, 2) + power((p.lon_e6/1e6-$5)*cos(radians($4)), 2))
              FROM community_meeting_places p WHERE p.community_id=s.id) END NULLS LAST, s.created_at DESC, s.id LIMIT $3")
         .bind(account_id)

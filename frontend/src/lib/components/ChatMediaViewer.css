@@ -37,6 +37,11 @@
 .chat-media-viewer .cmv-actions .button {
   background: color-mix(in srgb, #fff 92%, transparent);
   color: #161616;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
 }
 .chat-media-viewer .cmv-expired[data-component] {
   max-width: 20rem;
@@ -59,8 +64,8 @@
   padding-inline: 0.75rem;
   color: #fff;
 }
-.cmv-pdf > p {
-  align-self: center;
+.cmv-pdf-scroll > p {
+  margin: auto;
   text-align: center;
 }
 .cmv-pdf-page {
@@ -75,6 +80,27 @@
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+.cmv-pdf-scroll {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: none;
+  scrollbar-width: none;
+  user-select: none;
+}
+.cmv-pdf-scroll[data-zoomed="true"] { cursor: grab; }
+.cmv-pdf-scroll[data-zoomed="true"]:active { cursor: grabbing; }
+.cmv-pdf-raster {
+  flex: none;
+  margin: auto;
+}
+.cmv-pdf-raster canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .cmv-pdf-controls {
   display: flex;

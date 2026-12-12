@@ -1101,7 +1101,7 @@ type ChatMessage = {
   /** A call's summary (core `call_summary_ok`), made on a participant's device. */
   call_summary?: { call: string; bullets: string[]; model: "apple" | "offline" } | null;
   call_transcript?: { call?: string; media: "audio" | "video"; truncated?: boolean; rough?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
-  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
+  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; summary?: string[] | null; transcript?: { text?: string; lang?: string | null } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
 /** A received own-pack sticker: its artwork comes with the message (decrypted on demand). */
@@ -1384,6 +1384,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
         // Voice messages: the sender's waveform; files: their size (docs/specs/chat-files.md).
         ...(m.waveform?.length ? { waveform: m.waveform } : {}), ...(m.size ? { size: m.size } : {}),
         ...(m.thumbnail ? { thumbnail: true } : {}), ...(m.pages ? { pages: m.pages } : {}),
+        ...(m.summary?.length ? { summary: m.summary } : {}),
         ...(m.transcript?.text ? { transcript: { text: m.transcript.text, ...(m.transcript.lang ? { lang: m.transcript.lang } : {}) } } : {}),
       })),
     } : {}),
@@ -2579,8 +2580,8 @@ const realBackend: Backend = {
       }
     },
     async create(space) {
-      await core("space_create", space);
-      await realBackend.spaces!.refresh();
+      await core("space_create", { ...space, save_to_account: true });
+      void realBackend.spaces!.refresh().catch(() => {});
     },
     async save(id, saved) {
       await core("space_save", { id, saved });
@@ -2923,7 +2924,7 @@ const realBackend: Backend = {
         media: items.map((item, index) => item.kind === "audio"
           ? { handle: handles[index], kind: "audio", duration: item.duration ?? null, waveform: item.waveform ?? [], mime: item.mime, filename: item.filename }
           : item.kind === "file"
-          ? { handle: handles[index], kind: "file", mime: item.mime, filename: item.filename, pages: item.pages }
+          ? { handle: handles[index], kind: "file", mime: item.mime, filename: item.filename, pages: item.pages, summary: item.summary }
           : ((visual: import("../chat-media").PreparedChatMedia) => ({
             handle: handles[index], kind: visual.kind, width: visual.width, height: visual.height,
             duration: visual.duration ?? null, blur: visual.blur, filename: visual.filename,

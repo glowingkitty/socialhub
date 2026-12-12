@@ -2957,6 +2957,16 @@ fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
                     && mime_ok(&item["mime"])
                     && item["size"].as_u64() == file["size"].as_u64()
                     && (item["pages"].is_null() || item["pages"].as_u64().is_some_and(|n| n > 0))
+                    && (item["summary"].is_null()
+                        || item["summary"].as_array().is_some_and(|bullets| {
+                            !bullets.is_empty()
+                                && bullets.len() <= 4
+                                && bullets.iter().all(|bullet| {
+                                    bullet.as_str().is_some_and(|text| {
+                                        !text.trim().is_empty() && text.chars().count() <= 500
+                                    })
+                                })
+                        }))
                     && (file["preview"].is_null()
                         || (file["preview"]["scope"] == "chat_file"
                             && file["preview"]["conversation_id"] == chat_id

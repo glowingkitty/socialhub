@@ -527,7 +527,7 @@ export default function ChatsPage({
       const visual = !media.length ? [] : prepared?.length === media.length ? prepared : await prepareChatMedia(media);
       for (const item of fileItems) {
         if (item.kind === "audio") continue;
-        const result = await makeDocumentPreview(item.file, item.filename, item.mime).catch(() => undefined);
+        const result = await makeDocumentPreview(item.file, item.filename, item.mime, true).catch(() => undefined);
         if (result) Object.assign(item, result);
       }
       items = [...visual, ...fileItems];
