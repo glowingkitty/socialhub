@@ -67,11 +67,12 @@ test('the Chats creation menu opens a new community with General @phone', async 
 test('a Space owner edits the place and starts its official community @phone', async ({ page }, info) => {
   const captions = proofCaptions(info);
   const owner = account('spacecreator');
+  const studio = info.project.name === 'phone' ? 'Riverside Studio' : 'Northside Studio';
   await signUp(page, owner);
   const cli = cliDevice();
   await cli.login(owner.email);
   cli.run(['development-entitlement']);
-  const space = cli.run(['space-create', 'Riverside Studio', '--city', 'Berlin', '--address', 'Riverside Studio', '--coordinates', '52.52,13.405']);
+  const space = cli.run(['space-create', studio, '--city', 'Berlin', '--address', studio, '--coordinates', '52.52,13.405']);
   await page.goto(`/?panel=space:${space.id}#spaces`);
   captions.begin();
   await page.getByRole('button', { name: 'Edit space' }).click();
@@ -82,7 +83,7 @@ test('a Space owner edits the place and starts its official community @phone', a
   await page.getByRole('button', { name: 'Communities', exact: true }).click();
   await page.getByRole('button', { name: 'Start a community' }).click();
   const create = page.getByRole('dialog', { name: 'New community' });
-  await expect(create.getByRole('checkbox', { name: 'Riverside Studio' })).toBeChecked();
+  await expect(create.getByRole('checkbox', { name: studio, exact: true })).toBeChecked();
   await create.getByLabel('Community name').fill('Studio Collective');
   await page.screenshot({ path: info.outputPath('community-from-space.png') });
   captions.endStep('A Space owner starts a community with the Space already selected.');
