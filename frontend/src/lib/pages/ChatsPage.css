@@ -1047,3 +1047,5 @@ button.disappearing-top.sc-chatspage span:where(.sc-chatspage) { color: var(--ac
   font-size: 0.8rem;
 }
 .chat-blocked.sc-chatspage .button { flex: none; min-height: 36px; padding: 6px 14px; font-size: 0.8rem; }
+
+.sc-chatspage.bottom-sheet { --bottom-sheet-width: 28rem; }

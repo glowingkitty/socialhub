@@ -147,3 +147,5 @@ dialog.group-info-dialog::backdrop {
 .ng-invite[data-component] > .ng-note {
   margin: 0 0 1rem;
 }
+
+.new-group-dialog.bottom-sheet { --bottom-sheet-width: 28rem; }
