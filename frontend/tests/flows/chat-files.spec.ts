@@ -116,7 +116,9 @@ test('any file: icon, name, size, PDF in the viewer, a warning before risky file
   await expect(rows.nth(0)).toContainText('Plan.pdf');
   await expect(rows.nth(0)).toContainText(/\d+ (?:B|KB)/);
   await expect(rows.nth(0)).toContainText('2 pages');
-  await expect(rows.nth(0).locator('.cf-document-thumb')).toBeVisible();
+  const firstPage = rows.nth(0).locator('.cf-document-thumb');
+  await expect(firstPage).toBeVisible();
+  expect(await firstPage.evaluate((image) => image.clientWidth / image.closest('.cf-file')!.clientWidth)).toBeGreaterThan(0.98);
   await expect(rows.nth(1)).toContainText('Check before opening');
 
   // A PDF opens in the same full-screen viewer.

@@ -30337,40 +30337,6 @@
         }
       }
     },
-    "events.addedDemoOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Added only to this browser demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wird nur zu dieser Browser-Demo hinzugefügt."
-          }
-        }
-      }
-    },
-    "events.addedToDemo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your event has been added to the demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Event wurde zur Demo hinzugefügt."
-          }
-        }
-      }
-    },
     "events.address": {
       "extractionState": "manual",
       "localizations": {
@@ -35677,6 +35643,618 @@
         }
       }
     },
+    "groups.communityAddChannel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add channel"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanal hinzufügen"
+          }
+        }
+      }
+    },
+    "groups.communityAdmission": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How people join"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitritt"
+          }
+        }
+      }
+    },
+    "groups.communityApproval": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requires approval"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genehmigung erforderlich"
+          }
+        }
+      }
+    },
+    "groups.communityApproveLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verknüpfung genehmigen"
+          }
+        }
+      }
+    },
+    "groups.communityChannelName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Channel name"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanalname"
+          }
+        }
+      }
+    },
+    "groups.communityCreate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create community"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community erstellen"
+          }
+        }
+      }
+    },
+    "groups.communityCreateError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not create the community. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Community konnte nicht erstellt werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "groups.communityDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Short description"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurzbeschreibung"
+          }
+        }
+      }
+    },
+    "groups.communityFindSpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search Spaces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orte suchen"
+          }
+        }
+      }
+    },
+    "groups.communityFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This community is full. Ask the admins to create another one."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Community ist voll. Bitte die Admins, eine weitere zu erstellen."
+          }
+        }
+      }
+    },
+    "groups.communityHistory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message history for new members"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichtenverlauf für neue Mitglieder"
+          }
+        }
+      }
+    },
+    "groups.communityHistoryFromJoin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History from join date"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlauf ab Beitritt"
+          }
+        }
+      }
+    },
+    "groups.communityHistoryFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full history"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesamter Verlauf"
+          }
+        }
+      }
+    },
+    "groups.communityHistoryHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With Full history, anyone admitted can read earlier retained messages."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim gesamten Verlauf können neue Mitglieder alle früheren gespeicherten Nachrichten lesen."
+          }
+        }
+      }
+    },
+    "groups.communityHistoryNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No history"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Verlauf"
+          }
+        }
+      }
+    },
+    "groups.communityInvite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personen einladen"
+          }
+        }
+      }
+    },
+    "groups.communityInviteCopied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community link copied."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community-Link kopiert."
+          }
+        }
+      }
+    },
+    "groups.communityJoin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitreten"
+          }
+        }
+      }
+    },
+    "groups.communityJoinPending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your request is waiting for approval."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Anfrage wartet auf Genehmigung."
+          }
+        }
+      }
+    },
+    "groups.communityJoinRequests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join requests"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitrittsanfragen"
+          }
+        }
+      }
+    },
+    "groups.communityLinksEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No communities are linked to this Space yet."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit diesem Ort sind noch keine Communitys verknüpft."
+          }
+        }
+      }
+    },
+    "groups.communityListError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not load communities. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Communitys konnten nicht geladen werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "groups.communityMembershipVisible": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show my community membership"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Community-Mitgliedschaft anzeigen"
+          }
+        }
+      }
+    },
+    "groups.communityName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community name"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name der Community"
+          }
+        }
+      }
+    },
+    "groups.communityNewChat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New chat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer Chat"
+          }
+        }
+      }
+    },
+    "groups.communityNoRequests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pending join requests."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine offenen Beitrittsanfragen."
+          }
+        }
+      }
+    },
+    "groups.communityNoSpaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching Spaces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine passenden Orte"
+          }
+        }
+      }
+    },
+    "groups.communityOfficial": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Official"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offiziell"
+          }
+        }
+      }
+    },
+    "groups.communityOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open join"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offener Beitritt"
+          }
+        }
+      }
+    },
+    "groups.communityPendingLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for approval"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wartet auf Genehmigung"
+          }
+        }
+      }
+    },
+    "groups.communityQuestions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join questions"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fragen zum Beitritt"
+          }
+        }
+      }
+    },
+    "groups.communityQuestionsHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter up to five questions, one per line."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib bis zu fünf Fragen ein, eine pro Zeile."
+          }
+        }
+      }
+    },
+    "groups.communityRemoveLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verknüpfung entfernen"
+          }
+        }
+      }
+    },
+    "groups.communityRequestJoin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request to join"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitritt anfragen"
+          }
+        }
+      }
+    },
+    "groups.communitySpaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked Spaces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verknüpfte Orte"
+          }
+        }
+      }
+    },
+    "groups.communityTab": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Communities"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Communitys"
+          }
+        }
+      }
+    },
     "groups.consent": {
       "extractionState": "manual",
       "localizations": {
@@ -37058,6 +37636,23 @@
         }
       }
     },
+    "groups.newCommunity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New community"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Community"
+          }
+        }
+      }
+    },
     "groups.newGroup": {
       "extractionState": "manual",
       "localizations": {
@@ -37855,6 +38450,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Überspringen"
+          }
+        }
+      }
+    },
+    "groups.startCommunity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start a community"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community gründen"
           }
         }
       }
@@ -40287,6 +40899,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ entfernen"
+          }
+        }
+      }
+    },
+    "interests.a11ySuggested": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested interests"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorgeschlagene Interessen"
           }
         }
       }
@@ -49415,6 +50044,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suchen, z. B. Radfahren"
+          }
+        }
+      }
+    },
+    "interests.showAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle anzeigen"
           }
         }
       }
@@ -87036,23 +87682,6 @@
         }
       }
     },
-    "shell.addedDemoOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Added only to this browser demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wird nur zu dieser Browser-Demo hinzugefügt."
-          }
-        }
-      }
-    },
     "shell.appCouldNotOpen": {
       "extractionState": "manual",
       "localizations": {
@@ -87391,23 +88020,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Event hinzugefügt."
-          }
-        }
-      }
-    },
-    "shell.eventAddedDemo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your event has been added to the demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Event wurde zur Demo hinzugefügt."
           }
         }
       }
@@ -88019,23 +88631,6 @@
         }
       }
     },
-    "shell.newEventDescription": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A new invitation to get together. Created in this browser demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eine neue Einladung zum Treffen. Erstellt in dieser Browser-Demo."
-          }
-        }
-      }
-    },
     "shell.newEventTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -88083,23 +88678,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Neuer Space"
-          }
-        }
-      }
-    },
-    "shell.newSpaceDescription": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A new place for people to meet. Created in this browser demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein neuer Ort, an dem sich Leute treffen. Erstellt in dieser Browser-Demo."
           }
         }
       }
@@ -88752,23 +89330,6 @@
         }
       }
     },
-    "shell.spaceAddedDemo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your space has been added to the demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Space wurde zur Demo hinzugefügt."
-          }
-        }
-      }
-    },
     "shell.spaceName": {
       "extractionState": "manual",
       "localizations": {
@@ -89011,23 +89572,6 @@
         }
       }
     },
-    "shell.visibleSignedIn": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visible to signed-in users."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Für angemeldete Nutzer sichtbar."
-          }
-        }
-      }
-    },
     "shell.writePost": {
       "extractionState": "manual",
       "localizations": {
@@ -89147,23 +89691,6 @@
         }
       }
     },
-    "spaces.addedToDemo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your space has been added to the demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Space wurde zur Demo hinzugefügt."
-          }
-        }
-      }
-    },
     "spaces.addressPerLine": {
       "extractionState": "manual",
       "localizations": {
@@ -89245,6 +89772,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spaces"
+          }
+        }
+      }
+    },
+    "spaces.editSpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space bearbeiten"
           }
         }
       }
@@ -89455,6 +89999,23 @@
         }
       }
     },
+    "spaces.noLinkedEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No events are scheduled at this Space."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für diesen Ort sind keine Veranstaltungen geplant."
+          }
+        }
+      }
+    },
     "spaces.noWebsite": {
       "extractionState": "manual",
       "localizations": {
@@ -89623,6 +90184,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Space aus deinen gespeicherten Spaces entfernt."
+          }
+        }
+      }
+    },
+    "spaces.spaceUpdated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space updated."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space aktualisiert."
+          }
+        }
+      }
+    },
+    "spaces.tabAbout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über den Ort"
           }
         }
       }

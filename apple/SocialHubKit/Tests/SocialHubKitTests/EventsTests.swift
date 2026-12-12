@@ -125,17 +125,7 @@ final class EventsTests: XCTestCase {
         XCTAssertEqual(Gatherings.cardLabel(kind: .space, names: [], going: false), "Make this your next place")
     }
 
-    func testNewEventCopiesTheTemplate() throws {
-        let fixtures = try SocialHubKitTests.fixtures()
-        let event = Gatherings.newEvent(from: fixtures.events[0], id: "new", title: "  Picnic ", location: "Park",
-                                        date: Gatherings.defaultNewEventDate, time: "12:00–14:00")
-        XCTAssertEqual(event.title, "Picnic")
-        XCTAssertEqual(event.date, "Fri, Oct 30")
-        XCTAssertTrue(event.going)
-        XCTAssertTrue(event.attendees.isEmpty)
-        let space = Gatherings.newSpace(from: fixtures.spaces[0], id: "s", title: "Library", location: "Main St 1")
-        XCTAssertTrue(space.saved)
-        XCTAssertEqual(space.address, "Main St 1")
+    func testLegacyPlaceWithoutCoordinatesUsesIllustratedMap() {
         let legacy = SpaceItem(id: "x", title: "", distance: "", rating: "", image: "", description: "", category: "",
                                visitors: [], saved: false, address: "", hours: "", x: 0, y: 100, latitude: nil, longitude: nil)
         XCTAssertEqual(Gatherings.point(legacy).latitude, 52.478, accuracy: 1e-9)

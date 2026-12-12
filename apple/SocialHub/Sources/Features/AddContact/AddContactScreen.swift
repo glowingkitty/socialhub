@@ -1,4 +1,4 @@
-// Add contact: the full-screen task flow (no top bar or tab bar). The plus on People opens the
+// Add contact is presented in a blurred bottom sheet. The plus on People opens the
 // scanner (camera QR, NFC, username/link search) → the contact form → the saved contact's
 // profile in People. A scanned SocialHub QR (or a person found by username) continues in the
 // same contact form, prefilled from what they share in their private profile; "Save and send
@@ -29,6 +29,9 @@ struct AddContactScreen: View {
     @Environment(\.reducedMotion) var reduced
     /// A phone on its side: the scanner scrolls (AddContactScreen+Scanner, LandscapeLayout).
     @Environment(\.screenLayout) var screen
+    var inSheet: Bool
+
+    init(inSheet: Bool = false) { self.inSheet = inSheet }
 
     enum Mode: Equatable { case scan, form, requested }
     enum Layer: Equatable { case scanner, form }
@@ -87,6 +90,16 @@ struct AddContactScreen: View {
     static let probesReveal = ProcessInfo.processInfo.arguments.contains("-SHUITest")
 
     var body: some View {
+        if inSheet {
+            BottomSheet(maxWidth: 704, close: { model.closeAddContact(reduced: reduced, showing: editingId) }) {
+                screenContent.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else {
+            screenContent
+        }
+    }
+
+    private var screenContent: some View {
         ZStack(alignment: .topLeading) {
             theme.page.ignoresSafeArea()
             if recoveringContacts {
@@ -352,10 +365,6 @@ struct AddContactScreen: View {
             AddContactLaunch.shared.recoverContacts = false
             recoveringContacts = true
         }
-        if AddContactLaunch.shared.importSignal {
-            AddContactLaunch.shared.importSignal = false
-            importingSignal = true
-        }
         // Just accepted a request: their private name and photo from the request, and the
         // profile link, in the form (web AddContactPage `accepted`).
         if let accepted = AddContactLaunch.shared.accepted {
@@ -406,7 +415,7 @@ struct AddContactScreen: View {
     func select(_ person: Person) {
         guard !prefilling, !transitioning else { return }
         if model.guest.isLive {
-            pendingConnect = PendingConnect(personId: person.id, name: person.name)
+            pendingConnect = nil
             var next = ContactDraft()
             next.name = person.name
             next.accounts = [PrivateMessengers.profileLinkAccount(person.id)]

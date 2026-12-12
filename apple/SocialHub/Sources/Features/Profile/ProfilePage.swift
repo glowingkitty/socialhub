@@ -298,6 +298,7 @@ struct ProfilePage: View {
                 FloatingAddButton(label: tab == .events ? L10n.Profile.a11yCreateEvent : L10n.Profile.a11yCreateProject,
                                   identifier: tab == .events ? "profile-new-event" : "profile-new-project") {
                     model.guest.require(.profile) {
+                        if tab == .events && !model.mayComposeGathering() { return }
                         model.itemSheet = tab == .events ? .event(nil) : .project(nil)
                     }
                 }
@@ -644,10 +645,7 @@ struct ProfilePage: View {
 
     private func relationMenu(_ person: Person, trigger: CGRect, size: CGSize) -> some View {
         ZStack(alignment: .topLeading) {
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture { menuOpen = false }
-                .accessibilityHidden(true)
+            OverlayBackdrop { menuOpen = false }
             ProfileRelationMenu(relation: ProfileInfo.relation(person), canRemove: true, choose: { value in
                 menuOpen = false
                 guard value != ProfileInfo.relation(person) else { return }

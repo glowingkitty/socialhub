@@ -8,10 +8,10 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('form', { name: 'Create a post' })).toBeVisible();
 });
 
-test('Post is the clear main action, and its disabled state looks different', async ({ page }) => {
+test('Post is the clear main action once the draft has content', async ({ page }) => {
   const form = page.getByRole('form', { name: 'Create a post' });
   const post = form.getByRole('button', { name: 'Post', exact: true });
-  const disabled = await post.evaluate((element) => getComputedStyle(element).backgroundColor);
+  await expect(post).toHaveCount(0);
   await form.getByRole('textbox', { name: 'Your post' }).fill('Hello');
   await expect(post).toBeEnabled();
   const box = (await post.boundingBox())!;
@@ -35,7 +35,6 @@ test('Post is the clear main action, and its disabled state looks different', as
   });
   expect(style.background).toBe(style.expected);
   expect(Number(style.weight)).toBeGreaterThanOrEqual(600);
-  expect(style.background).not.toBe(disabled);
 });
 
 test('the empty field never scrolls; it grows with the text and scrolls only past its maximum', async ({ page }) => {

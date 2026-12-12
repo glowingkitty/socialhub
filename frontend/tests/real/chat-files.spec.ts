@@ -243,7 +243,7 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     await opened(b);
     await showToCamera(b, bytes);
     await b.getByRole('button', { name: 'Add contact', exact: true }).click();
-    await b.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
+
     await expect(b.getByRole('dialog', { name: 'Where did you meet?' })).toBeVisible();
     // Where they met, typed (docs/specs/chat-where-met.md): Ben's private note about Ana.
     // After a scan the picker may already be open (it tries the location by itself).
@@ -304,6 +304,16 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
   });
   const recipient = await other.newPage();
   const requests: string[] = [];
+  const recipientCaption = proofCaptions(info, 'recipient');
+  const recipientChunks = new Set<string>();
+  await page.addInitScript(() => {
+    Object.defineProperty(globalThis, "Summarizer", { value: { availability: async () => "available", create: async () => ({
+      summarize: async () => "The synthetic workshop starts at ten.", destroy() {},
+    }) } });
+  });
+  recipient.on('request', (request) => {
+    if (request.method() === 'GET' && /\/media\/[^/]+\/chunks\/\d+/.test(request.url())) recipientChunks.add(request.url());
+  });
   for (const tab of [page, recipient]) tab.on('request', (request) => {
     requests.push(request.url(), request.postDataBuffer()?.toString('latin1') ?? '');
   });
@@ -320,6 +330,7 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
     await page.getByRole('button', { name: 'Start a new chat' }).click();
     await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(bob.username) }).click();
     await messages(page).waitFor();
+    caption.begin();
     await page.getByLabel('Choose an attachment').setInputFiles([...documentFiles, svgFile]);
     const composer = page.getByRole('dialog', { name: /^Send to/ });
     await expect(composer.getByRole('img', { name: 'Photo preview' })).toBeVisible();
@@ -329,20 +340,43 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
     await opened(recipient);
     await recipient.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();
     const log = messages(recipient);
+    recipientCaption.begin();
     const viewer = recipient.getByRole('dialog', { name: 'Fullscreen chat media' });
     for (const { name } of documentFiles) {
       const file = log.getByRole('button', { name: new RegExp(`^Open ${name}`) });
-      await expect(file.locator('.cf-document-thumb')).toBeVisible({ timeout: 60_000 });
+      const row = file.locator('..');
+      const thumbnail = row.locator('.cf-document-thumb');
+      await expect(thumbnail).toBeVisible({ timeout: 60_000 });
+      await expect.poll(() => thumbnail.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
       if (name.endsWith('.pdf')) {
         await expect(file).toContainText('2 pages');
-        if (proof) await recipient.screenshot({ path: info.outputPath('recipient-file-card.png') });
+        await expect(row).toContainText('The synthetic workshop starts at ten.');
+        expect(await thumbnail.evaluate((image: HTMLImageElement) => image.naturalHeight)).toBeGreaterThanOrEqual(900);
+        expect(await thumbnail.evaluate((image) => image.clientWidth / image.closest('.cf-file')!.clientWidth)).toBeGreaterThan(0.98);
+        expect(await thumbnail.evaluate((image) => image.getBoundingClientRect().bottom))
+          .toBeLessThanOrEqual((await file.boundingBox())!.y);
+        if (proof) {
+          const notice = recipient.getByRole('button', { name: 'OK', exact: true });
+          if (await notice.isVisible()) await notice.click();
+          await row.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+          await recipient.screenshot({ path: info.outputPath('recipient-file-card.png') });
+        }
+        recipientCaption.endStep('The recipient sees page one and the summary before opening the PDF.');
       }
+      const beforeOpen = recipientChunks.size;
       await file.click();
       await expect(viewer.getByRole('img', { name: name.endsWith('.pdf') ? `${name}, page 1` : `Preview of ${name}` })).toBeVisible();
       if (name.endsWith('.pdf')) {
+        expect(recipientChunks.size).toBeGreaterThan(beforeOpen);
         if (proof) await recipient.screenshot({ path: info.outputPath('recipient-pdf.png') });
+        const canvas = viewer.getByRole('img', { name: `${name}, page 1` });
+        const fitted = await canvas.evaluate((element: HTMLCanvasElement) => element.width);
+        await canvas.dblclick();
+        await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.width)).toBeGreaterThan(fitted * 1.8);
+        if (proof) await recipient.screenshot({ path: info.outputPath('recipient-pdf-zoom.png') });
         await viewer.getByRole('button', { name: 'Next page' }).click();
         await expect(viewer.getByRole('img', { name: `${name}, page 2` })).toBeVisible();
+        recipientCaption.endStep('Open the original, zoom in, then use the arrow to turn the page.');
       }
       const download = recipient.waitForEvent('download');
       await viewer.getByRole('button', { name: 'Download', exact: true }).click();
@@ -357,9 +391,10 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
     await viewer.getByRole('button', { name: 'Download', exact: true }).click();
     expect((await download).suggestedFilename()).toMatch(/Workshop sign\.(webp|png)$/);
     if (proof) await recipient.screenshot({ path: info.outputPath('recipient-svg.png') });
-    expect(requests.some((value) => /svg-preview-marker|synthetic test marker|Workshop agenda\.docx|Workshop supplies\.xlsx|%PDF-1\.4/.test(value))).toBe(false);
+    expect(requests.some((value) => /svg-preview-marker|synthetic test marker|Workshop agenda\.docx|Workshop supplies\.xlsx|The synthetic workshop starts at ten|%PDF-1\.4/.test(value))).toBe(false);
   } finally {
     await caption.save();
+    await recipientCaption.save();
     await other.close();
   }
 });

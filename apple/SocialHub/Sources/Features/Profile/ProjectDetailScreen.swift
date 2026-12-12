@@ -30,9 +30,7 @@ struct ProjectDetailScreen: View {
             } else if lookup == .loading {
                 GatheringMissing(text: L10n.Events.projectLoading)
             } else {
-                GatheringMissing(text: model.liveItems != nil
-                    ? L10n.Events.projectUnavailable
-                    : L10n.Events.projectNotInDemo)
+                GatheringMissing(text: L10n.Events.projectUnavailable)
             }
         }
         .task(id: projectId) {

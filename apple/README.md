@@ -149,6 +149,21 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Space and Event creation uses the same Rust operations as the web. Space owners can edit
+  the Space from its detail page. The create forms start with a blank location and a compact
+  interest picker. `LiveSessionTests.testSpaceWritesUseLiveCoreAndReturnOwnedRecord` checks the
+  shared request and response shape. `EventsUITests.testAddSpaceLocationAndInterestsStartEmptyAndCompact`
+  and `LiveCatalogUITests.testGuestIsPromptedBeforeCreatingSpaceOrEvent` cover the composer and
+  signed-out gate. Compare `space-composer`, `space-composer-expanded`, and
+  `event-composer-location-interests` in the web reference. Allowed platform differences are
+  the native date and time controls and keyboard behaviour. Native runtime screenshots for this
+  change still require an eligible Apple test run.
+
+- Community creation covers the open default and selection from Chats and Spaces in
+  `CommunityCreationUITests`, with matching web reference states. Native uses the
+  system photo picker. Simulator results come from the shared Apple CI queue.
+
+
 - Call transcript as one list and call transcription quality (Marco, 12 Dec 2026):
   `CallTranscriptFileTests` (shared vectors with the web: one continuous list, times, the exported
   text file and its name), `CallSpeechTapeTests` (pieces are lossless, cut at pauses, timed by
@@ -194,6 +209,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   existing encrypted message format. Voting uses replies.
 - The Apple UI tests are written and await a permitted runtime verification. `ChatScreen`'s
   keyboard safe-area calculation remains independent of the shared composer controls.
+- The Posts feed’s Create post button opens a blurred bottom sheet on both clients. The sheet
+  and inline composer share draft text, attachments and upload progress. On Apple both
+  presentations read the same `PostComposerModel`. The UI test
+  `testCreatePostSheetSharesTheInlineDraftAndAttachment` uses the `post-create-sheet` web
+  reference. The system media pickers and keyboard behavior are the platform exceptions.
 
 
 - Tab detail restoration. `TabPaneSelectionTests` checks narrow switching and which tab owns a
@@ -4010,6 +4030,16 @@ Parity pass against `frontend/src/lib/components/PostDrafts.tsx`, `PostComposer.
 No other differences found. No Simulator or Mac runs while the repository is private. The web live
 proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
+## Chat PDFs and Add space
+
+- The PDF card, page controls, zoom and Add space form have matching web reference captures.
+  Native PDFKit uses the document's vector data and system gestures. Native Share uses the
+  system share sheet. Browser PDF.js re-renders the visible page at the new scale on zoom.
+- `ChatFilesUITests.testDocumentPreviewsAndRasterizedSVG` covers the card, arrows and native
+  gesture flow, with named card, page and zoom screenshots. `EventsUITests.testAddSpaceLocationAndInterestsStartEmptyAndCompact`
+  captures the form. The kit tests cover the PDF preview-only automatic download, summary
+  metadata and the signed-in create-and-save request.
+
 ## Pending web changes
 
 - Questionnaire parity. The browser and SwiftUI use the same question and option limits, one
@@ -4757,3 +4787,17 @@ microphone permission denial, interruption, iPad rotation between layout widths,
 and backgrounding a locked recording. The interruption case uses a synthetic
 audio source and sends the same notification as AVAudioSession. These are native
 lifecycle checks. The web composer behavior and reference states are unchanged.
+
+
+### Overlay and action icon parity
+
+The People plus presents the Add contact scanner directly in a bottom sheet on web, iPhone, iPad
+and Mac. Import instead opens the import flow inside that sheet. The sheet obscures the People
+controls and preserves the platform's safe area and camera or NFC entry points, the existing
+allowed exceptions. The Add contact scanner, import sources and the message long-press menu have
+named web and Apple screenshot states.
+
+Message actions, post and comment actions, and chat-list actions use shared glyph names and
+matching artwork on each platform. The selected message stays in place. The backdrop blurs the
+surrounding conversation. The new group, event, project and space creation screens rise from the
+bottom. The Apple queue owns native app compilation, interaction tests and screenshot verification.

@@ -10,8 +10,9 @@ test("a group bubble keeps the sender, safe inline URL and edit time visible", a
   await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   await expect(bubble.locator("p")).toHaveText("Bring the checklist (https://example.com/repair-guide).");
   const time = bubble.locator("time");
-  await expect(time).toHaveText(/^Edited \d/);
-  await expect(time).toHaveAttribute("datetime", "2026-10-23T09:38:00.000Z");
+  await expect(time).toHaveText(/ · Edited$/);
+  await expect(time).toHaveAttribute("datetime", "2026-10-23T09:30:00Z");
+  await expect(time).toHaveAttribute("title", /9:38/);
 });
 
 test("the full-screen composer shows the real retention and makes each selected photo accessible", async ({ page }) => {
@@ -90,7 +91,11 @@ test("message actions open by right click: no ••• button, reactions first,
     expect(boxes[index].y).toBeGreaterThanOrEqual(boxes[index - 1].y + boxes[index - 1].height - 1);
     expect(Math.abs(boxes[index].x - boxes[0].x)).toBeLessThan(1);
   }
-  for (const item of await actions.all()) await expect(item.locator("svg")).toBeVisible();
+  for (const name of ["reply", "copy", "edit", "pin", "forward", "delete", "select"]) {
+    const row = menu.locator(`[data-action="${name}"]`);
+    await expect(row.locator(`svg[data-action-icon="${name}"]`)).toBeVisible();
+    await expect(row.locator("svg path").first()).toHaveAttribute("d", /.+/);
+  }
   // A tap outside the menu closes it.
   await page.mouse.click(5, 5);
   await expect(menu).toHaveCount(0);
@@ -152,7 +157,10 @@ test("lifting a finger after a long press leaves the message menu open", async (
   const menu = page.getByRole("dialog", { name: "Message actions" });
   await expect(menu).toBeVisible();
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect(menu.getByRole("button", { name: "Reply" })).toBeVisible();
+  const actionRows = menu.getByRole("group", { name: "Actions" }).getByRole("button");
+  await expect(actionRows).toHaveCount(7);
+  await expect(menu.locator(".chat-action-backdrop")).toHaveCSS("backdrop-filter", /blur/);
+  for (const row of await actionRows.all()) await expect(row.locator("svg[data-action-icon]")).toBeVisible();
   // Tapping outside closes it.
   await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ id: 2, x: 4, y: 4 }] });
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });

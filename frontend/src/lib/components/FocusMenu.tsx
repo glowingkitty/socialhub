@@ -36,6 +36,7 @@ interface Props {
  */
 export default function FocusMenu({ label, anchor, opener, messageAnchor, onClose, className, children }: Props) {
   const panel = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
   const [closing, setClosing] = useState(false);
   const done = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -61,6 +62,23 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
       if (messageAnchor) {
         const { bubble, own, media, status } = messageAnchor;
         const rect = bubble.getBoundingClientRect();
+        // Keep the selected bubble and its status in focus without lifting them out of the conversation.
+        const leftEdge = Math.max(0, rect.left);
+        const rightEdgeOfBubble = Math.min(innerWidth, rect.right);
+        const topEdgeOfBubble = Math.max(0, rect.top);
+        const bottomEdgeOfBubble = Math.min(innerHeight, Math.max(rect.bottom, status?.getBoundingClientRect().bottom ?? 0));
+        const radius = Math.max(0, Math.min(16, rect.width / 2, rect.height / 2));
+        if (backdrop.current && bottomEdgeOfBubble > topEdgeOfBubble && rightEdgeOfBubble > leftEdge) {
+          const outer = `M0 0 H${innerWidth} V${innerHeight} H0 Z`;
+          const hole = `M${leftEdge + radius} ${topEdgeOfBubble} H${rightEdgeOfBubble - radius}
+            Q${rightEdgeOfBubble} ${topEdgeOfBubble} ${rightEdgeOfBubble} ${topEdgeOfBubble + radius}
+            V${bottomEdgeOfBubble - radius}
+            Q${rightEdgeOfBubble} ${bottomEdgeOfBubble} ${rightEdgeOfBubble - radius} ${bottomEdgeOfBubble}
+            H${leftEdge + radius} Q${leftEdge} ${bottomEdgeOfBubble} ${leftEdge} ${bottomEdgeOfBubble - radius}
+            V${topEdgeOfBubble + radius}
+            Q${leftEdge} ${topEdgeOfBubble} ${leftEdge + radius} ${topEdgeOfBubble} Z`;
+          backdrop.current.style.clipPath = `path(evenodd, "${outer} ${hole.replace(/\s+/g, " ")}")`;
+        }
         const viewport = window.visualViewport;
         const topEdge = (viewport?.offsetTop ?? 0) + 8;
         const bottomEdge = (viewport?.offsetTop ?? 0) + (viewport?.height ?? innerHeight) - 8;
@@ -90,23 +108,29 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
       node.style.transformOrigin = `${end ? "right" : "left"} ${below ? "top" : "bottom"}`;
     }
     place();
-    node.querySelector<HTMLElement>("[data-autofocus], [role=menuitem], button")?.focus({ preventScroll: true });
+    node.querySelector<HTMLElement>("[data-autofocus], [role=menuitem]:not(:disabled), button:not(:disabled)")?.focus({ preventScroll: true });
     // The menu can grow (the emoji search): keep it on screen.
     const observer = new ResizeObserver(place);
     observer.observe(node);
     window.addEventListener("resize", place);
     window.visualViewport?.addEventListener("resize", place);
+    if (messageAnchor) window.addEventListener("scroll", place, true);
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("resize", place);
+      if (messageAnchor) window.removeEventListener("scroll", place, true);
     };
   }, []);
   function arrows(event: KeyboardEvent) {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const list = [...(panel.current?.querySelectorAll<HTMLElement>("[data-menu-item]") ?? [])];
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const list = [...(panel.current?.querySelectorAll<HTMLElement>("[data-menu-item]:not(:disabled)") ?? [])];
     if (!list.length) return;
     event.preventDefault();
+    if (event.key === "Home" || event.key === "End") {
+      list.at(event.key === "Home" ? 0 : -1)?.focus();
+      return;
+    }
     const index = list.indexOf(document.activeElement as HTMLElement);
     list[(index + (event.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
   }
@@ -128,6 +152,7 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
           }
           arrows(event);
         }}>
+        <div ref={backdrop} className="chat-action-backdrop" aria-hidden="true" />
         <div ref={panel} className={["focus-menu-panel", className].filter(Boolean).join(" ")}>
           {children(close)}
         </div>

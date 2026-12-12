@@ -18,6 +18,11 @@ public struct MediaSyncItem: Sendable, Hashable {
     public var at: Date?
     public var mine: Bool
     public var thumbnail: Bool
+    public var isPdf: Bool { kind == .file && ChatFilesLogic.isPdf(filename: filename, mime: mime) }
+    public var automaticParts: [ChatMediaLogic.Part] {
+        if isPdf { return thumbnail ? [.thumb] : [] }
+        return MediaSyncLogic.neededParts(kind, thumbnail: thumbnail)
+    }
     public var key: String { MediaSyncLogic.itemKey(chat: chat, message: message, index: index) }
 
     public init(chat: String, message: String, index: Int, kind: ChatMedia.Kind, size: Int = 0, mime: String? = nil,

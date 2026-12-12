@@ -97,6 +97,7 @@ export interface CommunityPlace {
 }
 
 export interface SpaceItem {
+  own?: boolean;
   meetingPlaces?: CommunityPlace[];
 
   listingSource?: ListingSource;
@@ -132,7 +133,7 @@ export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "
  * `filename`, `mime` and `size`. Voice messages and files have the `full` part only.
  */
 export interface ChatMedia {
-  thumbnail?: boolean; pages?: number;
+  thumbnail?: boolean; pages?: number; summary?: string[];
   kind: "image" | "video" | "audio" | "file"; width: number; height: number; duration?: number; blur?: string; filename?: string; mime?: string;
   waveform?: number[]; size?: number;
   /** Voice messages: the sender's on-device transcript, sent encrypted with the audio (native apps). */

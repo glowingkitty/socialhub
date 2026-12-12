@@ -1,0 +1,115 @@
+import { useEffect, useId, useState, type FormEvent } from "react";
+import BottomSheet from "./BottomSheet";
+import { friendlyError } from "#lib/backend/errors";
+import type { CommunityDraft, GroupPhoto } from "#lib/backend/types";
+import { prepareProfilePhoto } from "#lib/demo-post-media";
+import { t, useLanguage } from "#lib/i18n";
+import ContactImageCrop from "./ContactImageCrop";
+import Icon from "./Icon";
+import ImageUpload from "./ImageUpload";
+import "./CommunityCreateSheet.css";
+
+interface Props {
+  spaces: { id: string; title: string }[];
+  initialSpace?: string;
+  onCreate: (draft: CommunityDraft, photo?: GroupPhoto) => Promise<{ id: string; channelId: string }>;
+  onCreated: (result: { id: string; channelId: string }) => void;
+  onClose: () => void;
+}
+
+export default function CommunityCreateSheet({ spaces, initialSpace, onCreate, onCreated, onClose }: Props) {
+  useLanguage();
+  const heading = useId();
+  const [id] = useState(() => crypto.randomUUID());
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [joinMode, setJoinMode] = useState<CommunityDraft["join_mode"]>("open");
+  const [linked, setLinked] = useState(initialSpace ? [initialSpace] : []);
+  const [query, setQuery] = useState("");
+  const [file, setFile] = useState<File>();
+  const [photo, setPhoto] = useState<GroupPhoto>();
+  const [preview, setPreview] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!photo) {
+      setPreview(undefined);
+      return;
+    }
+    const url = URL.createObjectURL(photo.thumb);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
+  const shown = [
+    ...spaces.filter(space => linked.includes(space.id)),
+    ...spaces.filter(space => !linked.includes(space.id) &&
+      space.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).slice(0, 12),
+  ];
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy || !title.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      onCreated(await onCreate({
+        id, title, description, join_mode: joinMode, space_ids: linked,
+        ...(initialSpace && linked.includes(initialSpace) ? { space_id: initialSpace } : {}),
+      }, photo));
+    } catch (failure) {
+      setError(friendlyError(failure, t("groups.communityCreateError")));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <BottomSheet className="community-create-sheet" aria-labelledby={heading} onClose={() => { if (!busy) onClose(); }}>
+      <header>
+        <h2 id={heading}>{t("groups.newCommunity")}</h2>
+        <button type="button" className="utility-circle" aria-label={t("groups.a11yCloseNewGroup")} disabled={busy} onClick={onClose}>
+          <Icon name="close" width={18} height={18} />
+        </button>
+      </header>
+      <form onSubmit={submit}>
+        <label>{t("groups.communityName")}<input autoComplete="off" required maxLength={60} value={title} onChange={event => setTitle(event.target.value)} /></label>
+        <div className="community-create-photo">
+          {preview ? <img src={preview} alt={t("groups.a11yPhoto")} /> :
+            <span aria-hidden="true"><Icon name="people" width={28} height={28} /></span>}
+          <ImageUpload className="button outline" label={t("groups.choosePhoto")} component="CommunityCreateSheet" disabled={busy} onChoose={setFile}>
+            {photo ? t("groups.changePhoto") : t("groups.addAPhoto")}
+          </ImageUpload>
+          {photo && <button className="text-button" type="button" onClick={() => setPhoto(undefined)} disabled={busy}>{t("common.remove")}</button>}
+        </div>
+        <label>{t("groups.communityDescription")}<textarea rows={2} maxLength={400} value={description} onChange={event => setDescription(event.target.value)} /></label>
+        <fieldset>
+          <legend>{t("groups.communityAdmission")}</legend>
+          <label><input type="radio" name="community-admission" checked={joinMode === "open"} onChange={() => setJoinMode("open")} />{t("groups.communityOpen")}</label>
+          <label><input type="radio" name="community-admission" checked={joinMode === "approval"} onChange={() => setJoinMode("approval")} />{t("groups.communityApproval")}</label>
+        </fieldset>
+        <fieldset>
+          <legend>{t("groups.communitySpaces")}</legend>
+          <input type="search" aria-label={t("groups.communityFindSpace")} placeholder={t("groups.communityFindSpace")} value={query} onChange={event => setQuery(event.target.value)} />
+          {shown.map(space => <label key={space.id}><input type="checkbox" checked={linked.includes(space.id)} onChange={event => {
+            const checked = event.target.checked;
+            setLinked(list => checked ? [...list, space.id] : list.filter(id => id !== space.id));
+          }} />{space.title}</label>)}
+          {!shown.length && <p>{t("groups.communityNoSpaces")}</p>}
+        </fieldset>
+        {error && <p role="alert">{error}</p>}
+        <button className="button primary" type="submit" disabled={busy || !title.trim()}>{busy ? t("groups.creating") : t("groups.communityCreate")}</button>
+      </form>
+      {file && <ContactImageCrop file={file} shape="picture" label={t("groups.cropPhoto")} onCancel={() => setFile(undefined)}
+        onSave={async cropped => {
+          try {
+            setPhoto(await prepareProfilePhoto(new File([cropped], "community-photo.jpg", { type: "image/jpeg" })));
+            setError("");
+          } catch (failure) {
+            setError(friendlyError(failure, t("groups.communityCreateError")));
+          } finally {
+            setFile(undefined);
+          }
+        }} />}
+    </BottomSheet>
+  );
+}

@@ -17,6 +17,17 @@ struct SpaceDetailScreen: View {
     private var query: String { model.searches[.spaces] ?? "" }
 
     @State private var websiteInfo = false
+    private enum Tab: String, CaseIterable {
+        case about, events, communities
+        var title: String {
+            switch self {
+            case .about: L10n.Spaces.tabAbout
+            case .events: L10n.Common.events
+            case .communities: L10n.Groups.communityTab
+            }
+        }
+    }
+    @State private var tab: Tab = .about
 
     var body: some View {
         ScrollViewReader { reader in
@@ -60,19 +71,58 @@ struct SpaceDetailScreen: View {
                 DummyHint(DemoFiller.Hint.space).padding(.bottom, websiteInfo ? 16 : 32)
             }
             if websiteInfo && space.listingSource == nil {
-                Text(L10n.Spaces.noWebsiteSample)
+                Text(space.live == true ? L10n.Spaces.noWebsite : L10n.Spaces.noWebsiteSample)
                     .font(.lexend(12))
                     .foregroundStyle(theme.muted)
                     .padding(.bottom, 16)
                     .accessibilityAddTraits(.updatesFrequently)
                     .accessibilityIdentifier("website-note")
             }
-            information(space)
+            HStack(spacing: 8) {
+                ForEach(Tab.allCases, id: \.self) { item in
+                    Button { tab = item } label: {
+                        Text(item.title).font(.lexend(14, .medium))
+                            .foregroundStyle(theme.ink)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(theme.surfaceSoft, in: Capsule())
+                            .overlay(Capsule().strokeBorder(tab == item ? theme.ink : theme.line))
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityAddTraits(tab == item ? .isSelected : [])
+                    .accessibilityIdentifier("space-tab-" + item.rawValue)
+                }
+            }
+            .padding(.bottom, 12)
+            switch tab {
+            case .about:
+                information(space)
+            case .events:
+                let events = model.catalogEvents.filter { $0.spaceId == space.id }
+                VStack(alignment: .leading, spacing: 12) {
+                    if events.isEmpty { Text(L10n.Spaces.noLinkedEvents).font(.lexend(14)) }
+                    ForEach(events) { event in
+                        Button(event.title) { model.openEvent(event.id) }
+                            .buttonStyle(.pressable)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+            case .communities:
+                SpaceCommunitiesView(space: space.id, create: { model.communitySheet = .create(space: space.id) },
+                                     open: { model.communitySheet = .detail($0) })
+                    .id(model.communityRevision)
+            }
         }
     }
 
     private func actions(_ space: SpaceItem, reader: ScrollViewProxy) -> some View {
         HStack(spacing: 11) {
+            if space.own == true && model.liveItems != nil {
+                ItemButton(title: L10n.Spaces.editSpace, kind: .outline, identifier: "space-edit") {
+                    model.itemSheet = .space(space)
+                }
+            }
             if space.listingSource == nil {
                 roundAction(L10n.Spaces.website, on: false, identifier: "space-website") {
                     animate(reduced, Motion.small(reduced:)) { websiteInfo.toggle() }
@@ -80,7 +130,11 @@ struct SpaceDetailScreen: View {
                 .accessibilityValue(websiteInfo ? L10n.Spaces.a11yExpanded : L10n.Spaces.a11yCollapsed)
             }
             roundAction(L10n.Spaces.navigate, on: false, identifier: "space-navigate") {
-                animate(reduced, Motion.page(reduced:)) { reader.scrollTo("space-location", anchor: .center) }
+                tab = .about
+                Task { @MainActor in
+                    await Task.yield()
+                    animate(reduced, Motion.page(reduced:)) { reader.scrollTo("space-location", anchor: .center) }
+                }
             }
             .accessibilityHint(L10n.Spaces.a11yShowsMap)
             roundAction(space.saved ? L10n.Spaces.saved : L10n.Spaces.save, on: space.saved, identifier: "space-save") {
@@ -133,17 +187,6 @@ struct SpaceDetailScreen: View {
                     .foregroundStyle(theme.ink)
                 ForEach(space.communityPlaces) { place in
                     GatheringInfoLine(text: place.address, query: query)
-                    let others = model.catalogSpaces.filter { other in
-                        other.id != space.id && other.communityPlaces.contains { $0.id == place.id }
-                    }
-                    if !others.isEmpty {
-                        GatheringInfoLine(text: L10n.Spaces.alsoMeetsHere, paragraph: false)
-                        ForEach(others) { community in
-                            ItemButton(title: community.title, identifier: "community-at-place-\(community.id)") {
-                                model.push(.space(community.id))
-                            }
-                        }
-                    }
                 }
                 if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                    let city = space.city, SearchText.matches(query, city), !SearchText.matches(query, space.address) {

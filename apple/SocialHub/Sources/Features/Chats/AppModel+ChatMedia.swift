@@ -174,6 +174,7 @@ extension AppModel {
             entry.waveform = item.waveform
             entry.size = item.data.count
             entry.pages = item.pages
+            entry.summary = item.summary
             if let thumbnail = item.thumbnail {
                 let thumbURL = url.appendingPathExtension("preview.jpg")
                 if (try? thumbnail.write(to: thumbURL)) != nil {

@@ -143,8 +143,8 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
   const links = (entry: Comment) => entry.metAuthor !== false;
   const canMenu = !guestAccount && !dummy;
   const actionsFor = (entry: Comment) => [
-    ...(!own(entry) && posts.reportPost ? [{ id: "report", label: t("posts.reportComment"), danger: true, run: () => setDialog({ kind: "report", comment: entry }) }] : []),
-    ...((ownPost || own(entry)) && posts.deleteComment ? [{ id: "delete", label: t("posts.deleteComment"), danger: true, run: () => setDialog({ kind: "delete", comment: entry }) }] : []),
+    ...(!own(entry) && posts.reportPost ? [{ id: "report", icon: "report" as const, label: t("posts.reportComment"), danger: true, run: () => setDialog({ kind: "report", comment: entry }) }] : []),
+    ...((ownPost || own(entry)) && posts.deleteComment ? [{ id: "delete", icon: "delete" as const, label: t("posts.deleteComment"), danger: true, run: () => setDialog({ kind: "delete", comment: entry }) }] : []),
   ];
 
   return (

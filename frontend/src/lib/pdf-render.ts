@@ -27,12 +27,21 @@ export function loadPdf(data: ArrayBuffer) {
 }
 
 /** Limit the canvas even if the source declares an unusually large page. */
-export async function renderPdfPage(pdf: PDFDocumentProxy, pageNumber: number, canvas: HTMLCanvasElement, pixels: number) {
+export async function renderPdfPage(pdf: PDFDocumentProxy, pageNumber: number, canvas: HTMLCanvasElement, pixels: number, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   const page = await pdf.getPage(pageNumber);
+  signal?.throwIfAborted();
   const { width, height } = page.getViewport({ scale: 1 });
   if (!(width > 0 && height > 0 && Number.isFinite(width + height))) throw new Error("Invalid PDF page size");
   const viewport = page.getViewport({ scale: pixels / Math.max(width, height) });
   canvas.width = Math.max(1, Math.ceil(viewport.width));
   canvas.height = Math.max(1, Math.ceil(viewport.height));
-  await page.render({ canvas, viewport, annotationMode: AnnotationMode.DISABLE }).promise;
+  const render = page.render({ canvas, viewport, annotationMode: AnnotationMode.DISABLE });
+  const cancel = () => render.cancel();
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    await render.promise;
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
 }

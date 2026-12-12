@@ -87,49 +87,24 @@ test('opening a profile slides in from the right; back slides it out to the righ
   expect(Math.max(...closing.map((sample) => sample.overflow))).toBeLessThanOrEqual(1);
 });
 
-test('Add contact action → scan screen slides in from the right; camera starts only after it is in place', { tag: '@motion' }, async ({ page }) => {
+test('Add contact rises from the bottom before starting the camera', { tag: '@motion' }, async ({ page }) => {
   await page.addInitScript(() => {
-    const record = (window as unknown as { __cameraAt?: number });
-    const original = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
-    if (navigator.mediaDevices)
-      navigator.mediaDevices.getUserMedia = (constraints) => {
-        record.__cameraAt ??= performance.now();
-        return original ? original(constraints) : Promise.reject(new Error('unsupported'));
-      };
+    if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => {
+      const sheet = document.querySelector('.add-contact-sheet')!;
+      document.documentElement.dataset.contactCameraBottom = String(sheet.getBoundingClientRect().bottom);
+      throw new DOMException('No camera in tests', 'NotFoundError');
+    };
   });
   await page.goto('/#people');
-  const fab = page.getByRole('button', { name: 'Add contact', exact: true });
-  await expect(fab).toBeVisible();
-  await fab.click();
-  const action = page.getByRole('menuitem', { name: 'Add contact', exact: true });
-  await expect(action).toBeVisible();
-  const surface = desktop(page) ? '.contact-panel' : '.add-page';
-  await startSampling(page, surface);
-  await action.click();
-  await page.evaluate((surface) => {
-    const animation = document.querySelector(surface)!.getAnimations()[0];
-    void animation.finished.then(() => ((window as unknown as { __slideDone: number }).__slideDone = performance.now()));
-  }, surface);
-  expect((await timing(page, surface))?.easing).toBe(EASE);
-  const slide = (await samples(page)).filter((sample) => sample.x !== null);
-  expect(slide.some((sample) => sample.x! > 100)).toBe(true);
-  expect(await settledX(page, surface)).toBeCloseTo(0, 0);
-  expect(Math.max(...slide.map((sample) => sample.overflow))).toBeLessThanOrEqual(1);
-  // Choosing Add contact opens the scanner. The camera starts after the slide.
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __cameraAt?: number }).__cameraAt)).toBeTruthy();
-  const { cameraAt, slideDone } = await page.evaluate(() => ({ cameraAt: (window as unknown as { __cameraAt: number }).__cameraAt, slideDone: (window as unknown as { __slideDone: number }).__slideDone }));
-  expect(cameraAt, 'camera requested after the slide finished').toBeGreaterThanOrEqual(slideDone - 2);
-  // Desktop: the plus button fades and scales out instead of disappearing.
-  if (desktop(page)) {
-    const button = page.locator('.add-fab');
-    await expect(button).toHaveClass(/fab-hidden/);
-    expect(await button.evaluate((element) => getComputedStyle(element).transitionProperty)).toContain('opacity');
-    await expect.poll(() => button.evaluate((element) => getComputedStyle(element).opacity)).toBe('0');
-    expect(await button.evaluate((element) => getComputedStyle(element).scale)).toBe('0.6');
-    await page.getByRole('button', { name: 'Back to people' }).click();
-    await expect(fab).toBeVisible();
-    await expect.poll(() => button.evaluate((element) => getComputedStyle(element).opacity)).toBe('1');
-  }
+  await page.getByRole('button', { name: 'Add contact', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add contact', exact: true });
+  await expect(sheet).toBeVisible();
+  const keyframes = await sheet.evaluate((element) => {
+    const animation = element.getAnimations()[0];
+    return animation ? (animation.effect as KeyframeEffect).getKeyframes().map((frame) => frame.transform) : [];
+  });
+  expect(keyframes).toEqual(['translateY(100%)', 'translateY(0px)']);
+  await expect.poll(() => page.locator('html').getAttribute('data-contact-camera-bottom')).toBe(String(page.viewportSize()!.height));
 });
 
 test('the sheet drives the scanner → form transition: a short drag springs back, a long one rises; Back reverses it', { tag: '@motion' }, async ({ page }) => {
@@ -202,7 +177,7 @@ test.describe('reduced motion', () => {
     await page.locator('.context-pane').getByRole('button', { name: /^Back to/ }).first().click();
     await expect(page.locator('.context-pane')).toHaveCount(0);
     await page.getByRole('button', { name: 'Add contact', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Add contact', exact: true }).click();
+
     const surface = desktop(page) ? '.contact-panel' : '.add-page';
     await expect(page.locator(surface)).toBeVisible();
     const transforms = await page.evaluate(() =>

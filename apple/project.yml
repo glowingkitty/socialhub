@@ -247,9 +247,8 @@ targets:
         buildPhase: resources
       - path: SocialHub/Resources/Fonts/LexendDeca-Bold.ttf
         buildPhase: resources
-      # Demo media is absent from public checkouts.
+      # Keep the folder reference valid in public checkouts without demo media.
       - path: SocialHub/Resources/Media
-        optional: true
         type: folder
         buildPhase: resources
       - path: SocialHub/Resources/Legal

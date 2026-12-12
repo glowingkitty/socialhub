@@ -1,3 +1,4 @@
+import BottomSheet from "./BottomSheet";
 /**
  * "New group" (docs/specs/group-chats.md; owner correction 5 Dec 2026), opened from the Chats
  * plus / "Start a conversation" chooser. Two steps: the group's name (required) and an optional
@@ -10,7 +11,6 @@
 import { useState, type FormEvent } from "react";
 import ContactImageCrop from "./ContactImageCrop";
 import ImageUpload from "./ImageUpload";
-import Modal from "#lib/Modal";
 import { avatarSrc } from "#lib/media";
 import { prepareProfilePhoto } from "#lib/demo-post-media";
 import { friendlyError } from "#lib/backend/errors";
@@ -149,7 +149,7 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
   }
 
   return (
-    <Modal aria-labelledby="new-group-title" onClose={onClose} className="new-group-dialog" data-component="NewGroupDialog">
+    <BottomSheet aria-labelledby="new-group-title" onClose={onClose} className="new-group-dialog" data-component="NewGroupDialog">
       <div className="ng-heading" data-component="NewGroupDialog">
         {step === "people" ? (
           <button type="button" className="ng-back" aria-label={t("groups.a11yBackToName")} onClick={() => setStep("details")} disabled={!!busy} data-component="NewGroupDialog">‹</button>
@@ -207,6 +207,6 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
       {photoFile ? <ContactImageCrop file={photoFile} shape="picture" label={t("groups.cropPhoto")}
         onCancel={() => setPhotoFile(undefined)}
         onSave={async (cropped) => { await pick(cropped); setPhotoFile(undefined); }} /> : null}
-    </Modal>
+    </BottomSheet>
   );
 }

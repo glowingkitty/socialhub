@@ -33,7 +33,7 @@ import { t } from "#lib/i18n";
 import type { PlainMessageKey } from "./errors";
 import { API_URL } from "./mode";
 import { homeFromPlace, sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
-import type { GroupBackend, GroupPhoto } from "./types";
+import type { CommunityBackend, CommunityRequest, CommunityView, GroupBackend, GroupPhoto, SpaceCommunity } from "./types";
 import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureReply, PictureVerification, PictureVisibility, ProfilePicture } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
@@ -982,12 +982,12 @@ function registerItemMedia(view: CoreItemView) {
 type SpaceRow = {
   id: string; title: string; category: string; description: string; address: string | null;
   hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
-  listing_source?: ListingSource | null; website?: string | null;
+  listing_source?: ListingSource | null; website?: string | null; own?: boolean;
   meeting_places?: { id: string; address: string; city: string | null; latitude: number | null; longitude: number | null }[];
 };
 function toSpace(space: SpaceRow): SpaceItem {
   return {
-    id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved, live: true,
+    id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved, live: true, own: space.own,
     address: space.address ?? "", hours: space.hours ?? "", city: space.city ?? undefined,
     latitude: space.latitude ?? undefined, longitude: space.longitude ?? undefined,
     distance: space.city ?? "", rating: `${space.saves} saved`, image: "", visitors: [], x: 0, y: 0,
@@ -998,6 +998,17 @@ function toSpace(space: SpaceRow): SpaceItem {
       id, address, city: city ?? undefined, latitude: latitude ?? undefined, longitude: longitude ?? undefined,
     })),
   };
+}
+
+let spaceCatalogVersion = 0;
+
+function rememberSpace(row: SpaceRow): SpaceItem {
+  const space = toSpace(row);
+  ++spaceCatalogVersion;
+  spaceRows = [row, ...spaceRows.filter((item) => item.id !== row.id)];
+  demo.spaces = [space, ...demo.spaces.filter((item) => item.id !== space.id)];
+  saveFeedSoon();
+  return space;
 }
 
 function toEvent(view: CoreItemView): EventItem | null {
@@ -1101,7 +1112,7 @@ type ChatMessage = {
   /** A call's summary (core `call_summary_ok`), made on a participant's device. */
   call_summary?: { call: string; bullets: string[]; model: "apple" | "offline" } | null;
   call_transcript?: { call?: string; media: "audio" | "video"; truncated?: boolean; rough?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
-  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
+  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; summary?: string[] | null; transcript?: { text?: string; lang?: string | null } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
 /** A received own-pack sticker: its artwork comes with the message (decrypted on demand). */
@@ -1312,6 +1323,7 @@ async function maintainAll(ids: string[]) {
   if (maintaining) return;
   maintaining = true;
   try {
+    await core("community_history_sync").catch(() => {});
     let added = false;
     for (const id of ids) {
       const now = Date.now();
@@ -1384,6 +1396,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
         // Voice messages: the sender's waveform; files: their size (docs/specs/chat-files.md).
         ...(m.waveform?.length ? { waveform: m.waveform } : {}), ...(m.size ? { size: m.size } : {}),
         ...(m.thumbnail ? { thumbnail: true } : {}), ...(m.pages ? { pages: m.pages } : {}),
+        ...(m.summary?.length ? { summary: m.summary } : {}),
         ...(m.transcript?.text ? { transcript: { text: m.transcript.text, ...(m.transcript.lang ? { lang: m.transcript.lang } : {}) } } : {}),
       })),
     } : {}),
@@ -1518,6 +1531,56 @@ async function refreshGroup(id: string) {
   await applyChat(await chatInfo(id));
   await readChat(id);
 }
+const realCommunities: CommunityBackend = {
+  async create(details, photo) {
+    const { args, bytes } = await photoArgs(photo);
+    const { id, channel_id } = await core<{ id: string; channel_id: string }>(
+      "community_create_with_general", { details, ...args }, bytes,
+    );
+    await refreshGroup(channel_id);
+    return { id, channelId: channel_id };
+  },
+  async atSpace(space) {
+    const result = await publicCatalog<{ communities: SpaceCommunity[] }>(`spaces/${encodeURIComponent(space)}/communities`);
+    return result.communities;
+  },
+  async manageSpace(space) {
+    return (await core<{ communities: SpaceCommunity[] }>("space_community_links", { space })).communities;
+  },
+  async approveLink(space, id) {
+    await core("space_community_approve", { space, id });
+  },
+  async removeLink(space, id) {
+    await core("community_space_link", { space, id, remove: true });
+  },
+  async get(id) {
+    if (session.phase === "signed_in") return core<CommunityView>("community_get", { id });
+    const response = await fetch(`${API_URL}/communities/${encodeURIComponent(id)}`);
+    if (!response.ok) throw new Error(t("errors.publicListingsUnavailable"));
+    return response.json() as Promise<CommunityView>;
+  },
+  async mine() {
+    if (session.phase !== "signed_in") return [];
+    const result = await core<{ communities: { id: string; title: string; state: string }[] }>("communities_mine");
+    return result.communities.filter(community => community.state === "active");
+  },
+  async requests(id) {
+    return (await core<{ requests: CommunityRequest[] }>("community_requests", { id })).requests;
+  },
+  async decide(id, request, approve) {
+    await core(approve ? "community_approve" : "community_decline", { id, request });
+  },
+  async join(id, answers) { await core("community_join", { id, answers }); },
+  async setHidden(id, hidden) { await core("community_set_hidden", { id, hidden }); },
+  async settings(id, join_mode, questions, history_policy) {
+    await core("community_settings", { id, join_mode, questions, history_policy });
+  },
+  async createChannel(community_id, name) {
+    const { id } = await core<{ id: string }>("community_channel_create", { community_id, name });
+    await refreshGroup(id);
+    return id;
+  },
+};
 const realGroups: GroupBackend = {
   async checkName(name) {
     return (await core<{ name: string }>("group_name_check", { name })).name;
@@ -2153,6 +2216,7 @@ function refreshScheduledMessages(): Promise<void> {
 }
 
 const realBackend: Backend = {
+  communities: realCommunities,
   messageSchedules: (chat) => ({
     items: scheduledMessages.filter((item) => item.chat_id === chat),
     async save(args) {
@@ -2497,7 +2561,18 @@ const realBackend: Backend = {
     },
     async save(save, progress) {
       const result = await saveItem("event", save, progress);
-      if (result.status !== "blocked") await realBackend.events!.refresh().catch(() => {});
+      if (result.status !== "blocked") {
+        await realBackend.events!.refresh().catch(() => {});
+        if (!demo.events.some((event) => event.id === result.id)) {
+          const view = await core<CoreItemView>("event_get", { id: result.id }).catch(() => null);
+          const event = view && toEvent(view);
+          if (view && event) {
+            eventRows = [view, ...eventRows.filter((item) => item.id !== result.id)];
+            demo.events = [event, ...demo.events.filter((item) => item.id !== result.id)];
+            saveFeedSoon();
+          }
+        }
+      }
       return result;
     },
     async remove(id) {
@@ -2565,6 +2640,8 @@ const realBackend: Backend = {
   },
   spaces: {
     async refresh() {
+      const version = spaceCatalogVersion;
+      const phase = session.phase;
       type Spaces = { spaces: SpaceRow[] };
       // Open directories list thousands of places: the 500 nearest to the reader's city.
       const point = await cityPoint(circleContext(demo.me).city).catch(() => undefined);
@@ -2572,6 +2649,7 @@ const realBackend: Backend = {
       const { spaces } = session.phase === "signed_in"
         ? await core<Spaces>("spaces", { ...near, limit: 500 })
         : await publicCatalog<Spaces>(`spaces?limit=500${near ? `&lat=${near.lat.toFixed(5)}&lon=${near.lon.toFixed(5)}` : ""}`);
+      if (version !== spaceCatalogVersion || phase !== session.phase) return;
       demo.spaces = spaces.map(toSpace);
       if (session.phase === "signed_in") {
         spaceRows = spaces;
@@ -2579,8 +2657,12 @@ const realBackend: Backend = {
       }
     },
     async create(space) {
-      await core("space_create", space);
-      await realBackend.spaces!.refresh();
+      const saved = await core<{ space: SpaceRow }>("space_create", { ...space, save_to_account: true });
+      return rememberSpace(saved.space);
+    },
+    async update(id, space) {
+      const saved = await core<{ space: SpaceRow }>("space_update", { id, space });
+      return rememberSpace(saved.space);
     },
     async save(id, saved) {
       await core("space_save", { id, saved });
@@ -2923,7 +3005,7 @@ const realBackend: Backend = {
         media: items.map((item, index) => item.kind === "audio"
           ? { handle: handles[index], kind: "audio", duration: item.duration ?? null, waveform: item.waveform ?? [], mime: item.mime, filename: item.filename }
           : item.kind === "file"
-          ? { handle: handles[index], kind: "file", mime: item.mime, filename: item.filename, pages: item.pages }
+          ? { handle: handles[index], kind: "file", mime: item.mime, filename: item.filename, pages: item.pages, summary: item.summary }
           : ((visual: import("../chat-media").PreparedChatMedia) => ({
             handle: handles[index], kind: visual.kind, width: visual.width, height: visual.height,
             duration: visual.duration ?? null, blur: visual.blur, filename: visual.filename,

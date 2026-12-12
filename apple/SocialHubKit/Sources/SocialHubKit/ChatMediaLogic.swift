@@ -175,6 +175,7 @@ public extension DemoState {
             entry.transcript = item.transcript
             entry.size = item.data.count
             entry.pages = item.pages
+            entry.summary = item.summary
             if let thumbnail = item.thumbnail {
                 let thumbName = "\(UUID().uuidString)-preview.jpg"
                 try thumbnail.write(to: folder.appendingPathComponent(thumbName))

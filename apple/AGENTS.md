@@ -32,6 +32,10 @@ app-owned `.sheet`/`.alert`/`.contextMenu`. Use the primitives in `Sources/Desig
 `Font.lexend`, `Motion`). OS UI is fine for OS-owned flows: camera/scanner, photo picker,
 share sheet, permissions.
 
+Use `BottomSheet` for direct creation flows and `OverlayBackdrop` for other app-owned overlays.
+Give action rows an explicit glyph, including every option in long-press and other options menus.
+Use the design-system icon set. Add a chooser only when the owner requests one.
+
 Before porting or changing a screen, inspect the rendered web state, not only the CSS:
 `node frontend/scripts/apple-reference.mjs --base https://socialhub-ui-demo.vercel.app/`
 writes screenshots and computed geometry/styles (add states to `STATES` as needed).

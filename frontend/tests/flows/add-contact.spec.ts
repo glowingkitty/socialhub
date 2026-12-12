@@ -13,7 +13,7 @@ const fab = (page: Page) => page.getByRole('button', { name: 'Add contact', exac
 async function openScanner(page: Page) {
   await page.goto('/#people');
   await fab(page).click();
-  await page.getByRole("menuitem", { name: "Add contact", exact: true }).click();
+
   await expect(page.getByRole('heading', { name: 'Tap via NFC or scan QR code' })).toBeVisible();
 }
 
@@ -21,11 +21,9 @@ test('manual entry: photo, nearby place, derived home city, phone, then saved vi
   const calls = await mockPlaces(page);
   await trackGeolocation(page);
   await openScanner(page);
-  // Larger viewports: People grid beside the panel, plus button hidden while it is open.
-  if (desktop(page)) {
-    await expect(page.getByRole('complementary', { name: 'People nearby' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'People', exact: true }).first()).toBeVisible();
-  } else await expect(page.getByRole('button', { name: 'Back to people' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Add contact' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to people' })).toBeVisible();
+  await expect(page.locator('.app-shell')).toHaveAttribute('inert', '');
   await expect(fab(page)).toHaveCount(0);
   await expect(page.getByText(desktop(page) ? 'Click' : 'Swipe up', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Add a contact manually' }).click();

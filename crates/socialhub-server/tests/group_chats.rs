@@ -798,12 +798,7 @@ fn community_channels_keep_the_community_id_and_private_membership() {
     let mut alice = s.user_adapter("alice", true, "openmls");
     alice.publish_device().unwrap();
     let mut bob = member(&s, "bobby", "openmls", &mut alice);
-    let community = socialhub_client_core::uid();
-    alice
-        .post_json("/spaces", json!({"id":community,"title":"Workshop"}))
-        .unwrap();
-    bob.post_json(&format!("/spaces/{community}/save"), json!({}))
-        .unwrap();
+    let community = alice.community_create("Workshop", None).unwrap();
     fail(
         bob.create_community_channel(&community, "Impostor channel", &[]),
         "404",
@@ -816,8 +811,10 @@ fn community_channels_keep_the_community_id_and_private_membership() {
         community
     );
     fail(bob.get(&format!("/chats/{channel}")), "404");
+    bob.community_join(&community, &[]).unwrap();
 
-    alice.group_add(&channel, &[id(&bob.account)]).unwrap();
+    // Admitted to the community: the add is pending, and any member's device commits it.
+    alice.maintain_group(&channel).unwrap();
     bob.sync_chat(&channel).unwrap();
     let chat = bob.group_info(&channel).unwrap();
     assert_eq!(chat["community_id"], community);

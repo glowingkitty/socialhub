@@ -134,6 +134,7 @@ public enum TagCheck: Equatable, Sendable {
 }
 
 public enum Interests {
+    public static let gatheringSuggestions = ["outdoors", "music", "design", "cycling", "gardening", "repair"]
     /// At most this many curated interests and custom tags per person (public and private together).
     public static let maxInterests = 30
     public static let maxCustomTags = 5

@@ -53,6 +53,19 @@ numbers and durations go through `frontend/src/lib/i18n/format.ts` / `L10nFormat
 write is never translated. `pnpm --dir frontend check` fails on hard-coded UI strings, missing
 translations and invalid ICU messages. Details, glossary and how to add a language: `docs/i18n.md`.
 
+## App-wide presentation rules
+
+- Open every creation flow directly in a bottom sheet that slides up over blurred app content.
+  Respect Reduce Motion. Every app-owned modal or overlay blurs the background.
+- Give every labelled option a real icon glyph, including message long-press menus, other
+  options menus, lists and choosers. Preserve the existing
+  colourful styling where called for. A plain coloured circle is never an action icon.
+- Go directly to the requested screen. Add an intermediate chooser only when Marco explicitly
+  asks for one. The People plus opens Add contact. Contact import starts at Import instead
+  inside Add contact.
+- Use the shared sheet and menu primitives and verify blur, placement and action icons in the
+  affected web and Apple flows. See [the design system](frontend/src/design-system/README.md#sheets-and-action-menus).
+
 ## Web and Apple parity: HARD RULE (owner rule, 23 Nov 2026; tightened 28 Nov 2026)
 
 **Every change to the web app MUST also be implemented in the native Apple app (iOS/iPadOS and

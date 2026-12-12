@@ -1006,7 +1006,7 @@ final class PostComposerModel {
 
     /// Press Post (web `publish`) with the chosen location.
     @discardableResult
-    func publish(scheduleAt: Date? = nil, onPublished: @escaping (Bool) -> Void) async -> Bool {
+    func publish(scheduleAt: Date? = nil, onPublished: @escaping (Bool, Bool) -> Void) async -> Bool {
         if audience == "public", media.contains(where: { $0.document?.allowsPublic == false }) {
             error = PostDocument.publicError
             return false
@@ -1184,7 +1184,7 @@ final class PostComposerModel {
     }
 
     /// After a post went out (or waits for review): clear the draft and say so (web `finished`).
-    private func finished(live: Bool, media: [PreparedPostMedia], scheduled: Bool = false, onPublished: (Bool) -> Void) {
+    private func finished(live: Bool, media: [PreparedPostMedia], scheduled: Bool = false, onPublished: (Bool, Bool) -> Void) {
         guard let app else { return }
         posting = .done
         let recordedAudio = audio
@@ -1200,7 +1200,7 @@ final class PostComposerModel {
         saveTask?.cancel()
         if !usesShareReference { app.postDraft.forget() }
         app.postDraft.remove(media.map(\.id) + (recordedAudio.map { [$0.id] } ?? []))
-        onPublished(!media.isEmpty)
+        onPublished(!media.isEmpty, scheduled)
         if live { app.postingBackground.finish(shared: true) }
         // The `post` moment for notification permission (docs/specs/notification-permission.md).
         if !scheduled { NotificationAskFlow.shared.moment(.post) }
@@ -1302,7 +1302,7 @@ final class PostComposerModel {
         if !accepted || bufferTargets.count != targets.count { app.notify(L10n.Schedule.bufferFailed) }
     }
 
-    func answerPaid(_ paid: Bool, onPublished: @escaping (Bool) -> Void) async {
+    func answerPaid(_ paid: Bool, onPublished: @escaping (Bool, Bool) -> Void) async {
         guard let question = paidQuestion, !answeringPaid, let app else { return }
         answeringPaid = true
         error = ""

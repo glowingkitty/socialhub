@@ -173,7 +173,6 @@ final class AppModel: DemoStateHolder {
     var onlyMine: Set<AppSection> = []
     /// The fixture demo's optional interests step (web ProfilePage demo signup, "Optional");
     /// opened in UI tests with `-SHSignupInterests`. Live signups get it as step 3 of 3.
-    var contactImportOpen = false
     var signupImportOpen = false
     var signupInterestsOpen = ProcessInfo.processInfo.arguments.contains("-SHUITest")
         && ProcessInfo.processInfo.arguments.contains("-SHSignupInterests")
@@ -264,6 +263,7 @@ final class AppModel: DemoStateHolder {
     var publicPostMedia: [String: [LivePostMedia]] = [:]
     var publicEvents: [EventItem] = []
     var liveSpaces: [SpaceItem] = []
+    var spaceCatalogRevision = 0
     var publicPreviewFailed = false
     var connectionScan: ConnectionQR.Code?
     var contactMedia: ContactMediaSelection?
@@ -690,6 +690,14 @@ final class AppModel: DemoStateHolder {
             if topRoute != .post(id) { push(.post(id)) }
             return
         }
+        if url.fragment == "chats",
+           let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "community" })?.value,
+           !id.isEmpty, id.utf8.count <= 80,
+           id.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95 }) {
+            select(.chats)
+            communitySheet = .detail(id)
+            return
+        }
         guard let destination = OwnPostDestination(url: url) else { return }
         if let fragment = url.fragment, let origin = AppSection(rawValue: fragment), AppSection.tabs.contains(origin) {
             select(origin)
@@ -698,6 +706,14 @@ final class AppModel: DemoStateHolder {
         }
         openOwnPost(destination)
     }
+
+    enum CommunitySheet: Equatable {
+        case create(space: String?)
+        case detail(String)
+    }
+
+    var communitySheet: CommunitySheet?
+    var communityRevision = 0
 
     func clearOwnPostTarget() {
         guard case .ownPost? = topRoute, var stack = routes[paneOwner] else { return }

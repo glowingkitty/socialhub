@@ -42,7 +42,7 @@ export interface PreparedChatFile {
   mime: string;
   size: number;
   thumbnail?: Blob;
-  pages?: number;
+  pages?: number; summary?: string[];
   /** Voice: seconds and 0…255 bars. */
   duration?: number;
   waveform?: number[];

@@ -43,7 +43,7 @@ type HistoryTransferRow = (String, Value, String, DateTime<Utc>, Option<Value>);
 /// Most message ids in one acknowledgement.
 const MAX_ACKS: usize = 500;
 /// Devices not seen for this long neither receive a snapshot nor hold back a deletion.
-const DEVICE_ACTIVE_DAYS: i64 = 30;
+pub(crate) const DEVICE_ACTIVE_DAYS: i64 = 30;
 /// A packet is never ended early before this (a device may still be registering).
 const ACK_GRACE_MINUTES: i64 = 10;
 const MIN_CHUNK: i64 = 64 * 1024;

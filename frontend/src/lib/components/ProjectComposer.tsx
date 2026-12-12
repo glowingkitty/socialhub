@@ -1,3 +1,4 @@
+import BottomSheet from "./BottomSheet";
 import { useId, useState, type FormEvent } from "react";
 import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import Modal from "#lib/Modal";
@@ -82,8 +83,9 @@ export default function ProjectComposer({ project, onClose, onSaved, preview }: 
     }
   }
 
+  const Presentation = editing ? Modal : BottomSheet;
   return (
-    <Modal className={editing ? "item-composer" : "item-composer item-compose-sheet"} aria-label={editing ? t("events.editProject") : t("events.createProject")} onClose={onClose} data-component="ProjectComposer">
+    <Presentation className={editing ? "item-composer" : "item-composer item-compose-sheet"} aria-label={editing ? t("events.editProject") : t("events.createProject")} onClose={onClose} data-component="ProjectComposer">
       <form onSubmit={submit} aria-label={editing ? t("events.editProject") : t("events.createProject")} noValidate>
         <header className="item-composer-header">
           <h2>{editing ? t("events.editProject") : t("events.projectComposerHeading")}</h2>
@@ -140,6 +142,6 @@ export default function ProjectComposer({ project, onClose, onSaved, preview }: 
           </button>
         </footer>
       </form>
-    </Modal>
+    </Presentation>
   );
 }

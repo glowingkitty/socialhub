@@ -17,6 +17,8 @@ struct ItemSheetLayer: View {
         switch sheet {
         case .event(let event):
             EventComposer(event: event, close: close)
+        case .space(let space):
+            SpaceComposer(space: space, close: close)
         case .project(let project):
             ProjectComposer(project: project, close: close)
         case .signup(let event):

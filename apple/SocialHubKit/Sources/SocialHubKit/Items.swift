@@ -545,6 +545,7 @@ public enum ItemFixtures {
         ].joined(separator: "\r\n")
     }
 
+    #if DEBUG
     /// Create or edit an event in the demo state (web `fixtureEvents.save`). `cover`: the kind of
     /// a new cover, nil to keep the existing one (`keepCover`) or have none.
     @discardableResult
@@ -584,6 +585,7 @@ public enum ItemFixtures {
         item.parentEventId = body.parentEventId
         return item.id
     }
+    #endif
 
     /// The demo's sign-up with the form (web `fixtureEvents.signup`): no host on the other side,
     /// so an approval sign-up stays waiting.

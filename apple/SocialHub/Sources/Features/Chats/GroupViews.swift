@@ -39,40 +39,47 @@ struct GroupDialog<Content: View>: View {
     let close: () -> Void
     let identifier: String
     var closeLabel = L10n.Groups.a11yCloseInfo
+    var bottomSheet = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        ZStack {
-            theme.scrim.ignoresSafeArea().onTapGesture(perform: close).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    if let back {
-                        Button(action: back) { circle("‹") }
-                            .buttonStyle(.pressable)
-                            .accessibilityLabel(backLabel)
-                            .accessibilityIdentifier("\(identifier)-back")
-                    }
-                    Text(title).font(.lexend(19.2, .bold)).foregroundStyle(theme.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 0)
-                    Button(action: close) { circle("×") }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(closeLabel)
-                        .accessibilityIdentifier("\(identifier)-close")
-                }
-                .padding(.bottom, 16)
-                content()
+        if bottomSheet {
+            BottomSheet(maxWidth: 448, close: close) { card }
+        } else {
+            ZStack {
+                OverlayBackdrop(tint: theme.scrim, close: close)
+                card.padding(.horizontal, 16).padding(.vertical, 60)
             }
-            .padding(20)
-            .frame(maxWidth: 448, maxHeight: 700)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(theme.page))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 60)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier(identifier)
         }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                if let back {
+                    Button(action: back) { circle("‹") }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(backLabel)
+                        .accessibilityIdentifier("\(identifier)-back")
+                }
+                Text(title).font(.lexend(19.2, .bold)).foregroundStyle(theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button(action: close) { circle("×") }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(closeLabel)
+                    .accessibilityIdentifier("\(identifier)-close")
+            }
+            .padding(.bottom, 16)
+            content()
+        }
+        .padding(20)
+        .frame(maxWidth: 448, maxHeight: 700)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(theme.page))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(identifier)
     }
 
     private func circle(_ glyph: String) -> some View {
@@ -220,7 +227,7 @@ struct NewGroupView: View {
 
     var body: some View {
         GroupDialog(title: step == 0 ? L10n.Groups.newGroup : L10n.Groups.invitePeople, back: backAction, backLabel: L10n.Groups.a11yBackToName,
-                    close: close, identifier: "new-group", closeLabel: "Close new group") {
+                    close: close, identifier: "new-group", closeLabel: "Close new group", bottomSheet: true) {
             if step == 0 { details } else { invite }
         }
         .onAppear {

@@ -1261,7 +1261,7 @@ impl<T: Transport + Clone> Session<T> {
                         .into_iter()
                         .flatten()
                         // Voice messages add their waveform; files their name, type and size.
-                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),"blur":m["blur"],"filename":m["filename"],"mime":m["mime"].as_str().map(|_| m["mime"].clone()).unwrap_or_else(|| m["file"]["mime"].clone()),"size":m["file"]["size"],"thumbnail":m["kind"] == "file" && !m["file"]["preview"].is_null(),"pages":m["pages"],"waveform":m["waveform"],"transcript":m["transcript"]}))
+                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),"blur":m["blur"],"filename":m["filename"],"mime":m["mime"].as_str().map(|_| m["mime"].clone()).unwrap_or_else(|| m["file"]["mime"].clone()),"size":m["file"]["size"],"thumbnail":m["kind"] == "file" && !m["file"]["preview"].is_null(),"pages":m["pages"],"summary":m["summary"],"waveform":m["waveform"],"transcript":m["transcript"]}))
                         .collect();
                     message["media"] = json!(media);
                     message["attachment"] = message["body"]["attachment"]["filename"].clone();
@@ -1519,6 +1519,87 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.group_remove(arg(args, "id")?, arg(args, "member")?))?
             }
             "group_leave" => self.authed(|c| c.group_leave(arg(args, "id")?))?,
+            // Communities (docs/specs/community-spaces-and-membership.md).
+            "community_create" => self.authed(|c| {
+                Ok(json!({"id": c.community_create(arg(args, "title")?, args["space_id"].as_str())?}))
+            })?,
+            "community_create_with_general" => {
+                let thumb = group_photo_thumb(args)?;
+                let photo = thumb.as_deref().zip(bytes);
+                let details = &args["details"];
+                self.authed(|c| c.create_community_with_general(details, photo, args.get("evidence")))?
+            }
+            "space_communities" => self.authed(|c| {
+                c.get(&format!("/public/spaces/{}/communities", arg(args, "space")?))
+            })?,
+            "space_community_links" => self.authed(|c| {
+                c.get(&format!("/spaces/{}/community-links", arg(args, "space")?))
+            })?,
+            "space_community_approve" => self.authed(|c| {
+                c.post_json(&format!("/spaces/{}/community-links/{}/approve",
+                    arg(args,"space")?, arg(args,"id")?), json!({}))
+            })?,
+            "community_spaces" => self.authed(|c| {
+                c.get(&format!("/communities/{}/spaces", arg(args, "id")?))
+            })?,
+            "community_space_link" => self.authed(|c| {
+                let method = if args["remove"] == true { "DELETE" } else { "PUT" };
+                c.call(method, &format!("/communities/{}/spaces/{}", arg(args,"id")?, arg(args,"space")?),
+                    None, BTreeMap::new())
+            })?,
+            "community_channel_create" => {
+                let members: Vec<String> = serde_json::from_value(args["members"].clone())
+                    .unwrap_or_default();
+                self.authed(|c| {
+                    Ok(json!({"id": c.create_community_channel(arg(args, "community_id")?, arg(args, "name")?, &members)?}))
+                })?
+            }
+            "community_get" => self.authed(|c| c.community(arg(args, "id")?))?,
+            "community_join" => {
+                let answers: Vec<String> = serde_json::from_value(args["answers"].clone())
+                    .unwrap_or_default();
+                self.authed(|c| c.community_join(arg(args, "id")?, &answers))?
+            }
+            "community_leave" => self.authed(|c| c.community_leave(arg(args, "id")?))?,
+            "community_set_hidden" => self.authed(|c| {
+                c.community_set_hidden(arg(args, "id")?, args["hidden"].as_bool().context("invalid_request")?)
+            })?,
+            "community_settings" => {
+                let questions: Vec<String> = serde_json::from_value(args["questions"].clone())
+                    .unwrap_or_default();
+                self.authed(|c| {
+                    c.community_settings(
+                        arg(args, "id")?,
+                        arg(args, "join_mode")?,
+                        &questions,
+                        arg(args, "history_policy")?,
+                    )
+                })?
+            }
+            "community_members" => self.authed(|c| c.community_members(arg(args, "id")?))?,
+            "community_requests" => self.authed(|c| c.community_requests(arg(args, "id")?))?,
+            "community_approve" => {
+                self.authed(|c| c.community_approve(arg(args, "id")?, arg(args, "request")?))?
+            }
+            "community_decline" => {
+                self.authed(|c| c.community_decline(arg(args, "id")?, arg(args, "request")?))?
+            }
+            "community_remove" => self.authed(|c| {
+                c.community_remove(arg(args, "id")?, arg(args, "member")?, args["ban"].as_bool().unwrap_or(false))
+            })?,
+            "community_unban" => {
+                self.authed(|c| c.community_unban(arg(args, "id")?, arg(args, "member")?))?
+            }
+            "community_set_role" => self.authed(|c| {
+                c.community_set_role(arg(args, "id")?, arg(args, "member")?, args["admin"].as_bool().unwrap_or(false))
+            })?,
+            "communities_mine" => self.authed(|c| c.my_communities())?,
+            "person_communities" => self.authed(|c| c.person_communities(arg(args, "id")?))?,
+            // History handover: the new member's device publishes its key and imports (an import
+            // is acknowledged by the next call, after the platform's durable commit); member
+            // devices serve open handovers. Both are safe to call on every maintenance pass.
+            "community_history_sync" => self.authed(|c| c.community_history_sync())?,
+            "community_history_serve" => self.authed(|c| c.community_history_serve())?,
             // Delivered and read receipts (docs/specs/chat-receipts.md).
             "chat_receipts" => self.authed(|c| c.chat_receipts(arg(args, "id")?))?,
             "chat_mark_read" => self.authed(|c| {
@@ -1603,7 +1684,11 @@ impl<T: Transport + Clone> Session<T> {
                             item
                         }
                         Some("file") => {
-                            json!({"kind":"file","filename":m["filename"],"mime":m["mime"],"size":file["size"],"pages":m["pages"],"file":file})
+                            let mut item = json!({"kind":"file","filename":m["filename"],"mime":m["mime"],"size":file["size"],"pages":m["pages"],"file":file});
+                            if !m["summary"].is_null() {
+                                item["summary"] = m["summary"].clone();
+                            }
+                            item
                         }
                         _ => {
                             json!({"kind":m["kind"],"width":whole(&m["width"]),"height":whole(&m["height"]),"duration_ms":duration_ms,"blur":m["blur"],"filename":m["filename"],"file":file})
@@ -2021,26 +2106,12 @@ impl<T: Transport + Clone> Session<T> {
                 let limit = args["limit"].as_u64().unwrap_or(500) as u32;
                 self.authed(|c| c.spaces_near(near, limit))?
             }
-            "space_create" => {
-                let mut space = args.clone();
-                space["id"] = json!(socialhub_client_core::uid());
-                self.authed(|c| c.post_json("/spaces", space.clone()))?
+            "space_create" => self.authed(|c| c.write_space(None, args.clone()))?,
+            "space_update" => {
+                let id = arg(args, "id")?;
+                self.authed(|c| c.write_space(Some(id), args["space"].clone()))?
             }
-            "space_save" => {
-                let method = if args["saved"] == true {
-                    "POST"
-                } else {
-                    "DELETE"
-                };
-                self.authed(|c| {
-                    c.call(
-                        method,
-                        &format!("/spaces/{}/save", arg(args, "id")?),
-                        None,
-                        BTreeMap::new(),
-                    )
-                })?
-            }
+            "space_save" => self.authed(|c| c.save_space(arg(args, "id")?, args["saved"] == true))?,
             // Posts
             "shared_post" => {
                 // A post shared into a chat: available, deleted or unavailable for this reader.

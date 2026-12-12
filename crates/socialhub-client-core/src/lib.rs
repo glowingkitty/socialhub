@@ -17,6 +17,7 @@ pub mod chat_backup;
 pub mod chat_clear;
 pub mod chat_history;
 pub mod chat_messages;
+pub mod community;
 pub mod contact_discovery;
 pub mod contact_form;
 pub mod contact_model;
@@ -1731,6 +1732,14 @@ impl<T: Transport> Client<T> {
 
     pub fn retry_outbox(&mut self) -> Result<Value> {
         self.healthy()?;
+        // A message held while this device committed a due removal or cutover (below) and the
+        // app stopped in between: it goes out again, re-encrypted for the current epoch.
+        if self.state["outbox"].is_null() && !self.state["outbox_held"].is_null() {
+            let mut held = std::mem::take(&mut self.state["outbox_held"]);
+            held["phase"] = json!("epoch_refresh");
+            self.state["outbox"] = held;
+            self.persist()?;
+        }
         if self.state["outbox"].is_null() {
             return Ok(Value::Null);
         }
@@ -1761,6 +1770,41 @@ impl<T: Transport> Client<T> {
                         self.state["outbox"] = Value::Null;
                         self.persist()?;
                         return Err(e);
+                    }
+                    // Someone left or was removed, or was admitted under History from join
+                    // date, after this message was encrypted: commit that first (the server
+                    // takes nothing else until then), then re-encrypt the message for the new
+                    // epoch. The live state never spent the old epoch's generation, so the
+                    // commit starts from it.
+                    let due = ["409: pending_group_removal", "409: pending_epoch_cutover"]
+                        .contains(&e.to_string().as_str());
+                    if due
+                        && pending["request"]["packet"]["message"]["kind"] == "application"
+                        && !pending["body"].is_null()
+                        && pending["phase"] != "epoch_refresh"
+                        && refreshes < 8
+                    {
+                        refreshes += 1;
+                        let mut held = std::mem::take(&mut self.state["outbox"]);
+                        self.state["outbox_held"] = held.clone();
+                        self.persist()?;
+                        let committed = self
+                            .get(&format!("/chats/{chat_id}"))
+                            .and_then(|info| self.remove_leavers(&chat_id, &info))
+                            .and_then(|_| self.get(&format!("/chats/{chat_id}")))
+                            .and_then(|info| self.community_cutover(&chat_id, &info));
+                        // A commit still on its way (no answer yet) stays first in the outbox;
+                        // the held message follows once it is through (end of this loop).
+                        if !self.state["outbox"].is_null() {
+                            committed?;
+                            continue;
+                        }
+                        held["phase"] = json!("epoch_refresh");
+                        self.state["outbox"] = held;
+                        self.state["outbox_held"] = Value::Null;
+                        self.persist()?;
+                        committed?;
+                        continue;
                     }
                     if !["409: stale_chat_sequence", "409: stale_archive_epoch"]
                         .contains(&e.to_string().as_str())
@@ -1818,10 +1862,23 @@ impl<T: Transport> Client<T> {
                         "open",
                     )?["plaintext"],
                 )?;
+                let packet = pending["request"]["packet"].clone();
+                self.keep_community_record(
+                    &chat_id,
+                    &packet,
+                    &response["sequence"],
+                    &response["created_at"],
+                );
                 self.remember_message(&chat_id,json!({"id":message["message_id"],"sequence":response["sequence"],"sender":self.account["username"],"sender_id":self.account["id"],"sender_device_id":message["sender_device_id"],"created_at":response["created_at"],"body":body}))?;
             }
             self.state["groups"][&chat_id] = pending["next_state"].clone();
             self.state["outbox"] = pending["followup"].clone();
+            if self.state["outbox"].is_null() && !self.state["outbox_held"].is_null() {
+                // The commit that was due is through: now the message held for it.
+                let mut held = std::mem::take(&mut self.state["outbox_held"]);
+                held["phase"] = json!("epoch_refresh");
+                self.state["outbox"] = held;
+            }
             self.persist()?;
             if self.state["outbox"].is_null() {
                 return Ok(response);
@@ -2107,6 +2164,19 @@ impl<T: Transport> Client<T> {
         let mut replenish = false;
         let info = self.get(&format!("/chats/{chat_id}"))?;
         self.remember_chat_roles(chat_id, &info);
+        self.note_community_chat(chat_id, &info);
+        // Removed (or left) and later added again: the server shows a newer join, so the old
+        // MLS state is obsolete and the new welcome joins from scratch. Only the server's own
+        // membership record can trigger this, never a member's packet.
+        if let Some(joined) = info["joined_at"].as_str() {
+            let known = self.state["chat_joined"][chat_id].clone();
+            if known.as_str().is_some_and(|k| k != joined) {
+                if let Some(groups) = self.state["groups"].as_object_mut() {
+                    groups.remove(chat_id);
+                }
+            }
+            self.state["chat_joined"][chat_id] = json!(joined);
+        }
         // A backup restored offline still owes the account's current deletions and clears.
         self.apply_pending_history_floors();
         self.prune_expired(chat_id);
@@ -2126,6 +2196,12 @@ impl<T: Transport> Client<T> {
                     if item["scheduled"] == true && m["kind"] == "application" {
                         // This device spent the generation when it scheduled the message.
                         let body = self.archived_body(chat_id, m)?;
+                        self.keep_community_record(
+                            chat_id,
+                            packet,
+                            &item["sequence"],
+                            &item["created_at"],
+                        );
                         self.remember_message(chat_id, json!({"id":m["message_id"],"sequence":item["sequence"],
                             "sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],
                             "created_at":item["created_at"],"body":body}))?;
@@ -2193,6 +2269,14 @@ impl<T: Transport> Client<T> {
                         Err(error) => return Err(error),
                     };
                     if let Some(body) = body {
+                        if m["kind"] == "application" {
+                            self.keep_community_record(
+                                chat_id,
+                                packet,
+                                &item["sequence"],
+                                &item["created_at"],
+                            );
+                        }
                         self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":body}))?;
                     }
                     // Stored in `state` (history or MLS state); the platform acknowledges it
@@ -2524,7 +2608,7 @@ impl<T: Transport> Client<T> {
         hints: Value,
     ) -> Result<Value> {
         let chosen = self.next_message_id.take();
-        if !self.state["outbox"].is_null() {
+        if !self.state["outbox"].is_null() || !self.state["outbox_held"].is_null() {
             // A message that failed on the way (offline, a lost response) is still waiting:
             // sending it again is finishing that one; anything new goes after it, in order.
             let waiting =
@@ -2554,6 +2638,10 @@ impl<T: Transport> Client<T> {
         let mut info = self.get(&format!("/chats/{chat_id}"))?;
         // Someone left a group: commit their removal before encrypting anything new.
         if self.remove_leavers(chat_id, &info)? {
+            info = self.get(&format!("/chats/{chat_id}"))?;
+        }
+        // History from join date: a fresh epoch after someone's admission comes first.
+        if self.community_cutover(chat_id, &info)? {
             info = self.get(&format!("/chats/{chat_id}"))?;
         }
         if body["control"]["kind"] == "open_media" {
@@ -2957,6 +3045,16 @@ fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
                     && mime_ok(&item["mime"])
                     && item["size"].as_u64() == file["size"].as_u64()
                     && (item["pages"].is_null() || item["pages"].as_u64().is_some_and(|n| n > 0))
+                    && (item["summary"].is_null()
+                        || item["summary"].as_array().is_some_and(|bullets| {
+                            !bullets.is_empty()
+                                && bullets.len() <= 4
+                                && bullets.iter().all(|bullet| {
+                                    bullet.as_str().is_some_and(|text| {
+                                        !text.trim().is_empty() && text.chars().count() <= 500
+                                    })
+                                })
+                        }))
                     && (file["preview"].is_null()
                         || (file["preview"]["scope"] == "chat_file"
                             && file["preview"]["conversation_id"] == chat_id

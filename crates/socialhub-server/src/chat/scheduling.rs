@@ -188,6 +188,7 @@ async fn write(
     let c = member(&mut tx, &d.chat_id, &a.id, true).await?;
     if d.request.packet.message["epoch_id"] != json!(c.epoch_id)
         || !pending_removals(&mut tx, &c.id).await?.is_empty()
+        || crate::community::cutover_pending(&mut tx, &c.id).await?
     {
         return Err(ApiError::new(409, "stale_archive_epoch"));
     }
@@ -350,6 +351,7 @@ async fn release_one(s: &AppState, id: &str, now: DateTime<Utc>) -> Result<bool>
     if device_revoked
         || m["epoch_id"] != json!(c.epoch_id)
         || !pending_removals(&mut tx, &c.id).await?.is_empty()
+        || crate::community::cutover_pending(&mut tx, &c.id).await?
     {
         sqlx::query("UPDATE scheduled_messages SET status='waiting_for_sender',request=NULL,needs_refresh=true WHERE id=$1")
             .bind(&row.id).execute(&mut *tx).await?;

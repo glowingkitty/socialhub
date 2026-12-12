@@ -283,7 +283,12 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await event.getByLabel('End time').fill('18:00');
   await event.getByLabel('Description').fill('Meet on the riverbank.');
   await event.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(event.getByLabel('Address', { exact: true })).toHaveValue('');
+  await expect(event.getByRole('button', { name: 'Show all', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  await event.getByLabel('Search interests').fill('cycling');
+  await event.getByRole('button', { name: 'Cycling', exact: true }).click();
   await event.getByLabel('Address', { exact: true }).fill('Maybachufer, Berlin');
+  await page.screenshot({ path: info.outputPath('event-creation.png'), scale: 'css' });
   await event.getByRole('button', { name: 'Continue', exact: true }).click();
   await event.getByRole('button', { name: 'Create event', exact: true }).click();
   // The new event opens right away.
@@ -300,20 +305,46 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await signedIn(page, a);
   await page.getByRole('button', { name: 'Add space', exact: true }).click();
   const space = page.getByRole('dialog', { name: 'Add space' });
+  await expect(space.getByRole('searchbox', { name: 'Location', exact: true })).toHaveValue('');
+  await expect(space.getByRole('button', { name: 'Show all', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  await expect(space.getByRole('list', { name: 'Suggested interests' }).getByRole('button')).toHaveCount(6);
+  await expect(space).not.toContainText(/browser demo/i);
   await space.getByLabel('Space name').fill(spaceName);
   await space.getByLabel('Location').fill('10 Canal Road');
   await space.getByLabel('City').fill('Berlin');
   await space.getByLabel('Category').fill('Workshop');
   await space.getByLabel('Hours').fill('16:00–18:00');
   await space.getByLabel('Description').fill('Tools and tables for local groups.');
+  await page.screenshot({ path: info.outputPath('space-creation.png'), scale: 'css' });
   await space.getByRole('button', { name: 'Add space' }).click();
+  await expect(space).toHaveCount(0);
   await page.getByRole('button', { name: `View ${spaceName}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Saved', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit space', exact: true }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit space' });
+  await expect(edit.getByLabel('Location')).toHaveValue('10 Canal Road');
+  await edit.getByLabel('Description').fill('A meeting room with tools and tables.');
+  await edit.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.getByText('A meeting room with tools and tables.', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('A meeting room with tools and tables.', { exact: true })).toBeVisible();
   await settled(page);
   await page.screenshot({ path: info.outputPath('saved-space.png'), scale: 'css' });
   captions.endStep('Create and save a community space. Reload to verify the saved state.');
   await captions.save();
+});
+
+test('a guest is offered an account before creating a space or event @phone', async ({ page }) => {
+  for (const [section, label] of [['spaces', 'Add space'], ['events', 'Add event']]) {
+    await page.goto('/#' + section);
+    await page.reload();
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await expect(page.getByRole('tab', { name: 'Log in', exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: label, exact: true })).toHaveCount(0);
+    await expect(page.getByRole('form', { name: 'Create event' })).toHaveCount(0);
+  }
 });

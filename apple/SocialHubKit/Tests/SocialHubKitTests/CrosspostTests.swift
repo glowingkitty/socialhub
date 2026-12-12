@@ -122,7 +122,7 @@ final class CrosspostTests: XCTestCase {
         XCTAssertEqual(Crosspost.sentMessage(ok, mode: .queue), "Added to your Buffer queue for 2 channels.")
         XCTAssertEqual(Crosspost.sentMessage(CrosspostResult(rows: [result.rows[0]]), mode: .now), "Sent to Buffer for 1 channel.")
         XCTAssertEqual(Crosspost.sentMessage(CrosspostResult(["waiting": true, "crossposts": []]), mode: .now),
-                       "Your post goes to Buffer once it’s published.")
+                       "Your post will be cross-posted once it’s published.")
         let pending = CrosspostRow(channelId: "c", service: "threads", label: "Threads · Ada", status: .pending)
         XCTAssertEqual(Crosspost.statusText(pending), "Waiting until your post is published")
     }

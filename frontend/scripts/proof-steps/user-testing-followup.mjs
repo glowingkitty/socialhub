@@ -83,10 +83,10 @@ export default async function (page, { caption, checkpoint }) {
   }
   const add = page.getByRole("button", { name: "Add contact", exact: true });
   await add.click();
-  const importItem = page.getByRole("menuitem", { name: "Import contacts", exact: true });
+  const importItem = page.getByRole("link", { name: "Import instead", exact: true });
   await expect(importItem).toBeVisible();
-  caption("The People plus menu includes Import contacts.");
-  await checkpoint("people-plus-menu");
+  caption("The Add contact sheet offers Import instead.");
+  await checkpoint("people-add-sheet");
   await importItem.click();
   for (const name of ["Device contacts", "Signal", "Telegram", "Profile screenshot"]) {
     await expect(page.getByRole("button", { name: new RegExp(name, "i") })).toBeVisible();

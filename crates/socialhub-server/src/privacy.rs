@@ -151,6 +151,11 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("item_notices", "SELECT post_id, kind, title, created_at, seen_at FROM item_notices WHERE account_id=$1 ORDER BY created_at"),
         ("spaces", "SELECT id, title, category, description, address, hours, city, lat_e6, lon_e6, interests, created_at FROM spaces WHERE owner_id=$1"),
         ("space_saves", "SELECT space_id, created_at FROM space_saves WHERE account_id=$1"),
+        // Communities (docs/specs/community-spaces-and-membership.md): memberships, privacy
+        // choices and requests with the answers this account gave.
+        ("communities_owned", "SELECT id, title, join_mode, questions, history_policy, created_at FROM communities WHERE owner_id=$1"),
+        ("community_memberships", "SELECT community_id, state, role, hidden, admitted_at, ended_at FROM community_members WHERE account_id=$1"),
+        ("community_join_requests", "SELECT id, community_id, state, answers, created_at, decided_at FROM community_join_requests WHERE account_id=$1"),
         ("media", "SELECT id, purpose, conversation_id, size, chunk_count, status, created_at, completed_at, expires_at FROM media_objects WHERE owner_id=$1 ORDER BY created_at"),
         ("attachments", "SELECT id, purpose, conversation_id, size, status, created_at, expires_at FROM attachments WHERE owner_id=$1 ORDER BY created_at"),
         ("conversations", "SELECT m.conversation_id, c.kind, m.active, m.role, (c.owner_id=$1) AS created_by_you, (SELECT count(*) FROM conversation_members x WHERE x.conversation_id=m.conversation_id) AS members FROM conversation_members m JOIN conversations c ON c.id=m.conversation_id WHERE m.account_id=$1"),
@@ -448,7 +453,9 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
 
     // 0. Group chats with other members stay open: another member becomes their creator and
     //    admin first (docs/specs/group-chats.md), so only direct chats close below.
+    crate::community::lock_owned(c, id).await?;
     crate::chat::hand_over_groups(c, id).await?;
+    crate::community::hand_over(c, id).await?;
 
     // 1. Storage objects to delete after commit: own media chunks and files, and everything in
     //    the conversations this identity created (they close with it).

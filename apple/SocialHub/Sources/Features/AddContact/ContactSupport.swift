@@ -33,7 +33,6 @@ final class AddContactLaunch {
     /// Just accepted a connection request in People: "where you met" for them (web
     /// accepted-contact.ts `handOverAccepted`), read once by the screen.
     var accepted: AcceptedContact?
-    var importSignal = false
     var recoverContacts = false
 }
 

@@ -363,11 +363,7 @@ public enum Crosspost {
         if L10n.language == "en" {
             return SharedFormatters.string(date, .format("d MMM, HH:mm"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
         }
-        let formatter = DateFormatter()
-        formatter.locale = L10n.locale
-        formatter.timeZone = timeZone
-        formatter.setLocalizedDateFormatFromTemplate("dMMMHHmm")
-        return formatter.string(from: date)
+        return SharedFormatters.string(date, .template("dMMMHHmm"), locale: L10n.locale, timeZone: timeZone)
     }
 
     /// The toast after sending (web `sendCrossposts`).

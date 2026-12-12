@@ -22,7 +22,13 @@ import UIKit
 enum DataMode {
     static let productionAPI = "https://socialhub-api.glowingkitty.com/api"
 
-    static var fixturesRequested: Bool { ProcessInfo.processInfo.arguments.contains("-SHFixtures") }
+    static var fixturesRequested: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-SHFixtures")
+        #else
+        return false
+        #endif
+    }
 
     /// The app talks to the live core (decided once per launch).
     static let live: Bool = {

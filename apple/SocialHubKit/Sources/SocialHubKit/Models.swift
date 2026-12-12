@@ -418,6 +418,7 @@ public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
     public var website: String? = nil
     public var live: Bool? = nil
     public var meetingPlaces: [CommunityPlace]? = nil
+    public var own: Bool? = nil
     public var communityPlaces: [CommunityPlace] {
         if let meetingPlaces { return meetingPlaces }
         guard !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
@@ -505,6 +506,7 @@ public struct ChatMedia: Codable, Hashable, Sendable {
     /// Sender-generated document preview metadata, absent on older messages.
     public var thumbnail: Bool? = nil
     public var pages: Int? = nil
+    public var summary: [String]? = nil
     /// Files: bytes.
     public var size: Int? = nil
     /// Files on this device by size (`thumb`, `feed`, `full`, `poster`): absolute paths of a just

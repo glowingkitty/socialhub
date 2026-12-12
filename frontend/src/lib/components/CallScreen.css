@@ -124,6 +124,16 @@
 .call-code-space { min-height: 1px; }
 /* The ••• menu in the call's top bar (Verify encryption) and the panel it opens. */
 .call-menu-wrap { position: relative; justify-self: end; }
+.call-menu-wrap:has(.call-menu)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: rgb(0 0 0 / .15);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
 .call-menu {
   position: absolute;
   top: calc(100% + 8px);

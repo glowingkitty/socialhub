@@ -2,10 +2,10 @@ import { expect } from "@playwright/test";
 
 export default async function signalImport(page, { caption }) {
   await page.locator(".add-fab").click();
-  await expect(page.getByRole("menuitem", { name: "Import contacts", exact: true })).toBeVisible();
-  caption("Open the People plus button and choose Import contacts.");
+  await expect(page.getByRole("link", { name: "Import instead", exact: true })).toBeVisible();
+  caption("Open Add contact from People and choose Import instead.");
   await page.waitForTimeout(950);
-  await page.getByRole("menuitem", { name: "Import contacts", exact: true }).click();
+  await page.getByRole("link", { name: "Import instead", exact: true }).click();
   await page.getByRole("button", { name: "Signal", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Import from Signal" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeHidden();

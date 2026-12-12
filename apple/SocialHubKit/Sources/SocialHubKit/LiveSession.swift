@@ -1302,6 +1302,8 @@ public final class LiveSession {
         guard !maintaining else { return }
         maintaining = true
         defer { maintaining = false }
+        _ = try? await call("community_history_sync")
+        _ = try? await call("community_history_serve")
         var added = false
         for id in ids where Date().timeIntervalSince(chatMaintenance[id] ?? .distantPast) >= 600 {
             chatMaintenance[id] = Date()
@@ -1405,6 +1407,7 @@ public final class LiveSession {
                 item.size = m["size"].int
                 item.thumbnail = m["thumbnail"].bool
                 item.pages = m["pages"].int
+                item.summary = m["summary"].array?.compactMap(\.text)
                 return item
             }
             return LiveMessage(id: message["id"].string ?? UUID().uuidString, authorId: authorId, sender: sender,
@@ -1747,6 +1750,74 @@ public final class LiveSession {
         guard let id = created["id"].text else { throw CoreError("invalid_chat") }
         try await refreshGroup(id)
         return id
+    }
+
+    public func createCommunity(_ details: JSONValue, photo: PreparedProfilePhoto?) async throws -> String {
+        guard canCreateGroups else { throw CoreError("403: account_required") }
+        var args: [String: JSONValue] = ["details": details]
+        if let photo { try await addGroupPhoto(photo, to: &args) }
+        let created = try await call("community_create_with_general", .object(args), bytes: photo?.large)
+        guard let id = created["id"].text, let channel = created["channel_id"].text else {
+            throw CoreError("invalid_chat")
+        }
+        try await refreshGroup(channel)
+        return id
+    }
+
+    public func spaceCommunities(_ space: String, manage: Bool) async throws -> [JSONValue] {
+        let response = try await call(manage ? "space_community_links" : "space_communities", ["space": .string(space)])
+        return response["communities"].array ?? []
+    }
+
+    public func changeCommunityLink(_ id: String, at space: String, approve: Bool) async throws {
+        if approve {
+            try await call("space_community_approve", ["space": .string(space), "id": .string(id)])
+        } else {
+            try await call("community_space_link", ["space": .string(space), "id": .string(id), "remove": true])
+        }
+    }
+
+    public func communityDetail(_ id: String) async throws -> JSONValue {
+        try await call("community_get", ["id": .string(id)])
+    }
+
+    public func joinCommunity(_ id: String, answers: [String]) async throws {
+        try await call("community_join", ["id": .string(id), "answers": .array(answers.map(JSONValue.string))])
+    }
+
+    public func setCommunityHidden(_ id: String, hidden: Bool) async throws {
+        try await call("community_set_hidden", ["id": .string(id), "hidden": .bool(hidden)])
+    }
+
+    public func joinedCommunities() async throws -> [JSONValue] {
+        let response = try await call("communities_mine")
+        return (response["communities"].array ?? []).filter { $0["state"].text == "active" }
+    }
+
+    public func communityRequests(_ id: String) async throws -> [JSONValue] {
+        let response = try await call("community_requests", ["id": .string(id)])
+        return response["requests"].array ?? []
+    }
+
+    public func decideCommunityRequest(_ id: String, request: String, approve: Bool) async throws {
+        try await call(approve ? "community_approve" : "community_decline", ["id": .string(id), "request": .string(request)])
+    }
+
+    public func setCommunityAdmission(_ id: String, approval: Bool, questions: [String], history: JSONValue) async throws {
+        try await call("community_settings", ["id": .string(id), "history_policy": history,
+                                             "join_mode": .string(approval ? "approval" : "open"),
+                                             "questions": .array(questions.map(JSONValue.string))])
+    }
+
+    public func setCommunityHistory(_ id: String, policy: String, current: JSONValue) async throws {
+        try await call("community_settings", ["id": .string(id), "history_policy": .string(policy),
+                                             "join_mode": current["join_mode"], "questions": current["questions"]])
+    }
+
+    public func createCommunityChannel(_ id: String, name: String) async throws {
+        let response = try await call("community_channel_create", ["community_id": .string(id), "name": .string(name)])
+        guard let channel = response["id"].text else { throw CoreError("invalid_chat") }
+        try await refreshGroup(channel)
     }
 
     public func addToGroup(_ id: String, personIds: [String]) async throws {

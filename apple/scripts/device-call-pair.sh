@@ -33,6 +33,8 @@ if [[ -z "${SOCIALHUB_XCODE_LOCK_HELD:-}" ]]; then
 fi
 
 cd "$root"
+# Room to build (the same safe cleanup the TestFlight release runs under the lock).
+apple/scripts/mac-free-space.sh --target-gb 30 --minimum-gb 12 || { echo "CALL-PAIR failed(disk) $caller→$callee"; exit 1; }
 mac_ensure_xcodegen
 [[ -d apple/build/core/SocialHubCore.xcframework ]] || apple/scripts/build-core.sh
 (cd apple && xcodegen generate --quiet)

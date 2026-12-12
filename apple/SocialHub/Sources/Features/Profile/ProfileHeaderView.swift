@@ -633,7 +633,11 @@ struct ProfileRelationMenu: View {
                     if checked { ProfileGlyph(kind: .check, size: 16).foregroundStyle(theme.accent) }
                 }
                 .frame(width: 18)
-                if let icon { AudienceIconView(kind: icon, size: 16).foregroundStyle(theme.ink) }
+                if let icon {
+                    AudienceIconView(kind: icon, size: 16).foregroundStyle(theme.ink)
+                } else {
+                    StrokeGlyph(path: MenuActionIcon.unlink.path, size: 16).foregroundStyle(Color.hex(0xc0392b))
+                }
                 Text(title).font(.lexend(14.4, .semibold))
                     .foregroundStyle(danger ? Color.hex(0xc0392b) : theme.ink)
                 Spacer(minLength: 0)

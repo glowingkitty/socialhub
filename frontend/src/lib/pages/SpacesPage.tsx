@@ -1,3 +1,4 @@
+import SpaceComposer from "#lib/components/SpaceComposer";
 import { communityPlaces } from "#lib/community-places";
 import GatheringShare from "#lib/components/GatheringShare";
 import DummyLabel, { DummyHint } from "#lib/components/DummyLabel";
@@ -11,6 +12,7 @@ import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
 import InterestFilter from "#lib/components/InterestFilter";
 import InterestChips from "#lib/components/InterestChips";
+import SpaceCommunities from "#lib/components/SpaceCommunities";
 import CommunityListingSource from "#lib/components/CommunityListingSource";
 import { t, useLanguage } from "#lib/i18n";
 import { interestOptions, matchesInterests, ownMatchKeys } from "#lib/interests";
@@ -81,6 +83,8 @@ export default function SpacesPage({
     filter: "all",
     interests: [] as string[],
     websiteInfo: false,
+    editingSpace: null as SpaceItem | null,
+    detailTab: "about" as "about" | "events" | "communities",
   }));
   const refs = useRef({
     locationElement: undefined as HTMLDivElement | undefined,
@@ -95,6 +99,7 @@ export default function SpacesPage({
         (inShell ? "" : demo.selectedSpace)),
   );
 
+  const editingSpace = state.editingSpace;
   const fillerSelected = !!selected?.dummy;
   const query = ui.search;
   const mine = ownMatchKeys(demo.me);
@@ -121,6 +126,8 @@ export default function SpacesPage({
   const openId = panels.selected?.kind === "space" ? panels.selected.id : "";
 
   function select(id: string) {
+    state.detailTab = "about";
+    state.editingSpace = null;
     if (inShell || panel) {
       if (id) openPanel({ kind: "space", id });
       else (onClose || closePanel)();
@@ -137,6 +144,10 @@ export default function SpacesPage({
 
   return (
     <>
+      {editingSpace && editingSpace.id === selected?.id && (
+        <SpaceComposer key={editingSpace.id} space={editingSpace} onClose={() => { state.editingSpace = null; }}
+          onSave={async (draft) => { await backend().spaces!.update(editingSpace.id, draft); }} />
+      )}
       {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
       <div
         className={[
@@ -282,6 +293,8 @@ export default function SpacesPage({
                       .filter(Boolean)
                       .join(" ")}
                   >
+                    {selected.own && !sample && <button className="sc-spacespage round-action"
+                      onClick={() => { state.editingSpace = selected!; }}>{t("spaces.editSpace")}</button>}
                     {!selected.listingSource ? <button
                       aria-expanded={state.websiteInfo}
                       onClick={() => (state.websiteInfo = !state.websiteInfo)}
@@ -292,12 +305,11 @@ export default function SpacesPage({
                       {t("spaces.website")}
                     </button> : null}
                     <button
-                      onClick={() =>
-                        refs.locationElement?.scrollIntoView({
-                          block: "center",
-                          behavior: "smooth",
-                        })
-                      }
+                      onClick={async () => {
+                        state.detailTab = "about";
+                        await tick();
+                        refs.locationElement?.scrollIntoView({ block: "center", behavior: "smooth" });
+                      }}
                       className={["sc-spacespage", "round-action"]
                         .filter(Boolean)
                         .join(" ")}
@@ -338,6 +350,22 @@ export default function SpacesPage({
                     </>
                   ) : null}
                 </div>
+                <div className="sc-spacespage space-detail-tabs" role="group" aria-label={t("common.spaces")}>
+                  {([
+                    ["about", t("spaces.tabAbout")],
+                    ["events", t("common.events")],
+                    ["communities", t("groups.communityTab")],
+                  ] as const).map(([id, label]) => <button key={id} type="button" className="button outline"
+                    aria-pressed={state.detailTab === id} onClick={() => (state.detailTab = id)}>{label}</button>)}
+                </div>
+                {state.detailTab === "communities" && <SpaceCommunities key={selected.id} space={selected} spaces={allItems}
+                  onCreated={({ channelId }) => openPanel({ kind: "chat", id: channelId })} />}
+                {state.detailTab === "events" && <div className="sc-spacespage space-linked-events">
+                  {demo.events.filter(event => event.spaceId === selected!.id).map(event =>
+                    <button className="button outline" type="button" key={event.id} onClick={() => openPanel({ kind: "event", id: event.id })}>{event.title}</button>)}
+                  {!demo.events.some(event => event.spaceId === selected!.id) && <p>{t("spaces.noLinkedEvents")}</p>}
+                </div>}
+                {state.detailTab === "about" &&
                 <div
                   className={["sc-spacespage", "information"]
                     .filter(Boolean)
@@ -364,18 +392,8 @@ export default function SpacesPage({
                     <h2 className={["sc-spacespage"].filter(Boolean).join(" ")}>
                       <Highlight text={selected.category} query={query} />
                     </h2>
-                    {communityPlaces(selected).map((place) => {
-                      const sharing = allItems.filter((community) => community.id !== selected!.id
-                        && communityPlaces(community).some((other) => other.id === place.id));
-                      return <div key={place.id}>
-                        <p><Highlight text={place.address} query={query} /></p>
-                        {sharing.length > 0 && <div>
-                          <p>{t("spaces.alsoMeetsHere")}</p>
-                          {sharing.map((community) => <button key={community.id} type="button" className="button outline"
-                            onClick={() => select(community.id)}>{community.title}</button>)}
-                        </div>}
-                      </div>;
-                    })}
+                    {communityPlaces(selected).map(place =>
+                      <p key={place.id}><Highlight text={place.address} query={query} /></p>)}
                     {query.trim() && selected.city && matchesSearch(query, selected.city) && !matchesSearch(query, selected.address) ? (
                       <p><Highlight text={selected.city} query={query} /></p>
                     ) : null}
@@ -455,7 +473,7 @@ export default function SpacesPage({
                       </>
                     )}
                   </div>
-                </div>
+                </div>}
               </div>
             </article>
           </>

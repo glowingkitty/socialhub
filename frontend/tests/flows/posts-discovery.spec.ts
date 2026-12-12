@@ -63,10 +63,12 @@ test('publishing from Posts stays there, replaces the pin and retains full own h
   const field = form.getByRole('textbox', { name: 'Your post', exact: true });
   const pin = main.locator(pinned);
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
-  await expect(field).toBeFocused();
+  const sheet = page.getByRole('dialog', { name: 'Create post', exact: true });
+  await expect(sheet.getByRole('textbox', { name: 'Your post' })).toBeVisible();
   await field.fill('First new post.');
   await form.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(pin).toContainText('First new post.');
+  await expect(sheet).toHaveCount(0);
   await expect(pin).toHaveAttribute('data-post-highlight', 'true');
   await expect(pin).toHaveCSS('animation-name', 'none');
   await field.fill('Newest post.');

@@ -125,3 +125,5 @@
 .item-compose-step { display: grid; gap: .85rem; }
 .item-compose-step[hidden] { display: none; }
 .item-compose-progress { width: 100%; height: .4rem; accent-color: var(--accent); }
+
+.item-compose-sheet.bottom-sheet { --bottom-sheet-width: 620px; }

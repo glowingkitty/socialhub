@@ -1,3 +1,4 @@
+import { GATHERING_FIXTURES } from "./mode";
 import { setContactBackground } from "../demo";
 /** The fixture backend: the public demo's browser-local data (`demo.ts`), unchanged behaviour. */
 import { deleteContact, demo, saveContact, saveDemo } from "../demo";
@@ -115,7 +116,7 @@ export const fixtureBackend: Backend = {
       saveDemo();
     },
   },
-  events: fixtureEvents,
+  events: GATHERING_FIXTURES ? fixtureEvents : undefined,
   projects: fixtureProjects,
   posts: {
     async poll(id): Promise<PostPollResults> {

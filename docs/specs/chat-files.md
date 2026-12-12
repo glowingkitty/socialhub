@@ -105,16 +105,24 @@ Owner request: Marco, 30 Nov 2026. Web (`frontend/src/lib/voice-session.ts`,
 - The server can't scan encrypted files, so nothing is blocked by type. Instead the apps **warn
   before opening** apps, scripts, installers, web pages and macro documents, and archives that may
   hold them ("Open this file?", Cancel / Download anyway).
-- PDFs open in-app. The web uses a bundled PDF.js worker rather than the browser's iframe
-  plugin. Apple uses PDFKit. Both provide page navigation and a Download or Save/share action.
-- The sending device can generate a first-page JPEG and page count. PDF previews are rendered
-  from the first page. On web, DOCX and PPTX previews paint document text and XLSX/CSV previews
-  paint worksheet cells in a static snapshot. On Apple, Quick Look Thumbnailing renders supported
-  documents. A clean file card with the name, size and type icon covers unsupported, larger than
-  damaged and locked files. The original size limit is 10 MiB for documents and 100 MiB
+- PDFs open in-app after the recipient opens or downloads the original. Apple displays the
+  document in PDFKit's PDFView and preserves vector content when zooming. A bundled PDF.js
+  worker loads the original on the web and paints only the visible page at the current display
+  scale and device pixel ratio, with a 16-megapixel canvas limit. Both provide page arrows,
+  horizontal paging gestures, double-tap zoom, pinch zoom and panning.
+- When sending a PDF in chat, the device renders the first page as a JPEG up to 960 pixels
+  on its longest edge and includes the page count. The first page fills the card width, with
+  the filename, file size, page count and download or share action below. Older messages keep
+  their original preview resolution. Short, readable PDFs can also get an optional summary
+  when a local model is already available. Summary text travels in the encrypted chat body
+  and appears with the card without opening the original. On web, DOCX and PPTX previews paint
+  document text and XLSX/CSV previews paint worksheet cells in a static snapshot. On Apple, Quick
+  Look Thumbnailing renders supported non-PDF documents. The file card shows a type icon when a
+  file is unsupported, damaged or locked. The original size limit is 10 MiB for documents and 100 MiB
   for other chat files.
 - Chat thumbnails are uploaded as their own encrypted media object and referenced inside the
-  encrypted message. The receiver can fetch the thumbnail before requesting the full document.
+  encrypted message. Devices fetch PDF thumbnails automatically for known senders. They fetch
+  the original on opening or downloading it.
   The title shown is the chosen filename. Embedded title and author fields are never copied to
   the message. Audio and legacy file messages keep working without a thumbnail.
 - SVG attachments go through a static drawing allowlist. Scripts, event handlers, external

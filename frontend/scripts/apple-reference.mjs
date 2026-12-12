@@ -322,6 +322,12 @@ export const STATES = [
     steps: [{ click: 'role=button[name="Open photo fullscreen"]', waitFor: viewerStage }, { click: 'button.viewer-like[aria-pressed="false"]' }],
     measure: [...viewerMeasure, ".viewer-like"] },
   { id: "post-composer-focused", hash: "posts", fresh: true, steps: [composerFocusDraft], measure: composerMeasure, devices: composerDevices },
+  { id: "post-create-sheet", hash: "posts", fresh: true, explicit: true, devices: composerDevices,
+    steps: [
+      { fill: '#main-content .post-composer textarea', value: 'Workshop plans' },
+      { upload: '[data-post-composer] input[type=file][multiple]', postDocument: true, waitFor: '[data-post-composer] img[alt="Photo preview"]' },
+      { click: 'role=button[name="Create post"s]', waitFor: '.post-create-sheet [data-post-composer]' },
+    ], measure: [".post-create-sheet", ...composerMeasure] },
   { id: "post-composer-collapsed", hash: "posts", fresh: true,
     steps: [composerFocusDraft, { click: "#main-content article.post-card p" }], measure: composerMeasure, devices: composerDevices },
   { id: "post-composer-scrolled", hash: "posts", fresh: true, devices: composerDevices,
@@ -465,16 +471,22 @@ export const STATES = [
     steps: [{ upload: ".item-media-field input[type=file]", generatedPost: true, waitFor: ".item-media-edit" },
       { click: 'role=button[name="Edit photo"]', waitFor: ".drawing-surface" }],
     measure: [".photo-editor", ".drawing-surface", ".drawing-tools"] },
+  { id: "space-composer", path: "/dev/preview/SpaceComposer", query: { chrome: "0" }, devices: composerDevices,
+    measure: [".space-composer", ".space-location", ".space-interests"] },
+  { id: "space-composer-expanded", path: "/dev/preview/SpaceComposer", query: { chrome: "0" }, devices: composerDevices,
+    steps: [{ click: 'role=button[name="Show all"]' }], measure: [".space-composer", ".space-interests", ".ip-categories"] },
+  { id: "event-composer-location-interests", path: "/dev/preview/EventComposer", query: { chrome: "0", props: JSON.stringify({ preview: { step: 1 } }) },
+    devices: composerDevices, measure: [".item-address", ".tag-editor", ".tag-suggestions"] },
   { id: "event-composer-online", hash: "events", fresh: true, click: ".add-fab", steps: [{ fill: 'role=textbox[name="Event name"]', value: "Board games" }, { click: 'role=button[name="Continue"]' }, { click: 'role=radio[name="Online"]' }, { scroll: ".item-nudge" }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-nudge", ".item-nudge strong", ".item-nudge p", ".item-nudge .button"] },
   { id: "event-composer-external", hash: "events", fresh: true, click: ".add-fab", steps: [{ fill: 'role=textbox[name="Event name"]', value: "Board games" }, { click: 'role=button[name="Continue"]' }, { click: 'role=checkbox[name="This event is on an external platform"]' }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-check", ".item-hint"] },
   { id: "event-composer-similar", hash: "events", fresh: true, click: ".add-fab", steps: [{ fill: 'role=textbox[name="Event name"]', value: "Crafting night", waitFor: ".item-similar" }], measure: ["dialog.item-composer", ".item-similar", ".item-similar > strong", ".item-similar > small", ".item-similar li > button", ".item-similar img", ".item-similar > .button"] },
-  { id: "event-composer-invited", hash: "events", fresh: true, click: ".add-fab", steps: [{ fill: 'role=textbox[name="Event name"]', value: "Board games" }, { click: 'role=button[name="Continue"]' }, { fill: 'role=textbox[name="Address"]', value: "Berlin" }, { click: 'role=button[name="Continue"]' }, { click: 'role=radio[name=/^Only people I invite/]' }, { scroll: ".item-invitees" }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-invitees", ".item-invitees .item-check"] },
+  { id: "event-composer-invited", hash: "events", fresh: true, click: ".add-fab", steps: [{ fill: 'role=textbox[name="Event name"]', value: "Board games" }, { click: 'role=button[name="Continue"]' }, { fill: 'role=searchbox[name="Address"]', value: "Berlin" }, { click: 'role=button[name="Continue"]' }, { click: 'role=radio[name=/^Only people I invite/]' }, { scroll: ".item-invitees" }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-invitees", ".item-invitees .item-check"] },
   { id: "event-detail-rsvp", hash: "events", fresh: true, click: 'role=button[name="View Neurodivergent Crafting Night"]', steps: [{ click: 'role=button[name="Interested"]' }, { scroll: ".event-actions" }], measure: [".event-rsvp", ".event-rsvp .join", ".event-rsvp-more .button", ".attending", ".event-actions", ".event-action-row .button"] },
   { id: "event-created-detail", hash: "events", fresh: true, click: ".add-fab", steps: [
     { fill: 'role=textbox[name="Event name"]', value: "Riverside clean-up" },
     { fill: 'role=textbox[name="Description"]', value: "Gloves and bags provided." },
     { click: 'role=button[name="Continue"]' },
-    { fill: 'role=textbox[name="Address"]', value: "Spreeufer, Berlin" },
+    { fill: 'role=searchbox[name="Address"]', value: "Spreeufer, Berlin" },
     { click: 'role=checkbox[name="This event is on an external platform"]' },
     { fill: 'role=textbox[name="Link to the event page"]', value: "https://lu.ma/riverside" },
     { click: 'role=button[name="Continue"]' },
@@ -508,6 +520,10 @@ export const STATES = [
   // Group chats (docs/specs/group-chats.md; GroupChatsUITests): "New group" (the name first, then
   // "Invite people" with the 4 most recent chats and two chosen; owner, 5 Dec 2026), the Friday
   // Makers group chat, and its group info.
+  { id: "community-create", path: "/dev/preview/CommunityCreateSheet", query: { chrome: "0" },
+    measure: ["dialog.community-create-sheet", ".community-create-sheet input", ".community-create-sheet textarea"] },
+  { id: "community-create-from-space", path: "/dev/preview/CommunityCreateSheet", query: { chrome: "0", variant: "fromSpace" },
+    measure: ["dialog.community-create-sheet", ".community-create-sheet input[type=checkbox]"] },
   { id: "chat-new-group", hash: "chats", fresh: true, click: 'role=button[name="Start a new chat"]', steps: [
     { click: 'role=button[name=/New group/]' },
   ], measure: ["dialog.new-group-dialog", ".ng-details input", ".ng-photo", ".ng-actions .button"] },
@@ -586,7 +602,7 @@ export const STATES = [
   { id: "chat-message-actions", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [{ press: '[data-message-id="m3"]', key: "Shift+F10" }],
-    measure: [".chat-message-menu", ".chat-quick-reactions", ".chat-message-row[data-menu-open] .bubble", ".chat-menu-actions"] },
+    measure: [".chat-message-menu", ".chat-quick-reactions", ".chat-message-row[data-menu-open] .bubble", ".chat-menu-actions", ".chat-action-backdrop", ".chat-menu-actions [data-action-icon]"] },
   { id: "sketch-multiple-strokes", hash: "chats", fresh: true, devices: composerDevices,
     steps: [openVoiceChat,
       { click: 'role=button[name="Add a sketch"]', waitFor: ".drawing-surface" },
@@ -609,6 +625,7 @@ export const STATES = [
     ["chat-document-card"],
     ["chat-document-pdf-page-one", "Workshop plan.pdf", "canvas"],
     ["chat-document-pdf-page-two", "Workshop plan.pdf", "canvas", "Next page"],
+    ["chat-document-pdf-zoom", "Workshop plan.pdf", "canvas"],
     ["chat-document-word", "Workshop agenda.docx", ".cmv-pdf-page img"],
     ["chat-document-sheet", "Workshop supplies.xlsx", ".cmv-pdf-page img"],
     ["chat-document-svg", undefined, '.viewer-media img[alt*="Workshop sign"]'],
@@ -620,6 +637,7 @@ export const STATES = [
       { click: 'dialog.chat-media-composer button:text-is("Send")', waitFor: ".cf-document-thumb" },
       ...(name ? [{ click: `button[aria-label^="Open ${name}"]`, waitFor: ready }] : []),
       ...(button ? [{ click: `role=button[name="${button}"]`, waitFor: 'canvas[aria-label$="page 2"]' }] : []),
+      ...(id === "chat-document-pdf-zoom" ? [{ doubleClick: ".cmv-pdf-raster canvas", waitFor: '.cmv-pdf-scroll[data-zoomed="true"]' }] : []),
       ...(id === "chat-document-svg" ? [{ click: ".cm-grid .cm-tile", waitFor: ready }] : []),
     ],
     measure: [".cf-file", ".cf-document-thumb", ...viewerMeasure, ".cmv-pdf", ".cmv-pdf-controls"],
@@ -760,6 +778,8 @@ export const STATES = [
   { id: "person-events-controls-collapsed", hash: "people", fresh: true, click: [lena, profileEvents], wheel: { owner: "#context-pane", button: ".profile-view-controls .options-fab" }, measure: [...controlMeasure, ".context-pane .map-wrap"] },
   { id: "person-events-map", hash: "people", fresh: true, click: [lena, profileEvents, profileMap], measure: [".profile-view-controls", ".context-pane .map-wrap", ".community-pin-label", ".community-cluster"] },
   { id: "share-profile", hash: "people", click: ".header-right .share", measure: [".share-profile", ".top-circle", ".bottom-circle", ".back-link", ".nfc", ".qr-card", ".profile-link", ".share-profile .portrait-wrap", ".share-profile h1", ".contact-methods button", ".select-sharing", ".meeting-request"] },
+  { id: "people-add-contact-sheet", hash: "people", fresh: true, devices: ["iphone", "ipad", "mac"],
+    click: ".add-fab", measure: ["dialog.add-contact-sheet", ".camera-area", ".scan-import-link", ".task-back"] },
   { id: "add_contact", hash: "add_contact", measure: [".camera-area", ".scan-guide", ".scan-instruction", ".search-area input", ".scan-import-link", ".or", ".manual-entry", ".task-back"] },
   { id: "contact-form-linkedin", hash: "add_contact", fresh: true, devices: ["iphone", "ipad", "mac"],
     steps: [{ fill: "input[placeholder='Search SocialHub username']", value: "https://www.linkedin.com/in/socialhub-example/?fromQR=1" },
@@ -808,9 +828,9 @@ export const STATES = [
   { id: "people-add-options", hash: "people", fresh: true,
     click: ".add-fab", measure: [".focus-menu-list", ".add-fab > svg"] },
   { id: "contact-import-people", hash: "people", fresh: true,
-    click: [".add-fab", 'role=menuitem[name="Import contacts"s]'], measure: [".signal-import h1", ".signal-sources", ".contact-import-privacy"] },
+    click: [".add-fab", 'role=link[name="Import instead"s]'], measure: [".signal-import h1", ".signal-sources", ".contact-import-privacy"] },
   { id: "profile-screenshot-import", hash: "people", fresh: true,
-    click: [".add-fab", 'role=menuitem[name="Import contacts"s]', 'role=button[name="Profile screenshot"s]'],
+    click: [".add-fab", 'role=link[name="Import instead"s]', 'role=button[name="Profile screenshot"s]'],
     measure: [".screenshot-import h1", ".screenshot-platform", ".screenshot-picker"] },
   { id: "contact-import-source", hash: "add_contact", fresh: true, click: ".scan-import-link",
     measure: [".signal-import h1", ".signal-sources"] },
@@ -1268,7 +1288,7 @@ STATES.push({ id: "post-composer-quota-demo", hash: "posts", devices: composerDe
 // PostComposerUITests take the same names (light only).
 const composerPreview = { path: "/dev/preview/PostComposer", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true };
 STATES.push(
-  { id: "post-composer-basics-disabled", ...composerPreview, measure: composerStateMeasure },
+  { id: "post-composer-basics-empty", ...composerPreview, measure: composerStateMeasure },
   { id: "post-composer-basics", ...composerPreview, steps: [{ fill: ".post-composer textarea", value: "Hello" }],
     measure: composerStateMeasure },
   { id: "post-composer-text-limit", ...composerPreview,
@@ -1651,7 +1671,7 @@ async function main() {
           let failed = false;
           for (const step of state.steps ?? []) {
             try {
-              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.draw ?? step.wheel ?? step.top ?? step.followLink ?? step.click).first();
+              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.draw ?? step.wheel ?? step.top ?? step.followLink ?? step.doubleClick ?? step.click).first();
               if (step.fill) await target.fill(step.value);
               // Open the link a field shows in this tab (share links: the key rides in the fragment).
               else if (step.followLink) {
@@ -1698,6 +1718,7 @@ async function main() {
                 await target.setInputFiles({ name: "contact.jpg", mimeType: "image/jpeg", buffer: Buffer.from(photo, "base64") });
               }
               else if (step.press) await target.press(step.key);
+              else if (step.doubleClick) await target.dblclick();
               else if (step.fraction !== undefined) {
                 const box = await target.boundingBox();
                 await target.click({ position: { x: box.width * step.fraction, y: box.height / 2 } });
