@@ -22,3 +22,21 @@
 .drawing-tools button > span { width: 20px; height: 20px; border: 1px solid #999; border-radius: 50%; }
 .sketch-editor .photo-editor-area { background: white; }
 .sketch-editor .photo-editor-controls { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.drawing-tools .drawing-widths button > span { box-sizing: border-box; }
+.drawing-fit {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  color: #151515;
+  background: white;
+  box-shadow: var(--shadow);
+  transition: filter 150ms ease, transform 150ms ease;
+}
+.drawing-fit:hover { filter: brightness(0.94); }
+.drawing-fit:active { transform: scale(0.94); }

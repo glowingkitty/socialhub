@@ -27347,6 +27347,23 @@
         }
       }
     },
+    "drawing.fitCanvas": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fit canvas to screen"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeichenfläche einpassen"
+          }
+        }
+      }
+    },
     "drawing.pen": {
       "extractionState": "manual",
       "localizations": {
@@ -27360,6 +27377,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stift"
+          }
+        }
+      }
+    },
+    "drawing.penMedium": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medium pen"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mittlerer Stift"
+          }
+        }
+      }
+    },
+    "drawing.penThick": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thick pen"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicker Stift"
+          }
+        }
+      }
+    },
+    "drawing.penThin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thin pen"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dünner Stift"
+          }
+        }
+      }
+    },
+    "drawing.penWidth": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pen width"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strichstärke"
           }
         }
       }

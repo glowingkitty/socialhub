@@ -8,7 +8,7 @@ import "./PhotoEditor.css";
 
 export default function SketchEditor({ onCancel, onDone }: { onCancel: () => void; onDone: (file: File) => void }) {
   const [strokes, setStrokes] = useState<InkStroke[]>([]);
-  const tools = useDrawing(strokes, setStrokes);
+  const tools = useDrawing(strokes, setStrokes, true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <Modal aria-label={t("drawing.sketch")} className="photo-editor sketch-editor" data-component="PhotoEditor" onClose={() => { if (!busy) onCancel(); }}>
@@ -22,7 +22,7 @@ export default function SketchEditor({ onCancel, onDone }: { onCancel: () => voi
         }}><EditorIconSvg name="done" /></button>
     </header>
     <div className="photo-editor-stage">
-      <div className="photo-editor-area"><DrawingSurface strokes={strokes} tools={tools} width={1440} height={1080} /></div>
+      <div className="photo-editor-area"><DrawingSurface strokes={strokes} tools={tools} width={1440} height={1080} zoomable /></div>
     </div>
     <div className="photo-editor-controls">
       <DrawingTools tools={tools} />

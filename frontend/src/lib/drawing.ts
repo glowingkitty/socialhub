@@ -8,6 +8,11 @@ export const INK_COLORS = [
   ["drawing.colorYellow", "#e7a917"], ["drawing.colorGreen", "#198a57"], ["drawing.colorBlue", "#2675e6"],
 ] as const;
 export const INK_WIDTH = 0.012;
+export const SKETCH_WIDTHS = [
+  ["drawing.penThin", 0.005, 6],
+  ["drawing.penMedium", INK_WIDTH, 12],
+  ["drawing.penThick", 0.024, 20],
+] as const;
 
 const distance = (a: InkPoint, b: InkPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 const mix = (a: InkPoint, b: InkPoint, t: number): InkPoint => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });

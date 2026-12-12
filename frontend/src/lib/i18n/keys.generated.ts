@@ -1528,7 +1528,12 @@ export interface MessageParams {
   "drawing.colorWhite": undefined;
   "drawing.colorYellow": undefined;
   "drawing.eraser": undefined;
+  "drawing.fitCanvas": undefined;
   "drawing.pen": undefined;
+  "drawing.penMedium": undefined;
+  "drawing.penThick": undefined;
+  "drawing.penThin": undefined;
+  "drawing.penWidth": undefined;
   "drawing.redo": undefined;
   "drawing.saveFailed": undefined;
   "drawing.shapeCorrection": undefined;

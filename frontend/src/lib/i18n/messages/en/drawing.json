@@ -15,5 +15,10 @@
   "sketch": "Sketch",
   "addSketch": "Add sketch",
   "saveFailed": "Couldn’t save the sketch.",
-  "unavailable": "Drawing isn’t available here."
+  "unavailable": "Drawing isn’t available here.",
+  "fitCanvas": "Fit canvas to screen",
+  "penWidth": "Pen width",
+  "penThin": "Thin pen",
+  "penMedium": "Medium pen",
+  "penThick": "Thick pen"
 }

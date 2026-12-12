@@ -15,5 +15,10 @@
   "sketch": "Skizze",
   "addSketch": "Skizze hinzufügen",
   "saveFailed": "Die Skizze konnte nicht gespeichert werden.",
-  "unavailable": "Zeichnen ist hier nicht verfügbar."
+  "unavailable": "Zeichnen ist hier nicht verfügbar.",
+  "fitCanvas": "Zeichenfläche einpassen",
+  "penWidth": "Strichstärke",
+  "penThin": "Dünner Stift",
+  "penMedium": "Mittlerer Stift",
+  "penThick": "Dicker Stift"
 }

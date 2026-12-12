@@ -3080,8 +3080,18 @@ extension L10n {
         public static var colorYellow: String { L10n.string("drawing.colorYellow", "Yellow") }
         /// Eraser
         public static var eraser: String { L10n.string("drawing.eraser", "Eraser") }
+        /// Fit canvas to screen
+        public static var fitCanvas: String { L10n.string("drawing.fitCanvas", "Fit canvas to screen") }
         /// Pen
         public static var pen: String { L10n.string("drawing.pen", "Pen") }
+        /// Medium pen
+        public static var penMedium: String { L10n.string("drawing.penMedium", "Medium pen") }
+        /// Thick pen
+        public static var penThick: String { L10n.string("drawing.penThick", "Thick pen") }
+        /// Thin pen
+        public static var penThin: String { L10n.string("drawing.penThin", "Thin pen") }
+        /// Pen width
+        public static var penWidth: String { L10n.string("drawing.penWidth", "Pen width") }
         /// Redo drawing
         public static var redo: String { L10n.string("drawing.redo", "Redo drawing") }
         /// Couldn’t save the sketch.

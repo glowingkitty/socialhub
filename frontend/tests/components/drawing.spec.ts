@@ -112,3 +112,75 @@ test("shape correction snaps a near-closed circle after a rectangle", async ({ p
   await expect(lines.first()).toHaveAttribute("points", /^(\S+ ){4}\S+$/);
   await expect(lines.last()).toHaveAttribute("points", /^(\S+ ){72}\S+$/);
 });
+
+test("pinching and panning a sketch preserve canvas coordinates and leave no stray ink", async ({ page }) => {
+  await page.goto("/dev/preview/SketchEditor?chrome=0");
+  const board = page.getByRole("group", { name: "Drawing canvas" });
+  await expect(board).toHaveAttribute("data-zoom", "1.00");
+  const box = (await board.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const session = await page.context().newCDPSession(page);
+  const pair = (radius: number, dx = 0, dy = 0) => [
+    { x: x + dx - radius, y: y + dy, id: 1 }, { x: x + dx + radius, y: y + dy, id: 2 },
+  ];
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pair(30) });
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pair(60) });
+  await expect(board).toHaveAttribute("data-zoom", "2.00");
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pair(60, 32, 24) });
+  await expect(board).toHaveAttribute("data-zoom", "2.00");
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [pair(60, 32, 24)[0]] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [pair(60, 20, 24)[0]] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  const marks = board.locator("polyline, circle");
+  await expect(marks).toHaveCount(0);
+
+  const finger = [{ x: x + 32, y: y + 24, id: 1 }];
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: finger });
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(marks).toHaveCount(1);
+  expect(Number(await marks.first().getAttribute("cx"))).toBeCloseTo(720, 1);
+  expect(Number(await marks.first().getAttribute("cy"))).toBeCloseTo(540, 1);
+
+  await page.getByRole("button", { name: "Fit canvas to screen" }).click();
+  await expect(board).toHaveAttribute("data-zoom", "1.00");
+  // A pen at the fitted center lands at the same canvas coordinate as the finger after panning.
+  for (const [type, buttons] of [["mousePressed", 1], ["mouseReleased", 0]] as const) {
+    await session.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1, pointerType: "pen" });
+  }
+  await expect(marks).toHaveCount(2);
+  await expect(marks.last()).toHaveAttribute("cx", "720");
+  await expect(marks.last()).toHaveAttribute("cy", "540");
+  await session.detach();
+});
+
+test("pen presets preview their size, survive reopening, and keep width when snapping", async ({ page }) => {
+  await page.goto("/dev/preview/SketchEditor?chrome=0");
+  const medium = page.getByRole("button", { name: "Medium pen" });
+  const thick = page.getByRole("button", { name: "Thick pen" });
+  const thin = page.getByRole("button", { name: "Thin pen" });
+  await expect(medium).toHaveAttribute("aria-pressed", "true");
+  await expect(thin.locator("span")).toHaveCSS("width", "6px");
+  await expect(thick.locator("span")).toHaveCSS("width", "20px");
+  await thick.click();
+  await page.reload();
+  await expect(thick).toHaveAttribute("aria-pressed", "true");
+  const board = page.getByRole("group", { name: "Drawing canvas" });
+  const box = (await board.boundingBox())!;
+  const x = box.x + box.width * 0.2, y = box.y + box.height * 0.35;
+  await board.focus();
+  await page.keyboard.press("+");
+  await expect(board).toHaveAttribute("data-zoom", "1.25");
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + box.width * 0.28, y + 3, { steps: 7 });
+  await page.mouse.move(x + box.width * 0.55, y, { steps: 7 });
+  await page.mouse.up();
+  const line = board.locator("polyline");
+  await expect(line).toHaveAttribute("points", /^\S+ \S+$/);
+  expect(Number(await line.getAttribute("stroke-width"))).toBeCloseTo(25.92);
+  await thin.click();
+  await page.getByRole("button", { name: "Fit canvas to screen" }).click();
+  expect(Number(await line.getAttribute("stroke-width"))).toBeCloseTo(25.92);
+  await page.mouse.click(x, y + 50);
+  expect(Number(await board.locator("circle").getAttribute("r"))).toBeCloseTo(2.7);
+});
