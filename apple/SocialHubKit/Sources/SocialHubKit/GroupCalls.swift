@@ -334,6 +334,15 @@ final class GroupSession {
     var monitor: Task<Void, Never>?
     var ringTask: Task<Void, Never>?
     var codeFor = ""
+    /// Call transcription on this device (CallTranscribe.swift), as in one-to-one calls: the
+    /// transcriber runs; what it heard in the current section; the sections kept for the chat; and
+    /// each participant's account (for the lines' speakers, also after they left).
+    var transcribingNow = false
+    var sectionStart: Date?
+    var resumedAt: TimeInterval = 0
+    var heard: [CallHeardSegment] = []
+    var transcript: [CallTranscriptSection] = []
+    var accounts: [String: String] = [:]
     init(view: CallView, account: String, starter: Bool) {
         self.view = view; self.chatId = view.chatId; self.id = view.id; self.account = account; self.starter = starter
     }
@@ -394,6 +403,132 @@ extension CallEngine {
             $0.relayed = s.peers.isEmpty ? nil : relayed
         }
         mediaRevision += 1
+        for (id, listed) in s.listed { s.accounts[id] = listed.account }
+        Task { await self.syncGroupTranscribe(s) }
+    }
+
+    // MARK: transcription (docs/specs/voice-transcription.md "D. Calls", "Which device transcribes")
+
+    /// Everyone listed is a participant: who comes must allow, who goes is dropped (and handed over).
+    private func syncGroupTranscribe(_ s: GroupSession) async {
+        guard group === s, s.view.phase == .active, !s.me.isEmpty else { return }
+        let t = s.view.transcribe ?? CallTranscribe(participants: [s.me])
+        let now = Set([s.me] + s.listed.map(\.0))
+        let came = now.subtracting(t.participants).sorted()
+        for p in t.participants where !now.contains(p) { await applyGroupTranscribe(s, .leave(p)) }
+        for p in came { await applyGroupTranscribe(s, .join(p)) }
+        guard came.contains(where: { $0 != s.me }), let after = s.view.transcribe else { return }
+        // Newcomers learn what this device can do, and (from the transcribing device) that a run is on.
+        if let cap = after.caps[s.me] {
+            await send(s, ["kind": "transcribe", "state": "cap", "level": .number(Double(cap.level)), "power": .number(Double(cap.power))])
+        }
+        if let section = after.section, after.transcriber == s.me {
+            var signal: [String: JSONValue] = ["kind": "transcribe", "state": .string(after.status == .active ? "active" : "paused"), "section": .string(section)]
+            if let requester = after.requester { signal["requester"] = .string(requester) }
+            await send(s, signal)
+        }
+    }
+    func refreshGroupTranscribeCap() {
+        guard let s = group, s.view.phase == .active else { return }
+        Task { await announceGroupCap(s) }
+    }
+    private func announceGroupCap(_ s: GroupSession) async {
+        let cap = transcribeCap
+        guard s.view.transcribe?.caps[s.me] != cap else { return }
+        await applyGroupTranscribe(s, .cap(by: s.me, level: cap.level, power: cap.power))
+        await send(s, ["kind": "transcribe", "state": "cap", "level": .number(Double(cap.level)), "power": .number(Double(cap.power))])
+    }
+    func transcribeGroup(_ action: CallTranscribeAction) async {
+        guard let s = group, s.view.phase == .active, let t = s.view.transcribe else { return }
+        let section: String
+        switch action {
+        case .request:
+            guard t.status == .off, t.canRequest else { return }
+            section = CallTranscribe.newSection()
+        case .allow, .decline:
+            guard t.status == .asked, let current = t.section else { return }
+            section = current
+        case .stop:
+            guard let current = t.section else { return }
+            section = current
+        }
+        let requester = action == .request ? s.me : t.requester
+        var signal: [String: JSONValue] = ["kind": "transcribe", "state": .string(action.rawValue), "section": .string(section)]
+        if let requester { signal["requester"] = .string(requester) }
+        let event: CallTranscribeEvent = switch action {
+        case .request: .request(by: s.me, section: section)
+        case .allow: .allow(by: s.me, section: section)
+        case .decline: .decline(by: s.me, section: section)
+        case .stop: .stop(by: s.me, section: section)
+        }
+        await applyGroupTranscribe(s, event)
+        await send(s, signal)
+    }
+    private func applyGroupTranscribe(_ s: GroupSession, _ event: CallTranscribeEvent) async {
+        let before = s.view.transcribe ?? CallTranscribe(participants: [s.me])
+        let step = before.step(event, me: s.me)
+        update(s) { $0.transcribe = step.state; $0.canTranscribe = step.state.canRequest }
+        if step.state.status == .asked, before.status != .asked { minimized = false }
+        let shouldRun = step.state.transcribing(me: s.me)
+        if shouldRun, !s.transcribingNow, let transcriber {
+            if s.sectionStart == nil { s.sectionStart = Date(); s.heard = [] }
+            s.resumedAt = Date().timeIntervalSince(s.sectionStart ?? Date())
+            s.transcribingNow = true
+            transcriber.setMuted(s.view.muted)
+            if !(await transcriber.start(media: s.media)) {
+                // It can't after all: level 0, so the next device takes over.
+                s.transcribingNow = false
+                if s.heard.isEmpty { s.sectionStart = nil }
+                let power = s.view.transcribe?.caps[s.me]?.power ?? 1
+                await applyGroupTranscribe(s, .cap(by: s.me, level: 0, power: power))
+                await send(s, ["kind": "transcribe", "state": "cap", "level": 0, "power": .number(Double(power))])
+                return
+            }
+        } else if !shouldRun, s.transcribingNow {
+            await pauseGroupTranscriber(s)
+        }
+        if step.ended != nil, s.sectionStart != nil { await endGroupSection(s) }
+    }
+    private func pauseGroupTranscriber(_ s: GroupSession) async {
+        guard s.transcribingNow, let transcriber else { return }
+        s.transcribingNow = false
+        let offset = s.resumedAt
+        s.heard += await transcriber.stop().map {
+            CallHeardSegment(speaker: $0.speaker, text: $0.text, start: $0.start + offset, end: $0.end + offset)
+        }
+    }
+    /// A section ended: what was heard becomes its lines (speakers by stream: this device's
+    /// microphone, else the participant whose stream it was), kept for the chat.
+    private func endGroupSection(_ s: GroupSession) async {
+        await pauseGroupTranscriber(s)
+        guard let start = s.sectionStart else { return }
+        let me = core.callSelfId ?? s.account
+        let lines = CallTranscriptLines.lines(s.heard) { stream in
+            stream == CallSpeaker.local.rawValue ? me : s.accounts[stream] ?? String(stream.split(separator: ":").first ?? "")
+        }
+        s.transcript.append(CallTranscriptSection(startedAt: (start.timeIntervalSince1970 * 1000).rounded(),
+                                                  seconds: Int(Date().timeIntervalSince(start).rounded()), lines: lines))
+        s.sectionStart = nil
+        s.heard = []
+    }
+    /// Leaving: the sections this device transcribed go to the chat, then the summary when it can.
+    private func recordGroupTranscript(_ s: GroupSession) async {
+        let sections = s.transcript
+        s.transcript = []
+        guard !sections.isEmpty else { return }
+        for attempt in 0..<4 {
+            do {
+                _ = try await core.callOp("call_transcript_record", [
+                    "chat_id": .string(s.chatId), "call_id": .string(s.id), "media": .string(s.view.media.rawValue),
+                    "sections": CallTranscriptRecord.wire(sections),
+                ])
+                break
+            } catch {
+                try? await sleep(.milliseconds(800 * (attempt + 1)))
+            }
+        }
+        await core.callRefreshChat(s.chatId)
+        await summarizeCall(chatId: s.chatId, call: s.id, mine: CallTranscriptRecord(media: s.view.media.rawValue, sections: sections, call: s.id))
     }
 
     // MARK: signals
@@ -446,9 +581,10 @@ extension CallEngine {
             s.aloneSince = nil
             if s.view.phase != .active {
                 s.ringTask?.cancel()
-                update(s) { $0.phase = .active; $0.startedAt = Date() }
+                update(s) { $0.phase = .active; $0.startedAt = Date(); $0.me = s.me; $0.transcribe = CallTranscribe(participants: [s.me]) }
                 onConnected?(s.view)
                 Task { await self.recordStarted(s) }
+                Task { await self.announceGroupCap(s) }
             }
             await sendMedia(s, to: p)
             await securityCode(s)
@@ -464,7 +600,8 @@ extension CallEngine {
         case .failed:
             await restartPeer(s, p)
         case .tracks:
-            break
+            // Transcribing here: this participant's audio is heard too.
+            if s.transcribingNow { transcriber?.refresh(media: s.media) }
         case .screenStopped:
             return
         }
@@ -509,6 +646,7 @@ extension CallEngine {
         p.disconnectTask?.cancel()
         p.link.onEvent = nil
         p.link.close()
+        if s.transcribingNow { transcriber?.refresh(media: s.media) }
     }
     /// A connection that failed: the offerer starts it again (fresh relay credentials).
     private func restartPeer(_ s: GroupSession, _ p: GroupPeer) async {
@@ -675,6 +813,8 @@ extension CallEngine {
         s.monitor?.cancel()
         s.ringTask?.cancel()
         let wasActive = s.view.phase == .active
+        // Transcribing here: the running section ends with the call (before the audio goes).
+        if s.transcribingNow || s.sectionStart != nil { await endGroupSection(s) }
         update(s) { $0.phase = .ended; $0.ended = reason; $0.camera = false }
         for id in Array(s.peers.keys) { closePeer(s, id) }
         s.media?.close()
@@ -690,6 +830,7 @@ extension CallEngine {
             }
         }
         running[s.chatId] = nil
+        if !s.transcript.isEmpty { Task { await self.recordGroupTranscript(s) } }
         let delay = wasActive || reason != .completed ? 2500 : 0
         Task { [weak self] in
             try? await self?.sleep(.milliseconds(delay))
@@ -824,6 +965,16 @@ extension CallEngine {
             return
         }
         switch sig["kind"].string ?? "" {
+        case "transcribe":
+            guard s.view.phase == .active, let state = sig["state"].string else { break }
+            s.accounts[from] = sender
+            if state == "cap", let level = sig["level"].int {
+                await applyGroupTranscribe(s, .cap(by: from, level: level, power: sig["power"].int ?? 1))
+            } else if let section = sig["section"].string, let event = CallTranscribeEvent(state: state, by: from, section: section) {
+                // A device not yet listed here (it just joined) counts once the list catches up.
+                if s.view.transcribe?.participants.contains(from) == false, s.listedEntry(from) != nil { await syncGroupTranscribe(s) }
+                await applyGroupTranscribe(s, event)
+            }
         case "join":
             if s.listedEntry(from) == nil {
                 s.setListed(from, GroupListed(account: sender, participant: from, video: sig["media"].string == "video", since: Date()))
@@ -930,6 +1081,7 @@ extension CallEngine {
         guard let s = group, s.view.phase != .ended else { return }
         update(s) { $0.muted.toggle() }
         s.media?.setMuted(s.view.muted)
+        transcriber?.setMuted(s.view.muted)
         render(s)
         Task { await sendMedia(s) }
     }

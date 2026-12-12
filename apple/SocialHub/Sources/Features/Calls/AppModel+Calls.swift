@@ -28,6 +28,8 @@ extension AppModel {
             // Call transcription on this device (CallTranscription.swift); a fake one in UI tests.
             engine.transcriber = ProcessInfo.processInfo.arguments.contains("-SHTestTranscriber")
                 ? TestCallTranscriber() : VozCallTranscriber()
+            // Summaries at call end, on device (Apple Intelligence where available).
+            engine.summarizer = FoundationCallSummarizer()
             #if os(macOS)
             engine.pausesCameraInBackground = false
             #endif
@@ -59,12 +61,17 @@ extension AppModel {
             }
             demo.alwaysRelay = alwaysRelayCalls
             demo.recordTranscript = { [weak self] call, record in self?.recordDemoTranscript(call, record) }
+            demo.recordSummary = { [weak self] call, record in self?.recordDemoSummary(call, record) }
             calls = demo
             // UI tests and screenshots: `-SHIncomingCall <chat id>` rings at launch.
             let arguments = ProcessInfo.processInfo.arguments
             // `-SHTranscribeCall <n>`: the simulated person asks to transcribe n times (web `?transcribe=n`).
             if let index = arguments.firstIndex(of: "-SHTranscribeCall"), arguments.indices.contains(index + 1) {
                 demo.peerAsks = Int(arguments[index + 1]) ?? 1
+            }
+            // `-SHPeerTranscribeCap <0-4>`: what the simulated person's device can do (web `&peercap=`).
+            if let index = arguments.firstIndex(of: "-SHPeerTranscribeCap"), arguments.indices.contains(index + 1) {
+                demo.peerCap = Int(arguments[index + 1]) ?? 4
             }
             // `-SHPostQuantumCall`: the screenshot/UI-test state of a call on the hybrid suite.
             demo.postQuantum = arguments.contains("-SHPostQuantumCall")
@@ -154,9 +161,30 @@ extension AppModel {
     private func recordDemoTranscript(_ call: CallView, _ record: CallTranscriptRecord) {
         guard let index = state.conversations.firstIndex(where: { $0.id == call.chatId }) else { return }
         let now = Date()
-        var message = Message(id: "transcript-\(call.id)", authorId: "me", text: record.title,
+        // The simulated person's app was elected and transcribed it (web demo.ts).
+        var message = Message(id: "transcript-\(call.id)", authorId: call.personId, text: record.title,
                               time: ChatMessages.clock(now, timeZone: .current), sentAt: now)
         message.callTranscript = record
+        state.conversations[index].messages.append(message)
+    }
+
+    /// A live chat opened on a device that can summarize (Apple Intelligence): calls this account
+    /// took part in whose transcript has no summary yet get one, written on this device and sent
+    /// end-to-end encrypted (CallSummaries.swift).
+    func summarizeMissingCalls(_ chatId: String) async {
+        guard let live = guest.live, let chat = state.conversations.first(where: { $0.id == chatId }) else { return }
+        let messages = chat.messages.map { (authorId: $0.authorId, transcript: $0.callTranscript, summary: $0.callSummary) }
+        guard !CallSummaryWriter.missing(messages).isEmpty else { return }
+        await CallSummaryWriter.catchUp(core: live, summarizer: FoundationCallSummarizer(), chatId: chatId, messages: messages)
+    }
+
+    /// The demo's call summary, made "on device" by the simulated person's app (web demo.ts).
+    private func recordDemoSummary(_ call: CallView, _ record: CallSummaryRecord) {
+        guard let index = state.conversations.firstIndex(where: { $0.id == call.chatId }) else { return }
+        let now = Date()
+        var message = Message(id: "summary-\(call.id)", authorId: call.personId, text: L10n.Calls.summaryTitle,
+                              time: ChatMessages.clock(now, timeZone: .current), sentAt: now)
+        message.callSummary = record
         state.conversations[index].messages.append(message)
     }
 

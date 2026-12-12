@@ -774,6 +774,28 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   People when the OS hands the link to the app, or when tapped in a chat; the live build's
   `apple-app-site-association` (infra/staging/Dockerfile) now lists `/u/*` next to `/s/`, `/i/`
   and `/g/` (takes effect with the next staging deploy). No parity defects known.
+- Call transcription by one elected device, with an AI summary (12 Dec 2026, Marco;
+  docs/specs/voice-transcription.md "Which device transcribes", "Summaries"): every device sends
+  a `cap` signal (level 4 Apple Intelligence, 2 speech model only, 1 browser on a computer, 0
+  none; power 2 Mac or charging, 1 battery, 0 low battery or Low Power Mode) and all elect the
+  same transcriber (level, power, id); a failed start sends level 0 and the next one takes over.
+  It hears its microphone plus every other participant's stream (`VozCallTranscriber`, one Voz
+  session per stream; group calls through `WebRTCGroupMedia.remoteAudioTracks`), and at the end
+  `FoundationCallSummarizer` (Apple Intelligence, the voice-summary chunking) writes the summary,
+  sent end-to-end encrypted as `call_summary_record`. A chat opened on a capable device writes
+  missing summaries (`CallSummaryWriter.catchUp`). Group calls transcribe too (`GroupCalls.swift`,
+  toggle and prompt on the group call screen). Views: `CallSummaryView` (sparkle, bullets, model
+  note), rough and pending notes in `CallTranscriptView`. Kit tests `CallTranscribeTests` (+5:
+  caps in the shared vectors with transcriber and action, election order and handover, stream
+  speakers, summary record and missing calls, summary posted at the end, handover when the
+  elected device can't start; the demo posts a summary) compiled with `swift build
+  --build-tests`, not run (the Linux XCTest runner aborts at discovery on `@MainActor` classes).
+  UI tests `CallTranscriptionUITests` (5, new screenshot `call-summary-*` matching web
+  `call-summary`; `call-transcript-rough` is the web reference for the rough/pending notes, no
+  Apple demo state yet). App files not compiled locally; first full compile is the next
+  TestFlight build. Parity differences: none in behaviour; Apple can make summaries (web
+  browsers cannot, so web shows only the pending note); the browser transcriber (level 1) is
+  web-only by design.
 - Call transcription (5 Dec 2026, owner requirement; docs/specs/voice-transcription.md "D.
   Calls"): kit `CallTranscribeTests` (6: the shared consent vectors
   `frontend/tests/unit/call-transcribe.vectors.json` read by both the web spec and the kit, texts

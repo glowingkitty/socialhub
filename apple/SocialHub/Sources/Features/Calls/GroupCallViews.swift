@@ -204,6 +204,8 @@ struct GroupCallScreenView: View {
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("group-call-seat-note")
                 }
+                // Call transcription: the consent prompt or the status line, as in one-to-one calls.
+                if !ended { CallTranscribeArea(call: call, calls: calls, video: false) }
                 controls(ended: ended, cameraAvailable: cameraAvailable)
                     .padding(.bottom, 8)
             }
@@ -320,6 +322,9 @@ struct GroupCallScreenView: View {
                     RoundCallButton(label: L10n.Calls.flip, systemImage: "arrow.triangle.2.circlepath.camera", fill: theme.surface, ink: theme.ink,
                                     accessibility: L10n.Calls.a11ySwitchCamera) { Task { await calls.switchCamera() } }
                         .accessibilityIdentifier("call-flip")
+                }
+                if call.phase == .active, call.transcribe != nil {
+                    CallTranscribeToggle(call: call, calls: calls)
                 }
                 RoundCallButton(label: L10n.Calls.groupLeave, systemImage: "phone.down.fill", fill: declineRed, ink: .white, accessibility: L10n.Calls.groupLeaveA11y) {
                     Task { await calls.hangUp() }
