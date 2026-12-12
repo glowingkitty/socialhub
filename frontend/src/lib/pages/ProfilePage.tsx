@@ -752,7 +752,8 @@ export default function ProfilePage({
                       <>
                         <div className="sc-profilepage divider"></div>
                         <p className="sc-profilepage muted about-city">
-                          {filterProfile.city ? t("story.fromCity", { city: filterProfile.city }) : person.country && !aboutCity.includes(",") ? t("story.fromCityCountry", { city: aboutCity, country: person.country }) : t("story.fromCity", { city: aboutCity })}
+                          {/* The home city (with its country) first; the People filter city only when no home city is known. */}
+                          {!aboutCity ? t("story.fromCity", { city: filterProfile.city ?? "" }) : person.country && !aboutCity.includes(",") ? t("story.fromCityCountry", { city: aboutCity, country: person.country }) : t("story.fromCity", { city: aboutCity })}
                         </p>
                       </>
                     ) : null}
