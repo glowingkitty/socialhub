@@ -30,6 +30,7 @@ const props = (call: Partial<CallView>, screenShare: "yes" | "mobile" | "no" = "
   onAccept: action("accept"), onDecline: action("decline"), onHangUp: action("hangup"), onToggleMute: action("mute"),
   onToggleCamera: action("camera"), onSwitchCamera: action("flip"), onToggleScreen: action("screen"),
   onMinimize: action("minimize"), onDismiss: action("dismiss"), onTranscribe: (a: string) => action(`transcribe-${a}`)(),
+  onLeaveMessage: action("leave-message"), leaveMessage: null as "voice" | "video" | null,
 });
 /** Generated video only when a variant needs it (the canvases animate). */
 const video = () => ({ local: demoCamera("You", 2), camera: demoCamera("Lena", 1), screen: null });
@@ -38,6 +39,10 @@ export default props({});
 export const variants = {
   calling: props({ phase: "calling", startedAt: null, code: null }),
   ringing: props({ phase: "ringing", startedAt: null, code: null }),
+  /** "Leave a message" (leave-message.ts): unanswered after 5 seconds, declined, a busy video call. */
+  leaveVoice: { ...props({ phase: "ringing", startedAt: null, code: null }), leaveMessage: "voice" as const },
+  leaveDeclined: { ...props({ phase: "ended", ended: "declined", startedAt: null, code: null }), leaveMessage: "voice" as const },
+  leaveVideo: { ...props({ phase: "ended", ended: "busy", media: "video", startedAt: null, code: null }), leaveMessage: "video" as const },
   incoming: props({ phase: "incoming", direction: "incoming", startedAt: null, code: null }),
   incomingVideo: props({ phase: "incoming", direction: "incoming", media: "video", startedAt: null, code: null }),
   /** A chat still on the classical suite (no real call can start there; label fallback). */

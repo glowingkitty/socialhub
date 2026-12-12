@@ -6,6 +6,7 @@
  * The chosen item becomes "@Name" in the text plus a snapshot (id, name, date or area) that travels
  * inside the encrypted message. Apple counterpart: SocialHubKit `ChatMentions`.
  */
+import { t } from "./i18n";
 import { foldSearch } from "./search-text";
 import { metres } from "./gathering-geo";
 import type { EventItem, GeoPoint, MessageMention, Project, SpaceItem } from "./types";
@@ -120,7 +121,7 @@ export function eventMention(event: EventItem): MessageMention {
 
 /** What a mention card shows under the name: the date (events) or the area (spaces). */
 export function mentionDetail(mention: MessageMention): string {
-  if (mention.kind === "space") return mention.area ?? "Community";
+  if (mention.kind === "space") return mention.area ?? t("places.gatheringSpace");
   return [mentionDate(mention.startsAt), mention.area].filter(Boolean).join(" · ") || (mention.kind === "project" ? "Project" : "Event");
 }
 

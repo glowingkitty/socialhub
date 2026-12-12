@@ -272,10 +272,11 @@ public struct LivePostMedia: Codable, Hashable, Sendable {
     /// Videos: has a full-size poster.
     public var poster: Bool
     public var document: PostDocument?
+    public var audioClip: PostAudioClip?
     public var isVideo: Bool { mime.hasPrefix("video/") }
 
-    public init(index: Int, mime: String, size: Int, preview: Bool, feed: Bool = false, poster: Bool = false, document: PostDocument? = nil) {
-        self.index = index; self.mime = mime; self.size = size; self.preview = preview; self.feed = feed; self.poster = poster; self.document = document
+    public init(index: Int, mime: String, size: Int, preview: Bool, feed: Bool = false, poster: Bool = false, document: PostDocument? = nil, audioClip: PostAudioClip? = nil) {
+        self.index = index; self.mime = mime; self.size = size; self.preview = preview; self.feed = feed; self.poster = poster; self.document = document; self.audioClip = audioClip
     }
 }
 
@@ -357,8 +358,10 @@ public enum LivePosts {
         post.createdAt = date(created)
         post.live = true
         let media = Self.media(json)
-        if !media.isEmpty { post.mediaCount = media.count }
-        let ai = PostAI.positions(labels: json["labels"], media: media)
+        let visual = media.filter { $0.audioClip == nil }
+        if !visual.isEmpty { post.mediaCount = visual.count }
+        post.audioClip = media.compactMap(\.audioClip).first
+        let ai = PostAI.positions(labels: json["labels"], media: visual)
         if !ai.isEmpty {
             post.ai = true
             post.aiMedia = ai
@@ -379,6 +382,7 @@ public enum LivePosts {
         if let revision = json["revision"].int, revision > 0 { post.revision = revision }
         post.editedAt = json["edited_at"].string.flatMap(date)
         post.profilePinnedAt = json["profile_pinned_at"].string.flatMap(date)
+        post.poll = PostPollDefinition(json["poll"])
         if json["paid_partnership"].bool == true { post.paidPartnership = true }
         post.statement = ModerationStatement(json["moderation"]["statement"])
         if let status = json["appeal"]["status"].string {
@@ -396,7 +400,9 @@ public enum LivePosts {
                                  preview: item["preview"].bool ?? false, feed: item["feed"].bool ?? false,
                                  poster: item["poster"].bool ?? false, document: item["document"]["filename"].text.map {
                                      PostDocument(filename: $0, size: item["document"]["size"].int ?? 0, mime: item["document"]["mime"].text ?? "", pages: item["document"]["pages"].int)
-                                 })
+                                 }, audioClip: item["mime"].string == "audio/wav"
+                                   ? PostAudioClip(transcript: PostAudioTranscript(item["transcript"]),
+                                                   duration: item["duration"].double ?? 0, index: index) : nil)
         }
     }
 
@@ -485,15 +491,19 @@ extension LiveSession {
     /// because the draft stays in the composer, except the items the check flagged (never sent
     /// again; docs/specs/posting.md "Strikes").
     public func publishPost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
-                            paidPartnership: Bool? = nil, scheduleAt: Date? = nil,
+                            paidPartnership: Bool? = nil, scheduleAt: Date? = nil, poll: PostPollDefinition? = nil,
                             progress: (@MainActor (PostingStage) -> Void)? = nil) async throws -> PublishOutcome {
         guard phase == .signedIn else { throw CoreError.accountRequired }
         let handles = try await uploads.ready(media, publicDraft: audience == "public", progress: progress)
         progress?(audience == "public" ? .checking : .sending)
         var args = LivePosts.publishArgs(text: text, audience: audience, location: location, handles: handles,
                                         videoMinutes: QuotaCopy.videoMinutes(media), paidPartnership: paidPartnership)
+        if let poll { args["poll"] = poll.coreValue }
         if let scheduleAt { args["schedule_at"] = .string(scheduleAt.ISO8601Format()) }
         args["drawings"] = .array(media.map { $0.drawing?.encoded.map(JSONValue.string) ?? .null })
+        if let clip = media.first(where: \.isAudio) {
+            args["audio_transcript"] = (clip.audioTranscript ?? PostAudioTranscript(text: "")).coreValue
+        }
         let result = try await call("post", args)
         // `post` used the handles, whatever the outcome.
         uploads.consumed(media.map(\.id))
@@ -507,6 +517,16 @@ extension LiveSession {
             try? await refreshFeed()
         }
         return outcome
+    }
+
+    public func pollResults(_ id: String) async throws -> PostPollResults {
+        let result = try await call("post_poll", ["id": .string(id)])
+        return try JSONDecoder().decode(PostPollResults.self, from: Data(result.prettyText.utf8))
+    }
+
+    public func voteInPoll(_ id: String, answers: [Int]) async throws -> PostPollResults {
+        let result = try await call("post_poll_vote", ["id": .string(id), "answers": .array(answers.map { .number(Double($0)) })])
+        return try JSONDecoder().decode(PostPollResults.self, from: Data(result.prettyText.utf8))
     }
 
     public func likePost(_ id: String, like: Bool) async throws {

@@ -1,5 +1,5 @@
 // Request chats (RequestChats.swift; web frontend/src/lib/request-chats.ts,
-// tests/components/message-request-cards.spec.ts "a message request is written in a chat").
+// tests/components/people-requests.spec.ts "a message request is written in a chat").
 import XCTest
 @testable import SocialHubKit
 

@@ -8,7 +8,7 @@
 // the wording, and the demo's requests for fixture mode.
 //
 // Web counterparts: frontend/src/lib/public-directory.ts (MessageRequest, checkRequestText),
-// frontend/src/lib/components/MessageRequestCards.tsx, RequestComposer.tsx,
+// frontend/src/lib/components/PeopleRequests.tsx, RequestComposer.tsx,
 // MessageRequestSettings.tsx, PublicProfileForm.tsx, frontend/src/lib/demo.ts (demo message requests)
 import Foundation
 
@@ -110,6 +110,7 @@ public struct OwnPublicProfile: Equatable, Sendable {
     public var city: String?
     /// The city's centre (the server keeps two decimals, about 1 km: the city, not an address).
     public var cityPoint: GeoPoint?
+    public var filterProfile: PeopleFilterProfile? = nil
     public var username: String?
     /// The public "about me" (moderated) and the messenger links marked public (OwnAbout.swift).
     public var about: String?
@@ -130,6 +131,9 @@ public struct OwnPublicProfile: Equatable, Sendable {
         username = json["username"].text
         about = json["about"].text
         links = PublicLink.list(json["links"])
+        var fields = PeopleFilterProfile(wire: json["filter_profile"])
+        fields.city = fields.city ?? city
+        filterProfile = fields
         story = StoryItem.list(json["story"], visibility: .everyone)
     }
 }
@@ -166,7 +170,7 @@ public enum MessageRequestText {
     }
 }
 
-/// The wording (web MessageRequestCards / RequestComposer / MessageRequestSettings).
+/// The wording (web PeopleRequests / RequestComposer / MessageRequestSettings).
 public enum MessageRequestCopy {
     // People section
     public static var title: String { L10n.Requests.mrCardsTitle }
@@ -175,9 +179,6 @@ public enum MessageRequestCopy {
     public static var rejectStamp: String { L10n.Requests.mrDecline }
     public static var report: String { L10n.Requests.report }
     public static var block: String { L10n.Requests.block }
-    public static func more(_ count: Int) -> String? {
-        count <= 0 ? nil : L10n.Requests.moreCount(count: count)
-    }
     /// The line under the name on the card.
     public static func detail(_ request: MessageRequest) -> String {
         request.person.city.map { L10n.Requests.mrDetailCity(city: $0) } ?? L10n.Requests.mrDetail

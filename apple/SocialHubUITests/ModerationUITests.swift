@@ -355,6 +355,21 @@ final class ModerationUITests: SocialHubUITestCase {
         XCTAssertTrue(element(app, "post-edit-history").waitForNonExistence(timeout: 3))
     }
 
+    func testPrivateShareLinkShowsEditHistoryOnly() {
+        let app = seeded("sharedHistory")
+        waitFor(element(app, "shared-visit"))
+        let options = app.buttons["post-options-seed-edit-history"]
+        reveal(app, options)
+        options.tap()
+        let history = app.buttons["post-menu-history"]
+        waitFor(history)
+        XCTAssertFalse(app.buttons["post-menu-edit"].exists)
+        XCTAssertFalse(app.buttons["post-menu-report"].exists)
+        history.tap()
+        waitFor(element(app, "post-edit-version-1"))
+        snapshot(app, "\(device)-light-post-edit-history-shared")
+    }
+
     func testPublicHistoryMenuExposesNoAccountActions() {
         let app = seeded("guestHistory")
         let options = app.buttons["post-options-seed-edit-history"]

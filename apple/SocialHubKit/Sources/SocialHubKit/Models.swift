@@ -115,6 +115,9 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     public var avatarAi: Bool? = nil
     /// Private interests (end-to-end encrypted private profile): yours, or a connection's
     /// (web `Person.privateInterests`).
+    public var filterProfile: PeopleFilterProfile? = nil
+    public var privateFilterProfile: PeopleFilterProfile? = nil
+    public var meetingKind: PeopleMeeting? = nil
     public var privateInterests: [String]? = nil
     /// Real accounts: profile verification of the private photo shown here (connections and
     /// yourself only; web `Person.verified`). Never on public profiles.
@@ -255,6 +258,7 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     public var comments: [Comment]
     public var location: PostLocation?
     public var attachments: [PostAttachment]? = nil
+    public var audioClip: PostAudioClip? = nil
     /// Own posts from the live core: the server's state when not published (web `status`).
     public var status: String? = nil
     /// Why an own public post was not published (shown only to its author).
@@ -275,6 +279,8 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     public var editedAt: Date? = nil
     public var previousVersions: [PostEditVersion]? = nil
     public var profilePinnedAt: Date? = nil
+    public var poll: PostPollDefinition? = nil
+    public var localPollAnswers: [Int]? = nil
     /// The "Paid partnership" label under the author row (web `paidPartnership`).
     public var paidPartnership: Bool? = nil
     /// Own posts: the statement of reasons for a removal or hold, and the appeal against it.

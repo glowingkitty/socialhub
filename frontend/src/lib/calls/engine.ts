@@ -17,8 +17,8 @@ import { events, record as recordDiagnostic, recordRTC } from "#lib/diagnostics/
  * id, `account:join`) and, when meant for one device, `to`.
  */
 import { t } from "#lib/i18n";
-import { calls, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
-import { endTone, startTone, stopTone } from "./ringtone";
+import { calls, keepsEndedScreen, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
+import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { canRequest, newSectionId, toggleAction, transcribeIdle, transcribeStep, type TranscribeEvent } from "./transcribe";
 import { browserCap, CallTranscriptRun, wireSections } from "./call-transcriber";
 import { createGroupCalls, type GroupCallRecord } from "./group";
@@ -455,7 +455,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       if (pc.connectionState === "connected") {
         if (s.disconnectTimer) clearTimeout(s.disconnectTimer);
         if (s.view.phase !== "active") {
-          stopTone();
+          connectTone();
           update({ phase: "active", startedAt: Date.now(), me: s.me, canTranscribe: false, transcribe: transcribeIdle([s.me, ...(s.peer ? [s.peer] : [])]) });
           void announceCap(s);
           void securityCode(s).catch(() => {});
@@ -532,7 +532,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     update({ phase: "ended", ended: reason, camera: false, screen: false, streams: { local: null, camera: null, screen: null } });
     // What this browser transcribed goes to the chat once its last pieces are done.
     if (s.run) void postTranscript(s);
-    endTone();
+    endTone(reason);
     stopTracks(s);
     s.pc?.close();
     if (s.remote) s.remote.srcObject = null;
@@ -554,7 +554,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     }
     setTimeout(() => {
       if (session === s) session = null;
-      if (calls.current?.id === s.view.id && calls.current.phase === "ended") calls.current = null;
+      if (calls.current?.id === s.view.id && calls.current.phase === "ended" && !keepsEndedScreen(calls.current)) calls.current = null;
       calls.minimized = false;
     }, 2500);
   }
@@ -759,6 +759,8 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     if (!draft) return;
     const s = newSession(draft, "caller", { callerId: (await selfId()) ?? "" });
     show(s);
+    // Ringback from the start (the other phone may still be waking up from its push).
+    startTone("ringback");
     if (!support) return void finish(s, "unsupported", false);
     s.mic = await microphone();
     if (!s.mic) return void finish(s, "microphone", false);
@@ -855,6 +857,22 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     if (s.role === "callee" && s.view.phase === "incoming") return decline();
     await finish(s, s.view.phase === "active" ? "completed" : "cancelled", true);
   }
+  /** "Leave a message": the unanswered call ends as cancelled; its microphone and camera live on. */
+  async function leaveMessage(): Promise<MediaStream | null> {
+    const s = session;
+    if (!s || s.role !== "caller" || s.view.phase === "ended") return null;
+    const tracks: MediaStreamTrack[] = [];
+    for (const track of s.mic?.getAudioTracks() ?? []) {
+      track.enabled = true;
+      tracks.push(track);
+    }
+    if (s.camera) tracks.push(s.camera);
+    s.mic = null;
+    s.camera = null;
+    await finish(s, "cancelled", true);
+    const live = tracks.filter((track) => track.readyState === "live");
+    return live.length ? new MediaStream(live) : null;
+  }
   function setMuted(muted: boolean) {
     if (calls.current?.group) return group.setMuted(muted);
     const s = session;
@@ -935,7 +953,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     sendMedia(s);
   }
   return {
-    start, accept, decline, hangUp, setMuted, setCamera, switchCamera, setScreen, transcribe,
+    start, accept, decline, hangUp, setMuted, setCamera, switchCamera, setScreen, transcribe, leaveMessage,
     join: (chatId: string, media: CallMedia) => group.join(chatId, media),
     wake: () => schedule(0),
     stop() {

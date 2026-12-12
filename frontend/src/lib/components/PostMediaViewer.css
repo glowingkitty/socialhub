@@ -649,3 +649,9 @@ html:has(dialog.media-viewer[open]) :is(.post-grid-tile, .media-button[data-comp
 }
 .viewer-document small { color: inherit; }
 .viewer-document button { flex-shrink: 0; }
+
+/* The post's audio clip, inside the viewer footer like the caption and documents. */
+footer[data-component="PostMediaViewer"] > .post-audio {
+  padding-inline: 0;
+  color: inherit;
+}

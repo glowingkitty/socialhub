@@ -121,7 +121,50 @@ try {
         audioClips.push({ base64: clip.base64, delay: Math.max(0, Math.round(clip.startedAt - (performance.timeOrigin + started))) });
       };
     };
-    if (steps) await steps(page, { device, ...size, caption, checkpoint, armAudio });
+    // Sounds made with Web Audio (call tones): everything connected to a context's speakers is
+    // also recorded, from the first sound until the returned function is called.
+    const armWebAudio = async () => {
+      await page.evaluate(() => {
+        const original = AudioNode.prototype.connect;
+        const taps = new WeakMap();
+        window.__proofWebAudio = { pieces: [], startedAt: 0, recorder: null };
+        AudioNode.prototype.connect = function (target, ...rest) {
+          const result = original.call(this, target, ...rest);
+          if (target instanceof AudioDestinationNode) {
+            const ctx = this.context;
+            let tap = taps.get(ctx);
+            if (!tap) {
+              tap = ctx.createMediaStreamDestination();
+              taps.set(ctx, tap);
+              const state = window.__proofWebAudio;
+              if (!state.recorder) {
+                state.recorder = new MediaRecorder(tap.stream, { mimeType: "audio/webm" });
+                state.startedAt = performance.timeOrigin + performance.now();
+                state.recorder.ondataavailable = ({ data }) => state.pieces.push(data);
+                state.recorder.start();
+              }
+            }
+            original.call(this, tap);
+          }
+          return result;
+        };
+      });
+      return async () => {
+        const clip = await page.evaluate(() => new Promise((resolve, reject) => {
+          const state = window.__proofWebAudio;
+          if (!state?.recorder) return resolve(null);
+          state.recorder.onstop = () => {
+            const reader = new FileReader();
+            reader.onload = () => resolve({ startedAt: state.startedAt, base64: reader.result.split(",")[1] });
+            reader.onerror = reject;
+            reader.readAsDataURL(new Blob(state.pieces, { type: "audio/webm" }));
+          };
+          state.recorder.stop();
+        }));
+        if (clip) audioClips.push({ base64: clip.base64, delay: Math.max(0, Math.round(clip.startedAt - (performance.timeOrigin + started))) });
+      };
+    };
+    if (steps) await steps(page, { device, ...size, caption, checkpoint, armAudio, armWebAudio });
     await page.waitForTimeout(600);
     const shot = path.join(out, `${name}-${device}.png`);
     await page.screenshot({ path: shot, scale: "css" });

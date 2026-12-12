@@ -1,3 +1,6 @@
+import PostPoll from "./PostPoll";
+import PostAudioPlayer from "./PostAudioPlayer";
+import { postAudio } from "#lib/demo-post-store";
 import { gatheringLink, postGatherings, projectMentionsInPost, resolveGathering } from "#lib/post-gatherings";
 import { openPanel } from "#lib/panels";
 import MentionCard from "./MentionCard";
@@ -45,6 +48,8 @@ import { avatarSrc, picturePlaceholder, pictureSrc, videoOff } from "#lib/media"
 import { t } from "#lib/i18n";
 import { formatList } from "#lib/i18n/format";
 import { dayFirstDate, type PlainKey } from "#lib/moderation-copy";
+const sharedEditHistory = async (post: Post) => post.previousVersions ?? [];
+
 interface Props {
   post: Post & {
     video?: string;
@@ -74,6 +79,8 @@ export default function PostCard(props: Props) {
     .filter((mention) => !gatherings.links.some((target) => target.kind === "project" && target.id === mention.id))];
   const attachments = postMedia(post);
   const first = attachments[0];
+  const clip = postAudio(post.id);
+  const [audioPlaying, setAudioPlaying] = useState(false);
   const isVideo = first?.kind === "video" || !!post.video;
   // Cards show the feed size; the thumb underneath is the blur-up while it loads.
   const image = first ? first.feed || first.thumbnail : post.image;
@@ -112,7 +119,8 @@ export default function PostCard(props: Props) {
   // Demo filler (demo-filler.ts): likes stay on this device, nothing else is sent.
   const dummy = !!props.dummy || !!post.dummy;
   const canManage = !shared && !props.guestPublic && !dummy && !!(own ? posts.remove : posts.report);
-  const canReadHistory = !shared && !dummy && !!post.editedAt && !!posts.editHistory &&
+  const getEditHistory = shared ? (post.previousVersions?.length ? sharedEditHistory : undefined) : posts.editHistory;
+  const canReadHistory = !dummy && !!post.editedAt && !!getEditHistory &&
     (!post.status || post.status === "published");
   const shareable = !dummy && (!post.status || post.status === "published");
   async function setProfilePin() {
@@ -388,13 +396,17 @@ export default function PostCard(props: Props) {
               style={first ? { aspectRatio: `${first.width} / ${first.height}`, ...(first.feed !== first.thumbnail ? { backgroundImage: `url("${first.thumbnail}")`, backgroundSize: "cover" } : {}) } : undefined}
               data-component="PostCard"
             />
-            {isVideo && !videoPlaceholderVisible && <FeedVideo post={post} enabled={fullscreenRef.current === null} />}
+            {isVideo && !videoPlaceholderVisible && <FeedVideo post={post} enabled={fullscreenRef.current === null} voicePlaying={audioPlaying} />}
             {isVideo && <span aria-hidden="true" className="play-symbol" data-component="PostCard">▶</span>}
             <MediaBadges ai={ai}>
               {first?.duration !== undefined ? <span className="post-attachment-badge">{mediaDuration(first.duration)}</span> : null}
             </MediaBadges>
           </MediaThumbnail>
         ) : null}
+        {/* The clip is post media: inside the card, after the photos or video. */}
+        {clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay={!props.sharedLink} covered={fullscreenRef.current !== null} onPlaying={setAudioPlaying} />}
+        {post.poll && !post.status && posts.poll && <PostPoll key={post.id} id={post.id} poll={post.poll}
+          load={posts.poll} vote={guest || props.guestPublic || shared || asPublic ? undefined : posts.voteInPoll} />}
         {ai ? (
           <p className="ai" data-component="PostCard">
             <Icon name="ai" />{aiDisclosure(post, attachments.length, isVideo)}{" "}
@@ -465,7 +477,7 @@ export default function PostCard(props: Props) {
               // The stored photos and videos (no metadata but the AI marker); only the author.
               ...(attachments.length ? [{ id: "download", label: attachments.some((m) => m.document) ? t("posts.downloadAttachments") : downloadLabel(attachments.map((m) => m.kind)), run: () => void downloadPostMedia(post).catch(() => notify(t("posts.downloadError"))) }] : []),
               ...(posts.setPaidPartnership ? [{ id: "paid", label: post.paidPartnership ? t("posts.paidRemove") : t("posts.paidMark"), run: () => void togglePaid() }] : []),
-              ...(posts.changeAudience ? [{ id: "audience", label: t("posts.changeAudience"), run: () => setDialog("audience") }] : []),
+              ...(!post.poll && posts.changeAudience ? [{ id: "audience", label: t("posts.changeAudience"), run: () => setDialog("audience") }] : []),
               ...(post.sharedByLink && post.audience !== "public" && posts.stopSharing ? [{ id: "stop-sharing", label: t("posts.stopSharingLink"), run: () => setDialog("stop") }] : []),
               { id: "delete", label: t("posts.deletePost"), danger: true, run: () => setDialog("delete") },
             ]
@@ -474,8 +486,8 @@ export default function PostCard(props: Props) {
       ) : null}
       {dialog === "report" && <PostReport post={post} authorName={postAuthorName(author, post, shared, own)}
         onClose={() => setDialog("")} />}
-      {dialog === "history" && posts.editHistory && (
-        <PostEditHistory post={post} getHistory={posts.editHistory} onClose={() => setDialog("")} />
+      {dialog === "history" && getEditHistory && (
+        <PostEditHistory post={post} getHistory={getEditHistory} onClose={() => setDialog("")} />
       )}
       {dialog === "edit" && posts.edit ? (
         <PostEditDialog post={post} onClose={() => setDialog("")}
@@ -508,7 +520,7 @@ export default function PostCard(props: Props) {
         </Modal>
       ) : null}
       {dialog === "details" && <PostDetails post={post} own={own && !asPublic} onClose={() => setDialog("")}
-        onChange={own && !asPublic && posts.changeAudience ? () => setDialog("audience") : undefined} />}
+        onChange={own && !asPublic && !post.poll && posts.changeAudience ? () => setDialog("audience") : undefined} />}
       {dialog === "audience" ? (
         <PostAudienceDialog post={post} onClose={() => setDialog("")}
           onChange={async (audience) => {

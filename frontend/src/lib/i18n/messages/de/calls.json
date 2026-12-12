@@ -203,5 +203,8 @@
   "summaryNoteApple": "Auf dem Gerät mit Apple Intelligence erstellt",
   "summaryNoteOffline": "Auf dem Gerät mit einem Offline-Modell erstellt",
   "summaryPending": "Die KI-Zusammenfassung kommt dazu, sobald ein Gerät, das sie erstellen kann, diesen Chat öffnet.",
-  "summaryWorking": "Der Anruf wird auf diesem Gerät zusammengefasst…"
+  "summaryWorking": "Der Anruf wird auf diesem Gerät zusammengefasst…",
+  "leaveVoiceMessage": "Sprachnachricht hinterlassen",
+  "recordVideoMessage": "Videonachricht aufnehmen",
+  "videoMessageLimit": "Videonachricht · bis zu {seconds, number} Sekunden"
 }

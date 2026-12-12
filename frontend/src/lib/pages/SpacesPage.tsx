@@ -347,7 +347,7 @@ export default function SpacesPage({
                     <Highlight text={selected.description} query={query} />
                   </p>
                   <InterestChips items={(selected.interests ?? []).map((key) => ({ key, private: false }))} mine={mine} />
-                  {selected.listingSource ? <CommunityListingSource source={selected.listingSource} website={selected.website} /> : null}
+                  {selected.listingSource ? <CommunityListingSource kind="space" source={selected.listingSource} website={selected.website} /> : null}
                   {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
                   <div
                     className={["sc-spacespage", "location"]

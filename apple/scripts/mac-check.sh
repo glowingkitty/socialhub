@@ -67,13 +67,16 @@ if (( rust )); then
 fi
 [[ -d apple/build/core/SocialHubCore.xcframework ]] || die "apple/build/core/SocialHubCore.xcframework missing (run without --skip-rust)"
 
-step "1. SocialHubKit tests"
-# A kit failure fails the check but the app build and UI tests still run, so one Mac run shows
-# every failure.
 status=0
-if ! swift test --package-path apple/SocialHubKit 2>&1 | tee "$out/kit.log" | grep -E "error:|failed|Executed .* tests" | tail -40; then :; fi
-if ! grep -qE "Executed [0-9]+ tests?" "$out/kit.log" || grep -qE "with [1-9][0-9]* failures?|error:" "$out/kit.log"; then
-  echo "SocialHubKit tests FAILED (see $out/kit.log)"; status=1
+if (( filtered )); then
+  step "1. SocialHubKit tests"; echo "skipped: a focused simulator check"
+else
+  step "1. SocialHubKit tests"
+  # A kit failure fails the check but the app build and UI tests still run.
+  if ! swift test --package-path apple/SocialHubKit 2>&1 | tee "$out/kit.log" | grep -E "error:|failed|Executed .* tests" | tail -40; then :; fi
+  if ! grep -qE "Executed [0-9]+ tests?" "$out/kit.log" || grep -qE "with [1-9][0-9]* failures?|error:" "$out/kit.log"; then
+    echo "SocialHubKit tests FAILED (see $out/kit.log)"; status=1
+  fi
 fi
 
 step "2. fixtures match the web"

@@ -1,3 +1,4 @@
+import { namingPoll } from "./PostPoll.preview";
 import type { ComposerPreview } from './PostComposer';
 import type { ModerationStanding, PublishResult } from '#lib/backend/types';
 import type { PreparedPostMedia } from '#lib/demo-post-media';
@@ -55,6 +56,12 @@ const blockedAnswer = (category: string, reason: string, flagged: { text: boolea
 });
 export default {};
 export const variants: Record<string, { preview: ComposerPreview }> = {
+  questionnaire: { preview: { audience: 'public', publicAudience: true, poll: namingPoll } },
+  audioClip: { preview: {
+    text: 'Notes from the garden.',
+    audio: { kind: 'audio', id: 'preview-clip', duration: 7, file: new Blob([], { type: 'audio/wav' }),
+      transcript: { text: 'The first seedlings are ready to move outside.', lang: 'en' } },
+  } },
   // Buffer connected (synthetic channels, crosspost-preview.ts): the picker on a public draft,
   // with what Bluesky and Instagram would refuse.
   crosspostPicker: { preview: {

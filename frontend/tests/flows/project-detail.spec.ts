@@ -36,8 +36,8 @@ test("opens a project page from a profile and returns through its linked details
   await expect(post.getByText(/^Sunday repair café update:/)).toBeVisible();
   await post.getByRole("button", { name: "Back to Projects" }).click();
 
-  await detail.getByRole("button", { name: "Explore the project’s community" }).click();
-  const space = page.getByRole("region", { name: "Community details" });
+  await detail.getByRole("button", { name: "Explore the project’s space" }).click();
+  const space = page.getByRole("region", { name: "Space details" });
   await expect(space.getByRole("heading", { name: "xHain Hack & Makespace", exact: true })).toBeVisible();
   await space.getByRole("button", { name: "Back to Projects", exact: true }).click();
   await breadcrumb.click();

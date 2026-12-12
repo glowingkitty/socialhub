@@ -10,6 +10,7 @@ import { demo } from "./demo";
 
 export const FILTER_SECTIONS = ["people", "posts", "events", "spaces", "chats"];
 export const MAP_SECTIONS = ["people", "posts", "events", "spaces"];
+const PEOPLE_SORT_KEY = "socialhub-people-sort";
 const PEOPLE_VIEW_KEY = "socialhub-people-view";
 
 function savedPeopleMap() {
@@ -22,6 +23,11 @@ function savedPeopleMap() {
   }
 }
 
+function savedPeopleSort() {
+  try { return validSort("people", localStorage.getItem(PEOPLE_SORT_KEY) ?? undefined); }
+  catch { return DEFAULT_SORT; }
+}
+
 export const floating = observable({
   /** Per section: filters differ from the defaults; the panel is open. */
   filters: {} as Record<string, { active: boolean; open: boolean; count?: number }>,
@@ -30,7 +36,7 @@ export const floating = observable({
   postsGrid: false,
   resultCounts: {} as Partial<Record<string, number>>,
   /** Per section: the list's sort ("Nearby first" by default), chosen in the filter panel. */
-  sorts: {} as Record<string, ListSort>,
+  sorts: { people: savedPeopleSort() } as Record<string, ListSort>,
 });
 
 export function sortOf(section: ListSection): ListSort {
@@ -39,6 +45,9 @@ export function sortOf(section: ListSection): ListSort {
 export function setSort(section: ListSection, sort: ListSort) {
   if (sort === DEFAULT_SORT) delete floating.sorts[section];
   else floating.sorts[section] = sort;
+  if (section === "people") {
+    try { localStorage.setItem(PEOPLE_SORT_KEY, sort); } catch { /* Storage may be disabled. */ }
+  }
 }
 
 export const filterPanelId = (section: string) => `filter-panel-${section}`;

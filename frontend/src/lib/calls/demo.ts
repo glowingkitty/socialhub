@@ -15,16 +15,17 @@
 import { demo, saveDemo } from "#lib/demo";
 import { t } from "#lib/i18n";
 import { formatTime } from "#lib/i18n/format";
-import { callLabel, calls, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
+import { callLabel, calls, keepsEndedScreen, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
 import type { CallRecord, CallTranscriptLine, CallTranscriptSection } from "#lib/types";
-import { endTone, startTone, stopTone } from "./ringtone";
+import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { demoCamera, demoScreen } from "./demo-media";
 import { canRequest, newSectionId, toggleAction, transcribeIdle, transcribeStep, transcriberOf, type TranscribeEvent } from "./transcribe";
-import { createDemoGroupCalls } from "./demo-group";
+import { createDemoGroupCalls, demoCallAnswer } from "./demo-group";
 
 /** A fixed, plausible code for the demo (the real one comes from the call's keys). */
 const DEMO_CODE = { emoji: ["🐼", "🚲", "🌙", "🔑"], names: ["panda", "bicycle", "moon", "key"] };
 const ANSWER_MS = Number(import.meta.env.VITE_SOCIALHUB_DEMO_CALL_ANSWER_MS) || 2400;
+export { demoCallAnswer, type DemoCallAnswer } from "./demo-group";
 const RING_MS = 1000;
 /** The simulated app asks this long after the call connects (and after a stop); a line per tick. */
 const ASK_MS = 1200;
@@ -174,12 +175,12 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
     call.camera = false;
     call.screen = false;
     call.streams = { local: null, camera: null, screen: null };
-    endTone();
+    endTone(reason);
     const outcome = (wasActive ? "completed" : ["declined", "missed", "cancelled", "busy"].includes(reason) ? reason : "failed") as CallRecord["outcome"];
     record(call, outcome, wasActive ? seconds : 0);
     recordTranscript(call);
     later(2500, () => {
-      if (calls.current?.id === call.id) calls.current = null;
+      if (calls.current?.id === call.id && !keepsEndedScreen(calls.current)) calls.current = null;
       calls.minimized = false;
     });
   }
@@ -191,6 +192,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
     later(600, () => {
       const c = calls.current;
       if (!c || c.phase !== "connecting") return;
+      connectTone();
       c.phase = "active";
       c.startedAt = Date.now();
       c.code = DEMO_CODE;
@@ -231,13 +233,19 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       calls.current = call;
       calls.minimized = false;
       if (media === "video") void setCamera(true);
+      startTone("ringback");
       later(RING_MS, () => {
         if (calls.current?.phase !== "calling") return;
         calls.current.phase = "ringing";
-        startTone("ringback");
       });
       later(ANSWER_MS, () => {
-        if (calls.current?.phase === "ringing" || calls.current?.phase === "calling") connect(media === "video");
+        if (calls.current?.phase !== "ringing" && calls.current?.phase !== "calling") return;
+        if (demoCallAnswer.mode === "answer") connect(media === "video");
+        else if (demoCallAnswer.mode === "decline") finish("declined");
+        else if (demoCallAnswer.mode === "busy") finish("busy");
+      });
+      later(45_000, () => {
+        if (calls.current?.id === call.id && (calls.current.phase === "ringing" || calls.current.phase === "calling")) finish("missed");
       });
     },
     incoming(chatId, options = {}) {
@@ -267,6 +275,11 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
     async decline() {
       if (inGroup()) return group.decline();
       if (calls.current?.phase === "incoming") finish("declined");
+    },
+    async leaveMessage() {
+      // The demo has no real microphone to hand over: the recorder opens its own.
+      if (calls.current && calls.current.phase !== "ended") await this.hangUp();
+      return null;
     },
     async hangUp() {
       if (inGroup()) return group.hangUp();

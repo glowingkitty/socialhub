@@ -41,7 +41,6 @@ interface Props {
  */
 export default function FilterPanel({ section, active = false, activeCount, count, onReset, children, local }: Props) {
   useStore();
-  const label = section === "spaces" ? "communities" : section;
   const id = local?.id ?? filterPanelId(section);
   const panel = useRef<HTMLDivElement>(null);
   // Map sections also sort their list here; a non-default sort counts as a filter.
@@ -77,9 +76,10 @@ export default function FilterPanel({ section, active = false, activeCount, coun
       id={id}
       ref={panel}
       popover="auto"
+      data-section={section}
       data-profile-search={!!local || undefined}
       onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
+        if (event.key !== "Escape" || (event.target instanceof Element && event.target.closest("dialog"))) return;
         event.preventDefault();
         event.stopPropagation();
         search("");
@@ -91,13 +91,14 @@ export default function FilterPanel({ section, active = false, activeCount, coun
       onToggle={(event) => {
         const expanded = event.currentTarget.matches(":popover-open");
         floating.filters[id] = { active, open: expanded, count: activeCount };
-        if (expanded) event.currentTarget.querySelector<HTMLInputElement>(".filter-search input")?.focus({ preventScroll: true });
+        if (expanded && (section !== "people" || matchMedia("(pointer: fine)").matches)) event.currentTarget.querySelector<HTMLInputElement>(".filter-search input")?.focus({ preventScroll: true });
       }}
     >
       <header className="filter-panel-header">
         <h2>{t(FILTER_KEYS[section])}</h2>
         <button aria-label={t("shell.closeFilters")} onClick={() => panel.current?.hidePopover()}>×</button>
       </header>
+      <div className="filter-panel-options">
       <label className="filter-search">
         {t(SEARCH_KEYS[section])}
         <input
@@ -112,7 +113,14 @@ export default function FilterPanel({ section, active = false, activeCount, coun
       {(local?.query ?? ui.search).trim() && count !== undefined ? (
         <p role="status">{count ? t("shell.resultCount", { count }) : t("shell.noResults")}</p>
       ) : null}
-      {sorts ? (
+      {sorts && section === "people" ? (
+        <label className="filter-search">
+          {t("shell.sort")}
+          <select value={sort} onChange={(event) => changeSort(event.currentTarget.value as ListSort)}>
+            {sorts.map((option) => <option key={option.id} value={option.id}>{t(option.labelKey)}</option>)}
+          </select>
+        </label>
+      ) : sorts ? (
         <fieldset className="filter-sort">
           <legend>{t("shell.sort")}</legend>
           <div className="filter-sort-options">
@@ -131,7 +139,8 @@ export default function FilterPanel({ section, active = false, activeCount, coun
           </div>
         </fieldset>
       ) : null}
-      <div className="filter-panel-options">{children}</div>
+      {children}
+      </div>
       <footer className="filter-panel-footer">
         <button className="button outline" onClick={() => { search(""); if (sorts) changeSort(DEFAULT_SORT); onReset(); }}>{t("shell.resetFilters")}</button>
         <button className="button primary" onClick={() => panel.current?.hidePopover()}>{t("shell.showResults")}</button>

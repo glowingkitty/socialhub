@@ -498,13 +498,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community details"
+            "value": "Space details"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community-Details"
+            "value": "Space-Details"
           }
         }
       }
@@ -8929,6 +8929,24 @@
         }
       }
     },
+    "calls.leaveVoiceMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave a voice message"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachnachricht hinterlassen"
+          }
+        }
+      },
+      "comment": "Button on the call screen when nobody answers your voice call (like FaceTime): ends the call and records a voice message."
+    },
     "calls.lineVideoBusy": {
       "extractionState": "manual",
       "localizations": {
@@ -9391,6 +9409,24 @@
           }
         }
       }
+    },
+    "calls.recordVideoMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record a video message"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videonachricht aufnehmen"
+          }
+        }
+      },
+      "comment": "Same for a video call: ends the call and records a video message."
     },
     "calls.relayGroup": {
       "extractionState": "manual",
@@ -10325,6 +10361,24 @@
       },
       "comment": "Action: start a video call"
     },
+    "calls.videoMessageLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video message · up to %1$lld seconds"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videonachricht · bis zu %1$lld Sekunden"
+          }
+        }
+      },
+      "comment": "Shown on the camera while recording a video message after an unanswered video call."
+    },
     "calls.you": {
       "extractionState": "manual",
       "localizations": {
@@ -11133,13 +11187,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mention a community, event or project"
+            "value": "Mention a space, event or project"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community, Veranstaltung oder Projekt erwähnen"
+            "value": "Space, Veranstaltung oder Projekt erwähnen"
           }
         }
       }
@@ -11392,13 +11446,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open community %1$@"
+            "value": "Open space %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community %1$@ öffnen"
+            "value": "Space %1$@ öffnen"
           }
         }
       }
@@ -15804,13 +15858,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No communities, events or projects match “%1$@”"
+            "value": "No spaces, events or projects match “%1$@”"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keine Communitys, Veranstaltungen oder Projekte passen zu „%1$@“"
+            "value": "Keinen Spaces, Veranstaltungen oder Projekte passen zu „%1$@“"
           }
         }
       }
@@ -15821,13 +15875,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No communities, events or projects yet"
+            "value": "No spaces, events or projects yet"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Noch keine Communitys, Veranstaltungen oder Projekte"
+            "value": "Noch keine Spaces, Veranstaltungen oder Projekte"
           }
         }
       }
@@ -20532,13 +20586,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communities"
+            "value": "Spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys"
+            "value": "Spaces"
           }
         }
       },
@@ -21232,6 +21286,108 @@
         }
       },
       "comment": "Audience choice in the composer: people the author has met in person"
+    },
+    "composer.audioMicrophoneError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t start recording. Check microphone access and try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme konnte nicht gestartet werden. Prüfe den Mikrofonzugriff und versuche es erneut."
+          }
+        }
+      }
+    },
+    "composer.audioPlaybackError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t play the audio clip. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Audioclip konnte nicht abgespielt werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "composer.audioRecordingError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the recording. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme konnte nicht gespeichert werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "composer.audioTranscribing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribing on this device…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird auf diesem Gerät transkribiert…"
+          }
+        }
+      }
+    },
+    "composer.audioTranscript": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcript"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkript"
+          }
+        }
+      }
+    },
+    "composer.audioTranscriptError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No transcript was generated. You can enter it below."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es wurde kein Transkript erstellt. Du kannst es unten eingeben."
+          }
+        }
+      }
     },
     "composer.backgroundFailed": {
       "extractionState": "manual",
@@ -22180,6 +22336,23 @@
         }
       }
     },
+    "composer.includeAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include audio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio hinzufügen"
+          }
+        }
+      }
+    },
     "composer.justCity": {
       "extractionState": "manual",
       "localizations": {
@@ -22261,6 +22434,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wähle eine JPEG-, PNG-, WebP-, GIF-, HEIC-, MP4-, WebM- oder MOV-Datei."
+          }
+        }
+      }
+    },
+    "composer.loudMode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loud mode"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lautmodus"
           }
         }
       }
@@ -22562,6 +22752,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ja, Label hinzufügen"
+          }
+        }
+      }
+    },
+    "composer.pauseAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip anhalten"
           }
         }
       }
@@ -23396,6 +23603,23 @@
         }
       }
     },
+    "composer.playAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip abspielen"
+          }
+        }
+      }
+    },
     "composer.post": {
       "extractionState": "manual",
       "localizations": {
@@ -23413,6 +23637,23 @@
         }
       },
       "comment": "Button (verb): publish the post"
+    },
+    "composer.postAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip"
+          }
+        }
+      }
     },
     "composer.posting": {
       "extractionState": "manual",
@@ -23529,6 +23770,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Foto- und Videovorschauen sind hier nicht verfügbar."
+          }
+        }
+      }
+    },
+    "composer.publicAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off Include audio to post the transcript to Everyone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deaktiviere Audio hinzufügen, um das Transkript mit allen zu teilen."
           }
         }
       }
@@ -23981,6 +24239,23 @@
         }
       }
     },
+    "composer.recordAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip aufnehmen"
+          }
+        }
+      }
+    },
     "composer.referenceProject": {
       "extractionState": "manual",
       "localizations": {
@@ -23994,6 +24269,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Projekt verlinken"
+          }
+        }
+      }
+    },
+    "composer.removeAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip entfernen"
           }
         }
       }
@@ -24168,6 +24460,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beitrag mit dem Label „Bezahlte Partnerschaft“ geteilt."
+          }
+        }
+      }
+    },
+    "composer.startAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start recording"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme starten"
+          }
+        }
+      }
+    },
+    "composer.stopAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop recording"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme beenden"
           }
         }
       }
@@ -29356,13 +29682,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens the community"
+            "value": "Opens the space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffnet die Community"
+            "value": "Öffnet den Space"
           }
         }
       }
@@ -31252,13 +31578,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Explore the project’s community"
+            "value": "Explore the project’s space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community des Projekts entdecken"
+            "value": "Space des Projekts entdecken"
           }
         }
       }
@@ -42215,6 +42541,23 @@
       },
       "comment": "dynamic: interest name from interests/catalog.json (id digital_rights); a short chip label"
     },
+    "interests.nameDisabilityCommunity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disability community"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behinderten-Community"
+          }
+        }
+      }
+    },
     "interests.nameDisabilityRights": {
       "extractionState": "manual",
       "localizations": {
@@ -42574,6 +42917,23 @@
         }
       },
       "comment": "dynamic: interest name from interests/catalog.json (id fair_trade); a short chip label"
+    },
+    "interests.nameFaithCommunities": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faith communities"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glaubensgemeinschaften"
+          }
+        }
+      }
     },
     "interests.nameFamilyHistory": {
       "extractionState": "manual",
@@ -44230,6 +44590,23 @@
         }
       },
       "comment": "dynamic: interest name from interests/catalog.json (id leatherwork); a short chip label"
+    },
+    "interests.nameLgbtq": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LGBTQ+"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LGBTQ+"
+          }
+        }
+      }
     },
     "interests.nameLgbtqRights": {
       "extractionState": "manual",
@@ -59038,6 +59415,40 @@
         }
       }
     },
+    "people.filterAge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Age range"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altersbereich"
+          }
+        }
+      }
+    },
+    "people.filterAny": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Any"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle"
+          }
+        }
+      }
+    },
     "people.filterClose": {
       "extractionState": "manual",
       "localizations": {
@@ -59055,6 +59466,57 @@
         }
       }
     },
+    "people.filterCommunities": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared spaces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemeinsame Spaces"
+          }
+        }
+      }
+    },
+    "people.filterConnected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbunden"
+          }
+        }
+      }
+    },
+    "people.filterConnections": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connections"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbindungen"
+          }
+        }
+      }
+    },
     "people.filterDiscover": {
       "extractionState": "manual",
       "localizations": {
@@ -59068,6 +59530,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Entdecken"
+          }
+        }
+      }
+    },
+    "people.filterDistance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distance"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernung"
+          }
+        }
+      }
+    },
+    "people.filterEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemeinsame Veranstaltungen"
           }
         }
       }
@@ -59090,6 +59586,108 @@
       },
       "comment": "Filter tab: people you follow"
     },
+    "people.filterGender": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gender"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschlecht"
+          }
+        }
+      }
+    },
+    "people.filterInPerson": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met in person"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persönlich kennengelernt"
+          }
+        }
+      }
+    },
+    "people.filterKm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Within %1$@ km"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Umkreis von %1$@ km"
+          }
+        }
+      }
+    },
+    "people.filterLanguages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Languages"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachen"
+          }
+        }
+      }
+    },
+    "people.filterMaxAge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum age"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Höchstalter"
+          }
+        }
+      }
+    },
+    "people.filterMeeting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo ihr euch kennengelernt habt"
+          }
+        }
+      }
+    },
     "people.filterMet": {
       "extractionState": "manual",
       "localizations": {
@@ -59108,6 +59706,23 @@
       },
       "comment": "Filter tab: people you are connected with (met in person)"
     },
+    "people.filterMinAge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimum age"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mindestalter"
+          }
+        }
+      }
+    },
     "people.filterNearby": {
       "extractionState": "manual",
       "localizations": {
@@ -59121,6 +59736,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "In der Nähe"
+          }
+        }
+      }
+    },
+    "people.filterOnline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met online"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online kennengelernt"
+          }
+        }
+      }
+    },
+    "people.filterShared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared spaces or events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemeinsame Spaces oder Veranstaltungen"
           }
         }
       }
@@ -59893,6 +60542,482 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suche läuft …"
+          }
+        }
+      }
+    },
+    "people.setupApproximate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an approximate city. Your street address is never needed."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle die ungefähre Stadt. Deine Straßenadresse ist dafür nicht nötig."
+          }
+        }
+      }
+    },
+    "people.setupBirthYear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your birth year first to filter by age"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge zuerst dein Geburtsjahr hinzu, um nach Alter zu filtern"
+          }
+        }
+      }
+    },
+    "people.setupBirthYearLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birth year"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geburtsjahr"
+          }
+        }
+      }
+    },
+    "people.setupCity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your approximate location first to filter by distance"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge zuerst deinen ungefähren Standort hinzu, um nach Entfernung zu filtern"
+          }
+        }
+      }
+    },
+    "people.setupCityLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stadt"
+          }
+        }
+      }
+    },
+    "people.setupCopy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy from public"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus dem öffentlichen Profil kopieren"
+          }
+        }
+      }
+    },
+    "people.setupEdit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit profile details"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profilangaben bearbeiten"
+          }
+        }
+      }
+    },
+    "people.setupGender": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your gender first to filter by gender"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge zuerst dein Geschlecht hinzu, um danach zu filtern"
+          }
+        }
+      }
+    },
+    "people.setupGenderDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Describe your gender"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beschreibe dein Geschlecht"
+          }
+        }
+      }
+    },
+    "people.setupInterests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your interests first to filter by interests"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge zuerst deine Interessen hinzu, um nach Interessen zu filtern"
+          }
+        }
+      }
+    },
+    "people.setupInvalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the value and try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überprüfe die Eingabe und versuche es erneut."
+          }
+        }
+      }
+    },
+    "people.setupLanguages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your languages first to filter by languages"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge zuerst deine Sprachen hinzu, um nach Sprachen zu filtern"
+          }
+        }
+      }
+    },
+    "people.setupLanguagesLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Languages (separate with commas)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachen (mit Kommas trennen)"
+          }
+        }
+      }
+    },
+    "people.setupMan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Man"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mann"
+          }
+        }
+      }
+    },
+    "people.setupNonBinary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non-binary"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nichtbinär"
+          }
+        }
+      }
+    },
+    "people.setupNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave blank to remove this field."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lass das Feld leer, um den Eintrag zu entfernen."
+          }
+        }
+      }
+    },
+    "people.setupOnlyFiltering": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your birth year is used for age filtering. Age is estimated from the year."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Geburtsjahr dient als Schätzwert für den Altersfilter."
+          }
+        }
+      }
+    },
+    "people.setupPreferNotToSay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prefer not to say"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Angabe"
+          }
+        }
+      }
+    },
+    "people.setupPrivate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privat"
+          }
+        }
+      }
+    },
+    "people.setupPrivateHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encrypted and shared only with people you've met in person."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschlüsselt und nur für Menschen sichtbar, die du persönlich getroffen hast."
+          }
+        }
+      }
+    },
+    "people.setupPublic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentlich"
+          }
+        }
+      }
+    },
+    "people.setupPublicAccount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to add details to your public profile."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melde dich an, um dein öffentliches Profil zu ergänzen."
+          }
+        }
+      }
+    },
+    "people.setupPublicHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown on your public profile."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird in deinem öffentlichen Profil angezeigt."
+          }
+        }
+      }
+    },
+    "people.setupSave": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speichern"
+          }
+        }
+      }
+    },
+    "people.setupSelfDescribe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Self-describe"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selbst beschreiben"
+          }
+        }
+      }
+    },
+    "people.setupTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you share"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was du teilst"
+          }
+        }
+      }
+    },
+    "people.setupUnknownCity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a recognized city."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle eine bekannte Stadt."
+          }
+        }
+      }
+    },
+    "people.setupWoman": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woman"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frau"
           }
         }
       }
@@ -61111,13 +62236,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld community here. Zoom in"
+                  "value": "%1$lld space here. Zoom in"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld communities here. Zoom in"
+                  "value": "%1$lld spaces here. Zoom in"
                 }
               }
             }
@@ -61129,13 +62254,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld Community hier. Hineinzoomen"
+                  "value": "%1$lld Space hier. Hineinzoomen"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld Communitys hier. Hineinzoomen"
+                  "value": "%1$lld Spaces hier. Hineinzoomen"
                 }
               }
             }
@@ -61152,13 +62277,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld community"
+                  "value": "%1$lld space"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld communities"
+                  "value": "%1$lld spaces"
                 }
               }
             }
@@ -61170,13 +62295,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld Community"
+                  "value": "%1$lld Space"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld Communitys"
+                  "value": "%1$lld Spaces"
                 }
               }
             }
@@ -61276,13 +62401,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community"
+            "value": "Space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community"
+            "value": "Space"
           }
         }
       },
@@ -61294,13 +62419,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community · %1$@"
+            "value": "Space · %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community · %1$@"
+            "value": "Space · %1$@"
           }
         }
       },
@@ -61608,13 +62733,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Map of communities"
+            "value": "Map of spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karte der Communitys"
+            "value": "Karte der Spaces"
           }
         }
       }
@@ -62291,13 +63416,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See communities"
+            "value": "See spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys ansehen"
+            "value": "Spaces ansehen"
           }
         }
       }
@@ -62370,6 +63495,23 @@
         }
       },
       "comment": "{name} is the directory the listing comes from"
+    },
+    "places.spaceListing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space listing"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space-Eintrag"
+          }
+        }
+      }
     },
     "places.spanHours": {
       "extractionState": "manual",
@@ -62506,13 +63648,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View %1$@ on communities map"
+            "value": "View %1$@ on spaces map"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ auf der Community-Karte ansehen"
+            "value": "%1$@ auf der Space-Karte ansehen"
           }
         }
       }
@@ -66943,13 +68085,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open community"
+            "value": "Open space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community öffnen"
+            "value": "Space öffnen"
           }
         }
       }
@@ -67294,6 +68436,319 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bild-in-Bild ist für dieses Video nicht verfügbar."
+          }
+        }
+      }
+    },
+    "posts.pollAdd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add poll"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Umfrage hinzufügen"
+          }
+        }
+      }
+    },
+    "posts.pollAddOption": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add option"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antwortoption hinzufügen"
+          }
+        }
+      }
+    },
+    "posts.pollAddQuestion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add question"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frage hinzufügen"
+          }
+        }
+      }
+    },
+    "posts.pollLoadError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Results couldn’t load."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Ergebnisse konnten nicht geladen werden."
+          }
+        }
+      }
+    },
+    "posts.pollLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading results…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ergebnisse werden geladen …"
+          }
+        }
+      }
+    },
+    "posts.pollOption": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Option %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antwortoption %1$@"
+          }
+        }
+      }
+    },
+    "posts.pollPoll": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poll"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Umfrage"
+          }
+        }
+      }
+    },
+    "posts.pollPublic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Everyone to publish a poll."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle Alle, um eine Umfrage zu veröffentlichen."
+          }
+        }
+      }
+    },
+    "posts.pollQuestion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Question %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frage %1$@"
+          }
+        }
+      }
+    },
+    "posts.pollRemove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove poll"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Umfrage entfernen"
+          }
+        }
+      }
+    },
+    "posts.pollRemoveOption": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove option %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antwortoption %1$@ entfernen"
+          }
+        }
+      }
+    },
+    "posts.pollRemoveQuestion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove question %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frage %1$@ entfernen"
+          }
+        }
+      }
+    },
+    "posts.pollSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answers saved."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antworten gespeichert."
+          }
+        }
+      }
+    },
+    "posts.pollUpdate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update answers"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antworten aktualisieren"
+          }
+        }
+      }
+    },
+    "posts.pollVote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit answers"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antworten senden"
+          }
+        }
+      }
+    },
+    "posts.pollVoteError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answers couldn’t be saved."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Antworten konnten nicht gespeichert werden."
+          }
+        }
+      }
+    },
+    "posts.pollVotes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld vote"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld votes"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Stimme"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Stimmen"
+                }
+              }
+            }
           }
         }
       }
@@ -77233,6 +78688,40 @@
         }
       }
     },
+    "requests.a11yOptions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More options for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Optionen für %1$@"
+          }
+        }
+      }
+    },
+    "requests.a11yPosition": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request %1$@ of %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfrage %1$@ von %2$@"
+          }
+        }
+      }
+    },
     "requests.a11yUnblock": {
       "extractionState": "manual",
       "localizations": {
@@ -77848,6 +79337,40 @@
         }
       }
     },
+    "requests.followUpHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also block or report them?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch blockieren oder melden?"
+          }
+        }
+      }
+    },
+    "requests.followUpLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block or report %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ blockieren oder melden"
+          }
+        }
+      }
+    },
     "requests.meetAccept": {
       "extractionState": "manual",
       "localizations": {
@@ -77992,13 +79515,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These people say you’ve met"
+            "value": "Says you’ve met"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Personen sagen, ihr habt euch getroffen"
+            "value": "Sagt, ihr habt euch getroffen"
           }
         }
       }
@@ -78021,43 +79544,19 @@
       },
       "comment": "Button on a profile: send a message"
     },
-    "requests.moreCount": {
+    "requests.metAt": {
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld more request"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld more requests"
-                }
-              }
-            }
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met at %1$@"
           }
         },
         "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld weitere Anfrage"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld weitere Anfragen"
-                }
-              }
-            }
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getroffen: %1$@"
           }
         }
       }
@@ -78474,6 +79973,23 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "requests.position": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ of %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ von %2$@"
           }
         }
       }
@@ -79348,6 +80864,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jemand"
+          }
+        }
+      }
+    },
+    "requests.stackLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfragen"
+          }
+        }
+      }
+    },
+    "requests.stackSwipeHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe right to accept, left to decline."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach rechts wischen zum Annehmen, nach links zum Ablehnen."
           }
         }
       }
@@ -83377,13 +84927,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Profiles, events, communities and posts can appear in system search. The index stays on this device. Turning this off removes it."
+            "value": "Profiles, events, spaces and posts can appear in system search. The index stays on this device. Turning this off removes it."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Profile, Events, Communitys und Beiträge können in der Systemsuche erscheinen. Das Suchverzeichnis bleibt auf diesem Gerät. Wenn du die Funktion ausschaltest, wird es entfernt."
+            "value": "Profile, Events, Spaces und Beiträge können in der Systemsuche erscheinen. Das Suchverzeichnis bleibt auf diesem Gerät. Wenn du die Funktion ausschaltest, wird es entfernt."
           }
         }
       }
@@ -84114,13 +85664,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add community"
+            "value": "Add space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community hinzufügen"
+            "value": "Space hinzufügen"
           }
         }
       }
@@ -84749,13 +86299,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filter communities"
+            "value": "Filter spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys filtern"
+            "value": "Spaces filtern"
           }
         }
       }
@@ -84942,13 +86492,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community"
+            "value": "Space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community"
+            "value": "Space"
           }
         }
       },
@@ -85165,13 +86715,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New community"
+            "value": "New space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Neue Community"
+            "value": "Neuer Space"
           }
         }
       }
@@ -85675,13 +87225,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search communities"
+            "value": "Search spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys suchen"
+            "value": "Spaces suchen"
           }
         }
       }
@@ -85830,13 +87380,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community added."
+            "value": "Space added."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community hinzugefügt."
+            "value": "Space hinzugefügt."
           }
         }
       }
@@ -85847,13 +87397,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your community has been added to the demo."
+            "value": "Your space has been added to the demo."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine Community wurde zur Demo hinzugefügt."
+            "value": "Dein Space wurde zur Demo hinzugefügt."
           }
         }
       }
@@ -85864,13 +87414,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community name"
+            "value": "Space name"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name der Community"
+            "value": "Name des Space"
           }
         }
       }
@@ -85915,13 +87465,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communities around"
+            "value": "Spaces around"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys rund um"
+            "value": "Spaces rund um"
           }
         }
       },
@@ -85933,13 +87483,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communities nearby"
+            "value": "Spaces nearby"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys in der Nähe"
+            "value": "Spaces in der Nähe"
           }
         }
       },
@@ -86225,13 +87775,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add community"
+            "value": "Add space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community hinzufügen"
+            "value": "Space hinzufügen"
           }
         }
       }
@@ -86242,13 +87792,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your community has been added to the demo."
+            "value": "Your space has been added to the demo."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine Community wurde zur Demo hinzugefügt."
+            "value": "Dein Space wurde zur Demo hinzugefügt."
           }
         }
       }
@@ -86276,13 +87826,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All communities"
+            "value": "All spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alle Communitys"
+            "value": "Alle Spaces"
           }
         }
       }
@@ -86327,13 +87877,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communities"
+            "value": "Spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys"
+            "value": "Spaces"
           }
         }
       }
@@ -86344,13 +87894,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No communities match your search."
+            "value": "No spaces match your search."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zu deiner Suche passen keine Communitys."
+            "value": "Zu deiner Suche passen keine Spaces."
           }
         }
       }
@@ -86361,13 +87911,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There are no communities yet."
+            "value": "There are no spaces yet."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Es gibt noch keine Communitys."
+            "value": "Es gibt noch keine Spaces."
           }
         }
       }
@@ -86378,13 +87928,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You haven’t saved any matching communities yet."
+            "value": "You haven’t saved any matching spaces yet."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du hast noch keine passenden Communitys gespeichert."
+            "value": "Du hast noch keine passenden Spaces gespeichert."
           }
         }
       }
@@ -86412,13 +87962,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community name"
+            "value": "Space name"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name der Community"
+            "value": "Name des Space"
           }
         }
       }
@@ -86447,13 +87997,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filter communities"
+            "value": "Filter spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys filtern"
+            "value": "Spaces filtern"
           }
         }
       }
@@ -86464,13 +88014,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading the community…"
+            "value": "Loading the space…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community wird geladen …"
+            "value": "Space wird geladen …"
           }
         }
       }
@@ -86499,13 +88049,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communities nearby"
+            "value": "Spaces nearby"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys in der Nähe"
+            "value": "Spaces in der Nähe"
           }
         }
       }
@@ -86550,13 +88100,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No website is available for this community."
+            "value": "No website is available for this space."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für diese Community ist keine Website verfügbar."
+            "value": "Für diesen Space ist keine Website verfügbar."
           }
         }
       }
@@ -86567,13 +88117,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No website is provided for this sample community."
+            "value": "No website is provided for this sample space."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für diese Beispiel-Community gibt es keine Website."
+            "value": "Für diesen Beispiel-Space gibt es keine Website."
           }
         }
       }
@@ -86637,13 +88187,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search communities"
+            "value": "Search spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys suchen"
+            "value": "Spaces suchen"
           }
         }
       }
@@ -86654,13 +88204,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search communities…"
+            "value": "Search spaces…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys suchen …"
+            "value": "Spaces suchen …"
           }
         }
       }
@@ -86671,13 +88221,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to save a community."
+            "value": "Sign in to save a space."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Melde dich an, um eine Community zu speichern."
+            "value": "Melde dich an, um einen Space zu speichern."
           }
         }
       }
@@ -86688,13 +88238,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community saved."
+            "value": "Space saved."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community gespeichert."
+            "value": "Space gespeichert."
           }
         }
       }
@@ -86705,13 +88255,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community removed from saved."
+            "value": "Space removed from saved."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community aus deinen gespeicherten Communitys entfernt."
+            "value": "Space aus deinen gespeicherten Spaces entfernt."
           }
         }
       }
@@ -86739,13 +88289,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This community isn’t available"
+            "value": "This space isn’t available"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Community ist nicht verfügbar"
+            "value": "Dieser Space ist nicht verfügbar"
           }
         }
       }
@@ -93428,6 +94978,23 @@
         }
       }
     },
+    "voice.speechDownloadAmount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ MB of %2$@ MB downloaded"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ MB von %2$@ MB geladen"
+          }
+        }
+      }
+    },
     "voice.speechDownloadAsk": {
       "extractionState": "manual",
       "localizations": {
@@ -93462,6 +95029,23 @@
         }
       }
     },
+    "voice.speechDownloadDetails": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech model download"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachmodell-Download"
+          }
+        }
+      }
+    },
     "voice.speechDownloadFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -93485,13 +95069,47 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supertonic 3 needs a one-time %1$@ download. Messages are spoken on this device. You can remove the model in Settings → Storage."
+            "value": "Supertonic 3 needs a one-time %1$@ download. It uses Wi-Fi by default. Messages are spoken on this device. You can remove the model in Settings → Storage."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supertonic 3 muss einmalig heruntergeladen werden (%1$@). Nachrichten werden auf diesem Gerät vorgelesen. Unter Einstellungen → Speicher kannst du das Modell entfernen."
+            "value": "Supertonic 3 muss einmalig heruntergeladen werden (%1$@). Der Download nutzt standardmäßig WLAN. Nachrichten werden auf diesem Gerät vorgelesen. Unter Einstellungen → Speicher kannst du das Modell entfernen."
+          }
+        }
+      }
+    },
+    "voice.speechDownloadProgress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech download, %1$lld%%. Show details"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachmodell-Download, %1$lld %%. Details anzeigen"
+          }
+        }
+      }
+    },
+    "voice.speechDownloadSpeed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ MB/s"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ MB/s"
           }
         }
       }
@@ -93628,6 +95246,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Das Sprachmodell ist nicht verfügbar."
+          }
+        }
+      }
+    },
+    "voice.speechWaitingForWifi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for Wi-Fi…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warten auf WLAN …"
           }
         }
       }
@@ -94719,13 +96354,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community listing"
+            "value": "Space listing"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community-Eintrag"
+            "value": "Space-Eintrag"
           }
         }
       }
@@ -95340,13 +96975,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community listing from %1$@"
+            "value": "Listing from %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community-Eintrag von %1$@"
+            "value": "Eintrag von %1$@"
           }
         }
       }

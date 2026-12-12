@@ -801,7 +801,7 @@ public final class CallEngine: CallSurface {
             try? await self?.sleep(.milliseconds(2500))
             guard let self else { return }
             if self.session === s { self.session = nil }
-            if self.current?.id == s.view.id, self.current?.phase == .ended { self.current = nil }
+            if self.current?.id == s.view.id, self.current?.phase == .ended, self.current?.keepsEndedScreen != true { self.current = nil }
             self.minimized = false
         }
     }
@@ -1255,6 +1255,10 @@ public final class DemoCallEngine: CallSurface {
     /// the app leaves this off.
     @ObservationIgnored public var postQuantum = false
     @ObservationIgnored public var recordTranscript: ((CallView, CallTranscriptRecord) -> Void)?
+    /// How the simulated person answers your call (`-SHCallAnswer never|decline|busy`, web
+    /// `?callAnswer=`): "Leave a message" (LeaveMessage.swift) shows when they don't.
+    public enum Answer: String, Sendable { case answer, never, decline, busy }
+    @ObservationIgnored public var answer: Answer = .answer
     @ObservationIgnored var asksLeft = 0
     @ObservationIgnored var demoRun: (section: String, start: Date, lines: [CallTranscriptLine], next: Int)?
     @ObservationIgnored var demoSections: [CallTranscriptSection] = []
@@ -1396,7 +1400,7 @@ public final class DemoCallEngine: CallSurface {
         }
 
         later(2500) { [weak self] in
-            if self?.current?.id == call.id { self?.current = nil }
+            if self?.current?.id == call.id, self?.current?.keepsEndedScreen != true { self?.current = nil }
             self?.minimized = false
         }
     }
@@ -1421,9 +1425,22 @@ public final class DemoCallEngine: CallSurface {
         minimized = false
         later(1000) { [weak self] in if self?.current?.phase == .calling { self?.current?.phase = .ringing } }
         later(2400) { [weak self] in
-            if self?.current?.phase == .ringing || self?.current?.phase == .calling { self?.connect(camera: media == .video) }
+            guard let self, self.current?.phase == .ringing || self.current?.phase == .calling else { return }
+            switch self.answer {
+            case .answer: self.connect(camera: media == .video)
+            case .decline: self.finish(.declined)
+            case .busy: self.finish(.busy)
+            case .never: break
+            }
+        }
+        // Nobody answers within the ring time: missed (the live engine's 45 seconds).
+        later(45_000) { [weak self] in
+            if self?.current?.phase == .ringing || self?.current?.phase == .calling { self?.finish(.missed) }
         }
     }
+    /// "Leave a voice message" / "Record a video message": end the attempt (the demo has no
+    /// microphone or camera to hand over; the recorder opens its own).
+    public func leaveMessage() async { await hangUp() }
     public func incoming(chatId: String, video: Bool = false, screen: Bool = false) {
         if let c = current, c.phase != .ended { return }
         if groupChat?(chatId) != nil { return demoGroup.incoming(chatId: chatId, video: video) }

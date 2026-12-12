@@ -34,6 +34,114 @@ final class PostComposerUITests: SocialHubUITestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", value)).firstMatch
     }
 
+    func testQuestionnaireDraftAndBallot() {
+        snapshots("questionnaire") { app in
+            let question = element(app, "post-poll-question-0")
+            waitFor(question)
+            XCTAssertEqual(question.value as? String, "What should we call the neighbourhood garden?")
+            XCTAssertTrue(element(app, "share-post").isEnabled)
+        }
+
+        let app = preview("questionnaire")
+        element(app, "share-post").tap()
+        let latest = app.buttons.matching(identifier: "latest-own-row")
+            .matching(NSPredicate(format: "label CONTAINS %@", "What should we call the neighbourhood garden?")).firstMatch
+        waitFor(latest)
+        latest.tap()
+        let first = app.buttons["post-poll-choice-0-0"]
+        let second = app.buttons["post-poll-choice-1-1"]
+        let submit = app.buttons["post-poll-submit"]
+        waitFor(submit)
+        XCTAssertFalse(submit.isEnabled)
+        first.tap()
+        XCTAssertFalse(submit.isEnabled)
+        second.tap()
+        XCTAssertTrue(submit.isEnabled)
+        submit.tap()
+        waitFor(element(app, "post-poll-saved"))
+        XCTAssertTrue(first.isSelected)
+        XCTAssertFalse(submit.isEnabled)
+        snapshot(app, "\(device)-light-post-poll-voted")
+    }
+
+    func testAudioClipDraft() {
+        snapshots("audioClip") { app in
+            let include = element(app, "post-include-audio")
+            let transcript = element(app, "post-audio-transcript")
+            waitFor(transcript)
+            XCTAssertTrue(include.isSelected)
+            include.tap()
+            XCTAssertFalse(include.isSelected)
+            XCTAssertEqual(transcript.value as? String, "The first seedlings are ready to move outside.")
+            include.tap()
+            XCTAssertTrue(include.isSelected)
+        }
+    }
+
+    func testRecordPostAudioAndPlayFromTheFeed() {
+        let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber"])
+        let more = element(app, "post-more")
+        waitFor(more)
+        more.tap()
+        let record = element(app, "post-record-audio")
+        waitFor(record)
+        record.tap()
+        let start = element(app, "post-audio-record")
+        waitFor(start)
+        snapshot(app, "\(device)-light-post-audio-recorder")
+        start.tap()
+        waitFor(element(app, "post-audio-elapsed"))
+        start.tap()
+        waitFor(element(app, "post-audio-transcript"))
+        XCTAssertTrue(element(app, "post-include-audio").isSelected)
+        element(app, "share-post").tap()
+        let play = element(app, "post-audio-play")
+        waitFor(play)
+        XCTAssertEqual(play.label, "Play audio clip")
+        play.tap()
+        let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Pause audio clip"), object: play)
+        XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 5), .completed)
+        snapshot(app, "\(device)-light-post-audio-playback")
+    }
+
+    /// Owner bug, 11 Dec 2026: no schedule clock in the post toolbar (web
+    /// tests/flows/post-composer-toolbar.spec.ts); Scheduled posts is in "…".
+    func testToolbarHasNoScheduleButtonAndMoreListsScheduledPosts() {
+        let app = launch(section: "posts")
+        let more = element(app, "post-more")
+        waitFor(more)
+        XCTAssertFalse(element(app, "schedule-clock").exists)
+        more.tap()
+        let scheduled = element(app, "post-scheduled")
+        waitFor(scheduled)
+        scheduled.tap()
+        waitFor(app.staticTexts["Scheduled posts"])
+    }
+
+    /// Owner bug, 11 Dec 2026: the clip renders inside the latest post card, not below it.
+    func testClipSitsInsideTheLatestPostCard() {
+        let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber"])
+        let more = element(app, "post-more")
+        waitFor(more)
+        more.tap()
+        let record = element(app, "post-record-audio")
+        waitFor(record)
+        record.tap()
+        let start = element(app, "post-audio-record")
+        waitFor(start)
+        start.tap()
+        waitFor(element(app, "post-audio-elapsed"))
+        start.tap()
+        waitFor(element(app, "post-audio-transcript"))
+        element(app, "share-post").tap()
+        let row = element(app, "latest-own-row")
+        let play = element(app, "post-audio-play")
+        waitFor(play)
+        waitFor(row)
+        XCTAssertLessThan(play.frame.minY - row.frame.maxY, 24, "the clip follows the row inside the card")
+        XCTAssertGreaterThanOrEqual(play.frame.minX, row.frame.minX)
+    }
+
     func testOutsideTapCollapsesComposerAndKeepsDraft() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts")

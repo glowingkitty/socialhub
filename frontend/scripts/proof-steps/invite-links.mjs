@@ -33,6 +33,10 @@ export default async function steps(page, { caption, checkpoint }) {
   await pause(page, 900);
   caption("The bottom circle only while requests are pending");
   await share.getByRole("button", { name: /people say you’ve met/ }).click();
+  // One request stack: the demo's message request comes first; decline it to reach "says you've met".
+  await page.getByTestId("message-request-card").or(page.getByTestId("request-card")).first().waitFor();
+  if (await page.getByTestId("message-request-card").isVisible())
+    await page.getByRole("button", { name: /^Decline message request from/ }).click();
   await page.getByTestId("request-card").waitFor();
   await pause(page, 1400);
   await checkpoint?.("cards");

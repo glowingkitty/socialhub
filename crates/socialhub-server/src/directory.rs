@@ -114,6 +114,8 @@ struct Row {
     about: Option<String>,
     links: Option<Value>,
     story: Option<Value>,
+    interests: Option<Value>,
+    filter_profile: Option<Value>,
 }
 impl Row {
     fn view(self, keys: bool) -> Value {
@@ -123,6 +125,8 @@ impl Row {
             "photo_version": self.photo_version, "background_version": self.background_version,
             "background_crop": self.background_crop,
             "message_requests": self.message_requests_open,
+            "interests": self.interests,
+            "filter_profile": self.filter_profile,
             // Draws the generated avatar (docs/specs/generated-avatars.md); a public key.
             "signing_public_key": self.signing_public_key,
         });
@@ -169,7 +173,9 @@ SELECT * FROM (
          a.created_at,
          nullif(left(a.public_profile::jsonb->>'about', 500), '') AS about,
          a.public_profile::jsonb->'links' AS links,
-         a.public_profile::jsonb->'story' AS story
+         a.public_profile::jsonb->'story' AS story,
+         a.public_profile::jsonb->'interests' AS interests,
+         a.public_profile::jsonb->'filter_profile' AS filter_profile
   FROM accounts a
   LEFT JOIN profile_images image ON image.account_id = a.id AND image.kind = 'public'
   LEFT JOIN profile_images background ON background.account_id = a.id AND background.kind = 'background'
@@ -303,6 +309,7 @@ fn own_view(a: &Account) -> Value {
         "username": a.username,
         "about": p["about"].as_str().filter(|v| !v.is_empty()),
         "links": p["links"].as_array().cloned().unwrap_or_default(),
+        "filter_profile": p["filter_profile"],
         "story": p["story"].as_array().cloned().unwrap_or_default(),
     })
 }
@@ -334,6 +341,28 @@ struct PublicProfile {
     /// The About me story's public items, in order (`crate::about_story`).
     #[serde(default, deserialize_with = "sent")]
     story: Option<Option<Vec<Value>>>,
+    #[serde(default, deserialize_with = "sent")]
+    filter_profile: Option<Option<PublicFilterProfile>>,
+}
+
+/// Birth year is intentionally absent from the public profile shape.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PublicFilterProfile {
+    #[serde(default)]
+    city: Option<String>,
+    #[serde(default)]
+    languages: Option<Vec<String>>,
+    #[serde(default)]
+    gender: Option<PublicGender>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PublicGender {
+    kind: String,
+    #[serde(default)]
+    description: Option<String>,
 }
 
 /// A messenger link the owner marked public: the contact model's shape, reduced.
@@ -438,6 +467,53 @@ async fn set_own(
             )
         }
     };
+    let filter_profile = match d.filter_profile {
+        None => None,
+        Some(None) => Some(None),
+        Some(Some(fields)) => {
+            let mut value = serde_json::Map::new();
+            if let Some(city) = clean(fields.city, CITY_CHARS)? {
+                value.insert("city".into(), json!(city));
+            }
+            if let Some(languages) = fields.languages {
+                if languages.len() > 20 {
+                    return Err(ApiError::invalid("invalid_languages"));
+                }
+                let mut valid = Vec::new();
+                for language in languages {
+                    if let Some(language) = clean(Some(language), 40)? {
+                        valid.push(language);
+                    }
+                }
+                if !valid.is_empty() {
+                    value.insert("languages".into(), json!(valid));
+                }
+            }
+            if let Some(gender) = fields.gender {
+                match gender.kind.as_str() {
+                    "woman" | "man" | "nonBinary" => {
+                        value.insert("gender".into(), json!({"kind": gender.kind}));
+                    }
+                    "selfDescribe" => {
+                        let description = clean(gender.description, 80)?
+                            .ok_or_else(|| ApiError::invalid("invalid_gender"))?;
+                        if a.public_profile["filter_profile"]["gender"]["description"]
+                            != description
+                        {
+                            check_about(&s, &description).await?;
+                        }
+                        value.insert(
+                            "gender".into(),
+                            json!({"kind": gender.kind, "description": description}),
+                        );
+                    }
+                    "preferNotToSay" => {}
+                    _ => return Err(ApiError::invalid("invalid_gender")),
+                }
+            }
+            Some(Some(Value::Object(value)).filter(|value| value != &json!({})))
+        }
+    };
     let story = d
         .story
         .map(|list| crate::about_story::normalize(list.unwrap_or_default()))
@@ -462,7 +538,9 @@ async fn set_own(
         profile = json!({});
     }
     let o = profile.as_object_mut().expect("object");
-    let changes: [(&str, Option<Option<Value>>); 6] = [
+    let filters_changed = filter_profile.is_some();
+    let changes: [(&str, Option<Option<Value>>); 7] = [
+        ("filter_profile", filter_profile),
         ("name", name.map(|v| v.map(Value::from))),
         ("city", city.map(|v| v.map(Value::from))),
         (
@@ -499,6 +577,16 @@ async fn set_own(
         .bind(&profile)
         .execute(&mut *tx)
         .await?;
+    if filters_changed {
+        sqlx::query("SELECT id FROM accounts WHERE id IN (SELECT owner_id FROM connections WHERE peer_id=$1) ORDER BY id FOR UPDATE")
+            .bind(&a.id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE connections SET revision=revision WHERE peer_id=$1")
+            .bind(&a.id)
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
     let a = Account {
         public_profile: profile,

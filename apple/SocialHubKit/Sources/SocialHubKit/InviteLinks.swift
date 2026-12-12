@@ -151,11 +151,6 @@ public enum RequestCopy {
         }
     }
 
-    /// Under the card: the other requests waiting; nil when none.
-    public static func more(_ count: Int) -> String? {
-        count <= 0 ? nil : L10n.Requests.moreCount(count: count)
-    }
-
     /// The share screen's bottom circle while requests are pending.
     public static func pending(_ count: Int) -> String {
         L10n.Requests.pendingSaysMet(count: count)
@@ -174,10 +169,18 @@ public enum RequestCopy {
 /// The demo's connection requests (fixtures): a few fixture people "say you've met".
 public enum DemoRequests {
     public static let requesters = ["amina", "sofia", "ellie"]
+    /// Where and how many days ago each demo requester says you met (web DEMO_MET; fixture content).
+    public static let met: [String: (place: String, daysAgo: Double)] = [
+        "amina": ("Mauerpark flea market", 2), // i18n-ignore: fixture place name
+        "sofia": ("Climbing gym", 5), // i18n-ignore: fixture place name
+        "ellie": ("Kiez book swap", 1), // i18n-ignore: fixture place name
+    ]
 
-    static func view(_ person: Person) -> PendingRequest {
+    static func view(_ person: Person, now: Date = Date()) -> PendingRequest {
         let name = person.privateName.flatMap { $0.isEmpty ? nil : $0 } ?? ProfileInfo.firstName(person.name)
-        return PendingRequest(id: "demo-request-\(person.id)", personId: person.id, name: name, avatar: person.avatar, via: "qr")
+        let met = Self.met[person.id]
+        return PendingRequest(id: "demo-request-\(person.id)", personId: person.id, name: name, avatar: person.avatar, via: "qr",
+                              place: met?.place, sentAt: met.map { now.addingTimeInterval(-$0.daysAgo * 86_400) })
     }
 
     /// Requests still open: not rejected and not connected.

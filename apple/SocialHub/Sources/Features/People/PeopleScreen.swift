@@ -3,7 +3,7 @@
 // Leipzig", "People you've met in other cities", then "Other people" for everyone you haven't
 // met, demo filler last). Saved contacts and live connections join the same circles, then the
 // public People directory (docs/specs/message-requests.md), loaded a page at a time near the end
-// (DirectoryMoreView). "Wants to message you" and "These people say you've met" come first. Tiles
+// (DirectoryMoreView). The one request stack ("Wants to message you" and "Says you've met", PeopleRequestsView) comes first. Tiles
 // share the Posts grid dimensions and open the person or saved contact.
 //
 // Web counterparts: frontend/src/lib/pages/PeoplePage.tsx, PeoplePage.css,
@@ -12,7 +12,7 @@
 // PeopleGroup.tsx, ProfileCard.tsx, FilterPanel.tsx, RequestCards.tsx, frontend/src/lib/circles.ts,
 // list-groups.ts, contact-cards.ts, people-map.ts, demo-settings.ts, frontend/src/lib/interests.ts,
 // frontend/src/lib/components/InterestFilter.tsx (the Interests group; sorting inside each circle),
-// MessageRequestCards.tsx, DirectoryMore.tsx, DirectoryMore.css, frontend/src/lib/public-directory.ts
+// PeopleRequests.tsx, DirectoryMore.tsx, DirectoryMore.css, frontend/src/lib/public-directory.ts
 import SwiftUI
 import SocialHubKit
 
@@ -22,10 +22,6 @@ struct PeopleScreen: View {
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.shellMetrics) private var metrics
 
-    /// Relationship tab and interest chips of the filter panel (web page state), kept in the
-    /// model so the filter button can count them.
-    private var filter: CircleFilter { model.peopleFilter }
-    private var interests: [String] { model.sectionInterests[.people] ?? [] }
     @State private var compactCards = false
     private let guestDataPreview = ProcessInfo.processInfo.arguments.contains("-SHGuestDataPreview")
     /// The guest intro (fixture guest preview, or a live guest without an account).
@@ -41,7 +37,7 @@ struct PeopleScreen: View {
     }
 
     var body: some View {
-        let result = model.peopleListing(filter: filter, interests: interests)
+        let result = model.peopleListing(filter: model.peopleFilter, interests: model.activePeopleInterests)
         let mapOn = model.hasSectionItems(.people) && model.mapMode.contains(.people)
         ZStack {
             if mapOn {
@@ -56,14 +52,9 @@ struct PeopleScreen: View {
                     .accessibilityAction(named: compactCards ? "Use larger cards" : "Use smaller cards") { compactCards.toggle() }
                     .transition(.opacity)
             }
-            if model.overlay == .filter {
-                filterPanel(interestOptions: result.interests, mapOn: mapOn)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
-                    .zIndex(5)
-            }
+
         }
         .animation(Motion.small(reduced: reduced), value: mapOn)
-        .animation(Motion.small(reduced: reduced), value: model.overlay == .filter)
         .task { try? await model.guest.live?.refreshConnections() }
         .task(id: model.showsPublicPreview) { await model.loadPublicPreview() }
         // The public People directory for this viewer and city (a new key starts over).
@@ -89,13 +80,11 @@ struct PeopleScreen: View {
         return SectionScroll(identifier: "people-list", topGap: 0,
                              collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header) {
             VStack(alignment: .leading, spacing: 0) {
-                // "Wants to message you" first (docs/specs/message-requests.md; its own stack,
-                // never for guests), then "These people say you've met" (docs/specs/invite-links.md):
-                // one card at a time each (web MessageRequestCards, RequestCards).
-                if !showsIntro {
-                    MessageRequestCardsView(requests: model.messageRequestCards, availableWidth: metrics.contentWidth)
-                }
-                RequestCardsView(requests: model.requestCards, availableWidth: metrics.contentWidth)
+                // One request stack (docs/specs/message-requests.md "One request stack"): "Wants to
+                // message you" (never for guests) and "Says you've met" (docs/specs/invite-links.md),
+                // one card at a time with "1 of N" (web PeopleRequests).
+                PeopleRequestsView(messages: showsIntro ? [] : model.messageRequestCards, meet: model.requestCards,
+                                   availableWidth: metrics.contentWidth)
                 if groups.isEmpty && !model.directoryShowsMore {
                     Text(L10n.People.noMatch)
                         .font(.lexend(14))
@@ -142,28 +131,6 @@ struct PeopleScreen: View {
         .accessibilityElement(children: .contain)
     }
 
-    // MARK: Filter panel
-
-    private func filterPanel(interestOptions: [String], mapOn: Bool) -> some View {
-        FilterPanel(section: .people, sort: model.listSortBinding(for: .people), onReset: resetFilters) {
-            FilterOptionGroup(hint: L10n.People.view) {
-                FilterChip(title: L10n.People.viewGrid, selected: !mapOn, identifier: "people-view-grid") { setMap(false) }
-                FilterChip(title: L10n.People.viewMap, selected: mapOn, identifier: "people-view-map") { setMap(true) }
-            }
-            .padding(.bottom, 20)
-            FilterOptionGroup(hint: L10n.People.connections) {
-                ForEach(CircleFilter.allCases, id: \.self) { value in
-                    FilterChip(title: value.label, selected: filter == value, identifier: "people-filter-\(value.rawValue)",
-                               audience: AudienceKind(circleFilter: value)) {
-                        model.peopleFilter = value
-                    }
-                }
-            }
-            .padding(.bottom, 20)
-            InterestFilterGroup(options: interestOptions, selected: model.interestsBinding(for: .people), mine: model.myInterestKeys)
-        }
-    }
-
     // MARK: Actions
 
     private func open(_ id: String) {
@@ -171,11 +138,4 @@ struct PeopleScreen: View {
         animate(reduced, Motion.page(reduced:)) { model.openPeopleCard(id, replacesPane: replacesPane) }
     }
 
-    private func setMap(_ on: Bool) {
-        animate(reduced, Motion.small(reduced:)) { model.setPeopleMap(on) }
-    }
-
-    private func resetFilters() {
-        model.resetSectionFilters(.people)
-    }
 }

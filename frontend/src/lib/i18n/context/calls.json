@@ -22,5 +22,8 @@
   "videoCall": "Action: start a video call",
   "a11yNotAvailable": "Accessibility value of the locked call button",
   "a11yUnavailable": "Accessibility value of the greyed-out Transcribe button",
-  "callKitFallbackTitle": "Incoming call name in the system call screen before the caller’s name is known"
+  "callKitFallbackTitle": "Incoming call name in the system call screen before the caller’s name is known",
+  "leaveVoiceMessage": "Button on the call screen when nobody answers your voice call (like FaceTime): ends the call and records a voice message.",
+  "recordVideoMessage": "Same for a video call: ends the call and records a video message.",
+  "videoMessageLimit": "Shown on the camera while recording a video message after an unanswered video call."
 }

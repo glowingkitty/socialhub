@@ -44,7 +44,7 @@ public struct PostDocument: Codable, Hashable, Sendable {
 }
 
 public struct PreparedPostMedia: Codable, Hashable, Identifiable, Sendable {
-    public enum Kind: String, Codable, Sendable { case image, video }
+    public enum Kind: String, Codable, Sendable { case image, video, audio }
 
     public var id: String
     public var kind: Kind
@@ -54,6 +54,7 @@ public struct PreparedPostMedia: Codable, Hashable, Identifiable, Sendable {
     public var width: Int
     public var height: Int
     public var duration: Double?
+    public var audioTranscript: PostAudioTranscript?
     public var drawing: DrawingVectors?
     public var fromCamera: Bool?
     public var document: PostDocument? = nil
@@ -71,6 +72,7 @@ public struct PreparedPostMedia: Codable, Hashable, Identifiable, Sendable {
     }
 
     public var isVideo: Bool { kind == .video }
+    public var isAudio: Bool { kind == .audio }
     /// Chunks before the core counted them.
     public var estimatedChunks: Int { max(1, Int((Double(fileBytes) / Double(PostMediaLimits.chunkBytes)).rounded(.up))) }
 }
@@ -126,7 +128,7 @@ public struct PostDraftFiles: Sendable, Equatable {
 
     /// Every file `media` needs is on disk (a restored draft drops attachments that lost files).
     public func complete(_ media: PreparedPostMedia) -> Bool {
-        var parts: [PreparedPart] = [.full, .thumb, .feed]
+        var parts: [PreparedPart] = media.isAudio ? [.full] : [.full, .thumb, .feed]
         if media.hasPoster { parts.append(.poster) }
         if media.document != nil { parts.append(.document) }
         parts += (0..<media.keyframes).map(PreparedPart.keyframe)
@@ -255,7 +257,7 @@ public final class PostUploadQueue {
                 var options: JSONValue = [:]
                 if let chat { options["chat"] = .string(chat) }
                 else if entry.wantsMarker { options["ai"] = .bool(true) }
-                let begun = try await core("media_begin", options, try await read(item, .full))
+                let begun = try await core(item.isAudio ? "post_audio_begin" : "media_begin", options, try await read(item, .full))
                 entry.marked = entry.wantsMarker
                 guard let handle = begun["handle"].text else { throw CoreError("invalid_media_handle") }
                 entry.handle = handle
@@ -264,7 +266,7 @@ public final class PostUploadQueue {
                 set(entry, MediaUploadState(phase: .uploading, done: 0, total: chunks > 0 ? chunks : item.estimatedChunks))
             }
             if entry.cancelled { return drop(entry) }
-            if !entry.attached, let handle = entry.handle {
+            if !item.isAudio, !entry.attached, let handle = entry.handle {
                 let args: JSONValue = ["handle": .string(handle)]
                 _ = try await core("media_preview", args, try await read(item, .thumb))
                 if files.exists(item, .feed) { _ = try await core("media_feed", args, try await read(item, .feed)) }
@@ -330,7 +332,7 @@ public final class PostUploadQueue {
     /// Start the item's AI check if its upload is complete and it has none yet (or the last one
     /// failed). Runs in the background; chat media are never checked.
     public func checkAi(_ id: String) {
-        guard chat == nil, let entry = entries[id], !entry.cancelled, entry.state.phase == .uploaded,
+        guard chat == nil, let entry = entries[id], !entry.item.isAudio, !entry.cancelled, entry.state.phase == .uploaded,
               let handle = entry.handle else { return }
         if entry.ai == .checking { return }
         if case .done = entry.ai { return }

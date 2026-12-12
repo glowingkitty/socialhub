@@ -32,7 +32,48 @@ pub const NOTICE_REASONS: [&str; 6] = [
     "illegal_content",
 ];
 
+fn open_shared_body(record: &Value, author_key: &Value, key: &Value) -> Result<Value> {
+    let header = &record["header"];
+    crypto(
+        json!({"public_key":author_key,"message":header,"signature":record["signature"]}),
+        "verify",
+    )?;
+    ensure!(
+        header["payload_digest"] == crate::digest(&record["payload"])?
+            && header["post_id"] == record["id"],
+        "payload_binding_failed"
+    );
+    if header["visibility"] == "public" {
+        Ok(record["payload"].clone())
+    } else {
+        let mut context = header.clone();
+        let o = context.as_object_mut().context("invalid_record")?;
+        o.remove("payload_digest");
+        o.remove("key_digest");
+        crate::check_key_commitment(header, key).context("share_link_expired")?;
+        let opened = crypto(
+            json!({"key":key,"envelope":record["payload"],"context":purpose("post-body",context)}),
+            "open",
+        )
+        .context("share_link_expired")?;
+        crate::decode_json(&opened["plaintext"])
+    }
+}
+
 impl<T: Transport> Client<T> {
+    pub fn post_poll(&mut self, post_id: &str) -> Result<Value> {
+        self.get(&format!("/posts/{post_id}/poll"))
+    }
+
+    pub fn vote_in_post_poll(&mut self, post_id: &str, answers: &[i32]) -> Result<Value> {
+        self.call(
+            "PUT",
+            &format!("/posts/{post_id}/poll"),
+            Some(json!({"answers": answers})),
+            BTreeMap::new(),
+        )
+    }
+
     /// The content key of a private post (opened with the author's audience key).
     pub fn post_key(&mut self, record: &Value) -> Result<Value> {
         let header = &record["header"];
@@ -438,6 +479,10 @@ impl<T: Transport> Client<T> {
             "invalid_audience"
         );
         let record = self.own_root_post(post_id)?;
+        ensure!(
+            record["header"]["visibility"] != "public" || record["payload"]["poll"].is_null(),
+            "post_poll_audience_fixed"
+        );
         let rekey = record["header"]["visibility"] == "public" && audience != "public";
         self.reseal_post(&record, audience, rekey)
     }
@@ -496,33 +541,36 @@ impl<T: Transport> Client<T> {
         let r = self.get(&format!("/shared/{token}"))?;
         let record = &r["post"];
         let header = &record["header"];
-        crypto(
-            json!({"public_key":r["author"]["signing_public_key"],"message":header,"signature":record["signature"]}),
-            "verify",
-        )?;
-        ensure!(
-            header["payload_digest"] == crate::digest(&record["payload"])?
-                && header["post_id"] == record["id"],
-            "payload_binding_failed"
-        );
-        let body = if header["visibility"] == "public" {
-            record["payload"].clone()
-        } else {
-            let mut context = header.clone();
-            let o = context.as_object_mut().context("invalid_record")?;
-            o.remove("payload_digest");
-            o.remove("key_digest");
-            crate::check_key_commitment(header, key).context("share_link_expired")?;
-            let opened = crypto(
-                json!({"key":key,"envelope":record["payload"],"context":purpose("post-body",context)}),
-                "open",
-            )
-            .context("share_link_expired")?;
-            crate::decode_json(&opened["plaintext"])?
-        };
-        Ok(
-            json!({"id":record["id"],"author":r["author"]["username"],"author_id":header["author_id"],"author_key":r["author"]["signing_public_key"],"body":body,"created_at":record["created_at"],"labels":record["labels"],"body_access":"available","shared_by_link":true}),
-        )
+        let author_key = &r["author"]["signing_public_key"];
+        let body = open_shared_body(record, author_key, key)?;
+        let mut versions = Vec::new();
+        for older in r["versions"].as_array().into_iter().flatten() {
+            let previous = &older["header"];
+            ensure!(
+                older["id"] == record["id"]
+                    && previous["visibility"] == "private"
+                    && previous["author_id"] == header["author_id"]
+                    && previous["epoch_id"] == header["epoch_id"]
+                    && previous["key_commitment"].is_string()
+                    && previous["key_commitment"] == header["key_commitment"]
+                    && Some(previous["revision"].as_u64().unwrap_or(0)) == older["revision"].as_u64()
+                    && previous["revision"].as_u64().unwrap_or(0) < header["revision"].as_u64().unwrap_or(0),
+                "invalid_post_edit_history"
+            );
+            let old = open_shared_body(older, author_key, key)?;
+            versions.push(json!({
+                "revision":older["revision"],
+                "created_at":older["created_at"],
+                "text":old["text"],
+                "place":old["location"]["label"],
+            }));
+        }
+        Ok(json!({
+            "id":record["id"], "author":r["author"]["username"], "author_id":header["author_id"],
+            "author_key":author_key, "body":body, "created_at":record["created_at"], "labels":record["labels"],
+            "edited_at":record["edited_at"], "previous_versions":versions,
+            "body_access":"available", "shared_by_link":true,
+        }))
     }
 
     /// A media file of a post opened by link (decrypted with the manifest from its body).
@@ -560,6 +608,15 @@ impl<T: Transport> Client<T> {
     fn reseal_post(&mut self, record: &Value, audience: &str, rekey: bool) -> Result<Value> {
         let id = text(&record["id"])?.to_owned();
         let mut body = self.read_post(record)?["body"].clone();
+        ensure!(
+            audience != "public"
+                || !body["media"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|media| media["mime"] == "audio/wav"),
+            "public_post_audio_unavailable"
+        );
         let mut fresh: Vec<Value> = vec![];
         if rekey {
             let items: Vec<Value> = body["media"].as_array().cloned().unwrap_or_default();

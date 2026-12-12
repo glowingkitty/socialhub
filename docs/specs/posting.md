@@ -24,6 +24,39 @@ there are no keyframes, and the video's own streams are remuxed into a new MP4 (
 100 MB cap; the original file is never uploaded, see "Media metadata").
 "Couldn’t be played on this device" is shown only when not even the container can be read.
 
+### Composer toolbar
+
+Camera, location, audience and "…" on the left, Post on the right; nothing else. Scheduling is
+press-and-hold on Post (and on a chat's send button); there is no separate schedule button. The
+"…" menu lists Scheduled posts, so scheduled posts stay reachable without a draft
+(owner, 11 Dec 2026).
+
+### Audio clips
+
+The Posts composer’s More menu records one clip of up to three minutes. The browser uses
+Whistle locally and the Apple apps use the same local speech engine as voice messages. The
+author can edit the transcript. Include audio starts on. Turning it off adds the edited
+transcript to the post text and omits the recording. The local draft keeps both until posting
+or discarding; scheduled sends use the same payload and frozen audience as other posts.
+
+Met and close-friends clips use the normal encrypted post media pipeline. The core accepts
+canonical 16 kHz mono PCM WAV without metadata chunks (up to 5,760,044 bytes). The clip is one
+media item for the quota. It can sit alongside a post video and its transcript and word timings
+are kept within the encrypted post body. The player highlights aligned words, and reduces
+inline video sound while the clip plays. Automatic playback requires a confirmed headphone
+route or Loud mode. A browser without an available headphone sink falls back to tap-to-play
+until Loud mode is chosen.
+
+Audio never goes to an outside service (owner decision, 11 Dec 2026). Sightengine checks photos
+and video frames only and never receives audio, and no other provider gets the recording. A post
+for Everyone carries at most the transcript, which goes through the normal text check (Jev) as
+post text: with Include audio on, the composer asks to turn it off before posting to Everyone,
+and the public media validator, the upload-time AI check and the shared core refuse an audio
+clip as public media (tests: `audio_is_never_public_media`, `audio_is_never_sent_to_the_image_check`).
+
+The clip is part of the post: it plays inside the post card after its photos or video, in the
+feed, on the profile, in "Your latest post" and in the full-screen viewer.
+
 ### Media metadata
 
 Owner decision, 30 Nov 2026. Implemented in web, shared core and server; the Apple app follows
@@ -412,6 +445,24 @@ Signed-in readers receive the pins in the first author page according to the sam
 hide rules as the chronological posts. Signed-out readers see public pins. Profiles put pinned
 cards first, newest pin first, and show each post once. The general feed stays chronological.
 
+## Public polls and questionnaires
+
+The composer’s More menu adds a poll. A poll has one question, and a questionnaire has up to
+five. Each question offers two to six choices. The caption is optional, and the first question
+identifies a captionless poll in the latest-post row. Select Everyone to publish. The normal
+public moderation check includes all questions and choices. Profile pins work for polls.
+
+A signed-in account submits one choice for each question in a single ballot. Submitting again
+replaces that account’s answers. Signed-out readers see aggregate counts. No reader receives
+another account’s answers. Once published, the questions and choices stay fixed so results keep
+their meaning. The caption and location follow the normal edit rules.
+
+The signed public post body carries `poll: {questions: [{prompt, options}]}`.
+`GET /posts/{id}/poll` returns `{totals, answers}`. The server returns the current account’s
+answers when it has voted. `PUT /posts/{id}/poll` accepts its complete ballot as
+`{answers: [choiceIndex, ...]}` and returns updated counts. Both use the shared Rust client
+through the web and Apple bindings.
+
 ## Editing
 
 Authors can change the text or location of their posts. Comments are editable text.
@@ -426,7 +477,9 @@ increments the revision. The card shows the edit time.
   stay unchanged. An unanswered comparison leaves the current post in place. The normal
   public safety check follows the meaning check, with the usual statement and appeal if blocked.
 - Met and close-friends edits reuse the existing content key. Reports always judge the current
-  revision. Existing private share links continue opening the latest version.
+  revision. A private share link opens the latest version and earlier versions sealed for the
+  same audience epoch and content key. Stopping sharing revokes existing links and rotates the key.
+  A new link then opens versions created with the new key.
 
 The post menu shows **Edit history** on edited posts. Versions saved since archiving began are
 listed newest first, with their original text and place. A viewer must be able to read the

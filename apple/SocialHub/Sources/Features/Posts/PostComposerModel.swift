@@ -89,7 +89,7 @@ private final class ProgressThrottle: @unchecked Sendable {
 @MainActor
 @Observable
 final class PostComposerModel {
-    enum Picker { case audience, location, camera }
+    enum Picker { case audience, location, camera, audio }
 
     /// A tile still being prepared (a video being transcoded).
     struct PreparingTile: Identifiable, Equatable {
@@ -106,9 +106,20 @@ final class PostComposerModel {
         var place: MeetingPlace?
         var media: [String]
         var flagged: Int
+        var audio: PreparedPostMedia?
+        var includeAudio: Bool
+        var poll: PostPollDefinition?
     }
 
     var text = ""
+    var poll: PostPollDefinition?
+    var pollBlocked: Bool { poll.map { audience != "public" || !$0.normalized.complete } ?? false }
+
+    func changePoll(_ definition: PostPollDefinition?) {
+        poll = definition
+        flaggedText = nil
+    }
+
     var projectReference: ChatMention?
     var pickedMentions: [ChatMention] = []
     private var textWithReferences: String {
@@ -130,6 +141,29 @@ final class PostComposerModel {
     /// "Naming the place…", "Finding the city…" (web PostComposer `locating`); Post waits meanwhile.
     var locating = ""
     var media: [PreparedPostMedia] = []
+    var audio: PreparedPostMedia?
+    var includeAudio = true
+    var audioTranscriptionFailed = false
+
+    var audioForPost: PreparedPostMedia? { includeAudio ? audio : nil }
+    var mediaForPost: [PreparedPostMedia] { media + (audioForPost.map { [$0] } ?? []) }
+    var audioBlockedForPublic: Bool { audience == "public" && audioForPost != nil }
+    var transcriptOnly: String {
+        includeAudio ? "" : audio?.audioTranscript?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    func setAudioTranscript(_ text: String) {
+        let lang = audio?.audioTranscript?.lang
+        audio?.audioTranscript = PostAudioTranscript(text: text, lang: lang)
+    }
+
+    func removeAudio() {
+        guard let id = audio?.id else { return }
+        app?.guest.live?.uploads.discard(id)
+        app?.postDraft.remove([id])
+        audio = nil
+        audioTranscriptionFailed = false
+    }
     /// The attachment open in the viewer (draft mode) and the photo open in the editor.
     var viewing: Int?
     var editing: String?
@@ -199,12 +233,12 @@ final class PostComposerModel {
 
     var live: Bool { !isPreview && app?.livePostsActive == true }
     var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var hasDraft: Bool { !trimmed.isEmpty || !media.isEmpty || !preparing.isEmpty || projectReference != nil }
+    var hasDraft: Bool { audioForPost != nil || !transcriptOnly.isEmpty || !trimmed.isEmpty || !media.isEmpty || !preparing.isEmpty || projectReference != nil || poll != nil }
     var suspended: Bool { standing?.suspended() ?? false }
     var paused: Bool { standing?.publicPaused() ?? false }
     var working: Bool { publishing || !preparing.isEmpty }
     var locked: Bool { publishing || suspended }
-    var offersPublic: Bool { previewPublic || (!isPreview && DataMode.live) }
+    var offersPublic: Bool { poll != nil || previewPublic || (!isPreview && DataMode.live) }
     var restriction: String { ComposerCopy.restriction(standing) }
     /// The account's Buffer connection when it can be used here (signed in, live; or a preview).
     var crossConnection: BufferConnection? {
@@ -213,8 +247,8 @@ final class PostComposerModel {
         return buffer
     }
     /// Channels "Also post to…" offers; empty hides the button (web `crossOn`).
-    var crossChannels: [BufferChannel] { crossConnection?.choosable ?? [] }
-    var crossPublic: Bool { audience == "public" }
+    var crossChannels: [BufferChannel] { poll == nil ? crossConnection?.choosable ?? [] : [] }
+    var crossPublic: Bool { audience == "public" && poll == nil }
     var crossSelected: [String] {
         (cross ?? crossConnection?.defaults ?? []).filter { id in crossChannels.contains { $0.id == id } }
     }
@@ -240,13 +274,18 @@ final class PostComposerModel {
     /// The first quota this draft would go over (checked before sending, web `overQuota`).
     var overQuota: QuotaName? {
         guard let quota else { return nil }
-        return QuotaCopy.exceeded(quota, cost: QuotaCopy.cost(audience: audience, media: media, quota: quota))
+        return QuotaCopy.exceeded(quota, cost: QuotaCopy.cost(audience: audience, media: mediaForPost, quota: quota))
     }
     var hasVideo: Bool { media.contains(where: \.isVideo) }
     /// Above 2,200 characters (web `overText`): the counter turns into an alert, Post waits.
-    var overText: Bool { PostTextLimit.isOver(text) }
+    var limitedText: String {
+        let combined = [text, transcriptOnly].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let transcript = audioForPost?.audioTranscript?.text ?? ""
+        return transcript.unicodeScalars.count > combined.unicodeScalars.count ? transcript : combined
+    }
+    var overText: Bool { PostTextLimit.isOver(limitedText) }
     var draftKey: DraftKey {
-        DraftKey(text: text, audience: audience, location: location, place: place, media: media.map(\.id), flagged: flagged.count)
+        DraftKey(text: text, audience: audience, location: location, place: place, media: media.map(\.id), flagged: flagged.count, audio: audio, includeAudio: includeAudio, poll: poll)
     }
 
     /// The flag of an attachment: flagged as this id, or the same bytes as a flagged item.
@@ -317,13 +356,13 @@ final class PostComposerModel {
 
     /// Signed in (now or already): load the standing and restore the unfinished draft, once.
     func activate() {
-        guard live, !activated, let app else { return }
+        guard (live || !DataMode.live), !activated, let app else { return }
         activated = true
-        Task { await loadStanding() }
+        if live { Task { await loadStanding() } }
         guard !usesShareReference else { return }
         let announce = Self.firstDraftLoad
         Self.firstDraftLoad = false
-        if let draft = app.postDraft.load(), text.isEmpty, media.isEmpty {
+        if let draft = app.postDraft.load(), text.isEmpty, media.isEmpty, audio == nil, poll == nil {
             text = draft.text
             audience = draft.audience
             let saved = draft.restoredLocation(me: app.state.me, grouper: app.grouper)
@@ -336,7 +375,10 @@ final class PostComposerModel {
                     if let self, self.location == spot { self.location?.label = PostPlacePick.clip(name) }
                 }
             }
-            media = draft.media
+            media = draft.media.filter { !$0.isAudio }
+            audio = draft.media.first(where: \.isAudio)
+            includeAudio = draft.includeAudio ?? true
+            poll = draft.poll
             flagged = draft.flagged ?? []
             restored = announce
         }
@@ -398,9 +440,9 @@ final class PostComposerModel {
     }
 
     func scheduleSave() {
-        guard live, draftReady, let store = app?.postDraft else { return }
+        guard !isPreview, !usesShareReference, draftReady, let store = app?.postDraft else { return }
         saveTask?.cancel()
-        let draft = StoredPostDraft(text: text, audience: audience, location: location, place: place, media: media, flagged: flagged)
+        let draft = StoredPostDraft(text: text, audience: audience, location: location, place: place, media: media + (audio.map { [$0] } ?? []), flagged: flagged, includeAudio: includeAudio, poll: poll)
         saveTask = Task {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
@@ -417,6 +459,10 @@ final class PostComposerModel {
         projectReference = nil
         pickedMentions = []
         media = []
+        audio = nil
+        poll = nil
+        includeAudio = true
+        audioTranscriptionFailed = false
         originals = [:]
         photoPositions = [:]
         applying = []
@@ -442,7 +488,7 @@ final class PostComposerModel {
 
     /// Abandon the draft: cancel and delete its uploads, forget the stored copy and its files.
     func discardDraft() {
-        let ids = media.map(\.id)
+        let ids = media.map(\.id) + (audio.map { [$0.id] } ?? [])
         if live, let uploads = app?.guest.live?.uploads {
             if usesShareReference { for id in ids { uploads.discard(id) } }
             else { uploads.discardAll() }
@@ -783,7 +829,7 @@ final class PostComposerModel {
             error = PostDocument.publicError
             return false
         }
-        guard hasDraft, !overText, !publishing, locating.isEmpty, !suspended, paidQuestion == nil, overQuota == nil, !hasFlags,
+        guard hasDraft, !overText, !audioBlockedForPublic, !pollBlocked, picker != .audio, !publishing, locating.isEmpty, !suspended, paidQuestion == nil, overQuota == nil, !hasFlags,
               let app else { return false }
         if audience == "public" && paused {
             error = ComposerCopy.pausedError(standing)
@@ -817,16 +863,16 @@ final class PostComposerModel {
         viewing = nil
         editing = nil
         let location = self.location
-        let text = textWithReferences
+        let text = [textWithReferences, transcriptOnly].filter { !$0.isEmpty }.joined(separator: "\n\n")
         if PostTextLimit.isOver(text) {
             error = L10n.Composer.linksRoom
             if live { background.finish(shared: false, notify: false) }
             return false
         }
-        let media = self.media
+        let media = mediaForPost
         // Attachments finished preparing meanwhile: check them against the quota (and the flagged
         // items: one attached meanwhile is never sent) too.
-        guard error.isEmpty, !text.isEmpty || !media.isEmpty, overQuota == nil, !hasFlags else {
+        guard error.isEmpty, !text.isEmpty || !media.isEmpty || poll != nil, overQuota == nil, !hasFlags else {
             if live { background.finish(shared: false, notify: false) }
             return false
         }
@@ -847,7 +893,7 @@ final class PostComposerModel {
                     try? await Task.sleep(for: .milliseconds(150))
                     outcome = preset
                 } else {
-                    outcome = try await app.publishLivePost(text: text, audience: audience, location: location, media: media, scheduleAt: scheduleAt) { [weak self] stage in
+                    outcome = try await app.publishLivePost(text: text, audience: audience, location: location, media: media, scheduleAt: scheduleAt, poll: poll?.normalized) { [weak self] stage in
                         guard let self else { return }
                         self.posting = stage
                         if let bar = self.bar { background.report(bar) }
@@ -901,7 +947,12 @@ final class PostComposerModel {
                 return false
             }
         } else if let scheduleAt {
-            app.saveDemoSchedule(chat: nil, text: text, date: scheduleAt)
+            do {
+                try app.saveDemoPostSchedule(text: text, audience: audience, location: location, date: scheduleAt, media: media, poll: poll?.normalized)
+            } catch {
+                self.error = L10n.Composer.errorSaveLocal
+                return false
+            }
             app.notify(L10n.Schedule.postScheduled)
         } else {
             // The demo's stand-in for the check's paid-promotion hint (public drafts only).
@@ -936,7 +987,7 @@ final class PostComposerModel {
     private func addDemoPost(text: String, location: PostLocation?, media: [PreparedPostMedia], paidPartnership: Bool = false) -> Bool {
         guard let app else { return false }
         do {
-            _ = try app.publishPost(text: text, audience: audience, location: location, media: media, paidPartnership: paidPartnership)
+            _ = try app.publishPost(text: text, audience: audience, location: location, media: media, paidPartnership: paidPartnership, poll: poll?.normalized)
             return true
         } catch {
             let underlying = error as NSError
@@ -951,12 +1002,13 @@ final class PostComposerModel {
     private func finished(live: Bool, media: [PreparedPostMedia], scheduled: Bool = false, onPublished: (Bool) -> Void) {
         guard let app else { return }
         posting = .done
+        let recordedAudio = audio
         let wasHeld = held
         reset()
         held = wasHeld
         saveTask?.cancel()
         if !usesShareReference { app.postDraft.forget() }
-        app.postDraft.remove(media.map(\.id))
+        app.postDraft.remove(media.map(\.id) + (recordedAudio.map { [$0.id] } ?? []))
         onPublished(!media.isEmpty)
         if live { app.postingBackground.finish(shared: true) }
         // The `post` moment for notification permission (docs/specs/notification-permission.md).
@@ -1138,6 +1190,17 @@ final class PostComposerModel {
                                                       flagged: ModerationFlagged(text: flagText, media: flagMedia), attemptStrike: false))
         }
         switch name {
+        case "questionnaire":
+            audience = "public"
+            poll = PostPollDefinition(questions: [
+                .init(prompt: "What should we call the neighbourhood garden?", options: ["The Harbour", "The Greenhouse", "The Orchard"]), // i18n-ignore: preview fixture
+                .init(prompt: "When should we meet?", options: ["Saturday", "Sunday"]), // i18n-ignore: preview fixture
+            ])
+        case "audioClip":
+            text = "Notes from the garden." // i18n-ignore: preview fixture
+            var clip = PreparedPostMedia(kind: .audio, fileExtension: "wav", width: 0, height: 0, duration: 7)
+            clip.audioTranscript = PostAudioTranscript(text: "The first seedlings are ready to move outside.", lang: "en") // i18n-ignore: preview fixture
+            audio = clip
         case "uploading":
             text = "Picnic photos from Sunday." // i18n-ignore: preview fixture
             media = photos

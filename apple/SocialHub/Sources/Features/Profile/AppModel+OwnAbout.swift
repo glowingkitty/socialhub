@@ -53,6 +53,8 @@ extension AppModel {
         guard person.publicLinks == nil,
               let entry = directoryVisited[PublicDirectory.accountId(person.id)], entry.links != nil else { return person }
         var shown = person
+        if let profile = entry.filterProfile { shown.filterProfile = profile }
+        if let interests = entry.interests { shown.interests = Interests.fromWire(interests) }
         shown.publicAbout = entry.about.flatMap { $0.isEmpty ? nil : $0 }
         shown.publicLinks = entry.links ?? []
         shown.publicStory = entry.story ?? []

@@ -1,0 +1,129 @@
+// Plays the call sounds (SocialHubKit CallTones.swift; docs/specs/calls.md "Call sounds"): the
+// ringback while your call rings, the connect chime, and the busy/declined/ended tones, all
+// generated in code. CallLayer hands it every change of the current call.
+// - iPhone and iPad, real calls: through the call's audio session, which CallKit activates (the
+//   call route: earpiece, speaker, Bluetooth, CarPlay). A tone asked for before CallKit has
+//   activated the session waits for `sessionActivated()`. Incoming calls ring with the system
+//   ringtone through CallKit, which follows the silent switch and Focus like any call.
+// - The demo on iPhone and iPad (no CallKit): ambient audio that honours the silent switch.
+// - The Mac (no CallKit): through the default output; incoming calls ring in the app.
+// Audio engine work runs on its own queue (a session or engine start is a synchronous call to the
+// audio server; AudioSessionGate.swift).
+// Web counterpart: frontend/src/lib/calls/ringtone.ts
+import AVFoundation
+import SocialHubKit
+
+final class CallTonePlayer: @unchecked Sendable {
+    static let shared = CallTonePlayer()
+
+    private let queue = DispatchQueue(label: "dev.socialhub.call-tones", qos: .userInitiated)
+    private let engine = AVAudioEngine()
+    private let node = AVAudioPlayerNode()
+    private let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
+    /// Only on `queue`: the tone that should be playing and whether the engine runs.
+    private var wanted: CallToneCue?
+    private var running = false
+    private var buffers: [CallTone: AVAudioPCMBuffer] = [:]
+    /// Real calls on iPhone and iPad: CallKit owns the session (false: the demo, the Mac).
+    private var callSession = false
+    private var sessionActive = false
+
+    private init() {
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: format)
+        // The route changed (WebRTC's audio unit started, headphones, Bluetooth): the engine
+        // stopped itself; start the wanted tone again on the new route.
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+            guard let self else { return }
+            self.queue.async {
+                self.running = false
+                if case .loop(_)? = self.wanted, let cue = self.wanted { self.apply(cue) }
+            }
+        }
+    }
+
+    /// Whether CallKit owns the audio session (real calls on iPhone and iPad).
+    func useCallSession(_ on: Bool) { queue.async { self.callSession = on } }
+
+    /// CallKit activated or released the call's audio session.
+    func sessionActivated() {
+        queue.async {
+            self.sessionActive = true
+            if let cue = self.wanted { self.apply(cue) }
+        }
+    }
+    func sessionDeactivated() {
+        queue.async {
+            self.sessionActive = false
+            self.halt()
+        }
+    }
+
+    /// A change of the current call (CallLayer).
+    func update(from old: CallView?, to new: CallView?, systemRings: Bool) {
+        guard let cue = CallTone.cue(from: old, to: new, systemRings: systemRings) else { return }
+        queue.async {
+            self.wanted = cue
+            self.apply(cue)
+        }
+    }
+
+    private func buffer(_ tone: CallTone) -> AVAudioPCMBuffer? {
+        if let ready = buffers[tone] { return ready }
+        let samples = tone.samples(sampleRate: format.sampleRate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
+              let channel = buffer.floatChannelData?[0] else { return nil }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        samples.withUnsafeBufferPointer { channel.update(from: $0.baseAddress!, count: samples.count) }
+        buffers[tone] = buffer
+        return buffer
+    }
+
+    private func apply(_ cue: CallToneCue) {
+        node.stop()
+        let tone: CallTone
+        let loops: Bool
+        switch cue {
+        case .stop:
+            wanted = nil
+            return
+        case .loop(let t):
+            tone = t
+            loops = true
+        case .play(let t):
+            tone = t
+            loops = false
+        }
+        guard prepare(), let buffer = buffer(tone) else { return }
+        node.scheduleBuffer(buffer, at: nil, options: loops ? .loops : []) { [weak self] in
+            guard !loops, let self else { return }
+            self.queue.async { if self.wanted == cue { self.wanted = nil } }
+        }
+        node.play()
+    }
+
+    /// Start the engine in the right session; false: not yet (CallKit hasn't activated it).
+    private func prepare() -> Bool {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        if callSession {
+            guard sessionActive else { return false }
+        } else if session.category != .playAndRecord {
+            // The demo: ambient (silent switch honoured), mixed with other audio.
+            if session.category != .ambient { try? session.setCategory(.ambient, options: [.mixWithOthers]) }
+            try? session.setActive(true)
+        }
+        #endif
+        if running && engine.isRunning { return true }
+        engine.prepare()
+        do { try engine.start() } catch { return false }
+        running = true
+        return true
+    }
+
+    private func halt() {
+        node.stop()
+        if engine.isRunning { engine.stop() }
+        running = false
+    }
+}

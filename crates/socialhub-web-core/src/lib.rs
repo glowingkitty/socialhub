@@ -105,7 +105,14 @@ fn strip_media(store: &mut BTreeMap<String, Vec<Value>>, page: &mut Value) {
             post["media"] = json!(media
                 .iter()
                 .enumerate()
-                .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null(),"document": document_descriptor(m)}))
+                .map(|(i, m)| {
+                    let mut descriptor = json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null(),"document": document_descriptor(m)});
+                    if m["mime"] == "audio/wav" {
+                        descriptor["duration"] = json!(m["duration_ms"].as_u64().map(|ms| ms as f64 / 1_000.0));
+                        descriptor["transcript"] = socialhub_client_core::media::post_audio_display_transcript(m);
+                    }
+                    descriptor
+                })
                 .collect::<Vec<_>>());
             if let Some(body) = post.get_mut("body") {
                 body["media"] = Value::Null;
@@ -336,6 +343,17 @@ impl<T: Transport + Clone> Session<T> {
                     self.client.set_private_profile(&shared)?;
                 } else {
                     self.authed(|c| c.set_private_profile(&shared))?;
+                }
+                self.call("profile", &json!({}), None)?
+            }
+            "profile_private_filter_set" => {
+                self.signed_in()?;
+                let field = arg(args, "field")?;
+                let value = &args["value"];
+                if self.client.token.is_null() {
+                    self.client.set_private_filter_field(field, value)?;
+                } else {
+                    self.authed(|c| c.set_private_filter_field(field, value))?;
                 }
                 self.call("profile", &json!({}), None)?
             }
@@ -946,7 +964,7 @@ impl<T: Transport + Clone> Session<T> {
                 // Only the fields sent change (name, city, its centre, "about me", public links,
                 // the About me story's public items).
                 let mut body = json!({});
-                for key in ["name", "city", "city_point", "about", "links", "story"] {
+                for key in ["name", "city", "city_point", "about", "links", "story", "filter_profile"] {
                     if let Some(v) = args.get(key) {
                         body[key] = v.clone();
                     }
@@ -2006,6 +2024,15 @@ impl<T: Transport + Clone> Session<T> {
             // Stepwise upload with progress: `media_begin` (bytes = the processed file) returns
             // a handle and the chunk count; `media_upload_part` sends the next chunks and
             // reports `{done, total, complete}`; it resumes where the server left off.
+            "post_audio_begin" => {
+                let data = bytes.context("missing_bytes")?;
+                let manifest = self.authed(|c| c.prepare_post_audio(data))?;
+                let handle = socialhub_client_core::uid();
+                let out = json!({"handle":handle,"chunks":manifest["chunk_count"]});
+                self.pending_media.insert(handle.clone(), manifest);
+                self.pending_bytes.insert(handle, data.to_vec());
+                out
+            }
             "media_begin" => {
                 // `chat` (a conversation id): chat media, members only, expiring with chat media;
                 // with `file: true` a voice message or any file (`chat_file`, up to 100 MB).
@@ -2287,6 +2314,10 @@ impl<T: Transport + Clone> Session<T> {
                     let h = h.as_str().context("unknown_media")?;
                     let mut manifest = self.pending_media.get(h).cloned().context("unknown_media")?;
                     socialhub_client_core::media::attach_drawing(&mut manifest, &args["drawings"][index])?;
+                    if manifest["mime"] == "audio/wav" {
+                        let transcript = &args["audio_transcript"];
+                        socialhub_client_core::media::attach_post_transcript(&mut manifest, transcript)?;
+                    }
                     media.push(manifest);
                 }
                 let r = self.authed(|c| {
@@ -2302,6 +2333,9 @@ impl<T: Transport + Clone> Session<T> {
                     if !media.is_empty() {
                         payload["media"] = json!(media);
                     }
+                    if !args["poll"].is_null() {
+                        payload["poll"] = args["poll"].clone();
+                    }
                     if let Some(paid) = paid {
                         payload["paid_partnership"] = json!(paid);
                     }
@@ -2314,6 +2348,18 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 self.client.persist()?;
                 r
+            }
+            "post_poll" => {
+                let id = arg(args, "id")?;
+                if self.signed_in {
+                    self.authed(|c| c.post_poll(id))?
+                } else {
+                    self.client.post_poll(id)?
+                }
+            }
+            "post_poll_vote" => {
+                let answers: Vec<i32> = serde_json::from_value(args["answers"].clone())?;
+                self.authed(|c| c.vote_in_post_poll(arg(args, "id")?, &answers))?
             }
             "scheduled_posts" => self.authed(|c| c.scheduled_posts())?,
             "post_reschedule" => self.authed(|c| c.update_scheduled_post(arg(args, "id")?, arg(args, "scheduled_at")?, args["text"].as_str()))?,

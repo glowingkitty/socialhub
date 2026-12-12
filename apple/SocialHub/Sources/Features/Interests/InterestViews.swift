@@ -169,6 +169,7 @@ struct InterestPickerView: View {
     /// Runs before an own tag is added, or before one becomes public.
     var checkTag: (@MainActor (String, InterestVisibility) async throws -> TagCheck)?
     var initialQuery = ""
+    var audience: InterestVisibility?
 
     @State private var query = ""
     @State private var category = ""
@@ -180,7 +181,7 @@ struct InterestPickerView: View {
     private var customCount: Int { value.count - curatedCount }
     private var limit: Int { gathering ? Interests.maxGatheringInterests : Interests.maxInterests }
     private var selectedKeys: Set<String> { Set(value.map { Interests.matchKey($0.key) }) }
-    private var defaultVisibility: InterestVisibility { gathering || allowPublic ? .public : .private }
+    private var defaultVisibility: InterestVisibility { audience ?? (gathering || allowPublic ? .public : .private) }
     private var trimmed: String { Interests.normalizeTag(query) }
     private var results: [InterestMatch] { Interests.search(trimmed) }
     private var exact: String? { trimmed.isEmpty ? nil : Interests.curatedFor(trimmed) }
@@ -200,13 +201,13 @@ struct InterestPickerView: View {
                     .font(.lexend(12.8)).foregroundStyle(theme.muted)
             } else {
                 FlowLayout(spacing: 8) {
-                    ForEach(value, id: \.key) { item in selectedChip(item) }
+                    ForEach(value, id: \.self) { item in selectedChip(item) }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(gathering ? L10n.Interests.a11yChosen : L10n.Interests.a11yYours)
                 .accessibilityIdentifier("interest-selected")
             }
-            if !gathering {
+            if !gathering && audience == nil {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) { InterestGlyph(kind: .globe); Text(L10n.Interests.legendPublic) }
                     HStack(spacing: 6) { InterestGlyph(kind: .lock); Text(L10n.Interests.legendPrivate) }
@@ -245,7 +246,7 @@ struct InterestPickerView: View {
             }
             .font(.lexend(12.8))
             .padding(.leading, 8)
-            if !gathering {
+            if !gathering && audience == nil {
                 Button {
                     Task { await setVisibility(item, isPublic ? .private : .public) }
                 } label: {
@@ -267,7 +268,7 @@ struct InterestPickerView: View {
                 .accessibilityIdentifier("interest-visibility-\(item.key)")
             }
             Button {
-                value.removeAll { $0.key == item.key }
+                value.removeAll { $0 == item }
                 message = (L10n.Interests.removed(label: label), false)
             } label: {
                 Text("×").font(.lexend(16)).foregroundStyle(theme.ink)
@@ -437,12 +438,12 @@ struct InterestPickerView: View {
         message = (L10n.Interests.checkingTag, false)
         defer { busy = "" }
         do {
-            switch try await checkTag(tag, .private) {
+            switch try await checkTag(tag, audience ?? .private) {
             case .rejected(let reason, _):
                 message = (reason, true)
             case .ok(let curated, let checked):
                 let key = curated ?? Interests.customKey(checked ?? tag)
-                let next = Interests.add(value, key: key, visibility: curated != nil ? defaultVisibility : .private)
+                let next = Interests.add(value, key: key, visibility: curated != nil ? defaultVisibility : (audience ?? .private))
                 if let problem = next.problem { message = (problem, true); return }
                 value = next.list
                 query = ""
@@ -469,7 +470,9 @@ struct InterestPickerView: View {
                 return
             }
         }
-        value = value.map { $0.key == item.key ? OwnInterest(key: $0.key, visibility: visibility) : $0 }
+        let updated = OwnInterest(key: item.key, visibility: visibility)
+        value.removeAll { $0 == item }
+        if !value.contains(updated) { value.append(updated) }
         message = (visibility == .public ? L10n.Interests.nowPublic(label: Interests.label(item.key)) : L10n.Interests.nowPrivate(label: Interests.label(item.key)), false)
     }
 }

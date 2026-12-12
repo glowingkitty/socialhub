@@ -16,6 +16,7 @@ import MapKit
 import SocialHubKit
 
 struct PeopleMapView: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let pins: [PeopleMapPin]
@@ -52,6 +53,7 @@ struct PeopleMapView: View {
                     ForEach(clusters) { cluster in
                         Annotation(label(cluster, zoom: zoom), coordinate: coordinate(cluster), anchor: .center) {
                             marker(cluster, zoom: zoom, width: size.width)
+                                .environment(model)
                         }
                         .annotationTitles(.hidden)
                     }

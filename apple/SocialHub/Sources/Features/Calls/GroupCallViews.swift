@@ -204,6 +204,9 @@ struct GroupCallScreenView: View {
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("group-call-seat-note")
                 }
+                if let offer = model.leaveMessages.offer(call) {
+                    LeaveMessageButton(kind: offer) { model.leaveMessage(call) }
+                }
                 // Call transcription: the consent prompt or the status line, as in one-to-one calls.
                 if !ended { CallTranscribeArea(call: call, calls: calls, video: false) }
                 controls(ended: ended, cameraAvailable: cameraAvailable)

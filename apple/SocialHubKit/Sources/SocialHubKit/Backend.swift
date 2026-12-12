@@ -48,12 +48,16 @@ public struct NewPost: Sendable, Equatable {
     public var video: String?
     public var mediaLayout: String?
     public var attachments: [PostAttachment]
+    public var audioClip: PostAudioClip?
+    public var poll: PostPollDefinition?
     public init(text: String, audience: String, location: PostLocation? = nil, image: String? = nil,
                 imageAlt: String? = nil, video: String? = nil, mediaLayout: String? = nil,
-                attachments: [PostAttachment] = []) {
+                attachments: [PostAttachment] = [], audioClip: PostAudioClip? = nil, poll: PostPollDefinition? = nil) {
         self.text = text; self.audience = audience; self.location = location; self.image = image
         self.imageAlt = imageAlt; self.video = video; self.mediaLayout = mediaLayout
         self.attachments = attachments
+        self.audioClip = audioClip
+        self.poll = poll
     }
 }
 
@@ -131,12 +135,14 @@ public final class FixtureBackend: Backend, ContactsBackend, PostsBackend {
     public func publish(_ post: NewPost) throws -> Post {
         guard let holder else { throw BackendError.storeUnavailable }
         let text = post.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty || !post.attachments.isEmpty else { throw BackendError.emptyPost }
+        guard !text.isEmpty || !post.attachments.isEmpty || post.audioClip != nil || post.poll != nil else { throw BackendError.emptyPost }
         var stored = Post.composed(id: makeId(), authorId: holder.state.me.id, text: String(text.prefix(5000)),
                                    time: L10n.Misc.justNow, audience: post.audience, image: post.image,
                                    imageAlt: post.imageAlt, video: post.video, mediaLayout: post.mediaLayout,
                                    location: post.location)
         stored.createdAt = Date()
+        stored.audioClip = post.audioClip
+        stored.poll = post.poll
         if !post.attachments.isEmpty { stored.attachments = post.attachments }
         holder.state.posts.insert(stored, at: 0)
         return stored

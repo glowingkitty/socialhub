@@ -152,13 +152,37 @@ async fn shared(
     let mut c = s.pool.acquire().await?;
     let author = crate::social::account(&mut c, &p.author_id, false).await?;
     let identity = public(&author);
+    // A link opens only versions sealed for the current post's key and audience. Never
+    // include the account's wrapped key or versions originally published in plaintext.
+    let versions: Vec<Value> = if let (Some(key), Some(epoch)) =
+        (p.header["key_commitment"].as_str(), p.epoch_id.as_deref())
+    {
+        sqlx::query_scalar(
+            "SELECT (record - 'wrapped_key') || jsonb_build_object(
+               'id', post_id, 'revision', revision, 'created_at', version_at)
+             FROM post_edit_history
+             WHERE post_id=$1 AND revision<$2 AND record->'header'->>'visibility'='private'
+               AND record->'header'->>'key_commitment'=$3 AND record->'header'->>'epoch_id'=$4
+             ORDER BY revision DESC",
+        )
+        .bind(&p.id)
+        .bind(p.revision)
+        .bind(key)
+        .bind(epoch)
+        .fetch_all(&mut *c)
+        .await?
+    } else {
+        Vec::new()
+    };
     Ok(Json(json!({
         "post": {
             "id": p.id, "header": p.header, "payload": p.payload,
             "signature": crate::social::signature_of(&p),
             "created_at": p.created_at.to_rfc3339_opts(chrono::SecondsFormat::Micros, false),
             "labels": crate::social::labels_of(&p),
+            "edited_at": p.edited_at,
         },
+        "versions": versions,
         "author": {"username": identity["username"], "signing_public_key": identity["signing_public_key"]},
     })))
 }

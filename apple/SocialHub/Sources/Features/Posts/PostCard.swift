@@ -168,6 +168,7 @@ struct PostCard: View {
     }
 
     @State private var fullscreen = false
+    @State private var clipPlaying = false
     @State private var openingAttachment = 0
     /// How the viewer was left, applied once it is gone (the list lands on the post last viewed).
     @State private var viewerExit: PostViewerExit?
@@ -258,6 +259,16 @@ struct PostCard: View {
                 else if hasMedia { media(item) }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mediaHeight = $0 }
+            // The clip is post media: inside the card after the photos or video (web PostCard.tsx).
+            if let clip = item.audioClip {
+                PostAudioPlayer(clip: clip, postID: item.id, autoplay: !shared, covered: fullscreen) { clipPlaying = $0 }
+            }
+            if let poll = item.poll, item.status == nil {
+                PostPollView(definition: poll, canVote: !model.guest.active && !shared && !PublicPreviewAPI.isPublicAuthor(item.authorId),
+                             load: { try await model.pollResults(for: item) },
+                             vote: { try await model.vote(in: item, answers: $0) })
+                    .id(item.id)
+            }
             if PostAI.hasAi(item) { aiNote(item) }
             if !shared || item.audience == "public" {
                 ForEach(model.state.projects.filter { project in
@@ -397,7 +408,7 @@ struct PostCard: View {
 
     /// Delete your own post or report someone else's (web `canManage`).
     private func showsOptions(_ item: Post) -> Bool {
-        guard !shared else { return false }
+        if shared { return item.editedAt != nil && item.previousVersions?.isEmpty == false }
         if PublicPreviewAPI.isPublicAuthor(item.authorId) { return item.editedAt != nil }
         return model.canManagePost(item)
     }
@@ -558,7 +569,7 @@ struct PostCard: View {
                 .overlay {
                     if isVideo {
                         PostPlaySymbol(size: 60)
-                        FeedVideoView(post: item, attachment: local, enabled: !fullscreen)
+                        FeedVideoView(post: item, attachment: local, enabled: !fullscreen, voicePlaying: clipPlaying)
                     }
                 }
                 .overlay(alignment: .topTrailing) {

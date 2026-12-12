@@ -37,6 +37,7 @@ export function viewOf(post: Post): Post {
   return {
     id: post.id, authorId: "shared", text: post.text, time: post.time, createdAt: post.createdAt,
     audience: "public", liked: false, likes: 0, comments: [],
+    editedAt: post.editedAt, previousVersions: post.previousVersions,
     ...(post.image ? { image: post.image, imageAlt: post.imageAlt, mediaLayout: post.mediaLayout } : {}),
     ...(post.video ? { video: post.video } : {}),
     ...(post.location ? { location: post.location } : {}),

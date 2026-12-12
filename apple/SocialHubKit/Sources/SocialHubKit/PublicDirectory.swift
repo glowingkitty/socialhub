@@ -33,6 +33,8 @@ public struct DirectoryPerson: Codable, Equatable, Sendable, Identifiable {
     public var signingPublicKey: String?
     /// Only when one person is fetched (`directory_person`, `/public/people/{id}`): their public
     /// "about me" and public links (nil: not sent).
+    public var filterProfile: PeopleFilterProfile? = nil
+    public var interests: JSONValue? = nil
     public var about: String? = nil
     public var links: [PublicLink]? = nil
     /// …and the About me story's public items, in order (AboutStory.swift).
@@ -43,6 +45,7 @@ public struct DirectoryPerson: Codable, Equatable, Sendable, Identifiable {
         case distanceKm = "distance_km", photoVersion = "photo_version", backgroundVersion = "background_version"
         case backgroundCrop = "background_crop", messageRequests = "message_requests"
         case signingPublicKey = "signing_public_key"
+        case filterProfile = "filter_profile", interests
     }
 
     public init(id: String, username: String, name: String, city: String? = nil, distanceKm: Int? = nil,
@@ -69,6 +72,8 @@ public struct DirectoryPerson: Codable, Equatable, Sendable, Identifiable {
         backgroundCrop = crop?.isNull == true ? nil : crop
         messageRequests = try c.decodeIfPresent(Bool.self, forKey: .messageRequests) ?? true
         signingPublicKey = try c.decodeIfPresent(String.self, forKey: .signingPublicKey)
+        filterProfile = try c.decodeIfPresent(PeopleFilterProfile.self, forKey: .filterProfile)
+        interests = try c.decodeIfPresent(JSONValue.self, forKey: .interests)
         about = try c.decodeIfPresent(String.self, forKey: .about)?.trimmingCharacters(in: .whitespacesAndNewlines)
         links = try c.decodeIfPresent(JSONValue.self, forKey: .links).map(PublicLink.list)
         story = try c.decodeIfPresent(JSONValue.self, forKey: .story).map { StoryItem.list($0, visibility: .everyone) }
@@ -253,6 +258,10 @@ public enum PublicDirectory {
         person.messageRequests = entry.messageRequests
         person.distanceKm = entry.distanceKm
         person.homeCity = entry.city
+        var fields = entry.filterProfile ?? PeopleFilterProfile()
+        fields.city = fields.city ?? entry.city
+        person.filterProfile = fields
+        person.interests = Interests.fromWire(entry.interests ?? .null)
         if entry.about != nil || entry.links != nil {
             person.publicAbout = entry.about.flatMap { $0.isEmpty ? nil : $0 }
             person.publicLinks = entry.links ?? []
@@ -281,11 +290,11 @@ public enum PublicDirectory {
     /// ordered; people already shown elsewhere (`exclude`: account ids) are left out.
     public static func profiles(_ people: [DirectoryPerson], filter: CircleFilter, interests: [String], search: String,
                                 api: URL?, signedIn: Bool, exclude: Set<String> = []) -> [Person] {
-        guard filter == .all || filter == .discover, interests.isEmpty else { return [] }
+        guard filter == .all || filter == .discover else { return [] }
         var seen = exclude
         return ordered(people).filter { seen.insert($0.id).inserted }
             .map { person($0, api: api, signedIn: signedIn) }
-            .filter { SearchText.matches(search, $0.name, $0.handle, $0.location) }
+            .filter { Interests.matches($0.interests, interests) && SearchText.matches(search, $0.name, $0.handle, $0.location, $0.interests.map(Interests.label).joined(separator: " ")) }
     }
 
     /// Card id → `distance_km`, for `PeopleDirectory.build(publicDistances:)`.

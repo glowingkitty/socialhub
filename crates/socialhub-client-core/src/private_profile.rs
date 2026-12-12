@@ -27,7 +27,7 @@ pub const MAX_ACCOUNTS: usize = 50;
 /// How long the own row is trusted before `connection_code` checks for a newer key.
 pub const SYNC_INTERVAL_MS: u64 = 60_000;
 /// The fields a person may share.
-pub const SHARED_FIELDS: [&str; 11] = [
+pub const SHARED_FIELDS: [&str; 12] = [
     "name",
     "username",
     "photo",
@@ -39,6 +39,7 @@ pub const SHARED_FIELDS: [&str; 11] = [
     "note",
     "interests",
     "story",
+    "filter_profile",
 ];
 
 fn envelope_context(owner_id: &str, version: u64) -> Value {
@@ -166,6 +167,7 @@ pub fn normalize_shared(input: &Value) -> Result<Value> {
                 Some(set) => set,
                 None => continue,
             },
+            "filter_profile" => normalize_filter_profile(v)?,
             // The About me story's private items (`crate::about_story`).
             "story" => match crate::about_story::normalize(v)? {
                 Some(list) => list,
@@ -183,9 +185,65 @@ pub fn normalize_shared(input: &Value) -> Result<Value> {
     Ok(Value::Object(out))
 }
 
+/// Optional People attributes. These stay in the profile envelope and outside contact cards.
+fn normalize_filter_profile(input: &Value) -> Result<Value> {
+    let fields = input.as_object().context("invalid_filter_profile")?;
+    let mut profile = Map::new();
+    for (field, value) in fields {
+        if value.is_null() {
+            continue;
+        }
+        let normalized = match field.as_str() {
+            "birthYear" => {
+                let year = value.as_u64().context("invalid_birth_year")?;
+                ensure!((1900..=9999).contains(&year), "invalid_birth_year");
+                json!(year)
+            }
+            "city" => json!(limited(value, "city", 80)?),
+            "languages" => {
+                let list = value.as_array().context("invalid_languages")?;
+                ensure!(list.len() <= 20, "invalid_languages");
+                let languages = list
+                    .iter()
+                    .map(|name| limited(name, "language", 40))
+                    .collect::<Result<Vec<_>>>()?;
+                json!(languages)
+            }
+            "gender" => {
+                let kind = value["kind"].as_str().context("invalid_gender")?;
+                ensure!(
+                    matches!(
+                        kind,
+                        "woman" | "man" | "nonBinary" | "selfDescribe" | "preferNotToSay"
+                    ),
+                    "invalid_gender"
+                );
+                if kind == "selfDescribe" {
+                    let description = limited(&value["description"], "gender", 80)?;
+                    ensure!(!description.is_empty(), "invalid_gender");
+                    json!({ "kind": kind, "description": description })
+                } else {
+                    json!({ "kind": kind })
+                }
+            }
+            _ => bail!("invalid_filter_profile"),
+        };
+        profile.insert(field.clone(), normalized);
+    }
+    Ok(Value::Object(profile))
+}
+
 /// The padded canonical plaintext of one version.
 fn plaintext(owner_id: &str, version: u64, shared: &Value, media: &Value) -> Result<Vec<u8>> {
+    // Older clients ignore envelope extensions and can still open existing shared fields.
+    let mut shared = shared.clone();
+    let filter_profile = shared
+        .as_object_mut()
+        .and_then(|fields| fields.remove("filter_profile"));
     let mut plain = json!({"v":1,"owner_id":owner_id,"version":version,"shared":shared,"pad":""});
+    if let Some(fields) = filter_profile {
+        plain["filter_profile"] = fields;
+    }
     // The private picture and background manifests (keys included) beside `shared`: whoever
     // scans the QR can show them the moment the connection is redeemed, before the owner's peer
     // card arrives (Marco, 6 Dec 2026). Older clients read only `shared` and ignore this.
@@ -251,7 +309,11 @@ pub fn open_with_media(
     if crate::profile_image::valid_private_background(&plain["media"]["background"]) {
         media.insert("background".into(), plain["media"]["background"].clone());
     }
-    Ok((normalize_shared(&plain["shared"])?, Value::Object(media)))
+    let mut shared = normalize_shared(&plain["shared"])?;
+    if let Ok(profile) = normalize_filter_profile(&plain["filter_profile"]) {
+        shared["filter_profile"] = profile;
+    }
+    Ok((shared, Value::Object(media)))
 }
 
 fn key_bytes(v: &Value) -> Option<Zeroizing<Vec<u8>>> {
@@ -463,7 +525,36 @@ impl<T: Transport> Client<T> {
             &shared,
             &self.qr_media(),
         )?;
-        self.change_shared(|_| Ok(shared.clone()))
+        self.change_shared(|previous| {
+            let mut next = shared.clone();
+            if next.get("filter_profile").is_none() && !previous["filter_profile"].is_null() {
+                next["filter_profile"] = previous["filter_profile"].clone();
+            }
+            Ok(next)
+        })
+    }
+
+    /// Update one People filter field on the most recent encrypted profile version.
+    pub fn set_private_filter_field(&mut self, field: &str, value: &Value) -> Result<Value> {
+        ensure!(
+            matches!(field, "birthYear" | "city" | "gender" | "languages"),
+            "invalid_filter_profile"
+        );
+        let patch = normalize_filter_profile(&json!({(field): value}))?;
+        self.change_shared(|mut shared| {
+            let fields = shared.as_object_mut().context("invalid_shared")?;
+            let mut profile = fields.remove("filter_profile").unwrap_or_else(|| json!({}));
+            let attributes = profile.as_object_mut().context("invalid_filter_profile")?;
+            if value.is_null() {
+                attributes.remove(field);
+            } else {
+                attributes.insert(field.to_owned(), patch[field].clone());
+            }
+            if !attributes.is_empty() {
+                fields.insert("filter_profile".into(), profile);
+            }
+            Ok(shared)
+        })
     }
 
     /// Set or clear (empty text) only the private name (`profile_private_name_set`), keeping

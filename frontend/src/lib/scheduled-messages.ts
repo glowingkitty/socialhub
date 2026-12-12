@@ -1,3 +1,8 @@
+import { releaseDemoPostSchedules } from "./demo";
+import { editLocalSchedule, storeLocalPost } from "./demo-post-store";
+import type { PreparedPostAudio } from "./post-audio";
+import type { PreparedPostMedia } from "./demo-post-media";
+import type { Post } from "./types";
 import { changed } from "./store";
 import type { LinkPreview } from "./types";
 
@@ -54,6 +59,43 @@ export function demoSchedules(chat: string): MessageSchedules {
   };
 }
 
-export function demoPostSchedules() {
-  return demoSchedules("demo-posts");
+let scheduleTimer: ReturnType<typeof setTimeout>;
+function watchDemoPostSchedules() {
+  clearTimeout(scheduleTimer);
+  const due = rows.filter((row) => row.chat_id === "demo-posts" && row.status === "scheduled")
+    .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
+  if (!due) return;
+  scheduleTimer = setTimeout(async () => {
+    const now = Date.now();
+    const ready = rows.filter((row) => row.chat_id === "demo-posts" && row.status === "scheduled" && Date.parse(row.due_at) <= now);
+    if (ready.length) {
+      await releaseDemoPostSchedules().catch(() => undefined);
+      ready.forEach((row) => { row.status = "sent"; });
+      saveDemoRows();
+    }
+    watchDemoPostSchedules();
+  }, Math.max(0, Math.min(2_147_483_647, Date.parse(due.due_at) - Date.now())));
 }
+
+export function demoPostSchedules() {
+  const schedules = demoSchedules("demo-posts");
+  return {
+    items: schedules.items.filter((row) => row.status !== "sent"),
+    async save(changes: Parameters<MessageSchedules["save"]>[0] & {
+      post?: Post; media?: PreparedPostMedia[]; audio?: PreparedPostAudio;
+    }) {
+      const { post, media, audio, ...schedule } = changes;
+      if (post) await storeLocalPost({ ...post, localDemo: true, createdAt: schedule.due_at }, media ?? [], audio, schedule.due_at);
+      else if (schedule.id) await editLocalSchedule(schedule.id, schedule);
+      await schedules.save(schedule);
+      watchDemoPostSchedules();
+    },
+    async cancel(id: string) {
+      await editLocalSchedule(id);
+      await schedules.cancel(id);
+      watchDemoPostSchedules();
+    },
+  };
+}
+
+watchDemoPostSchedules();

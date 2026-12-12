@@ -3,6 +3,19 @@
   "people": [
     {
       "id": "marco",
+      "filterProfile": {
+        "city": "Berlin",
+        "languages": [
+          "German",
+          "English"
+        ]
+      },
+      "privateFilterProfile": {
+        "birthYear": 1994,
+        "gender": {
+          "kind": "man"
+        }
+      },
       "name": "Marco",
       "handle": "marco",
       "location": "Berlin",
@@ -46,6 +59,21 @@
     },
     {
       "id": "lena",
+      "filterProfile": {
+        "city": "Berlin",
+        "languages": [
+          "German"
+        ]
+      },
+      "privateFilterProfile": {
+        "birthYear": 1997,
+        "gender": {
+          "kind": "woman"
+        },
+        "languages": [
+          "English"
+        ]
+      },
       "name": "Lena",
       "handle": "lena",
       "location": "Berlin",
@@ -93,6 +121,15 @@
     },
     {
       "id": "christopher",
+      "filterProfile": {
+        "city": "Berlin",
+        "gender": {
+          "kind": "nonBinary"
+        },
+        "languages": [
+          "English"
+        ]
+      },
       "name": "Christopher",
       "handle": "christopher",
       "location": "Berlin",
@@ -140,6 +177,16 @@
     },
     {
       "id": "amina",
+      "filterProfile": {
+        "city": "Berlin",
+        "languages": [
+          "German",
+          "Arabic"
+        ]
+      },
+      "privateFilterProfile": {
+        "birthYear": 1996
+      },
       "name": "Amina",
       "handle": "amina",
       "location": "Berlin",
@@ -165,6 +212,13 @@
     },
     {
       "id": "jonas",
+      "filterProfile": {
+        "city": "Berlin",
+        "languages": [
+          "German"
+        ]
+      },
+      "meetingKind": "online",
       "name": "spokeandsteel.cc",
       "handle": "spokeandsteel.cc",
       "location": "Berlin",
@@ -187,6 +241,16 @@
     },
     {
       "id": "sofia",
+      "filterProfile": {
+        "city": "Porto",
+        "gender": {
+          "kind": "woman"
+        },
+        "languages": [
+          "Portuguese",
+          "English"
+        ]
+      },
       "name": "Sofia",
       "handle": "sofia",
       "location": "Porto",
@@ -209,6 +273,10 @@
     },
     {
       "id": "noah",
+      "privateFilterProfile": {
+        "city": "Hamburg",
+        "birthYear": 1991
+      },
       "name": "Noah",
       "handle": "noah",
       "location": "Hamburg",
@@ -246,6 +314,13 @@
     },
     {
       "id": "ellie",
+      "filterProfile": {
+        "city": "Hannover",
+        "languages": [
+          "German",
+          "Vietnamese"
+        ]
+      },
       "name": "Ellie",
       "handle": "ellie",
       "location": "Hannover",
@@ -268,6 +343,10 @@
     },
     {
       "id": "ava",
+      "privateFilterProfile": {
+        "city": "Hamburg",
+        "birthYear": 1991
+      },
       "name": "Ava",
       "handle": "ava",
       "location": "Hamburg",
@@ -305,6 +384,10 @@
     },
     {
       "id": "ben",
+      "privateFilterProfile": {
+        "city": "Hamburg",
+        "birthYear": 1991
+      },
       "name": "Ben",
       "handle": "ben",
       "location": "Hamburg",
@@ -330,6 +413,10 @@
     },
     {
       "id": "mira",
+      "privateFilterProfile": {
+        "city": "Hamburg",
+        "birthYear": 1991
+      },
       "name": "Mira",
       "handle": "mira",
       "location": "Hamburg",
@@ -355,6 +442,19 @@
     },
     {
       "id": "ravi",
+      "filterProfile": {
+        "city": "Berlin",
+        "languages": [
+          "German",
+          "English"
+        ]
+      },
+      "privateFilterProfile": {
+        "birthYear": 1994,
+        "gender": {
+          "kind": "man"
+        }
+      },
       "name": "Ravi",
       "handle": "ravi",
       "location": "Hamburg",
@@ -391,6 +491,15 @@
     },
     {
       "id": "rowan",
+      "filterProfile": {
+        "city": "Berlin",
+        "gender": {
+          "kind": "nonBinary"
+        },
+        "languages": [
+          "English"
+        ]
+      },
       "name": "Rowan",
       "handle": "rowan",
       "location": "Leipzig",
@@ -416,6 +525,13 @@
     },
     {
       "id": "karla",
+      "filterProfile": {
+        "city": "Berlin",
+        "languages": [
+          "German"
+        ]
+      },
+      "meetingKind": "online",
       "name": "streetframes",
       "handle": "streetframes",
       "location": "Cologne",
@@ -449,6 +565,13 @@
     },
     {
       "id": "emil",
+      "filterProfile": {
+        "city": "Berlin",
+        "languages": [
+          "German"
+        ]
+      },
+      "meetingKind": "online",
       "name": "dj.nachtbus",
       "handle": "dj.nachtbus",
       "location": "Munich",
@@ -471,6 +594,13 @@
     },
     {
       "id": "ines",
+      "filterProfile": {
+        "city": "Berlin",
+        "languages": [
+          "German"
+        ]
+      },
+      "meetingKind": "online",
       "name": "linhas.porto",
       "handle": "linhas.porto",
       "location": "Porto",
@@ -493,6 +623,13 @@
     },
     {
       "id": "lucas",
+      "filterProfile": {
+        "city": "Berlin",
+        "languages": [
+          "German"
+        ]
+      },
+      "meetingKind": "online",
       "name": "cafe.mesa",
       "handle": "cafe.mesa",
       "location": "Lisbon",
@@ -515,6 +652,13 @@
     },
     {
       "id": "freja",
+      "filterProfile": {
+        "city": "Berlin",
+        "languages": [
+          "German"
+        ]
+      },
+      "meetingKind": "online",
       "name": "mend.and.make",
       "handle": "mend.and.make",
       "location": "Aarhus",
@@ -537,6 +681,13 @@
     },
     {
       "id": "mads",
+      "filterProfile": {
+        "city": "Berlin",
+        "languages": [
+          "German"
+        ]
+      },
+      "meetingKind": "online",
       "name": "kiln.and.clay",
       "handle": "kiln.and.clay",
       "location": "Copenhagen",
@@ -559,6 +710,13 @@
     },
     {
       "id": "nora",
+      "filterProfile": {
+        "city": "Berlin",
+        "languages": [
+          "German"
+        ]
+      },
+      "meetingKind": "online",
       "name": "kiezgarten.berlin",
       "handle": "kiezgarten.berlin",
       "location": "Berlin",
@@ -20460,6 +20618,45 @@
           "en": [
             "charity runs",
             "charity"
+          ]
+        }
+      },
+      {
+        "id": "lgbtq",
+        "category": "community",
+        "label": {
+          "en": "LGBTQ+"
+        },
+        "synonyms": {
+          "en": [
+            "LGBTQIA+",
+            "Pride",
+            "queer community"
+          ]
+        }
+      },
+      {
+        "id": "disability_community",
+        "category": "community",
+        "label": {
+          "en": "Disability community"
+        },
+        "synonyms": {
+          "en": [
+            "disability groups"
+          ]
+        }
+      },
+      {
+        "id": "faith_communities",
+        "category": "community",
+        "label": {
+          "en": "Faith communities"
+        },
+        "synonyms": {
+          "en": [
+            "religion",
+            "faith groups"
           ]
         }
       },

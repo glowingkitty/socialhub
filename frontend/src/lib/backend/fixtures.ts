@@ -13,7 +13,7 @@ import { demoAppeal, demoCheck, demoHumanReview, demoReport, demoReportReceipt, 
 import { t } from "#lib/i18n";
 import type { Backend } from "./types";
 import { testProfileBackgrounds, testProfileImages, testProfileMediaEnabled } from "./test-profile-media";
-import type { Comment } from "../types";
+import type { Comment, PostPollResults } from "../types";
 
 /** The demo's moderation check takes a moment, like the real one (so "Checking…" can be seen). */
 const checking = () => new Promise((resolve) => setTimeout(resolve, 350));
@@ -118,6 +118,20 @@ export const fixtureBackend: Backend = {
   events: fixtureEvents,
   projects: fixtureProjects,
   posts: {
+    async poll(id): Promise<PostPollResults> {
+      const post = demo.posts.find((item) => item.id === id);
+      if (!post?.poll) throw new Error("poll_unavailable");
+      const answers = post.localPollAnswers ?? null;
+      const totals = post.poll.questions.map((question, index) => question.options.map((_, option) => Number(answers?.[index] === option)));
+      return { answers, totals };
+    },
+    async voteInPoll(id, answers) {
+      const post = demo.posts.find((item) => item.id === id);
+      if (!post?.poll) throw new Error("poll_unavailable");
+      post.localPollAnswers = answers;
+      saveDemo();
+      return fixtureBackend.posts.poll!(id);
+    },
     // The composer keeps adding fixture posts itself (PostsPage); nothing to send.
     async publish() { return undefined; },
     // Demo: the Free plan, counting the posts saved in this browser.

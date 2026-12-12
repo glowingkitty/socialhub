@@ -21,6 +21,7 @@ import { holdOffset, holdOutcome, isTap, HOLD_CANCEL_PX, HOLD_LOCK_PX } from "#l
 import { demo, notify } from "#lib/demo";
 import ChatMediaComposer from "./ChatMediaComposer";
 import ChatCamera, { cameraAvailability, type CameraAvailability } from "./ChatCamera";
+import { takeVideoMessage, videoMessage, VIDEO_MESSAGE_SECONDS } from "#lib/calls/leave-message";
 import ChatLinkCard from "./ChatLinkCard";
 import { congressEvents } from "#lib/conference-schedule";
 import { itemProjects } from "#lib/gatherings";
@@ -221,6 +222,8 @@ export default function MessageComposer(props: Props) {
   // The camera button (next to the emoji button, left of the microphone): hidden without a camera.
   const [cameraKind, setCameraKind] = useState<CameraAvailability>("none");
   const [cameraOpen, setCameraOpen] = useState(false);
+  /** "Record a video message" from an unanswered video call: the camera opens recording. */
+  const [callVideo, setCallVideo] = useState<{ stream: MediaStream | null } | null>(null);
   useEffect(() => {
     let active = true;
     void cameraAvailability().then((kind) => { if (active) setCameraKind(kind); }, () => undefined);
@@ -401,6 +404,10 @@ export default function MessageComposer(props: Props) {
   // A recording cut off by a closed or reloaded page comes back as this chat's draft.
   useEffect(() => { if (voiceChatId) void restoreVoiceDraft(voiceChatId); }, [voiceChatId]);
   useEffect(() => (voiceChatId ? showingChat(voiceChatId) : undefined), [voiceChatId]);
+  useEffect(() => {
+    const pending = voiceChatId ? takeVideoMessage(voiceChatId) : null;
+    if (pending) setCallVideo({ stream: pending.stream });
+  }, [voiceChatId, videoMessage.pending]);
 
   function update(id: string, change: Partial<Attachment>) {
     setAttachments((list) => list.map((item) => (item.id === id ? { ...item, ...change } : item)));
@@ -742,6 +749,8 @@ export default function MessageComposer(props: Props) {
           aria-label={t("chats.a11ySystemCamera")} onChange={attach} data-component="MessageComposer" />
         {sketch && <SketchEditor onCancel={() => setSketch(false)} onDone={(file) => { setSketch(false); addFiles([file]); }} />}
         {cameraOpen ? <ChatCamera onClose={() => setCameraOpen(false)} onCapture={(file) => addFiles([file])} /> : null}
+        {callVideo ? <ChatCamera message={{ stream: callVideo.stream, maxSeconds: VIDEO_MESSAGE_SECONDS }}
+          onClose={() => setCallVideo(null)} onCapture={(file) => addFiles([file])} /> : null}
         <button
           type="button"
           aria-label={onSendFile ? t("chats.a11yAttachFile") : t("chats.a11yAttachLocalFile")}

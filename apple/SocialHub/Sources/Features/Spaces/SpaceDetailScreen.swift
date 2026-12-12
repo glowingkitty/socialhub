@@ -118,7 +118,7 @@ struct SpaceDetailScreen: View {
             // Its curated interest tags; yours are highlighted (compared on this device).
             InterestChipsView(items: (space.interests ?? []).map { VisibleInterest(key: $0, isPrivate: false) },
                               mine: model.myInterestKeys)
-            if let source = space.listingSource { CommunityListingSource(source: source, website: space.website) }
+            if let source = space.listingSource { CommunityListingSource(source: source, website: space.website, space: true) }
             if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let hosts = [space.host, space.hostId.flatMap { model.person($0)?.name }].compactMap { $0 }
                 ForEach(Array(Set(hosts)).sorted().filter { SearchText.matches(query, $0) }, id: \.self) { host in

@@ -1275,12 +1275,17 @@ impl<T: Transport> Client<T> {
                     "text",
                     "media",
                     "location",
-                    "paid_partnership"
+                    "paid_partnership",
+                    "poll"
                 ]
                 .contains(&k.as_str())))
                 && (payload["paid_partnership"].is_null()
                     || payload["paid_partnership"].is_boolean()),
             "invalid_post"
+        );
+        ensure!(
+            payload["poll"].is_null() || (audience == "public" && parent.is_none()),
+            "public_poll_required"
         );
         if let Some(p) = parent {
             ensure!(schedule_at.is_none(), "invalid_scheduled_post");
@@ -1299,6 +1304,12 @@ impl<T: Transport> Client<T> {
             media::validate_manifest(m)?;
             ensure!(m["scope"] == "post", "invalid_media_scope");
         }
+        let audio = media.iter().filter(|m| m["mime"] == "audio/wav").count();
+        ensure!(audio <= 1, "invalid_post_audio");
+        ensure!(
+            audio == 0 || audience != "public",
+            "public_post_audio_unavailable"
+        );
         let id = uid();
         let parent_record = match parent {
             Some(p) => Some(self.get(&format!("/posts/{p}"))?),

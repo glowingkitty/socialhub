@@ -203,5 +203,8 @@
   "summaryNoteApple": "Made on device with Apple Intelligence",
   "summaryNoteOffline": "Made on device with an offline model",
   "summaryPending": "The AI summary is added once a device that can make one opens this chat.",
-  "summaryWorking": "Summarizing the call on this device…"
+  "summaryWorking": "Summarizing the call on this device…",
+  "leaveVoiceMessage": "Leave a voice message",
+  "recordVideoMessage": "Record a video message",
+  "videoMessageLimit": "Video message · up to {seconds, number} seconds"
 }
