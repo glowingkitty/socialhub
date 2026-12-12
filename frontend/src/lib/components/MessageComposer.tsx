@@ -690,11 +690,20 @@ export default function MessageComposer(props: Props) {
         <MentionPicker id={mentionListId} query={mention.query} spaces={mentionResults.spaces} events={mentionResults.events} projects={mentionResults.projects}
           active={Math.min(mentionActive, Math.max(0, mentionRows.length - 1))} onPick={pickMention} onHover={setMentionActive} />
       )}
-      {!disabled && !mention && draftMentions.length > 0 && !voice && (
+      {!disabled && !mention && !voice && draftMentions.some(({ kind }) => kind !== "project") && (
         <div className="mention-composer-chips" aria-label={t("chats.a11yMentioned")} data-component="MessageComposer">
-          {draftMentions.map((m) => <MentionCard key={`${m.kind}:${m.id}`} mention={m} />)}
+          {draftMentions.filter(({ kind }) => kind !== "project").map((m) =>
+            <MentionCard key={`${m.kind}:${m.id}`} mention={m} />)}
         </div>
       )}
+      {!disabled && !voice && draftMentions.filter(({ kind }) => kind === "project").map((item) => {
+        const project = ownProjects.find(({ id }) => id === item.id);
+        const cover = project && projectCover(project);
+        return <div className="composer-project-row" key={item.id}>
+          {cover ? <img src={cover} alt="" width={48} height={48} /> : <ComposerActionIcon icon="project" />}
+          <strong>{item.name}</strong>
+        </div>;
+      })}
       {!disabled && draftAddress && canFetchLinkPreview(draftAddress) && (
         <div className="chat-link-draft">
           {currentPreview?.data && <ChatLinkCard text={draftAddress.href} preview={currentPreview.data} draft />}

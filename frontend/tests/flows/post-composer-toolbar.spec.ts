@@ -45,4 +45,9 @@ test("post tools swap inline and the CTA appears in the design-system accent", a
   await tools.getByRole("button", { name: "Add poll" }).click();
   await expect(composer.getByRole("region", { name: "Poll" })).toBeVisible();
   await expect(composer.getByRole("region", { name: "Scheduled posts" })).toHaveCount(0);
+
+  await tools.getByRole("button", { name: /^Audience:/ }).click();
+  const audience = page.getByRole("dialog", { name: "Choose audience" });
+  await expect(audience).toBeVisible();
+  expect(await audience.evaluate((element) => getComputedStyle(element, "::backdrop").backdropFilter)).toContain("blur(");
 });

@@ -41,7 +41,6 @@
 }
 .composer-action-row[data-actions-open] .composer-action-normal {
   opacity: 0;
-  translate: 16px;
   pointer-events: none;
 }
 .composer-action-strip {
@@ -52,7 +51,6 @@
 }
 .composer-action-row:not([data-actions-open]) .composer-action-strip {
   opacity: 0;
-  translate: 16px;
   pointer-events: none;
   overflow: clip;
 }
@@ -61,9 +59,11 @@
   gap: 6px;
   width: max-content;
   padding: 2px 2px 4px;
+  transition: translate 180ms ease;
 }
+.composer-action-row:not([data-actions-open]) .composer-action-options { translate: 16px; }
 @media (prefers-reduced-motion: reduce) {
-  .composer-action-toggle > svg, .composer-action-normal, .composer-action-strip { transition: none; }
+  .composer-action-toggle > svg, .composer-action-normal, .composer-action-strip, .composer-action-options { transition: none; }
 }
 
 .composer-project-row {
