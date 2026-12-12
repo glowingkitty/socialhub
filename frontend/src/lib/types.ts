@@ -33,7 +33,9 @@ export interface PostEditVersion {
   text: string;
   place?: string;
 }
-export interface Post { /** Demo filler (demo-filler.ts): display only, never sent anywhere. */ dummy?: boolean; id: string; authorId: string; text: string; time: string; createdAt?: string; localDemo?: boolean; audience: 'met' | 'public' | 'close'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean;
+export interface PostPollDefinition { questions: { prompt: string; options: string[] }[] }
+export interface PostPollResults { totals: number[][]; answers: number[] | null }
+export interface Post { poll?: PostPollDefinition; localPollAnswers?: number[]; /** Demo filler (demo-filler.ts): display only, never sent anywhere. */ dummy?: boolean; id: string; authorId: string; text: string; time: string; createdAt?: string; localDemo?: boolean; audience: 'met' | 'public' | 'close'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean;
   /** Media positions (0-based, in attachment order) labelled AI generated; absent = `ai` describes the first media. */
   aiMedia?: number[]; liked: boolean; likes: number; comments: Comment[]; location?: PostLocation;
   /** Own posts on the real backend: moderation state of a public post (absent = published). */

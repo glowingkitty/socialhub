@@ -130,6 +130,7 @@ export interface CorePost {
   revision?: number;
   edited_at?: string | null;
   profile_pinned_at?: string | null;
+  poll?: import("../types").PostPollDefinition;
   paid_partnership?: boolean;
   /** Own removed posts: the appeal against the removal. */
   appeal?: { id: string; status: string } | null;
@@ -451,7 +452,9 @@ export interface PostsBackend {
   scheduleBuffer?: (id: string, channels: string[]) => Promise<boolean>;
   get?(id: string): Promise<import("../types").Post | null>;
   refresh?: () => Promise<void>;
-  publish(post: { text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[]; audio?: import("../post-audio").PreparedPostAudio; paidPartnership?: boolean; scheduleAt?: string },
+  poll?: (id: string) => Promise<import("../types").PostPollResults>;
+  voteInPoll?: (id: string, answers: number[]) => Promise<import("../types").PostPollResults>;
+  publish(post: { poll?: import("../types").PostPollDefinition; text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[]; audio?: import("../post-audio").PreparedPostAudio; paidPartnership?: boolean; scheduleAt?: string },
     progress?: (progress: PublishProgress) => void): Promise<PublishResult | string | undefined>;
   /**
    * Report a post or comment by category and get the answer at once (picking the category is

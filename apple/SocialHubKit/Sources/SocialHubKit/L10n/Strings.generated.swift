@@ -7712,6 +7712,40 @@ extension L10n {
         public static var pinnedProfile: String { L10n.string("posts.pinnedProfile", "Pinned to your profile.") }
         /// Picture-in-Picture is unavailable for this video.
         public static var pipUnavailable: String { L10n.string("posts.pipUnavailable", "Picture-in-Picture is unavailable for this video.") }
+        /// Add poll
+        public static var pollAdd: String { L10n.string("posts.pollAdd", "Add poll") }
+        /// Add option
+        public static var pollAddOption: String { L10n.string("posts.pollAddOption", "Add option") }
+        /// Add question
+        public static var pollAddQuestion: String { L10n.string("posts.pollAddQuestion", "Add question") }
+        /// Results couldn’t load.
+        public static var pollLoadError: String { L10n.string("posts.pollLoadError", "Results couldn’t load.") }
+        /// Loading results…
+        public static var pollLoading: String { L10n.string("posts.pollLoading", "Loading results…") }
+        /// Option {number}
+        public static func pollOption(number: String) -> String { L10n.format("posts.pollOption", "Option %1$@", [L10n.Arg.string(number)]) }
+        /// Poll
+        public static var pollPoll: String { L10n.string("posts.pollPoll", "Poll") }
+        /// Choose Public to publish a poll.
+        public static var pollPublic: String { L10n.string("posts.pollPublic", "Choose Public to publish a poll.") }
+        /// Question {number}
+        public static func pollQuestion(number: String) -> String { L10n.format("posts.pollQuestion", "Question %1$@", [L10n.Arg.string(number)]) }
+        /// Remove poll
+        public static var pollRemove: String { L10n.string("posts.pollRemove", "Remove poll") }
+        /// Remove option {number}
+        public static func pollRemoveOption(number: String) -> String { L10n.format("posts.pollRemoveOption", "Remove option %1$@", [L10n.Arg.string(number)]) }
+        /// Remove question {number}
+        public static func pollRemoveQuestion(number: String) -> String { L10n.format("posts.pollRemoveQuestion", "Remove question %1$@", [L10n.Arg.string(number)]) }
+        /// Answers saved.
+        public static var pollSaved: String { L10n.string("posts.pollSaved", "Answers saved.") }
+        /// Update answers
+        public static var pollUpdate: String { L10n.string("posts.pollUpdate", "Update answers") }
+        /// Submit answers
+        public static var pollVote: String { L10n.string("posts.pollVote", "Submit answers") }
+        /// Answers couldn’t be saved.
+        public static var pollVoteError: String { L10n.string("posts.pollVoteError", "Answers couldn’t be saved.") }
+        /// {count, plural, one {# vote} other {# votes}}
+        public static func pollVotes(count: Int) -> String { L10n.plural("posts.pollVotes", count: count, english: L10n.Forms(one: "%1$lld vote", other: "%1$lld votes"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Post deleted.
         public static var postDeleted: String { L10n.string("posts.postDeleted", "Post deleted.") }
         /// This post is unavailable.

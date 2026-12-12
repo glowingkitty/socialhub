@@ -852,6 +852,7 @@ function toPost(p: CorePost): Post | null {
     ...(p.crosspost_links?.length ? { crosspostLinks: p.crosspost_links } : {}),
     ...(p.revision ? { revision: p.revision } : {}),
     ...(p.edited_at ? { editedAt: p.edited_at } : {}),
+    ...(p.poll ? { poll: p.poll } : {}),
     ...(p.profile_pinned_at ? { profilePinnedAt: p.profile_pinned_at } : {}),
     ...(p.paid_partnership ? { paidPartnership: true } : {}),
   };
@@ -2224,7 +2225,9 @@ const realBackend: Backend = {
       const result = await core<CrosspostResult>("crosspost", { post_id: id, channels, mode: "schedule" });
       return channels.every((channel) => result.crossposts?.some((job) => job.channel_id === channel && job.status === "queued"));
     },
-    async publish({ text, audience, location, media, audio, paidPartnership, scheduleAt }, progress) {
+    poll: (id) => core("post_poll", { id }),
+    voteInPoll: (id, answers) => core("post_poll_vote", { id, answers }),
+    async publish({ text, audience, location, media, audio, paidPartnership, scheduleAt, poll }, progress) {
       const place = location ? { precision: location.precision, label: location.label, lat_e6: Math.round(location.latitude * 1e6), lon_e6: Math.round(location.longitude * 1e6) } : null;
       const visuals = media ?? [];
       const items = audio ? [...visuals, audio] : visuals;
@@ -2232,7 +2235,7 @@ const realBackend: Backend = {
       // On an error the uploads stay, so trying again doesn't send them again.
       const handles = await uploads.ready(items, progress, audience === "public");
       progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
-      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, drawings: visuals.map((item) => item.drawing && JSON.stringify(item.drawing)), audio_transcript: audio?.transcript, video_minutes: videoMinutes(visuals), schedule_at: scheduleAt, ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
+      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, drawings: visuals.map((item) => item.drawing && JSON.stringify(item.drawing)), audio_transcript: audio?.transcript, ...(poll ? { poll } : {}), video_minutes: videoMinutes(visuals), schedule_at: scheduleAt, ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
       // `post` used the handles, whatever the outcome.
       uploads.consumed(items.map(({ id }) => id));
       const status = (result.status as PublishResult["status"]) ?? "published";

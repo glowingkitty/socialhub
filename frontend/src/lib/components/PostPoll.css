@@ -1,0 +1,60 @@
+.post-poll {
+  display: grid;
+  gap: .75rem;
+  margin: .75rem 1rem;
+}
+.post-poll fieldset {
+  display: grid;
+  gap: .35rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: .5rem;
+  border: 1px solid currentColor;
+  border-radius: .65rem;
+}
+.post-poll legend {
+  max-width: 100%;
+  padding: 0 .25rem;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.post-poll p {
+  margin: 0;
+}
+.post-poll :is(.poll-option, .poll-editor-row) {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+}
+.post-poll .poll-option {
+  min-height: 2rem;
+  padding-inline: .25rem;
+  overflow-wrap: anywhere;
+}
+.post-poll .poll-count {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.post-poll-editor input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  padding: .35rem .5rem;
+  font: inherit;
+  font-size: 1rem;
+}
+.post-poll-editor .poll-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.post-poll > .button {
+  justify-self: start;
+}

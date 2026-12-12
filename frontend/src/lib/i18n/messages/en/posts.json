@@ -325,5 +325,22 @@
   "editHistory": "Edit history",
   "editHistoryLoading": "Loading versions…",
   "editHistoryFailed": "Couldn’t load edit history.",
-  "editHistoryEmpty": "No previous versions are available."
+  "editHistoryEmpty": "No previous versions are available.",
+  "pollPoll": "Poll",
+  "pollAdd": "Add poll",
+  "pollRemove": "Remove poll",
+  "pollAddQuestion": "Add question",
+  "pollRemoveQuestion": "Remove question {number}",
+  "pollAddOption": "Add option",
+  "pollRemoveOption": "Remove option {number}",
+  "pollQuestion": "Question {number}",
+  "pollOption": "Option {number}",
+  "pollPublic": "Choose Public to publish a poll.",
+  "pollVote": "Submit answers",
+  "pollUpdate": "Update answers",
+  "pollSaved": "Answers saved.",
+  "pollLoading": "Loading results…",
+  "pollLoadError": "Results couldn’t load.",
+  "pollVoteError": "Answers couldn’t be saved.",
+  "pollVotes": "{count, plural, one {# vote} other {# votes}}"
 }

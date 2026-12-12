@@ -1,3 +1,4 @@
+import PostPoll from "./PostPoll";
 import PostAudioPlayer from "./PostAudioPlayer";
 import { postAudio } from "#lib/demo-post-store";
 import { gatheringLink, postGatherings, projectMentionsInPost, resolveGathering } from "#lib/post-gatherings";
@@ -401,6 +402,8 @@ export default function PostCard(props: Props) {
         ) : null}
         {/* The clip is post media: inside the card, after the photos or video. */}
         {clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay={!props.sharedLink} covered={fullscreenRef.current !== null} onPlaying={setAudioPlaying} />}
+        {post.poll && !post.status && posts.poll && <PostPoll key={post.id} id={post.id} poll={post.poll}
+          load={posts.poll} vote={guest || props.guestPublic || shared || asPublic ? undefined : posts.voteInPoll} />}
         {ai ? (
           <p className="ai" data-component="PostCard">
             <Icon name="ai" />{aiDisclosure(post, attachments.length, isVideo)}{" "}
@@ -471,7 +474,7 @@ export default function PostCard(props: Props) {
               // The stored photos and videos (no metadata but the AI marker); only the author.
               ...(attachments.length ? [{ id: "download", label: attachments.some((m) => m.document) ? t("posts.downloadAttachments") : downloadLabel(attachments.map((m) => m.kind)), run: () => void downloadPostMedia(post).catch(() => notify(t("posts.downloadError"))) }] : []),
               ...(posts.setPaidPartnership ? [{ id: "paid", label: post.paidPartnership ? t("posts.paidRemove") : t("posts.paidMark"), run: () => void togglePaid() }] : []),
-              ...(posts.changeAudience ? [{ id: "audience", label: t("posts.changeAudience"), run: () => setDialog("audience") }] : []),
+              ...(!post.poll && posts.changeAudience ? [{ id: "audience", label: t("posts.changeAudience"), run: () => setDialog("audience") }] : []),
               ...(post.sharedByLink && post.audience !== "public" && posts.stopSharing ? [{ id: "stop-sharing", label: t("posts.stopSharingLink"), run: () => setDialog("stop") }] : []),
               { id: "delete", label: t("posts.deletePost"), danger: true, run: () => setDialog("delete") },
             ]
@@ -514,7 +517,7 @@ export default function PostCard(props: Props) {
         </Modal>
       ) : null}
       {dialog === "details" && <PostDetails post={post} own={own && !asPublic} onClose={() => setDialog("")}
-        onChange={own && !asPublic && posts.changeAudience ? () => setDialog("audience") : undefined} />}
+        onChange={own && !asPublic && !post.poll && posts.changeAudience ? () => setDialog("audience") : undefined} />}
       {dialog === "audience" ? (
         <PostAudienceDialog post={post} onClose={() => setDialog("")}
           onChange={async (audience) => {

@@ -325,5 +325,22 @@
   "editHistory": "Bearbeitungsverlauf",
   "editHistoryLoading": "Versionen werden geladen …",
   "editHistoryFailed": "Der Bearbeitungsverlauf konnte nicht geladen werden.",
-  "editHistoryEmpty": "Es sind keine früheren Versionen verfügbar."
+  "editHistoryEmpty": "Es sind keine früheren Versionen verfügbar.",
+  "pollPoll": "Umfrage",
+  "pollAdd": "Umfrage hinzufügen",
+  "pollRemove": "Umfrage entfernen",
+  "pollAddQuestion": "Frage hinzufügen",
+  "pollRemoveQuestion": "Frage {number} entfernen",
+  "pollAddOption": "Antwortoption hinzufügen",
+  "pollRemoveOption": "Antwortoption {number} entfernen",
+  "pollQuestion": "Frage {number}",
+  "pollOption": "Antwortoption {number}",
+  "pollPublic": "Wähle Öffentlich, um eine Umfrage zu veröffentlichen.",
+  "pollVote": "Antworten senden",
+  "pollUpdate": "Antworten aktualisieren",
+  "pollSaved": "Antworten gespeichert.",
+  "pollLoading": "Ergebnisse werden geladen …",
+  "pollLoadError": "Die Ergebnisse konnten nicht geladen werden.",
+  "pollVoteError": "Die Antworten konnten nicht gespeichert werden.",
+  "pollVotes": "{count, plural, one {# Stimme} other {# Stimmen}}"
 }

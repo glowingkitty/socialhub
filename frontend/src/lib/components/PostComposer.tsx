@@ -1,3 +1,4 @@
+import PostPollEditor, { blankQuestion } from "./PostPollEditor";
 import { insertMention, mentionCandidates, mentionQuery, mentionsInText, projectMention, type MentionCandidate } from "#lib/chat-mentions";
 import { gatheringLink, projectOptions } from "#lib/post-gatherings";
 import { congressEvents } from "#lib/conference-schedule";
@@ -33,7 +34,7 @@ import { POST_DRAFT_DISCARDED, clearPostDraft, loadPostDraft, savePostDraft, typ
 import { draftCost, exceeded, limitMessage, quotaError, quotaNote, type PostQuota } from "#lib/post-quota";
 import { POST_TEXT_COUNTER_FROM, POST_TEXT_LIMIT } from "#lib/post-media-limits";
 import { photoGPS } from "#lib/photo-gps";
-import type { GeoPoint, MeetingPlace, Post, PostLocation } from "#lib/types";
+import type { GeoPoint, MeetingPlace, Post, PostLocation, PostPollDefinition } from "#lib/types";
 import { useMutableState } from "../pages/page-state";
 import Icon from "./Icon";
 import { LegalDialog } from "#lib/legal/LegalDocument";
@@ -66,6 +67,7 @@ export interface ComposerPreview {
   picker?: "audience";
   media?: PreparedPostMedia[];
   audio?: PreparedPostAudio;
+  poll?: PostPollDefinition;
   preparing?: PreparingTile[];
   uploads?: Record<string, MediaUploadState>;
   /** Upload-time AI checks by media id (`MediaAiCheck`). */
@@ -349,6 +351,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     posting: (preview?.posting ?? null) as PostingStage | null,
     media: preview?.media ?? [] as PreparedPostMedia[],
     audio: preview?.audio,
+    poll: preview?.poll,
     includeAudio: true,
     audioTranscriptionFailed: false,
     preparing: preview?.preparing ?? [] as PreparingTile[],
@@ -386,10 +389,10 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const crossApi = preview?.crosspost?.api ?? (live && !guestAccount ? backend().crosspost : undefined);
   const buffer = preview?.crosspost?.view ?? bufferState.view;
   const crossChannels = crossApi && buffer?.connected ? (buffer.channels ?? []).filter(usable) : [];
-  const crossOn = crossChannels.length > 0;
-  const crossSelected = (state.cross ?? buffer?.defaults ?? []).filter((channel) => crossChannels.some((c) => c.id === channel));
+  const crossOn = !state.poll && crossChannels.length > 0;
+  const crossSelected = (state.poll ? [] : state.cross ?? buffer?.defaults ?? []).filter((channel) => crossChannels.some((c) => c.id === channel));
   const crossMode: CrosspostMode = buffer?.mode ?? "now";
-  const crossPublic = state.audience === "public";
+  const crossPublic = state.audience === "public" && !state.poll;
   /** Chosen channels the platforms would accept (a blocking problem skips one). */
   const targetsOf = (problems: Record<string, CrosspostProblem[]>) => crossSelected.filter((id) =>
     !(problems[id] ?? []).some((p) => p.level === "block" && p.constraint !== "text") &&
@@ -508,7 +511,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     void loadPostDraft().then((draft) => {
       if (cancelled) return;
       draftReady.current = true;
-      if (draft && !state.text && !state.media.length && !state.audio) {
+      if (draft && !state.text && !state.media.length && !state.audio && !state.poll) {
         state.text = draft.text;
         state.audience = draft.audience;
         if (draft.location !== undefined) {
@@ -524,6 +527,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         }
         state.media = draft.media;
         state.audio = draft.audio;
+        state.poll = draft.poll;
         state.includeAudio = draft.includeAudio ?? true;
         state.flagged = draft.flagged ?? [];
         state.restored = announce;
@@ -552,12 +556,12 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     if (!state.textEngaged) element.scrollTop = 0;
   }, [state.text, state.textEngaged]);
   const draftKey = JSON.stringify([state.text, state.audience, state.location, state.place, state.media.map(({ id }) => id), state.flagged.length,
-    state.audio?.id, state.audio?.transcript.text, state.includeAudio]);
+    state.audio?.id, state.audio?.transcript.text, state.includeAudio, state.poll]);
   useEffect(() => {
     if (preview || shareReference || !draftReady.current) return;
     const timer = setTimeout(() => {
-      if (!state.text && !state.media.length && !state.audio) void clearPostDraft();
-      else void savePostDraft({ text: state.text, audience: state.audience, location: state.location, place: state.place, media: state.media, flagged: state.flagged, audio: state.audio, includeAudio: state.includeAudio });
+      if (!state.text && !state.media.length && !state.audio && !state.poll) void clearPostDraft();
+      else void savePostDraft({ text: state.text, audience: state.audience, location: state.location, place: state.place, media: state.media, flagged: state.flagged, audio: state.audio, includeAudio: state.includeAudio, poll: state.poll });
     }, 250);
     return () => clearTimeout(timer);
   }, [draftKey]);
@@ -574,7 +578,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const paused = !suspended && future(state.standing?.public_posts_until);
   const working = state.publishing || !!state.preparing.length;
   const locked = state.publishing || suspended;
-  const audiences = ALL_AUDIENCES.filter(([value]) => value !== "public" || REAL_BACKEND || preview?.publicAudience);
+  const audiences = ALL_AUDIENCES.filter(([value]) => value !== "public" || REAL_BACKEND || preview?.publicAudience || state.poll);
   const audienceKey = audiences.find(([value]) => value === state.audience)?.[1];
   const audienceLabel = state.audience === "met" || !audienceKey ? t("composer.audienceMetShort") : t(audienceKey);
   const [choosingProject, setChoosingProject] = useState(false);
@@ -604,7 +608,12 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const audio = state.includeAudio ? state.audio : undefined;
   const transcriptOnly = !state.includeAudio ? state.audio?.transcript.text.trim() : undefined;
   const publicAudio = !!audio && state.audience === "public";
-  const hasDraft = !!(state.text.trim() || transcriptOnly || audio || state.media.length || state.preparing.length || project);
+  const poll = state.poll && { questions: state.poll.questions.map(({ prompt, options }) => ({
+    prompt: prompt.trim(), options: options.map((option) => option.trim()),
+  })) };
+  const pollBlocked = !!poll && (state.audience !== "public" || poll.questions.some(({ prompt, options }) =>
+    !prompt || options.some((option) => !option) || new Set(options.map((option) => option.toLowerCase())).size !== options.length));
+  const hasDraft = !!(state.text.trim() || transcriptOnly || audio || state.media.length || state.preparing.length || project || poll);
   const postMediaCost = audio ? [...state.media, audio] : state.media;
   const uploadState = (mediaId: string) => preview?.uploads?.[mediaId] ?? uploads?.state(mediaId);
   // AI check only while the draft is public: the server sees public media anyway. Met and
@@ -647,6 +656,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     state.textEngaged = false;
     state.media = [];
     state.audio = undefined;
+    state.poll = undefined;
     state.includeAudio = true;
     state.audioTranscriptionFailed = false;
     originals.current.clear();
@@ -708,7 +718,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   async function addDemoPost(text: string, media: PreparedPostMedia[], paidPartnership?: boolean, scheduleAt?: string) {
     const post: Post = {
       id: crypto.randomUUID(), authorId: demo.me.id, text, time: "Just now", // i18n-ignore: demo fixture time
-      createdAt: new Date().toISOString(), audience: state.audience, liked: false, likes: 0, comments: [],
+      poll, createdAt: new Date().toISOString(), audience: state.audience, liked: false, likes: 0, comments: [],
       ...(location ? { location } : {}),
       ...(paidPartnership ? { paidPartnership: true } : {}),
     };
@@ -981,7 +991,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const [liveSchedules, setLiveSchedules] = useState<MessageSchedules>();
   const postBackend = backend().posts;
   const schedules = REAL_BACKEND ? liveSchedules : demoPostSchedules();
-  const canSchedule = !preview && !publicAudio && state.picker !== "audio" && hasDraft && !state.publishing && !state.paidQuestion && !guestAccount && !suspended;
+  const canSchedule = !preview && !publicAudio && !pollBlocked && state.picker !== "audio" && hasDraft && !state.publishing && !state.paidQuestion && !guestAccount && !suspended;
 
   async function loadSchedules() {
     if (REAL_BACKEND && postBackend.schedules) setLiveSchedules(await postBackend.schedules());
@@ -1008,7 +1018,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   };
 
   async function publish(scheduleAt?: string) {
-    if (!hasDraft || publicAudio || state.picker === "audio" || state.publishing || state.locating || suspended || state.paidQuestion || overText) return;
+    if (!hasDraft || publicAudio || pollBlocked || state.picker === "audio" || state.publishing || state.locating || suspended || state.paidQuestion || overText) return;
     if (overQuota || flaggedMedia || textFlagged) return;
     if (state.audience === "public" && paused) {
       state.error = t("composer.errorPublicPausedUntil", { date: formatDate(state.standing?.public_posts_until) });
@@ -1035,7 +1045,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       if (!mounted.current) return;
       const text = [textWithReferences(), transcriptOnly].filter(Boolean).join("\n\n");
       const media = state.media;
-      if (state.error || (!text && !media.length && !audio)) return;
+      if (state.error || (!text && !media.length && !audio && !poll)) return;
       if ([...text].length > POST_TEXT_LIMIT) { state.error = t("composer.linksRoom"); return; }
       if (state.audience === "public" && media.some((item) => item.document && !isPublicDocumentName(item.document.filename))) {
         state.error = publicDocumentError();
@@ -1058,7 +1068,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       if (REAL_BACKEND || preview?.publishResult) {
         const result = preview?.publishResult
           ? await new Promise<PublishResult>((resolve) => setTimeout(() => resolve(preview.publishResult!), 150))
-          : await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media, audio, scheduleAt },
+          : await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media, audio, scheduleAt, poll },
             (progress) => { if (mounted.current) state.posting = progress; });
         const outcome: PublishResult = typeof result === "object" ? result : { id: result ?? "", status: "published" };
         if (!mounted.current) return;
@@ -1146,7 +1156,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const engaged = state.textEngaged || hasDraft;
   // Open while being written, or while it shows attachments, a posting bar or a question. A
   // text-only draft collapses to the one-line field when the composer is left (the text stays).
-  const expanded = !!(state.textEngaged || state.audio || state.media.length || state.preparing.length || state.blocked || state.publishing || state.paidQuestion);
+  const expanded = !!(state.textEngaged || state.audio || state.poll || state.media.length || state.preparing.length || state.blocked || state.publishing || state.paidQuestion);
   // Only near the limit (2 or fewer left); the server enforces it in the background.
   const quotaText = engaged && !suspended && !state.blocked && !(paused && state.audience === "public")
     ? quotaNote(state.quota, state.audience) : "";
@@ -1269,6 +1279,15 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         </label>
         {publicAudio && <p role="status">{t("composer.publicAudio")}</p>}
       </section>}
+      {state.poll && <PostPollEditor poll={state.poll} disabled={locked} requiresPublic={state.audience !== "public"}
+        onChange={(next) => {
+          state.poll = next;
+          state.flaggedText = null;
+        }}
+        onRemove={() => {
+          state.poll = undefined;
+          state.flaggedText = null;
+        }} />}
       {state.media.length || state.preparing.length ? <ul className="composer-media-list" aria-label={t("composer.a11yAttachments")}>
         {state.media.map((media, index) => <AttachmentPreview key={media.id} media={media} upload={uploadState(media.id)} ai={aiState(media.id)} disabled={locked}
           flagged={flagOf(media.id)} flagId={id + "-media-flag"}
@@ -1308,13 +1327,14 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
           }}><Icon name="more" width={20} height={20} /></button>
         <button type="submit" {...holdToSchedule} className="button primary composer-submit" data-posting={state.publishing || undefined}
           aria-label={state.publishing ? t("composer.posting") : undefined}
-          disabled={!hasDraft || publicAudio || state.picker === "audio" || overText || !!crossTextIssue || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
+          disabled={!hasDraft || publicAudio || pollBlocked || state.picker === "audio" || overText || !!crossTextIssue || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
           <span className="composer-post-label">{t("composer.post")}</span>{state.publishing && <span className="composer-posting-label">{t("composer.posting")}</span>}
         </button>
       </div>
       {more && <ActionsMenu label={t("common.more")} anchor={more} opener={more.opener} onClose={() => setMore(undefined)}
         actions={[
           ...(!working && !state.audio ? [{ id: "audio", label: t("composer.recordAudio"), run: () => { state.picker = "audio"; } }] : []),
+          ...(!working && !state.poll ? [{ id: "poll", label: t("posts.pollAdd"), run: () => { state.poll = { questions: [blankQuestion()] }; } }] : []),
           ...(!working ? [{ id: "media", label: t("composer.a11yAddMedia"), run: () => input.current?.click() }] : []),
           ...(!working && state.media.length < MAX_POST_IMAGES && !state.media.some(({ kind }) => kind === "video")
             ? [{ id: "sketch", label: t("composer.a11yAddSketch"), run: () => setSketch(true) }] : []),
