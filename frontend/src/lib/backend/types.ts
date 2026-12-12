@@ -33,6 +33,17 @@ export interface SharedProfile {
   interests?: { ids?: string[]; custom?: string[] } | null;
   /** About me story: the private items, anchored to the public item they follow (lib/about-story.ts). */
   story?: import("../about-story").WireStoryItem[] | null;
+  /** Where the owner is shown (people-location.md); kept beside `shared` in the envelope. */
+  location?: SharedLocation | null;
+}
+
+/** Shared location in the private profile (core `profile_location_set`): names only, never coordinates. */
+export interface SharedLocation {
+  city: string;
+  area?: string;
+  country?: string;
+  source: "home" | "device" | "manual";
+  at?: number;
 }
 
 /** `status` from the core: who is signed in on this device. */
@@ -578,6 +589,10 @@ export interface Backend {
   contacts: ContactsBackend;
   posts: PostsBackend;
   chats?: ChatBackend;
+  /** Where you are shown to people you've met (names only, end-to-end encrypted; own-location.ts). */
+  location?: {
+    set(location: SharedLocation | null): Promise<void>;
+  };
   connectionCodes?: {
     /** `username`: the account username for the QR text; none for a guest (no username). */
     create(): Promise<{ token: string; refresh_in_ms: number; profile_key?: string | null; username?: string }>;
