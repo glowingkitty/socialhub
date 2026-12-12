@@ -162,11 +162,19 @@ fn apple_post_photos_decrypt_for_the_author_a_connection_and_after_reopening() {
         let mut reopened = AppleCore::new(&s.base).unwrap();
         reopened.restore(&record, &master).unwrap();
         for post in &posts {
-            check_parts(&mut reopened, &format!("{name} reopened, before the feed"), post);
+            check_parts(
+                &mut reopened,
+                &format!("{name} reopened, before the feed"),
+                post,
+            );
         }
         ok(&mut reopened, "feed_page", json!({"limit":20}));
         for post in &posts {
-            check_parts(&mut reopened, &format!("{name} reopened, after the feed"), post);
+            check_parts(
+                &mut reopened,
+                &format!("{name} reopened, after the feed"),
+                post,
+            );
         }
     }
 }
