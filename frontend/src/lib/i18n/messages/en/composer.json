@@ -237,6 +237,7 @@
   "draftsTitle": "Drafts",
   "draftsSynced": "End-to-end encrypted and synced to your devices.",
   "draftsLocal": "Kept in this browser only.",
+  "draftsLocalDevice": "Kept on this device only.",
   "draftsLoading": "Loading drafts…",
   "draftsError": "Drafts couldn’t be loaded. Try again.",
   "draftsEmpty": "No drafts yet. What you write here is kept as a draft until you post it.",

@@ -310,6 +310,19 @@ struct PostComposer: View {
                 .ignoresSafeArea()
         }
         #endif
+        .postViewerPresentation(isPresented: Binding(get: { composer.draftsOpen }, set: { composer.draftsOpen = $0 })) {
+            if let store = composer.draftsStore {
+                PostDraftsSheet(load: { try await store.list() }, synced: store.synced, current: composer.draftId,
+                                busy: composer.draftsBusy, canStartNew: composer.hasDraft,
+                                open: { id in try await composer.openDraft(id); textFocused = true },
+                                delete: { id in try await composer.deleteDraft(id) },
+                                startNew: { await composer.leaveDraft(); textFocused = true },
+                                close: { composer.draftsOpen = false })
+                    .presentationBackground(.clear)
+                    .environment(model)
+                    .environment(\.theme, theme)
+            }
+        }
         .postViewerPresentation(isPresented: audiencePresented) {
             composerAudienceSheet
                 .presentationBackground(.clear)
@@ -381,6 +394,9 @@ struct PostComposer: View {
             if focused { Task { await composer.loadQuota() } }
         }
         .onChange(of: composer.draftKey) { _, _ in composer.scheduleSave() }
+        .onChange(of: composer.draftId) { _, _ in composer.scheduleSave() }
+        // The stored draft follows a little later (synced: once each attachment has finished uploading).
+        .onChange(of: composer.storeKey) { _, _ in composer.scheduleStore() }
         .onChange(of: composer.aiSyncKey, initial: true) { _, _ in composer.syncAiChecks() }
         // What each chosen Buffer channel would refuse, checked as the draft changes (300 ms debounce).
         .task(id: composer.crossCheckKey) {
@@ -844,10 +860,14 @@ struct PostComposer: View {
                 composer.picker = .project
                 model.loadProjects(of: "me")
             },
+            ComposerAction(id: "post-drafts", icon: "doc.text", label: L10n.Composer.drafts) {
+                textFocused = false
+                composer.draftsOpen = true
+            },
             ComposerAction(id: "post-scheduled", icon: "clock", label: L10n.Schedule.posts) {
                 openSchedule(picker: false)
             },
-        ]
+        ].filter { $0.id != "post-drafts" || composer.draftsStore != nil }  // web: shown when drafts are available
     }
 
     private var composerAudienceSheet: some View {

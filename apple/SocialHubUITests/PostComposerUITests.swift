@@ -153,6 +153,43 @@ final class PostComposerUITests: SocialHubUITestCase {
         XCTAssertFalse(microphone.exists)
     }
 
+    /// Several drafts (docs/specs/posting.md "Drafts"; web tests/flows/post-drafts.spec.ts): the
+    /// demo keeps them on this device; "…" → Drafts lists them, "New draft" keeps the open one,
+    /// Open switches back, Delete asks first.
+    func testDemoKeepsSeveralDraftsAndSwitchesBetweenThem() {
+        let app = launch(section: "posts")
+        let input = element(app, "post-text-input")
+        waitFor(input)
+        input.tap()
+        input.typeText("First idea for the weekend")
+        let openDrafts = {
+            element(app, "post-more").tap()
+            let drafts = element(app, "post-drafts")
+            self.waitFor(drafts)
+            drafts.tap()
+            self.waitFor(element(app, "post-drafts-sheet"))
+        }
+        openDrafts()
+        XCTAssertEqual(element(app, "post-drafts-note").label, "Kept on this device only.")
+        waitFor(app.staticTexts["First idea for the weekend"])
+        element(app, "post-drafts-new").tap()
+        input.tap()
+        input.typeText("Second idea")
+        openDrafts()
+        waitFor(app.staticTexts["Second idea"])
+        XCTAssertEqual(element(app, "post-draft-row").exists, true)
+        waitFor(element(app, "post-draft-current"))
+        snapshot(app, "\(device)-light-post-drafts")
+        element(app, "post-draft-open").tap()
+        let restored = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "First idea for the weekend"), object: input)
+        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed)
+        openDrafts()
+        app.buttons["Delete draft “Second idea”"].tap()
+        element(app, "post-draft-delete-confirm").tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["Second idea"])
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed)
+    }
+
     /// Owner bug, 11 Dec 2026: the clip renders inside the latest post card, not below it.
     func testClipSitsInsideTheLatestPostCard() {
         let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber"])

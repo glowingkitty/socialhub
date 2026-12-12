@@ -2510,6 +2510,52 @@ extension L10n {
         public static var downloadVideo: String { L10n.string("composer.downloadVideo", "Download video") }
         /// Download videos
         public static var downloadVideos: String { L10n.string("composer.downloadVideos", "Download videos") }
+        /// Audio
+        public static var draftAudio: String { L10n.string("composer.draftAudio", "Audio") }
+        /// Open now
+        public static var draftCurrent: String { L10n.string("composer.draftCurrent", "Open now") }
+        /// Delete
+        public static var draftDelete: String { L10n.string("composer.draftDelete", "Delete") }
+        /// Delete draft “{excerpt}”
+        public static func draftDeleteA11y(excerpt: String) -> String { L10n.format("composer.draftDeleteA11y", "Delete draft “%1$@”", [L10n.Arg.string(excerpt)]) }
+        /// Delete draft
+        public static var draftDeleteConfirm: String { L10n.string("composer.draftDeleteConfirm", "Delete draft") }
+        /// The draft couldn’t be deleted. Try again.
+        public static var draftDeleteError: String { L10n.string("composer.draftDeleteError", "The draft couldn’t be deleted. Try again.") }
+        /// This draft changed on another device. Your version was kept as a separate draft.
+        public static var draftForked: String { L10n.string("composer.draftForked", "This draft changed on another device. Your version was kept as a separate draft.") }
+        /// {count, plural, one {# attachment} other {# attachments}}
+        public static func draftMedia(count: Int) -> String { L10n.plural("composer.draftMedia", count: count, english: L10n.Forms(one: "%1$lld attachment", other: "%1$lld attachments"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {An attachment of this draft is no longer stored and was left out.} other {# attachments of this draft are no longer stored and were left out.}}
+        public static func draftMediaDropped(count: Int) -> String { L10n.plural("composer.draftMediaDropped", count: count, english: L10n.Forms(one: "An attachment of this draft is no longer stored and was left out.", other: "%1$lld attachments of this draft are no longer stored and were left out."), [L10n.Arg.int(count)], countIndex: 0) }
+        /// New draft
+        public static var draftNew: String { L10n.string("composer.draftNew", "New draft") }
+        /// Open
+        public static var draftOpen: String { L10n.string("composer.draftOpen", "Open") }
+        /// The draft couldn’t be opened. Try again.
+        public static var draftOpenError: String { L10n.string("composer.draftOpenError", "The draft couldn’t be opened. Try again.") }
+        /// Poll
+        public static var draftPoll: String { L10n.string("composer.draftPoll", "Poll") }
+        /// Untitled draft
+        public static var draftUntitled: String { L10n.string("composer.draftUntitled", "Untitled draft") }
+        /// Wait until the attachments are uploaded.
+        public static var draftWaitUploads: String { L10n.string("composer.draftWaitUploads", "Wait until the attachments are uploaded.") }
+        /// Drafts
+        public static var drafts: String { L10n.string("composer.drafts", "Drafts") }
+        /// No drafts yet. What you write here is kept as a draft until you post it.
+        public static var draftsEmpty: String { L10n.string("composer.draftsEmpty", "No drafts yet. What you write here is kept as a draft until you post it.") }
+        /// Drafts couldn’t be loaded. Try again.
+        public static var draftsError: String { L10n.string("composer.draftsError", "Drafts couldn’t be loaded. Try again.") }
+        /// Loading drafts…
+        public static var draftsLoading: String { L10n.string("composer.draftsLoading", "Loading drafts…") }
+        /// Kept in this browser only.
+        public static var draftsLocal: String { L10n.string("composer.draftsLocal", "Kept in this browser only.") }
+        /// Kept on this device only.
+        public static var draftsLocalDevice: String { L10n.string("composer.draftsLocalDevice", "Kept on this device only.") }
+        /// End-to-end encrypted and synced to your devices.
+        public static var draftsSynced: String { L10n.string("composer.draftsSynced", "End-to-end encrypted and synced to your devices.") }
+        /// Drafts
+        public static var draftsTitle: String { L10n.string("composer.draftsTitle", "Drafts") }
         /// Each photo can be up to {mb} MB.
         public static func eachPhotoMax(mb: String) -> String { L10n.format("composer.eachPhotoMax", "Each photo can be up to %1$@ MB.", [L10n.Arg.string(mb)]) }
         /// Couldn’t apply your edits.

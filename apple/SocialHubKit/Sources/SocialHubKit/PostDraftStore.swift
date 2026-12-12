@@ -24,6 +24,9 @@ public struct StoredPostDraft: Codable, Equatable, Sendable {
     /// Items the check flagged in this draft (content hashes only): never sent again.
     public var flagged: [FlaggedMedia]?
     public var savedAt: Date
+    /// The stored draft this copy belongs to (docs/specs/posting.md "Drafts") and its revision.
+    public var draftId: String?
+    public var revision: Int?
 
     public init(text: String, audience: String, location: PostLocation? = nil, place: MeetingPlace? = nil,
                 locationChoice: String? = nil, exactSpot: GeoPoint? = nil, media: [PreparedPostMedia] = [],
@@ -65,6 +68,8 @@ public struct PostDraftStore: Sendable, Equatable {
 
     public var files: PostDraftFiles { PostDraftFiles(directory: directory.appendingPathComponent("media", isDirectory: true)) }
     var manifest: URL { directory.appendingPathComponent("draft.json") }
+    /// The demo's several drafts (`LocalPostDrafts`).
+    var draftsFile: URL { directory.appendingPathComponent("drafts.json") }
 
     static var writeOptions: Data.WritingOptions {
         #if os(iOS)
@@ -124,12 +129,14 @@ public struct PostDraftStore: Sendable, Equatable {
 
     /// At launch: removes media folders that no saved draft refers to.
     public func pruneOrphans() {
-        files.prune(keeping: Set((load()?.media ?? []).map(\.id)))
+        let stored = LocalPostDrafts.entries(self).flatMap { $0.draft.media.map(\.id) }
+        files.prune(keeping: Set((load()?.media ?? []).map(\.id) + stored))
     }
 
     /// Forgets the draft and every prepared file (signed out).
     public func clear() {
         forget()
+        try? FileManager.default.removeItem(at: draftsFile)
         try? FileManager.default.removeItem(at: files.directory)
     }
 }

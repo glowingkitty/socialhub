@@ -1266,6 +1266,7 @@ export interface MessageParams {
   "composer.draftsError": undefined;
   "composer.draftsLoading": undefined;
   "composer.draftsLocal": undefined;
+  "composer.draftsLocalDevice": undefined;
   "composer.draftsSynced": undefined;
   "composer.draftsTitle": undefined;
   "composer.eachPhotoMax": { "mb": string | number };

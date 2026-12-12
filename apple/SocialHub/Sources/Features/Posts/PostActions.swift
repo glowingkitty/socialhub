@@ -233,11 +233,13 @@ extension AppModel {
     /// so in the composer; a shared one shows "Post shared.".
     func publishLivePost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
                          paidPartnership: Bool? = nil, scheduleAt: Date? = nil, poll: PostPollDefinition? = nil,
+                         draftId: String? = nil,
                          progress: @escaping @MainActor (PostingStage) -> Void) async throws -> PublishOutcome {
         guard let live = guest.live else { throw CoreError.accountRequired }
         let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(5000))
         let outcome = try await live.publishPost(text: clean, audience: audience, location: location, media: media,
-                                                 paidPartnership: paidPartnership, scheduleAt: scheduleAt, poll: poll, progress: progress)
+                                                 paidPartnership: paidPartnership, scheduleAt: scheduleAt, poll: poll,
+                                                 draftId: draftId, progress: progress)
         mirrorLive()
         // Blocked: the composer keeps it; looks like paid promotion: the composer asks first.
         if scheduleAt != nil || outcome.blocked || outcome.needsPaidAnswer { return outcome }

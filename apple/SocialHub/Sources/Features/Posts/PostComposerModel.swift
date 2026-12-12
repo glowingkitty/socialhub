@@ -216,6 +216,14 @@ final class PostComposerModel {
     @ObservationIgnored private var preparations: [String: Task<(PreparedPostMedia, Data?, [String], GeoPoint?), Error>] = [:]
     @ObservationIgnored private var processing: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// Several drafts (docs/specs/posting.md "Drafts"): the stored draft open here and its revision.
+    var draftId: String?
+    var draftRevision = 0
+    var draftsOpen = false
+    /// Saves of the open draft run one after another; the next one waits 1.2 s after a change.
+    @ObservationIgnored private var saving: Task<Void, Never>?
+    @ObservationIgnored private var storeTask: Task<Void, Never>?
+    @ObservationIgnored private var localDrafts: LocalPostDrafts?
     @ObservationIgnored private var draftReady = false
     @ObservationIgnored private var usesShareReference = false
     /// Each attachment's original photo and saved edit, kept in memory until the post is sent.
@@ -230,6 +238,23 @@ final class PostComposerModel {
     private static var firstDraftLoad = true
 
     // MARK: Derived
+
+    /// Where this composer's drafts live: an account's are end-to-end encrypted and synced through
+    /// the core; the demo and guests keep theirs on this device (web `draftsApi`).
+    var draftsStore: (any PostDraftsStore)? {
+        guard !isPreview, !usesShareReference, let app else { return nil }
+        if live, !app.guest.active, let session = app.guest.live, session.isSignedIn { return session.drafts }
+        if let localDrafts, localDrafts.store == app.postDraft { return localDrafts }
+        let local = LocalPostDrafts(store: app.postDraft)
+        localDrafts = local
+        return local
+    }
+    var draftsSynced: Bool { draftsStore?.synced == true }
+    /// Attachments are being prepared or (synced) still uploading: switching drafts waits.
+    var draftsBusy: Bool {
+        working || (draftsSynced && mediaWithAudio.contains { app?.guest.live?.uploads.handle($0.id) == nil })
+    }
+    private var mediaWithAudio: [PreparedPostMedia] { media + (audio.map { [$0] } ?? []) }
 
     var live: Bool { !isPreview && app?.livePostsActive == true }
     var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -362,28 +387,166 @@ final class PostComposerModel {
         guard !usesShareReference else { return }
         let announce = Self.firstDraftLoad
         Self.firstDraftLoad = false
-        if let draft = app.postDraft.load(), text.isEmpty, media.isEmpty, audio == nil, poll == nil {
-            text = draft.text
-            audience = draft.audience
-            let saved = draft.restoredLocation(me: app.state.me, grouper: app.grouper)
-            location = saved.location
-            place = saved.place
-            if saved.needsName, let spot = saved.location {
-                // A draft from before the place picker: its spot named again on this device.
-                Task { @MainActor [weak self] in
-                    let name = await PostSpotNamer.name(spot.point)
-                    if let self, self.location == spot { self.location?.label = PostPlacePick.clip(name) }
+        guard draftsSynced, let store = draftsStore else {
+            if let draft = app.postDraft.load(), text.isEmpty, media.isEmpty, audio == nil, poll == nil {
+                apply(draft)
+                restored = announce
+            }
+            draftReady = true
+            ensureUploads()
+            return
+        }
+        // Synced drafts: the copy on this device unless another device changed or finished it.
+        Task { @MainActor [weak self] in
+            let listed = try? await store.list()
+            guard let self else { return }
+            if let draft = app.postDraft.load(), self.text.isEmpty, self.media.isEmpty, self.audio == nil, self.poll == nil {
+                let found = draft.draftId.flatMap { id in listed?.first { $0.id == id } }
+                if listed != nil, draft.draftId != nil, found == nil {
+                    // Posted or deleted on another device meanwhile: that draft is done.
+                    app.postDraft.forget()
+                } else if let found, found.revision > (draft.revision ?? 0) {
+                    do { try await self.openStored(found.id) } catch { self.apply(draft) }
+                    self.restored = announce
+                } else {
+                    self.apply(draft)
+                    self.restored = announce
                 }
             }
-            media = draft.media.filter { !$0.isAudio }
-            audio = draft.media.first(where: \.isAudio)
-            includeAudio = draft.includeAudio ?? true
-            poll = draft.poll
-            flagged = draft.flagged ?? []
-            restored = announce
+            self.draftReady = true
+            self.ensureUploads()
+            // Changes made while the drafts were loading are saved now.
+            self.scheduleSave()
+            self.scheduleStore()
         }
-        draftReady = true
+    }
+
+    /// Show this device's copy of the open draft.
+    private func apply(_ draft: StoredPostDraft) {
+        guard let app else { return }
+        text = draft.text
+        audience = draft.audience
+        let saved = draft.restoredLocation(me: app.state.me, grouper: app.grouper)
+        location = saved.location
+        place = saved.place
+        if saved.needsName, let spot = saved.location {
+            // A draft from before the place picker: its spot named again on this device.
+            Task { @MainActor [weak self] in
+                let name = await PostSpotNamer.name(spot.point)
+                if let self, self.location == spot { self.location?.label = PostPlacePick.clip(name) }
+            }
+        }
+        media = draft.media.filter { !$0.isAudio }
+        audio = draft.media.first(where: \.isAudio)
+        includeAudio = draft.includeAudio ?? true
+        poll = draft.poll
+        flagged = draft.flagged ?? []
+        draftId = draft.draftId
+        draftRevision = draft.revision ?? 0
+    }
+
+    /// Show a stored draft from the list.
+    private func apply(_ draft: PostDraftContent, id: String, revision: Int) {
+        text = draft.text
+        audience = draft.audience
+        location = draft.location
+        place = draft.place
+        media = draft.media.filter { !$0.isAudio }
+        audio = draft.media.first(where: \.isAudio)
+        includeAudio = draft.includeAudio ?? true
+        poll = draft.poll
+        flagged = draft.flagged ?? []
+        draftId = id
+        draftRevision = revision
+    }
+
+    private func openStored(_ id: String) async throws {
+        guard let store = draftsStore else { return }
+        let opened = try await store.open(id)
+        apply(opened.draft, id: opened.id, revision: opened.revision)
         ensureUploads()
+    }
+
+    /// Changes when the stored draft has to follow (synced: once each attachment has finished uploading).
+    var storeKey: String {
+        "\(draftKey.hashValue)|" + mediaWithAudio.map { "\(upload($0.id)?.phase.rawValue ?? ""):\(app?.guest.live?.uploads.handle($0.id) ?? "")" }.joined(separator: ",") // i18n-ignore: debug key
+    }
+
+    func scheduleStore() {
+        guard !isPreview, !usesShareReference, draftReady, draftsStore != nil else { return }
+        storeTask?.cancel()
+        storeTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(1200))
+            guard !Task.isCancelled else { return }
+            self?.storeDraft()
+        }
+    }
+
+    private var draftContent: PostDraftContent {
+        PostDraftContent(text: text, audience: audience, location: location, place: place, poll: poll, includeAudio: includeAudio,
+                         flagged: flagged, media: mediaWithAudio)
+    }
+
+    /// Save the open draft (one save at a time; web `storeDraft`). An empty composer removes its
+    /// draft. Another device's change or deletion keeps this version as a new draft; media whose
+    /// stored copies are gone are left out and removed here too.
+    @discardableResult
+    func storeDraft() -> Task<Void, Never> {
+        let previous = saving
+        let run = Task { @MainActor [weak self] in
+            await previous?.value
+            guard let self, let store = self.draftsStore, !self.publishing else { return }
+            let content = self.draftContent
+            if content.isEmpty && self.audio == nil {
+                let gone = self.draftId
+                self.draftId = nil
+                self.draftRevision = 0
+                if let gone { try? await store.remove(gone) }
+                return
+            }
+            let startedWith = self.draftId
+            guard let result = try? await store.save(startedWith, revision: self.draftRevision, content),
+                  self.draftId == startedWith else { return }
+            self.draftId = result.id
+            self.draftRevision = result.revision
+            if result.forked { self.app?.notify(L10n.Composer.draftForked) }
+            if result.dropped > 0 {
+                let gone = Set(result.droppedIds)
+                self.media.removeAll { gone.contains($0.id) }
+                if let clip = self.audio, gone.contains(clip.id) { self.audio = nil }
+                for id in gone { self.app?.guest.live?.uploads.forget(id) }
+                self.app?.notify(L10n.Composer.draftMediaDropped(count: result.dropped))
+            }
+            self.scheduleSave()
+        }
+        saving = run
+        return run
+    }
+
+    /// Leave the open draft (it stays stored) and let its uploads belong to it ("New draft").
+    func leaveDraft() async {
+        storeTask?.cancel()
+        await storeDraft().value
+        if draftsSynced, let uploads = app?.guest.live?.uploads {
+            for item in mediaWithAudio { uploads.forget(item.id) }
+        }
+        reset()
+        app?.postDraft.forget()
+    }
+
+    func openDraft(_ id: String) async throws {
+        await leaveDraft()
+        try await openStored(id)
+        restored = false
+    }
+
+    func deleteDraft(_ id: String) async throws {
+        if id == draftId {
+            discardDraft()
+            await saving?.value
+        } else {
+            try await draftsStore?.remove(id)
+        }
     }
 
     /// Every attachment that isn't flagged is uploading or uploaded (restored drafts, a blocked
@@ -442,7 +605,9 @@ final class PostComposerModel {
     func scheduleSave() {
         guard !isPreview, !usesShareReference, draftReady, let store = app?.postDraft else { return }
         saveTask?.cancel()
-        let draft = StoredPostDraft(text: text, audience: audience, location: location, place: place, media: media + (audio.map { [$0] } ?? []), flagged: flagged, includeAudio: includeAudio, poll: poll)
+        var draft = StoredPostDraft(text: text, audience: audience, location: location, place: place, media: media + (audio.map { [$0] } ?? []), flagged: flagged, includeAudio: includeAudio, poll: poll)
+        draft.draftId = draftId
+        draft.revision = draftId == nil ? nil : draftRevision
         saveTask = Task {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
@@ -484,19 +649,27 @@ final class PostComposerModel {
         paidScheduleTargets = nil
         restored = false
         error = ""
+        draftId = nil
+        draftRevision = 0
     }
 
     /// Abandon the draft: cancel and delete its uploads, forget the stored copy and its files.
+    /// The stored draft goes first, so its media are no longer kept for it (web `discardDraft`).
     func discardDraft() {
         let ids = media.map(\.id) + (audio.map { [$0.id] } ?? [])
-        if live, let uploads = app?.guest.live?.uploads {
-            if usesShareReference { for id in ids { uploads.discard(id) } }
-            else { uploads.discardAll() }
-        }
+        let stored = draftId
+        let store = draftsStore
+        let uploads = live ? app?.guest.live?.uploads : nil
+        let preview = isPreview
+        storeTask?.cancel()
+        let pending = saving
         reset()
-        if !isPreview {
-            if !usesShareReference { app?.postDraft.forget() }
-            app?.postDraft.remove(ids)
+        if !preview && !usesShareReference { app?.postDraft.forget() }
+        saving = Task { @MainActor [weak self] in
+            await pending?.value
+            if let stored, let store { try? await store.remove(stored) }
+            if let uploads { for id in ids { uploads.discard(id) } }
+            if !preview { self?.app?.postDraft.remove(ids) }
         }
     }
 
@@ -902,7 +1075,10 @@ final class PostComposerModel {
                     try? await Task.sleep(for: .milliseconds(150))
                     outcome = preset
                 } else {
-                    outcome = try await app.publishLivePost(text: text, audience: audience, location: location, media: media, scheduleAt: scheduleAt, poll: poll?.normalized) { [weak self] stage in
+                    storeTask?.cancel()
+                    await saving?.value
+                    let draft = draftsSynced ? draftId : nil
+                    outcome = try await app.publishLivePost(text: text, audience: audience, location: location, media: media, scheduleAt: scheduleAt, poll: poll?.normalized, draftId: draft) { [weak self] stage in
                         guard let self else { return }
                         self.posting = stage
                         if let bar = self.bar { background.report(bar) }
@@ -1013,6 +1189,12 @@ final class PostComposerModel {
         posting = .done
         let recordedAudio = audio
         let wasHeld = held
+        // Synced drafts are removed by posting; this device's drafts here.
+        if let id = draftId, let store = draftsStore, !store.synced {
+            storeTask?.cancel()
+            let pending = saving
+            saving = Task { await pending?.value; try? await store.remove(id) }
+        }
         reset()
         held = wasHeld
         saveTask?.cancel()

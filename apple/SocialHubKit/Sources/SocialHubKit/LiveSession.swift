@@ -288,6 +288,8 @@ public final class LiveSession {
     public internal(set) var projects: [String: [Project]] = [:]
     /// Composer attachments uploading in the background while the post is written (LivePosts.swift).
     @ObservationIgnored public let uploads: PostUploadQueue
+    /// The account's drafts: end-to-end encrypted and synced between its devices (PostDrafts.swift).
+    @ObservationIgnored public let drafts: SyncedPostDrafts
 
     /// Own profile images on this device (accounts only; LiveProfileImages.swift).
     public internal(set) var ownProfileImages: [ProfileImageKind: OwnProfileImage] = [:]
@@ -425,6 +427,9 @@ public final class LiveSession {
         uploads = PostUploadQueue(files: postFiles, core: { [client] op, args, bytes in
             try await client.call(op, args, bytes: bytes)
         })
+        drafts = SyncedPostDrafts(call: { [client] op, args in try await client.call(op, args) },
+                                  part: { [client] handle, part in try await client.draftMedia(handle: handle, part: part) },
+                                  uploads: uploads)
         uploads.canUpload = { [weak self] in self?.phase == .signedIn }
     }
 

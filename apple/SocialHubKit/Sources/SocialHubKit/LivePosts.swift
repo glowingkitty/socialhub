@@ -499,6 +499,7 @@ extension LiveSession {
     /// again; docs/specs/posting.md "Strikes").
     public func publishPost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
                             paidPartnership: Bool? = nil, scheduleAt: Date? = nil, poll: PostPollDefinition? = nil,
+                            draftId: String? = nil,
                             progress: (@MainActor (PostingStage) -> Void)? = nil) async throws -> PublishOutcome {
         guard phase == .signedIn else { throw CoreError.accountRequired }
         let handles = try await uploads.ready(media, publicDraft: audience == "public", progress: progress)
@@ -507,6 +508,9 @@ extension LiveSession {
                                         videoMinutes: QuotaCopy.videoMinutes(media), paidPartnership: paidPartnership)
         if let poll { args["poll"] = poll.coreValue }
         if let scheduleAt { args["schedule_at"] = .string(scheduleAt.ISO8601Format()) }
+        // The synced draft this post finishes: removed on every device once posted, and its media
+        // copied first where another draft or post still uses them (docs/specs/posting.md "Drafts").
+        if let draftId { args["draft"] = .string(draftId) }
         args["drawings"] = .array(media.map { $0.drawing?.encoded.map(JSONValue.string) ?? .null })
         if let clip = media.first(where: \.isAudio) {
             args["audio_transcript"] = (clip.audioTranscript ?? PostAudioTranscript(text: "")).coreValue

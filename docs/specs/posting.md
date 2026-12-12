@@ -175,6 +175,45 @@ everyone who already had their key (a removed person may have kept old keys and 
   cover downloads of close-post previews by every recipient, and anonymous likes.
 - Report metadata (who reported what, when) and the content of reported posts.
 
+## Drafts
+
+People can keep several unfinished posts. The composer's "…" menu lists Drafts. The list opens a
+draft, starts a new one (the open draft stays stored) or deletes one after a confirmation step.
+The open draft is stored about a second after each change. Posting removes it.
+
+**Accounts: end-to-end encrypted and synced.** Each draft is an owner record (`PUT /records/{id}`,
+purpose `post_draft`) sealed with the account's master key, like the account's other private
+records. The server sees that the account has a draft record of some size, its revision and the
+ids of the media objects it references. It never sees the text, audience, location, poll, file
+names or media keys. An account keeps at most 50 drafts (`post_draft_limit`). A draft holds at
+most 20 media items, and its sealed size is at most 360,000 bytes (`draft_too_large`).
+
+- **Media.** Attachments upload while the draft is written, as before (`media_begin`). A draft
+  references its uploaded post media objects (at most 300). The maintenance worker keeps
+  unattached post media that a live draft references instead of expiring them after a day.
+  `DELETE /media/{id}` refuses with `409 media_in_use` while a live draft references the object or
+  a post carries it. Another device opens a draft by decrypting the media from the stored objects
+  (`post_draft_open`, then `draft_media` per part), so nothing is uploaded again.
+- **Exact media reuse.** The sealed draft manifests carry each item's SHA-256 of the processed
+  bytes and its size. When the same bytes are attached again in any draft of the account,
+  `media_begin` answers `reused: true` with the stored object, and nothing is uploaded. The hash
+  never leaves the encrypted records, and matching is scoped to the account.
+- **Posting from a draft.** `post` with `draft` uses the draft's objects. The core first copies an
+  item under fresh keys (`copy_post_media`) when another draft still uses it, when a post already
+  carries it, or when its key was disclosed to the public upload-time check and the post is not
+  public. It then deletes the draft record and releases the objects no other draft uses.
+- **Conflicts.** A save carries the revision it started from. When another device changed or
+  deleted the draft meanwhile (`409`/`410`), this version is kept as a new draft and the composer
+  says so. Text is never lost. Media whose objects are gone (expired or removed) are left out on
+  save, and the composer says how many were dropped.
+- **Restore.** Each device keeps its own copy of the open draft (with its id and revision) to
+  restore after a restart. On start it lists the account's drafts. If a newer revision exists, the
+  device opens that one. If the draft was posted or deleted on another device, it drops the copy.
+
+**Demo and guests:** the drafts stay in this browser (IndexedDB) or on this device (Application
+Support), with the same list and actions. The list says "Kept in this browser only." or
+"Kept on this device only." in place of the synced note.
+
 ## Documents in posts
 
 A document may be attached to a public or private post and may be up to 10 MiB. The sender
@@ -676,5 +715,15 @@ A single post can be shared by link (owner decision, 28 Nov 2026):
 - `frontend/tests/flows/posts-sharing.spec.ts`: the dialogs, the one-time warning, the viewer
   page without audience or actions, the key stripped from the address, stop sharing.
 - `frontend/tests/real/posting.spec.ts`: three browsers against the real server.
+- `crates/socialhub-server/tests/post_drafts.rs`: two devices of one account through the Apple
+  core: sealed draft records without plaintext, opening on the second device, exact media reuse
+  without a new object, worker sweep and discard keep draft media, forks on a stale or deleted
+  draft, posting copies shared or disclosed media, expired media dropped on save, another account
+  sees nothing.
+- `frontend/tests/real/post-drafts.spec.ts`: a phone and a laptop browser: a draft with a photo
+  written on one opens on the other, a new draft shows up on both, posting one removes it
+  everywhere; request bodies carry no plaintext.
+- `frontend/tests/flows/post-drafts.spec.ts`, `frontend/tests/components/post-drafts.spec.ts`,
+  Apple `PostDraftsTests` (Kit) and `PostComposerUITests.testDemoKeepsSeveralDraftsAndSwitchesBetweenThem`.
 - `crates/socialhub-server/examples/moderation_eval.rs`: the moderation evaluation
   ([report](../reports/moderation-and-csam.md#evaluation)).

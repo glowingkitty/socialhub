@@ -232,6 +232,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   switch and menu and uses the existing web `posts` screenshot state. The repository is private,
   so the hosted simulator check is skipped.
 
+- Several encrypted post drafts (12 Dec 2026). `PostDraftsTests` (Kit) covers the web-shaped
+  record (handles and `ui` strings), lenient `ui` decoding, exact media reuse
+  (`media_begin` → `reused`), opening a synced draft through a scripted core (files written,
+  uploads adopted with the AI marker, audio clip), forks with dropped media, and the demo's drafts
+  on this device with their files kept at launch. The Kit and tests compile on Linux. Running them
+  hits the existing Linux crash in test discovery for `@MainActor` test classes, which also
+  affects `AccountProtectionTests`.
+  `PostComposerUITests.testDemoKeepsSeveralDraftsAndSwitchesBetweenThem` takes `post-drafts`,
+  matching the web reference state of the same name.
+
 - Public media provenance (12 Dec 2026). iPhone, iPad and Mac use the same local Rust reader and
   positive declaration as the web. `PostComposerTests.testDeclaredAiNeedsNeitherAProviderCheckNorAnExportMarker`
   covers the upload arguments, direct label and audience changes.
@@ -3929,6 +3939,34 @@ offers deletion in the pending bubbles it displays. Platform conventions account
 rendering, safe areas, right-click on desktop, and the Watch system confirmation dialog. The
 private notice is triggered only on a device running a voice transcription engine. Web and Watch
 display available transcripts and currently have no voice transcription engine.
+
+## Several encrypted post drafts (12 Dec 2026)
+
+The composer's "…" menu has Drafts on iPhone, iPad and Mac, as on the web. The `PostDraftsSheet`
+lists drafts (excerpt, relative time, attachment count, Audio, Poll) and offers Open (the open
+draft shows "Open now"), Delete with a confirmation step, Close and New draft. An account's drafts
+go through the same core ops as the web build:
+
+- `post_drafts`, `post_draft_open` and `post_draft_save`, with the same `ui` JSON shape, so a
+  draft started in the browser opens on the iPhone and the reverse.
+- `post_draft_delete`, plus `sh_core_draft_media` (`CoreClient.draftMedia`) for the parts of
+  opened media.
+- `media_begin` reuse and `post` with `draft`.
+
+The demo and guests keep drafts on the device in `PostDraftStore`'s folder (`drafts.json`). The
+launch-time prune keeps their media. Each device's copy of the open draft keeps the draft's id
+and revision. On start a signed-in device lists drafts, opens a newer revision, or drops a copy
+that another device posted or deleted.
+
+Parity pass against `frontend/src/lib/components/PostDrafts.tsx`, `PostComposer.tsx` and the
+`post-drafts` web reference. Allowed differences:
+
+- The demo note says "Kept on this device only." instead of "Kept in this browser only."
+  (platform conventions, new key `composer.draftsLocalDevice`).
+- The sheet is the app's `PostDialogCard` instead of the web modal (platform conventions).
+
+No other differences found. No Simulator or Mac runs while the repository is private. The web live
+proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
 ## Pending web changes
 

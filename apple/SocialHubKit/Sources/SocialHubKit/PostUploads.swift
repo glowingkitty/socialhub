@@ -271,7 +271,15 @@ public final class PostUploadQueue {
                 entry.handle = handle
                 entry.attached = false
                 let chunks = begun["chunks"].int ?? 0
-                set(entry, MediaUploadState(phase: .uploading, done: 0, total: chunks > 0 ? chunks : item.estimatedChunks))
+                let total = chunks > 0 ? chunks : item.estimatedChunks
+                // The same file is in one of this account's drafts already (docs/specs/posting.md
+                // "Drafts"): its stored object and variants are used again, nothing is uploaded.
+                if begun["reused"].bool == true {
+                    entry.attached = true
+                    set(entry, MediaUploadState(phase: .uploaded, done: total, total: total))
+                    return
+                }
+                set(entry, MediaUploadState(phase: .uploading, done: 0, total: total))
             }
             if entry.cancelled { return drop(entry) }
             if !item.isAudio, !entry.attached, let handle = entry.handle {
@@ -325,6 +333,39 @@ public final class PostUploadQueue {
         let entry = Entry(item: item, state: MediaUploadState(phase: .waiting, done: 0, total: item.estimatedChunks))
         entries[item.id] = entry
         enqueue(entry)
+    }
+
+    // MARK: Synced drafts (docs/specs/posting.md "Drafts")
+
+    /// The handle of an uploaded item (a synced draft names its media by these).
+    public func handle(_ id: String) -> String? {
+        guard let entry = entries[id], entry.state.phase == .uploaded else { return nil }
+        return entry.handle
+    }
+
+    /// Whether the item was uploaded with the AI marker.
+    public func marked(_ id: String) -> Bool { entries[id]?.marked ?? false }
+
+    /// An item of an opened synced draft: already stored under `handle`.
+    public func adopt(_ item: PreparedPostMedia, handle: String, marked: Bool = false) {
+        if entries[item.id]?.handle == handle { return }
+        let total = item.estimatedChunks
+        let entry = Entry(item: item, state: MediaUploadState(phase: .uploaded, done: total, total: total))
+        entry.handle = handle
+        entry.attached = true
+        entry.marked = marked
+        entry.wantsMarker = marked
+        entries[item.id] = entry
+        emit()
+    }
+
+    /// Stop tracking an item without deleting anything on the server (its synced draft keeps it).
+    public func forget(_ id: String) {
+        guard let entry = entries.removeValue(forKey: id) else { return }
+        entry.cancelled = true
+        entry.aiTimer?.cancel()
+        drop(entry, localOnly: true)
+        emit()
     }
 
     // MARK: Upload-time AI check (public drafts only)

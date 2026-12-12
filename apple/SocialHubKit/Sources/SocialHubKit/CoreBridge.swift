@@ -197,6 +197,10 @@ public protocol CoreBridge: Sendable {
     /// Decrypted artwork of a library sticker (`sh_core_sticker_bytes`, the web worker's
     /// `sticker_bytes` op): `part` "main", "still" or "anim" (docs/specs/stickers.md).
     func stickerBytes(id: String, part: String) async throws -> Data
+    /// One part of an opened synced draft's media item (`sh_core_draft_media`, the web worker's
+    /// `draft_media` op): `part` "file", "preview", "feed", "poster" or "document"
+    /// (docs/specs/posting.md "Drafts").
+    func draftMedia(handle: String, part: String) async throws -> Data
     /// One file of a looked-up Telegram pack (`sh_core_telegram_sticker_file`, the web worker's
     /// `telegram_sticker_file` op), with the `file_id` and `ticket` from `telegram_sticker_set`.
     func telegramStickerFile(fileId: String, ticket: String) async throws -> Data
@@ -212,6 +216,7 @@ public protocol CoreBridge: Sendable {
 
 public extension CoreBridge {
     func stickerBytes(id: String, part: String) async throws -> Data { throw CoreError("sticker_part_missing") }
+    func draftMedia(handle: String, part: String) async throws -> Data { throw CoreError("404: media_part_missing") }
     func telegramStickerFile(fileId: String, ticket: String) async throws -> Data { throw CoreError("telegram_import_unavailable") }
     func chatSticker(chat: String, message: String, part: String) async throws -> Data { throw CoreError("404: sticker_part_missing") }
     func chatBackupFile() async throws -> Data { throw CoreError("chat_backup_unavailable") }
@@ -414,6 +419,13 @@ public actor CoreClient {
     public func stickerBytes(id: String, part: String) async throws -> Data {
         if poisoned { throw CoreError("journal_write_failed_reopen_required") }
         let bytes = try await bridge.stickerBytes(id: id, part: part)
+        try await commit()
+        return bytes
+    }
+
+    public func draftMedia(handle: String, part: String) async throws -> Data {
+        if poisoned { throw CoreError("journal_write_failed_reopen_required") }
+        let bytes = try await bridge.draftMedia(handle: handle, part: part)
         try await commit()
         return bytes
     }

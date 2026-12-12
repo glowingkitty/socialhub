@@ -118,6 +118,8 @@ export const STATES = [
     openDiagnosticsSettings, { click: '[data-settings-group="privacy"]' }, { click: 'role=button[name="Diagnostics"]' },
   ] },
   { id: "post-schedule-date", path: "/dev/preview/MessageSchedule", query: { chrome: "0", variant: "post" }, measure: [".message-schedule", ".message-schedule input"] },
+  { id: "post-drafts", path: "/dev/preview/PostDrafts", query: { chrome: "0", variant: "local" }, devices: composerDevices,
+    measure: [".post-drafts", ".post-drafts li", ".message-schedule-actions"] },
   { id: "message-schedule-list", path: "/dev/preview/MessageSchedule", query: { chrome: "0" }, measure: [".message-schedule", ".message-schedule-actions"] },
   { id: "message-schedule-date", path: "/dev/preview/MessageSchedule", query: { chrome: "0", variant: "date" }, measure: [".message-schedule", ".message-schedule input"] },
   { id: "contact-discovery-consent-off", path: "/dev/preview/ContactDiscoveryConsent", query: { chrome: "0" },

@@ -237,6 +237,7 @@
   "draftsTitle": "Entwürfe",
   "draftsSynced": "Ende-zu-Ende-verschlüsselt und mit deinen Geräten synchronisiert.",
   "draftsLocal": "Nur in diesem Browser gespeichert.",
+  "draftsLocalDevice": "Nur auf diesem Gerät gespeichert.",
   "draftsLoading": "Entwürfe werden geladen …",
   "draftsError": "Entwürfe konnten nicht geladen werden. Versuch es noch mal.",
   "draftsEmpty": "Noch keine Entwürfe. Was du hier schreibst, bleibt als Entwurf, bis du es postest.",
