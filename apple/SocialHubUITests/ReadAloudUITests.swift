@@ -74,13 +74,14 @@ final class ReadAloudUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-read-aloud-background-playing")
 
         XCUIDevice.shared.press(.home)
-        // Four seconds per fixture clip, three messages. Beyond the first clip, a
-        // visible Stop control on return confirms the app retained its active queue.
+        // Four seconds per fixture clip. The Stop control must move off the first
+        // message while the app is backgrounded.
         let elapsed = expectation(description: "The next clip can start with the app backgrounded")
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { elapsed.fulfill() }
         wait(for: [elapsed], timeout: 7)
         app.activate()
         waitFor(stopping)
+        XCTAssertEqual(first.label, "Speak message")
         stopping.tap()
         XCTAssertTrue(stopping.waitForNonExistence(timeout: 3))
     }

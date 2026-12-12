@@ -1419,7 +1419,7 @@ export default function ChatsPage({
                       <MessageBubble
                         chatId={selected.id}
                         message={message}
-                        readAloud={!selected.request && (speechText(message) || (firstUnread === message.id && canSpeakMessage(message))) ? <ReadAloudButton
+                        readAloud={!selected.request && (speechText(message) || ((firstUnread === message.id || speaking) && canSpeakMessage(message))) ? <ReadAloudButton
                           speaking={speaking && !speech.paused} disabled={speech.phase === "removing" || (speech.phase === "downloading" && !speechOwner)}
                           progress={speechOwner ? speech.progress : undefined} error={speechOwner ? speech.error : undefined}
                           confirmation={speechOwner && speech.confirmation}

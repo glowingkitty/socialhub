@@ -1150,7 +1150,7 @@ struct MessageBubble: View {
     private var canSpeak: Bool {
         guard chat?.request == nil, chat != nil, let content = ReadAloud.content(message) else { return false }
         if case .speech = content { return true }
-        return firstUnread
+        return firstUnread || speaking
     }
     private var speechDownload: ReadAloudPlayer.Download? {
         let player = ReadAloudPlayer.shared
