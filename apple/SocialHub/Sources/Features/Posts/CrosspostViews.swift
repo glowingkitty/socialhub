@@ -27,7 +27,7 @@ private struct CrosspostPlatformIcon: View {
     var body: some View {
         let asset = "crosspost-\(service == "twitter" ? "x" : service)"
         Group {
-            if !DemoMediaMode.off, PlatformImage.hasAsset(asset) {
+            if PlatformImage.hasAsset(asset) {
                 Image(asset).resizable().scaledToFit().foregroundStyle(color)
                     .frame(width: 30, height: 30)
             } else {

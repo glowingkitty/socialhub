@@ -102,9 +102,7 @@ test('Composer: an audience can include channels from different Buffer accounts'
   await preview(page, 'PostComposer', 'crosspostMultiAccount');
   const dialog = page.getByRole('dialog', { name: 'Choose audience' });
   await expect(dialog.getByRole('checkbox', { name: /Ada on Mastodon.*7f3a/ })).toBeChecked();
-  if (process.env.VITE_SOCIALHUB_MEDIA !== 'none') {
-    await expect(dialog.locator('.crosspost-platform-icon[data-service=mastodon]')).toHaveCSS('mask-image', /url/);
-  }
+  await expect(dialog.locator('.crosspost-platform-icon[data-service=mastodon]')).toHaveCSS('mask-image', /url/);
   const studio = dialog.getByRole('checkbox', { name: /Ada’s studio.*3c2b/ });
   const accountLabels = dialog.locator('.crosspost-name small').filter({ hasText: 'Buffer key ending' });
   await expect(accountLabels).toHaveCount(5);
@@ -200,9 +198,7 @@ test('Status on the own post: platform, account, open, queued and failed deliver
   for (const [service, account] of [['instagram', '@ada.makes'], ['mastodon', '@ada@example.social'], ['bluesky', 'ada.example.org']]) {
     const row = status.locator(`[data-channel=ch_${service}]`);
     await expect(row.locator('.crosspost-status-label')).toHaveText(account);
-    if (process.env.VITE_SOCIALHUB_MEDIA !== 'none') {
-      await expect(row.locator(`.crosspost-platform-icon[data-service=${service}]`)).toHaveCSS('mask-image', /url/);
-    }
+    await expect(row.locator(`.crosspost-platform-icon[data-service=${service}]`)).toHaveCSS('mask-image', /url/);
     await expect(row.getByRole('button', { name: /Open post on/ })).toHaveText('Open');
   }
   await page.context().route('https://example.test/mastodon/post/1', route => route.fulfill({ body: 'Mastodon post' }));

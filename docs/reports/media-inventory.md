@@ -333,4 +333,4 @@ preserved. The interface uses the brand colors for [Bluesky](https://bsky.social
 [Telegram](https://telegram.org/press), and monochrome for
 [Instagram](https://www.meta.com/brand/resources/instagram/instagram-brand/),
 [Threads](https://www.meta.com/brand/resources/threads/) and
-[X](https://about.x.com/en/who-we-are/brand-toolkit). Media-off mode uses the original letter badges.
+[X](https://about.x.com/en/who-we-are/brand-toolkit). The marks also work with demo media disabled. A letter badge is the fallback when a platform mark is unavailable.
