@@ -90,7 +90,7 @@ extension View {
     ) -> some View {
         #if os(iOS)
         return fullScreenCover(item: item, onDismiss: onDismiss) { value in
-            content(value).holdsShellControls()
+            content(value).holdsShellControls().presentationBackground(.ultraThinMaterial)
         }
         #else
         return postViewerPresentation(item: item, onDismiss: onDismiss, content: content)
@@ -105,7 +105,7 @@ extension View {
     ) -> some View {
         #if os(iOS)
         return fullScreenCover(isPresented: isPresented, onDismiss: onDismiss) {
-            content().holdsShellControls()
+            content().holdsShellControls().presentationBackground(.ultraThinMaterial)
         }
         #else
         return postViewerPresentation(isPresented: isPresented, onDismiss: onDismiss, content: content)
@@ -131,6 +131,7 @@ struct PostViewerOverlayHost: ViewModifier {
     func body(content: Content) -> some View {
         ZStack {
             content
+                .blur(radius: presentation.entry == nil ? 0 : 7)
                 .allowsHitTesting(presentation.entry == nil)
                 .accessibilityHidden(presentation.entry != nil)
             if let entry = presentation.entry {

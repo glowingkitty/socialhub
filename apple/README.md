@@ -140,6 +140,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+### Unified chat and post composers
+
+- `ChatComposerToolbarUITests.testChatActionsSwapInPlaceAndSendReplacesCameraAndMic` and
+  `PostComposerUITests.testSharedPostControlsAndInlineSchedule` cover the single Add toggle,
+  the full-width field and CTA states, and inline scheduling. Native named screenshots match
+  the web `chat-composer-tools` and `posts-composer-more` references.
+- Both apps use a rotating Add button, 44-point round controls, horizontal option scrolling,
+  inline recording and schedule panels, and the same platform logo assets. Apple retains OS
+  camera and media pickers and MapKit. Chat poll drafts are sent with numbered options in the
+  existing encrypted message format. Voting uses replies.
+- The Apple UI tests are written and await a permitted runtime verification. `ChatScreen`'s
+  keyboard safe-area calculation remains independent of the shared composer controls.
+
+
 - Tab detail restoration. `TabPaneSelectionTests` checks narrow switching and which tab owns a
   borrowed wide pane. `ChatsUITests.testTabSwitchRestoresOpenChatScrollAndDraft` checks
   the draft, older-message position, and explicit close, with the named `chat-tab-returned`

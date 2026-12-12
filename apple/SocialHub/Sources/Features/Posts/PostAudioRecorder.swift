@@ -16,33 +16,35 @@ struct PostAudioRecorder: View {
     @State private var operation: Task<Void, Never>?
 
     var body: some View {
-        PostsDialog(label: L10n.Composer.recordAudio, closeLabel: L10n.Common.cancel,
-                    identifier: "post-audio-recorder", padding: 20, maxWidth: 540, showsClose: false, close: close) {
-            VStack(alignment: .leading, spacing: 16) {
-                ChatDialogTitle(text: L10n.Composer.recordAudio)
-                if phase == .recording {
-                    Text("\(PostMediaPreparation.durationLabel(seconds)) / \(PostMediaPreparation.durationLabel(Double(PostAudioPCM.maxSeconds)))")
-                        .monospacedDigit()
-                        .accessibilityIdentifier("post-audio-elapsed")
-                }
-                if phase == .transcribing {
-                    HStack { ProgressView(); Text(L10n.Composer.audioTranscribing) }
-                }
-                if let error { Text(error).font(.lexend(14)).foregroundStyle(theme.ink) }
-                HStack {
-                    ItemButton(title: L10n.Common.cancel, identifier: "post-audio-cancel", action: close)
-                        .keyboardShortcut(.cancelAction)
-                    if phase != .transcribing {
-                        ItemButton(title: phase == .recording ? L10n.Composer.stopAudio : L10n.Composer.startAudio,
-                                   kind: .primary, identifier: "post-audio-record") {
-                            if phase == .recording { stop() } else { begin() }
-                        }
-                        .disabled(phase == .permission)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
+        VStack(alignment: .leading, spacing: 16) {
+            ChatDialogTitle(text: L10n.Composer.recordAudio)
+            if phase == .recording {
+                Text("\(PostMediaPreparation.durationLabel(seconds)) / \(PostMediaPreparation.durationLabel(Double(PostAudioPCM.maxSeconds)))")
+                    .monospacedDigit()
+                    .accessibilityIdentifier("post-audio-elapsed")
             }
+            if phase == .transcribing {
+                HStack { ProgressView(); Text(L10n.Composer.audioTranscribing) }
+            }
+            if let error { Text(error).font(.lexend(14)).foregroundStyle(theme.ink) }
+            HStack {
+                ItemButton(title: L10n.Common.cancel, identifier: "post-audio-cancel", action: close)
+                    .keyboardShortcut(.cancelAction)
+                if phase != .transcribing {
+                    ItemButton(title: phase == .recording ? L10n.Composer.stopAudio : L10n.Composer.startAudio,
+                               kind: .primary, identifier: "post-audio-record") {
+                        if phase == .recording { stop() } else { begin() }
+                    }
+                    .disabled(phase == .permission)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
+        .padding(16)
+        .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("post-audio-recorder")
+        .onAppear { if phase == .ready { begin() } }
         .task(id: phase) {
             while phase == .recording && !Task.isCancelled {
                 guard let source, let sample = await source.sample(), !Task.isCancelled,

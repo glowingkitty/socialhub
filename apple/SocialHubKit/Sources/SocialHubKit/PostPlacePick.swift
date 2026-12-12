@@ -17,6 +17,8 @@ public enum PlacePurpose: String, Sendable {
     case met
     /// Where a post is from (composer).
     case post
+    /// A place shared into the current conversation.
+    case chat
 }
 
 /// The picker's wording per purpose (web PlacePicker `COPY`).
@@ -33,6 +35,9 @@ public struct PlacePickerCopy: Equatable, Sendable {
             return PlacePickerCopy(title: L10n.AddContact.whereDidYouMeet, add: L10n.Places.metAdd, search: L10n.Places.metSearch,
                                    hint: L10n.Places.metHint,
                                    map: L10n.Places.metMap)
+        case .chat:
+            return PlacePickerCopy(title: L10n.Chats.sharePlace, add: L10n.Chats.sharePlace, search: L10n.Places.postSearch,
+                                   hint: L10n.Places.postHint, map: L10n.Places.postMap)
         case .post:
             return PlacePickerCopy(title: L10n.Places.postTitle, add: L10n.Places.postAdd, search: L10n.Places.postSearch,
                                    hint: L10n.Places.postHint,

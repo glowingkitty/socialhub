@@ -125,7 +125,7 @@ struct PostComposer: View {
     @State private var choosePhotos = false
     @State private var sketch = false
     @State private var chooseFile = false
-    @State private var chooseAttachment = false
+    @State private var schedule: SchedulePresentation?
     /// iPhone and iPad: the system camera for a photo or a video (web `capture` input).
     @State private var systemCamera = false
     /// The text is taller than the field's maximum: only then does the field scroll.
@@ -149,7 +149,7 @@ struct PostComposer: View {
         return QuotaCopy.note(composer.quota, audience: composer.audience)
     }
     private var expanded: Bool {
-        textFocused || composer.audio != nil || composer.poll != nil || !composer.media.isEmpty || !composer.preparing.isEmpty
+        textFocused || picker == .scheduled || composer.audio != nil || composer.poll != nil || !composer.media.isEmpty || !composer.preparing.isEmpty
             || composer.blocked != nil || composer.publishing || composer.paidQuestion != nil
     }
     private var audienceLabel: String {
@@ -166,10 +166,7 @@ struct PostComposer: View {
         Binding(get: { picker == .audience }, set: { if !$0 && picker == .audience { composer.picker = nil } })
     }
 
-    @State private var choosingProject = false
     @State private var showingMore = false
-    @State private var moreButtonFrame = CGRect.zero
-    @State private var moreSelection: String?
     private var postMentions: some View {
         Group {
             if textFocused,
@@ -191,16 +188,19 @@ struct PostComposer: View {
             textArea
             postMentions
             if let project = composer.projectReference {
-                ItemButton(title: "\(project.name) ×", identifier: "post-remove-project") {
-                    composer.projectReference = nil
+                ComposerProjectRow(title: project.name, project: model.projects(of: "me").first { $0.id == project.id }) {
+                    Button { composer.projectReference = nil } label: { ComposerCircle { Image(systemName: "xmark") } }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(L10n.Composer.removeProject(name: project.name))
+                        .accessibilityIdentifier("post-remove-project")
+                        .disabled(composer.locked)
                 }
-                .disabled(composer.locked)
             }
             if composer.textFlagged, let flag = composer.flaggedText {
                 flagNote(ComposerCopy.textFlagNote(category: flag.category, reason: flag.reason), identifier: "post-text-flag")
             }
             if let clip = composer.audio { audioDraft(clip) }
-            if let poll = composer.poll {
+            if picker == nil, let poll = composer.poll {
                 PostPollEditor(definition: poll, requiresPublic: composer.audience != "public",
                                change: composer.changePoll)
                     .disabled(composer.locked)
@@ -211,29 +211,48 @@ struct PostComposer: View {
                          identifier: "post-media-flag")
             }
             toolRow
-            if choosingProject {
+            if picker == .project {
                 let projects = model.projects(of: "me")
                 if projects.isEmpty { ItemHint(text: L10n.Profile.projectsEmpty) }
                 ForEach(projects) { project in
-                    ItemButton(title: project.title, identifier: "post-project-\(project.id)") {
+                    Button {
                         composer.projectReference = ChatMention(kind: .project, id: project.id, name: project.title)
-                        choosingProject = false
+                        composer.picker = nil
+                    } label: {
+                        ComposerProjectRow(title: project.title, project: project) { EmptyView() }
                     }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("post-project-\(project.id)")
                 }
             }
-            if chooseAttachment {
+            if picker == .attachment {
                 HStack(spacing: 8) {
                     Button(L10n.Composer.photosAndVideos) {
-                        chooseAttachment = false
+                        composer.picker = nil
                         choosePhotos = true
                     }
                     Button(L10n.Composer.documentsAndSvg) {
-                        chooseAttachment = false
+                        composer.picker = nil
                         chooseFile = true
                     }
                 }
                 .buttonStyle(.pressable)
                 .font(.lexend(13))
+            }
+            if picker == .scheduled, let schedule {
+                SchedulePanel(presentation: schedule, inline: true) {
+                    self.schedule = nil
+                    composer.picker = nil
+                }
+                .id(schedule.id)
+            }
+            if picker == .audio {
+                PostAudioRecorder(close: { composer.picker = nil }) { clip, failed in
+                    composer.audio = clip
+                    composer.includeAudio = true
+                    composer.audioTranscriptionFailed = failed
+                    composer.picker = nil
+                }
             }
             if let bar = composer.bar { postingBar(bar) }
             if picker == .camera {
@@ -291,27 +310,6 @@ struct PostComposer: View {
                 .ignoresSafeArea()
         }
         #endif
-        .postViewerPresentation(isPresented: $showingMore, onDismiss: runMoreSelection) {
-            AnchoredActionsMenu(buttonFrame: moreButtonFrame, label: L10n.Common.more, identifier: "post-more-options",
-                                items: moreItems, close: { showingMore = false }) { item in
-                moreSelection = item.id
-                showingMore = false
-            }
-            .presentationBackground(.clear)
-            .environment(model)
-            .environment(\.theme, theme)
-        }
-        .postViewerPresentation(isPresented: Binding(get: { picker == .audio },
-                                                      set: { if !$0 && picker == .audio { composer.picker = nil } })) {
-            PostAudioRecorder(close: { composer.picker = nil }) { clip, failed in
-                composer.audio = clip
-                composer.includeAudio = true
-                composer.audioTranscriptionFailed = failed
-                composer.picker = nil
-            }
-            .environment(model)
-            .environment(\.theme, theme)
-        }
         .postViewerPresentation(isPresented: audiencePresented) {
             composerAudienceSheet
                 .presentationBackground(.clear)
@@ -430,7 +428,7 @@ struct PostComposer: View {
     }
 
     private func leaveInput(_ why: String) {
-        chooseAttachment = false
+        composer.picker = nil
         guard picker != .audience else { return }
         if picker != nil { composer.closeTrace.append(why) }
         textFocused = false
@@ -710,77 +708,66 @@ struct PostComposer: View {
     }
 
     private var toolRow: some View {
-        ViewThatFits(in: .horizontal) {
-            toolbar(wide: true).frame(minWidth: 368)
-            toolbar(wide: false)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("post-tool-row")
+        ComposerActionRow(open: $showingMore, identifier: "post-more", actions: moreItems,
+                          disabled: composer.locked, normal: normalTools)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("post-tool-row")
     }
 
-    private func toolbar(wide: Bool) -> some View {
-        HStack(spacing: 4) {
-            Button(action: openCamera) { chip(icon: "camera.fill", active: picker == .camera || systemCamera) }
-                .buttonStyle(.pressable)
-                .disabled(composer.working || composer.suspended)
-                .accessibilityLabel(L10n.Composer.a11yTakePhoto)
-                .accessibilityIdentifier("post-camera")
-            Button { toggle(.location) } label: { chip(icon: "mappin.circle.fill", active: picker == .location || location != nil) }
-                .buttonStyle(.pressable)
-                .disabled(composer.locked)
-                .accessibilityLabel(L10n.Composer.a11yAddLocation)
-                .accessibilityIdentifier("post-location")
-            // The one audience icon language (globe, people, star; the heart is for likes only).
+    private var normalTools: AnyView {
+        AnyView(HStack(spacing: 6) {
             Button { textFocused = false; toggle(.audience) } label: {
-                chip(audience: AudienceKind(audience: composer.audience), title: wide ? audienceLabel : nil,
-                     active: picker == .audience || composer.audience == "close")
+                ComposerCircle(active: picker == .audience || composer.audience == "close") {
+                    AudienceIconView(kind: AudienceKind(audience: composer.audience))
+                }
             }
             .buttonStyle(.pressable)
             .disabled(composer.locked)
             .accessibilityLabel(L10n.Composer.a11yAudience(audience: audienceLabel))
             .audienceGlyphHook(AudienceKind(audience: composer.audience))
             .accessibilityIdentifier("post-audience")
-            moreTool
-            Spacer(minLength: 0)
-            publishTool(wide: wide)
-        }
-    }
-
-    // Bound the HStack's generic type before ViewThatFits measures the two variants.
-    // Looking up the combined button metadata exhausted the main-thread stack on iOS.
-    private var moreTool: AnyView {
-        AnyView(
-            Button {
-                showingMore.toggle()
-            } label: {
-                chip(icon: "ellipsis", active: showingMore)
-                    .overlay(alignment: .topTrailing) {
-                        if composer.projectReference != nil || composer.media.contains(where: { $0.fromCamera != true }) {
-                            Circle().fill(theme.accent).frame(width: 6, height: 6).padding(5)
-                        }
-                    }
+            Button { toggle(.location) } label: {
+                ComposerCircle(active: picker == .location || location != nil) { Image(systemName: "mappin.circle.fill") }
             }
             .buttonStyle(.pressable)
             .disabled(composer.locked)
-            .accessibilityLabel(L10n.Common.more)
-            .accessibilityIdentifier("post-more")
-            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { moreButtonFrame = $0 }
-        )
+            .accessibilityLabel(L10n.Composer.a11yAddLocation)
+            .accessibilityIdentifier("post-location")
+            Spacer(minLength: 0)
+            if !composer.hasDraft {
+                Button(action: openCamera) {
+                    ComposerCircle(active: picker == .camera || systemCamera) { Image(systemName: "camera.fill") }
+                }
+                .buttonStyle(.pressable)
+                .disabled(composer.working || composer.suspended)
+                .accessibilityLabel(L10n.Composer.a11yTakePhoto)
+                .accessibilityIdentifier("post-camera")
+                Button { textFocused = false; toggle(.audio) } label: {
+                    ComposerCircle(active: picker == .audio) { Image(systemName: "mic.fill") }
+                }
+                .buttonStyle(.pressable)
+                .disabled(composer.working || composer.suspended)
+                .accessibilityLabel(L10n.Composer.recordAudio)
+                .accessibilityIdentifier("post-record-audio")
+            } else if canPost {
+                publishTool()
+            }
+        })
     }
 
-    private func publishTool(wide: Bool) -> AnyView {
+    private func publishTool() -> AnyView {
         // The main action (web `.composer-submit`) keeps its filled capsule and soft shadow.
         AnyView(
             Button(action: {
                 if holdScheduled { holdScheduled = false } else { publish() }
             }) {
-                Text(composer.publishing && wide ? ComposerCopy.posting : ComposerCopy.post)
+                Text(ComposerCopy.post)
                     .font(.lexend(16, .semibold))
-                    .foregroundStyle(canPost ? theme.inverse : theme.ink)
+                    .foregroundStyle(theme.inverse)
                     .lineLimit(1)
-                    .padding(.horizontal, wide ? 20 : 8)
-                    .frame(minWidth: wide ? 96 : 54, minHeight: 48)
-                    .background(Capsule().fill(canPost ? theme.accent : theme.accent.mix(with: theme.surface, by: 0.56)))
+                    .padding(.horizontal, 12)
+                    .frame(minWidth: 62, minHeight: 48)
+                    .background(Capsule().fill(theme.accent))
                     .shadow(color: canPost ? theme.accent.opacity(0.35) : theme.shadow, radius: 4, x: 0, y: 2)
                     .contentShape(Capsule())
             }
@@ -794,7 +781,7 @@ struct PostComposer: View {
             .accessibilityAction(named: Text(L10n.Schedule.newPost)) {
                 if canPost { openSchedule(picker: true) }
             }
-            .onChange(of: model.schedulePanel?.id) { _, id in if id == nil { holdScheduled = false } }
+            .onChange(of: picker) { _, value in if value != .scheduled { holdScheduled = false } }
             .accessibilityLabel(composer.publishing ? ComposerCopy.posting : ComposerCopy.post)
             .accessibilityIdentifier("share-post")
         )
@@ -838,39 +825,29 @@ struct PostComposer: View {
         ItemButton(title: L10n.Composer.removeAudio, identifier: "post-remove-audio", action: composer.removeAudio)
     }
 
-    private var moreItems: [PostMenuItem] {
-        var items: [PostMenuItem] = []
-        if !composer.working && !composer.suspended {
-            if composer.audio == nil {
-                items.append(PostMenuItem(id: "post-record-audio", title: L10n.Composer.recordAudio))
-            }
-            if composer.poll == nil {
-                items.append(PostMenuItem(id: "post-add-poll", title: L10n.Posts.pollAdd))
-            }
-            items.append(PostMenuItem(id: "post-add-media", title: L10n.Composer.a11yAddMedia))
-            if composer.media.count < PostMediaLimits.maxImages && !composer.media.contains(where: \.isVideo) {
-                items.append(PostMenuItem(id: "post-add-sketch", title: L10n.Composer.a11yAddSketch))
-            }
-        }
-        items.append(PostMenuItem(id: "post-projects", title: L10n.Composer.referenceProject))
-        // Scheduling itself is press-and-hold on Post (web: the same "…" entry lists what is scheduled).
-        items.append(PostMenuItem(id: "post-scheduled", title: L10n.Schedule.posts))
-        return items
-    }
-
-    private func runMoreSelection() {
-        defer { moreSelection = nil }
-        switch moreSelection {
-        case "post-add-poll": composer.changePoll(PostPollDefinition())
-        case "post-record-audio": textFocused = false; composer.picker = .audio
-        case "post-add-media": pickMedia()
-        case "post-add-sketch": textFocused = false; sketch = true
-        case "post-projects":
-            choosingProject = true
-            model.loadProjects(of: "me")
-        case "post-scheduled": openSchedule(picker: false)
-        default: break
-        }
+    private var moreItems: [ComposerAction] {
+        [
+            ComposerAction(id: "post-add-media", icon: "paperclip", label: L10n.Composer.a11yAddMedia,
+                           disabled: composer.working, perform: pickMedia),
+            ComposerAction(id: "post-add-poll", icon: "chart.bar", label: composer.poll == nil ? L10n.Posts.pollAdd : L10n.Posts.pollPoll,
+                           disabled: composer.working) {
+                composer.picker = nil
+                if composer.poll == nil { composer.changePoll(PostPollDefinition()) }
+            },
+            ComposerAction(id: "post-add-sketch", icon: "pencil", label: L10n.Composer.a11yAddSketch,
+                           disabled: composer.working || composer.media.count >= PostMediaLimits.maxImages || composer.hasVideo) {
+                composer.picker = nil
+                textFocused = false
+                sketch = true
+            },
+            ComposerAction(id: "post-projects", icon: "rocket", label: L10n.Composer.referenceProject) {
+                composer.picker = .project
+                model.loadProjects(of: "me")
+            },
+            ComposerAction(id: "post-scheduled", icon: "clock", label: L10n.Schedule.posts) {
+                openSchedule(picker: false)
+            },
+        ]
     }
 
     private var composerAudienceSheet: some View {
@@ -1262,7 +1239,7 @@ struct PostComposer: View {
         } else if args.contains("-SHUITest"), args.contains("-SHTestPostVideo") {
             composer.attach([.testVideo])
         } else {
-            chooseAttachment.toggle()
+            composer.picker = .attachment
         }
     }
 
@@ -1274,11 +1251,13 @@ struct PostComposer: View {
                 guard await composer.publish(scheduleAt: date, onPublished: onPublished) else {
                     throw CoreError("scheduled_post_not_approved")
                 }
+                composer.picker = .scheduled
             }
         } else {
             create = nil
         }
-        model.schedulePanel = SchedulePresentation(startsWithPicker: picker, create: create)
+        schedule = SchedulePresentation(startsWithPicker: picker, create: create)
+        composer.picker = .scheduled
     }
 
     private func publish() {

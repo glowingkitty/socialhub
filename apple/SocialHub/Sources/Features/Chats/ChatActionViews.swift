@@ -95,7 +95,8 @@ struct ChatDialogCard<Content: View>: View {
 
     var body: some View {
         ZStack {
-            theme.scrim
+            Rectangle().fill(.ultraThinMaterial)
+                .overlay(theme.scrim)
                 .ignoresSafeArea()
                 .onTapGesture(perform: close)
                 .accessibilityHidden(true)

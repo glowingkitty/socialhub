@@ -776,7 +776,8 @@ struct PostDialogCard<Content: View, Actions: View>: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                Color.black.opacity(0.4)
+                Rectangle().fill(.ultraThinMaterial)
+                    .overlay(Color.black.opacity(0.4))
                     .ignoresSafeArea()
                     .onTapGesture(perform: close)
                     .accessibilityHidden(true)

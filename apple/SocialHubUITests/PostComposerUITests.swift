@@ -80,16 +80,12 @@ final class PostComposerUITests: SocialHubUITestCase {
 
     func testRecordPostAudioAndPlayFromTheFeed() {
         let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber"])
-        let more = element(app, "post-more")
-        waitFor(more)
-        more.tap()
         let record = element(app, "post-record-audio")
         waitFor(record)
         record.tap()
         let start = element(app, "post-audio-record")
         waitFor(start)
         snapshot(app, "\(device)-light-post-audio-recorder")
-        start.tap()
         waitFor(element(app, "post-audio-elapsed"))
         start.tap()
         waitFor(element(app, "post-audio-transcript"))
@@ -113,42 +109,58 @@ final class PostComposerUITests: SocialHubUITestCase {
 
         waitFor(element(app, "posts-list"))
         waitFor(element(app, "post-tool-row"))
-        for identifier in ["post-camera", "post-location", "post-audience", "post-more", "share-post"] {
+        for identifier in ["post-camera", "post-location", "post-audience", "post-more", "post-record-audio"] {
             waitFor(app.buttons[identifier])
         }
-        XCTAssertFalse(app.buttons["share-post"].isEnabled)
+        XCTAssertFalse(app.buttons["share-post"].exists)
         snapshot(app, "\(device)-light-posts")
 
         app.buttons["post-more"].tap()
         waitFor(element(app, "post-scheduled"))
     }
 
-    /// Owner bug, 11 Dec 2026: no schedule clock in the post toolbar (web
-    /// tests/flows/post-composer-toolbar.spec.ts); Scheduled posts is in "…".
-    func testToolbarHasNoScheduleButtonAndMoreListsScheduledPosts() {
+    func testSharedPostControlsAndInlineSchedule() {
         let app = launch(section: "posts")
-        let more = element(app, "post-more")
-        waitFor(more)
-        XCTAssertFalse(element(app, "schedule-clock").exists)
-        more.tap()
-        let scheduled = element(app, "post-scheduled")
+        let toggle = app.buttons["post-more"]
+        let camera = app.buttons["post-camera"]
+        let microphone = app.buttons["post-record-audio"]
+        let post = app.buttons["share-post"]
+        waitFor(toggle)
+        XCTAssertEqual(toggle.label, "Add")
+        XCTAssertTrue(camera.isHittable)
+        XCTAssertTrue(microphone.isHittable)
+        XCTAssertFalse(post.exists)
+        toggle.tap()
+
+        let scheduled = app.buttons["post-scheduled"]
         waitFor(scheduled)
+        XCTAssertEqual(toggle.label, "Close")
+        XCTAssertFalse(camera.exists)
+        XCTAssertFalse(microphone.exists)
+        XCTAssertFalse(element(app, "post-more-options").exists)
+        snapshot(app, "\(device)-light-posts-composer-more")
+        let strip = app.scrollViews["composer-action-options"]
+        if !scheduled.isHittable { strip.swipeLeft() }
         scheduled.tap()
-        waitFor(app.staticTexts["Scheduled posts"])
+        waitFor(element(app, "composer-schedule"))
+        XCTAssertEqual(toggle.label, "Add")
+
+        let text = element(app, "post-text-input")
+        text.tap()
+        typeText(into: text, "A draft")
+        XCTAssertTrue(post.isEnabled)
+        XCTAssertFalse(camera.exists)
+        XCTAssertFalse(microphone.exists)
     }
 
     /// Owner bug, 11 Dec 2026: the clip renders inside the latest post card, not below it.
     func testClipSitsInsideTheLatestPostCard() {
         let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber"])
-        let more = element(app, "post-more")
-        waitFor(more)
-        more.tap()
         let record = element(app, "post-record-audio")
         waitFor(record)
         record.tap()
         let start = element(app, "post-audio-record")
         waitFor(start)
-        start.tap()
         waitFor(element(app, "post-audio-elapsed"))
         start.tap()
         waitFor(element(app, "post-audio-transcript"))

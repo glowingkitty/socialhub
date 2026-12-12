@@ -17,7 +17,6 @@ import UniformTypeIdentifiers
 
 struct MessageComposer: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @AppStorage("socialhub.schedule-hint-seen") private var scheduleHintSeen = false
     @State private var scheduleHint = false
     @State private var holdScheduled = false
@@ -51,6 +50,12 @@ struct MessageComposer: View {
     /// A tile removed before sending.
     var discardMedia: ((PreparedChatItem) -> Void)? = nil
     var onSendEditedMedia: ((String, [PostAttachSource], [PreparedChatItem], [ChatFileUpload], ChatMediaPolicy?) -> Void)? = nil
+    private enum InlinePanel: Equatable { case location, poll, project, schedule }
+    @State private var toolsOpen = false
+    @State private var inlinePanel: InlinePanel?
+    @State private var sharedPlace: MeetingPlace?
+    @State private var poll = PostPollDefinition()
+    @State private var schedule: SchedulePresentation?
     @State private var sketch = false
     @State private var sketched: PostAttachSource?
     @State private var fullScreenMedia: ChatMediaComposerRequest?
@@ -166,13 +171,16 @@ struct MessageComposer: View {
                 // The picked spaces and events (web `.mention-composer-chips`).
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 5.6) {
-                        ForEach(draftMentions) { MentionCard(mention: $0).fixedSize() }
+                        ForEach(draftMentions.filter { $0.kind != .project }) { MentionCard(mention: $0).fixedSize() }
                     }
                 }
                 .padding(.bottom, 7.2)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(L10n.Chats.a11yMentioned)
                 .accessibilityIdentifier("mention-draft")
+            }
+            ForEach(draftMentions.filter { $0.kind == .project }) { item in
+                ComposerProjectRow(title: item.name, project: model.projects(of: "me").first { $0.id == item.id }) { EmptyView() }
             }
             if let url = draftLink { draftLinkControls(url).padding(.bottom, 7.2) }
             if !mediaItems.isEmpty || !fileItems.isEmpty {
@@ -247,32 +255,13 @@ struct MessageComposer: View {
                     .allowsHitTesting(false)
                     .accessibilityIdentifier("voice-hold-hint")
             }
-            HStack(alignment: .bottom, spacing: 7.2) {
-                attachButton
-                if onSendMedia != nil {
-                    Button { focused = false; panelOpen = false; sketch = true } label: {
-                        Image(systemName: "pencil").font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(theme.accent)
-                            .frame(width: 40, height: 44)
-                            .background(Ellipse().fill(theme.surfaceStrong))
-                    }
-                    .buttonStyle(.pressable)
-                    .disabled(attachLockedReason != nil || mediaItems.count + fileItems.count >= ChatMediaLogic.maxItems)
-                    .accessibilityLabel(L10n.Chats.a11yAddSketch)
-                    .accessibilityIdentifier("chat-add-sketch")
-                }
-                // While held, the field row stays (the microphone keeps its gesture) and shows
-                // the hold strip; once locked or stopped, the recording strip takes its place.
-                if (live != nil && !holding) || voice != nil { voiceStrip } else { inputWrap }
-                if onSchedule != nil && (hasScheduled || (canSchedule && wideScheduleControl)) {
-                    ScheduleClock(label: L10n.Schedule.messages) { openSchedule(picker: false) }
-                }
-                sendSlot
-            }
+            ComposerActionRow(open: toolsBinding, identifier: "chat-add", actions: chatActions,
+                              disabled: live != nil || voice != nil, normal: normalTools)
             .onReceive(meter) { _ in
                 if let previewPlayer, previewPlaying, !previewStarting, !previewPlayer.isPlaying { previewPlaying = false }
             }
 
+            chatInlinePanel
             if panelOpen {
                 EmojiPanel(onEmoji: insert, onSticker: onSticker,
                            onOwnSticker: { sticker, pack in onSticker(Stickers.messageSticker(sticker, pack)) })
@@ -423,50 +412,145 @@ struct MessageComposer: View {
             // Tapping the field brings the keyboard back in place of the panel.
             if now && panelOpen { animate(reduced, Motion.small(reduced:)) { panelOpen = false } }
         }
+        .task(id: attachHint) {
+            guard attachHint else { return }
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { attachHint = false }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("message-composer")
     }
 
     // MARK: Pieces
 
-    private var attachButton: some View {
-        Button {
+    private var toolsBinding: Binding<Bool> {
+        Binding(get: { toolsOpen }, set: { showing in
+            if showing {
+                focused = false
+                panelOpen = false
+                inlinePanel = nil
+                attachChoices = false
+                mentionDismissed = draft
+            }
+            toolsOpen = showing
+        })
+    }
+
+    private var normalTools: AnyView {
+        AnyView(HStack(alignment: .bottom, spacing: 6) {
+            // Keep the gesture's button mounted while the microphone is held.
+            if (live != nil && !holding) || voice != nil { voiceStrip } else { inputWrap }
+            if showsCamera { cameraButton }
+            if onSendVoice != nil && (holding || (!hasContent && live == nil && voice == nil)) { micButton }
+            sendSlot
+        })
+    }
+
+    private var chatActions: [ComposerAction] {
+        var items = [ComposerAction(id: "attach-file", icon: "paperclip", label: L10n.Chats.a11yAttachLocalFile) {
             if let attachLockedReason {
                 withAnimation(Motion.fade) { attachHint = true }
                 AccessibilityNotification.Announcement(attachLockedReason).post()
-                return
-            }
-            if onSendMedia != nil {
-                animate(reduced, Motion.small(reduced:)) { attachChoices.toggle() }
+            } else if onSendMedia != nil {
+                attachChoices = true
             } else {
                 pickingFile = true
             }
-        } label: {
-            // Only the icon dims: fading the whole label let the press style's shadow show
-            // through the see-through ellipse as a second circle (Marco, 30 Nov 2026).
-            IconView(.attachment, size: 24)
-                .foregroundStyle(theme.accent)
-                .opacity(attachLockedReason == nil ? 1 : 0.45)
-                .frame(width: 40, height: 44)
-                .background(Ellipse().fill(theme.surfaceStrong))
+        }]
+        if mentionCandidates != nil {
+            items.append(ComposerAction(id: "chat-share-place", icon: "mappin.circle.fill", label: L10n.Chats.sharePlace) {
+                sharedPlace = nil
+                inlinePanel = .location
+            })
+            items.append(ComposerAction(id: "chat-add-poll", icon: "chart.bar", label: L10n.Posts.pollAdd) {
+                inlinePanel = .poll
+            })
         }
-        .buttonStyle(.pressable)
-        .accessibilityLabel(attachLockedReason == nil ? L10n.Chats.a11yAttachLocalFile : L10n.Chats.a11yAttachFile)
-        .accessibilityValue(attachLockedReason == nil ? "" : L10n.Calls.a11yNotAvailable)
-        .accessibilityHint(attachLockedReason ?? "")
-        .accessibilityIdentifier("attach-file")
-        // A tooltip: about 3 s after a tap, and while a pointer hovers (web `showHint`).
-        .onHover { inside in
-            guard attachLockedReason != nil else { return }
-            hintHovering = inside
-            withAnimation(Motion.fade) { attachHint = inside }
+        if onSendMedia != nil {
+            items.append(ComposerAction(id: "chat-add-sketch", icon: "pencil", label: L10n.Chats.a11yAddSketch,
+                                        disabled: attachLockedReason != nil || mediaItems.count + fileItems.count >= ChatMediaLogic.maxItems) {
+                sketch = true
+            })
         }
-        .task(id: attachHint) {
-            guard attachHint else { return }
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled, !hintHovering else { return }
-            withAnimation(Motion.fade) { attachHint = false }
+        if mentionCandidates != nil {
+            items.append(ComposerAction(id: "chat-projects", icon: "rocket", label: L10n.Composer.referenceProject) {
+                inlinePanel = .project
+                model.loadProjects(of: "me")
+            })
         }
+        if onSchedule != nil {
+            items.append(ComposerAction(id: "chat-scheduled", icon: "clock", label: L10n.Schedule.messages) {
+                openSchedule(picker: false)
+            })
+        }
+        return items
+    }
+
+    @ViewBuilder private var chatInlinePanel: some View {
+        switch inlinePanel {
+        case .location:
+            VStack(alignment: .leading, spacing: 8) {
+                PlacePicker(value: $sharedPlace, purpose: .chat)
+                HStack {
+                    ItemButton(title: L10n.Common.cancel, identifier: "chat-place-cancel", action: { inlinePanel = nil })
+                    ItemButton(title: L10n.Common.add, kind: .primary, identifier: "chat-place-add") {
+                        guard let place = sharedPlace else { return }
+                        var lines = [place.name]
+                        if let latitude = place.latitude, let longitude = place.longitude {
+                            lines.append("https://www.openstreetmap.org/?mlat=\(latitude)&mlon=\(longitude)") // i18n-ignore: map URL
+                        }
+                        appendDraft(lines.joined(separator: "\n"))
+                    }
+                    .disabled(sharedPlace == nil)
+                }
+            }
+        case .poll:
+            PostPollEditor(definition: poll, requiresPublic: false) { updated in
+                poll = updated ?? PostPollDefinition()
+                if updated == nil { inlinePanel = nil }
+            }
+            ItemButton(title: L10n.Common.add, kind: .primary, identifier: "chat-poll-add") {
+                let normalized = poll.normalized
+                guard normalized.complete else { return }
+                let questions = normalized.questions.map { question in
+                    ([question.prompt] + question.options.enumerated().map { "\($0.offset + 1). \($0.element)" })
+                        .joined(separator: "\n")
+                }
+                appendDraft(questions.joined(separator: "\n\n"))
+                poll = PostPollDefinition()
+            }
+            .disabled(!poll.normalized.complete)
+        case .project:
+            let projects = model.projects(of: "me")
+            if projects.isEmpty { ItemHint(text: L10n.Profile.projectsEmpty) }
+            ForEach(projects) { project in
+                Button {
+                    chosenMentions.removeAll { $0.id == project.id }
+                    chosenMentions.append(ChatMention(kind: .project, id: project.id, name: project.title))
+                    appendDraft("@\(project.title)")
+                } label: {
+                    ComposerProjectRow(title: project.title, project: project) { EmptyView() }
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("chat-project-\(project.id)")
+            }
+        case .schedule:
+            if let schedule {
+                SchedulePanel(presentation: schedule, inline: true) {
+                    self.schedule = nil
+                    inlinePanel = nil
+                }
+                .id(schedule.id)
+            }
+        case nil:
+            EmptyView()
+        }
+    }
+
+    private func appendDraft(_ text: String) {
+        draft = [draft.trimmingCharacters(in: .whitespacesAndNewlines), text]
+            .filter { !$0.isEmpty }.joined(separator: "\n")
+        inlinePanel = nil
     }
 
     private var inputWrap: some View {
@@ -503,9 +587,7 @@ struct MessageComposer: View {
                 .accessibilityLabel(L10n.Chats.a11yMessage)
                 .accessibilityIdentifier("message-field")
             emojiToggle
-            if showsCamera { cameraButton }
             }
-            if onSendVoice != nil { micButton }
         }
         .padding(3.2)
         .background(RoundedRectangle(cornerRadius: 20.8, style: .continuous).fill(theme.surfaceSoft))
@@ -518,19 +600,16 @@ struct MessageComposer: View {
     /// (Signal: the camera steps aside for text; web `cameraKind`).
     private var showsCamera: Bool {
         (onSendMedia != nil || onSendEditedMedia != nil) && ChatCameraAccess.available
-            && live == nil && voice == nil && draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && live == nil && voice == nil && !hasContent
     }
 
     private var cameraButton: some View {
         Button(action: openCamera) {
-            Image(systemName: "camera")
-                .font(.system(size: 18, weight: .regular))
-                .foregroundStyle(theme.accent)
-                .frame(width: 34, height: 37.6)
-                .contentShape(Rectangle())
-                .opacity(attachLockedReason == nil ? 1 : 0.45)
+            ComposerCircle {
+                Image(systemName: "camera.fill").opacity(attachLockedReason == nil ? 1 : 0.45)
+            }
         }
-        .buttonStyle(.pressableFlat)
+        .buttonStyle(.pressable)
         .accessibilityLabel(L10n.Chats.a11yTakePhotoVideo)
         .accessibilityHint(attachLockedReason ?? "")
         .accessibilityIdentifier("chat-camera-button")
@@ -559,6 +638,8 @@ struct MessageComposer: View {
         }
         focused = false
         panelOpen = false
+        inlinePanel = nil
+        attachChoices = false
         // UI tests: a synthetic photo (the simulator has no camera), like `-SHTestChatMedia`.
         if ProcessInfo.processInfo.arguments.contains("-SHTestChatCamera") {
             add([.testPhoto])
@@ -576,12 +657,9 @@ struct MessageComposer: View {
 
     /// Tap for hands-free recording. Hold to send on release, slide left to cancel or up to lock.
     private var micButton: some View {
-        Image(systemName: "mic")
-            .font(.system(size: 18, weight: .regular))
-            .foregroundStyle(theme.accent)
-            .frame(width: 34, height: 37.6)
-            .contentShape(Rectangle())
-            .opacity(attachLockedReason == nil ? (holding ? 0 : 1) : 0.45)
+        ComposerCircle {
+            Image(systemName: "mic.fill").opacity(attachLockedReason == nil ? (holding ? 0 : 1) : 0.45)
+        }
             .overlay { if holding, let hold { holdFloat(hold).allowsHitTesting(false) } }
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .global)
@@ -644,6 +722,8 @@ struct MessageComposer: View {
     }
 
     private func holdChanged(_ value: DragGesture.Value) {
+        inlinePanel = nil
+        attachChoices = false
         guard !holdDone else { return }
         guard holdStarted != nil else {
             if attachLockedReason != nil {
@@ -798,6 +878,8 @@ struct MessageComposer: View {
     }
 
     private func record() {
+        inlinePanel = nil
+        attachChoices = false
         if attachLockedReason != nil {
             animate(reduced, Motion.small(reduced:)) { attachHint = true }
             return
@@ -858,20 +940,6 @@ struct MessageComposer: View {
             && attachment == nil && mediaItems.isEmpty && fileItems.isEmpty && live == nil && voice == nil
     }
 
-    private var wideScheduleControl: Bool {
-        #if os(macOS)
-        true
-        #else
-        horizontalSizeClass == .regular
-        #endif
-    }
-
-    private var hasScheduled: Bool {
-        guard let id = voiceChat?.id else { return false }
-        let items = model.guest.isLive ? model.guest.live?.scheduledMessages ?? [] : model.demoScheduledItems
-        return items.contains { $0.chatId == id && $0.status != .sent }
-    }
-
     private func openSchedule(picker: Bool) {
         guard let id = voiceChat?.id, onSchedule != nil else { return }
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -893,7 +961,8 @@ struct MessageComposer: View {
         } else {
             create = nil
         }
-        model.schedulePanel = SchedulePresentation(chat: id, startsWithPicker: picker, create: create)
+        schedule = SchedulePresentation(chat: id, startsWithPicker: picker, create: create)
+        inlinePanel = .schedule
     }
 
     private var sendSlot: some View {
@@ -918,7 +987,7 @@ struct MessageComposer: View {
                 .accessibilityAction(named: Text(L10n.Schedule.newMessage)) {
                     if canSchedule { openSchedule(picker: true) }
                 }
-                .onChange(of: model.schedulePanel?.id) { _, id in if id == nil { holdScheduled = false } }
+                .onChange(of: schedule?.id) { _, id in if id == nil { holdScheduled = false } }
                 .accessibilityLabel(L10n.Common.send)
                 .accessibilityIdentifier("send-message")
                 .transition(sendTransition)
@@ -928,7 +997,7 @@ struct MessageComposer: View {
         .padding(.leading, hasContent ? 0 : -7.2)
         .animation(reduced ? nil : Self.slot, value: hasContent)
         .overlay(alignment: .topTrailing) {
-            if canSchedule && scheduleHint && model.schedulePanel == nil {
+            if canSchedule && scheduleHint && inlinePanel != .schedule {
                 Button { scheduleHint = false } label: {
                     Text(L10n.Schedule.holdHint)
                         .font(.lexend(13))
@@ -946,7 +1015,7 @@ struct MessageComposer: View {
         .task(id: canSchedule) {
             guard canSchedule, !scheduleHintSeen else { return }
             do { try await Task.sleep(for: .seconds(Double.random(in: 8...38))) } catch { return }
-            guard !Task.isCancelled, model.schedulePanel == nil else { return }
+            guard !Task.isCancelled, inlinePanel != .schedule else { return }
             scheduleHintSeen = true
             scheduleHint = true
         }
@@ -1278,6 +1347,8 @@ struct MessageComposer: View {
     }
 
     private func togglePanel() {
+        inlinePanel = nil
+        attachChoices = false
         if panelOpen {
             animate(reduced, Motion.small(reduced:)) { panelOpen = false }
             focused = true
