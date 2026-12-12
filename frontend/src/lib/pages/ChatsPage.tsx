@@ -379,12 +379,14 @@ export default function ChatsPage({
     const community = chat.community;
     const channels = community && communityChannels.get(community.id);
     if (!community || !channels) return row(chat);
+    const latest = chat.messages.at(-1);
     return (
       <CommunityChatRow key={`community:${community.id}`} title={community.title}
         unread={channels.reduce((count, channel) => count + channel.unread, 0)}
         onOpen={backend().communities ? () => { state.communityId = community.id; } : undefined}
         photo={channels.find(channel => channel.title === "General")?.group?.photo}
-        lastActivity={chat.messages.at(-1)?.text}
+        lastActivity={latest?.text}
+        time={latest ? messageTime(latest, now) : undefined}
         initialExpanded={channels.some((channel) => channel.id === selected?.id)}>
         {channels.map(row)}
       </CommunityChatRow>

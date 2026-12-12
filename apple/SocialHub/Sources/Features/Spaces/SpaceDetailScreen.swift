@@ -203,17 +203,6 @@ struct SpaceDetailScreen: View {
                     .foregroundStyle(theme.ink)
                 ForEach(space.communityPlaces) { place in
                     GatheringInfoLine(text: place.address, query: query)
-                    let others = model.catalogSpaces.filter { other in
-                        other.id != space.id && other.communityPlaces.contains { $0.id == place.id }
-                    }
-                    if !others.isEmpty {
-                        GatheringInfoLine(text: L10n.Spaces.alsoMeetsHere, paragraph: false)
-                        ForEach(others) { community in
-                            ItemButton(title: community.title, identifier: "community-at-place-\(community.id)") {
-                                model.push(.space(community.id))
-                            }
-                        }
-                    }
                 }
                 if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                    let city = space.city, SearchText.matches(query, city), !SearchText.matches(query, space.address) {

@@ -36,10 +36,12 @@ struct CompactSheet<Content: View>: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)
                 .fixedSize(horizontal: false, vertical: true)
-                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(theme.page))
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .background(theme.page)
+                .clipShape(UnevenRoundedRectangle(
+                    topLeadingRadius: 24, bottomLeadingRadius: bottomAnchored ? 0 : 24,
+                    bottomTrailingRadius: bottomAnchored ? 0 : 24, topTrailingRadius: 24))
                 .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-                .frame(maxWidth: min(maxWidth, proxy.size.width - 24))
+                .frame(maxWidth: min(maxWidth, proxy.size.width - (bottomAnchored ? 0 : 24)))
                 .padding(.bottom, centred || bottomAnchored ? 0 : 12)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(label)

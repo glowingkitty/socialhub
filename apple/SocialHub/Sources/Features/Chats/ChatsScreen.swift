@@ -235,7 +235,7 @@ struct ChatsScreen: View {
             let unread = entry.channels.reduce(0) { $0 + $1.unread }
             CommunityChatRow(community: community, unread: unread, initiallyExpanded: isOpen(entry.channels),
                              photo: entry.channels.first { $0.title == "General" }?.group?.photo,
-                             preview: entry.chat.messages.last?.text,
+                             preview: entry.chat.messages.last?.text, time: entry.chat.messages.last?.time,
                              open: model.guest.isLive ? { model.openedCommunityId = community.id } : nil) {
                 ForEach(entry.channels) { channel in row(channel, now: now) }
             }
@@ -487,17 +487,19 @@ private struct CommunityChatRow<Channels: View>: View {
     let unread: Int
     let photo: Data?
     let preview: String?
+    let time: String?
     let open: (() -> Void)?
     @ViewBuilder let channels: () -> Channels
 
     init(community: ChatCommunity, unread: Int, initiallyExpanded: Bool,
-         photo: Data? = nil, preview: String? = nil, open: (() -> Void)? = nil,
+         photo: Data? = nil, preview: String? = nil, time: String? = nil, open: (() -> Void)? = nil,
          @ViewBuilder channels: @escaping () -> Channels) {
         self.community = community
         self.unread = unread
         self.channels = channels
         self.photo = photo
         self.preview = preview
+        self.time = time
         self.open = open
         _expanded = State(initialValue: initiallyExpanded)
     }
@@ -517,6 +519,7 @@ private struct CommunityChatRow<Channels: View>: View {
                         if let preview { Text(preview).font(.lexend(12)).lineLimit(1) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    if let time { Text(time).font(.lexend(11)).foregroundStyle(theme.muted) }
                     if unread > 0 {
                         Text(unread, format: .number)
                             .font(.lexend(12, .semibold))

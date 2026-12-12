@@ -384,7 +384,7 @@ struct CommunityCreatePreview: View {
     let fromSpace: Bool
 
     var body: some View {
-        let options = zip(model.catalogSpaces.prefix(2), [("workshop", "Neighbourhood Workshop"), ("studio", "Riverside Studio")]).map { entry in
+        let options = zip(model.fixtures.spaces.prefix(2), [("workshop", "Neighbourhood Workshop"), ("studio", "Riverside Studio")]).map { entry in // i18n-ignore: synthetic preview names shared with web
             var space = entry.0
             space.id = entry.1.0
             space.title = entry.1.1

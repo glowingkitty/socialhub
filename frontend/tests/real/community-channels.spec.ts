@@ -63,3 +63,35 @@ test('the Chats creation menu opens a new community with General @phone', async 
   captions.endStep('The new community opens with its encrypted General channel.');
   await captions.save();
 });
+
+test('a Space owner edits the place and starts its official community @phone', async ({ page }, info) => {
+  const captions = proofCaptions(info);
+  const owner = account('spacecreator');
+  await signUp(page, owner);
+  const cli = cliDevice();
+  await cli.login(owner.email);
+  cli.run(['development-entitlement']);
+  const space = cli.run(['space-create', 'Riverside Studio', '--city', 'Berlin', '--address', 'Riverside Studio', '--coordinates', '52.52,13.405']);
+  await page.goto(`/?panel=space:${space.id}#spaces`);
+  captions.begin();
+  await page.getByRole('button', { name: 'Edit Space' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit Space' });
+  await edit.getByLabel('Hours').fill('Sundays, 10 to 16');
+  await edit.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Sundays, 10 to 16')).toBeVisible();
+  await page.getByRole('button', { name: 'Communities', exact: true }).click();
+  await page.getByRole('button', { name: 'Start a community' }).click();
+  const create = page.getByRole('dialog', { name: 'New community' });
+  await expect(create.getByRole('checkbox', { name: 'Riverside Studio' })).toBeChecked();
+  await create.getByLabel('Community name').fill('Studio Collective');
+  await page.screenshot({ path: info.outputPath('community-from-space.png') });
+  captions.endStep('A Space owner starts a community with the Space already selected.');
+  await create.getByRole('button', { name: 'Create community' }).click();
+  const community = page.getByRole('dialog', { name: 'Studio Collective' });
+  await expect(community.getByRole('button', { name: 'General', exact: true })).toBeVisible({ timeout: 30_000 });
+  await community.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByText('Official', { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('space-official-community.png') });
+  captions.endStep('The community appears on the Space as official.');
+  await captions.save();
+});
