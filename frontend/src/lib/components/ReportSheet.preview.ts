@@ -19,5 +19,7 @@ export const variants = {
   allowed: { ...base, ...actions('allowed'), answer: { id: 'preview-report', result: 'allowed', category: 'harassment' } },
   receipt: { ...base, ...actions('allowed'), lookup: async () => ({ id: 'preview-report', result: 'allowed',
     category: 'harassment', reported_at: '2026-12-10T12:15:00Z', stored: true }) },
+  expiredReceipt: { ...base, ...actions('allowed'), lookup: async () => ({ id: '', result: 'allowed',
+    reported_at: '2026-04-15T12:15:00Z', stored: true }) },
   stored: { ...base, ...actions('allowed'), answer: { id: 'preview-report', result: 'allowed', category: 'harassment', stored: true } },
 };

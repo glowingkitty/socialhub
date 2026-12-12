@@ -5698,6 +5698,7 @@ export interface MessageParams {
   "watch.pairOpen": undefined;
   "watch.pairStartFailed": undefined;
   "watch.pairWithPhone": undefined;
+  "watch.peopleLoading": undefined;
   "watch.phoneConfirmCodes": undefined;
   "watch.phoneContinueCall": undefined;
   "watch.phoneOpenChatToCall": undefined;

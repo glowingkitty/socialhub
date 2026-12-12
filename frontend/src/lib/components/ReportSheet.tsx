@@ -161,7 +161,7 @@ export default function ReportSheet({ noun, encrypted, authorName, onClose, repo
                 </div>
               </div>
             ) : null}
-            {result.result === "removed" || result.result === "allowed" ? (
+            {result.id && (result.result === "removed" || result.result === "allowed") ? (
               <button type="button" className="button" disabled={review === "sending" || review === "sent"} onClick={async () => {
                 setReview("sending");
                 try { await humanReview(result.id); setReview("sent"); } catch { setReview("failed"); }

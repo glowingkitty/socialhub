@@ -18,7 +18,11 @@
   color: var(--ink);
 }
 .ag-guest-dialog:not([open]) { display: none; }
-.ag-guest-dialog::backdrop { background: rgb(15 18 16 / 52%); }
+.ag-guest-dialog::backdrop {
+  background: rgb(15 18 16 / 52%);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
 .ag-guest-heading {
   display: flex;
   justify-content: space-between;

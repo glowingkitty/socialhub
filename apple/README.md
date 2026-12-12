@@ -3,6 +3,15 @@
 SwiftUI app matching the web UI demo (`frontend/`, deployed at the Vercel demo) screen for
 screen, with native-only extras. Rules for agents: [AGENTS.md](AGENTS.md).
 
+## Signed-out profile sheet
+
+The top-right profile button opens the name and consent sheet. Continue creates a local
+profile. The secondary Log in button opens the existing account dialog on its Log in tab.
+Back keeps the name and consent draft. Both overlays blur the underlying view. Web uses a
+dialog backdrop filter and Apple uses SwiftUI material, with the usual native safe-area
+and keyboard behavior. Compare `guest-profile-choice` and `guest-profile-login` in the
+web reference and the matching iPhone, iPad and Mac screenshots.
+
 ## Build and verification
 
 Request TestFlight with `scripts/testflight-batch.sh request`. The build Mac signs,
@@ -153,6 +162,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   phones and downloads on computers. The real-model comparison runs on the web (Whistle, E2B);
   on Apple the model isn't in the test environment, so the kit test checks that calls hand the
   voice messages' model the same audio.
+
+- `ModerationUITests.testExpiredReportShowsDateAndOutcomeWithoutReview` and the Kit’s report
+  sheet test cover the original date, outcome, Hide and Block after the complaint window. The
+  screenshot state is `post-report-sheet-expiredReceipt`. Both surfaces use the same receipt
+  response. Apple uses its standard sheet presentation and system safe areas.
+
 - iPhone and iPad communication notifications: `NotificationAvatarCacheTests` exercises the
   encrypted cache, missing images, replacement, per-sender authentication and the read limit.
   `ContentNotificationsTests.testCommunicationPresentationRequiresAnOpenedMessageAndOpaqueIDs`

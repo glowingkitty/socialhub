@@ -87,10 +87,12 @@ struct GuestSignupPreview: View {
     @State private var tab: String
     @State private var name = ""
     @State private var check: UsernameCheck?
+    let fromProfile: Bool
     let onClose: () -> Void
 
-    init(initialTab: String = "Sign up", onClose: @escaping () -> Void) { // i18n-ignore: tab id
+    init(initialTab: String = "Sign up", fromProfile: Bool = false, onClose: @escaping () -> Void) { // i18n-ignore: tab id
         _tab = State(initialValue: initialTab)
+        self.fromProfile = fromProfile
         self.onClose = onClose
     }
 
@@ -114,13 +116,17 @@ struct GuestSignupPreview: View {
                 HStack {
                     Text(tabLabel(tab)).font(.lexend(22, .semibold)).accessibilityAddTraits(.isHeader)
                     Spacer()
-                    Button(action: onClose) {
-                        Image(systemName: "xmark")
-                            .frame(width: 44, height: 44)
-                            .background(theme.surfaceSoft, in: Circle())
+                    if fromProfile {
+                        ProfileButton(title: L10n.Common.back, kind: .outline, identifier: "profile-login-back", action: onClose)
+                    } else {
+                        Button(action: onClose) {
+                            Image(systemName: "xmark")
+                                .frame(width: 44, height: 44)
+                                .background(theme.surfaceSoft, in: Circle())
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(L10n.Common.close)
                     }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(L10n.Common.close)
                 }
                 HStack(spacing: 3) {
                     ForEach(tabs, id: \.self) { label in

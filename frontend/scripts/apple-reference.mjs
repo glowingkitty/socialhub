@@ -977,7 +977,13 @@ STATES.push(
     measure: [".header-right .my-profile", ".my-profile .profile-icon", ".header-right .share"] },
   { id: "guest-consent-sheet", hash: "people", devices: guestSocialDevices, explicit: true,
     click: ".header-right .my-profile",
-    measure: [".local-profile-sheet", ".local-profile-form h2", ".local-profile-field input", ".local-profile-consent", ".local-profile-actions .button"] },
+    measure: [".local-profile-sheet", ".local-profile-form h2", ".local-profile-field input", ".local-profile-consent", ".local-profile-actions .button", ".local-profile-login"] },
+  { id: "guest-profile-choice", hash: "people", devices: [...guestSocialDevices, "mac"], explicit: true,
+    click: ".header-right .my-profile",
+    measure: [".local-profile-sheet", ".local-profile-actions .button", ".local-profile-login"] },
+  { id: "guest-profile-login", hash: "people", devices: [...guestSocialDevices, "mac"], explicit: true,
+    click: ".header-right .my-profile", steps: [{ click: ".local-profile-login", waitFor: ".ag-form" }],
+    measure: [".ag-guest-dialog", ".ag-guest-heading", ".ag-tabs", ".ag-form"] },
   { id: "guest-own-profile", hash: "people", devices: guestSocialDevices, explicit: true,
     click: ".header-right .my-profile", steps: consentSteps,
     measure: [".portrait.person-glyph", ".profile-page h1", ".profile-page [role=tab]"] },
@@ -1150,7 +1156,7 @@ STATES.push(
     { click: 'role=menuitem[name="Pin to profile"]', waitFor: ".profile-pinned-posts" },
     { scroll: ".profile-pinned-posts" },
   ], measure: [".profile-pinned-posts", ".profile-pinned-posts h2", ".profile-pinned-posts .post-card"] },
-  ...["encrypted", "removed", "allowed", "stored", "receipt"].map((variant) => ({
+  ...["encrypted", "removed", "allowed", "stored", "receipt", "expiredReceipt"].map((variant) => ({
     id: `post-report-sheet-${variant}`, path: "/dev/preview/ReportSheet", query: { chrome: "0", variant },
     devices: guestSocialDevices, explicit: true, measure: reportSheetMeasure,
   })),

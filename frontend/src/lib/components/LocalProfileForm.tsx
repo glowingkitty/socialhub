@@ -20,12 +20,13 @@ const why: Record<ProfileReason, PlainKey> = {
  * and the required consent. Guests have no public username; it is chosen at signup. The device
  * identity is created only after "Continue" (the waiting `requireLocalProfile` promise resolves).
  */
-export default function LocalProfileForm({ reason, renewal, initialName = "", onAccept, onCancel }: {
+export default function LocalProfileForm({ reason, renewal, initialName = "", onAccept, onCancel, onLogIn }: {
   reason: ProfileReason;
   renewal: boolean;
   initialName?: string;
   onAccept: (name: string) => void;
   onCancel: () => void;
+  onLogIn?: () => void;
 }) {
   useLanguage();
   const [name, setName] = useState(initialName);
@@ -77,6 +78,7 @@ export default function LocalProfileForm({ reason, renewal, initialName = "", on
         <button type="button" className="button outline" onClick={onCancel}>{t("profile.notNow")}</button>
         <button type="submit" className="button primary" data-incomplete={!!problem || !agreed || undefined}>{t("common.continue")}</button>
       </div>
+      {onLogIn ? <button type="button" className="button outline local-profile-login" onClick={onLogIn}>{t("onboarding.logIn")}</button> : null}
       {doc ? <LegalDialog doc={doc} onClose={() => setDoc(null)} /> : null}
     </form>
   );

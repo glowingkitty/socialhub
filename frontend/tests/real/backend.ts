@@ -39,12 +39,13 @@ export function account(label: string) {
 export type Account = ReturnType<typeof account>;
 
 /** The newest code the server mailed to `email` (files are named by verification id). */
-export async function mailCode(email: string, after = 0) {
+export async function mailCode(email: string, after = 0, previousMessages: ReadonlySet<string> = new Set()) {
   let code = '';
   await expect
     .poll(() => {
       if (!existsSync(MAILBOX)) return '';
       const mails = readdirSync(MAILBOX)
+        .filter((f) => !previousMessages.has(f))
         .map((f) => path.join(MAILBOX, f))
         .map((f) => ({ f, t: statSync(f).mtimeMs, m: JSON.parse(readFileSync(f, 'utf8')) as { email: string; code: string } }))
         .filter((x) => x.m.email === email && typeof x.m.code === 'string' && x.t >= after - 1000)

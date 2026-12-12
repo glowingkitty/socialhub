@@ -1200,9 +1200,7 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         // F12: metadata of expired files, 30 days after expiry.
         ("attachments", "DELETE FROM attachments WHERE status='expired' AND expires_at < now() - interval '30 days'".into()),
         ("media_objects", "DELETE FROM media_objects m WHERE m.status='expired' AND m.expires_at < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id)".into()),
-        // F15: decided reports 6 months after the decision (the DSA Art. 20 complaint window);
-        // evidence of reports still undecided after 6 months is erased.
-        ("reports", format!("DELETE FROM reports WHERE decided_at < now() - interval '{REPORT_DAYS} days' AND reporter_id NOT IN ({H}) AND coalesce(subject_id,'') NOT IN ({H})")),
+        // F15: evidence of reports still undecided after 6 months is erased.
         ("report_evidence_open", format!("UPDATE reports SET evidence='{{}}'::jsonb WHERE decided_at IS NULL AND created_at < now() - interval '{REPORT_DAYS} days' AND evidence<>'{{}}'::jsonb AND reporter_id NOT IN ({H}) AND coalesce(subject_id,'') NOT IN ({H})")),
         // Removal requests from anyone (DSA Art. 16): like reports, 183 days after the decision
         // (or after they were sent, if still open).
@@ -1266,6 +1264,10 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
     let n = purge_posts(conn, &investigated).await?;
     if n > 0 {
         out.insert("deleted_posts".into(), json!(n));
+    }
+    let reports = crate::reports::expire_decided(conn).await?;
+    if reports > 0 {
+        out.insert("reports".into(), json!(reports));
     }
     for (name, sql) in jobs {
         let n = sqlx::query(sql).execute(&mut *conn).await?.rows_affected();

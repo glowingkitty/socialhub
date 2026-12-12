@@ -99118,6 +99118,23 @@
         }
       }
     },
+    "watch.peopleLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading people…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personen werden geladen …"
+          }
+        }
+      }
+    },
     "watch.phoneConfirmCodes": {
       "extractionState": "manual",
       "localizations": {

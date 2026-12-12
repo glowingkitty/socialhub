@@ -99,6 +99,18 @@ final class ModerationUITests: SocialHubUITestCase {
         }
     }
 
+    func testExpiredReportShowsDateAndOutcomeWithoutReview() {
+        let app = seeded("expiredReceipt")
+        openMenu(app, post: "seed-expired-report", item: "report")
+        waitFor(app.staticTexts["This post doesn’t break the community guidelines"])
+        XCTAssertTrue(text(app, containing: "Apr 15, 2026").exists)
+        XCTAssertFalse(app.buttons["report-category-harassment"].exists)
+        XCTAssertFalse(app.buttons["report-sheet-review"].exists)
+        XCTAssertTrue(app.buttons["report-sheet-hide"].isEnabled)
+        XCTAssertTrue(app.buttons["Block Rowan"].isEnabled)
+        snapshot(app, "\(device)-light-post-report-sheet-expiredReceipt")
+    }
+
     func testBlockingTheAuthorHidesTheirPosts() {
         let app = seeded("flows")
         openMenu(app, post: "garden", item: "report")

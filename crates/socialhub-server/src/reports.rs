@@ -245,6 +245,119 @@ pub fn version_key(post_id: &str, revision: i32, header: &Value) -> String {
     )
 }
 
+fn expired_receipt_key(reporter: &str, version: &str) -> String {
+    keyed(
+        "expired-post-report-receipt",
+        &format!("{reporter}\n{version}"),
+    )
+}
+
+/// Expire decided reports and preserve their minimal receipts in the same worker transaction.
+pub(crate) async fn expire_decided(c: &mut PgConnection) -> Result<u64> {
+    use crate::legal::HELD as H;
+    #[derive(sqlx::FromRow)]
+    struct Expired {
+        reporter_id: String,
+        target_kind: String,
+        target_id: String,
+        post_revision: Option<i32>,
+        version_key: Option<String>,
+        status: String,
+        created_at: chrono::DateTime<chrono::Utc>,
+    }
+    let removed: Vec<Expired> = sqlx::query_as(&format!(
+        "DELETE FROM reports WHERE decided_at < now() - make_interval(days => $1)
+         AND reporter_id NOT IN ({H}) AND coalesce(subject_id,'') NOT IN ({H})
+         RETURNING reporter_id,target_kind,target_id,post_revision,version_key,status,created_at",
+    ))
+    .bind(EVIDENCE_RETENTION_DAYS as i32)
+    .fetch_all(&mut *c)
+    .await?;
+    for report in &removed {
+        if report.target_kind != "post" {
+            continue;
+        }
+        let (Some(revision), Some(outcome)) = (
+            report.post_revision,
+            match report.status.as_str() {
+                "dismissed" => Some("allowed"),
+                "actioned" => Some("removed"),
+                _ => None,
+            },
+        ) else {
+            continue;
+        };
+        // Holding this lock through insertion makes archiving and edit-trigger cleanup
+        // mutually ordered, even when the report and post were updated on different devices.
+        let header: Option<Value> = sqlx::query_scalar(
+            "SELECT header FROM posts WHERE id=$1 AND revision=$2 AND status<>'deleted' FOR SHARE",
+        )
+        .bind(&report.target_id)
+        .bind(revision)
+        .fetch_optional(&mut *c)
+        .await?;
+        let Some(header) = header else { continue };
+        let version = version_key(&report.target_id, revision, &header);
+        if report
+            .version_key
+            .as_ref()
+            .is_some_and(|prior| prior != &version)
+        {
+            continue;
+        }
+        let checked = if outcome == "removed" {
+            stored_check(c, &version).await?
+        } else {
+            None
+        };
+        let outcome = match checked.as_ref().map(|(result, _, _)| result.as_str()) {
+            Some("allowed") => "allowed",
+            _ => outcome,
+        };
+        sqlx::query(
+            "INSERT INTO expired_post_report_receipts (receipt_key,post_id,reported_at,outcome)
+             VALUES($1,$2,$3,$4) ON CONFLICT (receipt_key) DO NOTHING",
+        )
+        .bind(expired_receipt_key(&report.reporter_id, &version))
+        .bind(&report.target_id)
+        .bind(report.created_at)
+        .bind(outcome)
+        .execute(&mut *c)
+        .await?;
+    }
+    Ok(removed.len() as u64)
+}
+
+async fn expired_receipt(
+    c: &mut PgConnection,
+    post: &social::Post,
+    reporter: &str,
+    language: &str,
+) -> Result<Option<Value>> {
+    let key = expired_receipt_key(
+        reporter,
+        &version_key(&post.id, post.revision, &post.header),
+    );
+    let row: Option<(chrono::DateTime<chrono::Utc>, String)> = sqlx::query_as(
+        "SELECT reported_at,outcome FROM expired_post_report_receipts WHERE receipt_key=$1",
+    )
+    .bind(key)
+    .fetch_optional(&mut *c)
+    .await?;
+    let Some((at, outcome)) = row else {
+        return Ok(None);
+    };
+    let hidden = social::hidden(c, reporter, &post.id).await?;
+    let result = (outcome, "none".into(), String::new());
+    let mut response = answer(language, "", hidden, Some(&result), true);
+    response
+        .as_object_mut()
+        .expect("receipt object")
+        .remove("human_review");
+    response["reported_at"] = json!(at);
+    Ok(Some(response))
+}
+
 /// result, category, reason
 type CheckRow = (String, String, String);
 
@@ -370,7 +483,9 @@ async fn post_receipt(
     let p = view_reportable_post(&mut c, &id, &a.id).await?;
     let result = match filed_report(&mut c, &a.id, "post", &id, Some(p.revision)).await? {
         Some(report) => receipt(&mut c, report, &a.id, &id, crate::i18n::of(&a)).await?,
-        None => Value::Null,
+        None => expired_receipt(&mut c, &p, &a.id, crate::i18n::of(&a))
+            .await?
+            .unwrap_or(Value::Null),
     };
     Ok(Json(result))
 }
@@ -472,6 +587,17 @@ async fn create(
             return Ok(Json(
                 receipt(&mut c, existing, &a.id, &d.target_id, crate::i18n::of(&a)).await?,
             ));
+        }
+        if let Some(post) = &p {
+            if let Some(mut existing) =
+                expired_receipt(&mut c, post, &a.id, crate::i18n::of(&a)).await?
+            {
+                if hide {
+                    hide_post(&mut c, &a.id, &d.target_id).await?;
+                    existing["hidden"] = json!(true);
+                }
+                return Ok(Json(existing));
+            }
         }
         p
     };

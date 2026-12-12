@@ -218,7 +218,8 @@ Basis: Contract.
 
 | Table | Content | Retention | Basis |
 |---|---|---|---|
-| `reports` | reporter, target, subject, reason, **free-text note**, evidence (disclosed post key or reporter's plaintext), verdict, decision | evidence erased 90 days after the decision; **the row is kept forever, and undecided reports keep evidence forever (F15)** | LI; DSA Art. 16/17 |
+| `reports` | reporter, target, subject, reason, **free-text note**, evidence (disclosed post key or reporter's plaintext), verdict, decision | decided reports and evidence deleted after six months. Undecided evidence deleted after six months (F15). | LI; DSA Art. 16/17 |
+| `expired_post_report_receipts` | opaque keyed lookup scoped to one reporter and signed post version, post reference, date and outcome | until the post changes or is deleted. Contains no reporter identity, report ID, note, or evidence. | LI; prevent duplicate reports |
 | **[branch]** `strikes` | account, post (null for a rejected public interest tag, whose reason names the tag), category, reason, 30-day expiry, revocation | **rows never deleted (F16)** | LI |
 | **[branch]** `account_restrictions` | public-post ban / suspension until, note | never deleted | LI |
 | **[branch]** `rejected_posts` | full rejected public post, media refs, verdict | 90 days, longer while a strike it caused is active | LI |

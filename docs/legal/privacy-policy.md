@@ -162,7 +162,7 @@ When your private photo was checked without Apple's proof (for example in a brow
 - **Calls:** who called whom and when, 30 days; the encrypted call set-up, 2 minutes. The relay keeps nothing.
 - **Posts, events and projects:** until you delete them. When you delete a post, it is removed at once with its comments, likes, photos and videos. A post that someone has reported is hidden and kept only until the report has been handled.
 - **Answers to events:** until you leave, the event is deleted or you delete your account. **Answers to sign-up questions:** also deleted 30 days after the event ends. **The exact address of a public event** shown only to people who sign up: with the event. **Event notices** (invited, changed, cancelled, sign-ups and the host's decisions): 30 days.
-- **Reports:** 6 months after the decision, the period in which you can ask us to look at a decision again. Content of reports not decided after 6 months is deleted.
+- **Reports:** 6 months after the decision, the period in which you can ask us to look at a decision again. Content of reports not decided after 6 months is deleted. For an unchanged post, a minimal receipt keeps the date and outcome so you can see your result and avoid reporting the same version again. The receipt has no reporter identity, report text, or evidence and is cleared when the post changes or is deleted.
 - **Removal requests:** 6 months after the decision (or after you sent it, if it is still open), then deleted with your email address.
 - **Strikes and suspensions:** 90 days after they end.
 - **Our record of moderation decisions** (who decided, what, why, when): at least one year, and as long as the account it is about is suspended.

@@ -185,7 +185,7 @@ public struct PeopleFilters: Codable, Equatable, Sendable {
     }
 }
 
-public struct PeopleFilterPreferences: Codable, Sendable {
+public struct PeopleFilterPreferences: Codable, Equatable, Sendable {
     public var relation: CircleFilter = .all
     public var interests: [String] = []
     public var sort: ListSort = .nearby

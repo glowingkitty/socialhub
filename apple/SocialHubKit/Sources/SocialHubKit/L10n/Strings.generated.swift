@@ -11268,6 +11268,8 @@ extension L10n {
         public static var pairStartFailed: String { L10n.string("watch.pairStartFailed", "Couldn’t start pairing. Check your connection and try again.") }
         /// Pair with iPhone
         public static var pairWithPhone: String { L10n.string("watch.pairWithPhone", "Pair with iPhone") }
+        /// Loading people…
+        public static var peopleLoading: String { L10n.string("watch.peopleLoading", "Loading people…") }
         /// Open SocialHub on your iPhone and confirm both codes match.
         public static var phoneConfirmCodes: String { L10n.string("watch.phoneConfirmCodes", "Open SocialHub on your iPhone and confirm both codes match.") }
         /// Continue the voice call on your iPhone.
