@@ -166,6 +166,27 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - `ProfilePagingTests` checks axis and edge rejection, travel, release thresholds and label centring. `ProfileSectionsUITests` checks vertical scroll, swiping in both directions and scrubbing, with `profile-section-switched` and `profile-section-scrubbed` as the matching web reference states. `DetailNavigationUITests` covers the profile edge-back gesture. The private repository skips hosted Apple checks.
 - Web and SwiftUI use the same section order, centre the nearest label, track the touch across neighbouring sections and release to the selected section. Apple uses the left screen edge for native back and the existing selection haptic. On macOS, the labels accept click and drag. Native rendering and gesture competition await device verification.
 
+### Cached chat and profile photo on cold launch
+
+- Startup timing event 18 records the stage number, elapsed milliseconds for the stage, and
+  milliseconds since the live session was created. Stages are journal open (1), cached chat
+  publication (2), cached own photo publication (3), and downloaded own photo (4). The events
+  contain no account, chat, picture or message data.
+- The Apple-only delay came from the live FFI queue and the relay acknowledgement after a local
+  read. An independent reader opens the durable journal with the existing key and returns the
+  shared core's local projection. SwiftUI receives the messages before the live read runs
+  maintenance, catch-up, and receipts. The chat list's sealed snapshot is opened off the main
+  actor too.
+- Own thumbnails now survive a relaunch in an account-bound sealed file excluded from backups.
+  The first launch after upgrading fills the file when the photo is downloaded or saved. The
+  browser still refreshes the own picture over the network after a reload (parity follow-up in
+  Pending web changes).
+- `OfflineCacheTests.testColdLaunchPublishesThumbnailAndFullChatWithinOneSecondWhileSyncWaits`
+  asserts a one-second publication budget for the full cached history and the own thumbnail
+  while background network calls are held open. The test uses synthetic data and fake bridges.
+  It is a regression test for ordering and publication latency. Physical iPhone measurements
+  are recorded separately.
+
 ### Chat timestamps and playback progress
 
 - `ChatMessageControlsTests` checks the elapsed 24-hour boundary, a German locale and legacy timestamp labels. `ChatFilesLogicTests` checks word boundaries, gaps and seeks. `ReadAloudUITests` and `TranscriptionUITests` add the matching `chat-older-*`, `chat-read-aloud-*` and `chat-voice-*` screenshots. These tests are written and unrun under the no-simulator rule.
@@ -3883,6 +3904,11 @@ private notice is triggered only on a device running a voice transcription engin
 display available transcripts and currently have no voice transcription engine.
 
 ## Pending web changes
+
+- Own profile pictures appear from the device cache on Apple. The browser still fetches them
+  after reload. Follow-up: add the application's own thumbnail to the web worker's
+  account-bound encrypted cache and restore it before network refresh.
+
 
 - Questionnaire parity. The browser and SwiftUI use the same question and option limits, one
   response per question, update states, and public results. Apple uses the platform keyboard and

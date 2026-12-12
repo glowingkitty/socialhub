@@ -13,6 +13,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var failing: [String: String] = [:]
     /// `chat_messages` with `local: true`: the history in this device's journal (offline.md).
     var localMessages: [String: [JSONValue]] = [:]
+    var restoreAsGuest = true
+    var beforeCall: (@Sendable (String) async -> Void)?
     /// Holds `chat_send` until it returns (LiveSendingTests: the bubble before the core answers).
     var sendGate: (@Sendable () async -> Void)?
     /// `chat_receipts` per chat (ChatReceiptsTests); `chat_mark_read` keeps the last `through`.
@@ -144,6 +146,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
 
     func call(_ op: String, _ args: JSONValue, bytes: Data?) async throws -> JSONValue {
         if op == "chat_send", let gate = sendGate { await gate() }
+        await beforeCall?(op)
         return try lock.withLock {
             calls.append((op, args, bytes))
             journal = ["api_url": .string(apiURL), "after": .string(op), "n": .number(Double(calls.count))]
@@ -507,7 +510,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
         try lock.withLock {
             calls.append(("restore", record, nil))
             if let error = failing["restore"] { throw CoreError(error) }
-            signedIn = true; anonymous = true; guestOnline = true; masterKey = master
+            signedIn = true; anonymous = restoreAsGuest; guestOnline = true; masterKey = master
             return status
         }
     }

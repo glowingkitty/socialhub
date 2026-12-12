@@ -75,8 +75,10 @@ enum LiveCore {
             journal = FileJournalStore.standard()
             keys = KeychainMasterKeyStore()
         }
-        let client = CoreClient(apiURL: url, bridge: bridge, journal: journal, masterStore: keys)
-        let session = LiveSession(client: client, profileStore: profileStore, postFiles: postFiles)
+        let client = CoreClient(apiURL: url, bridge: bridge, journal: journal, masterStore: keys,
+                                makeLocalReader: { try FFICore(apiURL: url) })
+        let session = LiveSession(client: client, profileStore: profileStore, postFiles: postFiles,
+                                  ownPhotoVault: testing ? nil : SealedChatListVault.ownProfilePhoto())
         // How this device is named in Settings → Security (docs/specs/account-security.md).
         session.devicePlatform = currentPlatform
         session.onDiagnosticEvent = { Diagnostics.record($0, $1) }

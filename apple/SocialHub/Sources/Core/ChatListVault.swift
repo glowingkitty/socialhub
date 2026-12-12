@@ -35,6 +35,12 @@ struct SealedChatListVault: ChatListVault {
                             context: Data("socialhub-feed:1".utf8))
     }
 
+    static func ownProfilePhoto() -> SealedChatListVault {
+        SealedChatListVault(file: folder.appendingPathComponent("own-profile-photo.sealed"),
+                            service: "dev.socialhub.own-profile-photo",
+                            context: Data("socialhub-own-profile-photo:1".utf8))
+    }
+
     private func query(dataProtection: Bool) -> [String: Any] {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

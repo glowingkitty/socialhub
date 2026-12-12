@@ -340,6 +340,9 @@ public final class LiveSession {
     @ObservationIgnored var peerInterestsAt: [String: Date] = [:]
     /// Decoded-by-path thumbs of own and people's pictures.
     @ObservationIgnored public let profileImageStore: ProfileImageStore
+    @ObservationIgnored let ownPhotoVault: (any ChatListVault)?
+    @ObservationIgnored var ownPhotoWrite: Task<Void, Never>?
+    @ObservationIgnored private let launchClock = ContinuousClock.now
     /// People's shown pictures by core id.
     @ObservationIgnored var peerImages: [String: PeerProfileImage] = [:]
     /// Medium and large profile picture sizes by "<person>|<small path>|<size>" (`profileImagePath`).
@@ -408,9 +411,10 @@ public final class LiveSession {
                 sleep: @escaping LiveSleep = { try await Task.sleep(for: $0) },
                 clock: @escaping () -> Date = Date.init,
                 postFiles: PostDraftFiles = PostDraftStore.temporary().files,
-                profileImageStore: ProfileImageStore = .shared) {
+                profileImageStore: ProfileImageStore = .shared, ownPhotoVault: (any ChatListVault)? = nil) {
         self.client = client
         self.profileImageStore = profileImageStore
+        self.ownPhotoVault = ownPhotoVault
         self.profileStore = profileStore
         self.autoPoll = autoPoll
         self.sleep = sleep
@@ -461,23 +465,34 @@ public final class LiveSession {
 
     private func initialize() async {
         do {
+            let opening = ContinuousClock.now
             var restored: JSONValue?
             do {
                 restored = try await client.restoreIfPossible()
             } catch {
                 notice = Self.restoreFailedNotice
             }
-            // The device list names this device by platform (docs/specs/account-security.md).
-            if let devicePlatform { await setDevicePlatform(devicePlatform) }
+            recordStartup(.journal, started: opening)
             let json: JSONValue
             if let restored { json = restored } else { json = try await call("status") }
             let current = CoreStatus(json)
+            // This op sets local state only. Use the underlying client so it cannot flush
+            // pending network acknowledgements before the cache has been shown.
+            if let devicePlatform {
+                await client.setInitialDevicePlatform(devicePlatform)
+            }
             if current.signedIn {
+                if !current.anonymous, let account = current.accountId {
+                    await restoreOwnPhotos(account: account)
+                }
                 adopt(current)
+                onChange?()
                 if current.anonymous {
                     // Migration of a username-only guest, and the name read back from the core.
-                    try? await syncProfileName()
-                    try? await refreshConnections(); _ = try? await refreshChats()
+                    Task {
+                        try? await syncProfileName()
+                        try? await refreshConnections(); _ = try? await refreshChats()
+                    }
                 }
             } else {
                 phase = .signedOut
@@ -486,6 +501,18 @@ public final class LiveSession {
             phase = .failed
             self.error = String(describing: error)
         }
+    }
+
+    func recordStartup(_ stage: StartupStage, started: ContinuousClock.Instant) {
+        let now = ContinuousClock.now
+        let elapsed = started.duration(to: now)
+        let sinceLaunch = launchClock.duration(to: now)
+        onDiagnosticEvent?(.startup, [stage.rawValue, Self.startupMilliseconds(elapsed), Self.startupMilliseconds(sinceLaunch)])
+    }
+
+    private static func startupMilliseconds(_ duration: Duration) -> UInt64 {
+        let parts = duration.components
+        return UInt64(max(0, parts.seconds * 1_000 + parts.attoseconds / 1_000_000_000_000_000))
     }
 
     /// Signup/login/guest start finished: the core returned the new status.
@@ -596,6 +623,7 @@ public final class LiveSession {
         names = [:]
         mutuals = nil
         forgetInterests()
+        forgetProfileImages()
         status = nil
         phase = .signedOut
         profileStore.forget()
@@ -1345,22 +1373,26 @@ public final class LiveSession {
 
     /// Loads a chat's messages (the full archive the first time).
     public func readChat(_ id: String) async throws {
-        guard let opened = chat(id) else { return }
-        // The history this device already decrypted (the encrypted core journal), at once and
-        // offline; the server's read below brings what is new (docs/specs/offline.md).
+        if phase == .starting { await start() }
+        guard let opened = chat(id), let account = status?.accountId, online else { return }
         if !loadedChats.contains(id), !locallyReadChats.contains(id) {
-            locallyReadChats.insert(id)
-            if let local = try? await call("chat_messages", ["id": .string(id), "local": .bool(true)]).array, !local.isEmpty,
-               !loadedChats.contains(id), let index = chats.firstIndex(where: { $0.id == id }) {
-                let shown = liveMessages(local, fallback: chats[index].personIds.first ?? "") + queuedMessages(id) + pendingMessages(id)
-                chats[index].previewOnly = nil
-                chats[index].previewPending = nil
-                if shown != chats[index].messages {
+            let opening = ContinuousClock.now
+            if let local = try? await client.cachedChatMessages(id, account: account),
+               status?.accountId == account, online,
+               !loadedChats.contains(id), !locallyReadChats.contains(id),
+               let index = chats.firstIndex(where: { $0.id == id }) {
+                locallyReadChats.insert(id)
+                if !local.isEmpty {
+                    let shown = liveMessages(local, fallback: chats[index].personIds.first ?? "") + queuedMessages(id) + pendingMessages(id)
+                    chats[index].previewOnly = nil
+                    chats[index].previewPending = nil
                     chats[index].messages = shown
                     onChange?()
+                    recordStartup(.cachedMessages, started: opening)
                 }
             }
         }
+        guard status?.accountId == account, online else { return }
         if Date().timeIntervalSince(chatMaintenance[id] ?? .distantPast) >= 30 {
             chatMaintenance[id] = Date()
             _ = try? await call("group_maintain", ["id": .string(id)])
@@ -1897,6 +1929,7 @@ public final class LiveSession {
         forgetProfileImages()
         forgetInterests()
         loadedChats = []
+        locallyReadChats = []
         chatMaintenance = [:]
         queuedSends = [:]
         pendingSends = []

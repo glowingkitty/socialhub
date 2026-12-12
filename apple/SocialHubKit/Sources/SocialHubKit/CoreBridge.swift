@@ -266,15 +266,17 @@ public actor CoreClient {
     private let bridge: CoreBridge
     private let journal: JournalStore
     private let masterStore: MasterKeyStore
+    private let makeLocalReader: (@Sendable () throws -> any CoreBridge)?
     private var storedMaster: String?
     private var poisoned = false
 
-    public init(apiURL: String, bridge: CoreBridge, journal: JournalStore, masterStore: MasterKeyStore) {
+    public init(apiURL: String, bridge: CoreBridge, journal: JournalStore, masterStore: MasterKeyStore,
+                makeLocalReader: (@Sendable () throws -> any CoreBridge)? = nil) {
         self.apiURL = apiURL
         self.bridge = bridge
         self.journal = journal
         self.masterStore = masterStore
-        self.storedMaster = masterStore.load()
+        self.makeLocalReader = makeLocalReader
     }
 
     /// One op; the journal it wrote is stored before this returns (or throws).
@@ -324,6 +326,25 @@ public actor CoreClient {
             try await commit()
         }
         return result
+    }
+
+    func setInitialDevicePlatform(_ platform: DevicePlatform) async {
+        _ = try? await bridge.call("device_platform", ["platform": .string(platform.rawValue)], bytes: nil)
+    }
+
+    /// A read-only view of the last durable journal. The live handle can be blocked inside
+    /// an HTTP call, so the native app supplies a separate handle with its own queue.
+    func cachedChatMessages(_ id: String, account: String) async throws -> [JSONValue] {
+        let args: JSONValue = ["id": .string(id), "local": true]
+        guard let makeLocalReader else {
+            return try await bridge.call("chat_messages", args, bytes: nil).array ?? []
+        }
+        guard !poisoned, let record = try journal.load(), record["api_url"].string == apiURL,
+              let master = storedMaster else { return [] }
+        let reader = try makeLocalReader()
+        let status = CoreStatus(try await reader.restore(record: record, master: master))
+        guard status.accountId == account, storedMaster == master, !poisoned else { return [] }
+        return try await reader.call("chat_messages", args, bytes: nil).array ?? []
     }
 
     /// The encrypted chat backup file; the time it was made is committed before it is handed out.
