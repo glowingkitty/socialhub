@@ -77,6 +77,9 @@ import { bySharedInterests, interestKeysOf, interestLabel, interestOptions, matc
 // Leaflet loads only when the map view is first shown.
 import PeopleMap from "#lib/components/PeopleMap";
 import { translateCircleGroup } from "#lib/components/PeopleGroup";
+import { peopleDefaultGroups, whereaboutsOf } from "#lib/people-order";
+import PeopleLocation from "#lib/components/PeopleLocation";
+import { locatedMe } from "#lib/own-location";
 import { t } from "#lib/i18n";
 interface Props {
   view?: "nearby" | "travel";
@@ -158,7 +161,10 @@ export default function PeoplePage({
       ? demo.people.filter((person) => person.id.startsWith("acct:") && (person.connected || person.following))
       : populationPeople(demo.people, demoSettings.nearbyPeople);
   const fillerPool = showFiller ? asDemoFiller(populationPeople(samplePeople, demoSettings.nearbyPeople)) : [];
-  const context = circleContext(guestPreview ? sampleMe : demo.me);
+  // Your saved "shown around" city (lib/own-location.ts) is where the order starts.
+  const viewer = guestPreview ? sampleMe : locatedMe(demo.me);
+  const context = circleContext(viewer);
+  const where = whereaboutsOf(viewer, context.city);
   // Guests and visitors read the public endpoint; accounts go through the core (which also hides
   // blocks and themselves). The fixture demo has only its sample people.
   const directoryMode: DirectoryMode | null = guestPreview ? (REAL_BACKEND ? "public" : null) : REAL_BACKEND && backend().directory ? "account" : null;
@@ -263,16 +269,12 @@ export default function PeoplePage({
       items: bySharedInterests(group.items, (person) => person.id.startsWith(CONTACT_PREFIX)
         ? Number.MAX_SAFE_INTEGER : sharedCount(person, mine, privateAllowed(person))),
     }));
-    const ordered = groups.flatMap(({ items }) => items);
-    const seen = new Set<string>();
-    const connections = [
-      ...ordered.filter((person) => relationOf(person) === "close"),
-      ...ordered.filter((person) => relationOf(person) === "met"),
-    ].filter(({ id }) => !seen.has(id) && seen.add(id));
-    const combined: ListGroup<Person>[] = connections.length
-      ? [{ key: "connections", heading: { title: t("people.groupConnections") }, items: connections }]
-      : [];
-    return [...combined, ...groups.filter(({ items }) => relationOf(items[0]) === "other"),
+    // In town now, new people, met locally, met elsewhere (lib/people-order.ts).
+    return [...peopleDefaultGroups(groups, (person) => person, where, {
+      inTown: t("people.inTownNow"),
+      inTownKicker: ({ here, visiting }) => visiting ? t("people.inTownVisiting", { city: here }) : t("people.inTownVisitors", { city: here }),
+      metLocal: t("people.metLocal"),
+    }),
       ...fillerGroups(groupByCircles("people", filler, (person) => person, context.city).map(translateCircleGroup))];
   };
   const listGroups: ListGroup<Person>[] = searching
@@ -413,6 +415,8 @@ export default function PeoplePage({
             }
           >
             <h1 className="sc-peoplepage sr-only">{t("people.title")}</h1>
+            {/* Where you are shown: the very top, above requests and section captions (people-location.md). */}
+            {!guestPreview && !searching ? <PeopleLocation /> : null}
             {/* One request stack (docs/specs/message-requests.md, docs/specs/invite-links.md): "Wants
                 to message you" (never for guests) and "Says you've met", one card at a time. */}
             <PeopleRequests

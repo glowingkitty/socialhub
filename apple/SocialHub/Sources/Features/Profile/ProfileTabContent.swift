@@ -339,8 +339,11 @@ struct ProfileAboutMe: View {
                 if let languages = details.languages, !languages.isEmpty {
                     Text(languages.joined(separator: ", ")).font(.lexend(16))
                 }
-                if let from = OwnAbout.fromLine(city: details.city ?? OwnAbout.city(shown, connected: met),
-                                               country: details.city == nil ? person.country : nil) {
+                // The home city (with its country) first; the People filter city only when no home
+                // city is known (web ProfilePage about-city).
+                let homeCity = OwnAbout.city(shown, connected: met)
+                if let from = OwnAbout.fromLine(city: homeCity.isEmpty ? details.city ?? "" : homeCity,
+                                               country: homeCity.isEmpty ? nil : person.country) {
                     Rectangle().fill(theme.line).frame(height: 1)
                     Text(from)
                         .font(.lexend(16)).foregroundStyle(theme.muted).lineSpacing(9)

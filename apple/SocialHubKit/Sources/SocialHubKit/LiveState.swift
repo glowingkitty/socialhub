@@ -31,6 +31,7 @@ extension LivePerson {
         person.privateInterests = privateInterests
         person.privateAbout = privateAbout
         person.privateHomeCity = privateHomeCity
+        person.currentCity = sharedCity
         person.privateStory = privateStory
         person.verified = picture != nil ? verified : nil
         person.background = background

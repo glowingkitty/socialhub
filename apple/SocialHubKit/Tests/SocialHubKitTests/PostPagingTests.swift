@@ -28,6 +28,59 @@ final class PostPagingTests: XCTestCase {
                        "a group after the limit drops out")
     }
 
+    // MARK: Feed rows (one lazy stack; owner bug 12 Dec 2026: empty space, a post twice, jump to top)
+
+    private struct Item: Identifiable, Equatable { let id: String }
+    private func posts(_ key: String, _ ids: [String]) -> ListGroup<Item> {
+        ListGroup(key: key, heading: ListHeading(kicker: "Posts from", title: key), items: ids.map(Item.init))
+    }
+
+    func testFeedRowsHaveUniqueIdsEvenWithARepeatedPostOrGroupKey() {
+        // "People you've met · Around the world" with one post, then filler groups that repeat it
+        // and reuse a key: every row id must be unique, the repeated post is listed once.
+        let groups = [posts("circle-d:unplaced", ["p1"]),
+                      posts("circle-e:city:berlin", (2...12).map { "p\($0)" } + ["p1"]),
+                      posts("circle-e:city:berlin", ["p13", "p1"])]
+        let rows = PostPaging.rows(groups, limit: 10, hasMore: true).rows
+        let ids = rows.map(\.id)
+        XCTAssertEqual(ids.count, Set(ids).count, "duplicate row ids: \(ids)")
+        let shown = PostPaging.posts(of: rows).map(\.id)
+        XCTAssertEqual(shown, ["p1"] + (2...10).map { "p\($0)" }, "each post once, in feed order")
+        let all = PostPaging.posts(of: PostPaging.rows(groups, limit: .max, hasMore: false).rows).map(\.id)
+        XCTAssertEqual(all.count, Set(all).count)
+        XCTAssertEqual(all.count, 13)
+        let headings = PostPaging.rows(groups, limit: .max, hasMore: false).rows.compactMap { row -> String? in
+            if case .heading(let key, _, _) = row { return key }
+            return nil
+        }
+        XCTAssertEqual(headings, ["circle-d:unplaced", "circle-e:city:berlin", "circle-e:city:berlin#2"])
+    }
+
+    func testFeedRowsOrderHeadingPostsBreakAndButton() {
+        let groups = [posts("met", ["a"]), posts("berlin", (1...14).map { "b\($0)" })]
+        let page = PostPaging.rows(groups, limit: 10, hasMore: true)
+        XCTAssertEqual(page.shown, 10)
+        XCTAssertEqual(page.rows.map(\.id),
+                       ["heading:met", "post:a", "heading:berlin"] + (1...9).map { "post:b\($0)" } + ["break:10", "more"])
+        if case .heading(_, _, let first) = page.rows[0] { XCTAssertTrue(first) } else { XCTFail() }
+        if case .heading(_, _, let first) = page.rows[2] { XCTAssertFalse(first) } else { XCTFail() }
+        // After "Show more posts": the first break stays, the rest follow, the button ends the list.
+        let next = PostPaging.rows(groups, limit: 20, hasMore: false)
+        XCTAssertEqual(next.shown, 15)
+        XCTAssertEqual(next.rows.filter { if case .pageBreak = $0 { return true }; return false }.map(\.id), ["break:10"])
+        XCTAssertFalse(next.rows.contains { $0.id == "more" })
+        // Fewer than a page with older posts on the server: no break, the button after the last post.
+        let short = PostPaging.rows([posts("met", ["a"])], limit: 10, hasMore: true)
+        XCTAssertEqual(short.rows.map(\.id), ["heading:met", "post:a", "more"])
+    }
+
+    func testFeedRowsInTheGridKeepOneRowPerRun() {
+        let groups = [posts("berlin", (1...14).map { "b\($0)" })]
+        let page = PostPaging.rows(groups, limit: 20, hasMore: false, grid: true)
+        XCTAssertEqual(page.rows.map(\.id), ["heading:berlin", "tiles:berlin:0", "break:10", "tiles:berlin:10"])
+        XCTAssertEqual(PostPaging.posts(of: page.rows).count, 14)
+    }
+
     func testChunksSplitAtPageBoundaries() {
         XCTAssertEqual(PostPaging.chunks(count: 6, start: 0), [0..<6])
         XCTAssertEqual(PostPaging.chunks(count: 14, start: 6), [0..<4, 4..<14])

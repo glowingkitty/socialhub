@@ -223,6 +223,15 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   Apple share the order rule, the threshold and the parallax; allowed differences: the edge swipe
   itself is platform convention (Apple: system screen-edge recognizer, live page behind; web: touch
   handler in the phone layout, a still copy of a previous page behind; Mac: drag from the window edge).
+- People default order and "Shown around …" (12 Dec 2026, docs/specs/people-location.md). Kit:
+  `PeopleOrderTests` (in town now / new people / met here / elsewhere, visiting, coarse location,
+  names-only wire), updated `PeopleTests` and `CircleOrderTests` ("New people" kickers); compiled
+  on Linux (the Linux test runner crashes at start on an unrelated existing test). UI:
+  `PeopleLocationUITests` (tap reveals the area map, pick Hamburg, back home, use my location with
+  the test spot, pull hint twice, pull down reveals the panel; screenshot `people-location`
+  matches the web reference), updated `PeopleUITests`, `WideningCirclesUITests`. Parity: Apple
+  Maps circle instead of OSM tiles (allowed), MapKit/CLGeocoder instead of Photon for search and
+  reverse lookup (system services), reduced-accuracy Core Location instead of browser geolocation.
 
 - `PostPollTests` checks poll drafting and results projection. `PostComposerUITests.testQuestionnaireDraftAndBallot`
   exercises completing a questionnaire and saving the first ballot. Its named references are
