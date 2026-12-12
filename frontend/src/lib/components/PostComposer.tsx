@@ -65,6 +65,7 @@ export interface ComposerPreview {
   publicAudience?: boolean;
   picker?: "audience";
   media?: PreparedPostMedia[];
+  audio?: PreparedPostAudio;
   preparing?: PreparingTile[];
   uploads?: Record<string, MediaUploadState>;
   /** Upload-time AI checks by media id (`MediaAiCheck`). */
@@ -92,6 +93,8 @@ export interface ComposerPreview {
   crosspost?: { api: CrosspostBackend; view: BufferView; picker?: boolean };
 }
 
+import PostAudioRecorder from "./PostAudioRecorder";
+import type { PreparedPostAudio } from "#lib/post-audio";
 import MessageSchedule from "./MessageSchedule";
 import { demoPostSchedules, type MessageSchedules } from "#lib/scheduled-messages";
 import { useScheduleHold } from "#lib/use-schedule-hold";
@@ -345,8 +348,11 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     publishing: !!preview?.posting,
     posting: (preview?.posting ?? null) as PostingStage | null,
     media: preview?.media ?? [] as PreparedPostMedia[],
+    audio: preview?.audio,
+    includeAudio: true,
+    audioTranscriptionFailed: false,
     preparing: preview?.preparing ?? [] as PreparingTile[],
-    picker: (preview?.crosspost?.picker ? "audience" : preview?.picker ?? "") as "" | "location" | "audience" | "camera",
+    picker: (preview?.crosspost?.picker ? "audience" : preview?.picker ?? "") as "" | "location" | "audience" | "camera" | "audio",
     error: "",
     dragging: false,
     /** The place picked in the shared place picker (a venue, a spot on the map, or a search result). */
@@ -494,14 +500,15 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
 
   // Restore an unfinished draft, then keep it stored while it changes.
   useEffect(() => {
-    if (!live || shareReference) return;
-    void loadStanding();
+    if (preview || shareReference) return;
+    if (live) void loadStanding();
     let cancelled = false;
     const announce = firstDraftLoad;
     firstDraftLoad = false;
     void loadPostDraft().then((draft) => {
       if (cancelled) return;
-      if (draft && !state.text && !state.media.length) {
+      draftReady.current = true;
+      if (draft && !state.text && !state.media.length && !state.audio) {
         state.text = draft.text;
         state.audience = draft.audience;
         if (draft.location !== undefined) {
@@ -516,10 +523,11 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
           }
         }
         state.media = draft.media;
+        state.audio = draft.audio;
+        state.includeAudio = draft.includeAudio ?? true;
         state.flagged = draft.flagged ?? [];
         state.restored = announce;
       }
-      draftReady.current = true;
     });
     const discarded = () => reset();
     window.addEventListener(POST_DRAFT_DISCARDED, discarded);
@@ -543,12 +551,13 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     // Collapsed with a draft: show its beginning, not wherever the caret was.
     if (!state.textEngaged) element.scrollTop = 0;
   }, [state.text, state.textEngaged]);
-  const draftKey = JSON.stringify([state.text, state.audience, state.location, state.place, state.media.map(({ id }) => id), state.flagged.length]);
+  const draftKey = JSON.stringify([state.text, state.audience, state.location, state.place, state.media.map(({ id }) => id), state.flagged.length,
+    state.audio?.id, state.audio?.transcript.text, state.includeAudio]);
   useEffect(() => {
-    if (!live || !draftReady.current) return;
+    if (preview || shareReference || !draftReady.current) return;
     const timer = setTimeout(() => {
-      if (!state.text && !state.media.length) void clearPostDraft();
-      else void savePostDraft({ text: state.text, audience: state.audience, location: state.location, place: state.place, media: state.media, flagged: state.flagged });
+      if (!state.text && !state.media.length && !state.audio) void clearPostDraft();
+      else void savePostDraft({ text: state.text, audience: state.audience, location: state.location, place: state.place, media: state.media, flagged: state.flagged, audio: state.audio, includeAudio: state.includeAudio });
     }, 250);
     return () => clearTimeout(timer);
   }, [draftKey]);
@@ -592,14 +601,18 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     if (project && !references.some(({ kind, id }) => kind === project.kind && id === project.id)) references.unshift(project);
     return [state.text.trim(), ...references.slice(0, 10).map(({ kind, id }) => gatheringLink(kind, id))].filter(Boolean).join("\n");
   }
-  const hasDraft = !!(state.text.trim() || state.media.length || state.preparing.length || project);
+  const audio = state.includeAudio ? state.audio : undefined;
+  const transcriptOnly = !state.includeAudio ? state.audio?.transcript.text.trim() : undefined;
+  const publicAudio = !!audio && state.audience === "public";
+  const hasDraft = !!(state.text.trim() || transcriptOnly || audio || state.media.length || state.preparing.length || project);
+  const postMediaCost = audio ? [...state.media, audio] : state.media;
   const uploadState = (mediaId: string) => preview?.uploads?.[mediaId] ?? uploads?.state(mediaId);
   // AI check only while the draft is public: the server sees public media anyway. Met and
   // close-friends media never go to the check; switching to them drops the label.
   const aiState = (mediaId: string) => state.audience !== "public" ? undefined : preview?.ai?.[mediaId] ?? uploads?.ai?.(mediaId);
   const bar = state.posting ? postingBar(state.posting, state.preparing, state.media) : null;
   // What this draft would use, and the first quota it would go over (checked before sending).
-  const cost = state.quota ? draftCost(state.audience, state.media, state.quota) : {};
+  const cost = state.quota ? draftCost(state.audience, postMediaCost, state.quota) : {};
   const overQuota = exceeded(state.quota, cost);
   // What the check flagged: attached items (by content hash) and the unchanged text. Post waits.
   const flaggedItems = state.media.map(({ id: mediaId }) => flagOf(mediaId)).filter((entry): entry is FlaggedMedia => !!entry);
@@ -633,6 +646,9 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     state.text = "";
     state.textEngaged = false;
     state.media = [];
+    state.audio = undefined;
+    state.includeAudio = true;
+    state.audioTranscriptionFailed = false;
     originals.current.clear();
     photoPositions.current.clear();
     setViewing(-1);
@@ -657,7 +673,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     const held = state.held;
     reset();
     state.held = held;
-    if (live && !shareReference) void clearPostDraft();
+    if (!preview && !shareReference) void clearPostDraft();
     onPublished?.(hadMedia);
     if (shared) notify(shared);
     // The first post published asks for notifications in context (docs/specs/notification-permission.md).
@@ -689,14 +705,18 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   }
 
   /** The demo keeps the post in this browser. */
-  async function addDemoPost(text: string, media: PreparedPostMedia[], paidPartnership?: boolean) {
+  async function addDemoPost(text: string, media: PreparedPostMedia[], paidPartnership?: boolean, scheduleAt?: string) {
     const post: Post = {
       id: crypto.randomUUID(), authorId: demo.me.id, text, time: "Just now", // i18n-ignore: demo fixture time
       createdAt: new Date().toISOString(), audience: state.audience, liked: false, likes: 0, comments: [],
       ...(location ? { location } : {}),
       ...(paidPartnership ? { paidPartnership: true } : {}),
     };
-    if (!await addLocalPost(post, media)) return false;
+    if (scheduleAt) {
+      await demoPostSchedules().save({ id: post.id, text, due_at: scheduleAt, post, media, audio });
+      return true;
+    }
+    if (!await addLocalPost(post, media, audio)) return false;
     markPostPublished(post.id);
     return true;
   }
@@ -742,7 +762,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     if (shareReference) state.media.forEach(({ id }) => uploads?.discard(id));
     else uploads?.discardAll();
     reset();
-    if (live && !shareReference) void clearPostDraft();
+    if (!preview && !shareReference) void clearPostDraft();
     field.current?.focus();
   }
 
@@ -961,7 +981,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const [liveSchedules, setLiveSchedules] = useState<MessageSchedules>();
   const postBackend = backend().posts;
   const schedules = REAL_BACKEND ? liveSchedules : demoPostSchedules();
-  const canSchedule = !preview && hasDraft && !state.publishing && !state.paidQuestion && !guestAccount && !suspended;
+  const canSchedule = !preview && !publicAudio && state.picker !== "audio" && hasDraft && !state.publishing && !state.paidQuestion && !guestAccount && !suspended;
 
   async function loadSchedules() {
     if (REAL_BACKEND && postBackend.schedules) setLiveSchedules(await postBackend.schedules());
@@ -988,7 +1008,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   };
 
   async function publish(scheduleAt?: string) {
-    if (!hasDraft || state.publishing || state.locating || suspended || state.paidQuestion || [...state.text].length > POST_TEXT_LIMIT) return;
+    if (!hasDraft || publicAudio || state.picker === "audio" || state.publishing || state.locating || suspended || state.paidQuestion || overText) return;
     if (overQuota || flaggedMedia || textFlagged) return;
     if (state.audience === "public" && paused) {
       state.error = t("composer.errorPublicPausedUntil", { date: formatDate(state.standing?.public_posts_until) });
@@ -1013,16 +1033,16 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         await (processing.current ?? Promise.all(edits.current));
       }
       if (!mounted.current) return;
-      const text = textWithReferences();
+      const text = [textWithReferences(), transcriptOnly].filter(Boolean).join("\n\n");
       const media = state.media;
-      if (state.error || (!text && !media.length)) return;
+      if (state.error || (!text && !media.length && !audio)) return;
       if ([...text].length > POST_TEXT_LIMIT) { state.error = t("composer.linksRoom"); return; }
       if (state.audience === "public" && media.some((item) => item.document && !isPublicDocumentName(item.document.filename))) {
         state.error = publicDocumentError();
         return;
       }
       // Attachments finished preparing meanwhile: check them against the quota too.
-      if (exceeded(state.quota, state.quota ? draftCost(state.audience, media, state.quota) : {})) return;
+      if (exceeded(state.quota, state.quota ? draftCost(state.audience, audio ? [...media, audio] : media, state.quota) : {})) return;
       let targets: string[] = [];
       if (crossApi && crossPublic && crossSelected.length) {
         const updated = await crossApi.check(crossSelected, text, crossMedia(media));
@@ -1038,7 +1058,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       if (REAL_BACKEND || preview?.publishResult) {
         const result = preview?.publishResult
           ? await new Promise<PublishResult>((resolve) => setTimeout(() => resolve(preview.publishResult!), 150))
-          : await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media, scheduleAt },
+          : await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media, audio, scheduleAt },
             (progress) => { if (mounted.current) state.posting = progress; });
         const outcome: PublishResult = typeof result === "object" ? result : { id: result ?? "", status: "published" };
         if (!mounted.current) return;
@@ -1080,7 +1100,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         if (outcome.id) startCross(outcome.id, targets);
         }
       } else if (scheduleAt) {
-        await demoPostSchedules().save({ text, due_at: scheduleAt });
+        if (!await addDemoPost(text, media, undefined, scheduleAt)) return;
         shared = t("schedule.postScheduled");
       } else {
         // The demo's stand-in for the check's paid-promotion hint (public drafts only).
@@ -1091,7 +1111,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         if (!await addDemoPost(text, media)) return;
       }
       if (!mounted.current) return;
-      finished(shared, media.length > 0, !!scheduleAt);
+      finished(shared, media.length > 0 || !!audio, !!scheduleAt);
       return true;
     } catch (error) {
       if (!mounted.current) return;
@@ -1126,13 +1146,14 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const engaged = state.textEngaged || hasDraft;
   // Open while being written, or while it shows attachments, a posting bar or a question. A
   // text-only draft collapses to the one-line field when the composer is left (the text stays).
-  const expanded = !!(state.textEngaged || state.media.length || state.preparing.length || state.blocked || state.publishing || state.paidQuestion);
+  const expanded = !!(state.textEngaged || state.audio || state.media.length || state.preparing.length || state.blocked || state.publishing || state.paidQuestion);
   // Only near the limit (2 or fewer left); the server enforces it in the background.
   const quotaText = engaged && !suspended && !state.blocked && !(paused && state.audience === "public")
     ? quotaNote(state.quota, state.audience) : "";
   // Text limit (owner decision, 29 Nov 2026): 2,200 characters like Instagram; the counter shows
   // from 2,000 and posting is blocked above the limit (the server refuses longer text too).
-  const characters = [...state.text].length;
+  const characters = [[state.text, transcriptOnly].filter(Boolean).join("\n\n"), audio?.transcript.text ?? ""]
+    .reduce((count, text) => Math.max(count, [...text].length), 0);
   const overText = characters > POST_TEXT_LIMIT;
   const openGuidelines = (event: { preventDefault(): void }) => { event.preventDefault(); setGuidelines(true); };
 
@@ -1229,6 +1250,25 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         <strong>{t("composer.textFlagged", { category: flagLabel(state.flaggedText!.category) })}</strong>{" "}
         {state.flaggedText!.reason} {t("composer.textFlaggedFix")}
       </p>}
+      {state.audio && <section className="composer-audio" aria-label={t("composer.postAudio")}>
+        <div className="composer-audio-controls">
+          <label><input type="checkbox" checked={state.includeAudio} disabled={locked}
+            onChange={(event) => { state.includeAudio = event.currentTarget.checked; }} /> {t("composer.includeAudio")}</label>
+          <span>{mediaDuration(state.audio.duration)}</span>
+          <button type="button" className="button outline" disabled={locked} onClick={() => {
+            state.audio = undefined;
+            state.audioTranscriptionFailed = false;
+          }}>{t("composer.removeAudio")}</button>
+        </div>
+        {state.audioTranscriptionFailed && <p role="status">{t("composer.audioTranscriptError")}</p>}
+        <label>{t("composer.audioTranscript")}
+          <textarea value={state.audio.transcript.text} readOnly={locked} onChange={(event) => {
+            const clip = state.audio;
+            if (clip) state.audio = { ...clip, transcript: { text: event.currentTarget.value, lang: clip.transcript.lang } };
+          }} />
+        </label>
+        {publicAudio && <p role="status">{t("composer.publicAudio")}</p>}
+      </section>}
       {state.media.length || state.preparing.length ? <ul className="composer-media-list" aria-label={t("composer.a11yAttachments")}>
         {state.media.map((media, index) => <AttachmentPreview key={media.id} media={media} upload={uploadState(media.id)} ai={aiState(media.id)} disabled={locked}
           flagged={flagOf(media.id)} flagId={id + "-media-flag"}
@@ -1266,16 +1306,15 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
             const rect = opener.getBoundingClientRect();
             setMore({ x: rect.right, y: rect.bottom, opener });
           }}><Icon name="more" width={20} height={20} /></button>
-        {!preview && <button type="button" className="composer-schedule-clock post-schedule-clock"
-          aria-label={t("schedule.posts")} onClick={() => setScheduleView("list")} />}
         <button type="submit" {...holdToSchedule} className="button primary composer-submit" data-posting={state.publishing || undefined}
           aria-label={state.publishing ? t("composer.posting") : undefined}
-          disabled={!hasDraft || overText || !!crossTextIssue || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
+          disabled={!hasDraft || publicAudio || state.picker === "audio" || overText || !!crossTextIssue || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
           <span className="composer-post-label">{t("composer.post")}</span>{state.publishing && <span className="composer-posting-label">{t("composer.posting")}</span>}
         </button>
       </div>
       {more && <ActionsMenu label={t("common.more")} anchor={more} opener={more.opener} onClose={() => setMore(undefined)}
         actions={[
+          ...(!working && !state.audio ? [{ id: "audio", label: t("composer.recordAudio"), run: () => { state.picker = "audio"; } }] : []),
           ...(!working ? [{ id: "media", label: t("composer.a11yAddMedia"), run: () => input.current?.click() }] : []),
           ...(!working && state.media.length < MAX_POST_IMAGES && !state.media.some(({ kind }) => kind === "video")
             ? [{ id: "sketch", label: t("composer.a11yAddSketch"), run: () => setSketch(true) }] : []),
@@ -1283,6 +1322,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
             setChoosingProject(true);
             void backend().projects?.of("me").catch(() => undefined);
           } },
+          // Scheduling itself is press-and-hold on Post; this only lists what is already scheduled.
+          ...(!preview ? [{ id: "scheduled", label: t("schedule.posts"), run: () => setScheduleView("list") }] : []),
         ]} />}
       {bar && <div className="composer-posting">
         <div className="composer-bar composer-bar-large" role="progressbar" aria-label={t("composer.a11yPostingProgress")}
@@ -1292,6 +1333,13 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         <p className="composer-status" role="status">{bar.label}</p>
       </div>}
       {sketch && <SketchEditor onCancel={() => setSketch(false)} onDone={(file) => { setSketch(false); attach([file]); }} />}
+      {state.picker === "audio" && <PostAudioRecorder onClose={() => { state.picker = ""; }}
+        onRecorded={(clip, failed) => {
+          state.audio = clip;
+          state.includeAudio = true;
+          state.audioTranscriptionFailed = failed;
+          state.picker = "";
+        }} />}
       {state.picker === "camera" && <CameraPreview onClose={() => { state.picker = ""; }} onPhoto={(photo) => {
         state.picker = "";
         attach([photo], true);

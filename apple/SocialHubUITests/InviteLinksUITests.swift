@@ -1,7 +1,8 @@
 // Connection requests and the share screen (docs/specs/invite-links.md, profile-links.md) in the
 // fixture demo: the share screen (no username, private name and photo, "Share profile link" +
-// copy, fits without scrolling, the pending circle), "These people say you've met" cards on People
-// (buttons, drag, VoiceOver actions, "N more requests"), accept → "where you met", silent reject →
+// copy, fits without scrolling, the pending circle), "Says you've met" cards in People's one request
+// stack (buttons, drag, VoiceOver actions, "1 of N"; the demo's message request comes first and is
+// declined to reach them), accept → "where you met", silent reject →
 // Settings → Undo, the email setting, and a contact invite opened in the app.
 // Named screenshots (same state ids as the web flows in frontend/tests/flows/invite-links.spec.ts):
 // share-invite, people-request-cards, request-card-lean-accept, request-accepted-where-you-met,
@@ -20,6 +21,17 @@ final class InviteLinksUITests: SocialHubUITestCase {
 
     private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    /// One request stack (docs/specs/message-requests.md "One request stack"): the demo's message
+    /// request comes first; decline it to reach the "says you've met" cards.
+    @discardableResult
+    private func reachMeetCards(_ app: XCUIApplication) -> XCUIElement {
+        let decline = app.buttons["message-request-reject"]
+        if decline.waitForExistence(timeout: 5) { decline.tap() }
+        let card = any(app, "request-card")
+        waitFor(card)
+        return card
     }
 
     private func openShare(_ app: XCUIApplication) {
@@ -62,7 +74,7 @@ final class InviteLinksUITests: SocialHubUITestCase {
         waitFor(app.staticTexts["Profile link copied. Anyone you send it to can message you."])
 
         app.buttons["share-pending-requests"].tap()
-        waitFor(any(app, "request-card"))
+        waitFor(any(app, "request-stack"))
         XCTAssertTrue(app.buttons["tab-people"].isSelected)
     }
 
@@ -71,9 +83,8 @@ final class InviteLinksUITests: SocialHubUITestCase {
     func testCardsShowOneAtATimeWithButtonsOutside() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "people")
-            let card = any(app, "request-card")
-            waitFor(card)
-            waitFor(app.staticTexts["These people say you’ve met"])
+            let card = reachMeetCards(app)
+            waitFor(app.staticTexts["Says you’ve met"])
             XCTAssertTrue(card.label.hasSuffix("says you’ve met. Through your invite link."))
             let reject = app.buttons["request-reject"]
             let accept = app.buttons["request-accept"]
@@ -85,7 +96,8 @@ final class InviteLinksUITests: SocialHubUITestCase {
             XCTAssertEqual(reject.frame.midY, card.frame.midY, accuracy: 2)
             XCTAssertEqual(card.frame.width, card.frame.height, accuracy: 1, "square like the People cards")
             waitFor(app.staticTexts["We’ve met"])
-            XCTAssertEqual(any(app, "request-more").label, "2 more requests")
+            XCTAssertEqual(any(app, "request-position").label, "Request 1 of 3")
+            XCTAssertTrue(app.buttons["request-options"].exists, "Report and Block sit in the … menu")
             snapshot(app, "\(device)-\(appearance)-people-request-cards")
             app.terminate()
         }
@@ -93,8 +105,7 @@ final class InviteLinksUITests: SocialHubUITestCase {
 
     func testDragRightAcceptsAndOpensWhereYouMet() {
         let app = launch(section: "people")
-        let card = any(app, "request-card")
-        waitFor(card)
+        let card = reachMeetCards(app)
         let name = card.label.components(separatedBy: " says").first ?? ""
         let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 140, dy: 0)))
@@ -111,8 +122,7 @@ final class InviteLinksUITests: SocialHubUITestCase {
 
     func testShortDragSpringsBackAndLeaningShowsTheStamp() {
         let app = launch(section: "people", reduceMotion: false)
-        let card = any(app, "request-card")
-        waitFor(card)
+        let card = reachMeetCards(app)
         let before = card.label
         let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 60, dy: 0)), withVelocity: .slow,
@@ -122,15 +132,14 @@ final class InviteLinksUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-request-card-lean-accept")
     }
 
-    func testRejectIsSilentAndUndoInSettings() {
+    func testRejectIsSilentOffersBlockAndReportAndUndoInSettings() {
         let app = launch(section: "people")
-        let card = any(app, "request-card")
-        waitFor(card)
+        let card = reachMeetCards(app)
         let name = card.label.components(separatedBy: " says").first ?? ""
         app.buttons["request-reject"].tap()
-        waitFor(any(app, "request-status"))
-        XCTAssertEqual(any(app, "request-status").label, "Rejected \(name). You can undo this in Settings.")
-        XCTAssertEqual(any(app, "request-more").label, "1 more request")
+        waitFor(app.staticTexts["Rejected \(name). You can undo this in Settings. Also block or report them?"])
+        XCTAssertEqual(any(app, "request-follow-up").label, "Block or report \(name)")
+        XCTAssertEqual(any(app, "request-position").label, "Request 1 of 2")
 
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "privacy")
@@ -147,8 +156,7 @@ final class InviteLinksUITests: SocialHubUITestCase {
 
     func testVoiceOverActionsAcceptAndReject() {
         let app = launch(section: "people")
-        let card = any(app, "request-card")
-        waitFor(card)
+        let card = reachMeetCards(app)
         // The card carries the two custom actions (VoiceOver rotor) besides the buttons.
         XCTAssertTrue(app.buttons["request-accept"].isHittable)
         XCTAssertTrue(app.buttons["request-reject"].isHittable)

@@ -72,6 +72,93 @@ pub fn media_mime(head: &[u8]) -> Result<&'static str> {
     anyhow::bail!("unsupported_media_type")
 }
 
+/// Maximum duration of a post clip, in 16 kHz mono samples.
+const POST_AUDIO_SAMPLES: usize = 180 * 16_000;
+
+/// Validate the canonical metadata-free PCM layout before it can enter the post media pipeline.
+fn post_audio_duration_ms(bytes: &[u8]) -> Result<u64> {
+    let len = bytes.len();
+    ensure!(
+        (46..=44 + POST_AUDIO_SAMPLES * 2).contains(&len)
+            && len % 2 == 0
+            && &bytes[..4] == b"RIFF"
+            && bytes[4..8] == (len as u32 - 8).to_le_bytes()
+            && &bytes[8..16] == b"WAVEfmt "
+            && bytes[16..36] == [16, 0, 0, 0, 1, 0, 1, 0, 128, 62, 0, 0, 0, 125, 0, 0, 2, 0, 16, 0]
+            && &bytes[36..40] == b"data"
+            && bytes[40..44] == (len as u32 - 44).to_le_bytes(),
+        "invalid_post_audio"
+    );
+    Ok(((len as u64 - 44) / 2).div_ceil(16))
+}
+
+/// Keep the author's editable transcript with the same encrypted clip as its timing data.
+pub fn attach_post_transcript(manifest: &mut Value, transcript: &Value) -> Result<()> {
+    let duration = manifest["duration_ms"]
+        .as_u64()
+        .context("invalid_post_audio")? as f64
+        / 1_000.0;
+    let text = transcript["text"].as_str().context("invalid_post_audio")?;
+    ensure!(
+        text.chars().count() <= crate::MAX_POST_TEXT && transcript.to_string().len() <= 128 * 1024,
+        "invalid_post_audio"
+    );
+    let lang = transcript["lang"]
+        .as_str()
+        .filter(|value| value.len() <= 32);
+    let mut previous = 0.0;
+    // Signed post metadata accepts integers. Keep time in milliseconds until display.
+    let words = transcript["words"]
+        .as_array()
+        .filter(|words| words.len() <= crate::MAX_POST_TEXT)
+        .and_then(|words| {
+            words
+                .iter()
+                .map(|word| {
+                    let start = word["start"].as_f64()?;
+                    let end = word["end"].as_f64()?;
+                    let word = word["word"]
+                        .as_str()
+                        .filter(|s| !s.is_empty() && s.len() <= 256)?;
+                    if start < previous || end <= start || end > duration + 0.1 {
+                        return None;
+                    }
+                    previous = start;
+                    let start_ms = (start * 1_000.0).round() as u64;
+                    let end_ms = ((end * 1_000.0).round() as u64).max(start_ms + 1);
+                    Some(json!({"word":word,"start_ms":start_ms,"end_ms":end_ms}))
+                })
+                .collect::<Option<Vec<_>>>()
+        });
+    manifest["transcript"] = json!({"text": text, "lang": lang, "words": words});
+    Ok(())
+}
+
+/// A photo or video: the only media an outside image check may ever see.
+pub fn checked_visual(manifest: &Value) -> bool {
+    manifest["mime"]
+        .as_str()
+        .is_some_and(|mime| mime.starts_with("image/") || mime.starts_with("video/"))
+}
+
+pub fn post_audio_display_transcript(manifest: &Value) -> Value {
+    let transcript = &manifest["transcript"];
+    if transcript.is_null() {
+        return Value::Null;
+    }
+    let words = transcript["words"].as_array().map(|words| {
+        words
+            .iter()
+            .filter_map(|word| {
+                let start = word["start_ms"].as_u64()? as f64 / 1_000.0;
+                let end = word["end_ms"].as_u64()? as f64 / 1_000.0;
+                Some(json!({"word":word["word"].as_str()?,"start":start,"end":end}))
+            })
+            .collect::<Vec<_>>()
+    });
+    json!({"text":transcript["text"],"lang":transcript["lang"],"words":words})
+}
+
 /// Chat files and voice messages (`chat_file`) may be any type; the rest must be a photo or video.
 fn sniff(scope: &str, head: &[u8]) -> Result<&'static str> {
     match media_mime(head) {
@@ -328,6 +415,19 @@ impl<T: Transport> Client<T> {
         filename: Option<&str>,
     ) -> Result<Value> {
         self.prepare_media_with_mime(source, scope, chat, filename, None)
+    }
+
+    pub fn prepare_post_audio(&mut self, data: &[u8]) -> Result<Value> {
+        let duration_ms = post_audio_duration_ms(data)?;
+        let mut media = self.prepare_media_with_mime(
+            &mut MemorySource(data),
+            "post",
+            None,
+            None,
+            Some("audio/wav"),
+        )?;
+        media["duration_ms"] = json!(duration_ms);
+        Ok(media)
     }
 
     fn prepare_media_with_mime(
@@ -709,7 +809,11 @@ impl<T: Transport> Client<T> {
             )?;
             let mut source = MemorySource(&bytes);
             let filename = m["filename"].as_str().map(str::to_owned);
-            let mut fresh = c.prepare_media(&mut source, scope, chat, filename.as_deref())?;
+            let mut fresh = if scope == "post" && m["mime"] == "audio/wav" {
+                c.prepare_post_audio(&bytes)?
+            } else {
+                c.prepare_media(&mut source, scope, chat, filename.as_deref())?
+            };
             c.upload_media(&fresh, &mut source)?;
             fresh["preview"] = Value::Null;
             uploaded.push(fresh.clone());
@@ -752,6 +856,9 @@ impl<T: Transport> Client<T> {
     pub fn media_ai_check(&mut self, manifest: &Value) -> Result<Value> {
         validate_manifest(manifest)?;
         ensure!(manifest["scope"] == "post", "invalid_media_scope");
+        // Only photos and video frames are ever checked by a provider; audio clips never leave
+        // the device for a check (owner decision, 11 Dec 2026; posting.md "Audio clips").
+        ensure!(checked_visual(manifest), "media_ai_check_visual_only");
         let mut manifest = manifest.clone();
         if let Some(fields) = manifest.as_object_mut() {
             fields.remove("drawing");
@@ -921,6 +1028,25 @@ impl<T: Transport> Client<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn audio_is_never_sent_to_the_image_check() {
+        assert!(checked_visual(&json!({"mime": "image/jpeg"})));
+        assert!(checked_visual(&json!({"mime": "video/mp4"})));
+        assert!(!checked_visual(&json!({"mime": "audio/wav"})));
+        assert!(!checked_visual(&json!({})));
+    }
+
+    #[test]
+    fn post_audio_preserves_fractional_timings_in_signed_metadata() {
+        let mut clip = json!({"duration_ms":2345});
+        let transcript =
+            json!({"text":"test","lang":"en","words":[{"word":"test","start":0.123,"end":0.789}]});
+        attach_post_transcript(&mut clip, &transcript).unwrap();
+        assert!(socialhub_crypto::canonical(&clip).is_ok());
+        assert_eq!(clip["transcript"]["words"][0]["start_ms"], 123);
+        assert_eq!(post_audio_display_transcript(&clip), transcript);
+    }
     #[test]
     fn a_public_text_post_keeps_its_body_without_media() {
         // The server refuses a public body with keys beyond text, location and media; a

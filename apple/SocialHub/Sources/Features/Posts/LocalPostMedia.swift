@@ -257,7 +257,7 @@ struct LocalPostMediaStore: Sendable {
         case .poster: return directory.appendingPathComponent(id + "-poster.jpg")
         case .document: return directory.appendingPathComponent(id + "-document")
         case .full:
-            let ext = ["jpg", "png", "mp4", "mov", "webm", "m4v"].contains(attachment.fileExtension) ? attachment.fileExtension : "bin"
+            let ext = ["jpg", "png", "mp4", "mov", "webm", "m4v", "wav"].contains(attachment.fileExtension) ? attachment.fileExtension : "bin"
             return directory.appendingPathComponent(id + "." + ext)
         }
     }
@@ -291,6 +291,7 @@ struct LocalPostMediaStore: Sendable {
                                                 width: item.width, height: item.height, duration: item.duration, document: item.document)
                 written.append(attachment)
                 try files.data(item, .full).write(to: url(attachment, .full), options: options)
+                if item.isAudio { continue }
                 try files.data(item, .thumb).write(to: url(attachment, .thumb), options: options)
                 if files.exists(item, .feed) { try files.data(item, .feed).write(to: url(attachment, .feed), options: options) }
                 if item.hasPoster { try files.data(item, .poster).write(to: url(attachment, .poster), options: options) }

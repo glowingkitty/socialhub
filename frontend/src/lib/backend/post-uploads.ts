@@ -17,8 +17,9 @@
 import type { PreparedPostMedia } from "../demo-post-media";
 import type { PreparedChatFile } from "../chat-files";
 /** A photo or video with its sizes, or a chat's voice message or file (one object, no sizes). */
-type UploadItem = PreparedPostMedia | PreparedChatFile;
-const plain = (item: UploadItem): item is PreparedChatFile => item.kind === "audio" || item.kind === "file";
+import type { PreparedPostAudio } from "../post-audio";
+type UploadItem = PreparedPostMedia | PreparedChatFile | PreparedPostAudio;
+const plain = (item: UploadItem): item is PreparedChatFile | PreparedPostAudio => item.kind === "audio" || item.kind === "file";
 import type { MediaAiCheck, MediaUploadState, MediaUploads, PublishProgress } from "./types";
 
 type CoreCall = <T = unknown>(op: string, args?: object, bytes?: ArrayBuffer) => Promise<T>;
@@ -102,8 +103,10 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
       if (!entry.handle) {
         // Voice messages and files: a `chat_file` object (any type, up to 100 MB), no sizes.
         const marked = wantsMarker(entry);
-        const begun = await core<{ handle: string; chunks: number }>("media_begin",
-          chat ? { chat, ...(plain(item) ? { file: true, filename: item.filename, mime: item.mime } : {}) } : marked ? { ai: true } : {}, await item.file.arrayBuffer());
+        const begun = await core<{ handle: string; chunks: number }>(
+          !chat && item.kind === "audio" ? "post_audio_begin" : "media_begin",
+          chat ? { chat, ...(plain(item) && "filename" in item ? { file: true, filename: item.filename, mime: item.mime } : {}) } : marked ? { ai: true } : {},
+          await item.file.arrayBuffer());
         entry.handle = begun.handle;
         entry.marked = marked;
         entry.attached = false;
@@ -112,7 +115,7 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
       }
       if (entry.cancelled) return drop(entry);
       if (!entry.attached && plain(item)) {
-        if (item.thumbnail) await core("media_preview", { handle: entry.handle }, await item.thumbnail.arrayBuffer());
+        if ("thumbnail" in item && item.thumbnail) await core("media_preview", { handle: entry.handle }, await item.thumbnail.arrayBuffer());
         entry.attached = true;
       }
       if (!entry.attached && !plain(item)) {
@@ -179,7 +182,7 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
 
   function checkAi(id: string) {
     const entry = entries.get(id);
-    if (chat || !entry || entry.cancelled || entry.state.phase !== "uploaded" || !entry.handle) return;
+    if (chat || !entry || entry.item.kind === "audio" || entry.cancelled || entry.state.phase !== "uploaded" || !entry.handle) return;
     if (entry.ai?.phase === "checking" || entry.ai?.phase === "done") return;
     const run = (entry.aiRun ?? 0) + 1;
     entry.aiRun = run;

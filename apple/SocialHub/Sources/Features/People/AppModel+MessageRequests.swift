@@ -5,7 +5,7 @@
 // public name and city). Sealing and opening the messages, the chat and its first message run
 // in the shared Rust core (SocialHubKit LiveMessageRequests.swift); the demo stays on this device.
 //
-// Web counterparts: frontend/src/lib/components/MessageRequestCards.tsx (accept, decline, block),
+// Web counterparts: frontend/src/lib/components/PeopleRequests.tsx (accept, decline, block),
 // frontend/src/lib/demo-message-requests.ts, frontend/src/lib/pages/ProfilePage.tsx (message()),
 // frontend/src/lib/request-chats.ts, frontend/src/lib/components/MessageRequestSettings.tsx,
 // PublicProfileForm.tsx, ConnectionSettings.tsx (email), frontend/src/lib/backend/real.ts
@@ -16,7 +16,7 @@ extension AppModel {
     /// Accounts (live) and the fixture demo (which plays an account); guests can't receive them.
     var messageRequestsAvailable: Bool { guest.live?.isSignedIn ?? !guest.active }
 
-    /// The cards above "These people say you've met" (web `REAL_BACKEND ? social.messageIncoming : demoMessageRequests()`).
+    /// The message request cards of People's one request stack (web `REAL_BACKEND ? social.messageIncoming : demoMessageRequests()`).
     var messageRequestCards: [MessageRequest] {
         guard messageRequestsAvailable else { return [] }
         if let live = guest.live { return live.messageIncoming.filter { !isBlocked($0.personId) } }

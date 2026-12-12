@@ -152,7 +152,7 @@ extension AppModel {
     private func loadSharedMedia(view: SharedPostView, live: LiveSession, visit: Int) async {
         let store = postMedia
         var stored: [PostAttachment] = []
-        let items = view.media.sorted { $0.index < $1.index }
+        let items = view.media.filter { $0.audioClip == nil }.sorted { $0.index < $1.index }
         for item in items {
             let first = LivePostMediaPlan.card(item)[0]
             guard let data = try? await live.postMedia(post: view.corePostId, index: item.index, part: first),

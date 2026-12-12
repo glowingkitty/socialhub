@@ -4,8 +4,8 @@ const pause = (page, ms) => page.waitForTimeout(ms);
 export default async function steps(page, { caption, checkpoint }) {
   const origin = new URL(page.url()).origin;
   const width = page.viewportSize().width;
-  await page.goto(`${origin}/dev/preview/MessageRequestCards?chrome=0&width=${width}`);
-  caption("Wants to message you: their first message under the card, apart from “say you’ve met”");
+  await page.goto(`${origin}/dev/preview/PeopleRequests?chrome=0&variant=one&width=${width}`);
+  caption("Wants to message you: their first message under the card");
   await page.getByTestId("message-request-card").waitFor();
   await pause(page, 1500);
   await checkpoint?.("card");

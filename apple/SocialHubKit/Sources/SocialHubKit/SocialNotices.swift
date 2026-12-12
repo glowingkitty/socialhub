@@ -114,9 +114,14 @@ public struct PendingRequest: Identifiable, Equatable, Sendable {
     public var photo: Data?
     /// How they asked: `qr` (scanned in person), `link` (your invite link), or nil (direct).
     public var via: String?
-    public init(id: String, personId: String, name: String, avatar: String = "", photo: Data? = nil, via: String? = nil) {
+    /// Where they say you met, when the request names it (shown under the card).
+    public var place: String?
+    /// When they sent it.
+    public var sentAt: Date?
+    public init(id: String, personId: String, name: String, avatar: String = "", photo: Data? = nil, via: String? = nil,
+                place: String? = nil, sentAt: Date? = nil) {
         self.id = id; self.personId = personId; self.name = name; self.avatar = avatar
-        self.photo = photo; self.via = via
+        self.photo = photo; self.via = via; self.place = place; self.sentAt = sentAt
     }
 
     /// The People tab badge: nothing at 0, "9+" over 9.

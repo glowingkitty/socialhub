@@ -15,6 +15,7 @@ public struct ScheduledItem: Codable, Equatable, Identifiable, Sendable {
     public var text: String?
     public var revision: Int
     public var replyTo: String?
+    public var demoPost: Post?
 
     public init(id: String, chatId: String?, due: Date, status: Status = .scheduled,
                 text: String?, revision: Int = 0, replyTo: String? = nil) {

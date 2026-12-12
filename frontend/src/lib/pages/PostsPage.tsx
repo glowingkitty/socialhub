@@ -1,3 +1,4 @@
+import { PostsLoudMode } from "#lib/components/PostAudioPlayer";
 import { sectionHasItems } from "#lib/section-items";
 import AudienceIcon from "#lib/components/AudienceIcon";
 import { rememberIdentityKey } from "#lib/generated-avatar";
@@ -215,6 +216,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
           </select>
         </label>
         <AiMediaToggle />
+        <PostsLoudMode />
         {!guestPreview ? <button
           onClick={(event) => {
             event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();

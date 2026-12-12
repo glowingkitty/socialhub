@@ -25,9 +25,12 @@ extension AppModel {
         return demoScheduledItems.filter { $0.chatId == chat }
     }
 
-    func saveDemoSchedule(chat: String?, text: String, date: Date, replacing item: ScheduledItem? = nil) {
-        let row = ScheduledItem(id: item?.id ?? UUID().uuidString.lowercased(), chatId: chat, due: date,
+    func saveDemoSchedule(chat: String?, text: String, date: Date, replacing item: ScheduledItem? = nil, post: Post? = nil) {
+        var row = ScheduledItem(id: item?.id ?? post?.id ?? UUID().uuidString.lowercased(), chatId: chat, due: date,
                                 text: text, revision: (item?.revision ?? 0) + 1, replyTo: item?.replyTo)
+        row.demoPost = post ?? item?.demoPost
+        row.demoPost?.text = text
+        row.demoPost?.createdAt = date
         demoScheduledItems.removeAll { $0.id == row.id }
         demoScheduledItems.append(row)
         persistDemoSchedules()
@@ -50,8 +53,30 @@ extension AppModel {
             if item.chatId == nil { try await live.cancelScheduledPost(item.id) }
             else { try await live.cancelScheduledMessage(item.id) }
         } else {
+            if let post = item.demoPost { removeDemoPostMedia(post) }
             demoScheduledItems.removeAll { $0.id == item.id }
             persistDemoSchedules()
+        }
+    }
+
+    var nextDemoPostSchedule: Date? {
+        guard !guest.isLive else { return nil }
+        return demoScheduledItems.filter { $0.demoPost != nil }.map(\.due).min()
+    }
+
+    func releaseDemoPostSchedules(now: Date = Date()) {
+        guard !guest.isLive else { return }
+        let ready = demoScheduledItems.filter { $0.demoPost != nil && $0.due <= now }
+        guard !ready.isEmpty else { return }
+        let ids = Set(ready.map(\.id))
+        let existing = Set(state.posts.map(\.id))
+        state.posts.insert(contentsOf: ready.compactMap(\.demoPost).filter { !existing.contains($0.id) }, at: 0)
+        do {
+            try repository.save(state)
+            demoScheduledItems.removeAll { ids.contains($0.id) }
+            persistDemoSchedules()
+        } catch {
+            state.posts.removeAll { ids.contains($0.id) && !existing.contains($0.id) }
         }
     }
 

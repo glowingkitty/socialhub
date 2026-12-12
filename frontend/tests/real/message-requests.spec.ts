@@ -132,11 +132,12 @@ test('People lists public profiles by city distance; message requests: guest blo
   // Sealed on the device: the text never leaves it in clear.
   expect(wire.filter((entry) => entry.includes(suffix) && entry.includes('pottery'))).toEqual([]);
 
-  // Ro has no chat until accepting; the request is the card above "say you've met".
+  // Ro has no chat until accepting; the request is a card of the one request stack on People.
   await page.goto('/#chats');
   await expect(page.getByRole('button', { name: new RegExp(`^Open conversation with ${seName}`) })).toHaveCount(0);
   await people(page);
-  const stack = page.getByRole('region', { name: 'Wants to message you' });
+  const stack = page.getByRole('region', { name: 'Requests' });
+  await expect(page.getByRole('heading', { name: 'Wants to message you' })).toBeVisible({ timeout: 60_000 });
   await expect(stack).toBeVisible({ timeout: 60_000 });
   const card = page.getByTestId('message-request-card');
   await expect(card).toHaveAccessibleName(`${seName} wants to message you.`);
@@ -144,7 +145,8 @@ test('People lists public profiles by city distance; message requests: guest blo
   await page.screenshot({ path: test.info().outputPath('receiver-card.png') });
   // Declining is silent and listed in Settings with Undo.
   await page.getByRole('button', { name: `Decline message request from ${seName}` }).click();
-  await expect(page.getByText(`Declined ${seName}. You can undo this in Settings.`)).toBeVisible();
+  await expect(page.getByRole('group', { name: `Block or report ${seName}` }).getByRole('status'))
+    .toHaveText(`Declined ${seName}. You can undo this in Settings. Also block or report them?`);
   await expect(card).toHaveCount(0);
   const roSettings = await privacy(page);
   await roSettings.getByRole('button', { name: `Undo decline: ${seName}` }).click();

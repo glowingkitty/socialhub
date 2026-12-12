@@ -5,7 +5,7 @@
 // They run only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 //
 // Web counterparts: frontend/tests/unit/public-directory.spec.ts,
-// frontend/tests/components/message-request-cards.spec.ts, frontend/tests/real/message-requests.spec.ts
+// frontend/tests/components/people-requests.spec.ts, frontend/tests/real/message-requests.spec.ts
 import XCTest
 @testable import SocialHubKit
 
@@ -70,9 +70,6 @@ final class MessageRequestsTests: XCTestCase {
 
     func testWording() {
         XCTAssertEqual(MessageRequestCopy.title, "Wants to message you")
-        XCTAssertNil(MessageRequestCopy.more(0))
-        XCTAssertEqual(MessageRequestCopy.more(1), "1 more request")
-        XCTAssertEqual(MessageRequestCopy.more(3), "3 more requests")
         XCTAssertEqual(MessageRequestCopy.declined("Mika"), "Declined Mika. You can undo this in Settings.")
         XCTAssertEqual(MessageRequestCopy.acceptLabel("Mika"), "Accept message request from Mika")
         XCTAssertEqual(MessageRequestCopy.declineLabel("Mika"), "Decline message request from Mika")

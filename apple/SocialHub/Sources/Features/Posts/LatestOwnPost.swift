@@ -30,6 +30,7 @@ struct LatestOwnRow: View {
     @Environment(\.reducedMotion) private var reduced
     let post: Post
     let gallery: [Post]
+    var covered = false
     let openText: () -> Void
     @State private var viewing: Post?
 
@@ -47,60 +48,69 @@ struct LatestOwnRow: View {
         let author = model.person(post.authorId)
         // Two tap targets side by side, together covering the row (web LatestOwnPost.tsx, owner
         // 6 Dec 2026): the picture opens your profile on its Posts tab, the rest opens the post.
-        HStack(spacing: 0) {
-            Button {
-                model.openPostAuthor(post.authorId)
-            } label: {
-                Avatar(path: author?.avatar, size: Self.avatar, id: author?.id, name: author?.name)
-                    .padding(.leading, 9)
-                    .padding(.vertical, 6)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.pressable)
-            .accessibilityLabel(L10n.Posts.a11yOpenYourProfile)
-            .accessibilityHint(L10n.Posts.showsYourPosts)
-            .accessibilityIdentifier("latest-own-author")
-            Button {
-                if media { present(post) } else { openText() }
-            } label: {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(LatestOwnPosts.rowText(excerpt))
-                            .font(.lexend(14, .medium))
-                            .lineSpacing(0)
-                            .foregroundStyle(theme.ink)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                            .accessibilityIdentifier("latest-own-text")
-                        Text(LatestOwnPosts.meta(post, now: Date()))
-                            .font(.lexend(11))
-                            .foregroundStyle(theme.muted)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .accessibilityIdentifier("latest-own-meta")
+        VStack(alignment: .leading, spacing: 0) {
+            // The card: the text row and, for a post with a clip, the clip inside it like other media
+            // (owner, 11 Dec 2026; web `.latest-own-row[data-has-audio]`).
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 0) {
+                    Button {
+                        model.openPostAuthor(post.authorId)
+                    } label: {
+                        Avatar(path: author?.avatar, size: Self.avatar, id: author?.id, name: author?.name)
+                            .padding(.leading, 9)
+                            .padding(.vertical, 6)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .frame(maxHeight: .infinity)
+                            .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    if media { thumbnail }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(L10n.Posts.a11yOpenYourProfile)
+                    .accessibilityHint(L10n.Posts.showsYourPosts)
+                    .accessibilityIdentifier("latest-own-author")
+                    Button {
+                        if media { present(post) } else { openText() }
+                    } label: {
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(visibleText.isEmpty && !media && post.audioClip != nil ? L10n.Composer.postAudio : LatestOwnPosts.rowText(excerpt))
+                                    .font(.lexend(14, .medium))
+                                    .lineSpacing(0)
+                                    .foregroundStyle(theme.ink)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                                    .accessibilityIdentifier("latest-own-text")
+                                Text(LatestOwnPosts.meta(post, now: Date()))
+                                    .font(.lexend(11))
+                                    .foregroundStyle(theme.muted)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                    .accessibilityIdentifier("latest-own-meta")
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            if media { thumbnail }
+                        }
+                        .padding(.leading, 10)
+                        .padding(.trailing, 9)
+                        .padding(.vertical, 6)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(visibleText.isEmpty ? L10n.Posts.a11yOpenLatest : L10n.Posts.a11yOpenLatestText(text: visibleText))
+                    .accessibilityValue(LatestOwnPosts.meta(post, now: Date()))
+                    .accessibilityIdentifier("latest-own-row")
                 }
-                .padding(.leading, 10)
-                .padding(.trailing, 9)
-                .padding(.vertical, 6)
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: Self.avatar + 14)
+                if let clip = post.audioClip {
+                    PostAudioPlayer(clip: clip, postID: post.id, covered: covered || viewing != nil)
+                }
             }
-            .buttonStyle(.pressable)
-            .accessibilityLabel(visibleText.isEmpty ? L10n.Posts.a11yOpenLatest : L10n.Posts.a11yOpenLatestText(text: visibleText))
-            .accessibilityValue(LatestOwnPosts.meta(post, now: Date()))
-            .accessibilityIdentifier("latest-own-row")
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+            .modifier(OwnPostHighlight(active: model.publishedPostID == post.id, radius: 18))
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(minHeight: Self.avatar + 14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(theme.surface))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-        .modifier(OwnPostHighlight(active: model.publishedPostID == post.id, radius: 18))
         .accessibilityElement(children: .contain)
         .postViewerPresentation(item: $viewing) { item in
             PostMediaViewer(posts: gallery, initialIndex: gallery.firstIndex(where: { $0.id == item.id }) ?? 0, close: { present(nil) })

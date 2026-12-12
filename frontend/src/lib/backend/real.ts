@@ -2215,20 +2215,21 @@ const realBackend: Backend = {
       const result = await core<CrosspostResult>("crosspost", { post_id: id, channels, mode: "schedule" });
       return channels.every((channel) => result.crossposts?.some((job) => job.channel_id === channel && job.status === "queued"));
     },
-    async publish({ text, audience, location, media, paidPartnership, scheduleAt }, progress) {
+    async publish({ text, audience, location, media, audio, paidPartnership, scheduleAt }, progress) {
       const place = location ? { precision: location.precision, label: location.label, lat_e6: Math.round(location.latitude * 1e6), lon_e6: Math.round(location.longitude * 1e6) } : null;
-      const items = media ?? [];
+      const visuals = media ?? [];
+      const items = audio ? [...visuals, audio] : visuals;
       // Usually uploaded already while the post was written; otherwise this starts or resumes them.
       // On an error the uploads stay, so trying again doesn't send them again.
       const handles = await uploads.ready(items, progress, audience === "public");
       progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
-      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, drawings: items.map((item) => item.drawing && JSON.stringify(item.drawing)), video_minutes: videoMinutes(items), schedule_at: scheduleAt, ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
+      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, drawings: visuals.map((item) => item.drawing && JSON.stringify(item.drawing)), audio_transcript: audio?.transcript, video_minutes: videoMinutes(visuals), schedule_at: scheduleAt, ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
       // `post` used the handles, whatever the outcome.
       uploads.consumed(items.map(({ id }) => id));
       const status = (result.status as PublishResult["status"]) ?? "published";
       if (status === "blocked") {
         // Not stored as a post: the draft stays in the composer, so upload its media again.
-        for (const item of items) uploads.add(item);
+        for (const item of visuals) uploads.add(item);
       } else if (result.status !== "needs_paid_promotion_answer") await refreshFeed();
       return { id: result.id, status, reason: result.moderation?.reason, moderation: result.moderation };
     },

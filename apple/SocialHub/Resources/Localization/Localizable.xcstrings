@@ -21063,6 +21063,108 @@
       },
       "comment": "Audience choice in the composer: people the author has met in person"
     },
+    "composer.audioMicrophoneError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t start recording. Check microphone access and try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme konnte nicht gestartet werden. Prüfe den Mikrofonzugriff und versuche es erneut."
+          }
+        }
+      }
+    },
+    "composer.audioPlaybackError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t play the audio clip. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Audioclip konnte nicht abgespielt werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "composer.audioRecordingError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save the recording. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme konnte nicht gespeichert werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "composer.audioTranscribing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribing on this device…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird auf diesem Gerät transkribiert…"
+          }
+        }
+      }
+    },
+    "composer.audioTranscript": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcript"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkript"
+          }
+        }
+      }
+    },
+    "composer.audioTranscriptError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No transcript was generated. You can enter it below."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es wurde kein Transkript erstellt. Du kannst es unten eingeben."
+          }
+        }
+      }
+    },
     "composer.backgroundFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -22010,6 +22112,23 @@
         }
       }
     },
+    "composer.includeAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include audio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio hinzufügen"
+          }
+        }
+      }
+    },
     "composer.justCity": {
       "extractionState": "manual",
       "localizations": {
@@ -22091,6 +22210,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wähle eine JPEG-, PNG-, WebP-, GIF-, HEIC-, MP4-, WebM- oder MOV-Datei."
+          }
+        }
+      }
+    },
+    "composer.loudMode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loud mode"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lautmodus"
           }
         }
       }
@@ -22392,6 +22528,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ja, Label hinzufügen"
+          }
+        }
+      }
+    },
+    "composer.pauseAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip anhalten"
           }
         }
       }
@@ -23226,6 +23379,23 @@
         }
       }
     },
+    "composer.playAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip abspielen"
+          }
+        }
+      }
+    },
     "composer.post": {
       "extractionState": "manual",
       "localizations": {
@@ -23243,6 +23413,23 @@
         }
       },
       "comment": "Button (verb): publish the post"
+    },
+    "composer.postAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip"
+          }
+        }
+      }
     },
     "composer.posting": {
       "extractionState": "manual",
@@ -23359,6 +23546,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Foto- und Videovorschauen sind hier nicht verfügbar."
+          }
+        }
+      }
+    },
+    "composer.publicAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off Include audio to post the transcript to Everyone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deaktiviere Audio hinzufügen, um das Transkript mit allen zu teilen."
           }
         }
       }
@@ -23811,6 +24015,23 @@
         }
       }
     },
+    "composer.recordAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip aufnehmen"
+          }
+        }
+      }
+    },
     "composer.referenceProject": {
       "extractionState": "manual",
       "localizations": {
@@ -23824,6 +24045,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Projekt verlinken"
+          }
+        }
+      }
+    },
+    "composer.removeAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove audio clip"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audioclip entfernen"
           }
         }
       }
@@ -23998,6 +24236,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beitrag mit dem Label „Bezahlte Partnerschaft“ geteilt."
+          }
+        }
+      }
+    },
+    "composer.startAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start recording"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme starten"
+          }
+        }
+      }
+    },
+    "composer.stopAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop recording"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme beenden"
           }
         }
       }
@@ -77063,6 +77335,40 @@
         }
       }
     },
+    "requests.a11yOptions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More options for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Optionen für %1$@"
+          }
+        }
+      }
+    },
+    "requests.a11yPosition": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request %1$@ of %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfrage %1$@ von %2$@"
+          }
+        }
+      }
+    },
     "requests.a11yUnblock": {
       "extractionState": "manual",
       "localizations": {
@@ -77678,6 +77984,40 @@
         }
       }
     },
+    "requests.followUpHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also block or report them?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch blockieren oder melden?"
+          }
+        }
+      }
+    },
+    "requests.followUpLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block or report %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ blockieren oder melden"
+          }
+        }
+      }
+    },
     "requests.meetAccept": {
       "extractionState": "manual",
       "localizations": {
@@ -77822,13 +78162,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These people say you’ve met"
+            "value": "Says you’ve met"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Personen sagen, ihr habt euch getroffen"
+            "value": "Sagt, ihr habt euch getroffen"
           }
         }
       }
@@ -77851,43 +78191,19 @@
       },
       "comment": "Button on a profile: send a message"
     },
-    "requests.moreCount": {
+    "requests.metAt": {
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld more request"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld more requests"
-                }
-              }
-            }
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met at %1$@"
           }
         },
         "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld weitere Anfrage"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld weitere Anfragen"
-                }
-              }
-            }
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getroffen: %1$@"
           }
         }
       }
@@ -78304,6 +78620,23 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "requests.position": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ of %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ von %2$@"
           }
         }
       }
@@ -79178,6 +79511,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jemand"
+          }
+        }
+      }
+    },
+    "requests.stackLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfragen"
+          }
+        }
+      }
+    },
+    "requests.stackSwipeHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe right to accept, left to decline."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach rechts wischen zum Annehmen, nach links zum Ablehnen."
           }
         }
       }
