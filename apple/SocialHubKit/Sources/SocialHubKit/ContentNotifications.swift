@@ -149,6 +149,29 @@ public struct NotificationPayload: Equatable, Sendable {
     public static let declineAction = "decline"
 }
 
+/// The inputs for the Apple system's incoming message presentation. Use only a successfully
+/// opened preview, so a generic notification never reveals a cached identity or picture.
+public struct CommunicationMessage: Equatable, Sendable {
+    public let sender: UUID
+    public let conversation: UUID
+    public let name: String
+    public let groupName: String?
+    public var initials: String { DemoMedia.initials(name) }
+
+    public init?(payload: NotificationPayload, preview: NotificationPreview?) {
+        guard payload.kind == NotificationKind.message.rawValue, let preview,
+              let person = payload.person, let sender = UUID(uuidString: person),
+              let chat = payload.chat, let conversation = UUID(uuidString: chat) else { return nil }
+        let name = preview.from.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        self.sender = sender
+        self.conversation = conversation
+        self.name = name
+        groupName = payload.group || preview.group != nil
+            ? preview.group ?? L10n.Notifications.groupFallback : nil
+    }
+}
+
 public enum NotificationTexts {
     /// The texts shown when the preview can't be opened (the server sends the same).
     public static func generic(_ payload: NotificationPayload) -> NotificationText? {

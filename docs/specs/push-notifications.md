@@ -112,6 +112,18 @@ its environment: TestFlight and App Store builds `production`, Xcode debug build
 
 ## Content notifications (owner request, 6 Dec 2026)
 
+
+On iPhone and iPad, the Notification Service Extension presents opened message previews as
+communication notifications. The Apple message push carries the sender's opaque account ID
+(`person`) alongside the conversation ID and the existing per-device sealed preview. The app
+copies thumbnails it has already opened into the app group shared with its extension
+(`group.dev.socialhub.app.notifications`). Entries use AES-GCM with a key derived from the
+device-only notification key and are bound to the sender. The extension reads at most one 64 KiB
+thumbnail plus authentication overhead, without making a network request. Missing or invalid
+entries use initials from the opened preview. If the preview cannot be opened, the generic
+notification contains no sender information. Sign-out and device wipe clear the cache.
+
+
 Marco asked for pushes for new 1:1 and group messages, calls (CallKit on iPhone and iPad), likes
 and comments, with content kept end to end, per-type switches and grouped likes. The server never
 sees the text: the **sender's device seals a short preview to each recipient device**, and the

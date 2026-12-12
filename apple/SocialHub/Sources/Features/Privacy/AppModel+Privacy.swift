@@ -105,7 +105,12 @@ extension AppModel {
         if !ProcessInfo.processInfo.arguments.contains("-SHUITest") { try? KeychainMasterKeyStore().clear() }
         // This device's notification key (previews sealed to it stop opening; a new one is made
         // and registered at the next sign-in) and the demo's notification switches.
-        if !ProcessInfo.processInfo.arguments.contains("-SHUITest") { NotificationKeychain.delete() }
+        if !ProcessInfo.processInfo.arguments.contains("-SHUITest") {
+            NotificationKeychain.delete()
+            #if os(iOS)
+            notificationAvatars.clear()
+            #endif
+        }
         UserDefaults.standard.removeObject(forKey: AppModel.demoNotificationSwitchesKey)
         URLCache.shared.removeAllCachedResponses()
         shareLinks.forgetAll()

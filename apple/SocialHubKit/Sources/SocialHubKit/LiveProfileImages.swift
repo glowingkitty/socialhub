@@ -213,6 +213,11 @@ extension LiveSession: ProfileImageBackend {
         ownMediaSync.imageAttempt += 1
     }
 
+    /// The Apple app can mirror the already-opened thumbnail to its push extension.
+    public var notificationProfileImages: [(sender: String, path: String?)] {
+        peerImages.map { ($0.key, $0.value.loading ? nil : $0.value.path) }
+    }
+
     public func profileThumbnailKey(_ person: LivePerson) -> String? {
         guard let entry = peerImages[person.coreId], entry.path == person.picture, entry.kind != nil else { return nil }
         return entry.key
@@ -280,6 +285,7 @@ extension LiveSession: ProfileImageBackend {
             guard let entry, let index = people.firstIndex(where: { $0.coreId == person.coreId }) else { continue }
             if entry.loading { anyLoading = true }
             let shownPath = entry.loading ? ProfileImageStore.loadingPath : entry.path
+            onPeerProfileImage?(person.coreId, entry.loading ? nil : entry.path)
             let ai = !entry.loading && entry.path != nil && entry.ai
             // The badge belongs to the private photo: only while that photo is what we show.
             let verified = status.shownKind == .private && entry.path != nil ? status.verified : nil

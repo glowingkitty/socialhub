@@ -55,6 +55,35 @@ final class ContentNotificationsTests: XCTestCase {
         XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "message", sealed: "x"), open: right), NotificationText(title: "Anna", body: "Hi"))
     }
 
+    func testCommunicationPresentationRequiresAnOpenedMessageAndOpaqueIDs() throws {
+        let sender = UUID()
+        let chat = UUID()
+        let preview = NotificationPreview(from: "  Anna Müller ", text: "Hello")
+        var push = NotificationPayload(userInfo: ["kind": "message", "chat": chat.uuidString.lowercased(),
+                                                  "person": sender.uuidString.lowercased()])
+        let message = try XCTUnwrap(CommunicationMessage(payload: push, preview: preview))
+        XCTAssertEqual(message.sender, sender)
+        XCTAssertEqual(message.conversation, chat)
+        XCTAssertEqual(message.name, "Anna Müller")
+        XCTAssertEqual(message.initials, "AM")
+        XCTAssertNil(message.groupName)
+        XCTAssertNil(CommunicationMessage(payload: push, preview: nil))
+
+        push.group = true
+        let group = NotificationPreview(from: "Anna", group: "Climbing crew")
+        XCTAssertEqual(CommunicationMessage(payload: push, preview: group)?.groupName, "Climbing crew")
+        XCTAssertEqual(CommunicationMessage(payload: push, preview: preview)?.groupName,
+                       L10n.Notifications.groupFallback)
+
+        push.person = nil
+        XCTAssertNil(CommunicationMessage(payload: push, preview: preview))
+        push.person = "../avatar"
+        XCTAssertNil(CommunicationMessage(payload: push, preview: preview))
+        push.person = sender.uuidString
+        push.kind = "like"
+        XCTAssertNil(CommunicationMessage(payload: push, preview: preview))
+    }
+
     func testPayloadsAndThreads() async {
         let apns = NotificationPayload(userInfo: ["aps": ["alert": ["body": "New message"]], "kind": "message", "chat": "c1",
                                                   "group": true, "sealed": "abc"])

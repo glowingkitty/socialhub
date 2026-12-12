@@ -8,37 +8,119 @@
 // opens the preview (SocialHubKit NotificationSeal / NotificationTexts).
 //
 // Web counterpart: frontend/static/reminder-sw.js (the service worker opens the same previews)
+import Foundation
 import UserNotifications
 import SocialHubKit
+#if os(iOS)
+import Intents
+import UIKit
+#endif
 
 final class NotificationService: UNNotificationServiceExtension {
-    private var handler: ((UNNotificationContent) -> Void)?
-    private var fallback: UNNotificationContent?
+    private let lock = NSLock()
+    private var delivery: Delivery?
+
+    private struct Delivery {
+        let id: UUID
+        let handler: (UNNotificationContent) -> Void
+        var fallback: UNNotificationContent
+    }
 
     override func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
-        handler = contentHandler
-        fallback = request.content
+        let id = UUID()
+        lock.withLock {
+            delivery = Delivery(id: id, handler: contentHandler, fallback: request.content)
+        }
         guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else {
-            contentHandler(request.content)
+            finish(id: id)
             return
         }
-        // The app's UI language (it stores it in the shared keychain; docs/i18n.md).
         if let language = NotificationKeychain.loadLanguage() { L10n.override(language) }
         let payload = NotificationPayload(userInfo: request.content.userInfo)
-        if let text = NotificationKeychain.text(for: payload) {
+        let key = payload.sealed == nil ? nil : NotificationKeychain.load()
+        let preview: NotificationPreview?
+        if let sealed = payload.sealed, let key,
+           let plaintext = try? NotificationSeal.open(sealed, privateKey: key) {
+            preview = NotificationPreview(data: plaintext)
+        } else {
+            preview = nil
+        }
+        if let text = preview.flatMap({ NotificationTexts.opened(payload, $0) }) ?? NotificationTexts.generic(payload) {
             content.title = text.title
             content.body = text.body
         }
         if let thread = NotificationTexts.thread(payload) { content.threadIdentifier = thread }
-        // The Mac's incoming call: Answer and Decline on the notification (AlertPushes).
         if payload.kind == NotificationKind.call.rawValue { content.categoryIdentifier = NotificationPayload.callCategory }
-        handler = nil
-        contentHandler(content)
+        lock.withLock {
+            if delivery?.id == id { delivery?.fallback = content }
+        }
+
+        #if os(iOS)
+        if let message = CommunicationMessage(payload: payload, preview: preview), let key {
+            let intent = Self.intent(for: message, key: key)
+            let interaction = INInteraction(intent: intent, response: nil)
+            interaction.direction = .incoming
+            interaction.donate { error in
+                let updated: UNNotificationContent?
+                if error == nil {
+                    updated = try? content.updating(from: intent)
+                } else {
+                    updated = nil
+                }
+                self.finish(id: id, content: updated)
+            }
+            return
+        }
+        #endif
+        finish(id: id)
     }
 
-    /// Out of time: the server's text as it came.
     override func serviceExtensionTimeWillExpire() {
-        if let handler, let fallback { handler(fallback) }
-        handler = nil
+        finish()
     }
+
+    /// The donation and deadline may complete on different queues. Deliver exactly once.
+    private func finish(id: UUID? = nil, content: UNNotificationContent? = nil) {
+        let pending = lock.withLock { () -> Delivery? in
+            guard let pending = delivery, id == nil || pending.id == id else { return nil }
+            delivery = nil
+            return pending
+        }
+        if let pending { pending.handler(content ?? pending.fallback) }
+    }
+
+    #if os(iOS)
+    private static func intent(for message: CommunicationMessage, key: Data) -> INSendMessageIntent {
+        let cached = NotificationAvatarCache.sharedDirectory.flatMap {
+            NotificationAvatarCache(directory: $0, notificationKey: key).read(sender: message.sender)
+        }
+        let image = cached.map { INImage(imageData: $0) } ?? initialsImage(message.initials)
+        let sender = INPerson(personHandle: INPersonHandle(value: message.sender.uuidString, type: .unknown),
+                              nameComponents: nil, displayName: message.name, image: image,
+                              contactIdentifier: nil, customIdentifier: nil)
+        return INSendMessageIntent(recipients: nil, outgoingMessageType: .outgoingMessageText,
+                                   content: nil, speakableGroupName: message.groupName.map { INSpeakableString(spokenPhrase: $0) },
+                                   conversationIdentifier: message.conversation.uuidString, serviceName: nil,
+                                   sender: sender, attachments: nil)
+    }
+
+    private static func initialsImage(_ initials: String) -> INImage? {
+        let size = CGSize(width: 128, height: 128)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor(red: 0.26, green: 0.32, blue: 0.46, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let text = initials as NSString
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 44, weight: .semibold),
+                .foregroundColor: UIColor.white,
+            ]
+            let bounds = text.size(withAttributes: attributes)
+            text.draw(at: CGPoint(x: (size.width - bounds.width) / 2, y: (size.height - bounds.height) / 2),
+                      withAttributes: attributes)
+        }
+        return image.pngData().map { INImage(imageData: $0) }
+    }
+    #endif
 }

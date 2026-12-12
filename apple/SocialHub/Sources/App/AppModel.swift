@@ -385,6 +385,14 @@ final class AppModel: DemoStateHolder {
         self.guest = GuestSession(active: GuestPreviewLabel.fixtureGuest, store: profileStore, live: live)
         guest.onError = { [weak self] message in self?.notify(message) }
         live?.onChange = { [weak self] in self?.mirrorLive() }
+        #if os(iOS)
+        if !testing {
+            live?.onPeerProfileImage = { [weak self, weak live] sender, path in
+                guard let self, let live, live.isSignedIn else { return }
+                self.notificationAvatars.update(sender: sender, path: path, store: live.profileImageStore)
+            }
+        }
+        #endif
         live?.onContactsChanged = { [weak self] in Task { await self?.loadLiveContacts() } }
         live?.privatePhotoEvidence = { [weak live] photo in
             guard let live else { throw CoreError("403: account_required") }
@@ -450,6 +458,9 @@ final class AppModel: DemoStateHolder {
         seedChatMessageState()
     }
 
+    #if os(iOS)
+    let notificationAvatars = NotificationAvatars()
+    #endif
     var contactPhotoRevision = 0
     @ObservationIgnored var loadingContactPhotos: Set<String> = []
 

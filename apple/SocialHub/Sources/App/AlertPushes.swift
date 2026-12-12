@@ -145,7 +145,18 @@ final class AlertPushes: NSObject {
     /// This device's notification public key, so other devices seal message, like, comment and
     /// call previews to it (made the first time; registering again replaces it on the server).
     private func registerNotificationKey(_ live: LiveSession) async {
-        guard enabled, let key = NotificationKeychain.publicKey() else { return }
+        guard enabled else { return }
+        #if os(iOS)
+        let needsThumbnails = NotificationKeychain.load() == nil
+        #endif
+        guard let key = NotificationKeychain.publicKey() else { return }
+        #if os(iOS)
+        if needsThumbnails {
+            for (sender, path) in live.notificationProfileImages {
+                model?.notificationAvatars.update(sender: sender, path: path, store: live.profileImageStore)
+            }
+        }
+        #endif
         do {
             try await live.registerNotificationKey(key)
         } catch {

@@ -140,6 +140,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- iPhone and iPad communication notifications: `NotificationAvatarCacheTests` exercises the
+  encrypted cache, missing images, replacement, per-sender authentication and the read limit.
+  `ContentNotificationsTests.testCommunicationPresentationRequiresAnOpenedMessageAndOpaqueIDs`
+  covers the inputs to the system presentation. The Apple-specific difference is the OS-owned
+  communication banner, with the sender's on-device photo or initials. For device proof, send
+  actual APNs messages to a signed-in test iPhone while SocialHub is backgrounded. Capture a
+  direct message from a sender with a cached photo, a group message, and a message from a sender
+  without a photo. Tap one banner to verify routing. Keep captures private.
+
+
 ### Unified chat and post composers
 
 - `ChatComposerToolbarUITests.testChatActionsSwapInPlaceAndSendReplacesCameraAndMic` and

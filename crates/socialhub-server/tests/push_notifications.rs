@@ -518,6 +518,8 @@ fn messages_push_each_device_its_own_sealed_preview_and_respect_mutes_switches_a
     assert_eq!(hit.len(), 1, "one alert to Bob's phone");
     let p = body(&hit[0]);
     assert_eq!(p["kind"], "message");
+    assert_eq!(p["person"], json!(id(&anna.account)));
+    assert_eq!(p.as_object().unwrap().len(), 6);
     assert_eq!(p["chat"], json!(chat));
     assert_eq!(p["group"], false);
     assert_eq!(p["aps"]["mutable-content"], 1);

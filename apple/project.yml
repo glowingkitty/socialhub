@@ -171,6 +171,8 @@ targets:
         # BAInitialDownloadRestrictions and BAMaxInstallSize) stay parked: Voz requires consent.
         # The app group shared with the extension (build setting SOCIALHUB_APP_GROUP).
         SocialHubAppGroup: $(SOCIALHUB_APP_GROUP)
+        SocialHubNotificationAppGroup: $(SOCIALHUB_NOTIFICATION_APP_GROUP)
+        NSUserActivityTypes: [INSendMessageIntent]
         # The Keychain access group shared with the Notification Service Extension (notification key).
         SocialHubKeychainGroup: $(AppIdentifierPrefix)dev.socialhub.shared
         # Desert Ant Labs API key for Voz (build setting DESERT_ANT_API_KEY, empty by default and
@@ -199,13 +201,16 @@ targets:
         # app's own group stays first, so its other Keychain items keep their default group.
         # Needs no developer-portal capability (unlike an App Group).
         keychain-access-groups: &keychainGroups ["$(AppIdentifierPrefix)dev.socialhub.app", "$(AppIdentifierPrefix)dev.socialhub.shared"]
-        # App Group (shared with the Background Assets extension): parked with the extension.
+        com.apple.developer.usernotifications.communication: true
+        com.apple.security.application-groups: [$(SOCIALHUB_NOTIFICATION_APP_GROUP)]
     settings:
       base:
         # Live API for TestFlight builds; override with xcodebuild SOCIALHUB_API_URL=… .
         SOCIALHUB_API_URL: "https://socialhub-api.glowingkitty.com/api"
         PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app
         SOCIALHUB_APP_GROUP: group.dev.socialhub.app
+        SOCIALHUB_NOTIFICATION_APP_GROUP: group.dev.socialhub.app.notifications
+        REGISTER_APP_GROUPS: YES
         # Desert Ant Labs API key (Voz); empty = development mode. Never commit a key: pass it as
         # xcodebuild DESERT_ANT_API_KEY=… (scripts/apple-testflight.sh does, from the Mac's env).
         DESERT_ANT_API_KEY: ""
@@ -484,12 +489,14 @@ targets:
         buildPhase: resources
     dependencies:
       - package: SocialHubKit
+      - sdk: Intents.framework
     info:
       path: SocialHubNotifications/Info.plist
-      properties: &notificationsInfo
+      properties:
         CFBundleDisplayName: SocialHub notifications
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        SocialHubNotificationAppGroup: $(SOCIALHUB_NOTIFICATION_APP_GROUP)
         SocialHubKeychainGroup: $(AppIdentifierPrefix)dev.socialhub.shared
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
@@ -497,10 +504,13 @@ targets:
     entitlements:
       path: SocialHubNotifications/SocialHubNotifications.entitlements
       properties:
+        com.apple.security.application-groups: [$(SOCIALHUB_NOTIFICATION_APP_GROUP)]
         keychain-access-groups: ["$(AppIdentifierPrefix)dev.socialhub.shared"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app.notifications
+        SOCIALHUB_NOTIFICATION_APP_GROUP: group.dev.socialhub.app.notifications
+        REGISTER_APP_GROUPS: YES
         TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
 
@@ -519,7 +529,14 @@ targets:
       - package: SocialHubKit
     info:
       path: SocialHubNotifications/Info-macOS.plist
-      properties: *notificationsInfo
+      properties:
+        CFBundleDisplayName: SocialHub notifications
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        SocialHubKeychainGroup: $(AppIdentifierPrefix)dev.socialhub.shared
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
     entitlements:
       path: SocialHubNotifications/SocialHubNotifications-macOS.entitlements
       properties:

@@ -565,7 +565,7 @@ pub fn message(
             } else {
                 "server.pushNewMessage"
             },
-            extra: inner.clone(),
+            extra: json!({"chat": chat, "group": group, "person": sender}),
             thread: Some(chat.clone()),
             collapse: Some(message.clone()),
             time_sensitive: false,

@@ -703,6 +703,7 @@ public final class LiveSession {
     private var lastPeerImagePoll = Date.distantPast
     var peerPrivateImageVersions: [String: String] = [:]
     public var onContactsChanged: (() -> Void)?
+    public var onPeerProfileImage: ((String, String?) -> Void)?
 
     // MARK: Poll loop
 
