@@ -9,7 +9,8 @@
 - The web app remains a UI dummy using browser-local fixtures. TypeScript fixture actions and persistence are permitted; production reusable domain/headless operations, encryption/decryption, authentication/storage policy, sync, reconnect and recovery belong in the shared Rust core. Web will reuse it through WASM, CLI/TUI natively, and Apple through native bindings. React owns presentation state, accessibility, animation, navigation and thin browser APIs. Do not implement or claim production core integration as part of UI work.
 - Relevant adapted skills live in `.agents/skills/`: `figma-reference`, `verify-component-preview`, `verify-ui-change`, and `create-demo-video`. Read the relevant `SKILL.md` when using one.
 - Run local component preview verification before broader UI flows. Preview fixtures live beside components in `frontend/src/lib/components/`; capture `/dev/preview/<Component>?chrome=0`.
-- Local checks: `pnpm --dir frontend check`, `pnpm --dir frontend build` and `pnpm --dir frontend proof` (proof recordings). Test suites run directly in E2B; see "Testing and CI" below. Inspect results before claiming success.
+- Run web and Rust builds, suites and proof capture in E2B. Keep dev-host checks lightweight,
+  such as Git, formatting and single-file lint. Inspect results before claiming success.
 - Keep real interaction recordings, WebVTT captions, and reviewed proof evidence for material UI work; do not substitute a slideshow for browser video.
 - Never enable or use Vercel Turbo machines. Use default build resources with no additional-cost build settings. Browser proof runs locally and requires no deployment.
 - Discord: when the owner asks for a notification, or a remote/long task finishes or is blocked on them, send exactly one push with `scripts/discord-notify.sh done --summary "<one short sentence, ≤110 chars>" --attach <screenshot/video>…` (see "Proof on Discord") or `ask --question "…" --recommendation "…"` (never for progress). It uses the same Discord channel and webhook configuration as OpenMates without copying it, and it is this project's done-signal: a confirmed push also writes the chat-lifecycle marker exactly like OpenMates' `agent_question.py`, so the supervisor counts the chat as done (✅) or waiting on Marco (❓). Use this script, not OpenMates' `agent_question.py`. Register long-running E2B work before ending a turn. A lifecycle wake belongs to the existing chat and is never a task for a new chat. Never print, log or commit webhook URLs.
@@ -65,8 +66,9 @@ until all of this is true:
    state matching a web state in `frontend/scripts/apple-reference.mjs`). Live features use the
    shared Rust core through UniFFI against the same API as the live web build; no fixture stand-ins
    for something the web does live.
-3. **Built**: the kit compiles locally (`swift build`, below), and the app compiles on the Mac when
-   a TestFlight build is made ("Apple builds on Marco's Mac" below). Use hosted Apple checks when available and record any checks skipped while the repo is private.
+3. **Built and tested**: use the GitHub Apple queue for app and kit checks. Record the tested main
+   revision and the queue result. Use the build Mac for the TestFlight release and any expressly
+   requested check on a connected device.
 4. **Explicit parity pass**: compare the web and Apple states side by side (the web reference
    screenshots and the Apple code and views) and list every remaining difference in the done
    push and in `apple/README.md`, each marked as an allowed exception (below) or as a defect with
@@ -92,7 +94,7 @@ you rely on is named in the done push):
   where the OS has its own (the confirmation flow itself must exist on both), keyboard shortcuts,
   file inputs and drag and drop, URL/deep-link routing details, PWA install.
 
-### Apple builds on Marco's Mac (remote pipeline, TestFlight only)
+### Apple releases and connected devices on the build Mac
 Every chat on the dev server uses this; nobody needs to sit at the Mac (it only has to be awake).
 Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
 - **Connection**: SSH over Tailscale to Marco's Mac. Target, Mac checkout, team id, App Store
@@ -112,9 +114,9 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
   ignored build output and fully saved worktrees. Preserve Xcode, device support, simulator devices and
   runtimes until both hosted Apple lanes are proven. Use
   `apple/build/preflight/free-space.log` to diagnose and retry.
-- Use the build Mac for TestFlight/App Store releases and explicitly needed checks on connected devices.
-  Simulator and macOS app checks use `python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub`.
-  While this repo is private, skip those checks and continue with web/E2B tests.
+- Use the build Mac for TestFlight and App Store releases and expressly requested checks on a
+  connected iPhone, iPad or Watch. Submit simulator and macOS app checks through the GitHub Apple
+  queue described below.
 - **Batched TestFlight** (owner rule, 6 Dec 2026): chats never start a TestFlight release (or an
   archive build) themselves. After pushing, a chat whose work needs TestFlight runs
   ```sh
@@ -157,11 +159,22 @@ loud "No screenshot or video" line. Modelled on OpenMates' `push_proof.py`, kept
   Mac screens in `.local/apple-release/<build>/screens/` may be attached when they still match.
 - Proof goes only to the owner's private channel; never commit it (`test-results/`, `.local/`).
 
-## Testing and CI (owner rule, 23 Nov 2026)
+## Testing and CI
 
-While SocialHub is private, use web/E2B tests. The Apple workflow stays idle and the connector
-returns a skip. After Marco changes visibility, request Apple CI through the shared connector.
-The connector handles dispatch and wakes the chat. The release batch continues on the build Mac.
+**Apple builds, unit tests and simulator/UI tests run on GitHub Actions macOS runners.** Submit
+a request from the chat and wait for its result:
+
+```sh
+python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub --lane build
+python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub --lane unit
+python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub --lane ui
+```
+
+Use build or unit for a quick check and UI for simulator or macOS app behavior. The connector runs
+the newest main, batches requests, and schedules the full UI lane when main advances. It reserves
+three of the five shared slots for this project and can borrow idle slots. One hosted job shares its
+runner across iPhone, iPad, Watch and macOS. The connector leaves running jobs in place and wakes
+each requesting chat when its run ends.
 
 **Linux suites run in E2B**, never on the dev server, the same way OpenMates runs its CI: a fresh
 Linux E2B sandbox (Debian, 8 vCPU / 8 GB, Rust, Node 24, Playwright Chromium; slot and budget
@@ -218,12 +231,11 @@ triggers and waits. Details and measurements: `docs/handovers/2026-12-06-e2b-hea
   deploy already contains it). Quote its final `STAGING deployed …` line. `scripts/staging.sh …
   build|up`, `docker build` and the old `.local/staging/deploy-*.sh` scripts are blocked by the
   Bash guard. See `docs/specs/staging-deploy.md`.
-- **Builds and suites**: test suites, release builds, workspace-wide cargo build/check/clippy, WASM
-  builds (`scripts/build-*.sh`) and Docker image builds run in E2B; the Bash guard blocks them
-  locally. Use `scripts/e2b.sh <suite>`, or `scripts/e2b.sh shell -- <command>`. With
-  `--proof-dir DIR`, the files the command writes to `$SOCIALHUB_OUT` come back, for example a
-  rendered PDF, an image or generated WASM. Locally keep to edits, `cargo fmt`, `cargo check|build|test -p <crate>`
-  (the dev host caps cargo at 6 jobs), `pnpm --dir frontend check`, one targeted spec and the Apple kit's `swift build`.
+- **Builds and suites**: run web and Rust test suites, build/check/clippy, WASM builds and Docker
+  image builds in E2B. Use `scripts/e2b.sh <suite>` or `scripts/e2b.sh --repo "$PWD" shell -- <command>`.
+  For supported proof suites, `--proof-dir DIR` returns the sandbox files. Submit Apple builds and
+  tests through the GitHub Apple queue. Keep the dev host for editing, formatting and quick
+  single-file lint checks.
 - **Proof recordings in E2B**: `scripts/e2b.sh --proof-dir .local/proof/<flow> proof --name <flow>
   --hash <section> [--steps …] [--base <url>]` runs `frontend/scripts/proof-capture.mjs` in the
   sandbox (its own Vite dev server, Chromium/WebKit, ffmpeg) and brings the screenshots and videos
@@ -336,8 +348,9 @@ a Claude sub-agent, use the Codex equivalents:
   guard and batched TestFlight. In Claude, start E2B and job waiters with Bash
   `run_in_background: true` so completion wakes this chat. Helpers return their commit SHA
   or run their own E2B checks.
-- Apple app checks go through the shared connector. While private, use web/E2B tests and skip
-  hosted Apple checks. Reserve the build Mac for TestFlight and explicitly needed connected devices.
+- Submit Apple builds, unit tests and simulator/UI checks through the shared GitHub Apple queue
+  in AGENTS.md. Run web and Rust checks in E2B. Reserve the build Mac for TestFlight, App Store
+  releases and expressly requested checks on connected devices. Keep dev-host checks lightweight.
 - Proof: done pushes attach screenshots and a short recording (`--attach`, AGENTS.md "Proof on
   Discord"): `frontend/scripts/proof-capture.mjs` for web (also the proof for Apple parity work,
   since Apple tests and screenshots are not run on the Mac).

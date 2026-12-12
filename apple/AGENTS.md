@@ -53,7 +53,7 @@ accessibility label; tests address controls by `accessibilityIdentifier`.
 ## Builds and tests
 
 Use `scripts/testflight-batch.sh request` for TestFlight releases. The build Mac also handles
-explicitly needed physical-device checks. Simulator and macOS app checks run on GitHub through
-`python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub` once the repository is
-public. While private, use web/E2B tests and report Apple checks as skipped. Keep XCTest/XCUITest
-coverage alongside native changes and record which exact revision and device were verified.
+expressly requested physical-device checks. Apple builds, unit tests and simulator/UI checks run
+on GitHub through `python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub`.
+Use `--lane ui` for simulator and macOS app behavior. Keep XCTest/XCUITest coverage alongside native
+changes and record which exact revision and device were verified. Run web and Rust checks in E2B.

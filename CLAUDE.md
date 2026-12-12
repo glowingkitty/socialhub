@@ -20,8 +20,9 @@
   guard and batched TestFlight. In Claude, start E2B and job waiters with Bash
   `run_in_background: true` so completion wakes this chat. Helpers return their commit SHA
   or run their own E2B checks.
-- Apple app checks go through the shared connector. While private, use web/E2B tests and skip
-  hosted Apple checks. Reserve the build Mac for TestFlight and explicitly needed connected devices.
+- Submit Apple builds, unit tests and simulator/UI checks through the shared GitHub Apple queue
+  in AGENTS.md. Run web and Rust checks in E2B. Reserve the build Mac for TestFlight, App Store
+  releases and expressly requested checks on connected devices. Keep dev-host checks lightweight.
 - Proof: done pushes attach screenshots and a short recording (`--attach`, AGENTS.md "Proof on
   Discord"): `frontend/scripts/proof-capture.mjs` for web (also the proof for Apple parity work,
   since Apple tests and screenshots are not run on the Mac).
