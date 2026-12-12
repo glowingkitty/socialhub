@@ -130,7 +130,7 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
   };
 
   return (
-    <div className={["interest-picker", gathering ? "gathering" : ""].filter(Boolean).join(" ")} data-component="InterestPicker">
+    <div className="interest-picker" data-component="InterestPicker">
       <p className="ip-count" data-component="InterestPicker">
         {gathering ? t("interests.countGathering", { count: value.length, limit })
           : t("interests.countProfile", { count: curatedCount, limit: MAX_INTERESTS, custom: customCount, customLimit: MAX_CUSTOM_TAGS })}
