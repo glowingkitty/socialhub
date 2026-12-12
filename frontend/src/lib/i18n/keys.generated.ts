@@ -3553,6 +3553,7 @@ export interface MessageParams {
   "places.showResults": undefined;
   "places.sort": undefined;
   "places.sourceName": { "name": string | number };
+  "places.spaceListing": undefined;
   "places.spanHours": { "count": number };
   "places.spanMinutes": { "count": number };
   "places.suggestions": undefined;

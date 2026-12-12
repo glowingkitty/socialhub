@@ -3407,8 +3407,8 @@ extension L10n {
         public static var closeNewItem: String { L10n.string("events.closeNewItem", "Close new item") }
         /// Close sharing
         public static var closeSharing: String { L10n.string("events.closeSharing", "Close sharing") }
-        /// Space events
-        public static var communityEvents: String { L10n.string("events.communityEvents", "Space events") }
+        /// Community events
+        public static var communityEvents: String { L10n.string("events.communityEvents", "Community events") }
         /// Make a plan. Invite your people.
         public static var composerHeading: String { L10n.string("events.composerHeading", "Make a plan. Invite your people.") }
         /// Connect with people first to invite them.
@@ -6979,8 +6979,8 @@ extension L10n {
         public static func clusterSpaces(count: Int) -> String { L10n.plural("places.clusterSpaces", count: count, english: L10n.Forms(one: "%1$lld space here. Zoom in", other: "%1$lld spaces here. Zoom in"), [L10n.Arg.int(count)], countIndex: 0) }
         /// {count, plural, one {# space} other {# spaces}}
         public static func clusterSpacesTitle(count: Int) -> String { L10n.plural("places.clusterSpacesTitle", count: count, english: L10n.Forms(one: "%1$lld space", other: "%1$lld spaces"), [L10n.Arg.int(count)], countIndex: 0) }
-        /// Space listing
-        public static var communityListing: String { L10n.string("places.communityListing", "Space listing") }
+        /// Community listing
+        public static var communityListing: String { L10n.string("places.communityListing", "Community listing") }
         /// Date and time
         public static var dateAndTime: String { L10n.string("places.dateAndTime", "Date and time") }
         /// Event · ended {span} ago
@@ -7117,6 +7117,8 @@ extension L10n {
         public static var sort: String { L10n.string("places.sort", "Sort") }
         /// Source {name}
         public static func sourceName(name: String) -> String { L10n.format("places.sourceName", "Source %1$@", [L10n.Arg.string(name)]) }
+        /// Space listing
+        public static var spaceListing: String { L10n.string("places.spaceListing", "Space listing") }
         /// {count, plural, other {# h}}
         public static func spanHours(count: Int) -> String { L10n.plural("places.spanHours", count: count, english: L10n.Forms(other: "%1$lld h"), [L10n.Arg.int(count)], countIndex: 0) }
         /// {count, plural, other {# min}}
@@ -10921,8 +10923,8 @@ extension L10n {
         public static var liked: String { L10n.string("watch.liked", "Liked") }
         /// List
         public static var list: String { L10n.string("watch.list", "List") }
-        /// Space listing from {source}
-        public static func listingFrom(source: String) -> String { L10n.format("watch.listingFrom", "Space listing from %1$@", [L10n.Arg.string(source)]) }
+        /// Listing from {source}
+        public static func listingFrom(source: String) -> String { L10n.format("watch.listingFrom", "Listing from %1$@", [L10n.Arg.string(source)]) }
         /// Lives in:
         public static var livesIn: String { L10n.string("watch.livesIn", "Lives in:") }
         /// Loading private picture

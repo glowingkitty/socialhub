@@ -76,7 +76,7 @@ for (const [section, kind] of [['events', 'events'], ['spaces', 'spaces']] as co
   test(`${section}: the map button expands the overview map to full screen and a second press restores the cards`, { tag: '@motion' }, async ({ page }) => {
     await mockPlaces(page);
     await page.goto(`/#${section}`);
-    const map = page.getByRole('region', { name: section === 'events' ? 'Map of events' : 'Map of communities' }).first();
+    const map = page.getByRole('region', { name: section === 'events' ? 'Map of events' : 'Map of spaces' }).first();
     await expect(map).toBeVisible();
     // No extra expand button on the map: the map button is the only toggle.
     await expect(map.getByRole('button', { name: /larger map|expand/i })).toHaveCount(0);

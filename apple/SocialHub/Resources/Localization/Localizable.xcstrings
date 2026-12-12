@@ -30080,13 +30080,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space events"
+            "value": "Community events"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space-Events"
+            "value": "Community-Events"
           }
         }
       }
@@ -61873,13 +61873,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space listing"
+            "value": "Community listing"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space-Eintrag"
+            "value": "Community-Eintrag"
           }
         }
       },
@@ -63053,6 +63053,23 @@
         }
       },
       "comment": "{name} is the directory the listing comes from"
+    },
+    "places.spaceListing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space listing"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space-Eintrag"
+          }
+        }
+      }
     },
     "places.spanHours": {
       "extractionState": "manual",
@@ -96108,13 +96125,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space listing from %1$@"
+            "value": "Listing from %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Space-Eintrag von %1$@"
+            "value": "Eintrag von %1$@"
           }
         }
       }

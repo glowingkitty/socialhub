@@ -21,7 +21,7 @@ async function sortBy(page: Page, label: string) {
   await page.getByRole('button', { name: 'Show results' }).click();
 }
 
-const MAPS = { people: 'Map of people', posts: 'Map of posts', events: 'Map of events', spaces: 'Map of communities' } as const;
+const MAPS = { people: 'Map of people', posts: 'Map of posts', events: 'Map of events', spaces: 'Map of spaces' } as const;
 
 for (const section of ['events', 'spaces'] as const) {
   test(`${section}: mini map on top, list grouped by place nearest first`, async ({ page }) => {
@@ -151,7 +151,7 @@ test('desktop: the mini map keeps to the left column with rounded right corners 
   test.skip(phone(page), 'Large viewports only.');
   await mockPlaces(page);
   await page.goto('/?panel=space:xhain#spaces');
-  const map = page.getByRole('region', { name: 'Map of communities' }).first();
+  const map = page.getByRole('region', { name: 'Map of spaces' }).first();
   // (It narrows with a 360 ms transition when the panel opens.)
   await expect.poll(async () => { const box = (await map.boundingBox())!; return box.x + box.width; }).toBeLessThanOrEqual(430 - 12);
   await expect.poll(() => map.evaluate((element) => getComputedStyle(element).borderRadius)).toBe('0px 24px 24px 0px');

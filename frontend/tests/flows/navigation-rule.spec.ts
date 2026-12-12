@@ -150,7 +150,7 @@ test('events and spaces use real OSM maps: the mini map moves in place, a place 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // Spaces overview.
   await page.goto('/#spaces');
-  const spaces = page.getByRole('region', { name: 'Map of communities' }).first();
+  const spaces = page.getByRole('region', { name: 'Map of spaces' }).first();
   await expect(spaces.locator('.leaflet-tile-loaded').first()).toBeVisible();
-  await expect(spaces.getByRole('button', { name: 'View xHain Hack & Makespace on communities map' })).toBeVisible();
+  await expect(spaces.getByRole('button', { name: 'View xHain Hack & Makespace on spaces map' })).toBeVisible();
 });
