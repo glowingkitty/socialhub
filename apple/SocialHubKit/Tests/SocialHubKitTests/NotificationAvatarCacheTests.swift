@@ -1,4 +1,4 @@
-#if os(iOS)
+#if canImport(CryptoKit)
 import XCTest
 @testable import SocialHubKit
 

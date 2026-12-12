@@ -1,4 +1,4 @@
-#if os(iOS)
+#if canImport(CryptoKit)
 import CryptoKit
 import Foundation
 
@@ -18,12 +18,14 @@ public struct NotificationAvatarCache {
                                     outputByteCount: 32)
     }
 
+    #if os(iOS)
     public static var sharedDirectory: URL? {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "SocialHubNotificationAppGroup") as? String,
               let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
         else { return nil }
         return container.appendingPathComponent("NotificationAvatars", isDirectory: true)
     }
+    #endif
 
     private func entry(_ sender: UUID) -> (URL, Data) {
         let identity = Data(sender.uuidString.utf8)
@@ -45,7 +47,11 @@ public struct NotificationAvatarCache {
         var resources = URLResourceValues()
         resources.isExcludedFromBackup = true
         try folder.setResourceValues(resources)
+        #if os(iOS)
         try bytes.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+        try bytes.write(to: file, options: .atomic)
+        #endif
     }
 
     public func read(sender: UUID) -> Data? {
