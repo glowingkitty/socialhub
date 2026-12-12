@@ -388,6 +388,9 @@ targets:
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
+        # Calls: WebRTC binds UDP sockets and receives on them (host and relay candidates); without
+        # it the sandbox blocks them and an answered call fails at once (owner, 12 Dec 2026).
+        com.apple.security.network.server: true
         com.apple.security.device.camera: true
         com.apple.security.device.audio-input: true
         com.apple.security.personal-information.location: true
@@ -569,6 +572,8 @@ targets:
     platform: macOS
     sources:
       - path: SocialHubMacUITests
+      # The two-device call check runs on the Mac app too (apple/scripts/device-call-pair.sh).
+      - path: SocialHubUITests/LiveCallPairUITests.swift
     dependencies:
       - target: SocialHub_macOS
     settings:

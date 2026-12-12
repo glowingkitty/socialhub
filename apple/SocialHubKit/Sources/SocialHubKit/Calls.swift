@@ -59,6 +59,9 @@ public enum CallEnd: String, Sendable {
 }
 /// An answered call that finds no media path within this long ends with a network reason.
 public enum CallConnect { public static let seconds = 20 }
+
+/// How long "Call ended" shows before the call screen closes (web `ENDED_SCREEN_MS`).
+public enum CallEndedScreen { public static let milliseconds = 1500 }
 public struct CallCode: Equatable, Sendable {
     public var emoji: [String]
     public var names: [String]
@@ -804,6 +807,16 @@ public final class CallEngine: CallSurface {
         handled.insert(s.view.id)
         onEnded?(s.view)
         cameraPaused = false
+        // "Call ended" shows briefly, then the screen closes by itself (owner, 12 Dec 2026: it
+        // waited for the history line and the call summary, so it stayed until Close). Calls
+        // that offer something (a reason, "Leave a voice message") stay until closed.
+        Task { [weak self] in
+            try? await self?.sleep(.milliseconds(CallEndedScreen.milliseconds))
+            guard let self else { return }
+            if self.session === s { self.session = nil }
+            if self.current?.id == s.view.id, self.current?.phase == .ended, self.current?.keepsEndedScreen != true { self.current = nil }
+            self.minimized = false
+        }
         let server: String = switch reason {
         case .completed, .declined, .missed, .cancelled, .busy: reason.rawValue
         default: "failed"
@@ -827,13 +840,6 @@ public final class CallEngine: CallSurface {
             let mine = CallTranscriptRecord(media: s.view.media.rawValue, sections: s.transcript, call: s.view.id)
             await recordTranscript(s)
             await summarizeCall(chatId: s.view.chatId, call: s.view.id, mine: mine)
-        }
-        Task { [weak self] in
-            try? await self?.sleep(.milliseconds(2500))
-            guard let self else { return }
-            if self.session === s { self.session = nil }
-            if self.current?.id == s.view.id, self.current?.phase == .ended, self.current?.keepsEndedScreen != true { self.current = nil }
-            self.minimized = false
         }
     }
 
@@ -1252,9 +1258,17 @@ public final class CallEngine: CallSurface {
     /// The call screen or incoming sheet is up (the tab bar hides).
 
     public var screenOpen: Bool { current != nil && !minimized }
-    /// The account's PushKit token (iOS VoIP pushes for incoming calls).
-    public func registerVoipToken(_ token: String, environment: String) async {
-        _ = try? await core.callOp("voip_token", ["token": .string(token), "platform": "ios", "environment": .string(environment)])
+    /// The account's PushKit token (iOS VoIP pushes for incoming calls). False when it didn't reach
+    /// the server (not signed in yet, offline): the app sends it again after each sign-in.
+    @discardableResult
+    public func registerVoipToken(_ token: String, environment: String) async -> Bool {
+        do {
+            _ = try await core.callOp("voip_token", ["token": .string(token), "platform": "ios", "environment": .string(environment)])
+            return true
+        } catch {
+            print("calls: voip token upload failed: \(error)")
+            return false
+        }
     }
 }
 
@@ -1460,7 +1474,7 @@ public final class DemoCallEngine: CallSurface {
             demoSections = []
         }
 
-        later(2500) { [weak self] in
+        later(CallEndedScreen.milliseconds) { [weak self] in
             if self?.current?.id == call.id, self?.current?.keepsEndedScreen != true { self?.current = nil }
             self?.minimized = false
         }

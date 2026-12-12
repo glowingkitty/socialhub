@@ -17,8 +17,11 @@ final class FakeCallCore: CallCore {
     func callChat(_ id: String) -> (title: String, personId: String)? { id == "chat" ? ("Lena", "acct:lena") : nil }
     var refreshed: [String] = []
     func callRefreshChat(_ id: String) async { refreshed.append(id) }
+    /// Holds `call_record` until set to nil (a slow history line).
+    var holdRecord = false
     func callOp(_ op: String, _ args: JSONValue) async throws -> JSONValue {
         ops.append((op, args))
+        if op == "call_record" { while holdRecord { try? await Task.sleep(for: .milliseconds(10)) } }
         switch op {
         case "call_start":
             if let startError { throw startError }

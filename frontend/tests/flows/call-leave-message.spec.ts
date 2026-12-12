@@ -50,7 +50,7 @@ test('a declined call offers the voice message at once', async ({ page }) => {
   const screen = page.getByRole('dialog', { name: 'Call with Lena' });
   await expect(screen.getByRole('status')).toHaveText('Declined', { timeout: 10_000 });
   await expect(voiceButton(page)).toBeVisible();
-  // It stays until you choose (other ended calls clear themselves after 2.5 seconds).
+  // It stays until you choose (other ended calls clear themselves after 1.5 seconds).
   await page.waitForTimeout(3500);
   await expect(voiceButton(page)).toBeVisible();
   await expect(screen.getByRole('button', { name: 'Close' })).toBeVisible();

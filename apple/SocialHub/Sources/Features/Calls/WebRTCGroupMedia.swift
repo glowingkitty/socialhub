@@ -28,9 +28,10 @@ final class WebRTCGroupMedia: NSObject, GroupCallMedia {
     private var iceServers: [CallIceServer] = []
     private var certificate: LKRTCCertificate?
     private var audioTrack: LKRTCAudioTrack?
-    private(set) var localCameraTrack: LKRTCVideoTrack?
-    private var cameraCapturer: LKRTCCameraVideoCapturer?
-    private var cameraDevice: AVCaptureDevice?
+    /// 640×360 at up to 24 fps (CallCamera.swift: one capture at a time, its own session).
+    private let camera = CallCamera(factory: WebRTCCallMedia.factory, width: GroupVideoLevels.capture.width,
+                                    height: GroupVideoLevels.capture.height, maxFps: Double(GroupVideoLevels.capture.frameRate))
+    var localCameraTrack: LKRTCVideoTrack? { camera.track }
     private var links: [String: Link] = [:]
 
     /// One key provider per call: a key per participant, no ratcheting, frames without a key dropped.
@@ -105,80 +106,26 @@ final class WebRTCGroupMedia: NSObject, GroupCallMedia {
     fileprivate var sharedAudio: LKRTCAudioTrack? { audioTrack }
     fileprivate var participant: String { me }
 
-    // MARK: camera (640×360, up to 24 fps)
+    // MARK: camera
 
-    private func device(_ facing: CameraFacing) -> AVCaptureDevice? {
-        let devices = LKRTCCameraVideoCapturer.captureDevices()
-        #if os(iOS)
-        let position: AVCaptureDevice.Position = facing == .front ? .front : .back
-        return devices.first { $0.position == position } ?? devices.first
-        #else
-        return devices.first
-        #endif
-    }
-    private func format(for device: AVCaptureDevice) -> AVCaptureDevice.Format? {
-        let want = GroupVideoLevels.capture
-        return LKRTCCameraVideoCapturer.supportedFormats(for: device).min { a, b in
-            let da = CMVideoFormatDescriptionGetDimensions(a.formatDescription)
-            let db = CMVideoFormatDescriptionGetDimensions(b.formatDescription)
-            return abs(Int(da.width) - want.width) + abs(Int(da.height) - want.height)
-                < abs(Int(db.width) - want.width) + abs(Int(db.height) - want.height)
-        }
-    }
-    private func startCapture(_ device: AVCaptureDevice) async -> Bool {
-        guard let capturer = cameraCapturer, let format = format(for: device) else { return false }
-        let maxFps = format.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 24
-        let fps = Int(min(Double(GroupVideoLevels.capture.frameRate), maxFps))
-        return await withCheckedContinuation { done in
-            capturer.startCapture(with: device, format: format, fps: fps) { error in done.resume(returning: error == nil) }
-        }
-    }
     func setCamera(_ on: Bool, facing: CameraFacing) async -> Bool {
         if !on {
-            await stopCamera()
+            await camera.stop()
             for link in links.values { link.refreshVideo() }
             return true
         }
-        guard await AVCaptureDevice.requestAccess(for: .video), let device = device(facing) else { return false }
-        await stopCamera()
-        let source = factory.videoSource()
-        cameraCapturer = LKRTCCameraVideoCapturer(delegate: source)
-        WebRTCCallMedia.enableBackgroundCamera(cameraCapturer)
-        guard await startCapture(device) else { return false }
-        cameraDevice = device
-        localCameraTrack = factory.videoTrack(with: source, trackId: "camera")
+        guard await camera.start(facing) != nil else { return false }
         for link in links.values { link.refreshVideo() }
         return true
     }
-    private func stopCamera() async {
-        if let capturer = cameraCapturer {
-            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in capturer.stopCapture { done.resume() } }
-        }
-        cameraCapturer = nil
-        cameraDevice = nil
-        localCameraTrack = nil
-    }
-    var canSwitchCamera: Bool { LKRTCCameraVideoCapturer.captureDevices().count > 1 }
-    func switchCamera() async -> CameraFacing? {
-        let devices = LKRTCCameraVideoCapturer.captureDevices()
-        guard devices.count > 1, let current = cameraDevice, cameraCapturer != nil else { return nil }
-        #if os(iOS)
-        let facing: CameraFacing = current.position == .front ? .back : .front
-        guard let next = device(facing) else { return nil }
-        #else
-        let next = devices[((devices.firstIndex(of: current) ?? 0) + 1) % devices.count]
-        let facing: CameraFacing = .front
-        #endif
-        guard await startCapture(next) else { return nil }
-        cameraDevice = next
-        return facing
-    }
+    var canSwitchCamera: Bool { CallCamera.canSwitch }
+    func switchCamera() async -> CameraFacing? { await camera.switchFacing() }
 
     func close() {
         for link in Array(links.values) { link.close() }
         links = [:]
         audioTrack?.isEnabled = false
-        Task { await stopCamera() }
+        Task { await camera.stop() }
     }
 
     // MARK: one connection

@@ -397,10 +397,13 @@ function groupCallLabel(call: { outcome: string; seconds: number; outgoing?: boo
   }
 }
 
+/** How long "Call ended" shows before the call screen closes (Apple `CallEndedScreen`). */
+export const ENDED_SCREEN_MS = 1500;
+
 /**
  * An outgoing call that ended without reaching anyone (declined, busy, failed, missed; a group
  * call nobody joined) stays on screen until you choose: "Leave a message" or Close, like FaceTime
- * (lib/calls/leave-message.ts). Every other ended call clears itself after 2.5 seconds.
+ * (lib/calls/leave-message.ts). Every other ended call clears itself after 1.5 seconds ("Call ended", then closed).
  */
 export function keepsEndedScreen(view: CallView | null | undefined): boolean {
   // A call the network kept from connecting stays with its reason on both sides until closed.

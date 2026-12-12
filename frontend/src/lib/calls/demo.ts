@@ -15,7 +15,7 @@
 import { demo, saveDemo } from "#lib/demo";
 import { t } from "#lib/i18n";
 import { formatTime } from "#lib/i18n/format";
-import { callLabel, calls, keepsEndedScreen, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
+import { callLabel, calls, keepsEndedScreen, ENDED_SCREEN_MS, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
 import type { CallRecord, CallTranscriptLine, CallTranscriptSection } from "#lib/types";
 import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { demoCamera, demoScreen } from "./demo-media";
@@ -181,7 +181,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
     const outcome = (wasActive ? "completed" : ["declined", "missed", "cancelled", "busy"].includes(reason) ? reason : "failed") as CallRecord["outcome"];
     record(call, outcome, wasActive ? seconds : 0);
     recordTranscript(call);
-    later(2500, () => {
+    later(ENDED_SCREEN_MS, () => {
       if (calls.current?.id === call.id && !keepsEndedScreen(calls.current)) calls.current = null;
       calls.minimized = false;
     });

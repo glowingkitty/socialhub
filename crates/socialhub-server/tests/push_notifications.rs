@@ -785,6 +785,13 @@ fn calls_ring_iphones_by_voip_macs_by_alert_and_missed_calls_alert_every_apple_d
     let voip = apns_to(&stub, &phone_voip, 1);
     assert_eq!(voip.len(), 1);
     assert_eq!(header(&voip[0], "apns-push-type").as_deref(), Some("voip"));
+    // CallKit pushes go to the app's `.voip` topic, now or never, at the highest priority.
+    assert_eq!(
+        header(&voip[0], "apns-topic").as_deref(),
+        Some("dev.socialhub.app.voip")
+    );
+    assert_eq!(header(&voip[0], "apns-expiration").as_deref(), Some("0"));
+    assert_eq!(header(&voip[0], "apns-priority").as_deref(), Some("10"));
     let v = body(&voip[0]);
     assert_eq!(v["c"], json!(call_id));
     // Apple sees only the call id and ciphertext: the chat, media and group flag are sealed to
@@ -854,6 +861,65 @@ fn calls_ring_iphones_by_voip_macs_by_alert_and_missed_calls_alert_every_apple_d
     anna.call_state(&field(&call, "id"), "ended", Some("cancelled"))
         .unwrap();
     quiet(&stub, &phone_alert);
+}
+
+#[test]
+fn a_phone_the_voip_push_cannot_ring_gets_the_call_alert_instead() {
+    // Owner, 12 Dec 2026: a TestFlight phone that never registered a VoIP token showed no
+    // incoming call until the app was opened. Phones without a working VoIP push get the
+    // time-sensitive call alert, like a Mac; a phone CallKit rings doesn't get both.
+    let stub = Stub::start();
+    let s = content_system(&stub, "push-admin-fallback@example.test", 600);
+    let mut anna = s.user_adapter("pfallanna", false, "openmls-pq");
+    anna.set_private_name("Anna").unwrap();
+    let mut bob = s.user_adapter("pfallbob", false, "openmls-pq");
+    connect(&mut anna, &mut bob);
+    bob.publish_device().unwrap();
+    let chat = anna.create_chat(&[id(&bob.account)]).unwrap();
+    bob.sync_chat(&chat).unwrap();
+    // A phone with only an alert token (no VoIP token).
+    let no_voip_key = notification_key(&mut bob);
+    let no_voip_alert = "e1".repeat(32);
+    register_device(&mut bob, &no_voip_alert, "ios");
+    // A phone whose VoIP token APNs refuses.
+    let mut refused = s.client();
+    sign_in(&mut refused, &email(&s, "pfallbob"), PASSWORD).unwrap();
+    notification_key(&mut refused);
+    let (refused_voip, refused_alert) = (format!("dead{}", "a1".repeat(30)), "e2".repeat(32));
+    register_voip(&mut refused, &refused_voip, "ios");
+    register_device(&mut refused, &refused_alert, "ios");
+    // A phone CallKit rings.
+    let mut rung = s.client();
+    sign_in(&mut rung, &email(&s, "pfallbob"), PASSWORD).unwrap();
+    notification_key(&mut rung);
+    let (rung_voip, rung_alert) = ("e3".repeat(32), "e4".repeat(32));
+    register_voip(&mut rung, &rung_voip, "ios");
+    register_device(&mut rung, &rung_alert, "ios");
+    stub.clear();
+
+    let call = anna.call_start(&chat, "audio").unwrap();
+    let call_id = field(&call, "id");
+    assert_eq!(apns_to(&stub, &rung_voip, 1).len(), 1);
+    for token in [&no_voip_alert, &refused_alert] {
+        let hits = apns_to(&stub, token, 1);
+        assert_eq!(hits.len(), 1, "call alert to {token}");
+        assert_eq!(header(&hits[0], "apns-push-type").as_deref(), Some("alert"));
+        assert_eq!(
+            header(&hits[0], "apns-topic").as_deref(),
+            Some("dev.socialhub.app")
+        );
+        let alert = body(&hits[0]);
+        assert_eq!(alert["kind"], "call");
+        assert_eq!(alert["call"], json!(call_id));
+        assert_eq!(alert["aps"]["interruption-level"], "time-sensitive");
+        assert_eq!(alert["aps"]["alert"]["title"], "Incoming call");
+    }
+    let first = body(&apns_to(&stub, &no_voip_alert, 1)[0]);
+    assert_eq!(
+        open_preview(&no_voip_key, first["sealed"].as_str().unwrap()).unwrap()["from"],
+        "Anna"
+    );
+    quiet(&stub, &rung_alert);
 }
 
 #[test]

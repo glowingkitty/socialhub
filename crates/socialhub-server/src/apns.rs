@@ -170,7 +170,13 @@ async fn devices(s: &AppState, table: Table, account: &str) -> Result<Vec<Device
 }
 
 fn host(s: &AppState, environment: &str) -> String {
-    if let Some(url) = s.settings.apns_url.as_deref().filter(|u| !u.is_empty()) {
+    apns_host(s.settings.apns_url.as_deref(), environment)
+}
+
+/// APNs' host for a token's environment: TestFlight and App Store builds register `production`
+/// tokens, which only the production host accepts (Xcode debug builds: `sandbox`).
+pub fn apns_host(override_url: Option<&str>, environment: &str) -> String {
+    if let Some(url) = override_url.filter(|u| !u.is_empty()) {
         return url.trim_end_matches('/').to_owned();
     }
     if environment == "sandbox" {
@@ -491,16 +497,17 @@ pub async fn push_each(
 /// (the same HPKE as previews) and `s` the caller's preview sealed to that device (left out when
 /// the caller had none for it). A device without a notification key gets the ids in the clear
 /// (`{"c","k","m","g"}`), as before. Macs have no CallKit and get a time-sensitive alert instead
-/// (`notifications::call_alert`), so their VoIP tokens are skipped.
+/// (`notifications::call_alert`), so their VoIP tokens are skipped. Returns the device ids APNs
+/// accepted a VoIP push for; the others get a visible call alert instead.
 pub async fn voip_pushes(
     s: &AppState,
     account: &str,
     (call, chat, media, group): (&str, &str, &str, bool),
     previews: &crate::notifications::Previews,
-) -> Result<()> {
+) -> Result<Vec<String>> {
     let media = if media == "video" { "video" } else { "voice" };
     let keys = notification_keys(s, account).await.unwrap_or_default();
-    push_each(
+    Ok(push_each(
         s,
         Table::Voip,
         account,
@@ -528,8 +535,11 @@ pub async fn voip_pushes(
             Some(payload)
         },
     )
-    .await?;
-    Ok(())
+    .await?
+    .into_iter()
+    .filter(|(_, outcome)| outcome.ok)
+    .filter_map(|(device, _)| device.device_id)
+    .collect())
 }
 
 /// The account's notification public keys by device id.
@@ -620,6 +630,23 @@ pub async fn alert_pushes_kind(s: &AppState, account: &str, body: &str, kind: &s
 mod tests {
     use super::*;
     use openssl::{ec::EcGroup, nid::Nid};
+
+    #[test]
+    fn production_tokens_go_to_the_production_host() {
+        assert_eq!(apns_host(None, "production"), "https://api.push.apple.com");
+        assert_eq!(
+            apns_host(None, "sandbox"),
+            "https://api.sandbox.push.apple.com"
+        );
+        assert_eq!(
+            apns_host(Some(""), "production"),
+            "https://api.push.apple.com"
+        );
+        assert_eq!(
+            apns_host(Some("http://127.0.0.1:9/"), "production"),
+            "http://127.0.0.1:9"
+        );
+    }
 
     #[test]
     fn provider_token_is_an_es256_jwt_that_verifies() {

@@ -186,7 +186,22 @@ SOCIALHUB_TURN_EXTERNAL_IP=<the host's public IPv4>
 SOCIALHUB_CALLS={"turn_urls":["turn:<api host>:3478?transport=udp","turn:<api host>:3478?transport=tcp"],"stun_urls":["stun:<api host>:3478"]}
 ```
 
-The host firewall must let the relay in (root, once):
+Two firewalls sit in front of the relay, and **both** must let it in. On 12 Dec 2026 ufw already
+allowed UDP 3478 but its counter stayed at 0: the **Hetzner Cloud Firewall** (Hetzner Console →
+Firewalls → the staging server's firewall → Inbound rules) dropped all inbound UDP before it reached
+the host. Marco added these inbound rules there, source any IPv4/IPv6:
+
+| Protocol | Port        | Why                                          |
+|----------|-------------|----------------------------------------------|
+| UDP      | 3478        | STUN and TURN (allocations, the call relay)  |
+| TCP      | 3478        | TURN over TCP for networks that block UDP    |
+| UDP      | 49160-49260 | Relay ports (coturn `--min-port/--max-port`) |
+
+Keep TCP 22, 80 and 443 as they are. The Hetzner firewall applies before ufw and its rules can't be
+read from the host; the check below tells them apart (see "a relay that answers on the host but not
+from the internet").
+
+The host firewall (ufw) must let the relay in too (root, once):
 
 ```sh
 sudo ufw allow 3478/udp comment 'SocialHub TURN'
@@ -195,11 +210,16 @@ sudo ufw allow 49160:49260/udp comment 'SocialHub TURN relay ports'
 ```
 
 `scripts/staging-call-check.sh` does this after every server deploy (`CALLS-CHECK passed|failed(<step>)`;
-a failure warns but does not fail the deploy). On 12 Dec 2026 it failed at `stun`: the host dropped
-UDP 3478, so calls rang and were answered but never connected. By hand,
-check from outside the host (an E2B sandbox): `turnutils_stunclient <ip>` answers, and
-`turnutils_uclient -y -u <expiry:name> -w <base64 HMAC-SHA1(secret, user)> -r <rp id> <ip>` relays
-with 0 lost packets over UDP and with `-t` over TCP. APNs VoIP pushes need `SOCIALHUB_APNS_KEY`
+a failure warns but does not fail the deploy). On 12 Dec 2026 it failed at `stun`: the Hetzner Cloud
+Firewall dropped UDP 3478, so calls rang and were answered but never connected. On a failure the
+script repeats the STUN request from inside the relay container (host network): if that answers, it
+names the Hetzner Cloud Firewall and ufw rules above; if not, the relay container itself is down.
+By hand, check from outside the host (an E2B sandbox): `turnutils_stunclient <ip>` answers, and
+`turnutils_uclient -y -s -n 20 -m 1 -u <expiry:name> -w <base64 HMAC-SHA1(secret, user)> <ip>`
+relays with 0 lost packets. Use a new user name per run (coturn's per-user quota answers 486 while
+earlier allocations live), don't pass `-r` (it is the peer port, not the realm), and use `-s` (send
+indications): the test client's channel bind between two of its own allocations gets 400, which
+real calls don't depend on. APNs VoIP pushes need `SOCIALHUB_APNS_KEY`
 (or `_KEY_FILE`), `SOCIALHUB_APNS_KEY_ID` and `SOCIALHUB_APNS_TEAM_ID`.
 
 ## Web app installation and updates

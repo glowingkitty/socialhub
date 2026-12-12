@@ -44,11 +44,11 @@ final class WebRTCCallMedia: NSObject, CallMedia {
     private var senders: (audio: LKRTCRtpSender?, camera: LKRTCRtpSender?, screen: LKRTCRtpSender?) = (nil, nil, nil)
 
     // Video for the views.
-    private(set) var localCameraTrack: LKRTCVideoTrack?
+    var localCameraTrack: LKRTCVideoTrack? { camera.track }
     private(set) var remoteCameraTrack: LKRTCVideoTrack?
     private(set) var remoteScreenTrack: LKRTCVideoTrack?
-    private var cameraCapturer: LKRTCCameraVideoCapturer?
-    private var cameraDevice: AVCaptureDevice?
+    /// About 1280×720 at up to 30 fps, the same as the web asks for (CallCamera.swift).
+    private let camera = CallCamera(factory: WebRTCCallMedia.factory, width: 1280, height: 720, maxFps: 30)
     #if os(macOS)
     private var screenCapture: ScreenCapture?
     #endif
@@ -147,21 +147,31 @@ final class WebRTCCallMedia: NSObject, CallMedia {
         onEvent?(.tracks)
     }
 
+    /// The caller's three transceivers (audio, camera, screen), made once. A video call turns the
+    /// camera on before the offer: it needs the camera's sender then (owner, 12 Dec 2026: the
+    /// camera stayed off and the other side never saw video). Nil on the answering side, whose
+    /// transceivers come from the offer.
+    private func outgoingTransceivers() -> (audio: LKRTCRtpSender?, camera: LKRTCRtpSender?, screen: LKRTCRtpSender?)? {
+        guard let pc else { return nil }
+        if senders.camera != nil { return senders }
+        guard pc.transceivers.isEmpty, pc.remoteDescription == nil else { return nil }
+        let initAudio = LKRTCRtpTransceiverInit()
+        initAudio.direction = .sendRecv
+        initAudio.streamIds = ["call"]
+        let initVideo = LKRTCRtpTransceiverInit()
+        initVideo.direction = .sendRecv
+        initVideo.streamIds = ["call"]
+        var list: [LKRTCRtpTransceiver] = []
+        if let audioTrack, let t = pc.addTransceiver(with: audioTrack, init: initAudio) { list.append(t) }
+        if let t = pc.addTransceiver(of: .video, init: initVideo) { list.append(t) }
+        if let t = pc.addTransceiver(of: .video, init: initVideo) { list.append(t) }
+        wire(list)
+        return senders
+    }
+
     func offer() async throws -> String {
         guard let pc else { throw CoreError("call_media_unavailable") }
-        if pc.transceivers.isEmpty {
-            let initAudio = LKRTCRtpTransceiverInit()
-            initAudio.direction = .sendRecv
-            initAudio.streamIds = ["call"]
-            let initVideo = LKRTCRtpTransceiverInit()
-            initVideo.direction = .sendRecv
-            initVideo.streamIds = ["call"]
-            var list: [LKRTCRtpTransceiver] = []
-            if let audioTrack, let t = pc.addTransceiver(with: audioTrack, init: initAudio) { list.append(t) }
-            if let t = pc.addTransceiver(of: .video, init: initVideo) { list.append(t) }
-            if let t = pc.addTransceiver(of: .video, init: initVideo) { list.append(t) }
-            wire(list)
-        }
+        _ = outgoingTransceivers()
         let offer: LKRTCSessionDescription = try await withCheckedThrowingContinuation { done in
             pc.offer(for: Self.noConstraints) { sdp, error in
                 if let sdp { done.resume(returning: sdp) } else { done.resume(throwing: error ?? CoreError("call_offer_failed")) }
@@ -213,49 +223,15 @@ final class WebRTCCallMedia: NSObject, CallMedia {
 
     // MARK: camera
 
-    private func device(_ facing: CameraFacing) -> AVCaptureDevice? {
-        let devices = LKRTCCameraVideoCapturer.captureDevices()
-        #if os(iOS)
-        let position: AVCaptureDevice.Position = facing == .front ? .front : .back
-        return devices.first { $0.position == position } ?? devices.first
-        #else
-        return devices.first
-        #endif
-    }
-    /// About 1280×720 at up to 30 fps, the same as the web asks for.
-    private func format(for device: AVCaptureDevice) -> AVCaptureDevice.Format? {
-        let formats = LKRTCCameraVideoCapturer.supportedFormats(for: device)
-        return formats.min { a, b in
-            let da = CMVideoFormatDescriptionGetDimensions(a.formatDescription)
-            let db = CMVideoFormatDescriptionGetDimensions(b.formatDescription)
-            return abs(Int(da.width) - 1280) + abs(Int(da.height) - 720) < abs(Int(db.width) - 1280) + abs(Int(db.height) - 720)
-        }
-    }
-    private func startCapture(_ device: AVCaptureDevice) async -> Bool {
-        guard let capturer = cameraCapturer, let format = format(for: device) else { return false }
-        let maxFps = format.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 30
-        let fps = Int(min(30, maxFps))
-        return await withCheckedContinuation { done in
-            capturer.startCapture(with: device, format: format, fps: fps) { error in done.resume(returning: error == nil) }
-        }
-    }
     func setCamera(_ on: Bool, facing: CameraFacing) async -> Bool {
-        guard let sender = senders.camera else { return false }
+        guard let sender = senders.camera ?? outgoingTransceivers()?.camera else { return false }
         if !on {
-            await stopCamera()
+            await camera.stop()
             sender.track = nil
             onEvent?(.tracks)
             return true
         }
-        let allowed = await AVCaptureDevice.requestAccess(for: .video)
-        guard allowed, let device = device(facing) else { return false }
-        let source = Self.factory.videoSource()
-        cameraCapturer = LKRTCCameraVideoCapturer(delegate: source)
-        Self.enableBackgroundCamera(cameraCapturer)
-        guard await startCapture(device) else { return false }
-        cameraDevice = device
-        let track = Self.factory.videoTrack(with: source, trackId: "camera")
-        localCameraTrack = track
+        guard let track = await camera.start(facing) else { return false }
         sender.track = track
         onEvent?(.tracks)
         return true
@@ -281,28 +257,9 @@ final class WebRTCCallMedia: NSObject, CallMedia {
         #endif
     }
 
-    private func stopCamera() async {
-        if let capturer = cameraCapturer {
-            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in capturer.stopCapture { done.resume() } }
-        }
-        cameraCapturer = nil
-        cameraDevice = nil
-        localCameraTrack = nil
-    }
-    var canSwitchCamera: Bool { LKRTCCameraVideoCapturer.captureDevices().count > 1 }
+    var canSwitchCamera: Bool { CallCamera.canSwitch }
     func switchCamera() async -> CameraFacing? {
-        let devices = LKRTCCameraVideoCapturer.captureDevices()
-        guard devices.count > 1, let current = cameraDevice, cameraCapturer != nil else { return nil }
-        #if os(iOS)
-        let facing: CameraFacing = current.position == .front ? .back : .front
-        guard let next = device(facing) else { return nil }
-        #else
-        let index = devices.firstIndex(of: current) ?? 0
-        let next = devices[(index + 1) % devices.count]
-        let facing: CameraFacing = .front
-        #endif
-        guard await startCapture(next) else { return nil }
-        cameraDevice = next
+        guard let facing = await camera.switchFacing() else { return nil }
         onEvent?(.tracks)
         return facing
     }
@@ -392,7 +349,7 @@ final class WebRTCCallMedia: NSObject, CallMedia {
         for c in cryptors { c.enabled = false }
         cryptors = []
         audioTrack?.isEnabled = false
-        Task { await stopCamera() }
+        Task { await camera.stop() }
         #if os(macOS)
         let capture = screenCapture
         Task { await capture?.stop() }

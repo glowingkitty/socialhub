@@ -466,8 +466,10 @@ pub struct Alert<'a> {
     pub collapse: Option<String>,
     /// `interruption-level: time-sensitive` (calls on a Mac).
     pub time_sensitive: bool,
-    /// Only Macs (incoming calls, which ring iPhones and iPads through VoIP pushes).
-    pub macos_only: bool,
+    /// Incoming calls: Macs (no CallKit), plus every iPhone or iPad whose VoIP push didn't reach
+    /// APNs (no VoIP token, or APNs refused it), listed here by the devices that did ring. `None`:
+    /// every Apple device.
+    pub except_rung: Option<Vec<String>>,
     pub expiration: Option<String>,
 }
 /// The payload of [`Alert`] for one device. The generic text is the alert's title, as on the
@@ -493,6 +495,13 @@ pub fn alert_payload(alert: &Alert<'_>, lang: &str, sealed: Option<&str>) -> Val
     }
     payload
 }
+/// Whether device `d` gets an [`Alert`]: always on a Mac; on an iPhone or iPad unless its VoIP
+/// push already rang it (`rung`, by device id).
+pub fn fallback_wanted(rung: Option<&[String]>, d: &apns::Device) -> bool {
+    let Some(rung) = rung else { return true };
+    d.platform == "macos" || !d.device_id.as_ref().is_some_and(|id| rung.contains(id))
+}
+
 async fn apple(s: &AppState, account: &str, alert: &Alert<'_>, previews: &Previews) {
     let lang = crate::i18n::account_language(s, account).await;
     let result = apns::push_each(
@@ -508,7 +517,7 @@ async fn apple(s: &AppState, account: &str, alert: &Alert<'_>, previews: &Previe
             collapse: alert.collapse.as_deref(),
         },
         |d| {
-            (!alert.macos_only || d.platform == "macos")
+            fallback_wanted(alert.except_rung.as_deref(), d)
                 .then(|| alert_payload(alert, lang, sealed_for(previews, d.device_id.as_deref())))
         },
     )
@@ -569,7 +578,7 @@ pub fn message(
             thread: Some(chat.clone()),
             collapse: Some(message.clone()),
             time_sensitive: false,
-            macos_only: false,
+            except_rung: None,
             expiration: None,
         };
         for member in members {
@@ -623,7 +632,7 @@ pub fn comment(
             thread: Some(root.clone()),
             collapse: Some(comment.clone()),
             time_sensitive: false,
-            macos_only: false,
+            except_rung: None,
             expiration: None,
         };
         apple(&s, &author, &alert, &previews).await;
@@ -707,7 +716,7 @@ async fn like_push(s: &AppState, post: &str, author: &str, count: i32, previews:
         thread: Some(post.to_owned()),
         collapse: Some(format!("like:{post}")),
         time_sensitive: false,
-        macos_only: false,
+        except_rung: None,
         expiration: None,
     };
     apple(s, author, &alert, previews).await;
@@ -773,9 +782,15 @@ pub async fn call_apple(
         extra["group"] = json!(true);
     }
     if ringing {
-        if let Err(e) = apns::voip_pushes(s, callee, (call, chat, media, group), previews).await {
-            eprintln!("calls: voip push failed: {e:#}");
-        }
+        // The devices CallKit rings; every other Apple device gets the alert (owner, 12 Dec 2026:
+        // a phone without a VoIP token showed nothing until the app was opened).
+        let rung = match apns::voip_pushes(s, callee, (call, chat, media, group), previews).await {
+            Ok(rung) => rung,
+            Err(e) => {
+                eprintln!("calls: voip push failed: {e:#}");
+                vec![]
+            }
+        };
         let ring = s.settings.limits.calls.ring_seconds;
         let alert = Alert {
             kind: "call",
@@ -784,7 +799,7 @@ pub async fn call_apple(
             thread: Some(chat.to_owned()),
             collapse: Some(format!("call:{call}")),
             time_sensitive: true,
-            macos_only: true,
+            except_rung: Some(rung),
             expiration: Some((s.now().timestamp() + ring).to_string()),
         };
         apple(s, callee, &alert, previews).await;
@@ -796,7 +811,7 @@ pub async fn call_apple(
             thread: Some(chat.to_owned()),
             collapse: Some(format!("call:{call}")),
             time_sensitive: false,
-            macos_only: false,
+            except_rung: None,
             expiration: None,
         };
         apple(s, callee, &alert, previews).await;
@@ -836,7 +851,7 @@ mod tests {
             thread: Some("c1".into()),
             collapse: Some("m1".into()),
             time_sensitive: false,
-            macos_only: false,
+            except_rung: None,
             expiration: None,
         };
         assert_eq!(

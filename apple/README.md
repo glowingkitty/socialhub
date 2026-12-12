@@ -168,6 +168,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   screenshot state is `post-report-sheet-expiredReceipt`. Both surfaces use the same receipt
   response. Apple uses its standard sheet presentation and system safe areas.
 
+- Two-device calls (owner, 12 Dec 2026): `LiveCallPairUITests` (iOS and Mac UI test targets), run
+  by `apple/scripts/device-call-pair.sh --caller <udid|mac> --callee <udid|mac>` on the build Mac
+  with the staging pair `call-device-a/b@example.org`: video call, the caller's picture on the other
+  side, camera on mid-call on the answering side, hang up, both screens close by themselves. Kit:
+  `CallNetworkTests.testAHangUpClosesTheScreenWithoutWaitingForTheHistoryLine`.
 - iPhone and iPad communication notifications: `NotificationAvatarCacheTests` exercises the
   encrypted cache, missing images, replacement, per-sender authentication and the read limit.
   `ContentNotificationsTests.testCommunicationPresentationRequiresAnOpenedMessageAndOpaqueIDs`

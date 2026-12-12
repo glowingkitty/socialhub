@@ -23,7 +23,7 @@ import { t } from "#lib/i18n";
  * camera, mute) and the same keys, picked in `engine.ts` by that field, with mesh kept as the
  * privacy preference.
  */
-import { calls, keepsEndedScreen, type CallEnd, type CallMedia, type CallParticipant, type CallView, GROUP_SEATS } from "./state";
+import { calls, keepsEndedScreen, ENDED_SCREEN_MS, type CallEnd, type CallMedia, type CallParticipant, type CallView, GROUP_SEATS } from "./state";
 import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { GROUP_CAPTURE, GROUP_VIDEO_LEVELS, groupVideoLevel } from "./group-levels";
 import { selectedIcePair } from "./ice-stats";
@@ -692,6 +692,12 @@ export function createGroupCalls(deps: GroupDeps) {
     s.camera = null;
     deps.frames().postMessage({ type: "forget" });
     handled.add(s.id);
+    // "Call ended" briefly, then closed, without waiting for the leave and the history line.
+    setTimeout(() => {
+      if (session === s) session = null;
+      if (calls.current?.id === s.id && calls.current.phase === "ended" && !keepsEndedScreen(calls.current)) calls.current = null;
+      calls.minimized = false;
+    }, wasActive || reason !== "completed" ? ENDED_SCREEN_MS : 0);
     if (leave && s.me) {
       await send(s, { kind: "leave" }).catch(() => {});
       const left = await deps.core<{ ended: boolean; answered: boolean; seconds: number }>("call_leave", { call_id: s.id }).catch(() => null);
@@ -703,11 +709,6 @@ export function createGroupCalls(deps: GroupDeps) {
     }
     delete calls.running[s.chatId];
     deps.wake();
-    setTimeout(() => {
-      if (session === s) session = null;
-      if (calls.current?.id === s.id && calls.current.phase === "ended" && !keepsEndedScreen(calls.current)) calls.current = null;
-      calls.minimized = false;
-    }, wasActive || reason !== "completed" ? 2500 : 0);
   }
 
   /** A join refused for its seats: `call_full` ends; `video_full` offers audio only. */

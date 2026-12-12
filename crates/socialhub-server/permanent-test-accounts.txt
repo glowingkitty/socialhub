@@ -4,3 +4,5 @@
 testflight-review@socialhub.glowingkitty.com   # TestFlight/App Review login (expires 21 days after creation)
 testflight-demo@socialhub.glowingkitty.com     # its pre-connected demo contact (same expiry)
 ipad-device-check@example.org   # real-device posting check (apple/SocialHubUITests/PhysicalDevicePostUITests.swift)
+call-device-a@example.org       # two-device call check (apple/SocialHubUITests/LiveCallPairUITests.swift; expires 21 days after creation)
+call-device-b@example.org       # its connected partner (same expiry)
