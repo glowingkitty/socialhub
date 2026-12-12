@@ -184,7 +184,7 @@ struct PostComposer: View {
         }
     }
 
-    var body: some View {
+    private var composerContent: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !composer.restriction.isEmpty { restrictionNotice }
             if composer.restored { restoredRow }
@@ -371,6 +371,10 @@ struct PostComposer: View {
                 }
             }
         }
+    }
+
+    var body: some View {
+        composerContent
         .photosPicker(isPresented: $choosePhotos, selection: $items, maxSelectionCount: PostMediaPreparation.imageLimit,
                       selectionBehavior: .ordered, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
         .onChange(of: items) { _, selection in
@@ -740,7 +744,7 @@ struct PostComposer: View {
         AnyView(HStack(spacing: 6) {
             Button { textFocused = false; toggle(.audience) } label: {
                 ComposerCircle(active: picker == .audience || composer.audience == "close") {
-                    AudienceIconView(kind: AudienceKind(audience: composer.audience))
+                    AudienceIconView(kind: AudienceKind(audience: composer.audience) ?? .met)
                 }
             }
             .buttonStyle(.pressable)
