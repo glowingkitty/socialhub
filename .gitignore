@@ -11,6 +11,30 @@ target/
 dist/
 test-results/
 playwright-report/
+
+# Proof captures and video stay outside Git.
+proof/
+proof-frames/
+recordings/
+screenshots/
+*.mp4
+*.m4v
+*.mov
+*.webm
+*.mkv
+*.avi
+*.wmv
+*.flv
+*.mpeg
+*.mpg
+*.ogv
+*.3gp
+*.3g2
+*.vob
+*.m2ts
+*.mxf
+*.asf
+*.f4v
 *.sqlite3
 *.sqlite3-*
 

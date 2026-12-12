@@ -16,6 +16,12 @@
 
 ## Alpha branch and release workflow (Marco's rule, 11 Dec 2026)
 
+- Push only `main` during alpha. Use a local worktree, integrate tested work,
+  and remove its merged branch. Preserve any unmerged work before cleanup.
+- Proof screenshots and recordings never go in git. Store them outside the repo (local folder or object storage) and link them in Discord.
+- On the shared dev host, set `git config --local projectBranchPolicy.repoHooksPath .githooks`.
+  On other hosts, set `git config --local core.hooksPath .githooks` to enable the same media check.
+
 - Use `main` as SocialHub's only integration branch during alpha. Each chat works in its own
   Git worktree. Use a detached checkout or a short-lived task branch for work in progress.
   Do not use long-lived feature branches or create a development branch during alpha.
