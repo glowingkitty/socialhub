@@ -151,7 +151,7 @@ function tick() {
  * Start recording in a chat. Another chat's recording, or a call, asks to finish first
  * (`blocked`, shown by the pill's dialog) and nothing starts.
  */
-export async function startRecording(chatId: string, title: string): Promise<boolean> {
+export async function startRecording(chatId: string, title: string, stream?: MediaStream | null): Promise<boolean> {
   if (state.live) {
     if (state.live.chatId !== chatId) set({ blocked: { reason: "recording" } });
     return false;
@@ -161,6 +161,7 @@ export async function startRecording(chatId: string, title: string): Promise<boo
   set({ live: { chatId, title, phase: "starting", elapsed: 0, levels: [] } });
   try {
     const source = await startVoice({
+      stream,
       onData: () => { if (startRequest === request) saveLive(); },
       onInterrupted: () => {
         if (startRequest !== request) return;

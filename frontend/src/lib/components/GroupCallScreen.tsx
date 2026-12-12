@@ -11,7 +11,8 @@ import { formatList } from "#lib/i18n/format";
 import { useEffect, useRef, useState } from "react";
 import CallIcon from "./CallIcons";
 import { CallVideo } from "./CallVideo";
-import { RoundButton } from "./CallScreen";
+import { LeaveMessageButton, RoundButton, useLeaveMessage } from "./CallScreen";
+import type { LeaveMessageKind } from "#lib/calls/leave-message";
 import { callStatus, codeLabel, groupCameraAvailable, groupCaller, type CallParticipant, type CallView } from "#lib/calls/state";
 import { encryptionLabel, encryptionSentence } from "#lib/encryption-label";
 import "./CallScreen.css";
@@ -31,6 +32,10 @@ export interface GroupCallScreenProps {
   onSwitchCamera(): void;
   onMinimize(): void;
   onDismiss(): void;
+  /** "Leave a voice message" / "Record a video message" while nobody has joined your group call. */
+  onLeaveMessage?(): void;
+  /** Previews: the leave-a-message button to show. */
+  leaveMessage?: LeaveMessageKind | null;
   /** Fixed time for previews and screenshots (ms); live calls tick every second. */
   now?: number;
 }
@@ -79,6 +84,7 @@ export default function GroupCallScreen(props: GroupCallScreenProps) {
   const g = call.group;
   const now = useNow(props.now, call.phase === "active");
   const status = callStatus(call, now);
+  const offer = useLeaveMessage(call, props.leaveMessage);
   const join = useRef<HTMLButtonElement>(null);
   const hangup = useRef<HTMLButtonElement>(null);
   const more = useRef<HTMLButtonElement>(null);
@@ -223,6 +229,7 @@ export default function GroupCallScreen(props: GroupCallScreenProps) {
           {t(audioOnly ? "calls.groupVideoSeatsAudio" : "calls.groupVideoSeats", { count: g.videoSeats })}
         </p>
       ) : null}
+      {offer && props.onLeaveMessage ? <LeaveMessageButton kind={offer} onClick={props.onLeaveMessage} /> : null}
       <div className="call-controls">
         {ended ? (
           <button type="button" className="call-round neutral" onClick={props.onDismiss} aria-label={t("common.close")} data-component="GroupCallScreen">

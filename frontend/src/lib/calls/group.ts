@@ -23,8 +23,8 @@ import { t } from "#lib/i18n";
  * camera, mute) and the same keys, picked in `engine.ts` by that field, with mesh kept as the
  * privacy preference.
  */
-import { calls, type CallEnd, type CallMedia, type CallParticipant, type CallView, GROUP_SEATS } from "./state";
-import { endTone, startTone, stopTone } from "./ringtone";
+import { calls, keepsEndedScreen, type CallEnd, type CallMedia, type CallParticipant, type CallView, GROUP_SEATS } from "./state";
+import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { GROUP_CAPTURE, GROUP_VIDEO_LEVELS, groupVideoLevel } from "./group-levels";
 import { selectedIcePair } from "./ice-stats";
 export { GROUP_CAPTURE, GROUP_VIDEO_LEVELS, groupVideoLevel };
@@ -309,7 +309,7 @@ export function createGroupCalls(deps: GroupDeps) {
         s.hadOthers = true;
         s.aloneSince = null;
         if (s.view.phase !== "active") {
-          stopTone();
+          connectTone();
           if (s.ringTimer) clearTimeout(s.ringTimer);
           update(s, { phase: "active", startedAt: Date.now() });
           void recordStarted(s);
@@ -596,7 +596,7 @@ export function createGroupCalls(deps: GroupDeps) {
     if (s.ringTimer) clearTimeout(s.ringTimer);
     const wasActive = s.view.phase === "active";
     update(s, { phase: "ended", ended: reason, camera: false, streams: { local: null, camera: null, screen: null } });
-    endTone();
+    endTone(reason);
     for (const id of [...s.peers.keys()]) closePeer(s, id);
     s.mic?.getTracks().forEach((t) => t.stop());
     s.camera?.stop();
@@ -616,7 +616,7 @@ export function createGroupCalls(deps: GroupDeps) {
     deps.wake();
     setTimeout(() => {
       if (session === s) session = null;
-      if (calls.current?.id === s.id && calls.current.phase === "ended") calls.current = null;
+      if (calls.current?.id === s.id && calls.current.phase === "ended" && !keepsEndedScreen(calls.current)) calls.current = null;
       calls.minimized = false;
     }, wasActive || reason !== "completed" ? 2500 : 0);
   }

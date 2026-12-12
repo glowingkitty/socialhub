@@ -88,6 +88,10 @@ struct ChatScreen: View {
                     .zIndex(3)
             }
             if readAloud.confirmation, readAloud.requestingChat == conversationId { ReadAloudDownloadDialog().zIndex(4) }
+            if readAloud.details, readAloud.requestingChat == conversationId, let progress = readAloud.download {
+                ReadAloudDownloadDetails(progress: progress, close: readAloud.hideDownloadDetails,
+                                         cancel: readAloud.cancelDownload).zIndex(4)
+            }
             if groupInfoOpen {
                 GroupInfoView(conversationId: conversationId, close: { animate(reduced, Motion.small(reduced:)) { groupInfoOpen = false } })
                     .transition(.opacity)
@@ -1126,10 +1130,10 @@ struct MessageBubble: View {
     /// A mentioned space or event opens its page (docs/specs/chat-mentions.md).
     var onMention: ((ChatMention) -> Void)? = nil
     private var canSpeak: Bool { chat?.request == nil && chat != nil && ReadAloud.text(message) != nil }
-    private var downloadingSpeech: Bool {
+    private var speechDownload: ReadAloudPlayer.Download? {
         let player = ReadAloudPlayer.shared
-        guard case .downloading = player.state else { return false }
-        return player.requestingChat == chat?.id && player.requestingMessage == message.id
+        guard player.requestingChat == chat?.id, player.requestingMessage == message.id else { return nil }
+        return player.download
     }
 
     private var speaking: Bool {
@@ -1276,24 +1280,13 @@ struct MessageBubble: View {
                     if let expiresAt = message.expiresAt { MessageTimerGlyph(expiresAt: expiresAt) }
                     Text(ChatMessages.editLabel(message))
                     if canSpeak, let chat {
-                        Button {
-                            if speaking || downloadingSpeech { ReadAloudPlayer.shared.stop() }
+                        let player = ReadAloudPlayer.shared
+                        ReadAloudMessageButton(speaking: speaking, progress: speechDownload, blocked: player.blocked,
+                                               error: player.errorFor(chat: chat.id, message: message.id)) {
+                            if speechDownload != nil { player.showDownloadDetails() }
+                            else if speaking { player.stop() }
                             else { model.speak(startingAt: message.id, in: chat.id) }
-                        } label: {
-                            Group {
-                                if downloadingSpeech {
-                                    ProgressView().controlSize(.small).accessibilityLabel(L10n.Voice.speechDownloading)
-                                } else {
-                                    Image(systemName: speaking ? "stop.fill" : "speaker.wave.2")
-                                        .font(.system(size: 12, weight: .semibold))
-                                }
-                            }
-                            .frame(width: 30, height: 28)
-                            .background(theme.ink.opacity(0.08), in: Capsule())
                         }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(speaking || downloadingSpeech ? L10n.Voice.stopSpeaking : L10n.Voice.speakMessage)
-                        .accessibilityIdentifier("read-aloud-message")
                     }
                 }
                     .font(.lexend(11.2))

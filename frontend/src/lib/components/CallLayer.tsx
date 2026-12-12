@@ -10,7 +10,8 @@ import {
   acceptCall, callEngine, calls, declineCall, dismissCall, hangUp, installCallEngine, loadRelaySetting,
   minimizeCall, screenShareSupport, switchCamera, toggleCamera, toggleMute, toggleScreen, transcribeCall,
 } from "#lib/calls/state";
-import { createDemoCallEngine } from "#lib/calls/demo";
+import { createDemoCallEngine, demoCallAnswer } from "#lib/calls/demo";
+import { leaveMessage } from "#lib/calls/leave-message";
 import { REAL_BACKEND } from "#lib/backend";
 import CallScreen from "./CallScreen";
 import GroupCallScreen from "./GroupCallScreen";
@@ -34,6 +35,9 @@ export default function CallLayer() {
   useEffect(() => {
     ensureDemoCallEngine();
     const params = new URLSearchParams(location.search);
+    // "Leave a message" tests and proofs: the simulated people don't answer, decline or are busy.
+    const answer = params.get("callAnswer");
+    if (answer === "never" || answer === "decline" || answer === "busy") demoCallAnswer.mode = answer;
     if (params.get("call") === "incoming" && demoEngine) {
       const caller = params.get("caller");
       // `&chat=<id>` may name a group chat: the incoming group call sheet (demo-group.ts).
@@ -64,6 +68,7 @@ export default function CallLayer() {
         onSwitchCamera={() => void switchCamera()}
         onMinimize={minimizeCall}
         onDismiss={dismissCall}
+        onLeaveMessage={() => void leaveMessage(call)}
       />
     );
   }
@@ -81,8 +86,8 @@ export default function CallLayer() {
       onToggleScreen={() => void toggleScreen()}
       onTranscribe={transcribeCall}
       onMinimize={minimizeCall}
-
       onDismiss={dismissCall}
+      onLeaveMessage={() => void leaveMessage(call)}
     />
   );
 }

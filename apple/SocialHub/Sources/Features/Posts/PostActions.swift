@@ -78,7 +78,9 @@ struct PostMenuItem: Identifiable, Equatable {
         if post.editedAt != nil && (post.status == nil || post.status == "published") {
             items.append(PostMenuItem(id: "history", title: L10n.Posts.editHistory, dialog: .editHistory(post.id)))
         }
-        if PublicPreviewAPI.isPublicAuthor(post.authorId) { return items }
+        if model.sharedVisit.post?.post.id == post.id || PublicPreviewAPI.isPublicAuthor(post.authorId) {
+            return items
+        }
         guard model.isOwnPost(post) else {
             return items + [PostMenuItem(id: "report", title: L10n.Posts.reportPost, danger: true, dialog: .report(post.id))]
         }
@@ -86,8 +88,10 @@ struct PostMenuItem: Identifiable, Equatable {
         items += [
             PostMenuItem(id: "edit", title: EditCopy.menuItem, dialog: .edit(post.id)),
             PostMenuItem(id: "paid", title: PaidPartnershipCopy.menuItem(paid: post.paidPartnership == true), action: .togglePaid(post.id)),
-            PostMenuItem(id: "audience", title: PostAudienceCopy.menuItem, dialog: .audience(post.id)),
         ]
+        if post.poll == nil {
+            items.append(PostMenuItem(id: "audience", title: PostAudienceCopy.menuItem, dialog: .audience(post.id)))
+        }
         if post.status == nil || post.status == "published" {
             items.insert(PostMenuItem(id: "profile-pin",
                                       title: post.profilePinnedAt == nil ? L10n.Posts.pinProfile : L10n.Posts.unpinProfile,
@@ -140,6 +144,11 @@ struct PostMenuAnchorKey: PreferenceKey {
 // MARK: App model
 
 extension AppModel {
+    func postForAction(_ id: String) -> Post? {
+        if let shared = sharedVisit.post?.post, shared.id == id { return shared }
+        return postById(id)
+    }
+
     /// Signed in on the live core: posts come from the account's feed.
     var livePostsActive: Bool { guest.live?.isSignedIn == true }
 
@@ -219,12 +228,12 @@ extension AppModel {
     /// isn't stored and shows no toast (the composer keeps it with the warning); a held one says
     /// so in the composer; a shared one shows "Post shared.".
     func publishLivePost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
-                         paidPartnership: Bool? = nil, scheduleAt: Date? = nil,
+                         paidPartnership: Bool? = nil, scheduleAt: Date? = nil, poll: PostPollDefinition? = nil,
                          progress: @escaping @MainActor (PostingStage) -> Void) async throws -> PublishOutcome {
         guard let live = guest.live else { throw CoreError.accountRequired }
         let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(5000))
         let outcome = try await live.publishPost(text: clean, audience: audience, location: location, media: media,
-                                                 paidPartnership: paidPartnership, scheduleAt: scheduleAt, progress: progress)
+                                                 paidPartnership: paidPartnership, scheduleAt: scheduleAt, poll: poll, progress: progress)
         mirrorLive()
         // Blocked: the composer keeps it; looks like paid promotion: the composer asks first.
         if scheduleAt != nil || outcome.blocked || outcome.needsPaidAnswer { return outcome }
@@ -498,7 +507,7 @@ struct PostMenuLayer: View {
 
     /// The open menu's rows: a post's, or a comment's (web ActionsMenu "Comment options").
     private var items: [PostMenuItem]? {
-        if let id = model.postMenu, let post = model.postById(id) { return PostMenuItem.items(for: post, model: model) }
+        if let id = model.postMenu, let post = model.postForAction(id) { return PostMenuItem.items(for: post, model: model) }
         if let target = model.commentMenu { return PostMenuItem.items(for: target.comment, postId: target.postId, model: model) }
         return nil
     }
@@ -670,7 +679,7 @@ struct PostDialogLayer: View {
                 PostEditSheet(post: post, close: close)
             }
         case .editHistory(let id):
-            if let post = model.postById(id) {
+            if let post = model.postForAction(id) {
                 PostEditHistorySheet(post: post, close: close)
             }
         case .delete(let id):

@@ -158,6 +158,9 @@ export default function RequestCards<T extends RequestCardItem>({ requests, onAc
     if (busy || (event.pointerType === "mouse" && event.button !== 0)) return;
     // The "…" button is a button, not a drag handle.
     if (event.target instanceof Element && event.target.closest("button")) return;
+    // Grabbed while it is still moving forward: the drag takes over (the entry animation would
+    // otherwise hold the transform and hide the tilt).
+    event.currentTarget.getAnimations?.().forEach((animation) => animation.cancel());
     drag.current = { id: event.pointerId, x: event.clientX, t: event.timeStamp, lastX: event.clientX, lastT: event.timeStamp };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }

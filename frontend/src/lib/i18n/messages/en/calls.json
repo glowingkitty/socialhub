@@ -193,5 +193,8 @@
   "cameraNeededApple": "SocialHub needs your camera for video. Allow it in Settings.",
   "recentsToggleIphone": "Show calls in iPhone Recents",
   "recentsToggleIpad": "Show calls in iPad Recents",
-  "recentsNote": "Off: SocialHub calls stay out of this device’s call history. On: they show up in Recents, where you can call back, and iOS syncs that history to iCloud with your other Apple devices."
+  "recentsNote": "Off: SocialHub calls stay out of this device’s call history. On: they show up in Recents, where you can call back, and iOS syncs that history to iCloud with your other Apple devices.",
+  "leaveVoiceMessage": "Leave a voice message",
+  "recordVideoMessage": "Record a video message",
+  "videoMessageLimit": "Video message · up to {seconds, number} seconds"
 }

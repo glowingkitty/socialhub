@@ -216,6 +216,12 @@ export const STATES = [
   ...[["asked", "transcribeAsked"], ["active", "transcribeActive"], ["stopped", "transcribeStopped"]].map(([name, variant]) => ({
     id: `call-transcribe-${name}`, path: "/dev/preview/CallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-controls", ".call-transcribe", ".call-transcribe-prompt", ".call-transcribe-status"] })),
+  // "Leave a message" on an unanswered outgoing call (docs/specs/calls.md "Leave a message"):
+  // ringing for 5 seconds, declined, a busy video call. Apple: CallViews.swift
+  // (`call-leave-message`); UI test CallLeaveMessageUITests.
+  ...[["voice", "leaveVoice"], ["declined", "leaveDeclined"], ["video", "leaveVideo"]].map(([name, variant]) => ({
+    id: `call-leave-message-${name}`, path: "/dev/preview/CallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".call-leave-message", ".call-controls"] })),
   // Greyed-out toggle tapped (web: note with the app link; Apple: popover, model still downloading).
   { id: "call-transcribe-unavailable", path: "/dev/preview/CallScreen", query: { chrome: "0", variant: "active" }, devices: ["iphone", "ipad"],
     explicit: true, steps: [{ click: ".call-transcribe", waitFor: "#call-transcribe-note" }],
@@ -525,6 +531,19 @@ export const STATES = [
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [{ press: '[data-message-id="m3"]', key: "Shift+F10" }],
     measure: [".chat-message-menu", ".chat-quick-reactions", ".chat-message-row[data-menu-open] .bubble", ".chat-menu-actions"] },
+  { id: "read-aloud-download", path: "/dev/preview/ReadAloudButton", query: { chrome: "0", variant: "consent" },
+    devices: composerDevices, measure: [".read-aloud-sheet", ".storage-confirm-actions"] },
+  { id: "read-aloud-ring", path: "/dev/preview/ReadAloudButton", query: { chrome: "0", variant: "progress" },
+    devices: composerDevices, measure: [".read-aloud-play", ".read-aloud-ring"] },
+  { id: "read-aloud-details", path: "/dev/preview/ReadAloudButton", query: { chrome: "0", variant: "progress" },
+    devices: composerDevices, click: ".read-aloud-play", measure: [".read-aloud-sheet", ".read-aloud-sheet progress"] },
+  { id: "sketch-multiple-strokes", hash: "chats", fresh: true, devices: composerDevices,
+    steps: [openVoiceChat,
+      { click: 'role=button[name="Add a sketch"]', waitFor: ".drawing-surface" },
+      ...[[.23, .22], [.45, .46], [.73, .72]].map(([from, to]) => ({
+        draw: ".drawing-surface", from: [.15, from], to: [.82, to],
+      }))],
+    measure: [".drawing-surface", ".drawing-tools"] },
   { id: "chat-sketch-editor", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [{ click: 'role=button[name="Add a sketch"]', waitFor: "dialog.sketch-editor" }],
@@ -697,6 +716,13 @@ export const STATES = [
       { click: 'role=button[name="Create demo profile"s]' },
       { click: 'role=button[name="Skip for now"s]', waitFor: 'dialog .signal-sources' },
     ], measure: ["dialog .signal-import h1", "dialog .signal-sources", "dialog .contact-import-privacy"] },
+  { id: "post-composer-questionnaire", path: "/dev/preview/PostComposer", explicit: true, devices: ["iphone", "ipad", "mac"],
+    query: { chrome: "0", variant: "questionnaire" }, measure: [".post-poll-editor", ".post-poll-editor fieldset"] },
+  { id: "post-poll-voted", path: "/dev/preview/PostPoll", explicit: true, devices: ["iphone", "ipad", "mac"],
+    query: { chrome: "0", variant: "firstBallot" },
+    steps: [{ click: 'role=radio[name=/The Harbour/]' }, { click: 'role=radio[name=/Sunday/]' },
+      { click: 'role=button[name="Submit answers"]', waitFor: 'text=Answers saved.' }],
+    measure: [".post-poll", ".post-poll fieldset", ".poll-option"] },
   { id: "post-composer-audioClip", path: "/dev/preview/PostComposer", explicit: true, devices: ["iphone", "ipad", "mac"],
     query: { chrome: "0", variant: "audioClip" }, measure: [".composer-audio", ".composer-tools"] },
   { id: "post-audio-recorder", path: "/dev/preview/PostAudioRecorder", explicit: true, devices: ["iphone", "ipad", "mac"],
@@ -782,7 +808,16 @@ export const STATES = [
   // testWhereWeMetPinsCardAndLegend screenshots people-map-met, people-map-met-card).
   { id: "people-map-met", hash: "people", fresh: true, click: ".view-fab", measure: [".people-map", ".people-map-legend", ".people-map-legend button", ".people-map-pin.met", ".people-map-badge.met"] },
   { id: "people-map-met-card", hash: "people", fresh: true, click: [".view-fab", 'role=button[name="Lena, where you met"]'], measure: [".people-map-met-card", ".people-map-met-card .who", ".people-map-met-card .where", ".people-map-met-card .when", ".people-map-met-open"] },
-  { id: "people-filter", hash: "people", click: [".view-fab", ".filter-fab"], measure: [".filter-panel", ".filter-panel-header h2", ".filter-panel-header button", ".filter-search", ".filter-search input", ".filter-sort-option span", ".filter-panel .tabs button", ".interest-options span", ".filter-hint", ".filter-panel-footer .button"] },
+  { id: "people-filter", hash: "people", devices: composerDevices, fresh: true, click: ".filter-fab", measure: [".filter-panel", ".filter-panel-header h2", ".filter-panel-header button", ".filter-search", ".filter-search input", ".filter-panel select", ".filter-panel .tabs button", ".interest-options span", ".filter-hint", ".filter-panel-footer .button"] },
+  { id: "people-filter-setup", hash: "people", devices: composerDevices, fresh: true,
+    steps: [
+      { click: ".filter-fab" },
+      { click: "text=Add your languages first to filter by languages" },
+      { fill: ".people-filter-setup input", value: "English" },
+      { click: ".people-setup-tabs button:last-child" },
+      { click: "text=Copy from public" },
+    ],
+    measure: [".people-filter-setup", ".people-setup-tabs", ".people-filter-setup input"] },
   // A contact saved through the form (same entries as ContactProfileUITests), then its
   // unified profile after the "saved" toast. Fresh reload: starts from an empty demo state.
   { id: "contact-profile", hash: "add_contact", fresh: true, steps: [
@@ -1062,7 +1097,7 @@ STATES.push(
       { click: 'role=button[name="Save"]', waitFor: ".report-error" },
     ], measure: [...editDialogMeasure, ".report-error"],
   })),
-  ...[["post-edit-history", "previousVersions"], ["post-edit-history-guest", "guestHistory"]].map(([id, variant]) => ({
+  ...[["post-edit-history", "previousVersions"], ["post-edit-history-guest", "guestHistory"], ["post-edit-history-shared", "sharedHistory"]].map(([id, variant]) => ({
     id, path: "/dev/preview/PostCard", query: { chrome: "0", variant },
     devices: guestSocialDevices, explicit: true, steps: [
       { click: 'role=button[name="Post options"]' },
@@ -1534,7 +1569,7 @@ async function main() {
           let failed = false;
           for (const step of state.steps ?? []) {
             try {
-              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.wheel ?? step.top ?? step.followLink ?? step.click).first();
+              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.draw ?? step.wheel ?? step.top ?? step.followLink ?? step.click).first();
               if (step.fill) await target.fill(step.value);
               // Open the link a field shows in this tab (share links: the key rides in the fragment).
               else if (step.followLink) {
@@ -1544,6 +1579,14 @@ async function main() {
                 await page.goto(next.href);
               }
               else if (step.top) await page.evaluate(() => window.scrollTo(0, 0));
+              else if (step.draw) {
+                const box = await target.boundingBox();
+                const point = ([x, y]) => [box.x + box.width * x, box.y + box.height * y];
+                await page.mouse.move(...point(step.from));
+                await page.mouse.down();
+                await page.mouse.move(...point(step.to), { steps: 12 });
+                await page.mouse.up();
+              }
               else if (step.wheel) {
                 await target.hover();
                 await page.mouse.wheel(0, step.deltaY);

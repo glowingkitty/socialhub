@@ -13,15 +13,16 @@
 import Foundation
 
 /// Relationship filter of the People filter panel (web `CircleFilter`).
-public enum CircleFilter: String, Sendable, CaseIterable {
-    case all, close, met, following, discover
+public enum CircleFilter: String, Codable, Sendable, CaseIterable {
+    case all, connections, close, met, following, discover
 
     /// Labels of the "Connections" tabs, in web order.
     public var label: String {
         switch self {
         case .all: L10n.People.filterNearby
         case .close: L10n.People.filterClose
-        case .met: L10n.People.filterMet
+        case .connections: L10n.People.filterConnections
+        case .met: L10n.People.filterConnected
         case .following: L10n.People.filterFollowing
         case .discover: L10n.People.filterDiscover
         }
@@ -151,7 +152,7 @@ public enum PeopleDirectory {
         case .all, .discover: true
         // Demo filler is never a connection (CircleOrder.relation).
         case .close: CircleOrder.relation(person) == .close
-        case .met: CircleOrder.isMet(person)
+        case .met, .connections: CircleOrder.isMet(person)
         case .following: person.following
         }
     }
@@ -307,6 +308,16 @@ public enum PeopleDirectory {
         return near.isEmpty ? pins : near
     }
 
+    public static func meetingKind(_ person: Person, contacts: [SavedContact]) -> PeopleMeeting? {
+        let record = person.id.hasPrefix(contactPrefix)
+            ? contacts.first { contactPrefix + $0.id == person.id }
+            : PrivateMessengers.record(for: person.id, in: contacts)
+        let place = record?.meetingPlace ?? person.meetingPlace
+        if normalize(place?.name) == "online" { return .online }
+        if let kind = person.meetingKind { return kind }
+        return !DemoFiller.isDemoFiller(person) && (person.connected || place != nil) ? .inPerson : nil
+    }
+
     // MARK: The whole page (PeoplePage.tsx)
 
     public struct Query: Sendable {
@@ -314,8 +325,9 @@ public enum PeopleDirectory {
         public var interests: [String] = []
         public var search: String = ""
         public var sort: ListSort = .nearby
-        public init(filter: CircleFilter = .all, interests: [String] = [], search: String = "", sort: ListSort = .nearby) {
-            self.filter = filter; self.interests = interests; self.search = search; self.sort = sort
+        public var filters = PeopleFilters()
+        public init(filter: CircleFilter = .all, interests: [String] = [], search: String = "", sort: ListSort = .nearby, filters: PeopleFilters = .init()) {
+            self.filter = filter; self.interests = interests; self.search = search; self.sort = sort; self.filters = filters
         }
     }
 
@@ -328,10 +340,10 @@ public enum PeopleDirectory {
         public var fillerPending: Bool = false
     }
 
-    static func matchesSearch(_ search: String, person: Person) -> Bool {
+    static func matchesSearch(_ search: String, person: Person, met: Bool, includeInterests: Bool) -> Bool {
         let place = person.homeCity ?? person.location
         let current = person.connected ? (person.currentCity ?? "") : ""
-        let interests = Interests.keys(of: person, met: CircleOrder.isMet(person)).map(Interests.label).joined(separator: " ")
+        let interests = includeInterests ? Interests.keys(of: person, met: met).map(Interests.label).joined(separator: " ") : ""
         return SearchText.matches(search, person.name, person.tagline, place, current, person.country, interests)
     }
 
@@ -341,7 +353,8 @@ public enum PeopleDirectory {
     public static func build(available: [Person], contacts: [SavedContact], me: Person, query: Query, seed: String,
                              grouper: ListGrouper, guestPreview: Bool = false, connections: [Person] = [],
                              publicProfiles: [Person] = [], publicDistances: [String: Int] = [:],
-                             fillerLast: Bool = false, fillerReady: Bool = true) -> Result {
+                             fillerLast: Bool = false, fillerReady: Bool = true,
+                             events: [EventItem] = [], spaces: [SpaceItem] = [], conversations: [Conversation] = []) -> Result {
         let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
         // Your interests (public and private), compared with others' on this device only.
         let mine = Interests.ownMatchKeys(me)
@@ -349,22 +362,50 @@ public enum PeopleDirectory {
         // the real people in its own trailing groups and shows under Nearby and Discover only
         // (web PeoplePage `fillerMatches`).
         let fillerOf: (Person) -> Bool = { (guestPreview || fillerLast) && DemoFiller.isDemoFiller($0) }
+        let ownProfile = PeopleFilterProfile.allowed(me, met: true)
+        let active = query.filters.enabled(for: ownProfile, grouper: grouper)
+        let sharedEvents = Set(events.flatMap { event in
+            if event.live == true {
+                return event.going ? event.rsvp?.connectionsGoing.map(\.id) ?? [] : []
+            }
+            return event.going ? event.attendees : []
+        })
+        let sharedCommunities = Set(spaces.filter(\.saved).flatMap(\.visitors)
+                                    + conversations.filter { $0.community != nil }.flatMap(\.personIds))
+        let onlineContacts = Set(conversations.compactMap { chat -> String? in
+            guard chat.group == nil, chat.personIds.count == 1, let peer = chat.personIds.first else { return nil }
+            let authors = Set(chat.messages.filter { $0.system == nil }.map(\.authorId))
+            return authors.contains(me.id) && authors.contains(peer) ? peer : nil
+        })
+        func matchesProfile(_ person: Person) -> Bool {
+            let meeting = meetingKind(person, contacts: contacts) ?? (onlineContacts.contains(person.id) ? .online : nil)
+            let profile = PeopleFilterProfile.allowed(person, met: person.connected && meeting == .inPerson)
+            return active.matches(profile: profile, own: ownProfile, grouper: grouper, meeting: meeting,
+                                  sharedEvent: sharedEvents.contains(person.id), sharedCommunity: sharedCommunities.contains(person.id))
+        }
+        func maySeePrivate(_ person: Person) -> Bool {
+            person.connected && meetingKind(person, contacts: contacts) == .inPerson
+        }
+        func interestsMatch(_ person: Person) -> Bool {
+            let met = maySeePrivate(person)
+            return Interests.matches(Interests.keys(of: person, met: met), query.interests)
+        }
         let matches = available.filter { person in
             (!fillerOf(person) || query.filter == .all || query.filter == .discover)
                 && relationMatches(person, query.filter)
-                && Interests.matches(Interests.keys(of: person, met: CircleOrder.isMet(person)), query.interests)
-                && matchesSearch(search, person: person)
+                && matchesProfile(person) && interestsMatch(person)
+                && matchesSearch(search, person: person, met: maySeePrivate(person), includeInterests: !mine.isEmpty)
         }
         // Imports appear in All until a meeting is recorded.
-        let contactsShown = (query.filter == .all || query.filter == .met) && query.interests.isEmpty
+        let contactsShown = (query.filter == .all || query.filter == .connections || query.filter == .met) && query.interests.isEmpty
         // Private records linked to a SocialHub profile show on that person, not as their own card.
         let contactMatches: [SavedContact] = contactsShown ? PrivateMessengers.ownContacts(contacts, people: available + connections).filter { contact in
             if query.filter == .met && ContactBook.importedWithoutMeeting(contact) { return false }
             let found = contactCities(contact)
-            return SearchText.matches(search, displayName(contact), found.home.joined(separator: " "), found.met, contact.meetingPlace?.name)
+            return matchesProfile(contactPerson(contact)) && SearchText.matches(search, displayName(contact), found.home.joined(separator: " "), found.met, contact.meetingPlace?.name)
         } : []
         let context = context(for: me)
-        let liveConnections = connections.filter { $0.connected && SearchText.matches(search, $0.name) }
+        let liveConnections = connections.filter { $0.connected && relationMatches($0, query.filter) && matchesProfile($0) && interestsMatch($0) && matchesSearch(search, person: $0, met: maySeePrivate($0), includeInterests: !mine.isEmpty) }
         let ordered = CircleOrder.ordered(matches, seed: seed)
         let real = ordered.filter { !fillerOf($0) }
         let ownCards = guestPreview ? contactMatches.map(contactPerson) + liveConnections : contactCards(contactMatches)
@@ -372,7 +413,7 @@ public enum PeopleDirectory {
         // `publicProfiles`): after your own cards and circles, before the filler, in directory
         // order; never someone already listed (a connection, someone you follow) or twice.
         var seenPublic = Set((ownCards + real + (available + connections).filter(\.connected)).map { PublicDirectory.accountId($0.id) })
-        let publicShown = publicProfiles.filter { seenPublic.insert(PublicDirectory.accountId($0.id)).inserted }
+        let publicShown = publicProfiles.filter { matchesProfile($0) && interestsMatch($0) && seenPublic.insert(PublicDirectory.accountId($0.id)).inserted }
         // The filler waits for the directory's last page (`fillerReady`); a loading row stands in.
         let filler = fillerReady ? ordered.filter(fillerOf) : []
         let shown = ownCards + real + publicShown + filler
@@ -419,7 +460,7 @@ public enum PeopleDirectory {
             }
         }
         let pins = mapPins(shown, contacts: contacts, cityPoint: { grouper.knownCity($0) })
-        let interests = Interests.options(available.map { Interests.keys(of: $0, met: CircleOrder.isMet($0)) }, mine: mine)
+        let interests = Interests.options((available + connections + publicProfiles).map { Interests.keys(of: $0, met: maySeePrivate($0)) }, mine: mine)
         return Result(groups: groups, pins: pins, interests: interests,
                       fillerPending: !fillerReady && ordered.contains(where: fillerOf))
     }

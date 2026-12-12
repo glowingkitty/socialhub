@@ -72,6 +72,8 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     /// A connection's private interests, from their end-to-end encrypted private profile
     /// (`private_profile_refresh`); nil until read.
     public var privateInterests: [String]? = nil
+    public var filterProfile: PeopleFilterProfile? = nil
+    public var privateFilterProfile: PeopleFilterProfile? = nil
     /// A connection's "about me" and home city from the same private profile (About me).
     public var privateAbout: String? = nil
     public var privateHomeCity: String? = nil
@@ -319,6 +321,7 @@ public final class LiveSession {
     public internal(set) var ownPrivateName: String?
     /// Your "about me" and home city for people you've met (`shared.note` / `shared.home_city`;
     /// web real.ts `demo.me.privateAbout` / `privateHomeCity`); nil when none.
+    public internal(set) var ownPrivateFilterProfile: PeopleFilterProfile?
     public internal(set) var ownPrivateAbout: String?
     public internal(set) var ownPrivateHomeCity: String?
     /// Check ids of custom tags that passed the public check in this session, by folded text.
@@ -935,6 +938,10 @@ public final class LiveSession {
         for row in rows {
             let id = remember(row["peer"])
             connected[id] = row["close"].bool ?? false
+            if let index = people.firstIndex(where: { $0.id == id }) {
+                let profile = row["peer"]["filter_profile"]
+                people[index].filterProfile = profile.isNull ? nil : PeopleFilterProfile(wire: profile)
+            }
             connectedAt[id] = row["connected_at"].string
             // A connection without public interests has none (the field is left out then).
             interests[id] = Interests.fromWire(row["peer"]["interests"])

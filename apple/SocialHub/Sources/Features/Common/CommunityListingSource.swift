@@ -9,10 +9,11 @@ struct CommunityListingSource: View {
     @Environment(\.theme) private var theme
     let source: ListingSource
     var website: String? = nil
+    var space = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(L10n.Places.communityListing)
+            Text(space ? L10n.Places.spaceListing : L10n.Places.communityListing)
                 .font(.lexend(13.6)).foregroundStyle(theme.muted)
             if let website, let url = URL(string: website) {
                 linkButton("\(L10n.Places.website) ↗", url: url, label: L10n.Places.website, identifier: // i18n-ignore: arrow only

@@ -255,6 +255,7 @@ private struct DrawingTouchSurface: UIViewRepresentable {
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
             guard let touch = tracked, touches.contains(touch) else { return }
             tracked = nil
+            point?(touch.location(in: self))
             end?(true)
         }
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -284,7 +285,7 @@ private struct DrawingPointerSurface: NSViewRepresentable {
         private func location(_ event: NSEvent) -> CGPoint { convert(event.locationInWindow, from: nil) }
         override func mouseDown(with event: NSEvent) { point?(location(event)) }
         override func mouseDragged(with event: NSEvent) { point?(location(event)) }
-        override func mouseUp(with event: NSEvent) { end?() }
+        override func mouseUp(with event: NSEvent) { point?(location(event)); end?() }
         override func magnify(with event: NSEvent) {
             guard let zoom else { super.magnify(with: event); return }
             zoom(1 + event.magnification, location(event))

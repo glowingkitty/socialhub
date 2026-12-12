@@ -20,15 +20,30 @@ private let pillDark = Color(red: 0.114, green: 0.114, blue: 0.122)
 struct CallLayer: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        if let calls = model.calls, let call = calls.current {
-            if calls.minimized {
-                CallPillView()
-            } else if call.group != nil {
-                GroupCallScreenView(call: call, calls: calls)
-            } else {
-                CallScreenView(call: call, calls: calls, partner: model.person(call.personId))
+        Group {
+            if let calls = model.calls, let call = calls.current {
+                if calls.minimized {
+                    CallPillView()
+                } else if call.group != nil {
+                    GroupCallScreenView(call: call, calls: calls)
+                } else {
+                    CallScreenView(call: call, calls: calls, partner: model.person(call.personId))
+                }
             }
         }
+        // Call sounds (CallTonePlayer.swift): ringback, connect chime, end tones; the Mac and the
+        // demo also ring for incoming calls (iPhone and iPad ring through CallKit).
+        .onChange(of: model.calls?.current) { old, new in
+            CallTonePlayer.shared.update(from: old, to: new, systemRings: Self.systemRings(model.calls))
+        }
+    }
+
+    private static func systemRings(_ calls: (any CallSurface)?) -> Bool {
+        #if os(iOS)
+        return calls is CallEngine
+        #else
+        return false
+        #endif
     }
 }
 
@@ -454,6 +469,13 @@ struct CallScreenView: View {
     }
 
     @ViewBuilder private func controls(ended: Bool, video: Bool) -> some View {
+        if let offer = model.leaveMessages.offer(call) {
+            LeaveMessageButton(kind: offer) { model.leaveMessage(call) }
+        }
+        callButtons(ended: ended, video: video)
+    }
+
+    @ViewBuilder private func callButtons(ended: Bool, video: Bool) -> some View {
         let size: CGFloat = video ? 56 : 68
         let labelInk: Color? = video ? .white : nil
         HStack(spacing: video ? 14 : 28) {
@@ -495,6 +517,33 @@ struct CallScreenView: View {
                     .accessibilityFocused($focusPrimary)
             }
         }
+    }
+}
+
+/// "Leave a voice message" / "Record a video message" on an unanswered outgoing call (FaceTime;
+/// LeaveMessage.swift; web `.call-leave-message`): an accent pill above the call buttons.
+struct LeaveMessageButton: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    let kind: LeaveMessageKind
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: kind == .video ? "video.fill" : "mic.fill").font(.system(size: 17, weight: .semibold))
+                Text(kind == .video ? L10n.Calls.recordVideoMessage : L10n.Calls.leaveVoiceMessage)
+                    .font(.lexend(15, .semibold))
+            }
+            .foregroundStyle(theme.inverse)
+            .padding(.horizontal, 20).frame(minHeight: 44)
+            .background(Capsule().fill(theme.accent))
+            .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, 10)
+        .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+        .accessibilityIdentifier("call-leave-message")
+        .accessibilityValue(kind.rawValue)
     }
 }
 

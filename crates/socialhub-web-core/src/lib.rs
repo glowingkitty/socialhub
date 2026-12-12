@@ -346,6 +346,17 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 self.call("profile", &json!({}), None)?
             }
+            "profile_private_filter_set" => {
+                self.signed_in()?;
+                let field = arg(args, "field")?;
+                let value = &args["value"];
+                if self.client.token.is_null() {
+                    self.client.set_private_filter_field(field, value)?;
+                } else {
+                    self.authed(|c| c.set_private_filter_field(field, value))?;
+                }
+                self.call("profile", &json!({}), None)?
+            }
             // The private name only (`{"name"}`, empty clears it), part of the encrypted private
             // profile; connections get it in their next peer card. Same result as `profile`.
             "profile_private_name_set" => {
@@ -953,7 +964,7 @@ impl<T: Transport + Clone> Session<T> {
                 // Only the fields sent change (name, city, its centre, "about me", public links,
                 // the About me story's public items).
                 let mut body = json!({});
-                for key in ["name", "city", "city_point", "about", "links", "story"] {
+                for key in ["name", "city", "city_point", "about", "links", "story", "filter_profile"] {
                     if let Some(v) = args.get(key) {
                         body[key] = v.clone();
                     }
@@ -2305,6 +2316,9 @@ impl<T: Transport + Clone> Session<T> {
                     if !media.is_empty() {
                         payload["media"] = json!(media);
                     }
+                    if !args["poll"].is_null() {
+                        payload["poll"] = args["poll"].clone();
+                    }
                     if let Some(paid) = paid {
                         payload["paid_partnership"] = json!(paid);
                     }
@@ -2317,6 +2331,18 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 self.client.persist()?;
                 r
+            }
+            "post_poll" => {
+                let id = arg(args, "id")?;
+                if self.signed_in {
+                    self.authed(|c| c.post_poll(id))?
+                } else {
+                    self.client.post_poll(id)?
+                }
+            }
+            "post_poll_vote" => {
+                let answers: Vec<i32> = serde_json::from_value(args["answers"].clone())?;
+                self.authed(|c| c.vote_in_post_poll(arg(args, "id")?, &answers))?
             }
             "scheduled_posts" => self.authed(|c| c.scheduled_posts())?,
             "post_reschedule" => self.authed(|c| c.update_scheduled_post(arg(args, "id")?, arg(args, "scheduled_at")?, args["text"].as_str()))?,

@@ -204,6 +204,9 @@ struct GroupCallScreenView: View {
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("group-call-seat-note")
                 }
+                if let offer = model.leaveMessages.offer(call) {
+                    LeaveMessageButton(kind: offer) { model.leaveMessage(call) }
+                }
                 controls(ended: ended, cameraAvailable: cameraAvailable)
                     .padding(.bottom, 8)
             }

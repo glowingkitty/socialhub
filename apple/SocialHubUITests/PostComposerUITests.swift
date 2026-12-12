@@ -34,6 +34,36 @@ final class PostComposerUITests: SocialHubUITestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", value)).firstMatch
     }
 
+    func testQuestionnaireDraftAndBallot() {
+        snapshots("questionnaire") { app in
+            let question = element(app, "post-poll-question-0")
+            waitFor(question)
+            XCTAssertEqual(question.value as? String, "What should we call the neighbourhood garden?")
+            XCTAssertTrue(element(app, "share-post").isEnabled)
+        }
+
+        let app = preview("questionnaire")
+        element(app, "share-post").tap()
+        let latest = app.buttons.matching(identifier: "latest-own-row")
+            .matching(NSPredicate(format: "label CONTAINS %@", "What should we call the neighbourhood garden?")).firstMatch
+        waitFor(latest)
+        latest.tap()
+        let first = app.buttons["post-poll-choice-0-0"]
+        let second = app.buttons["post-poll-choice-1-1"]
+        let submit = app.buttons["post-poll-submit"]
+        waitFor(submit)
+        XCTAssertFalse(submit.isEnabled)
+        first.tap()
+        XCTAssertFalse(submit.isEnabled)
+        second.tap()
+        XCTAssertTrue(submit.isEnabled)
+        submit.tap()
+        waitFor(element(app, "post-poll-saved"))
+        XCTAssertTrue(first.isSelected)
+        XCTAssertFalse(submit.isEnabled)
+        snapshot(app, "\(device)-light-post-poll-voted")
+    }
+
     func testAudioClipDraft() {
         snapshots("audioClip") { app in
             let include = element(app, "post-include-audio")

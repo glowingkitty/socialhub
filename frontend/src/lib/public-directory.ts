@@ -13,6 +13,8 @@ import { publicPhotoUrl } from "./backend/public-posts";
 import { isBlocked } from "./blocks";
 import { demo } from "./demo";
 import { rememberIdentityKey } from "./generated-avatar";
+import { fromWire } from "./interests";
+import type { PeopleFilterProfile } from "./people-filters";
 import { knownCity } from "./places";
 import { cropFromWire, type WireCrop } from "./profile-backgrounds";
 import { observable } from "./store";
@@ -29,6 +31,8 @@ export interface DirectoryEntry {
   background_version: number | null;
   background_crop: WireCrop | null;
   message_requests: boolean;
+  filter_profile?: PeopleFilterProfile | null;
+  interests?: Parameters<typeof fromWire>[0];
   signing_public_key?: string;
   /** Only when one person is fetched (`/public/people/{id}`): public "about me" and links. */
   about?: string | null;
@@ -57,6 +61,8 @@ export async function loadPublicDetails(person: Person, fetchOne?: (id: string) 
     const entry = await (fetchOne ?? publicPersonFetch)(person.id.slice(ACCOUNT_PREFIX.length));
     // Listed: the profile is public, so it can be shared (lib/profile-share.ts).
     person.publicDirectory = true;
+    person.filterProfile = entry.filter_profile ?? { city: entry.city ?? undefined };
+    person.interests = fromWire(entry.interests);
     person.publicAbout = entry.about ?? undefined;
     person.publicLinks = entry.links ?? [];
     person.publicStory = entry.story ?? [];
@@ -83,7 +89,8 @@ export function nearOf(city: string | undefined | null, point?: GeoPoint | null)
 /** The signed-in viewer's own public name and city (Edit profile); its centre sorts People. */
 export const ownPublic = observable({ name: null as string | null, city: null as string | null, point: null as GeoPoint | null,
   about: null as string | null, links: [] as import("./backend/types").PublicLink[], loaded: false });
-export function applyPublicProfile(fields: { name: string | null; city: string | null; city_point: [number, number] | null; about?: string | null; links?: import("./backend/types").PublicLink[]; story?: import("./about-story").WireStoryItem[] }) {
+export function applyPublicProfile(fields: { filter_profile?: PeopleFilterProfile | null; name: string | null; city: string | null; city_point: [number, number] | null; about?: string | null; links?: import("./backend/types").PublicLink[]; story?: import("./about-story").WireStoryItem[] }) {
+  demo.me.filterProfile = { city: fields.city ?? undefined, ...fields.filter_profile };
   ownPublic.name = fields.name;
   ownPublic.city = fields.city;
   if (fields.about !== undefined) ownPublic.about = fields.about;
@@ -189,6 +196,8 @@ export function directoryPerson(entry: DirectoryEntry, mode: DirectoryMode): Per
   rememberIdentityKey(id, entry.signing_public_key);
   const fields = {
     name: entry.name || entry.username,
+    filterProfile: { city: entry.city ?? undefined, ...entry.filter_profile },
+    interests: fromWire(entry.interests),
     handle: `@${entry.username}`,
     location: entry.city ?? "",
     homeCity: entry.city ?? undefined,
@@ -207,7 +216,7 @@ export function directoryPerson(entry: DirectoryEntry, mode: DirectoryMode): Per
     Object.assign(existing, existing.connected ? { ...fields, name: existing.name } : fields);
     return existing;
   }
-  const person: Person = { id, cover: "", tagline: "", about: "", connected: false, following: false, mutual: 0, interests: [], ...fields };
+  const person: Person = { id, cover: "", tagline: "", about: "", connected: false, following: false, mutual: 0, ...fields };
   demo.people.push(person);
   return person;
 }

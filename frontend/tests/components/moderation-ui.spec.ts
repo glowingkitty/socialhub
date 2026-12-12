@@ -112,6 +112,16 @@ test('edit history shows prior versions to a reader in newest-first order', asyn
   await expect(dialog).toHaveCount(0);
 });
 
+test('a private share link shows only its edit history action', async ({ page }) => {
+  await preview(page, 'PostCard', 'sharedHistory');
+  await page.getByRole('button', { name: 'Post options' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText('Edit history');
+  await page.getByRole('menuitem', { name: 'Edit history' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit history' });
+  await expect(dialog.getByRole('listitem')).toHaveCount(2);
+  await expect(dialog.getByRole('listitem').last()).toContainText('Meet for tea on Saturday.');
+});
+
 test('a guest can view edit history without report or edit actions', async ({ page }) => {
   await preview(page, 'PostCard', 'guestHistory');
   await page.getByRole('button', { name: 'Post options' }).click();

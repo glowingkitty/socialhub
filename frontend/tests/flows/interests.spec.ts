@@ -8,7 +8,7 @@ const chips = (page: Page) => page.locator('.interest-chip-row').first();
 
 async function openFilter(page: Page, section: string) {
   await page.getByRole('button', { name: 'Search and filter', exact: true }).click();
-  return page.getByRole('dialog', { name: `Filter ${section === 'spaces' ? 'communities' : section}`, exact: true });
+  return page.getByRole('dialog', { name: `Filter ${section}`, exact: true });
 }
 
 test('own profile: pick by synonym, add own tags (checked, at most five), save as public or private', async ({ page }) => {
@@ -113,7 +113,7 @@ test('People: Interests filter in the existing menu, with the count badge; priva
 
   panel = await openFilter(page, 'people');
   await panel.getByRole('group', { name: 'Interests' }).getByRole('checkbox', { name: /^Board games/ }).check();
-  await panel.getByRole('tab', { name: 'Connected people', exact: true }).click();
+  await panel.getByRole('tab', { name: 'Connected', exact: true }).click();
   await panel.getByRole('button', { name: 'Show results', exact: true }).click();
   await expect(trigger.locator('.filter-count')).toHaveText('3');
   await expect(page.locator('[data-person-id="christopher"]').first()).toBeAttached();

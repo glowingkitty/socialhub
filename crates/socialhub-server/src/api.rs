@@ -188,13 +188,17 @@ fn public_post_view(row: PublicPostRow) -> Value {
             })
         })
         .collect();
-    json!({
+    let mut view = json!({
         "id": row.id, "author_id": row.author_id, "username": row.username,
         "text": row.payload["text"], "created_at": row.created_at, "edited_at": row.edited_at,
         "signing_public_key": row.signing_public_key, "photo_version": row.photo_version,
         "location": row.payload["location"], "media": media, "labels": row.labels,
         "crosspost_links": row.crosspost_links, "profile_pinned_at": row.profile_pinned_at,
-    })
+    });
+    if row.payload["poll"].is_object() {
+        view["poll"] = row.payload["poll"].clone();
+    }
+    view
 }
 
 const PUBLIC_POST_SELECT: &str =

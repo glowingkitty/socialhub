@@ -354,6 +354,54 @@ Like Signal: every call, voice or video, outgoing or incoming, 1:1 or group, is 
 - macOS: no CallKit, VoIP push or call Picture in Picture (the call window stays open beside
   other windows). The web is unchanged.
 
+## Leave a message (owner, 12 Dec 2026)
+
+Like FaceTime: when you call and nobody answers, the call screen offers to leave a message.
+- **When**: an outgoing call that is still ringing after **5 seconds**; at once when it was
+  declined, busy, missed or couldn't connect. A group call only while **nobody has joined** (and
+  when it ended with nobody joining). Never on an answered call, an incoming one or one you ended.
+  Such an unanswered call **stays on screen** with the button and Close until you choose; every
+  other ended call clears itself after 2.5 seconds (`keepsEndedScreen`, web and Apple).
+- **Voice calls**: "Leave a voice message". Tapping it ends the call attempt (history: cancelled),
+  opens the chat and starts the voice recorder at once with the call's already open microphone
+  (pause, resume, cancel, send). It goes out as a normal end-to-end encrypted voice message with
+  its transcript.
+- **Video calls**: "Record a video message". The chat camera opens in Video mode on the front
+  camera, using the call's open camera and microphone, starts recording by itself and stops after
+  at most **60 seconds** ("Video message · up to 60 seconds"); stopping shows the media preview and
+  Send sends it as an encrypted video.
+- Web: `lib/calls/leave-message.ts` (the rules), `CallScreen`/`GroupCallScreen` (the button),
+  `ChatCamera` (`message` mode), the engine's `leaveMessage()` hands over the live tracks. Apple:
+  SocialHubKit `LeaveMessage` (the same rules), `LeaveMessageButton` in `CallViews.swift`,
+  `AppModel.leaveMessage`, `ChatCameraRequest.messageSeconds`.
+- Demo: the simulated person answers unless `?callAnswer=never|decline|busy` (Apple
+  `-SHCallAnswer never|decline|busy`). Tests: `tests/flows/call-leave-message.spec.ts`,
+  `CallTonesTests` (kit), `CallLeaveMessageUITests`.
+- Apple differences (allowed): iPhone and iPad open the system camera for the video message (front
+  camera, Video mode, 60-second limit; you start the recording there, an OS-owned flow). The voice
+  recorder and the Mac's camera open their own microphone and camera right after the call's are
+  released (already allowed, so no prompt): WebRTC's audio unit and capturer can't be handed to
+  AVAudioRecorder or AVCaptureSession.
+
+## Call sounds (owner, 12 Dec 2026)
+
+Generated in code on every platform (no audio files, no copyrighted tones; web
+`lib/calls/ringtone.ts`, Apple SocialHubKit `CallTones.swift` and the app's `CallTonePlayer`).
+- **Ringback** while your call rings: the familiar European ringing tone, 425 Hz, 1 second on and
+  4 seconds off, from the moment you tap Call until it is answered, declined, fails or the
+  45-second ring time runs out.
+- **Connect**: a soft rising two-note chime when the call connects.
+- **Ends**: busy is three 425 Hz pulses (0.5 s on, 0.5 s off); declined and failed three short
+  falling notes; anything else a short falling pair.
+- **Incoming**: iPhone and iPad ring with the system ringtone through CallKit, which follows the
+  silent switch, Focus and Do Not Disturb like any call. The web rings in the page (two short
+  chords) along with the notification; the Mac (no CallKit) rings in the app the same way.
+- **Route**: on iPhone and iPad the tones play through the call's audio session, which CallKit
+  activates (earpiece, speaker, Bluetooth, CarPlay); a tone asked for earlier waits for it. The
+  demo there uses ambient audio, which honours the silent switch. The web uses Web Audio, unlocked
+  in the tap that starts or answers the call (autoplay rules); until a page has had a tap, an
+  incoming call shows its sheet and notification without sound.
+
 ## Privacy
 
 What the server keeps (`calls` table, 30 days like delivered messages, then deleted): call id,

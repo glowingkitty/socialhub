@@ -198,6 +198,12 @@ export async function refreshConnections() {
   const following = new Set(people.map(rememberPerson));
   const connections = new Map(rows.map(({ peer, close }) => [rememberPerson(peer), close]));
   const connectedAt = new Map(rows.map(({ peer, connected_at }) => [personId(peer.id), connected_at ?? undefined]));
+  for (const peer of [...people, ...rows.map(({ peer }) => peer)]) {
+    const person = demo.people.find(({ id }) => id === personId(peer.id));
+    if (person && JSON.stringify(person.filterProfile) !== JSON.stringify(peer.filter_profile ?? undefined)) {
+      person.filterProfile = peer.filter_profile ?? undefined;
+    }
+  }
   for (const person of demo.people) {
     if (!person.id.startsWith(AUTHOR_PREFIX)) continue;
     person.following = following.has(person.id);
@@ -249,6 +255,8 @@ async function refreshPeerInterests() {
     peerInterestsAt.set(person.id, now);
     try {
       const { shared } = await core<{ shared: SharedProfile }>("private_profile_refresh", { peer_id: person.id.slice(AUTHOR_PREFIX.length) });
+      if (JSON.stringify(person.privateFilterProfile) !== JSON.stringify(shared.filter_profile ?? undefined))
+        person.privateFilterProfile = shared.filter_profile ?? undefined;
       const keys = fromWire(shared.interests);
       if (keys.join("\n") !== (person.privateInterests ?? []).join("\n")) person.privateInterests = keys;
       // Their "about me" and home city for people they've met (About me).
@@ -271,6 +279,7 @@ async function refreshOwnInterests(account?: { interests?: CorePerson["interests
   try {
     const { shared } = await core<{ shared?: SharedProfile }>("profile");
     demo.me.privateInterests = fromWire(shared?.interests);
+    demo.me.privateFilterProfile = shared?.filter_profile ?? undefined;
     // About me: the text and home city for people you've met (end-to-end encrypted).
     demo.me.privateAbout = shared?.note?.trim() || undefined;
     demo.me.privateHomeCity = shared?.home_city?.name?.trim() || undefined;
@@ -843,6 +852,7 @@ function toPost(p: CorePost): Post | null {
     ...(p.crosspost_links?.length ? { crosspostLinks: p.crosspost_links } : {}),
     ...(p.revision ? { revision: p.revision } : {}),
     ...(p.edited_at ? { editedAt: p.edited_at } : {}),
+    ...(p.poll ? { poll: p.poll } : {}),
     ...(p.profile_pinned_at ? { profilePinnedAt: p.profile_pinned_at } : {}),
     ...(p.paid_partnership ? { paidPartnership: true } : {}),
   };
@@ -2214,7 +2224,9 @@ const realBackend: Backend = {
       const result = await core<CrosspostResult>("crosspost", { post_id: id, channels, mode: "schedule" });
       return channels.every((channel) => result.crossposts?.some((job) => job.channel_id === channel && job.status === "queued"));
     },
-    async publish({ text, audience, location, media, audio, paidPartnership, scheduleAt }, progress) {
+    poll: (id) => core("post_poll", { id }),
+    voteInPoll: (id, answers) => core("post_poll_vote", { id, answers }),
+    async publish({ text, audience, location, media, audio, paidPartnership, scheduleAt, poll }, progress) {
       const place = location ? { precision: location.precision, label: location.label, lat_e6: Math.round(location.latitude * 1e6), lon_e6: Math.round(location.longitude * 1e6) } : null;
       const visuals = media ?? [];
       const items = audio ? [...visuals, audio] : visuals;
@@ -2222,7 +2234,7 @@ const realBackend: Backend = {
       // On an error the uploads stay, so trying again doesn't send them again.
       const handles = await uploads.ready(items, progress, audience === "public");
       progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
-      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, drawings: visuals.map((item) => item.drawing && JSON.stringify(item.drawing)), audio_transcript: audio?.transcript, video_minutes: videoMinutes(visuals), schedule_at: scheduleAt, ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
+      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, drawings: visuals.map((item) => item.drawing && JSON.stringify(item.drawing)), audio_transcript: audio?.transcript, ...(poll ? { poll } : {}), video_minutes: videoMinutes(visuals), schedule_at: scheduleAt, ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
       // `post` used the handles, whatever the outcome.
       uploads.consumed(items.map(({ id }) => id));
       const status = (result.status as PublishResult["status"]) ?? "published";
@@ -2266,9 +2278,9 @@ const realBackend: Backend = {
       await refreshFeed();
     },
     async openShared(token, key) {
-      let view: CorePost;
+      let view: CorePost & { previous_versions?: { revision: number; created_at: string; text: string; place: string | null }[] };
       try {
-        view = await core<CorePost>("shared_post_open", { token, key });
+        view = await core<typeof view>("shared_post_open", { token, key });
       } catch {
         // Stopped, expired or a cut-off link: the same plain answer for all of them.
         return null;
@@ -2283,6 +2295,10 @@ const realBackend: Backend = {
         time: new Date(view.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
         // Shown without any audience label (PostCard `sharedLink`).
         audience: "public", liked: false, likes: 0, comments: [],
+        editedAt: view.edited_at ?? undefined,
+        previousVersions: view.previous_versions?.map(({ revision, created_at, text, place }) => ({
+          revision, createdAt: created_at, text, place: place ?? undefined,
+        })),
         ...(location ? { location } : {}),
       };
       const authorId = view.author_id ? personId(view.author_id) : undefined;
@@ -2484,6 +2500,11 @@ const realBackend: Backend = {
     async set(shared) {
       await ensureGuestIdentity("share");
       return (await core<{ shared?: SharedProfile }>("profile_shared_set", { shared })).shared ?? {};
+    },
+    async setFilterProfile(field, value) {
+      await ensureGuestIdentity("share");
+      const { shared } = await core<{ shared?: SharedProfile }>("profile_private_filter_set", { field, value });
+      demo.me.privateFilterProfile = shared?.filter_profile ?? undefined;
     },
     async setName(name) {
       await ensureGuestIdentity("share");

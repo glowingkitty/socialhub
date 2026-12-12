@@ -263,6 +263,12 @@ struct PostCard: View {
             if let clip = item.audioClip {
                 PostAudioPlayer(clip: clip, postID: item.id, autoplay: !shared, covered: fullscreen) { clipPlaying = $0 }
             }
+            if let poll = item.poll, item.status == nil {
+                PostPollView(definition: poll, canVote: !model.guest.active && !shared && !PublicPreviewAPI.isPublicAuthor(item.authorId),
+                             load: { try await model.pollResults(for: item) },
+                             vote: { try await model.vote(in: item, answers: $0) })
+                    .id(item.id)
+            }
             if PostAI.hasAi(item) { aiNote(item) }
             if !shared || item.audience == "public" {
                 ForEach(model.state.projects.filter { project in
@@ -402,7 +408,7 @@ struct PostCard: View {
 
     /// Delete your own post or report someone else's (web `canManage`).
     private func showsOptions(_ item: Post) -> Bool {
-        guard !shared else { return false }
+        if shared { return item.editedAt != nil && item.previousVersions?.isEmpty == false }
         if PublicPreviewAPI.isPublicAuthor(item.authorId) { return item.editedAt != nil }
         return model.canManagePost(item)
     }

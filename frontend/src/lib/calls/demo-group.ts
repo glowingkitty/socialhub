@@ -6,13 +6,20 @@
  * an account's group call writes ("Group voice call started", "Group voice call · 4 min").
  */
 import { demo, personById, saveDemo } from "#lib/demo";
-import { callLabel, calls, GROUP_SEATS, type CallEnd, type CallMedia, type CallParticipant, type CallView } from "./state";
+import { callLabel, calls, keepsEndedScreen, GROUP_SEATS, type CallEnd, type CallMedia, type CallParticipant, type CallView } from "./state";
 import type { CallRecord } from "#lib/types";
-import { endTone, startTone, stopTone } from "./ringtone";
+import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { demoCamera } from "./demo-media";
 
 const DEMO_CODE = { emoji: ["🦊", "🎸", "🌵", "⚓"], names: ["fox", "guitar", "cactus", "anchor"] };
 const JOIN_MS = Number(import.meta.env.VITE_SOCIALHUB_DEMO_CALL_ANSWER_MS) || 1600;
+/**
+ * How the simulated people react to your call: answer (default), never answer, decline or be
+ * busy (a group: anything but answer means nobody joins). Tests and proofs set it with
+ * `?callAnswer=never|decline|busy` (CallLayer) for "Leave a message" (leave-message.ts).
+ */
+export type DemoCallAnswer = "answer" | "never" | "decline" | "busy";
+export const demoCallAnswer = { mode: "answer" as DemoCallAnswer };
 
 export function createDemoGroupCalls() {
   let timers: ReturnType<typeof setTimeout>[] = [];
@@ -53,7 +60,7 @@ export function createDemoGroupCalls() {
       stream: video && meSeated ? demoCamera(who.name, index % 4) : null,
     }];
     if (call.phase !== "active") {
-      stopTone();
+      connectTone();
       call.phase = "active";
       call.startedAt = Date.now();
       call.code = DEMO_CODE;
@@ -85,7 +92,7 @@ export function createDemoGroupCalls() {
     const seconds = call.startedAt ? Math.round((Date.now() - call.startedAt) / 1000) : 0;
     stopStream(call.streams.local);
     call.group.participants.forEach((p) => { if (!p.self) stopStream(p.stream); });
-    endTone();
+    endTone(reason);
     call.phase = "ended";
     call.ended = reason;
     call.camera = false;
@@ -95,7 +102,7 @@ export function createDemoGroupCalls() {
     delete calls.running[call.chatId];
     calls.current = { ...call };
     later(2500, () => {
-      if (calls.current?.id === call.id) calls.current = null;
+      if (calls.current?.id === call.id && !keepsEndedScreen(calls.current)) calls.current = null;
       calls.minimized = false;
     });
   }
@@ -129,7 +136,7 @@ export function createDemoGroupCalls() {
       if (!call) return;
       clear();
       startTone("ringback");
-      enter(call, media === "video", members(chatId).slice(0, 4), JOIN_MS);
+      enter(call, media === "video", demoCallAnswer.mode === "answer" ? members(chatId).slice(0, 4) : [], JOIN_MS);
     },
     incoming(chatId: string, video = false) {
       if (calls.current && calls.current.phase !== "ended") return;

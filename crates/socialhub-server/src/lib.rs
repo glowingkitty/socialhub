@@ -45,6 +45,7 @@ pub mod pairing;
 pub mod passkeys;
 mod photo_app_attest;
 mod photo_confirmation;
+mod post_polls;
 pub mod privacy;
 mod private_profile;
 pub mod profile_image_backfill;
@@ -107,6 +108,7 @@ pub fn app(state: AppState) -> Router {
         .merge(notifications::router())
         .merge(media::router())
         .merge(social::router())
+        .merge(post_polls::router())
         .merge(crosspost::router())
         .merge(share_links::router())
         .merge(gatherings::router())
