@@ -232,7 +232,8 @@ private struct ProfilePan: UIGestureRecognizerRepresentable {
             guard let pan = recognizer as? UIPanGestureRecognizer, let window = pan.view?.window else { return false }
             let travel = pan.translation(in: window)
             let startX = pan.location(in: window).x - travel.x
-            return ProfilePaging.acceptsPan(startX: startX, dx: travel.x, dy: travel.y)
+            let direction = travel == .zero ? pan.velocity(in: window) : travel
+            return ProfilePaging.acceptsPan(startX: startX, dx: direction.x, dy: direction.y)
         }
 
         // Axis rejection lets the enclosing vertical scroll view take over immediately.
@@ -241,7 +242,7 @@ private struct ProfilePan: UIGestureRecognizerRepresentable {
                                shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
             guard other is UIPanGestureRecognizer, let scroll = other.view as? UIScrollView,
                   let view = recognizer.view else { return false }
-            return view.isDescendant(of: scroll)
+            return view === scroll || view.isDescendant(of: scroll)
         }
     }
 }

@@ -1,6 +1,7 @@
 export default async function steps(page, { device, caption, checkpoint }) {
-  await page.goto(new URL("/profile", page.url()).href);
   const bar = page.getByRole("tablist", { name: "Profile sections" });
+  if (!(await bar.count())) await page.goto(new URL("/profile", page.url()).href);
+  await bar.waitFor();
   const selected = bar.locator('[aria-selected="true"]');
   const tabs = bar.getByRole("tab");
   const second = await tabs.nth(1).getAttribute("data-tab");
