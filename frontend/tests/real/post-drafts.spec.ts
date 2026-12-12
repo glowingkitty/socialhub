@@ -96,14 +96,10 @@ test('drafts are encrypted, synced to a second device with their photo, kept apa
     await expect(laptopComposer.getByRole('textbox', { name: 'Your post' })).toHaveValue('Picnic by the canal');
     const photo = laptopComposer.getByRole('img', { name: 'photo uploaded' });
     await expect(photo).toBeVisible({ timeout: 30_000 });
-    // The accessible image is the tile; the decrypted picture is the <img> inside it.
+    // The check mark sits beside the preview; the decrypted picture is the tile's <img>.
+    const picture = laptopComposer.getByRole('img', { name: "Photo preview", exact: true });
     await expect
-      .poll(() =>
-        photo.evaluate((tile) => {
-          const img = tile instanceof HTMLImageElement ? tile : tile.querySelector('img');
-          return !!img && img.complete && img.naturalWidth > 0;
-        }),
-      )
+      .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
       .toBe(true);
     await laptop.screenshot({ path: info.outputPath('laptop-opened.png'), scale: 'css' });
     captions.endStep('The laptop opens the same draft. Its photo is decrypted on the laptop.');
