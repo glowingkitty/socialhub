@@ -1460,8 +1460,10 @@ public final class DemoCallEngine: CallSurface {
         if current?.phase != .ended { current?.camera = on; mediaRevision += 1 }
     }
     public func switchCamera() async {
-        guard current?.camera == true else { return }
-        current?.facing = current?.facing == .front ? .back : .front
+        // Read first: `current?.facing = current?.facing …` reads `current` while writing it,
+        // which Swift's exclusivity check aborts on (crash on Switch camera in a demo call).
+        guard current?.camera == true, let facing = current?.facing else { return }
+        current?.facing = facing == .front ? .back : .front
         mediaRevision += 1
     }
     public func setScreen(_ on: Bool) async { if current?.phase == .active, supportsScreenShare { current?.screen = on } }
