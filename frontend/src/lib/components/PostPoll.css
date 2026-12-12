@@ -38,7 +38,7 @@
   font-size: .875rem;
   font-variant-numeric: tabular-nums;
 }
-.post-poll-editor input {
+.post-poll-editor :is(input, textarea) {
   width: 100%;
   min-width: 0;
   min-height: 2.5rem;
@@ -49,6 +49,9 @@
   padding: .35rem .5rem;
   font: inherit;
   font-size: 1rem;
+}
+.post-poll-editor textarea {
+  resize: vertical;
 }
 .post-poll-editor .poll-editor-actions {
   display: flex;

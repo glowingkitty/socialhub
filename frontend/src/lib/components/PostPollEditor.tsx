@@ -22,7 +22,7 @@ export default function PostPollEditor({ poll, disabled, requiresPublic, onChang
     {requiresPublic && <p role="status">{t("posts.pollPublic")}</p>}
     {poll.questions.map((question, index) => <fieldset key={index} disabled={disabled}>
       <legend>{t("posts.pollQuestion", { number: index + 1 })}</legend>
-      <input type="text" maxLength={160} aria-label={t("posts.pollQuestion", { number: index + 1 })}
+      <textarea rows={2} maxLength={160} aria-label={t("posts.pollQuestion", { number: index + 1 })}
         value={question.prompt} onChange={(event) => edit(index, { ...question, prompt: event.currentTarget.value })} />
       {question.options.map((option, choice) => <div className="poll-editor-row" key={choice}>
         <input type="text" maxLength={80}
