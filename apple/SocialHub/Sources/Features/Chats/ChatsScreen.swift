@@ -26,9 +26,7 @@ struct ChatsScreen: View {
     @State private var chooserOpen = false
     /// "New group" (from the chooser; GroupViews.swift).
     @State private var newGroupOpen = false
-    @State private var newCommunityOpen = false
     @State private var joinedCommunities: [ChatCommunity] = []
-    @State private var communityRefresh = 0
     /// Chat actions: the archived view, the one open swipe row, the "⋯" menu, an open dialog.
     @State private var showArchived = false
     @State private var openRow: String?
@@ -80,7 +78,7 @@ struct ChatsScreen: View {
                             !model.state.conversations.contains { $0.community?.id == community.id }
                         }, id: \.id) { community in
                             CommunityChatRow(community: community, unread: 0, initiallyExpanded: false,
-                                             open: { model.openedCommunityId = community.id }) { EmptyView() }
+                                             open: { model.communitySheet = .detail(community.id) }) { EmptyView() }
                         }
                     }
                     // No rows yet and no sync confirmed the list: skeleton rows, never "no chats".
@@ -105,7 +103,7 @@ struct ChatsScreen: View {
             if chooserOpen {
                 NewChatChooser(close: closeChooser, newGroup: openNewGroup, newCommunity: model.guest.live?.canCreateGroups == true ? {
                     closeChooser()
-                    newCommunityOpen = true
+                    model.communitySheet = .create(space: nil)
                 } : nil)
                     .transition(.opacity)
                     .zIndex(2)
@@ -115,25 +113,13 @@ struct ChatsScreen: View {
                     .transition(.opacity)
                     .zIndex(2)
             }
-            if newCommunityOpen {
-                CommunityCreateView(initialSpace: nil, close: { newCommunityOpen = false }, created: {
-                    newCommunityOpen = false
-                    model.openedCommunityId = $0
-                })
-                .zIndex(3)
-            }
-            if let community = model.openedCommunityId {
-                CommunityDetailView(id: community, close: { model.openedCommunityId = nil }, joined: { communityRefresh += 1 })
-                    .id(community)
-                    .zIndex(3)
-            }
             if let dialog, let chat = model.conversation(dialog.chatId) {
                 dialogView(dialog.kind, chat: chat, now: now)
                     .transition(.opacity)
                     .zIndex(3)
             }
         }
-        .task(id: model.state.conversations.count + communityRefresh) {
+        .task(id: model.state.conversations.count + model.communityRevision) {
             guard let live = model.guest.live, live.isSignedIn else { return }
             if let rows = try? await live.joinedCommunities() {
                 joinedCommunities = rows.compactMap { row in
@@ -236,7 +222,7 @@ struct ChatsScreen: View {
             CommunityChatRow(community: community, unread: unread, initiallyExpanded: isOpen(entry.channels),
                              photo: entry.channels.first { $0.title == "General" }?.group?.photo,
                              preview: entry.chat.messages.last?.text, time: entry.chat.messages.last?.time,
-                             open: model.guest.isLive ? { model.openedCommunityId = community.id } : nil) {
+                             open: model.guest.isLive ? { model.communitySheet = .detail(community.id) } : nil) {
                 ForEach(entry.channels) { channel in row(channel, now: now) }
             }
         } else {

@@ -512,12 +512,30 @@ struct AppShell: View {
             // The open post menu sits over everything under its card's options button.
             .blur(radius: model.postMenu != nil || model.commentMenu != nil || model.peopleSetupField != nil ? 7 : 0)
             .animation(Motion.small(reduced: reduced), value: model.postMenu != nil || model.commentMenu != nil)
-            .accessibilityHidden(model.peopleSetupField != nil)
+            .accessibilityHidden(model.peopleSetupField != nil || model.communitySheet != nil)
             .overlay {
                 if let field = model.peopleSetupField {
                     PeopleFilterSetupSheet(field: field)
                         .id(field)
                         .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .overlay {
+                switch model.communitySheet {
+                case .create(let space):
+                    CommunityCreateView(initialSpace: space, close: { model.communitySheet = nil }, created: { id in
+                        model.communityRevision += 1
+                        model.communitySheet = .detail(id)
+                    })
+                case .detail(let id):
+                    CommunityDetailView(id: id, close: { model.communitySheet = nil }, joined: { model.communityRevision += 1 })
+                        .id(id)
+                case .editSpace(let id):
+                    if let space = model.space(id) {
+                        SpaceEditView(space: space, close: { model.communitySheet = nil })
+                    }
+                case nil:
+                    EmptyView()
                 }
             }
             .animation(Motion.small(reduced: reduced), value: model.peopleSetupField != nil)

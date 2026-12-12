@@ -695,7 +695,7 @@ final class AppModel: DemoStateHolder {
            !id.isEmpty, id.utf8.count <= 80,
            id.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95 }) {
             select(.chats)
-            openedCommunityId = id
+            communitySheet = .detail(id)
             return
         }
         guard let destination = OwnPostDestination(url: url) else { return }
@@ -707,7 +707,14 @@ final class AppModel: DemoStateHolder {
         openOwnPost(destination)
     }
 
-    var openedCommunityId: String?
+    enum CommunitySheet: Equatable {
+        case create(space: String?)
+        case detail(String)
+        case editSpace(String)
+    }
+
+    var communitySheet: CommunitySheet?
+    var communityRevision = 0
 
     func clearOwnPostTarget() {
         guard case .ownPost? = topRoute, var stack = routes[paneOwner] else { return }

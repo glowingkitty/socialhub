@@ -386,7 +386,7 @@ export default function ChatsPage({
         onOpen={backend().communities ? () => { state.communityId = community.id; } : undefined}
         photo={channels.find(channel => channel.title === "General")?.group?.photo}
         lastActivity={latest?.text}
-        time={latest ? messageTime(latest, now) : undefined}
+        time={latest ? messageTime(latest, now.getTime()) : undefined}
         initialExpanded={channels.some((channel) => channel.id === selected?.id)}>
         {channels.map(row)}
       </CommunityChatRow>

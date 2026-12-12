@@ -28,10 +28,6 @@ struct SpaceDetailScreen: View {
         }
     }
     @State private var tab: Tab = .about
-    @State private var newCommunity = false
-    @State private var editingSpace = false
-    @State private var selectedCommunity: String?
-    @State private var communitiesRevision = 0
 
     var body: some View {
         ScrollViewReader { reader in
@@ -41,19 +37,6 @@ struct SpaceDetailScreen: View {
                 } else {
                     GatheringUnavailable(kind: .space)
                 }
-            }
-        }
-        .overlay {
-            if newCommunity {
-                CommunityCreateView(initialSpace: spaceId, close: { newCommunity = false }, created: {
-                    newCommunity = false
-                    selectedCommunity = $0
-                    communitiesRevision += 1
-                })
-            } else if editingSpace, let space = model.space(spaceId) {
-                SpaceEditView(space: space, close: { editingSpace = false })
-            } else if let selectedCommunity {
-                CommunityDetailView(id: selectedCommunity, close: { self.selectedCommunity = nil })
             }
         }
     }
@@ -84,7 +67,7 @@ struct SpaceDetailScreen: View {
             actions(space, reader: reader)
                 .padding(.bottom, websiteInfo || model.isFiller(space: space) ? 16 : 32)
             if space.owned == true {
-                Button(L10n.Spaces.editSpace) { editingSpace = true }
+                Button(L10n.Spaces.editSpace) { model.communitySheet = .editSpace(space.id) }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("space-edit")
             }
@@ -131,8 +114,9 @@ struct SpaceDetailScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
             case .communities:
-                SpaceCommunitiesView(space: space.id, create: { newCommunity = true }, open: { selectedCommunity = $0 })
-                    .id(communitiesRevision)
+                SpaceCommunitiesView(space: space.id, create: { model.communitySheet = .create(space: space.id) },
+                                     open: { model.communitySheet = .detail($0) })
+                    .id(model.communityRevision)
             }
         }
     }
