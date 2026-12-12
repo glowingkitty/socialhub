@@ -116,7 +116,7 @@ final class PeopleTests: XCTestCase {
     /// a connection with one shows it; the core place round-trips (web contact-map.ts).
     func testLivePeerHomeAddress() throws {
         let place: JSONValue = ["label": "Example Street 1, Berlin", "street": "Example Street", "housenumber": "1",
-                                "city": "Berlin", "latitude": 52.52, "longitude": 13.405]
+                                "city": "Berlin", "latitude": .number(52.52), "longitude": .number(13.405)]
         let home = try XCTUnwrap(LiveContactMap.homeAddress(place))
         XCTAssertEqual(home.point?.latitude, 52.52)
         XCTAssertEqual(LiveContactMap.homeAddress(LiveContactMap.place(home)), home)
