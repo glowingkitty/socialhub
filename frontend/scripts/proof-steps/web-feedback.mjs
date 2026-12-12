@@ -26,7 +26,9 @@ export default async function (page, { checkpoint, caption, armAudio }) {
   await expect(sheet.getByRole("link", { name: "Get the app" }))
     .toHaveAttribute("href", "https://testflight.apple.com/join/fhNxjpA7");
   caption("The received message opens a blurred sheet with the TestFlight link.");
+  await sheet.evaluate((dialog) => Promise.all(dialog.getAnimations().map((animation) => animation.finished)));
   await checkpoint("read-aloud");
+  await page.waitForTimeout(2000); // Keep the invitation readable in the recording.
   await sheet.getByRole("button", { name: "Close", exact: true }).click();
   const clip = await armAudio('[data-message-id="first-unread-voice"] audio');
   await voice.getByRole("button", { name: "Play voice message" }).click();
