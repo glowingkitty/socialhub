@@ -15,8 +15,8 @@ const second: CallTranscriptSection = {
     { speaker: LENA, at: 4, text: "Good idea, I’ll message him tonight." },
   ],
 };
-const item = (sections: CallTranscriptSection[], extra: Partial<NonNullable<Message["callTranscript"]>> = {}) => ({
-  otherName: "Lena",
+const item = (sections: CallTranscriptSection[], extra: Partial<NonNullable<Message["callTranscript"]>> = {}, summaryPending = false) => ({
+  otherName: "Lena", summaryPending,
   message: {
     id: `transcript-${sections.length}`, authorId: LENA, time: "14:05",
     text: sections.length === 1 ? "Call transcript · 1 section" : `Call transcript · ${sections.length} sections`,
@@ -29,4 +29,5 @@ export const variants = {
   oneSection: item([first]),
   empty: item([{ startedAt: START, seconds: 6, lines: [] }]),
   truncated: item([first], { truncated: true, media: "video" }),
+  roughPending: item([first], { rough: true, call: "c1" }, true),
 };

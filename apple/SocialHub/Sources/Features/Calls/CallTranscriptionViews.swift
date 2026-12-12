@@ -97,7 +97,7 @@ struct CallTranscribeArea: View {
 
     var body: some View {
         if call.phase == .active, let t = call.transcribe {
-            let text = CallTranscribeText.status(t, me: call.me) { $0 == call.me ? L10n.Calls.you : call.title }
+            let text = CallTranscribeText.status(t, me: call.me) { id in id == call.me ? L10n.Calls.you : call.group?.participants.first { $0.id == id }?.name ?? call.title }
             if t.status == .asked {
                 VStack(spacing: 6) {
                     Text(CallTranscribeText.prompt).font(.lexend(15, .semibold)).foregroundStyle(theme.ink)
@@ -152,14 +152,70 @@ struct CallTranscribeArea: View {
     }
 }
 
+/// The AI sparkle (web `Sparkle` in CallSummary.tsx): the same original four-point shapes.
+struct CallSummarySparkle: View {
+    var size: CGFloat = 15
+    var body: some View {
+        Canvas { context, canvas in
+            let s = canvas.width / 16
+            var path = Path()
+            func star(_ points: [(CGFloat, CGFloat)]) {
+                path.move(to: CGPoint(x: points[0].0 * s, y: points[0].1 * s))
+                for point in points.dropFirst() { path.addLine(to: CGPoint(x: point.0 * s, y: point.1 * s)) }
+                path.closeSubpath()
+            }
+            star([(6, 3.5), (7.5, 8), (12, 9.5), (7.5, 11), (6, 15.5), (4.5, 11), (0, 9.5), (4.5, 8)])
+            star([(13, 0.5), (14, 3.5), (16, 4.5), (14, 5.5), (13, 8.5), (12, 5.5), (10, 4.5), (12, 3.5)])
+            context.fill(path, with: .foreground)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A call's AI summary in its message bubble (web `CallSummary`): the sparkle, "AI summary of the
+/// call", the bullets made on a participant's device, and which on-device model made them.
+struct CallSummaryView: View {
+    @Environment(\.theme) private var theme
+    let summary: CallSummaryRecord
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                CallSummarySparkle()
+                Text(L10n.Calls.summaryTitle).font(.lexend(15, .bold))
+            }
+            .foregroundStyle(theme.ink)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            ForEach(Array(summary.bullets.enumerated()), id: \.offset) { _, bullet in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("•").font(.lexend(14.5)) // i18n-ignore: bullet glyph
+                    Text(bullet).font(.lexend(14.5)).fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(theme.ink)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("call-summary-bullet")
+            }
+            Text(summary.note).font(.lexend(12)).foregroundStyle(theme.muted)
+        }
+        .frame(minWidth: 220, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("call-summary")
+    }
+}
+
 /// A call's transcript in its message bubble (web `CallTranscript`): one item per call with the
-/// sections, each expandable, and who said what ("You" or the person's name). No summaries.
+/// sections, each expandable, and who said what ("You" or the person's name). A rough one (made in
+/// a browser) says so; its AI summary is its own message, and until there is one a note says it
+/// comes once a device that can make one opens the chat (`summaryPending`).
 struct CallTranscriptView: View {
     @Environment(\.theme) private var theme
     let transcript: CallTranscriptRecord
     /// In a one-to-one chat: the other person's name for their lines.
     let otherName: String?
     let name: (String) -> String
+    var summaryPending = false
     @State private var open: Set<Int> = []
 
     var body: some View {
@@ -167,6 +223,10 @@ struct CallTranscriptView: View {
             Label { Text(transcript.title).font(.lexend(15, .bold)) } icon: { Image(systemName: "text.bubble") }
                 .foregroundStyle(theme.ink)
             Text(transcript.note).font(.lexend(12)).foregroundStyle(theme.muted)
+            if transcript.rough {
+                Text(L10n.Calls.transcriptRough).font(.lexend(12)).foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("call-transcript-rough")
+            }
             ForEach(Array(transcript.sections.enumerated()), id: \.offset) { index, section in
                 Divider().overlay(theme.line)
                 Button {
@@ -202,6 +262,15 @@ struct CallTranscriptView: View {
             }
             if transcript.truncated {
                 Text(L10n.Calls.transcriptTruncated).font(.lexend(12)).foregroundStyle(theme.muted)
+            }
+            if summaryPending {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    CallSummarySparkle(size: 12)
+                    Text(L10n.Calls.summaryPending).font(.lexend(12)).fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(theme.muted)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("call-transcript-summary-pending")
             }
         }
         .frame(minWidth: 220, alignment: .leading)

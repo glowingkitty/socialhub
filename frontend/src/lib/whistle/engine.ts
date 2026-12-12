@@ -61,7 +61,13 @@ declare global { interface Window { __socialhubRoughTranscript?: (language?: str
 export async function roughTranscript(audio: Blob, language?: string, onProgress: (share: number) => void = () => {}): Promise<RoughTranscript> {
   const stub = import.meta.env.VITE_SOCIALHUB_TEST ? window.__socialhubRoughTranscript : undefined;
   if (stub) { onProgress(1); return stub(language); }
-  const pcm = await samples16k(audio);
+  return roughTranscriptSamples(await samples16k(audio), language, onProgress);
+}
+
+/** A rough transcript of 16 kHz mono samples (a call's live audio, cut at pauses). The buffer is moved. */
+export async function roughTranscriptSamples(pcm: Float32Array, language?: string, onProgress: (share: number) => void = () => {}): Promise<RoughTranscript> {
+  const stub = import.meta.env.VITE_SOCIALHUB_TEST ? window.__socialhubRoughTranscript : undefined;
+  if (stub) { onProgress(1); return stub(language); }
   const id = next++;
   return new Promise((resolve, reject) => {
     waiting.set(id, { progress: onProgress, resolve, reject });

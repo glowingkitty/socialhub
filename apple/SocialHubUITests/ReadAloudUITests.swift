@@ -31,12 +31,15 @@ final class ReadAloudUITests: SocialHubUITestCase {
         first.tap()
         let confirm = app.buttons["confirm-ok"]
         waitFor(confirm)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "401 MB")).firstMatch.exists)
+        let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Supertonic 3")).firstMatch
+        waitFor(note)
+        XCTAssertNotNil(note.label.range(of: #"401\s*MB"#, options: .regularExpression), note.label)
         confirm.tap()
-        let ring = buttons.matching(NSPredicate(format: "label CONTAINS %@", "44%")).firstMatch
+        let ring = app.buttons["read-aloud-download-ring"]
         waitFor(ring)
-        XCTAssertTrue(ring.isEnabled)
-        let other = buttons.matching(NSPredicate(format: "label == %@", "Speak message")).firstMatch
+        XCTAssertTrue(ring.isEnabled, ring.label)
+        XCTAssertTrue(ring.label.contains("44"), ring.label)
+        let other = buttons.firstMatch
         waitFor(other)
         XCTAssertFalse(other.isEnabled)
         snapshot(app, "\(device)-light-read-aloud-ring")
@@ -44,11 +47,15 @@ final class ReadAloudUITests: SocialHubUITestCase {
         ring.tap()
         let cancel = app.buttons["read-aloud-download-cancel"]
         waitFor(cancel)
-        XCTAssertTrue(app.staticTexts["176.4 MB of 401.3 MB downloaded"].exists)
-        XCTAssertTrue(app.staticTexts["4.3 MB/s"].exists)
+        let amount = app.staticTexts["read-aloud-download-amount"]
+        let speed = app.staticTexts["read-aloud-download-speed"]
+        waitFor(amount)
+        waitFor(speed)
+        XCTAssertTrue(amount.label.contains("176.4") && amount.label.contains("401.3"), amount.label)
+        XCTAssertTrue(speed.label.contains("4.3"), speed.label)
         snapshot(app, "\(device)-light-read-aloud-details")
         cancel.tap()
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 4))
-        XCTAssertTrue(other.isEnabled)
+        XCTAssertTrue(buttons.firstMatch.isEnabled, "Read-aloud buttons should be enabled after cancellation")
     }
 }

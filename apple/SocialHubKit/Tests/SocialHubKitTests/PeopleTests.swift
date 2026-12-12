@@ -26,22 +26,28 @@ final class PeopleTests: XCTestCase {
                                      seed: "apple-reference", grouper: ListGrouper(knownCities: fixtures.knownCities))
     }
 
-    func testCombinedConnectionsPutCloseFriendsFirst() throws {
+    /// Default order (docs/specs/people-location.md; web flows/widening-circles.spec.ts).
+    func testInTownNowThenNewPeopleThenPeopleYouMetWhoLiveHere() throws {
         let result = build(try SocialHubKitTests.fixtures())
-        let group = try XCTUnwrap(result.groups.first)
-        XCTAssertEqual(group.key, "connections")
-        XCTAssertNil(group.heading?.kicker)
-        XCTAssertEqual(group.heading?.title, "Close friends & people you met")
-        let relations = group.items.map { CircleOrder.relation($0.person) }
+        let first = try XCTUnwrap(result.groups.first)
+        XCTAssertEqual(first.key, "in-town")
+        XCTAssertEqual(first.heading?.title, "In town now")
+        XCTAssertEqual(first.heading?.kicker, "Visiting Berlin")
+        // Close friends from Hamburg in Berlin (Lena) and Potsdam (Ava).
+        XCTAssertEqual(first.items.map(\.person.id).sorted(), ["ava", "lena"])
+        let keys = result.groups.map(\.key)
+        let local = try XCTUnwrap(keys.firstIndex(of: "met-local"))
+        XCTAssertGreaterThan(local, 1)
+        XCTAssertTrue(keys[1..<local].allSatisfy { $0.hasPrefix("circle-e:") })
+        let here = result.groups[local]
+        XCTAssertEqual(here.heading?.title, "People you've met who live here")
+        XCTAssertEqual(here.items.first?.person.id, "marco")
+        let relations = here.items.map { CircleOrder.relation($0.person) }
         XCTAssertEqual(relations, relations.filter { $0 == .close } + relations.filter { $0 == .met })
-        XCTAssertTrue(relations.contains(.close))
-        XCTAssertTrue(relations.contains(.met))
-        XCTAssertTrue(result.groups.dropFirst().allSatisfy { $0.key.hasPrefix("circle-e:") })
-        // Everyone you haven't met (followed, discovered, filler) comes last, never before a connection.
+        XCTAssertTrue(here.items.contains { $0.person.id == "christopher" })
+        XCTAssertTrue(keys[(local + 1)...].allSatisfy { $0.hasPrefix("circle-c:") || $0.hasPrefix("circle-d:") || $0.hasPrefix("filler:") })
         let flat = result.groups.flatMap(\.items).map(\.person)
-        let lastMet = try XCTUnwrap(flat.lastIndex { CircleOrder.isMet($0) })
-        let firstOther = try XCTUnwrap(flat.firstIndex { !CircleOrder.isMet($0) })
-        XCTAssertLessThan(lastMet, firstOther)
+        XCTAssertEqual(Set(flat.map(\.id)).count, flat.count)
         XCTAssertTrue(result.groups.contains { $0.key.hasPrefix("circle-e:") && $0.items.contains { $0.person.id == "jonas" } })
         XCTAssertTrue(flat.contains { $0.id == "amina" })
         XCTAssertFalse(flat.contains { DemoFiller.isDemoFiller($0) && CircleOrder.isMet($0) })
@@ -66,13 +72,14 @@ final class PeopleTests: XCTestCase {
         XCTAssertEqual(names, names.sorted { $0.localizedCompare($1) != .orderedDescending })
     }
 
-    func testContactAppearsOnceInConnectionsAndGetsAHomePin() throws {
+    func testContactAppearsOnceAmongPeopleYouMetAndGetsAHomePin() throws {
         let fixtures = try SocialHubKitTests.fixtures()
         let contact = SavedContact(id: "c1", name: "Ana Lopez", addedAt: "2026-10-20T10:00:00Z", homeCities: ["Berlin, Germany", "Potsdam, Germany"],
                                    homeAddress: HomeAddress(label: "Oranienstr. 1, Berlin", latitude: 52.5, longitude: 13.42))
         let result = build(fixtures, contacts: [contact])
-        let combined = try XCTUnwrap(result.groups.first)
-        XCTAssertEqual(combined.key, "connections")
+        // Berlin and Potsdam cards: once, with the people you've met who live here, after close friends.
+        let combined = try XCTUnwrap(result.groups.first { $0.key == "met-local" })
+        XCTAssertEqual(result.groups.flatMap(\.items).filter { $0.person.id == "contact:c1" }.count, 1)
         XCTAssertEqual(combined.items.filter { $0.person.id == "contact:c1" }.count, 1)
         XCTAssertNotEqual(combined.items.first?.person.id, "contact:c1")
         XCTAssertTrue(result.pins.contains { $0.id == "contact:c1" && $0.source == .contact && $0.homeBadge })
@@ -238,7 +245,7 @@ final class PeopleTests: XCTestCase {
         let berlin = try XCTUnwrap(section(of: "d-berlin")), lyon = try XCTUnwrap(section(of: "d-lyon"))
         let avalon = try XCTUnwrap(section(of: "d-avalon")), mystery = try XCTUnwrap(section(of: "d-mystery"))
         let none = try XCTUnwrap(section(of: "d-none"))
-        XCTAssertEqual(real[berlin].heading?.kicker, "Other people nearby")
+        XCTAssertEqual(real[berlin].heading?.kicker, "New people nearby")
         XCTAssertLessThan(berlin, lyon)
         XCTAssertLessThan(lyon, avalon, "Lyon (1050 km) before Avalon (2000 km), not A–Z")
         XCTAssertEqual(real[lyon].distanceKm, 1050)

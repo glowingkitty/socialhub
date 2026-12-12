@@ -132,6 +132,9 @@ final class AppModel: DemoStateHolder {
     var settingsModeration = false
     /// Map instead of list, per section (the map/list FAB).
     var mapMode: Set<AppSection> = []
+    /// Where you are shown to people you've met, on this device (AppModel+Location.swift).
+    var ownLocation = ProcessInfo.processInfo.arguments.contains("-SHResetOwnLocation")
+        ? OwnLocation.Stored() : OwnLocation.Stored.load(UserDefaults.standard.data(forKey: OwnLocation.storageKey))
     var postsGrid = false
     var postsLoudMode = false
     var profileViews: [String: ProfileViews] = [:]
@@ -806,7 +809,7 @@ final class AppModel: DemoStateHolder {
     }
 
     var grouper: ListGrouper { ListGrouper(knownCities: fixtures.knownCities) }
-    var here: String { state.me.currentCity ?? "Berlin" } // i18n-ignore: demo city (content)
+    var here: String { ownLocation.current?.city ?? state.me.currentCity ?? "Berlin" } // i18n-ignore: demo city (content)
 
     // MARK: Feedback
 

@@ -27,6 +27,8 @@ import { calls, keepsEndedScreen, type CallEnd, type CallMedia, type CallPartici
 import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { GROUP_CAPTURE, GROUP_VIDEO_LEVELS, groupVideoLevel } from "./group-levels";
 import { selectedIcePair } from "./ice-stats";
+import { canRequest, newSectionId, toggleAction, transcribeIdle, transcribeStep, transcriberOf, type TranscribeCap, type TranscribeEvent } from "./transcribe";
+import { browserCap, CallTranscriptRun, wireSections } from "./call-transcriber";
 export { GROUP_CAPTURE, GROUP_VIDEO_LEVELS, groupVideoLevel };
 
 type Core = <T = unknown>(op: string, args?: object) => Promise<T>;
@@ -40,7 +42,11 @@ export interface GroupCallRecord {
   answered_at?: string | null; ice_servers?: IceServer[]; participant?: string; post_quantum?: boolean;
 }
 interface Opened { seq: number; call_id: string; conversation_id: string; epoch_id: string; sender_id: string; signal: Signal }
-interface Signal { kind: string; from: string; to?: string; sdp?: string; candidate?: RTCIceCandidateInit; muted?: boolean; camera?: boolean; media?: string }
+interface Signal {
+  kind: string; from: string; to?: string; sdp?: string; candidate?: RTCIceCandidateInit; muted?: boolean; camera?: boolean; media?: string;
+  /** `transcribe` (transcribe.ts): its state, section and requester; `cap` carries level and power. */
+  state?: "request" | "allow" | "decline" | "active" | "paused" | "stop" | "cap"; section?: string; requester?: string; level?: number; power?: number;
+}
 
 export interface GroupDeps {
   core: Core;
@@ -114,6 +120,9 @@ interface Session {
   monitor?: ReturnType<typeof setInterval>;
   ringTimer?: ReturnType<typeof setTimeout>;
   codeFor: string;
+  /** This device's part of the call's transcript, and what it said it can do (transcribe.ts). */
+  run?: CallTranscriptRun;
+  cap?: TranscribeCap;
 }
 
 const HEARTBEAT_MS = 10_000;
@@ -195,6 +204,81 @@ export function createGroupCalls(deps: GroupDeps) {
       remoteCamera: others.some((p) => p.camera),
       relayed: s.peers.size ? relayed : null,
     });
+    syncTranscribe(s);
+  }
+
+  // ---- call transcription (docs/specs/voice-transcription.md "D. Calls") ------------------------
+  /** Everyone listed is a participant: who comes must allow, who goes is dropped (and handed over). */
+  function syncTranscribe(s: Session) {
+    if (s.view.phase !== "active" || !s.me) return;
+    const t = s.view.transcribe ?? transcribeIdle([s.me]);
+    if (!s.view.transcribe) update(s, { transcribe: t });
+    const now = new Set([s.me, ...s.listed.keys()]);
+    const came = [...now].filter((p) => !t.participants.includes(p));
+    for (const p of t.participants.filter((p) => !now.has(p))) applyTranscribe(s, { type: "leave", participant: p });
+    for (const p of came) applyTranscribe(s, { type: "join", participant: p });
+    if (came.some((p) => p !== s.me)) {
+      // Newcomers learn what this device can do, and (from the transcribing device) that a run is on.
+      if (s.cap) void send(s, { kind: "transcribe", state: "cap", level: s.cap.level, power: s.cap.power }).catch(() => {});
+      const after = s.view.transcribe!;
+      if (after.section && transcriberOf(after) === s.me) {
+        void send(s, { kind: "transcribe", state: after.status === "active" ? "active" : "paused", section: after.section, ...(after.requester ? { requester: after.requester } : {}) }).catch(() => {});
+      }
+    }
+  }
+  function applyTranscribe(s: Session, event: TranscribeEvent) {
+    const before = s.view.transcribe ?? transcribeIdle([s.me]);
+    const step = transcribeStep(before, event, s.me);
+    update(s, { transcribe: step.state, canTranscribe: canRequest(step.state) });
+    if (step.state.status === "asked" && before.status !== "asked") calls.minimized = false;
+    void transcriptRun(s).update(step.state, step.ended);
+  }
+  /** This browser hears its microphone and every participant's own audio stream (one per person). */
+  function transcriptRun(s: Session) {
+    s.run ??= new CallTranscriptRun(s.me, () => [
+      ...(s.mic ? [{ speaker: s.account, stream: s.mic, muted: () => s.view.muted }] : []),
+      ...[...s.peers.values()].flatMap((p) => p.audio?.srcObject instanceof MediaStream ? [{ speaker: p.account, stream: p.audio.srcObject }] : []),
+    ], () => {
+      // Transcribing failed here: level 0, so the next device takes over.
+      const power = s.cap?.power ?? 1;
+      s.cap = { level: 0, power };
+      applyTranscribe(s, { type: "cap", by: s.me, level: 0, power });
+      void send(s, { kind: "transcribe", state: "cap", level: 0, power }).catch(() => {});
+    });
+    return s.run;
+  }
+  async function announceCap(s: Session) {
+    const cap = await browserCap();
+    if (session !== s || s.view.phase !== "active") return;
+    s.cap = cap;
+    applyTranscribe(s, { type: "cap", by: s.me, ...cap });
+    void send(s, { kind: "transcribe", state: "cap", level: cap.level, power: cap.power }).catch(() => {});
+  }
+  /** Leaving: post the sections this browser transcribed (rough, end-to-end encrypted). */
+  async function postTranscript(s: Session) {
+    const sections = await s.run?.finish();
+    if (!sections?.length || !sections.some((x) => x.lines.length)) return;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        await deps.core("call_transcript_record", { chat_id: s.chatId, call_id: s.id, media: s.view.media, sections: wireSections(sections), rough: true });
+        break;
+      } catch {
+        await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+      }
+    }
+    await deps.refreshChat(s.chatId).catch(() => {});
+  }
+  function transcribe(action: "toggle" | "allow" | "decline") {
+    const s = session;
+    const t = s?.view.transcribe;
+    if (!s || !t || s.view.phase !== "active") return;
+    const state = action === "toggle" ? toggleAction(t, false) : t.status === "asked" ? action : null;
+    if (!state) return;
+    const section = state === "request" ? newSectionId() : t.section;
+    if (!section) return;
+    const requester = state === "request" ? s.me : t.requester;
+    void send(s, { kind: "transcribe", state, section, ...(requester ? { requester } : {}) }).catch(() => {});
+    applyTranscribe(s, { type: state, by: s.me, section });
   }
 
   // ---- signals ---------------------------------------------------------------------------------
@@ -292,6 +376,8 @@ export function createGroupCalls(deps: GroupDeps) {
         el.srcObject = new MediaStream([event.track]);
         p.audio = el;
         void el.play().catch(() => {});
+        // Transcribing here: this person's stream is heard too.
+        s.run?.source({ speaker: p.account, stream: el.srcObject });
       } else {
         p.stream = new MediaStream([event.track]);
         render(s);
@@ -311,8 +397,9 @@ export function createGroupCalls(deps: GroupDeps) {
         if (s.view.phase !== "active") {
           connectTone();
           if (s.ringTimer) clearTimeout(s.ringTimer);
-          update(s, { phase: "active", startedAt: Date.now() });
+          update(s, { phase: "active", startedAt: Date.now(), me: s.me, transcribe: transcribeIdle([s.me]) });
           void recordStarted(s);
+          void announceCap(s);
         }
         void sendMedia(s, p);
         void securityCode(s);
@@ -388,6 +475,7 @@ export function createGroupCalls(deps: GroupDeps) {
     const p = s.peers.get(id);
     if (!p) return;
     if (p.disconnectTimer) clearTimeout(p.disconnectTimer);
+    s.run?.source({ speaker: p.account, stream: null });
     p.pc.close();
     if (p.audio) p.audio.srcObject = null;
     p.stream?.getTracks().forEach((t) => t.stop());
@@ -596,6 +684,7 @@ export function createGroupCalls(deps: GroupDeps) {
     if (s.ringTimer) clearTimeout(s.ringTimer);
     const wasActive = s.view.phase === "active";
     update(s, { phase: "ended", ended: reason, camera: false, streams: { local: null, camera: null, screen: null } });
+    if (s.run) void postTranscript(s);
     endTone(reason);
     for (const id of [...s.peers.keys()]) closePeer(s, id);
     s.mic?.getTracks().forEach((t) => t.stop());
@@ -737,6 +826,15 @@ export function createGroupCalls(deps: GroupDeps) {
       return;
     }
     switch (sig.kind) {
+      case "transcribe":
+        if (!sig.state || s.view.phase !== "active") break;
+        if (sig.state === "cap") applyTranscribe(s, { type: "cap", by: sig.from, level: Number(sig.level ?? 0), power: Number(sig.power ?? 1) });
+        else if (sig.section) {
+          // A device not yet listed here (it just joined) still counts once the list catches up.
+          if (!s.view.transcribe?.participants.includes(sig.from) && s.listed.has(sig.from)) syncTranscribe(s);
+          applyTranscribe(s, { type: sig.state, by: sig.from, section: sig.section });
+        }
+        break;
       case "join":
         if (!s.listed.has(sig.from)) s.listed.set(sig.from, { account_id: o.sender_id, participant: sig.from, video: sig.media === "video", since: Date.now() });
         if (s.peers.has(sig.from)) closePeer(s, sig.from);
@@ -904,6 +1002,7 @@ export function createGroupCalls(deps: GroupDeps) {
       void sendMedia(s);
     },
     setCamera,
+    transcribe,
     async switchCamera() {
       const s = session;
       if (!s?.camera) return;

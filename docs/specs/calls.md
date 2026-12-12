@@ -292,8 +292,9 @@ keeps the seats and relays sealed signals, and **never carries media** (no media
   call"), as ordinary end-to-end encrypted messages with `call.group: true`. Lines of calls you
   didn't start name who started them ("Lena · 14:05"). Alone for 3 minutes after the others left,
   a device leaves by itself.
-- **Not in group calls (yet)**: screen sharing, call transcription, and the guest daily minutes
-  (guests are not group members).
+- **Not in group calls (yet)**: screen sharing and the guest daily minutes (guests are not group
+  members). Call transcription works in group calls since 12 Dec 2026: one elected device hears
+  every participant's stream (voice-transcription.md "Which device transcribes").
 
 ### Server-routed mode (later; not built)
 

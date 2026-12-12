@@ -6,9 +6,11 @@
  * (`&video=1` a video call, `&screen=1` Lena shares her screen once connected, `&transcribe=2`
  * Lena's app asks to transcribe the call, again after each stop, twice in all).
  *
- * Call transcription (transcribe.ts): the web can't transcribe, so in the demo the other person's
- * simulated app asks; it "transcribes" a scripted conversation while everyone allows, keeps each
- * stopped run as a section and puts the sections into the chat when the call ends.
+ * Call transcription (transcribe.ts): this browser says it can't transcribe (level 0) and the other
+ * person's simulated app says it has Apple Intelligence on a Mac (level 4), so every device elects
+ * that app. It asks (or allows when this browser asks), "transcribes" a scripted conversation while
+ * everyone allows, keeps each stopped run as a section, and when the call ends puts the sections and
+ * an AI summary made "on device" into the chat.
  */
 import { demo, saveDemo } from "#lib/demo";
 import { t } from "#lib/i18n";
@@ -17,7 +19,7 @@ import { callLabel, calls, keepsEndedScreen, type CallEnd, type CallEngine, type
 import type { CallRecord, CallTranscriptLine, CallTranscriptSection } from "#lib/types";
 import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { demoCamera, demoScreen } from "./demo-media";
-import { newSectionId, toggleAction, transcribeIdle, transcribeStep, type TranscribeEvent } from "./transcribe";
+import { canRequest, newSectionId, toggleAction, transcribeIdle, transcribeStep, transcriberOf, type TranscribeEvent } from "./transcribe";
 import { createDemoGroupCalls, demoCallAnswer } from "./demo-group";
 
 /** A fixed, plausible code for the demo (the real one comes from the call's keys). */
@@ -38,11 +40,13 @@ const SCRIPT: { peer: boolean; text: string }[] = [
   { peer: false, text: "Perfect, see you then." },
 ];
 
-export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, options?: { video?: boolean; screen?: boolean; transcribe?: number }): void } {
+export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, options?: { video?: boolean; screen?: boolean; transcribe?: number; peerCap?: number }): void } {
   let timers: ReturnType<typeof setTimeout>[] = [];
   let remoteScreenOnConnect = false;
   /** How many more times the simulated app asks to transcribe this call. */
   let asks = 0;
+  /** What the simulated person's device can do (`&peercap=`, default 4: Apple Intelligence on a Mac). */
+  let peerCap = 4;
   /** The simulated app's run and the sections it kept. */
   let run: { id: string; startedAt: number; lines: CallTranscriptLine[]; next: number } | null = null;
   let sections: CallTranscriptSection[] = [];
@@ -90,12 +94,18 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
     const before = c.transcribe;
     const { state, ended } = transcribeStep(before, event, "me");
     c.transcribe = state;
+    c.canTranscribe = canRequest(state);
     if (state.status === "asked" && before.status !== "asked") calls.minimized = false;
     if (ended && run?.id === ended) {
       sections.push({ startedAt: run.startedAt, seconds: Math.round((Date.now() - run.startedAt) / 1000), lines: run.lines });
       run = null;
     }
-    if (state.status === "active" && state.requester === "peer" && !run) {
+    // This browser asked: the simulated person allows after a moment.
+    if (state.status === "asking" && state.requester === "me" && before.status !== "asking") {
+      const section = state.section!;
+      later(ASK_MS, () => { if (calls.current?.transcribe?.section === section) apply({ type: "allow", by: "peer", section }); });
+    }
+    if (state.status === "active" && transcriberOf(state) === "peer" && !run) {
       run = { id: state.section!, startedAt: Date.now(), lines: [], next: 0 };
       lineTimer = setInterval(() => {
         const live = calls.current?.transcribe;
@@ -104,7 +114,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
         run.lines.push({ speaker: line.peer ? c.personId : "me", at: Math.round((Date.now() - run.startedAt) / 1000), text: line.text });
       }, LINE_MS);
     }
-    if (state.status === "off") {
+    if (state.status === "off" && before.status !== "off") {
       if (lineTimer) clearInterval(lineTimer);
       lineTimer = undefined;
       run = null;
@@ -130,8 +140,21 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       text: t("calls.transcriptTitle", { count: sections.length }),
       time: formatTime(now, { hour: "2-digit", minute: "2-digit" }),
       sentAt: now.toISOString(),
-      callTranscript: { media: call.media, sections },
+      callTranscript: { media: call.media, sections, call: call.id },
     });
+    // The elected app has Apple Intelligence: it summarizes on device at the end.
+    const heard = sections.flatMap((s) => s.lines.map((l) => l.text)).join(" ");
+    const bullets = [
+      /bikes|Saturday/.test(heard) ? "Saturday at nine at the market; Lena brings the bikes, you bring coffee." : null, // i18n-ignore: sample generated summary
+      /Sam/.test(heard) ? "Sam may join: Lena messages him tonight." : null, // i18n-ignore: sample generated summary
+    ].filter((b): b is string => !!b);
+    if (bullets.length) {
+      chat.messages.push({
+        id: `summary-${call.id}`, authorId: call.personId, text: t("calls.summaryTitle"),
+        time: formatTime(now, { hour: "2-digit", minute: "2-digit" }), sentAt: now.toISOString(),
+        callSummary: { call: call.id, bullets, model: "apple" },
+      });
+    }
     sections = [];
     saveDemo();
   }
@@ -175,6 +198,8 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       c.code = DEMO_CODE;
       c.relayed = calls.alwaysRelay;
       c.transcribe = transcribeIdle(["me", "peer"]);
+      apply({ type: "cap", by: "me", level: 0, power: 2 });
+      apply({ type: "cap", by: "peer", level: peerCap, power: 2 });
       record(c, "started", 0);
       askLater();
       if (c.media === "video") {
@@ -203,6 +228,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       clear();
       remoteScreenOnConnect = false;
       asks = 0;
+      peerCap = 4;
       sections = [];
       calls.current = call;
       calls.minimized = false;
@@ -230,6 +256,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       clear();
       remoteScreenOnConnect = !!options.screen;
       asks = Math.max(0, Math.min(5, options.transcribe ?? 0));
+      peerCap = Math.max(0, Math.min(4, options.peerCap ?? 4));
       sections = [];
       calls.current = call;
       calls.minimized = false;
@@ -274,10 +301,11 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
     },
     transcribe(action) {
       const t = calls.current?.transcribe;
-      if (calls.current?.phase !== "active" || !t?.section) return;
+      if (calls.current?.phase !== "active" || !t) return;
       const state = action === "toggle" ? toggleAction(t, false) : t.status === "asked" ? action : null;
-      if (!state || state === "request") return;
-      apply({ type: state, by: "me", section: t.section });
+      if (!state) return;
+      const section = state === "request" ? newSectionId() : t.section;
+      if (section) apply({ type: state, by: "me", section });
     },
 
     async switchCamera() {

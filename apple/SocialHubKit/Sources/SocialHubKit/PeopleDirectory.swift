@@ -140,7 +140,8 @@ public enum PeopleDirectory {
     }
 
     public static func context(for me: Person) -> Context {
-        let city = (me.currentCity ?? "").trimmingCharacters(in: .whitespaces)
+        // Where you are now, else your home city (web `circleContext`), else Berlin.
+        let city = PeopleOrder.first(me.currentCity) ?? PeopleOrder.first(me.homeCity) ?? PeopleOrder.first(me.privateHomeCity) ?? ""
         let country = (me.country ?? "").trimmingCharacters(in: .whitespaces)
         return Context(city: city.isEmpty ? "Berlin" : city, country: country.isEmpty ? "Germany" : country)
     }
@@ -405,6 +406,7 @@ public enum PeopleDirectory {
             return matchesProfile(contactPerson(contact)) && SearchText.matches(search, displayName(contact), found.home.joined(separator: " "), found.met, contact.meetingPlace?.name)
         } : []
         let context = context(for: me)
+        let where_ = PeopleOrder.whereabouts(me, fallback: context.city, grouper: grouper)
         let liveConnections = connections.filter { $0.connected && relationMatches($0, query.filter) && matchesProfile($0) && interestsMatch($0) && matchesSearch(search, person: $0, met: maySeePrivate($0), includeInterests: !mine.isEmpty) }
         let ordered = CircleOrder.ordered(matches, seed: seed)
         let real = ordered.filter { !fillerOf($0) }
@@ -448,15 +450,8 @@ public enum PeopleDirectory {
                     }
                     return group
                 }
-                let ordered = ranked.flatMap(\.items)
-                let close = ordered.filter { CircleOrder.relation($0.person) == .close }
-                let met = ordered.filter { CircleOrder.relation($0.person) == .met }
-                var seen = Set<String>()
-                let connections = (close + met).filter { seen.insert($0.person.id).inserted }
-                let others = ranked.filter { CircleOrder.relation($0.items.first?.person) == .other }
-                guard !connections.isEmpty else { return others }
-                return [ListGroup(key: "connections", heading: ListHeading(title: L10n.People.groupConnections),
-                                  items: connections)] + others
+                // In town now, new people, met here, met elsewhere (PeopleOrder.swift).
+                return PeopleOrder.groups(ranked, personOf: { $0.person }, where: where_, grouper: grouper)
             }
         }
         let pins = mapPins(shown, contacts: contacts, cityPoint: { grouper.knownCity($0) })

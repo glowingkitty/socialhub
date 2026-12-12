@@ -52,7 +52,7 @@ struct ReadAloudMessageButton: View {
             .disabled(blocked && progress == nil)
             .opacity(blocked && progress == nil ? 0.38 : 1)
             .accessibilityLabel(label)
-            .accessibilityIdentifier("read-aloud-message")
+            .accessibilityIdentifier(progress == nil ? "read-aloud-message" : "read-aloud-download-ring")
             if let error {
                 Text(error).font(.lexend(11.2)).foregroundStyle(theme.ink)
             }
@@ -77,12 +77,14 @@ struct ReadAloudDownloadDetails: View {
             Text(L10n.Voice.speechDownloadAmount(received: megabytes(Double(progress.bytes)),
                                                total: megabytes(Double(progress.total))))
                 .font(.lexend(14.4)).foregroundStyle(theme.muted)
+                .accessibilityIdentifier("read-aloud-download-amount")
             ProgressView(value: progress.fraction)
                 .tint(theme.accent)
                 .accessibilityLabel(L10n.Voice.speechDownloading)
                 .accessibilityIdentifier("read-aloud-progress")
             Text(progress.waiting ? L10n.Voice.speechWaitingForWifi : L10n.Voice.speechDownloadSpeed(speed: megabytes(progress.speed)))
                 .font(.lexend(14.4)).foregroundStyle(theme.muted)
+                .accessibilityIdentifier("read-aloud-download-speed")
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
                 ProfileButton(title: L10n.Common.close, kind: .outline, identifier: "read-aloud-details-close", action: close)

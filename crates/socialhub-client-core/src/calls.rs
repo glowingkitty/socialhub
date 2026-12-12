@@ -47,8 +47,22 @@ pub const SIGNAL_KINDS: &[&str] = &[
 ];
 /// The states a `transcribe` signal carries (docs/specs/voice-transcription.md "D. Calls"):
 /// someone asks (`request`), the others `allow` or `decline`, the transcribing device says it
-/// runs (`active`) or waits for someone who joined (`paused`), and anyone can `stop` it.
-pub const TRANSCRIBE_STATES: &[&str] = &["request", "allow", "decline", "active", "paused", "stop"];
+/// runs (`active`) or waits for someone who joined (`paused`), and anyone can `stop` it. Every
+/// device also tells the others what it can do (`cap`: `level`, `power`), so all of them elect the
+/// same transcribing device (voice-transcription.md "Which device transcribes").
+pub const TRANSCRIBE_STATES: &[&str] = &[
+    "request", "allow", "decline", "active", "paused", "stop", "cap",
+];
+/// Capability levels a `cap` signal carries: 0 none, 1 rough browser transcription, 2 native
+/// transcription, 3 native with a downloaded offline summary model, 4 native with Apple
+/// Intelligence. Power: 0 low battery, 1 on battery, 2 a Mac or charging.
+pub const MAX_TRANSCRIBE_LEVEL: u64 = 4;
+pub const MAX_TRANSCRIBE_POWER: u64 = 2;
+/// Most bullets in a call summary, and characters per bullet.
+pub const MAX_SUMMARY_BULLETS: usize = 8;
+pub const MAX_SUMMARY_BULLET_CHARS: usize = 300;
+/// Who made a summary: Apple Intelligence or a downloaded offline model, always on a device.
+pub const SUMMARY_MODELS: &[&str] = &["apple", "offline"];
 /// Most sections in one call transcript, lines per section and characters per line.
 pub const MAX_TRANSCRIPT_SECTIONS: usize = 20;
 pub const MAX_TRANSCRIPT_LINES: usize = 2000;
@@ -67,7 +81,8 @@ fn short_id(v: &Value, max: usize) -> bool {
 }
 
 /// A signal's fields fit its kind. `transcribe` carries only `{kind, from, to?, state, section,
-/// requester?}`: a state from `TRANSCRIBE_STATES` and short ids, nothing else (no audio, no text).
+/// requester?, level?, power?}`: a state from `TRANSCRIBE_STATES`, short ids and two small
+/// numbers, nothing else (no audio, no text). A `cap` needs `level` and may omit `section`.
 pub fn signal_ok(signal: &Value) -> bool {
     let Some(kind) = signal["kind"].as_str() else {
         return false;
@@ -79,25 +94,40 @@ pub fn signal_ok(signal: &Value) -> bool {
         return true;
     }
     let optional = |key: &str| signal[key].is_null() || short_id(&signal[key], 128);
+    let cap = signal["state"] == "cap";
     signal.as_object().is_some_and(|o| {
         o.keys().all(|k| {
             matches!(
                 k.as_str(),
-                "kind" | "from" | "to" | "state" | "section" | "requester"
+                "kind" | "from" | "to" | "state" | "section" | "requester" | "level" | "power"
             )
         })
     }) && signal["state"]
         .as_str()
         .is_some_and(|s| TRANSCRIBE_STATES.contains(&s))
-        && short_id(&signal["section"], 64)
+        && if cap {
+            signal["level"]
+                .as_u64()
+                .is_some_and(|l| l <= MAX_TRANSCRIBE_LEVEL)
+                && (signal["power"].is_null()
+                    || signal["power"]
+                        .as_u64()
+                        .is_some_and(|p| p <= MAX_TRANSCRIBE_POWER))
+                && (signal["section"].is_null() || short_id(&signal["section"], 64))
+        } else {
+            signal["level"].is_null()
+                && signal["power"].is_null()
+                && short_id(&signal["section"], 64)
+        }
         && short_id(&signal["from"], 128)
         && optional("to")
         && optional("requester")
 }
 
 /// A call transcript message's `call_transcript` body: `{call, media, sections: [{started_at,
-/// seconds, lines: [{speaker, at, text}]}], truncated?}`, within the limits above. Made on the
-/// transcribing device and sent only inside the end-to-end encrypted chat message.
+/// seconds, lines: [{speaker, at, text}]}], truncated?, rough?}`, within the limits above. Made on
+/// the transcribing device and sent only inside the end-to-end encrypted chat message. `rough`:
+/// made in a browser (Whistle), shown with a "Rough transcript" mark.
 pub fn call_transcript_ok(v: &Value) -> bool {
     let Some(sections) = v["sections"].as_array() else {
         return false;
@@ -115,11 +145,16 @@ pub fn call_transcript_ok(v: &Value) -> bool {
             && text.chars().count() <= MAX_TRANSCRIPT_LINE_CHARS
     };
     let shape = v.as_object().is_some_and(|o| {
-        o.keys()
-            .all(|k| matches!(k.as_str(), "call" | "media" | "sections" | "truncated"))
+        o.keys().all(|k| {
+            matches!(
+                k.as_str(),
+                "call" | "media" | "sections" | "truncated" | "rough"
+            )
+        })
     }) && short_id(&v["call"], 64)
         && matches!(v["media"].as_str(), Some("audio" | "video"))
         && (v["truncated"].is_null() || v["truncated"].is_boolean())
+        && (v["rough"].is_null() || v["rough"].is_boolean())
         && !sections.is_empty()
         && sections.len() <= MAX_TRANSCRIPT_SECTIONS;
     shape
@@ -143,6 +178,28 @@ pub fn call_transcript_line(sections: usize) -> String {
     } else {
         format!("Call transcript · {sections} sections")
     }
+}
+
+/// A call summary message's `call_summary` body: `{call, bullets: [text], model}`, made on a
+/// participant's device from the call's transcript (Apple Intelligence or an offline model) and
+/// sent only inside the end-to-end encrypted chat message. Shown with the AI sparkle.
+pub fn call_summary_ok(v: &Value) -> bool {
+    v.as_object().is_some_and(|o| {
+        o.keys()
+            .all(|k| matches!(k.as_str(), "call" | "bullets" | "model"))
+    }) && short_id(&v["call"], 64)
+        && v["model"]
+            .as_str()
+            .is_some_and(|m| SUMMARY_MODELS.contains(&m))
+        && v["bullets"].as_array().is_some_and(|b| {
+            !b.is_empty()
+                && b.len() <= MAX_SUMMARY_BULLETS
+                && b.iter().all(|x| {
+                    x.as_str().is_some_and(|t| {
+                        !t.trim().is_empty() && t.chars().count() <= MAX_SUMMARY_BULLET_CHARS
+                    })
+                })
+        })
 }
 
 /// Keeps a transcript within `budget` bytes of text: the newest lines that don't fit are dropped
@@ -587,19 +644,37 @@ impl<T: Transport> Client<T> {
         call_id: &str,
         media: &str,
         sections: &Value,
+        rough: bool,
     ) -> Result<Value> {
         let budget = if self.is_anonymous() {
             GUEST_TRANSCRIPT_BYTES
         } else {
             MAX_TRANSCRIPT_BYTES
         };
-        let transcript = fit_call_transcript(
-            json!({"call": call_id, "media": media, "sections": sections}),
-            budget,
-        );
+        let mut transcript = json!({"call": call_id, "media": media, "sections": sections});
+        if rough {
+            transcript["rough"] = json!(true);
+        }
+        let transcript = fit_call_transcript(transcript, budget);
         ensure!(call_transcript_ok(&transcript), "invalid_call_transcript");
         let count = transcript["sections"].as_array().map_or(0, Vec::len);
         let body = json!({"text": call_transcript_line(count), "call_transcript": transcript});
+        self.send_chat_body(chat_id, body)
+    }
+
+    /// A call's summary (docs/specs/voice-transcription.md "Summaries"), made on a participant's
+    /// device from the transcript and sent as an ordinary end-to-end encrypted chat message:
+    /// `{"text": "Call summary", "call_summary": {call, bullets, model}}`.
+    pub fn call_summary_record(
+        &mut self,
+        chat_id: &str,
+        call_id: &str,
+        bullets: &Value,
+        model: &str,
+    ) -> Result<Value> {
+        let summary = json!({"call": call_id, "bullets": bullets, "model": model});
+        ensure!(call_summary_ok(&summary), "invalid_call_summary");
+        let body = json!({"text": "Call summary", "call_summary": summary});
         self.send_chat_body(chat_id, body)
     }
 
@@ -663,7 +738,7 @@ mod tests {
     fn transcribe_signals() {
         let ok = json!({"kind":"transcribe","from":"acct1:ab12cd34","state":"request","section":"s-1","requester":"acct1:ab12cd34"});
         assert!(signal_ok(&ok));
-        for state in TRANSCRIBE_STATES {
+        for state in TRANSCRIBE_STATES.iter().filter(|s| **s != "cap") {
             assert!(signal_ok(
                 &json!({"kind":"transcribe","from":"a:1","to":"b:2","state":state,"section":"x"})
             ));
@@ -680,6 +755,23 @@ mod tests {
         ];
         for b in &bad {
             assert!(!signal_ok(b), "{b}");
+        }
+        // Capabilities: a level (and power), no section needed; never on other states.
+        assert!(signal_ok(
+            &json!({"kind":"transcribe","from":"a:1","state":"cap","level":4,"power":2})
+        ));
+        assert!(signal_ok(
+            &json!({"kind":"transcribe","from":"a:1","state":"cap","level":0})
+        ));
+        for b in [
+            json!({"kind":"transcribe","from":"a:1","state":"cap"}),
+            json!({"kind":"transcribe","from":"a:1","state":"cap","level":5}),
+            json!({"kind":"transcribe","from":"a:1","state":"cap","level":2,"power":3}),
+            json!({"kind":"transcribe","from":"a:1","state":"cap","level":"4"}),
+            json!({"kind":"transcribe","from":"a:1","state":"allow","section":"x","level":4}),
+            json!({"kind":"transcribe","from":"a:1","state":"cap","level":2,"model":"x"}),
+        ] {
+            assert!(!signal_ok(&b), "{b}");
         }
         // Other kinds keep their fields as before.
         assert!(signal_ok(
@@ -730,5 +822,32 @@ mod tests {
         assert_eq!(fitted["truncated"], true);
         assert_eq!(fitted["sections"][0]["lines"].as_array().unwrap().len(), 6);
         assert_eq!(fit_call_transcript(t.clone(), MAX_TRANSCRIPT_BYTES), t);
+        let mut rough = t.clone();
+        rough["rough"] = json!(true);
+        assert!(call_transcript_ok(&rough));
+        rough["rough"] = json!("yes");
+        assert!(!call_transcript_ok(&rough));
+    }
+
+    #[test]
+    fn summaries() {
+        let ok = json!({"call":"c1","bullets":["Workshop Saturday at ten.","Omar brings the cord."],"model":"apple"});
+        assert!(call_summary_ok(&ok));
+        type Change = Box<dyn Fn(&mut Value)>;
+        let broken: Vec<Change> = vec![
+            Box::new(|v| v["bullets"] = json!([])),
+            Box::new(|v| v["bullets"] = json!(["  "])),
+            Box::new(|v| v["bullets"] = json!([1])),
+            Box::new(|v| v["bullets"] = json!(vec!["x"; MAX_SUMMARY_BULLETS + 1])),
+            Box::new(|v| v["bullets"][0] = json!("x".repeat(MAX_SUMMARY_BULLET_CHARS + 1))),
+            Box::new(|v| v["model"] = json!("cloud")),
+            Box::new(|v| v["call"] = json!("c 1")),
+            Box::new(|v| v["transcript"] = json!("…")),
+        ];
+        for change in broken {
+            let mut bad = ok.clone();
+            change(&mut bad);
+            assert!(!call_summary_ok(&bad), "{bad}");
+        }
     }
 }

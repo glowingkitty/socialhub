@@ -11,7 +11,7 @@ test('asked: the inline prompt with Allow and Decline; nothing glows yet', async
   await preview(page, 'CallScreen', 'transcribeAsked');
   const prompt = screen(page).getByRole('alertdialog', { name: 'Allow this call to be transcribed on device?' });
   await expect(prompt).toBeVisible();
-  await expect(prompt).toContainText('Lena wants to transcribe this call on their device.');
+  await expect(prompt).toContainText('Lena wants to transcribe this call. One device in the call does it offline and makes an AI summary at the end');
   await expect(prompt.getByRole('button', { name: 'Allow' })).toBeVisible();
   await expect(prompt.getByRole('button', { name: 'Decline' })).toBeVisible();
   await expect(toggle(page)).not.toHaveClass(/live/);
@@ -28,19 +28,19 @@ test('asked: the inline prompt with Allow and Decline; nothing glows yet', async
   expect(events).toEqual(['transcribe-allow', 'transcribe-decline']);
 });
 
-test('active: the toggle is on with a glow and says where it transcribes', async ({ page }) => {
+test('active: the toggle is on with a glow and says which device transcribes and summarizes', async ({ page }) => {
   for (const variant of ['transcribeActive', 'transcribeVideo']) {
     await preview(page, 'CallScreen', variant);
     await expect(toggle(page)).toHaveClass(/live/);
     await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(toggle(page)).toHaveAccessibleName('Stop transcription');
-    await expect(screen(page).locator('.call-transcribe-status')).toHaveText('Transcribing on Lena’s device');
+    await expect(screen(page).locator('.call-transcribe-status')).toHaveText('Transcribing on Lena’s device · AI summary at the end');
     const shadow = await toggle(page).locator('.call-icon').evaluate((el) => getComputedStyle(el).boxShadow);
     expect(shadow).toMatch(/rgb/);
   }
 });
 
-test('web: the toggle is greyed out, a tap explains and links to the app; the app can start and waits for everyone', async ({ page }) => {
+test('nobody can transcribe: the toggle is greyed out, a tap explains and links to the app; a capable device can start and waits for everyone', async ({ page }) => {
   await preview(page, 'CallScreen', 'active');
   await expect(toggle(page)).toBeVisible();
   // Greyed out but not disabled: a tap explains.
@@ -61,8 +61,34 @@ test('web: the toggle is greyed out, a tap explains and links to the app; the ap
   await expect(toggle(page)).toHaveAccessibleName('Cancel the transcription request');
   await expect(screen(page).locator('.call-transcribe-status')).toHaveText('Waiting for Lena to allow transcription…');
   await preview(page, 'CallScreen', 'transcribeOwn');
-  await expect(screen(page).locator('.call-transcribe-status')).toHaveText('Transcribing on your device');
+  await expect(screen(page).locator('.call-transcribe-status')).toHaveText('Transcribing on your device · AI summary at the end');
   await expect(screen(page).locator('#call-transcribe-note')).toHaveCount(0);
+});
+
+test('a browser may turn it on when an app in the call can, and transcribes roughly when only it can', async ({ page }) => {
+  await preview(page, 'CallScreen', 'transcribeCanAsk');
+  await expect(toggle(page)).not.toHaveClass(/unavailable/);
+  await expect(toggle(page)).toHaveAccessibleName('Transcribe this call');
+  await preview(page, 'CallScreen', 'transcribeRough');
+  await expect(toggle(page)).toHaveClass(/live/);
+  await expect(screen(page).locator('.call-transcribe-status')).toHaveText('Transcribing on your device · rough browser transcript, AI summary added later');
+});
+
+test('the summary item: the AI sparkle, bullets and where it was made; a rough transcript waits for its summary', async ({ page }) => {
+  await preview(page, 'CallSummary', 'apple');
+  const summary = page.locator('.call-summary');
+  await expect(summary.getByRole('heading', { name: 'AI summary of the call' })).toBeVisible();
+  await expect(summary.locator('.call-summary-sparkle')).toBeVisible();
+  await expect(summary.locator('li')).toHaveCount(3);
+  await expect(summary).toContainText('Made on device with Apple Intelligence');
+  await preview(page, 'CallSummary', 'offline');
+  await expect(page.locator('.call-summary')).toContainText('Made on device with an offline model');
+  await preview(page, 'CallTranscript', 'roughPending');
+  const item = page.locator('.call-transcript');
+  await expect(item).toContainText('Rough transcript · made in a browser');
+  await expect(item.locator('.call-transcript-pending')).toContainText('The AI summary is added once a device that can make one opens this chat.');
+  await preview(page, 'CallTranscript', 'twoSections');
+  await expect(page.locator('.call-transcript-pending')).toHaveCount(0);
 });
 
 test('stopped and declined keep a short note', async ({ page }) => {

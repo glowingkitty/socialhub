@@ -136,8 +136,12 @@ export const STATES = [
     measure: [".detail h1", ".detail .venue", ".conference-back"] },
 
   { id: "people-combined", hash: "people", fresh: true, devices: composerDevices,
-    steps: [{ scroll: '[data-group="connections"] .group-title' }],
-    measure: ['[data-group="connections"] .group-title', '.people-grid', '.profile-card'] },
+    steps: [{ scroll: '[data-group="in-town"] .group-title' }],
+    measure: ['[data-group="in-town"] .group-title', '.people-grid', '.profile-card'] },
+  // "Shown around …" (docs/specs/people-location.md; PeopleLocationUITests).
+  { id: "people-location", hash: "people", fresh: true, devices: composerDevices,
+    click: '[data-testid="people-location-line"]',
+    measure: ['[data-testid="people-location-line"]', '[data-testid="people-location-panel"]', '[data-testid="map-area"]'] },
   { id: "people-combined-map", hash: "people", fresh: true, devices: composerDevices, click: ".map-fab",
     measure: [".people-map", ".people-map-legend", "[data-badge=current]"] },
   { id: "people-current-city-hidden", hash: "people", fresh: true, devices: composerDevices,
@@ -267,6 +271,11 @@ export const STATES = [
     explicit: true, measure: [".group-grid", ".group-tile", ".call-controls", ".group-incoming-who", ".group-incoming-full", ".group-seat-note"] })),
   { id: "call-transcript", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "twoSections" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-transcript", ".call-transcript-head", ".call-transcript-section"] },
+  // CallSummaryView (`call-summary`) and the rough transcript with its pending-summary note.
+  { id: "call-summary", path: "/dev/preview/CallSummary", query: { chrome: "0", variant: "apple" }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".call-summary", ".call-summary-bullets"] },
+  { id: "call-transcript-rough", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "roughPending" }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".call-transcript", ".call-transcript-pending"] },
   { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,
 
     steps: [{ click: 'role=button[name="Open photo fullscreen"]', waitFor: viewerStage }, { click: 'button.viewer-like[aria-pressed="false"]' }],

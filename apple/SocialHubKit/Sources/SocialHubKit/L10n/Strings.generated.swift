@@ -1109,6 +1109,16 @@ extension L10n {
         public static var statusRinging: String { L10n.string("calls.statusRinging", "Ringing…") }
         /// Stop sharing
         public static var stopSharing: String { L10n.string("calls.stopSharing", "Stop sharing") }
+        /// Made on device with Apple Intelligence
+        public static var summaryNoteApple: String { L10n.string("calls.summaryNoteApple", "Made on device with Apple Intelligence") }
+        /// Made on device with an offline model
+        public static var summaryNoteOffline: String { L10n.string("calls.summaryNoteOffline", "Made on device with an offline model") }
+        /// The AI summary is added once a device that can make one opens this chat.
+        public static var summaryPending: String { L10n.string("calls.summaryPending", "The AI summary is added once a device that can make one opens this chat.") }
+        /// AI summary of the call
+        public static var summaryTitle: String { L10n.string("calls.summaryTitle", "AI summary of the call") }
+        /// Summarizing the call on this device…
+        public static var summaryWorking: String { L10n.string("calls.summaryWorking", "Summarizing the call on this device…") }
         /// Transcribe
         public static var transcribe: String { L10n.string("calls.transcribe", "Transcribe") }
         /// Transcribing on your device
@@ -1117,8 +1127,8 @@ extension L10n {
         public static func transcribeActiveOther(name: String) -> String { L10n.format("calls.transcribeActiveOther", "Transcribing on %1$@’s device", [L10n.Arg.string(name)]) }
         /// Allow
         public static var transcribeAllow: String { L10n.string("calls.transcribeAllow", "Allow") }
-        /// {name} wants to transcribe this call on their device. The audio stays there; only the text is shared with this chat, end-to-end encrypted.
-        public static func transcribeAsked(name: String) -> String { L10n.format("calls.transcribeAsked", "%1$@ wants to transcribe this call on their device. The audio stays there; only the text is shared with this chat, end-to-end encrypted.", [L10n.Arg.string(name)]) }
+        /// {name} wants to transcribe this call. One device in the call does it offline and makes an AI summary at the end; the audio stays there. Only the text and the summary are shared with this chat, end-to-end encrypted.
+        public static func transcribeAsked(name: String) -> String { L10n.format("calls.transcribeAsked", "%1$@ wants to transcribe this call. One device in the call does it offline and makes an AI summary at the end; the audio stays there. Only the text and the summary are shared with this chat, end-to-end encrypted.", [L10n.Arg.string(name)]) }
         /// You can still allow it when someone in the call starts it.
         public static var transcribeCanStillAllow: String { L10n.string("calls.transcribeCanStillAllow", "You can still allow it when someone in the call starts it.") }
         /// You declined transcription
@@ -1129,14 +1139,22 @@ extension L10n {
         public static var transcribeLeft: String { L10n.string("calls.transcribeLeft", "Transcription stopped") }
         /// Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready.
         public static var transcribeModelMissing: String { L10n.string("calls.transcribeModelMissing", "Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready.") }
+        /// Nobody in this call can transcribe yet. It needs the SocialHub app with its speech model, or a browser on a computer.
+        public static var transcribeNoDevice: String { L10n.string("calls.transcribeNoDevice", "Nobody in this call can transcribe yet. It needs the SocialHub app with its speech model, or a browser on a computer.") }
         /// Transcription paused until everyone allows
         public static var transcribePaused: String { L10n.string("calls.transcribePaused", "Transcription paused until everyone allows") }
         /// Allow this call to be transcribed on device?
         public static var transcribePrompt: String { L10n.string("calls.transcribePrompt", "Allow this call to be transcribed on device?") }
+        /// {status} · rough browser transcript, AI summary added later
+        public static func transcribeRoughLater(status: String) -> String { L10n.format("calls.transcribeRoughLater", "%1$@ · rough browser transcript, AI summary added later", [L10n.Arg.string(status)]) }
         /// You stopped transcription · what was transcribed is kept
         public static var transcribeStoppedMine: String { L10n.string("calls.transcribeStoppedMine", "You stopped transcription · what was transcribed is kept") }
         /// {name} stopped transcription · what was transcribed is kept
         public static func transcribeStoppedOther(name: String) -> String { L10n.format("calls.transcribeStoppedOther", "%1$@ stopped transcription · what was transcribed is kept", [L10n.Arg.string(name)]) }
+        /// {status} · AI summary at the end
+        public static func transcribeSummaryEnd(status: String) -> String { L10n.format("calls.transcribeSummaryEnd", "%1$@ · AI summary at the end", [L10n.Arg.string(status)]) }
+        /// {status} · AI summary added later
+        public static func transcribeSummaryLater(status: String) -> String { L10n.format("calls.transcribeSummaryLater", "%1$@ · AI summary added later", [L10n.Arg.string(status)]) }
         /// Transcription runs offline in the SocialHub app. <link>Get the app</link> to transcribe calls.
         public static var transcribeUnavailable: String { L10n.string("calls.transcribeUnavailable", "Transcription runs offline in the SocialHub app. <link>Get the app</link> to transcribe calls.") }
         /// Waiting for {names} to allow transcription…
@@ -1147,6 +1165,8 @@ extension L10n {
         public static var transcriptNoteVideo: String { L10n.string("calls.transcriptNoteVideo", "Video call · transcribed on device") }
         /// Voice call · transcribed on device
         public static var transcriptNoteVoice: String { L10n.string("calls.transcriptNoteVoice", "Voice call · transcribed on device") }
+        /// Rough transcript · made in a browser
+        public static var transcriptRough: String { L10n.string("calls.transcriptRough", "Rough transcript · made in a browser") }
         /// Section {number, number}
         public static func transcriptSection(number: Int) -> String { L10n.format("calls.transcriptSection", "Section %1$lld", [L10n.Arg.int(number)]) }
         /// {time} · {duration}
@@ -6653,10 +6673,10 @@ extension L10n {
         public static var circleMetElsewhere: String { L10n.string("people.circleMetElsewhere", "People you've met in other cities") }
         /// People you've met nearby
         public static var circleMetNearby: String { L10n.string("people.circleMetNearby", "People you've met nearby") }
-        /// Other people
-        public static var circleOther: String { L10n.string("people.circleOther", "Other people") }
-        /// Other people nearby
-        public static var circleOtherNearby: String { L10n.string("people.circleOtherNearby", "Other people nearby") }
+        /// New people
+        public static var circleOther: String { L10n.string("people.circleOther", "New people") }
+        /// New people nearby
+        public static var circleOtherNearby: String { L10n.string("people.circleOtherNearby", "New people nearby") }
         /// Posts from close friends
         public static var circlePostsClose: String { L10n.string("people.circlePostsClose", "Posts from close friends") }
         /// Posts from close friends in other cities
@@ -6771,6 +6791,12 @@ extension L10n {
         public static var homeAddress: String { L10n.string("people.homeAddress", "Home address") }
         /// Home cities
         public static var homeCities: String { L10n.string("people.homeCities", "Home cities") }
+        /// In town now
+        public static var inTownNow: String { L10n.string("people.inTownNow", "In town now") }
+        /// People you've met in {city}
+        public static func inTownVisiting(city: String) -> String { L10n.format("people.inTownVisiting", "People you've met in %1$@", [L10n.Arg.string(city)]) }
+        /// Visiting {city}
+        public static func inTownVisitors(city: String) -> String { L10n.format("people.inTownVisitors", "Visiting %1$@", [L10n.Arg.string(city)]) }
         /// Invite
         public static var invite: String { L10n.string("people.invite", "Invite") }
         /// Invite {name} to SocialHub to see their posts and the events you both went to
@@ -6787,12 +6813,48 @@ extension L10n {
         public static var listByCity: String { L10n.string("people.listByCity", "People by city") }
         /// People for your upcoming visit
         public static var listTravel: String { L10n.string("people.listTravel", "People for your upcoming visit") }
+        /// Area where you're shown: {place}
+        public static func locationArea(place: String) -> String { L10n.format("people.locationArea", "Area where you're shown: %1$@", [L10n.Arg.string(place)]) }
+        /// Update when I travel
+        public static var locationAuto: String { L10n.string("people.locationAuto", "Update when I travel") }
+        /// Your device checks which city you're in. Only the city or area name is shared.
+        public static var locationAutoHint: String { L10n.string("people.locationAutoHint", "Your device checks which city you're in. Only the city or area name is shared.") }
+        /// Back in {city}
+        public static func locationBackHome(city: String) -> String { L10n.format("people.locationBackHome", "Back in %1$@", [L10n.Arg.string(city)]) }
+        /// Change home city
+        public static var locationChangeHome: String { L10n.string("people.locationChangeHome", "Change home city") }
+        /// Choose another city or area
+        public static var locationChoose: String { L10n.string("people.locationChoose", "Choose another city or area") }
+        /// City or area
+        public static var locationCityPlaceholder: String { L10n.string("people.locationCityPlaceholder", "City or area") }
+        /// Finding your city…
+        public static var locationDetecting: String { L10n.string("people.locationDetecting", "Finding your city…") }
+        /// Done
+        public static var locationDone: String { L10n.string("people.locationDone", "Done") }
+        /// Couldn't find your city. Choose it below.
+        public static var locationFailed: String { L10n.string("people.locationFailed", "Couldn't find your city. Choose it below.") }
+        /// Home city: {city}
+        public static func locationHome(city: String) -> String { L10n.format("people.locationHome", "Home city: %1$@", [L10n.Arg.string(city)]) }
+        /// Set your home city once. Then the app notices when you're somewhere else.
+        public static var locationNoHome: String { L10n.string("people.locationNoHome", "Set your home city once. Then the app notices when you're somewhere else.") }
+        /// Only people you've met see this, end-to-end encrypted: just the city or area, never your exact location.
+        public static var locationPrivacy: String { L10n.string("people.locationPrivacy", "Only people you've met see this, end-to-end encrypted: just the city or area, never your exact location.") }
+        /// Pull down to change where you're shown
+        public static var locationPullHint: String { L10n.string("people.locationPullHint", "Pull down to change where you're shown") }
+        /// Set your home city
+        public static var locationSetHome: String { L10n.string("people.locationSetHome", "Set your home city") }
+        /// Where people you've met see you
+        public static var locationTitle: String { L10n.string("people.locationTitle", "Where people you've met see you") }
+        /// Use my location
+        public static var locationUseDevice: String { L10n.string("people.locationUseDevice", "Use my location") }
         /// People matching “{query}”
         public static func matching(query: String) -> String { L10n.format("people.matching", "People matching “%1$@”", [L10n.Arg.string(query)]) }
         /// Message {name} on {platform}
         public static func messageOn(name: String, platform: String) -> String { L10n.format("people.messageOn", "Message %1$@ on %2$@", [L10n.Arg.string(name), L10n.Arg.string(platform)]) }
         /// Met at {place}
         public static func metAt(place: String) -> String { L10n.format("people.metAt", "Met at %1$@", [L10n.Arg.string(place)]) }
+        /// People you've met who live here
+        public static var metLocal: String { L10n.string("people.metLocal", "People you've met who live here") }
         /// No people match. Try another name or explore Discover.
         public static var noMatch: String { L10n.string("people.noMatch", "No people match. Try another name or explore Discover.") }
         /// No people match this view.
@@ -6811,6 +6873,8 @@ extension L10n {
         public static var optional: String { L10n.string("people.optional", "optional") }
         /// Photo of {name}
         public static func photoOf(name: String) -> String { L10n.format("people.photoOf", "Photo of %1$@", [L10n.Arg.string(name)]) }
+        /// {city} {area}
+        public static func placeWithArea(city: String, area: String) -> String { L10n.format("people.placeWithArea", "%1$@ %2$@", [L10n.Arg.string(city), L10n.Arg.string(area)]) }
         /// Public city
         public static var publicCity: String { L10n.string("people.publicCity", "Public city") }
         /// Shown on your public profile and used to sort People by distance. Only the city, never your address.
@@ -6887,6 +6951,8 @@ extension L10n {
         public static var setupUnknownCity: String { L10n.string("people.setupUnknownCity", "Choose a recognized city.") }
         /// Woman
         public static var setupWoman: String { L10n.string("people.setupWoman", "Woman") }
+        /// Shown around {place}
+        public static func shownAround(place: String) -> String { L10n.format("people.shownAround", "Shown around %1$@", [L10n.Arg.string(place)]) }
         /// Street and number
         public static var streetPlaceholder: String { L10n.string("people.streetPlaceholder", "Street and number") }
         /// People

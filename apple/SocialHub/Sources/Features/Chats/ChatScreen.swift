@@ -227,6 +227,9 @@ struct ChatScreen: View {
         }
         .background(theme.page)
         .onAppear(perform: openConversation)
+        // A call transcript still without its AI summary: this device writes it when it can
+        // (docs/specs/voice-transcription.md "Summaries"; web: the first capable app that opens it).
+        .task(id: model.conversation(conversationId)?.messages.count) { await model.summarizeMissingCalls(conversationId) }
         .onChange(of: conversationId) { previous, _ in
             stopPlayback(in: previous)
             openConversation()
@@ -1173,7 +1176,7 @@ struct MessageBubble: View {
             return .handled
         })
         // Keep links and media controls independently reachable.
-        .accessibilityElement(children: message.sticker == nil && linkAddress == nil && sharedItem == nil && message.callTranscript == nil
+        .accessibilityElement(children: message.sticker == nil && linkAddress == nil && sharedItem == nil && message.callTranscript == nil && message.callSummary == nil
                               && onAuthor == nil && !canSpeak && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
@@ -1243,7 +1246,16 @@ struct MessageBubble: View {
             if let transcript = message.callTranscript {
                 GridRow {
                     CallTranscriptView(transcript: transcript, otherName: chat.flatMap { GroupChats.isGroup($0) ? nil : $0.title },
-                                       name: { model.person($0)?.name ?? L10n.Chats.someone })
+                                       name: { model.person($0)?.name ?? L10n.Chats.someone },
+                                       summaryPending: transcript.call.map { call in !(chat?.messages.contains { $0.callSummary?.call == call } ?? false) } ?? false)
+                        .frame(maxWidth: min(300, maxWidth * 0.82), alignment: .leading)
+                        .padding(.bottom, 2)
+                }
+            }
+            // A call's AI summary (CallTranscriptionViews.swift), with the sparkle, instead of the text.
+            if let summary = message.callSummary {
+                GridRow {
+                    CallSummaryView(summary: summary)
                         .frame(maxWidth: min(300, maxWidth * 0.82), alignment: .leading)
                         .padding(.bottom, 2)
                 }
@@ -1259,7 +1271,7 @@ struct MessageBubble: View {
                     Text([message.text, L10n.Chats.fileNamed(file: attachment)].filter { !$0.isEmpty }.joined(separator: "\n"))
                         .font(.lexend(DesignTokens.fontBody)).foregroundStyle(theme.ink)
                 }
-            } else if message.callTranscript == nil, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
+            } else if message.callTranscript == nil, message.callSummary == nil, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
 
                 GridRow {
                     // A shared post: its card; a shared event, space or project: the mention card

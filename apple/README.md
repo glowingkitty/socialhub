@@ -225,6 +225,15 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `<device>-light-chat-shared-post` against the web state `chat-shared-post`). Kit and kit tests
   compiled on Linux (`swift build --build-tests`; Linux XCTest can't list the kit's `@MainActor`
   tests, so none ran); app, Watch and UI test files not compiled here. No Apple tests on the Mac.
+- People default order and "Shown around …" (12 Dec 2026, docs/specs/people-location.md). Kit:
+  `PeopleOrderTests` (in town now / new people / met here / elsewhere, visiting, coarse location,
+  names-only wire), updated `PeopleTests` and `CircleOrderTests` ("New people" kickers); compiled
+  on Linux (the Linux test runner crashes at start on an unrelated existing test). UI:
+  `PeopleLocationUITests` (tap reveals the area map, pick Hamburg, back home, use my location with
+  the test spot, pull hint twice, pull down reveals the panel; screenshot `people-location`
+  matches the web reference), updated `PeopleUITests`, `WideningCirclesUITests`. Parity: Apple
+  Maps circle instead of OSM tiles (allowed), MapKit/CLGeocoder instead of Photon for search and
+  reverse lookup (system services), reduced-accuracy Core Location instead of browser geolocation.
 
 - `PostPollTests` checks poll drafting and results projection. `PostComposerUITests.testQuestionnaireDraftAndBallot`
   exercises completing a questionnaire and saving the first ballot. Its named references are
@@ -859,6 +868,28 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   People when the OS hands the link to the app, or when tapped in a chat; the live build's
   `apple-app-site-association` (infra/staging/Dockerfile) now lists `/u/*` next to `/s/`, `/i/`
   and `/g/` (takes effect with the next staging deploy). No parity defects known.
+- Call transcription by one elected device, with an AI summary (12 Dec 2026, Marco;
+  docs/specs/voice-transcription.md "Which device transcribes", "Summaries"): every device sends
+  a `cap` signal (level 4 Apple Intelligence, 2 speech model only, 1 browser on a computer, 0
+  none; power 2 Mac or charging, 1 battery, 0 low battery or Low Power Mode) and all elect the
+  same transcriber (level, power, id); a failed start sends level 0 and the next one takes over.
+  It hears its microphone plus every other participant's stream (`VozCallTranscriber`, one Voz
+  session per stream; group calls through `WebRTCGroupMedia.remoteAudioTracks`), and at the end
+  `FoundationCallSummarizer` (Apple Intelligence, the voice-summary chunking) writes the summary,
+  sent end-to-end encrypted as `call_summary_record`. A chat opened on a capable device writes
+  missing summaries (`CallSummaryWriter.catchUp`). Group calls transcribe too (`GroupCalls.swift`,
+  toggle and prompt on the group call screen). Views: `CallSummaryView` (sparkle, bullets, model
+  note), rough and pending notes in `CallTranscriptView`. Kit tests `CallTranscribeTests` (+5:
+  caps in the shared vectors with transcriber and action, election order and handover, stream
+  speakers, summary record and missing calls, summary posted at the end, handover when the
+  elected device can't start; the demo posts a summary) compiled with `swift build
+  --build-tests`, not run (the Linux XCTest runner aborts at discovery on `@MainActor` classes).
+  UI tests `CallTranscriptionUITests` (5, new screenshot `call-summary-*` matching web
+  `call-summary`; `call-transcript-rough` is the web reference for the rough/pending notes, no
+  Apple demo state yet). App files not compiled locally; first full compile is the next
+  TestFlight build. Parity differences: none in behaviour; Apple can make summaries (web
+  browsers cannot, so web shows only the pending note); the browser transcriber (level 1) is
+  web-only by design.
 - Call transcription (5 Dec 2026, owner requirement; docs/specs/voice-transcription.md "D.
   Calls"): kit `CallTranscribeTests` (6: the shared consent vectors
   `frontend/tests/unit/call-transcribe.vectors.json` read by both the web spec and the kit, texts

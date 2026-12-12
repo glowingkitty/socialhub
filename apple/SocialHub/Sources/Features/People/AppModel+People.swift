@@ -68,6 +68,9 @@ extension AppModel {
         me.privateInterests = ownPerson.privateInterests
         me.filterProfile = ownPerson.filterProfile
         me.privateFilterProfile = ownPerson.privateFilterProfile
+        // Your home city for people you've met, and the city you are shown around (people-location.md).
+        me.privateHomeCity = me.privateHomeCity ?? ownPerson.privateHomeCity
+        me = locatedMe(me)
         return PeopleDirectory.build(available: available, contacts: state.contacts, me: me, query: query,
                                      seed: circleSeed, grouper: grouper, guestPreview: guestPreview,
                                      connections: connections, publicProfiles: publicProfiles,

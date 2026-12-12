@@ -88,7 +88,7 @@ export default function MessageBubble(props: Props) {
           {/* A call transcript's text is its title, which the transcript item already shows. */}
           {message.deleted ? (
             <p className="deleted-message" data-component="MessageBubble"><span aria-hidden="true">🗑</span> {t("chats.thisMessageDeleted")}</p>
-          ) : media && (!message.text || message.callTranscript) ? null : message.sticker ? (
+          ) : media && (!message.text || message.callTranscript || message.callSummary) ? null : message.sticker ? (
             <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} />
           ) : shared ? (
             <SharedItemCard item={shared} text={message.text} onOpen={props.onShared} />

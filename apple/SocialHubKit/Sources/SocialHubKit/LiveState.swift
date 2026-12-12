@@ -31,6 +31,7 @@ extension LivePerson {
         person.privateInterests = privateInterests
         person.privateAbout = privateAbout
         person.privateHomeCity = privateHomeCity
+        person.currentCity = sharedCity
         person.privateStory = privateStory
         person.verified = picture != nil ? verified : nil
         person.background = background
@@ -53,6 +54,7 @@ extension LiveMessage {
         message.sticker = ownSticker ?? stickerId.flatMap(StickerCatalog.sticker)
         message.call = call
         message.callTranscript = callTranscript
+        message.callSummary = callSummary
         message.attachment = attachment
         message.details = details
         message.upload = upload

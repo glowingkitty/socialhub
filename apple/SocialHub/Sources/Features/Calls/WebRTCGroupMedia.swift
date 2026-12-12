@@ -96,6 +96,11 @@ final class WebRTCGroupMedia: NSObject, GroupCallMedia {
 
     /// The other device's camera on its connection (the views draw it).
     func remoteCameraTrack(_ participant: String) -> LKRTCVideoTrack? { links[participant]?.remoteCamera }
+    /// Every other participant's decoded audio, by participant id (call transcription hears each
+    /// person as their own stream; CallTranscription.swift).
+    var remoteAudioTracks: [String: LKRTCAudioTrack] {
+        links.compactMapValues { $0.pc?.transceivers.first?.receiver.track as? LKRTCAudioTrack }
+    }
 
     fileprivate var sharedAudio: LKRTCAudioTrack? { audioTrack }
     fileprivate var participant: String { me }

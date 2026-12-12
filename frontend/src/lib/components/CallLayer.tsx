@@ -42,7 +42,8 @@ export default function CallLayer() {
       const caller = params.get("caller");
       // `&chat=<id>` may name a group chat: the incoming group call sheet (demo-group.ts).
       const chat = params.get("chat") ?? demo.conversations.find((c) => !c.group && (!caller || c.title === caller))?.id;
-      const options = { video: params.get("video") === "1", screen: params.get("screen") === "1", transcribe: Number(params.get("transcribe")) || 0 };
+      const options = { video: params.get("video") === "1", screen: params.get("screen") === "1", transcribe: Number(params.get("transcribe")) || 0,
+        ...(params.has("peercap") ? { peerCap: Number(params.get("peercap")) || 0 } : {}) };
       if (chat) setTimeout(() => simulateIncomingCall(chat, options), 300);
     }
   }, []);
@@ -68,6 +69,7 @@ export default function CallLayer() {
         onSwitchCamera={() => void switchCamera()}
         onMinimize={minimizeCall}
         onDismiss={dismissCall}
+        onTranscribe={transcribeCall}
         onLeaveMessage={() => void leaveMessage(call)}
       />
     );

@@ -1,10 +1,13 @@
-// Call transcription UI tests (docs/specs/voice-transcription.md "D. Calls"), demo mode: this
-// device turns on Transcribe, the simulated person allows, the toggle glows and the status says
-// where it runs; stop keeps the section; the other side asks (`-SHTranscribeCall`) and this
-// device declines or allows; after the call the transcript item in the chat with its sections and
-// speakers. Named screenshots call-transcribe-asked / -active / -stopped and call-transcript in
-// light and dark (web previews CallScreen?variant=transcribeAsked|transcribeActive|transcribeStopped,
-// CallTranscript?variant=twoSections).
+// Call transcription UI tests (docs/specs/voice-transcription.md "D. Calls", "Which device
+// transcribes", "Summaries"), demo mode: this device turns on Transcribe, the simulated person
+// allows, the toggle glows and the status says where it runs (the simulated person's app, elected
+// for Apple Intelligence) and that the AI summary comes at the end; stop keeps the section; the
+// other side asks (`-SHTranscribeCall`) and this device declines or allows; after the call the
+// transcript item and the AI summary (sparkle, bullets, model note) in the chat. Nobody able
+// (`-SHPeerTranscribeCap 0` with `-SHTranscriberNotReady`): the greyed-out toggle. Named
+// screenshots call-transcribe-asked / -active / -stopped, call-transcript and call-summary in light
+// and dark (web previews CallScreen?variant=transcribeAsked|transcribeActive|transcribeStopped,
+// CallTranscript?variant=twoSections, CallSummary?variant=apple).
 //
 // Web counterparts: frontend/tests/flows/call-transcription.spec.ts,
 // frontend/tests/components/call-transcription.spec.ts.
@@ -39,7 +42,7 @@ final class CallTranscriptionUITests: SocialHubUITestCase {
             XCTAssertTrue(status.label.hasPrefix("Waiting for Christopher"))
             XCTAssertEqual(toggle.label, "Cancel the transcription request")
             // Christopher allows after a moment: on, with the glow, on this device.
-            let running = NSPredicate(format: "label == %@", "Transcribing on your device")
+            let running = NSPredicate(format: "label == %@", "Transcribing on Christopher’s device · AI summary at the end")
             expectation(for: running, evaluatedWith: status)
             waitForExpectations(timeout: 6)
             XCTAssertEqual(toggle.label, "Stop transcription")
@@ -69,6 +72,14 @@ final class CallTranscriptionUITests: SocialHubUITestCase {
             waitFor(line)
             XCTAssertTrue(line.label.hasPrefix("Christopher") || line.label.hasPrefix("You"))
             snapshot(app, "call-transcript-\(appearance)")
+            // The AI summary, made on Christopher's device, as its own message with the sparkle.
+            let summary = app.descendants(matching: .any)["call-summary"]
+            waitFor(summary, timeout: 6)
+            XCTAssertTrue(app.staticTexts["AI summary of the call"].exists)
+            XCTAssertTrue(app.staticTexts["Made on device with Apple Intelligence"].exists)
+            XCTAssertGreaterThan(app.descendants(matching: .any).matching(identifier: "call-summary-bullet").count, 0)
+            XCTAssertFalse(app.descendants(matching: .any)["call-transcript-summary-pending"].exists)
+            snapshot(app, "call-summary-\(appearance)")
             app.terminate()
         }
     }
@@ -88,7 +99,7 @@ final class CallTranscriptionUITests: SocialHubUITestCase {
         // Asked again: a new section only after allowing.
         waitFor(prompt, timeout: 8)
         app.buttons["call-transcribe-allow"].tap()
-        let running = NSPredicate(format: "label == %@", "Transcribing on Christopher’s device")
+        let running = NSPredicate(format: "label == %@", "Transcribing on Christopher’s device · AI summary at the end")
         expectation(for: running, evaluatedWith: status)
         waitForExpectations(timeout: 4)
         XCTAssertEqual(app.buttons["call-transcribe"].label, "Stop transcription")
@@ -99,11 +110,11 @@ final class CallTranscriptionUITests: SocialHubUITestCase {
         app.terminate()
     }
 
-    /// Before the speech model is on this device (`-SHTranscriberNotReady`): the toggle shows greyed
-    /// out, a tap explains why, and this device can still allow when the other side asks.
-    /// Web: components/call-transcription.spec.ts "the toggle is greyed out, a tap explains".
-    func testGreyedOutWithoutTheModelExplainsAndCanStillAllow() {
-        let app = launch(section: "chats", extra: ["-SHTranscriberNotReady", "-SHTranscribeCall", "1"])
+    /// Nobody in the call can transcribe (no speech model here, `-SHTranscriberNotReady`; the
+    /// other side neither, `-SHPeerTranscribeCap 0`): the toggle shows greyed out and a tap explains
+    /// why. Web: flows/call-transcription.spec.ts "a call nobody can transcribe".
+    func testGreyedOutWhenNobodyCanTranscribeExplains() {
+        let app = launch(section: "chats", extra: ["-SHTranscriberNotReady", "-SHPeerTranscribeCap", "0"])
         startCall(app)
         let toggle = app.buttons["call-transcribe"]
         XCTAssertEqual(toggle.label, "Transcribe, not available here")
@@ -113,14 +124,23 @@ final class CallTranscriptionUITests: SocialHubUITestCase {
         let note = app.descendants(matching: .any)["call-transcribe-unavailable"]
         waitFor(note)
         XCTAssertTrue(app.staticTexts["Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready."].exists)
-        XCTAssertTrue(app.staticTexts["You can still allow it when someone in the call starts it."].exists)
         snapshot(app, "call-transcribe-unavailable-light")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
-        let prompt = app.descendants(matching: .any)["call-transcribe-prompt"]
-        waitFor(prompt, timeout: 10)
-        app.buttons["call-transcribe-allow"].tap()
+        app.terminate()
+    }
+
+    /// Without the speech model here but with the other side's app able: this device may still
+    /// ask; the other side's app transcribes. Web: components "the browser may ask".
+    func testWithoutTheModelThisDeviceMayAskTheOtherAppTranscribes() {
+        let app = launch(section: "chats", extra: ["-SHTranscriberNotReady"])
+        startCall(app)
+        let toggle = app.buttons["call-transcribe"]
+        XCTAssertEqual(toggle.label, "Transcribe this call")
+        toggle.tap()
         let status = app.descendants(matching: .any)["call-transcribe-status"]
-        waitFor(status)
+        let running = NSPredicate(format: "label == %@", "Transcribing on Christopher’s device · AI summary at the end")
+        expectation(for: running, evaluatedWith: status)
+        waitForExpectations(timeout: 6)
         XCTAssertEqual(toggle.value as? String, "On")
+        app.terminate()
     }
 }

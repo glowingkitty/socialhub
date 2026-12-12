@@ -1,10 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// Marco, 5 Dec 2026 (docs/specs/voice-transcription.md "D. Calls"): call transcription with
-// everyone's consent. The web never transcribes (browser speech recognition sends audio away):
-// here Lena's simulated app asks (`&transcribe=2`: again after each stop), this browser answers,
-// sees the glow, stops it, and gets the kept sections in the chat after the call. The consent rules
-// themselves, for both devices, are in tests/unit/call-transcribe.spec.ts.
+// Marco, 5 and 12 Dec 2026 (docs/specs/voice-transcription.md "D. Calls"): call transcription with
+// everyone's consent, done by ONE elected device (the best one in the call), with an AI summary
+// made on that device at the end. In the demo this browser can't transcribe (level 0) and Lena's
+// simulated app has Apple Intelligence (level 4), so it is elected: it asks (`&transcribe=2`: again
+// after each stop) or allows when this browser asks, and puts the kept sections and the summary
+// into the chat after the call. `&peercap=0`: nobody in the call can transcribe. The consent and
+// election rules themselves, for every device, are in tests/unit/call-transcribe.spec.ts.
 
 const screen = (page: Page) => page.getByRole('dialog', { name: 'Call with Lena' });
 const prompt = (page: Page) => screen(page).getByRole('alertdialog', { name: 'Allow this call to be transcribed on device?' });
@@ -12,31 +14,29 @@ const toggle = (page: Page) => screen(page).locator('.call-transcribe');
 const status = (page: Page) => screen(page).locator('.call-transcribe-status');
 const log = (page: Page) => page.getByRole('log', { name: 'Messages' });
 
-async function incoming(page: Page, asks: number) {
-  await page.goto(`/?call=incoming&caller=Lena&transcribe=${asks}#chats`);
+async function incoming(page: Page, asks: number, peerCap?: number) {
+  await page.goto(`/?call=incoming&caller=Lena&transcribe=${asks}${peerCap === undefined ? '' : `&peercap=${peerCap}`}#chats`);
   await page.getByRole('alertdialog').getByRole('button', { name: 'Accept call from Lena' }).click();
   await expect(screen(page).locator('.call-status')).toHaveText(/^0:0\d$/, { timeout: 10_000 });
 }
 
-test('Lena asks, this browser allows: the toggle glows; stopping keeps the section; asking again makes a second section', async ({ page }) => {
+test('Lena asks, this browser allows: her app transcribes; stopping keeps the section; at the end the transcript and an AI summary arrive', async ({ page }) => {
   await incoming(page, 2);
-  // Before anyone asks: the toggle shows greyed out; a tap says why (the web can't start it).
-  await expect(toggle(page)).toHaveClass(/unavailable/);
-  await toggle(page).click();
-  await expect(screen(page).locator('#call-transcribe-note')).toContainText('Get the app to transcribe calls.');
+  // Lena's app can transcribe, so this browser may turn it on too: the toggle isn't greyed out.
+  await expect(toggle(page)).not.toHaveClass(/unavailable/);
 
   // Lena's app asks: the inline prompt, nothing starts yet.
   await expect(prompt(page)).toBeVisible({ timeout: 8000 });
-  await expect(prompt(page)).toContainText('Lena wants to transcribe this call on their device.');
+  await expect(prompt(page)).toContainText('Lena wants to transcribe this call. One device in the call does it offline');
   await expect(toggle(page)).not.toHaveClass(/live/);
   await prompt(page).getByRole('button', { name: 'Allow' }).click();
 
-  // Everyone allowed: active for everyone, with the glow.
+  // Everyone allowed: active for everyone, with the glow, naming the device and the summary.
   await expect(prompt(page)).toHaveCount(0);
   await expect(toggle(page)).toHaveClass(/live/);
   await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(screen(page).getByRole('button', { name: 'Stop transcription' })).toBeVisible();
-  await expect(status(page)).toHaveText('Transcribing on Lena’s device');
+  await expect(status(page)).toHaveText('Transcribing on Lena’s device · AI summary at the end');
   const glow = await toggle(page).locator('.call-icon').evaluate((el) => getComputedStyle(el).boxShadow);
   expect(glow).not.toBe('none');
 
@@ -71,8 +71,24 @@ test('Lena asks, this browser allows: the toggle glows; stopping keeps the secti
   await sections.first().locator('summary').click();
   await expect(sections.first().locator('li').first()).toContainText('Lena So, are we still on for Saturday morning?');
   await expect(sections.first().locator('li').nth(1)).toContainText('You Yes, nine o’clock');
-  // The title isn't repeated as text under the item.
+  // The title isn't repeated as text under the item, and its summary is there (no pending note).
   await expect(item.locator('xpath=..').locator('p[data-component="MessageBubble"]')).toHaveCount(0);
+  await expect(item.locator('.call-transcript-pending')).toHaveCount(0);
+
+  // The summary Lena's app made on device: its own message with the AI sparkle.
+  const summary = log(page).locator('.call-summary').last();
+  await expect(summary.getByRole('heading', { name: 'AI summary of the call' })).toBeVisible();
+  await expect(summary.locator('.call-summary-sparkle')).toBeVisible();
+  await expect(summary.locator('li').first()).toContainText('Saturday at nine at the market');
+  await expect(summary).toContainText('Made on device with Apple Intelligence');
+});
+
+test('this browser turns it on, Lena allows: her app transcribes', async ({ page }) => {
+  await incoming(page, 0);
+  await toggle(page).click();
+  await expect(status(page)).toHaveText('Waiting for Lena to allow transcription…');
+  await expect(toggle(page)).toHaveClass(/live/, { timeout: 8000 });
+  await expect(status(page)).toHaveText('Transcribing on Lena’s device · AI summary at the end');
 });
 
 test('declining: it never starts and the run is gone', async ({ page }) => {
@@ -86,15 +102,20 @@ test('declining: it never starts and the run is gone', async ({ page }) => {
   await screen(page).getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: /^Open conversation with Lena(,|$)/ }).first().click();
   await expect(log(page).locator('.call-transcript')).toHaveCount(0);
+  await expect(log(page).locator('.call-summary')).toHaveCount(0);
 });
 
-test('the toggle declines while asked, and a call nobody transcribes shows only the greyed-out toggle', async ({ page }) => {
+test('the toggle declines while asked; a call nobody can transcribe shows only the greyed-out toggle', async ({ page }) => {
   await incoming(page, 1);
   await expect(prompt(page)).toBeVisible({ timeout: 8000 });
   await expect(screen(page).getByRole('button', { name: 'Decline transcription' })).toBeVisible();
   await screen(page).getByRole('button', { name: 'Decline transcription' }).click();
   await expect(status(page)).toHaveText('You declined transcription');
-  // Nobody asks again: the web's toggle stays unavailable and says why.
+  // Lena's app could still do it, so the toggle stays usable here.
+  await expect(toggle(page)).not.toHaveClass(/unavailable/);
+
+  // Nobody in the call can transcribe: greyed out, and a tap says why.
+  await incoming(page, 0, 0);
   await expect(toggle(page)).toHaveClass(/unavailable/);
   await toggle(page).click();
   await expect(prompt(page)).toHaveCount(0);
