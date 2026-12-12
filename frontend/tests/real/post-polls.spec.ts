@@ -39,9 +39,13 @@ test("publish and pin a naming poll, then vote and read results from its public 
     const own = await ownPostOnProfile(page, id);
     await own.getByRole("button", { name: "Post options" }).click();
     await page.getByRole("menuitem", { name: "Pin to profile" }).click();
-    await expect(page.getByRole("region", { name: "Pinned posts" }).locator(`[data-post-id="${id}"]`)).toBeVisible();
-    await own.locator('[data-post-action="share"]').click();
-    const link = await own.getByRole("textbox", { name: "Post link" }).inputValue();
+    await expect(page.getByText("Post pinned to your profile.", { exact: true })).toBeVisible();
+    await page.goto("/profile");
+    await page.getByRole("tab", { name: "Posts", exact: true }).click();
+    const pinned = page.getByRole("region", { name: "Pinned posts" }).locator(`[data-post-id="${id}"]`);
+    await expect(pinned).toBeVisible();
+    await pinned.locator('[data-post-action="share"]').click();
+    const link = await pinned.getByRole("textbox", { name: "Post link" }).inputValue();
     captions.endStep("The poll is published and pinned above the other posts on the author’s profile.");
     await votingPage.goto(link);
     const poll = votingPage.getByRole("region", { name: "Poll" });
