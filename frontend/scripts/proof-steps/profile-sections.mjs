@@ -35,7 +35,7 @@ export default async function steps(page, { device, caption, checkpoint }) {
   if (client) {
     caption("Swipe the profile content left. The neighbouring section moves with the touch.");
     const body = await pager.boundingBox();
-    await drag(body.x + body.width * 0.8, body.y + 52, -155);
+    await drag(body.x + body.width * 0.8, body.y + 127, -155);
   } else {
     caption("Selecting a section centres its label.");
     await tabs.nth(1).click();

@@ -23,7 +23,7 @@ test("profile sections page horizontally, yield to vertical scroll, and scrub wh
   await bar.evaluate((node) => node.scrollIntoView({ block: "start" }));
   const point = await pager.boundingBox();
   const x = Math.round(point!.x + point!.width * 0.6);
-  const y = Math.round(point!.y + 60);
+  const y = Math.round(point!.y + 112);
   const client = await page.context().newCDPSession(page);
 
   await touch(client, "touchStart", x, y);

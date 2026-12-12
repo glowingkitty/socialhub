@@ -109,7 +109,8 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
         if (event.defaultPrevented || !event.currentTarget.contains(target)) return;
         suppressClick.current = false;
         if (event.clientX < 24 || (surface === "content" && event.pointerType === "mouse")) return;
-        if (target.closest("input, textarea, select, [contenteditable], .leaflet-container")) return;
+        if (target.closest("select, .leaflet-container") ||
+            target.closest("input, textarea, [contenteditable]")?.contains(document.activeElement)) return;
         drag.current = {
           id: event.pointerId, surface, x: event.clientX, y: event.clientY, start: active,
           centre: bar.current?.scrollLeft ?? 0, time: event.timeStamp, width: Math.max(1, pager.current?.clientWidth ?? 1), horizontal: false,
