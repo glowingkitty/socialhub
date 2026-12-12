@@ -33,12 +33,14 @@ test('profile edit in place changes name and about and survives reload',async({p
 test('all three palettes differ and persist through navigation',async({page})=>{const colors=[];for(const palette of ['terracotta','lagoon','orchid']){await page.goto(`/people?palette=${palette}`);await expect(page.locator('html')).toHaveAttribute('data-palette',palette);colors.push(await page.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--accent').trim()));await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Posts',exact:true}).click();await expect(page).toHaveURL(new RegExp(`palette=${palette}`));await healthy(page);}expect(new Set(colors).size).toBe(3);});
 
 test('connection request never automatically reveals private contact details',async({page})=>{await page.goto('/add_contact');await page.getByRole('textbox',{name:'Search SocialHub username'}).fill('amina');await page.locator('.results').getByRole('button',{name:/Amina/}).click();await page.getByRole('button',{name:'Save and send request'}).click();await expect(page.getByRole('heading',{name:'Connection request sent.'})).toBeVisible();await expect.poll(()=>page.evaluate(()=>{const data=JSON.parse(localStorage.getItem('socialhub-ui-demo-v1')!);return {connected:data.people.find((person:any)=>person.id==='amina').connected,pending:!!data.meetingRequests.amina};})).toEqual({connected:false,pending:true});});
-test('compose query focuses the inline field once and preserves the palette', async ({ page }) => {
+test('compose query opens the sheet once and preserves the palette', async ({ page }) => {
   await page.goto('/posts?palette=orchid&compose=1');
   const composer = page.getByRole('form', { name: 'Create a post' });
-  await expect(composer.getByRole('textbox', { name: 'Your post' })).toBeFocused();
+  const sheet = page.getByRole('dialog', { name: 'Create post', exact: true });
+  await expect(sheet.getByRole('textbox', { name: 'Your post' })).toBeVisible();
   await expect(page).toHaveURL(/\/\?palette=orchid#posts$/);
   await page.reload();
+  await expect(sheet).toHaveCount(0);
   await expect(composer).toBeVisible();
   await expect(composer.getByRole('textbox', { name: 'Your post' })).not.toBeFocused();
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'orchid');

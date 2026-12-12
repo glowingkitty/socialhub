@@ -118,9 +118,12 @@ struct PostComposer: View {
     var focusRequest = 0
     var pageTap: PostComposerTap?
     var shareReference: String?
+    var sharedComposer: PostComposerModel?
+    var onSent: () -> Void = {}
     var onPublished: (Bool) -> Void = { _ in }
 
-    @State private var composer = PostComposerModel()
+    @State private var ownComposer = PostComposerModel()
+    private var composer: PostComposerModel { sharedComposer ?? ownComposer }
     @State private var holdScheduled = false
     @State private var choosePhotos = false
     @State private var sketch = false
@@ -526,11 +529,14 @@ struct PostComposer: View {
 
     private func answerPaid(_ paid: Bool) {
         Task { @MainActor in
-            await composer.answerPaid(paid) { hasMedia in
-                textFocused = false
-                onPublished(hasMedia)
-            }
+            await composer.answerPaid(paid, onPublished: didPublish)
         }
+    }
+
+    private func didPublish(_ hasMedia: Bool, _ scheduled: Bool) {
+        textFocused = false
+        onPublished(hasMedia)
+        if !scheduled { onSent() }
     }
 
     private var guidelinesLink: some View {
@@ -1268,7 +1274,7 @@ struct PostComposer: View {
         let create: (@MainActor (Date) async throws -> Void)?
         if canPost && !model.guest.active {
             create = { @MainActor (date: Date) async throws -> Void in
-                guard await composer.publish(scheduleAt: date, onPublished: onPublished) else {
+                guard await composer.publish(scheduleAt: date, onPublished: didPublish) else {
                     throw CoreError("scheduled_post_not_approved")
                 }
                 composer.picker = .scheduled
@@ -1283,10 +1289,7 @@ struct PostComposer: View {
     private func publish() {
         guard canPost else { return }
         Task { @MainActor in
-            await composer.publish { hasMedia in
-                textFocused = false
-                onPublished(hasMedia)
-            }
+            await composer.publish(onPublished: didPublish)
         }
     }
 }

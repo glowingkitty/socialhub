@@ -209,6 +209,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   existing encrypted message format. Voting uses replies.
 - The Apple UI tests are written and await a permitted runtime verification. `ChatScreen`'s
   keyboard safe-area calculation remains independent of the shared composer controls.
+- The Posts feed’s Create post button opens a blurred bottom sheet on both clients. The sheet
+  and inline composer share draft text, attachments and upload progress. On Apple both
+  presentations read the same `PostComposerModel`. The UI test
+  `testCreatePostSheetSharesTheInlineDraftAndAttachment` uses the `post-create-sheet` web
+  reference. The system media pickers and keyboard behavior are the platform exceptions.
 
 
 - Tab detail restoration. `TabPaneSelectionTests` checks narrow switching and which tab owns a
