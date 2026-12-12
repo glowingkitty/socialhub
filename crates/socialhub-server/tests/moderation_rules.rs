@@ -208,9 +208,9 @@ fn expired_post_report_leaves_only_the_original_date_and_outcome() {
     assert_eq!(receipt["id"], "");
     assert!(receipt.get("human_review").is_none());
     assert!(carol.post_report_receipt(&post).unwrap().is_null());
-    let repeat = bob.report_post_as(&post, "hate", "", true).unwrap();
+    let repeat = bob.report_post_as(&post, "hate", "", false).unwrap();
     assert_eq!(repeat["reported_at"], first["reported_at"]);
-    assert_eq!(repeat["hidden"], true);
+    assert_eq!(repeat["hidden"], false);
     assert_eq!(mock_calls(&mark), 1);
     assert_eq!(
         s.count(&format!(
