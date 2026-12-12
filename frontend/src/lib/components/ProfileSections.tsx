@@ -36,6 +36,8 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
   const track = useRef<HTMLDivElement>(null);
   const pager = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  const position = useRef<number | null>(null);
+  const measured = useRef(false);
   const suppressClick = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [centres, setCentres] = useState<number[]>([]);
@@ -63,8 +65,9 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
   useLayoutEffect(() => {
     const strip = bar.current;
     if (!strip) return;
-    if (motion?.dragging || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!measured.current || motion?.dragging || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       strip.scrollLeft = centre;
+      measured.current = centres.length > 0;
       return;
     }
     const start = strip.scrollLeft;
@@ -73,11 +76,11 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
     function advance(now: number) {
       const progress = Math.min(1, (now - began) / snapDuration);
       const eased = progress * progress * (3 - 2 * progress);
-      strip!.scrollLeft = start + (centre - start) * eased;
+      if (strip) strip.scrollLeft = start + (centre - start) * eased;
       if (progress < 1) frame = requestAnimationFrame(advance);
     }
     return () => cancelAnimationFrame(frame);
-  }, [centre, motion?.dragging]);
+  }, [centre, centres.length, motion?.dragging]);
 
   useLayoutEffect(() => () => clearTimeout(timer.current), []);
 
@@ -102,9 +105,11 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
     return {
       onPointerDown(event: PointerEvent<HTMLDivElement>) {
         if (!event.isPrimary || event.button !== 0 || drag.current) return;
+        const target = event.target as Element;
+        if (event.defaultPrevented || !event.currentTarget.contains(target)) return;
         suppressClick.current = false;
         if (event.clientX < 24 || (surface === "content" && event.pointerType === "mouse")) return;
-        if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable], [data-profile-no-swipe]")) return;
+        if (target.closest("input, textarea, select, [contenteditable], .leaflet-container")) return;
         drag.current = {
           id: event.pointerId, surface, x: event.clientX, y: event.clientY, start: active,
           centre: bar.current?.scrollLeft ?? 0, time: event.timeStamp, width: Math.max(1, pager.current?.clientWidth ?? 1), horizontal: false,
@@ -131,11 +136,12 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
         const next = surface === "bar" && centres.length === tabs.length
           ? closest(centres, current.centre - dx)
           : Math.max(0, Math.min(last, current.start - dx / current.width));
-        const position = surface === "content"
+        const movedTo = surface === "content"
           ? Math.max(current.start - 1, Math.min(current.start + 1, next))
           : next;
-        setMotion({ page: position, from: position, dragging: true });
-        if (surface === "bar") selectIndex(Math.round(position));
+        position.current = movedTo;
+        setMotion({ page: movedTo, from: movedTo, dragging: true });
+        if (surface === "bar") selectIndex(Math.round(movedTo));
       },
       onPointerUp: finish,
       onPointerCancel: finish,
@@ -167,9 +173,11 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
         next = Math.max(0, Math.min(tabs.length - 1, current.start - Math.sign(dx)));
       }
     }
-    if (current.surface === "bar" && motion?.dragging) next = Math.round(motion.page);
+    const from = position.current ?? page;
+    position.current = null;
+    if (current.surface === "bar") next = Math.round(from);
     selectIndex(next);
-    setMotion({ page: next, from: page, dragging: false });
+    setMotion({ page: next, from, dragging: false });
     timer.current = setTimeout(() => setMotion(null), snapDuration);
   }
 

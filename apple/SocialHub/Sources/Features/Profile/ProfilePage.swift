@@ -161,9 +161,6 @@ struct ProfilePage: View {
         let contentWidth = min(size.width - 28, 700)
         let postsWidth = CollectionLayout.width(in: size.width, inset: CollectionLayout.gutter)
         let columns = CollectionLayout.columns(for: postsWidth)
-        let tabContentWidth = tab == .posts
-            ? (views.postsGrid || views.postsMap ? postsWidth : min(postsWidth, CollectionLayout.postsListMaxWidth))
-            : contentWidth
         // Shared floating offset (ScrollChrome.floatingBottom): above the tab bar, or at the edge.
         let controlBottom: CGFloat = own || chrome.navShown ? BottomNav.height + 22 : ScrollChrome.edgeBottom
         let controlsHeight = tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
@@ -183,41 +180,41 @@ struct ProfilePage: View {
                         }
                         .frame(width: contentWidth)
                     }
-                    // A guest has no posts, events or about me: no tabs (web `hidden={guestPerson}`).
+                    // Guests have a card in place of profile sections.
                     if !guestPerson(person) {
-                        ProfileTabBar(tabs: tabs, selected: tab, width: contentWidth, wide: wide) { next in
-                            select(next)
+                        ProfileSections(tabs: tabs, selected: tab, barWidth: contentWidth,
+                                        width: size.width, select: select) { section, active in
+                            let sectionWidth = section == .posts
+                                ? (views.postsGrid || views.postsMap ? postsWidth : min(postsWidth, CollectionLayout.postsListMaxWidth))
+                                : contentWidth
+                            VStack(spacing: 0) {
+                                if own && section == .posts {
+                                    PostComposer(focusRequest: composeRequest, pageTap: composeTap) { hasAttachments in
+                                        if !hasAttachments { preferences.postsGrid.wrappedValue = false }
+                                        if destination != nil { model.clearOwnPostTarget() }
+                                    }
+                                    .frame(width: min(postsWidth, CollectionLayout.postsListMaxWidth))
+                                    .padding(.bottom, 12)
+                                    .id("own-profile-composer")
+                                }
+                                ProfileTabContent(person: person, own: own, tab: section, wide: wide,
+                                                  views: views, gridColumns: columns, largeEvents: wide && contentWidth >= 480,
+                                                  eventColumns: wide && contentWidth >= 2 * 270 + CollectionLayout.gap ? 2 : 1,
+                                                  mapHeight: max(280, min(480, size.height * 0.56)),
+                                                  openMapPosts: { showMapPosts($0) },
+                                                  expandEventsMap: { preferences.eventsMap.wrappedValue = true },
+                                                  destination: active ? destination : nil,
+                                                  openProject: { id in
+                                                      animate(reduced, Motion.page(reduced:)) { model.push(.project(id)) }
+                                                  })
+                                    .environment(\.searchHighlight, section == .posts ? views.postsSearch : section == .events ? views.eventsSearch : "")
+                                    .environment(\.postListScope, listScope)
+                                    .frame(width: sectionWidth)
+                                    .animation(reduced ? nil : Motion.small, value: views.postsGrid)
+                                if section == .aboutMe && otherPerson(person) { safetyRow(person).padding(.vertical, 12) }
+                            }
                         }
-                        .frame(width: contentWidth)
-                        .padding(.bottom, 9)
                         .id("profile-tabs")
-                    }
-                    if own && tab == .posts {
-                        PostComposer(focusRequest: composeRequest, pageTap: composeTap) { hasAttachments in
-                            if !hasAttachments { preferences.postsGrid.wrappedValue = false }
-                            if destination != nil { model.clearOwnPostTarget() }
-                        }
-                            .frame(width: min(postsWidth, CollectionLayout.postsListMaxWidth))
-                            .padding(.bottom, 12)
-                            .id("own-profile-composer")
-                    }
-                    if !guestPerson(person) {
-                        ProfileTabContent(person: person, own: own, tab: tab, wide: wide,
-                                          views: views, gridColumns: columns, largeEvents: wide && contentWidth >= 480,
-                                          eventColumns: wide && contentWidth >= 2 * 270 + CollectionLayout.gap ? 2 : 1,
-                                          mapHeight: max(280, min(480, size.height * 0.56)),
-                                          openMapPosts: { showMapPosts($0) },
-                                          expandEventsMap: { preferences.eventsMap.wrappedValue = true },
-                                          destination: destination,
-                                          openProject: { id in
-                                              animate(reduced, Motion.page(reduced:)) { model.push(.project(id)) }
-                                          })
-                            .environment(\.searchHighlight, tab == .posts ? views.postsSearch : tab == .events ? views.eventsSearch : "")
-                            // A post's place opens this tab's own map (web ProfilePosts `scope`).
-                            .environment(\.postListScope, listScope)
-                            .frame(width: tabContentWidth)
-                            .animation(reduced ? nil : Motion.small, value: views.postsGrid)
-                        if tab == .aboutMe && otherPerson(person) { safetyRow(person).padding(.vertical, 12) }
                     }
                 }
                 .padding(.bottom, scrollBottom)
@@ -783,44 +780,5 @@ struct ProfilePage: View {
                 model.notify(CoreErrors.message(error, fallback: ChatInfoLogic.unblockFailed))
             }
         }
-    }
-}
-
-/// Horizontally scrolling tab labels; the first starts just left of the centre (web padding
-/// `calc(50% - 25px)`, wide `calc(50% - 123px)`), the active one in the accent colour.
-struct ProfileTabBar: View {
-    @Environment(\.theme) private var theme
-    let tabs: [ProfileTab]
-    let selected: ProfileTab
-    let width: CGFloat
-    let wide: Bool
-    let select: (ProfileTab) -> Void
-
-    var body: some View {
-        let inset = max(0, width / 2 - (wide ? 123 : 25))
-        ScrollView(.horizontal) {
-            HStack(spacing: 32) {
-                ForEach(tabs) { item in
-                    Button { select(item) } label: {
-                        Text(item.label)
-                            .font(.lexend(16, .bold))
-                            .foregroundStyle(item == selected ? theme.accent : theme.ink)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .padding(.vertical, 4)
-                            .frame(minHeight: 28)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityAddTraits(item == selected ? [.isSelected, .isButton] : .isButton)
-                    .accessibilityIdentifier("profile-tab-\(item.rawValue)")
-                }
-            }
-            .padding(.horizontal, inset)
-            .padding(.top, 6)
-        }
-        .scrollIndicators(.hidden)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L10n.Profile.a11yTabs)
-        .accessibilityIdentifier("profile-tabs")
     }
 }

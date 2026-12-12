@@ -147,6 +147,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   empty tab on wide screens. Apple uses its native text field and keyboard behavior. Runtime
   screenshot comparison awaits an Apple UI test run.
 
+### Profile section paging
+
+- `ProfilePagingTests` checks axis and edge rejection, travel, release thresholds and label centring. `ProfileSectionsUITests` checks vertical scroll, swiping in both directions and scrubbing, with `profile-section-switched` and `profile-section-scrubbed` as the matching web reference states. `DetailNavigationUITests` covers the profile edge-back gesture. The private repository skips hosted Apple checks.
+- Web and SwiftUI use the same section order, centre the nearest label, track the touch across neighbouring sections and release to the selected section. Apple uses the left screen edge for native back and the existing selection haptic. On macOS, the labels accept click and drag. Native rendering and gesture competition await device verification.
+
 ### Chat timestamps and playback progress
 
 - `ChatMessageControlsTests` checks the elapsed 24-hour boundary, a German locale and legacy timestamp labels. `ChatFilesLogicTests` checks word boundaries, gaps and seeks. `ReadAloudUITests` and `TranscriptionUITests` add the matching `chat-older-*`, `chat-read-aloud-*` and `chat-voice-*` screenshots. These tests are written and unrun under the no-simulator rule.

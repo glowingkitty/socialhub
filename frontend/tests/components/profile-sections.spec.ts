@@ -1,6 +1,6 @@
 import { expect, test, type CDPSession } from "@playwright/test";
 
-test.use({ hasTouch: true });
+test.use({ hasTouch: true, video: "retain-on-failure" });
 
 function touch(client: CDPSession, type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", x = 0, y = 0) {
   return client.send("Input.dispatchTouchEvent", {
@@ -14,6 +14,7 @@ test("profile sections page horizontally, yield to vertical scroll, and scrub wh
   const bar = page.getByRole("tablist", { name: "Profile sections" });
   const selected = bar.locator('[aria-selected="true"]');
   const tabs = bar.getByRole("tab");
+  await expect(bar).toBeVisible();
   const initial = await tabs.nth(0).getAttribute("data-tab");
   const second = await tabs.nth(1).getAttribute("data-tab");
   const pager = page.locator(".profile-sections-pager");

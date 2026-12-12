@@ -63,7 +63,7 @@ final class SectionSearchUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-person-posts-empty")
 
             let events = app.buttons["profile-tab-Events"]
-            let tabs = app.scrollViews["profile-tabs"]
+            let tabs = app.descendants(matching: .any)["profile-tabs"].firstMatch
             waitFor(tabs)
             if !events.isHittable { tabs.swipeLeft() }
             waitFor(events)

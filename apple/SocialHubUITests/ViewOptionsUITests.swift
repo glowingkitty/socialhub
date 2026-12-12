@@ -115,7 +115,7 @@ final class ViewOptionsUITests: SocialHubUITestCase {
         options.tap()
         waitFor(app.buttons["open-menu"])
 
-        let tabs = app.scrollViews["profile-tabs"]
+        let tabs = app.descendants(matching: .any)["profile-tabs"].firstMatch
         let events = app.buttons["profile-tab-Events"]
         waitFor(tabs)
         if !events.isHittable { tabs.swipeLeft() }
@@ -280,7 +280,7 @@ final class ViewOptionsUITests: SocialHubUITestCase {
             let eventsApp = launch(appearance: appearance)
             let events = openLena(eventsApp)
             let tab = eventsApp.buttons["profile-tab-Events"]
-            if !tab.isHittable { eventsApp.scrollViews["profile-tabs"].swipeLeft() }
+            if !tab.isHittable { eventsApp.descendants(matching: .any)["profile-tabs"].firstMatch.swipeLeft() }
             tab.tap()
             waitFor(eventsApp.buttons["toggle-map"])
             dragContent(events, by: 72, at: 0.33)

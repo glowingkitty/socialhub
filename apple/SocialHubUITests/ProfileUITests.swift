@@ -223,7 +223,7 @@ final class ProfileUITests: SocialHubUITestCase {
     }
 
     private func selectEventsTab(_ app: XCUIApplication) {
-        let tabs = app.scrollViews["profile-tabs"]
+        let tabs = app.descendants(matching: .any)["profile-tabs"].firstMatch
         let events = app.buttons["profile-tab-Events"]
         waitFor(tabs)
         if !events.isHittable { tabs.swipeLeft() }

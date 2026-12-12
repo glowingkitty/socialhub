@@ -64,14 +64,14 @@ struct ContactDetailScreen: View {
             ScrollView {
                 VStack(spacing: 0) {
                     header(contact, wide: wide, topOffset: topOffset)
-                    ProfileTabBar(tabs: tabs, selected: tab, width: contentWidth, wide: wide) { next in
-                        Haptics.tap()
-                        tab = next
+                    ProfileSections(tabs: tabs, selected: tab, barWidth: contentWidth, width: width,
+                                    select: { next in
+                                        Haptics.tap()
+                                        tab = next
+                                    }) { section, _ in
+                        content(contact, tab: section, width: contentWidth)
+                            .frame(width: contentWidth)
                     }
-                    .frame(width: contentWidth)
-                    .padding(.bottom, 9)
-                    content(contact, width: contentWidth)
-                        .frame(width: contentWidth)
                 }
                 .frame(width: width)
                 .padding(.bottom, inPane ? 30 : metrics.bottomInset)
@@ -146,7 +146,7 @@ struct ContactDetailScreen: View {
     }
 
     @ViewBuilder
-    private func content(_ contact: SavedContact, width: CGFloat) -> some View {
+    private func content(_ contact: SavedContact, tab: ProfileTab, width: CGFloat) -> some View {
         if tab == .aboutMe {
             ContactProfileCards(contact: contact)
                 .frame(width: max(0, min(width - 30, 400)))
