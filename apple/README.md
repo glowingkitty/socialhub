@@ -3801,7 +3801,7 @@ follow the owner's choice (`HomeVisibility`: close friends only, the default, or
 `PeopleMapLayers` (legend switches, `socialhub.peopleMapLayers` in UserDefaults like web
 localStorage), clusters know both kinds (house bottom right, handshake top right next to it).
 `PeopleMapView`: the `MetCard` above a tapped met pin (name, "You met at …", date, View profile),
-`PeopleMapLegend` under the top bar (centred from 760pt). `DemoHomeAddressView`: "Who sees it"
+`PeopleMapLegend` under the top bar (centred from 760pt). `OwnHomeAddressView`: "Who sees it"
 radios. `ProfileCardsView` and the Watch person screen show a profile address only when shared
 with you (the Watch showed any profile address's point before: fixed). Parity pass against the
 web states `people-map-met`, `people-map-met-card` in `apple-reference.mjs`. Differences:

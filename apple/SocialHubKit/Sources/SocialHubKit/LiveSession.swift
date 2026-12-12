@@ -67,6 +67,9 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     /// The shown picture is their public one and it is labelled AI generated.
     public var pictureAi = false
     public var meetingPlace: MeetingPlace? = nil
+    /// Their home address, when their peer card carries it: they let this account see it
+    /// (`peer_cards_sync` → `home_addresses`, docs/specs/people-map.md).
+    public var homeAddress: HomeAddress? = nil
     /// Public interests from their public profile (`connections` rows; LiveInterests.swift).
     public var interests: [String] = []
     /// A connection's private interests, from their end-to-end encrypted private profile
@@ -331,6 +334,9 @@ public final class LiveSession {
     /// when you change it; nil when none (the own profile shows it large, @username below;
     /// web real.ts `demo.me.privateName`).
     public internal(set) var ownPrivateName: String?
+    /// Your home address and who sees it (its own encrypted record; `home_address`). Accounts only.
+    public internal(set) var ownHomeAddress: HomeAddress?
+    public internal(set) var ownHomeVisibility: HomeVisibility = .closeFriends
     /// Your "about me" and home city for people you've met (`shared.note` / `shared.home_city`;
     /// web real.ts `demo.me.privateAbout` / `privateHomeCity`); nil when none.
     public internal(set) var ownPrivateFilterProfile: PeopleFilterProfile?
@@ -898,6 +904,17 @@ public final class LiveSession {
             }
             if changed { onChange?() }
         }
+        // Home addresses: a card carries one only when its owner lets this account see it.
+        if let homes = result["home_addresses"].object {
+            var changed = false
+            for index in people.indices {
+                let home = homes[people[index].coreId].flatMap(LiveContactMap.homeAddress)
+                guard people[index].homeAddress != home else { continue }
+                people[index].homeAddress = home
+                changed = true
+            }
+            if changed { onChange?() }
+        }
         var next: [String: String] = [:]
         for (id, value) in result["names"].object ?? [:] { if let name = value.text { next[id] = name } }
         // Connections are shown by their private name (connections only), else the username.
@@ -1123,6 +1140,29 @@ public final class LiveSession {
         setLocalName(saved)
         onChange?()
         return saved
+    }
+
+    /// Your home address and who sees it, fresh from the account's encrypted record (web
+    /// real.ts `homeAddress.get`).
+    @discardableResult
+    public func homeAddress() async throws -> (address: HomeAddress?, visibility: HomeVisibility) {
+        applyOwnHome(try await call("home_address"))
+    }
+
+    /// Saves (nil clears) the home address and who sees it; the core sends it only to the
+    /// connections allowed, in their next peer card (web real.ts `homeAddress.set`).
+    @discardableResult
+    public func setHomeAddress(_ address: HomeAddress?, visibility: HomeVisibility) async throws
+        -> (address: HomeAddress?, visibility: HomeVisibility) {
+        applyOwnHome(try await call("home_address_set", ["address": address.map(LiveContactMap.place) ?? .null,
+                                                         "visibility": .string(visibility.rawValue)]))
+    }
+
+    private func applyOwnHome(_ view: JSONValue) -> (address: HomeAddress?, visibility: HomeVisibility) {
+        ownHomeAddress = LiveContactMap.homeAddress(view["address"])
+        ownHomeVisibility = view["visibility"].text.flatMap(HomeVisibility.init(rawValue:)) ?? .closeFriends
+        onChange?()
+        return (ownHomeAddress, ownHomeVisibility)
     }
 
     /// Sends the connection request of a scanned code (after the prefilled contact is saved).

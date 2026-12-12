@@ -32,12 +32,12 @@ import { historySetupDue, NEW_DEVICE_OPS } from "../history-prompt";
 import { t } from "#lib/i18n";
 import type { PlainMessageKey } from "./errors";
 import { API_URL } from "./mode";
-import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
+import { homeFromPlace, sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
 import type { GroupBackend, GroupPhoto } from "./types";
 import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureReply, PictureVerification, PictureVisibility, ProfilePicture } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
-import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile } from "./types";
+import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, HomeAddressView, CorePlace } from "./types";
 import type { EventAttendee, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
@@ -191,6 +191,35 @@ function rememberPerson(person: CorePerson) {
   }
   return id;
 }
+/**
+ * Home addresses from connections' peer cards (docs/specs/people-map.md): a card carries one only
+ * when its owner lets this account see it, so whatever arrives is shown as allowed.
+ */
+function applyPeerHomes(homes: Record<string, CorePlace>) {
+  for (const person of demo.people) {
+    if (!person.id.startsWith(AUTHOR_PREFIX)) continue;
+    const place = homes[person.id.slice(AUTHOR_PREFIX.length)];
+    const home = place ? homeFromPlace(place) : undefined;
+    if (JSON.stringify(person.homeAddress) === JSON.stringify(home)) continue;
+    if (home) {
+      person.homeAddress = home;
+      person.homeAddressVisibility = "met";
+    } else {
+      delete person.homeAddress;
+      delete person.homeAddressVisibility;
+    }
+  }
+}
+/** The own home address and who sees it (its own encrypted record). */
+function applyOwnHome(view: HomeAddressView) {
+  if (view.address) {
+    demo.me.homeAddress = homeFromPlace(view.address);
+    demo.me.homeAddressVisibility = view.visibility;
+  } else {
+    delete demo.me.homeAddress;
+    delete demo.me.homeAddressVisibility;
+  }
+}
 export async function refreshConnections() {
   if (session.phase !== "signed_in" && !session.status?.guest_online) return;
   const [rows, { people }] = await Promise.all([
@@ -288,6 +317,7 @@ async function refreshOwnInterests(account?: { interests?: CorePerson["interests
     // About me: the text and home city for people you've met (end-to-end encrypted).
     demo.me.privateAbout = shared?.note?.trim() || undefined;
     demo.me.privateHomeCity = shared?.home_city?.name?.trim() || undefined;
+    if (session.phase === "signed_in") void core<HomeAddressView>("home_address").then(applyOwnHome).catch(() => {});
   } catch {
     demo.me.privateInterests = [];
   }
@@ -1843,7 +1873,7 @@ const socialSource = {
     };
   },
   async names() {
-    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace>; private_image_versions?: Record<string, string>; contacts_changed?: boolean }>("peer_cards_sync");
+    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace>; home_addresses?: Record<string, CorePlace>; private_image_versions?: Record<string, string>; contacts_changed?: boolean }>("peer_cards_sync");
     // A contact entry linked to a connection took the newer "where we met" from them.
     if (synced.contacts_changed) await refreshContacts();
     if (session.phase === "signed_in" && await core<boolean>("contact_invites_sync").catch(() => false)) {
@@ -1869,6 +1899,7 @@ const socialSource = {
       const connected = demo.people.find(({ id }) => id === personId(peer));
       if (connected && JSON.stringify(connected.meetingPlace) !== JSON.stringify(place)) connected.meetingPlace = place;
     }
+    applyPeerHomes(synced.home_addresses ?? {});
     // Connections are shown by their private name; everyone else by their username.
     const names = { ...synced.names, ...synced.private_names };
     const before = JSON.stringify(social.names);
@@ -2596,6 +2627,18 @@ const realBackend: Backend = {
     const { owner_id, shared } = await core<{ owner_id: string; shared: SharedProfile }>("private_profile_fetch", { token, key });
     const draft = sharedToDraft(shared);
     return { personId: personId(owner_id), name: draft.name ?? shared.username ?? "", draft };
+  },
+  homeAddress: {
+    async get() {
+      const view = await core<HomeAddressView>("home_address");
+      applyOwnHome(view);
+      return view;
+    },
+    async set(address, visibility) {
+      const view = await core<HomeAddressView>("home_address_set", { address, visibility });
+      applyOwnHome(view);
+      return view;
+    },
   },
   sharedProfile: {
     async get() {

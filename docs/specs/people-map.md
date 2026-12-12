@@ -66,7 +66,7 @@ Home and meeting pins refer to their saved places. A current-city pin shows the 
 - Web: `frontend/src/lib/people-map.ts` (`mapPins`, `visibleProfileAddress`,
   `sharedProfileAddress`, `meetingPlaceOf`, layers), `components/PeopleMap.tsx` (badges, tap
   card, cluster kinds), `components/PeopleMapLegend.tsx`, `components/OwnAbout.tsx`
-  (`DemoHomeAddress`, visibility), `components/ProfileCards.tsx`.
+  (`HomeAddressSection`, visibility), `components/ProfileCards.tsx`.
 - Tests: `frontend/tests/unit/home-address-map.spec.ts`, `frontend/tests/flows/people-map-met.spec.ts`,
   `home-address-map.spec.ts`, `people-map-pins.spec.ts`.
 - Apple: SocialHubKit `PeopleMapPins` (`PeopleMap.swift`), the app's People map view and Own

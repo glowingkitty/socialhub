@@ -45,7 +45,8 @@ struct OwnAboutView: View {
             // Story (StoryViews.swift): prompt cards, linked project, highlighted photos.
             OwnStoryView(store: store, audience: audience)
             nameGroup(me)
-            if !model.guest.isLive { DemoHomeAddressView() }
+            // Accounts keep it in its own encrypted record; guests have none (web OwnAbout).
+            if !model.guest.isLive || (account && model.guest.live?.isSignedIn == true) { OwnHomeAddressView() }
             interestsGroup(me)
         }
         .foregroundStyle(theme.ink)
@@ -260,27 +261,29 @@ struct OwnAboutView: View {
 
 /// Your optional home address and who sees it: close friends only (the default) or everyone
 /// you've met. Never public, never in a share link or the QR profile (docs/specs/people-map.md,
-/// web OwnAbout `DemoHomeAddress`).
-struct DemoHomeAddressView: View {
+/// web OwnAbout `HomeAddressSection`).
+struct OwnHomeAddressView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @State private var draft: HomeAddress?
     @State private var visibility: HomeVisibility = .closeFriends
     @State private var loaded = false
     @State private var saved = false
+    @State private var failed = false
+    @State private var busy = false
 
     var body: some View {
         ProfilePanel(spacing: 14) {
             Text(L10n.Story.addressHeading).font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
-            ProfileHomeAddressField(value: Binding(get: { draft }, set: { draft = $0; saved = false }),
+            ProfileHomeAddressField(value: Binding(get: { draft }, set: { draft = $0; saved = false; failed = false }),
                                     hint: visibility == .met ? L10n.Story.addressHintMet : L10n.Story.addressHintClose)
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.Story.addressWhoSees).font(.lexend(15, .bold)).accessibilityAddTraits(.isHeader)
                 ItemRadio(label: L10n.Story.addressCloseFriends, selected: visibility == .closeFriends, identifier: "own-address-close") {
-                    visibility = .closeFriends; saved = false
+                    visibility = .closeFriends; saved = false; failed = false
                 }
                 ItemRadio(label: L10n.Story.addressEveryoneMet, selected: visibility == .met, identifier: "own-address-met") {
-                    visibility = .met; saved = false
+                    visibility = .met; saved = false; failed = false
                 }
                 Text(L10n.Story.addressNote)
                     .font(.lexend(13.6)).foregroundStyle(theme.muted)
@@ -289,11 +292,13 @@ struct DemoHomeAddressView: View {
             .accessibilityLabel(L10n.Story.addressWhoSees)
             HStack(spacing: 10) {
                 ProfileButton(title: L10n.Story.addressSave, kind: .outline, identifier: "own-address-save") {
-                    model.updatePerson("me") {
-                        $0.homeAddress = draft
-                        $0.homeAddressVisibility = draft == nil ? nil : visibility
-                    }
-                    saved = true
+                    guard !busy else { return }
+                    Task { await save() }
+                }
+                if failed {
+                    Text(L10n.Story.saveFailed)
+                        .font(.lexend(12)).foregroundStyle(theme.muted)
+                        .accessibilityIdentifier("own-address-failed")
                 }
                 if saved {
                     HStack(spacing: 4) {
@@ -310,8 +315,34 @@ struct DemoHomeAddressView: View {
         .onAppear {
             guard !loaded else { return }
             loaded = true
-            draft = model.state.me.homeAddress
-            visibility = model.state.me.homeAddressVisibility ?? .closeFriends
+            draft = model.ownPerson.homeAddress
+            visibility = model.ownPerson.homeAddressVisibility ?? .closeFriends
         }
+        .task {
+            // Accounts: the record may have changed on another own device.
+            guard model.guest.isLive, let live = model.guest.live,
+                  let view = try? await live.homeAddress() else { return }
+            draft = view.address
+            visibility = view.visibility
+        }
+    }
+
+    private func save() async {
+        busy = true
+        defer { busy = false }
+        if model.guest.isLive, let live = model.guest.live {
+            do {
+                try await live.setHomeAddress(draft, visibility: visibility)
+            } catch {
+                failed = true
+                return
+            }
+        } else {
+            model.updatePerson("me") {
+                $0.homeAddress = draft
+                $0.homeAddressVisibility = draft == nil ? nil : visibility
+            }
+        }
+        saved = true
     }
 }

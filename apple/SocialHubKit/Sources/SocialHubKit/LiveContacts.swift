@@ -39,12 +39,7 @@ public enum LiveContactMap {
             met = clean(["name": .string(m.name), "date": text(m.date), "address": text(m.address), "city": text(m.city), "country": text(m.country),
                          "source": .string(m.source)].merging(point(m.latitude, m.longitude)) { $1 })
         }
-        var home: JSONValue = .null
-        if let h = draft.homeAddress {
-            home = clean(["label": .string(h.label), "street": text(h.street), "housenumber": text(h.housenumber),
-                          "postcode": text(h.postcode), "city": text(h.city), "country": text(h.country), "source": .string(h.source)]
-                .merging(point(h.latitude, h.longitude)) { $1 })
-        }
+        let home: JSONValue = draft.homeAddress.map(place) ?? .null
         let accounts: [JSONValue] = draft.accounts.map { a in
             let platform = ContactLinks.socialProfilePlatform(a.kind) == nil ? a.platform : .link
             return clean(["id": known.contains(a.id) ? .string(a.id) : .null, "platform": .string(platform.rawValue), "kind": .string(a.kind),
@@ -68,6 +63,20 @@ public enum LiveContactMap {
             form["relationship"] = .string(close ? "close_friend" : "met")
         }
         return .object(form)
+    }
+
+    /// A home address as a core place (web `placeFromHome`).
+    public static func place(_ h: HomeAddress) -> JSONValue {
+        clean(["label": .string(h.label), "street": text(h.street), "housenumber": text(h.housenumber),
+               "postcode": text(h.postcode), "city": text(h.city), "country": text(h.country), "source": .string(h.source)]
+            .merging(point(h.latitude, h.longitude)) { $1 })
+    }
+    /// A core place (display form) as a home address (web `homeFromPlace`); null: none.
+    public static func homeAddress(_ h: JSONValue) -> HomeAddress? {
+        guard h.object != nil else { return nil }
+        return HomeAddress(label: h["label"].string ?? "", street: h["street"].string, housenumber: h["housenumber"].string,
+                           postcode: h["postcode"].string, city: h["city"].string, country: h["country"].string,
+                           latitude: h["latitude"].double, longitude: h["longitude"].double, source: h["source"].text ?? "typed")
     }
 
     public static func meetingPlace(_ m: JSONValue) -> MeetingPlace? {
@@ -97,10 +106,7 @@ public enum LiveContactMap {
                                  via: a["via"].text ?? "typed")
         }
         let met = meetingPlace(c["met"])
-        let h = c["home_address"]
-        let home = h.isNull ? nil : HomeAddress(label: h["label"].string ?? "", street: h["street"].string, housenumber: h["housenumber"].string,
-                                                postcode: h["postcode"].string, city: h["city"].string, country: h["country"].string,
-                                                latitude: h["latitude"].double, longitude: h["longitude"].double, source: h["source"].text ?? "typed")
+        let home = homeAddress(c["home_address"])
         var saved = SavedContact(id: id, name: c["name"].string ?? "", email: c["email"].string ?? "", phone: c["phone"].string ?? "",
                             notes: c["notes"].string ?? "", accounts: accounts, addedAt: c["created_at"].string,
                             updatedAt: c["updated_at"].string, photoId: photoId(c),
