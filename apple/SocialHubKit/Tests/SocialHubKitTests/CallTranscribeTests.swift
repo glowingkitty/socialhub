@@ -95,8 +95,7 @@ final class CallTranscribeTests: XCTestCase {
         XCTAssertEqual(CallTranscribeText.status(t, me: "b", name: name), "You stopped transcription · what was transcribed is kept")
         XCTAssertEqual(CallTranscribeText.prompt, "Allow this call to be transcribed on device?")
         XCTAssertEqual(CallTranscribeText.webOnly, "Open the app to transcribe calls")
-        XCTAssertEqual(CallTranscriptRecord.title(1), "Call transcript · 1 section")
-        XCTAssertEqual(CallTranscriptRecord.title(2), "Call transcript · 2 sections")
+        XCTAssertEqual(CallTranscriptRecord.heading, "Call transcript")
         XCTAssertTrue(CallTranscribe.newSection().allSatisfy { $0.isLetter || $0.isNumber })
     }
 
@@ -348,7 +347,7 @@ final class CallTranscribeTests: XCTestCase {
         XCTAssertEqual(demo.current?.transcribe?.status, .off)
         await demo.hangUp()
         XCTAssertEqual(transcripts.first?.sections.count, 1)
-        XCTAssertEqual(transcripts.first?.title, "Call transcript · 1 section")
+        XCTAssertEqual(transcripts.first?.title, "Call transcript")
         XCTAssertEqual(transcripts.first?.call, summaries.first?.call, "the summary belongs to the call")
         XCTAssertEqual(summaries.first?.model, "apple")
     }

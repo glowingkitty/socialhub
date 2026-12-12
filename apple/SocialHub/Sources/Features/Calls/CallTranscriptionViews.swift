@@ -5,6 +5,7 @@
 // Web counterparts: frontend/src/lib/components/CallScreen.tsx (`.call-transcribe`,
 // `.call-transcribe-prompt`, `.call-transcribe-status`), CallTranscribe.css, CallTranscript.tsx.
 import SwiftUI
+import UniformTypeIdentifiers
 import SocialHubKit
 
 /// The Transcribe toggle in the call controls: on with a subtle glow while transcription runs or is
@@ -205,59 +206,62 @@ struct CallSummaryView: View {
     }
 }
 
-/// A call's transcript in its message bubble (web `CallTranscript`): one item per call with the
-/// sections, each expandable, and who said what ("You" or the person's name). A rough one (made in
-/// a browser) says so; its AI summary is its own message, and until there is one a note says it
-/// comes once a device that can make one opens the chat (`summaryPending`).
+/// A call's transcript in its message bubble (web `CallTranscript`): one continuous transcript
+/// (no sections), each line with its time, the speaker's small picture and name ("You" or the
+/// person's name). Collapsed to the first lines by default; expanding shows everything and a
+/// Download button that makes a text file with times and names on this device and hands it to the
+/// share sheet (iPhone, iPad) or the save panel (Mac). A rough one (made in a browser) says so; its
+/// AI summary is its own message, and until there is one a note says it comes once a device that
+/// can make one opens the chat (`summaryPending`).
 struct CallTranscriptView: View {
+    static let collapsedLines = 3
     @Environment(\.theme) private var theme
     let transcript: CallTranscriptRecord
     /// In a one-to-one chat: the other person's name for their lines.
     let otherName: String?
     let name: (String) -> String
+    /// The speaker's person (picture); nil shows the initials placeholder.
+    var person: (String) -> Person? = { _ in nil }
     var summaryPending = false
-    @State private var open: Set<Int> = []
+    @State private var open = false
+    #if os(macOS)
+    @State private var saving = false
+    #endif
 
     var body: some View {
+        let entries = transcript.entries
         VStack(alignment: .leading, spacing: 4) {
             Label { Text(transcript.title).font(.lexend(15, .bold)) } icon: { Image(systemName: "text.bubble") }
                 .foregroundStyle(theme.ink)
+                .accessibilityIdentifier("call-transcript-title")
             Text(transcript.note).font(.lexend(12)).foregroundStyle(theme.muted)
             if transcript.rough {
                 Text(L10n.Calls.transcriptRough).font(.lexend(12)).foregroundStyle(theme.muted)
                     .accessibilityIdentifier("call-transcript-rough")
             }
-            ForEach(Array(transcript.sections.enumerated()), id: \.offset) { index, section in
-                Divider().overlay(theme.line)
-                Button {
-                    if open.contains(index) { open.remove(index) } else { open.insert(index) }
-                } label: {
-                    HStack(alignment: .firstTextBaseline) {
-                        Image(systemName: open.contains(index) ? "chevron.down" : "chevron.right").font(.system(size: 11, weight: .semibold))
-                        Text(L10n.Calls.transcriptSection(number: index + 1)).font(.lexend(14, .semibold))
-                        Spacer(minLength: 12)
-                        Text(sectionDetail(section))
-                            .font(.lexend(12)).foregroundStyle(theme.muted)
+            if entries.isEmpty {
+                Text(L10n.Calls.transcriptEmpty).font(.lexend(13)).foregroundStyle(theme.muted)
+            } else {
+                Divider().overlay(theme.line).padding(.top, 4)
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array((open ? entries : Array(entries.prefix(Self.collapsedLines))).enumerated()), id: \.offset) { _, entry in
+                        line(entry)
                     }
-                    .foregroundStyle(theme.ink)
-                    .frame(minHeight: 36)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.pressableFlat)
-                .accessibilityAddTraits(open.contains(index) ? [.isSelected] : [])
-                .accessibilityHint(open.contains(index) ? L10n.Calls.a11yCollapseSection : L10n.Calls.a11yExpandSection)
-                .accessibilityIdentifier("call-transcript-section")
-                if open.contains(index) {
-                    if section.lines.isEmpty {
-                        Text(L10n.Calls.transcriptSectionEmpty).font(.lexend(13)).foregroundStyle(theme.muted)
-                    } else {
-                        ForEach(Array(section.lines.enumerated()), id: \.offset) { _, line in
-                            (Text(speaker(line.speaker)).font(.lexend(14.5, .bold)) + Text("  " + line.text).font(.lexend(14.5)))
-                                .foregroundStyle(theme.ink)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("call-transcript-line")
-                        }
+                .padding(.top, 4)
+                HStack(spacing: 8) {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.2)) { open.toggle() }
+                    } label: {
+                        Text(open ? L10n.Calls.transcriptCollapse : L10n.Calls.transcriptExpand(count: entries.count))
+                            .font(.lexend(14, .semibold)).foregroundStyle(theme.accent)
+                            .frame(minHeight: 36)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityIdentifier("call-transcript-toggle")
+                    Spacer(minLength: 0)
+                    if open { download(entries) }
                 }
             }
             if transcript.truncated {
@@ -277,12 +281,85 @@ struct CallTranscriptView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("call-transcript")
     }
-    private func sectionDetail(_ section: CallTranscriptSection) -> String {
-        let time = ChatMessages.clock(Date(timeIntervalSince1970: section.startedAt / 1000), timeZone: .current)
-        return L10n.Calls.transcriptSectionDetail(time: time, duration: CallText.historyDuration(section.seconds))
+
+    private func line(_ entry: CallTranscriptEntry) -> some View {
+        let who = speaker(entry.speaker)
+        let pictured = person(entry.speaker)
+        return HStack(alignment: .top, spacing: 8) {
+            Avatar(path: pictured?.avatar, size: 24, id: entry.speaker, name: pictured?.name ?? who)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(who).font(.lexend(13, .bold)).foregroundStyle(theme.ink)
+                    Text(CallTranscriptFile.clock(entry.seconds)).font(.lexend(13).monospacedDigit()).foregroundStyle(theme.muted)
+                }
+                Text(entry.text).font(.lexend(14.5)).foregroundStyle(theme.ink)
+                    .lineLimit(open ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("call-transcript-line")
     }
+
+    private func fileText(_ entries: [CallTranscriptEntry]) -> String {
+        let date = Date(timeIntervalSince1970: transcript.startedAt / 1000)
+            .formatted(date: .abbreviated, time: .shortened)
+        return CallTranscriptFile.text(header: L10n.Calls.transcriptFileHeader(date: date), entries: entries) { speaker($0) }
+    }
+
+    @ViewBuilder private func download(_ entries: [CallTranscriptEntry]) -> some View {
+        let label = Label(L10n.Calls.transcriptDownload, systemImage: "arrow.down.to.line")
+            .font(.lexend(14, .semibold)).foregroundStyle(theme.accent)
+            .padding(.horizontal, 12).frame(minHeight: 36)
+            .background(theme.accent.opacity(0.12), in: Capsule())
+        #if os(macOS)
+        Button { saving = true } label: { label }
+            .buttonStyle(.pressableFlat)
+            .accessibilityHint(L10n.Calls.a11yTranscriptDownloadHint)
+            .accessibilityIdentifier("call-transcript-download")
+            .fileExporter(isPresented: $saving, document: CallTranscriptTextDocument(text: fileText(entries)), contentType: .plainText,
+                          defaultFilename: CallTranscriptFile.name(startedAt: transcript.startedAt)) { _ in }
+        #else
+        let file = CallTranscriptTextFile(name: CallTranscriptFile.name(startedAt: transcript.startedAt), text: fileText(entries))
+        ShareLink(item: file, preview: SharePreview(file.name)) { label }
+            .buttonStyle(.pressableFlat)
+            .accessibilityHint(L10n.Calls.a11yTranscriptDownloadHint)
+            .accessibilityIdentifier("call-transcript-download")
+        #endif
+    }
+
     private func speaker(_ id: String) -> String {
         if id == "me" { return L10n.Calls.you }
         return otherName ?? name(id)
+    }
+}
+
+/// The transcript as a text file for the share sheet: written to this device's temporary folder
+/// only when shared; nothing is uploaded.
+struct CallTranscriptTextFile: Transferable {
+    let name: String
+    let text: String
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .plainText) { file in
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("call-transcripts", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appendingPathComponent(file.name)
+            try Data(file.text.utf8).write(to: url, options: [.atomic, .completeFileProtection])
+            return SentTransferredFile(url)
+        }
+    }
+}
+
+/// The transcript as a document for the Mac's save panel.
+struct CallTranscriptTextDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.plainText] }
+    var text: String
+    init(text: String) { self.text = text }
+    init(configuration: ReadConfiguration) throws {
+        text = String(decoding: configuration.file.regularFileContents ?? Data(), as: UTF8.self)
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
     }
 }

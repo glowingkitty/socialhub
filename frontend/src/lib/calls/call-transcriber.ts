@@ -5,15 +5,18 @@
  * - `browserCap`: what this browser can do. A browser on a computer transcribes roughly (Whistle,
  *   level 1); phones and tablets can't keep up with several live streams (level 0).
  * - `BrowserCallTranscriber`: hears every source (its own microphone and each participant's
- *   decoded audio stream, one per person), cuts each at pauses and transcribes the pieces one at a
- *   time in the Whistle worker. The speaker of a line is its stream, never a guess from the voice.
+ *   decoded audio stream, one per person) at the browser's own rate, cuts each into pieces of
+ *   20–60 s at a pause, resamples each piece to 16 kHz offline exactly like a voice message
+ *   (`samples16k`) and transcribes the pieces one at a time in the Whistle worker with the voice
+ *   messages' settings (the browser's language as the hint). Pieces used to be 1–14 s, cut at
+ *   every short pause and resampled live, which lost context and made calls much worse than voice
+ *   messages. The speaker of a line is its stream, never a guess from the voice.
  * - `CallTranscriptRun`: this device's sections. It starts and stops the transcriber as the
  *   election and consent say (`transcribing`), keeps what was heard when it hands over, and gives
  *   the sections to post when the section or the call ends. Audio and text stay on this device
  *   until the end-to-end encrypted transcript message is sent.
  */
 import { roughTranscriptSamples } from "#lib/whistle/engine";
-import { language } from "#lib/i18n";
 import type { CallTranscriptLine, CallTranscriptSection } from "#lib/types";
 import { transcribing, type Transcribe, type TranscribeCap } from "./transcribe";
 
@@ -60,25 +63,44 @@ export async function browserCap(): Promise<TranscribeCap> {
 interface Source { speaker: string; stream: MediaStream; muted?: () => boolean }
 interface Tap { speaker: string; node: AudioNode; proc: ScriptProcessorNode; buffer: Float32Array[]; length: number; quiet: number; voiced: boolean; startedAt: number; muted?: () => boolean }
 
-const RATE = 16_000;
-const MIN_SECONDS = 1.2;
-const MAX_SECONDS = 14;
-const QUIET_SECONDS = 0.5;
-const VOICE_RMS = 0.012;
+/** How a stream is cut into pieces (seconds) and what counts as voice. */
+export interface PieceSettings { minSeconds: number; maxSeconds: number; quietSeconds: number; voiceRms: number }
+/** Voice-message-like pieces: long enough for context, cut only at a pause. */
+export const CALL_PIECES: PieceSettings = { minSeconds: 20, maxSeconds: 60, quietSeconds: 0.3, voiceRms: 0.01 };
 
-/** Rough live transcription of several streams in this browser (Whistle). */
+/** `samples` at `rate` as 16 kHz mono, resampled offline like a voice message file. */
+export async function resample16k(samples: Float32Array, rate: number): Promise<Float32Array> {
+  if (rate === 16_000) return samples;
+  const Offline = globalThis.OfflineAudioContext;
+  const source = new Offline(1, samples.length, rate);
+  const buffer = source.createBuffer(1, samples.length, rate);
+  buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+  const render = new Offline(1, Math.ceil((samples.length / rate) * 16_000), 16_000);
+  const node = render.createBufferSource();
+  node.buffer = buffer;
+  node.connect(render.destination);
+  node.start();
+  return (await render.startRendering()).getChannelData(0).slice();
+}
+
+/** Call transcription in this browser (Whistle), several streams, voice-message settings. */
 export class BrowserCallTranscriber {
   private context: AudioContext | null = null;
+  private rate = 48_000;
   private taps = new Map<string, Tap>();
   private queue: Promise<void> = Promise.resolve();
   private heard: HeardSegment[] = [];
   private zero = 0;
   failed = false;
 
+  constructor(private settings: PieceSettings = CALL_PIECES, private hint: string | undefined = typeof navigator === "object" ? navigator.language : undefined) {}
+
   /** Starts hearing `sources`; times are seconds from now. */
   async start(sources: Source[]): Promise<boolean> {
     try {
-      this.context = new AudioContext({ sampleRate: RATE });
+      // The browser's own rate: no live resampling and no rate mismatch with the streams.
+      this.context = new AudioContext();
+      this.rate = this.context.sampleRate;
       await this.context.resume().catch(() => {});
       this.zero = this.context.currentTime;
       for (const source of sources) this.add(source);
@@ -113,32 +135,34 @@ export class BrowserCallTranscriber {
   }
   private hear(tap: Tap, samples: Float32Array, at: number) {
     if (tap.muted?.()) { this.flush(tap); return; }
+    const { minSeconds, maxSeconds, quietSeconds, voiceRms } = this.settings;
     let sum = 0;
     for (const v of samples) sum += v * v;
-    const loud = Math.sqrt(sum / samples.length) >= VOICE_RMS;
+    const loud = Math.sqrt(sum / samples.length) >= voiceRms;
+    // Leading silence isn't kept: a piece starts with the first voice.
+    if (!tap.length && !loud) return;
     if (!tap.length) tap.startedAt = at - this.zero;
     tap.buffer.push(samples.slice());
     tap.length += samples.length;
     tap.voiced ||= loud;
     tap.quiet = loud ? 0 : tap.quiet + samples.length;
-    const seconds = tap.length / RATE;
-    if (seconds >= MAX_SECONDS || (seconds >= MIN_SECONDS && tap.quiet >= QUIET_SECONDS * RATE)) this.flush(tap);
-    else if (!tap.voiced && seconds >= QUIET_SECONDS * 2) { tap.buffer = []; tap.length = 0; tap.quiet = 0; }
+    const seconds = tap.length / this.rate;
+    if (seconds >= maxSeconds || (seconds >= minSeconds && tap.quiet >= quietSeconds * this.rate)) this.flush(tap);
   }
-  /** Sends what a stream collected since its last pause to the transcriber (speech only). */
+  /** Sends what a stream collected to the transcriber (pieces with voice only). */
   private flush(tap: Tap) {
     if (!tap.length) return;
-    const voiced = tap.voiced, start = tap.startedAt, length = tap.length;
+    const voiced = tap.voiced, start = tap.startedAt, length = tap.length, rate = this.rate;
     const pcm = new Float32Array(length);
     let offset = 0;
     for (const part of tap.buffer) { pcm.set(part, offset); offset += part.length; }
     tap.buffer = []; tap.length = 0; tap.quiet = 0; tap.voiced = false;
     if (!voiced) return;
-    const speaker = tap.speaker;
+    const speaker = tap.speaker, hint = this.hint;
     this.queue = this.queue.then(async () => {
       try {
-        const result = await roughTranscriptSamples(pcm, language());
-        const words = result.words?.length ? result.words : [{ word: result.text, start: 0, end: length / RATE }];
+        const result = await roughTranscriptSamples(await resample16k(pcm, rate), hint);
+        const words = result.words?.length ? result.words : [{ word: result.text, start: 0, end: length / rate }];
         for (const w of words) if (w.word.trim()) this.heard.push({ speaker, text: w.word, start: start + w.start, end: start + w.end });
       } catch {
         this.failed = true;

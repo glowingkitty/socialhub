@@ -1,0 +1,48 @@
+{
+  "cases": [
+    {
+      "name": "two stretches become one list, times from the first start",
+      "header": "Call transcript · 12 Dec 2025, 14:05",
+      "names": { "me": "You", "lena": "Lena" },
+      "sections": [
+        { "startedAt": 1765544700000, "seconds": 42, "lines": [
+          { "speaker": "lena", "at": 0, "text": "So, are we still on for Saturday?" },
+          { "speaker": "me", "at": 3, "text": "Yes, nine at the market." }
+        ] },
+        { "startedAt": 1765544880000, "seconds": 18, "lines": [
+          { "speaker": "me", "at": 1, "text": "Should we ask Sam?" },
+          { "speaker": "lena", "at": 4.7, "text": " Good idea. " }
+        ] }
+      ],
+      "entries": [
+        { "speaker": "lena", "seconds": 0, "text": "So, are we still on for Saturday?" },
+        { "speaker": "me", "seconds": 3, "text": "Yes, nine at the market." },
+        { "speaker": "me", "seconds": 181, "text": "Should we ask Sam?" },
+        { "speaker": "lena", "seconds": 184, "text": "Good idea." }
+      ],
+      "file": "Call transcript · 12 Dec 2025, 14:05\n\n[0:00] Lena: So, are we still on for Saturday?\n[0:03] You: Yes, nine at the market.\n[3:01] You: Should we ask Sam?\n[3:04] Lena: Good idea.\n"
+    },
+    {
+      "name": "sections out of order, empty lines dropped, hours",
+      "header": "H",
+      "names": { "me": "You", "sam": "Sam" },
+      "sections": [
+        { "startedAt": 1765548300000, "seconds": 5, "lines": [ { "speaker": "sam", "at": 2, "text": "Bye!" } ] },
+        { "startedAt": 1765544700000, "seconds": 10, "lines": [ { "speaker": "me", "at": 0, "text": "   " }, { "speaker": "me", "at": 9, "text": "Hi" } ] }
+      ],
+      "entries": [
+        { "speaker": "me", "seconds": 9, "text": "Hi" },
+        { "speaker": "sam", "seconds": 3602, "text": "Bye!" }
+      ],
+      "file": "H\n\n[0:09] You: Hi\n[1:00:02] Sam: Bye!\n"
+    },
+    {
+      "name": "nothing said",
+      "header": "H",
+      "names": {},
+      "sections": [ { "startedAt": 1765544700000, "seconds": 6, "lines": [] } ],
+      "entries": [],
+      "file": "H\n\n"
+    }
+  ]
+}

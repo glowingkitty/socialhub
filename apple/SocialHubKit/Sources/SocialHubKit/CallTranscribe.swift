@@ -289,6 +289,36 @@ public struct CallTranscriptLine: Codable, Hashable, Sendable {
     public var text: String
     public init(speaker: String, at: Int, text: String) { self.speaker = speaker; self.at = at; self.text = text }
 }
+/// One line of the continuous transcript: who, how far in (seconds), what.
+public struct CallTranscriptEntry: Codable, Hashable, Sendable {
+    public var speaker: String
+    public var seconds: Int
+    public var text: String
+    public init(speaker: String, seconds: Int, text: String) { self.speaker = speaker; self.seconds = seconds; self.text = text }
+}
+
+/// The exported transcript file (web `transcript-view.ts`): made on this device from the decrypted
+/// message, handed to the share sheet, never uploaded.
+public enum CallTranscriptFile {
+    /// "0:05", "12:03", "1:02:03".
+    public static func clock(_ seconds: Int) -> String {
+        let s = max(0, seconds), h = s / 3600, m = (s % 3600) / 60, r = s % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, r) : String(format: "%d:%02d", m, r)
+    }
+    /// A header line, a blank line, then "[0:05] Name: text" per line.
+    public static func text(header: String, entries: [CallTranscriptEntry], name: (String) -> String) -> String {
+        ([header, ""] + entries.map { "[\(clock($0.seconds))] \(name($0.speaker)): \($0.text)" }).joined(separator: "\n") + "\n"
+    }
+    /// "SocialHub call transcript 2026-12-12 14-05.txt" (local time).
+    public static func name(startedAt: Double, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: Date(timeIntervalSince1970: startedAt / 1000))
+        let stamp = String(format: "%04d-%02d-%02d %02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0) // i18n-ignore: file name stamp
+        return "SocialHub call transcript \(stamp).txt" // i18n-ignore: generated file name
+    }
+}
+
 public struct CallTranscriptSection: Codable, Hashable, Sendable {
     /// Milliseconds since 1970.
     public var startedAt: Double
@@ -314,11 +344,24 @@ public struct CallTranscriptRecord: Codable, Hashable, Sendable {
     public func plainText(name: (String) -> String) -> String {
         sections.flatMap { $0.lines.map { "\(name($0.speaker)): \($0.text)" } }.joined(separator: "\n")
     }
-    /// "Call transcript · 2 sections" (core `call_transcript_line`).
-    public static func title(_ sections: Int) -> String {
-        L10n.Calls.transcriptTitle(count: sections)
+    /// "Call transcript" (core `call_transcript_line`): one continuous transcript, no sections shown.
+    public static var heading: String { L10n.Calls.transcriptHeading }
+    public var title: String { Self.heading }
+    /// Every line of every section in time order, `seconds` from the first section's start
+    /// (web `transcriptEntries`; shared vectors frontend/tests/unit/call-transcript-file.vectors.json).
+    public var entries: [CallTranscriptEntry] {
+        let ordered = sections.sorted { $0.startedAt < $1.startedAt }
+        let first = ordered.first?.startedAt ?? 0
+        return ordered.flatMap { section -> [CallTranscriptEntry] in
+            let offset = max(0, Int(((section.startedAt - first) / 1000).rounded()))
+            return section.lines.compactMap { line in
+                let text = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                return text.isEmpty ? nil : CallTranscriptEntry(speaker: line.speaker, seconds: offset + max(0, line.at), text: text)
+            }
+        }
     }
-    public var title: String { Self.title(sections.count) }
+    /// When transcription first started (milliseconds since 1970).
+    public var startedAt: Double { sections.map(\.startedAt).min() ?? 0 }
     public var note: String { media == "video" ? L10n.Calls.transcriptNoteVideo : L10n.Calls.transcriptNoteVoice }
 
     /// A received transcript (the core already checked it), speakers mapped to app person ids.

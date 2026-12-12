@@ -63,14 +63,20 @@ final class CallTranscriptionUITests: SocialHubUITestCase {
             snapshot(app, "call-transcribe-stopped-\(appearance)")
             app.buttons["call-end"].tap()
             app.buttons["Close"].firstMatch.tap()
-            // The transcript item: one section, expandable, with speaker labels.
+            // The transcript item: one continuous list (no sections), collapsed, each line with
+            // picture, name and time; expanding shows the Download button.
             let transcript = app.descendants(matching: .any)["call-transcript"]
             waitFor(transcript, timeout: 6)
-            XCTAssertTrue(app.staticTexts["Call transcript · 1 section"].exists)
-            app.buttons["call-transcript-section"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["Call transcript"].exists)
+            XCTAssertFalse(app.buttons["call-transcript-section"].exists)
             let line = app.descendants(matching: .any).matching(identifier: "call-transcript-line").firstMatch
             waitFor(line)
             XCTAssertTrue(line.label.hasPrefix("Christopher") || line.label.hasPrefix("You"))
+            XCTAssertTrue(line.label.contains("0:0"))
+            XCTAssertFalse(app.buttons["call-transcript-download"].exists)
+            snapshot(app, "call-transcript-collapsed-\(appearance)")
+            app.buttons["call-transcript-toggle"].tap()
+            waitFor(app.buttons["call-transcript-download"])
             snapshot(app, "call-transcript-\(appearance)")
             // The AI summary, made on Christopher's device, as its own message with the sparkle.
             let summary = app.descendants(matching: .any)["call-summary"]

@@ -1446,7 +1446,7 @@ export default function ChatsPage({
                             label={pictureReplyLabel(message.pictureReply, personById(message.pictureReply.owner).name.split(" ")[0], message.authorId === "me", message.pictureReply.owner === "me")} />
                         ) : message.replyTo && <Quote message={selected.messages.find(({ id }) => id === message.replyTo)} onClick={() => jump(message.replyTo!)} />}
                         media={message.callTranscript ? (
-                          <CallTranscript message={message} otherName={groupChat ? undefined : selected.title}
+                          <CallTranscript message={message} otherName={groupChat ? undefined : selected.title} otherAvatar={groupChat ? undefined : chatAvatar(selected)}
                             summaryPending={!!message.callTranscript.call && !selected.messages.some((m) => m.callSummary?.call === message.callTranscript!.call)} />
                         ) : message.callSummary ? (
                           <CallSummary message={message} />

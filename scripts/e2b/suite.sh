@@ -98,6 +98,16 @@ run_suite() {
     playwright)
       [[ $# -gt 0 ]] || set -- tests/components tests/flows
       playwright_specs skip "$@" ;;
+    transcription-quality)
+      # Call vs voice-message transcription of the same speech with the real Whistle model
+      # (tests/quality): the WASM, the pinned model and a synthetic clip fetched for this run.
+      frontend_deps; rust_toolchain; wasm_bindgen
+      step "Whistle WASM, model and speech clip"
+      scripts/build-whistle.sh
+      (cd frontend && node scripts/fetch-whistle-model.mjs)
+      proof_speech
+      [[ $# -gt 0 ]] || set -- tests/quality --project=laptop
+      playwright_specs skip "$@" ;;
     motion)
       [[ $# -gt 0 ]] || set -- tests/components tests/flows
       PW_WORKERS=1 playwright_specs only "$@" ;;

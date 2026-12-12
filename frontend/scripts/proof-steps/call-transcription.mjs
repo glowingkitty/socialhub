@@ -2,7 +2,7 @@
 // "D. Calls", "Which device transcribes", "Summaries"): Lena's (simulated) app asks, this browser
 // allows, one device transcribes the whole call (Lena's app, elected for Apple Intelligence), the
 // toggle glows for everyone, a stop keeps the section, asking again makes a second one, and after
-// the call both sections and the AI summary (with the sparkle) are in the chat. A call nobody in it
+// the call one continuous transcript and the AI summary (with the sparkle) are in the chat. A call nobody in it
 // can transcribe shows the toggle greyed out; a tap explains it, with a link to the app.
 //   node frontend/scripts/proof-capture.mjs --name call-transcription --hash chats \
 //     --steps frontend/scripts/proof-steps/call-transcription.mjs
@@ -55,11 +55,13 @@ export default async function steps(page, { caption, checkpoint }) {
   const item = log.locator(".call-transcript:not(.call-summary)").last();
   await item.waitFor();
   await item.scrollIntoViewIfNeeded();
-  caption("After the call: both sections in the chat, end-to-end encrypted");
+  caption("After the call: one transcript with times, pictures and names, end-to-end encrypted");
   await pause(page, 600);
   await pause(page, 1200);
-  await item.locator("summary").first().click();
-  await pause(page, 600);
+  await checkpoint?.("transcript-collapsed");
+  await item.locator(".call-transcript-toggle").click();
+  caption("Expanded: the whole transcript, and Download makes a text file on this device");
+  await pause(page, 900);
   await item.scrollIntoViewIfNeeded();
   await checkpoint?.("transcript");
   const summary = log.locator(".call-summary").last();

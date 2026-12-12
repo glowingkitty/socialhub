@@ -98,19 +98,37 @@ test('stopped and declined keep a short note', async ({ page }) => {
   await expect(screen(page).locator('.call-transcribe-status')).toHaveText('You declined transcription');
 });
 
-test('the transcript item: sections expand with who said what', async ({ page }) => {
-  await preview(page, 'CallTranscript', 'twoSections');
+test('the transcript item: one list with time, picture and name; collapsed, then expanded with a download', async ({ page }) => {
+  await preview(page, 'CallTranscript', 'long');
   const item = page.locator('.call-transcript');
-  await expect(item).toContainText('Call transcript · 2 sections');
-  await expect(item.locator('details')).toHaveCount(2);
-  await item.locator('summary').first().click();
-  await expect(item.locator('details').first().locator('li')).toHaveText([
-    'Lena So, are we still on for Saturday morning?',
-    'You Yes, nine o’clock at the market works for me.',
-    'Lena Great. I’ll bring the bikes if you bring coffee.',
-  ]);
-  await preview(page, 'CallTranscript', 'oneSection');
-  await expect(page.locator('.call-transcript')).toContainText('Call transcript · 1 section');
+  await expect(item.locator('.call-transcript-head')).toHaveText('Call transcript');
+  await expect(item.locator('details')).toHaveCount(0);
+  const lines = item.locator('.call-transcript-lines li');
+  // Collapsed: the first three lines, no download yet.
+  await expect(lines).toHaveCount(3);
+  await expect(item.getByRole('button', { name: 'Download' })).toHaveCount(0);
+  await expect(lines.first().locator('.call-transcript-who')).toHaveText('Lena0:00');
+  await expect(lines.first().locator('.call-transcript-avatar')).toBeVisible();
+  await expect(lines.nth(1).locator('.call-transcript-who')).toHaveText('You0:03');
+  const toggle = item.getByRole('button', { name: 'Show full transcript · 9 lines' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  // Expanded: every line in time order across the old sections (3:01 is the second stretch).
+  await expect(lines).toHaveCount(9);
+  await expect(lines.nth(3).locator('.call-transcript-who')).toHaveText('You3:01');
+  await expect(lines.nth(8)).toContainText('Great, see you then!');
+  const download = page.waitForEvent('download');
+  await item.getByRole('button', { name: 'Download' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^SocialHub call transcript \d{4}-\d{2}-\d{2} \d{2}-\d{2}\.txt$/);
+  const text = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
+  expect(text).toMatch(/^Call transcript · .+\n\n\[0:00\] Lena: So, are we still on for Saturday morning\?\n\[0:03\] You: Yes/);
+  expect(text.trim().split('\n')).toHaveLength(11);
+  await item.getByRole('button', { name: 'Show less' }).click();
+  await expect(lines).toHaveCount(3);
+  await preview(page, 'CallTranscript', 'empty');
+  await expect(page.locator('.call-transcript')).toContainText('Nothing was said while transcribing.');
+  await expect(page.locator('.call-transcript button')).toHaveCount(0);
   await preview(page, 'CallTranscript', 'truncated');
   await expect(page.locator('.call-transcript')).toContainText('The end of this transcript was too long to sync.');
 });

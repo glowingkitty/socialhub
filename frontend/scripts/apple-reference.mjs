@@ -307,8 +307,11 @@ export const STATES = [
   ...[["active", "active"], ["video", "video"], ["six", "six"], ["incoming", "incoming"], ["incoming-video-full", "incomingVideoFull"], ["audio-only", "audioOnly"]].map(([name, variant]) => ({
     id: `group-call-${name}`, path: "/dev/preview/GroupCallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".group-grid", ".group-tile", ".call-controls", ".group-incoming-who", ".group-incoming-full", ".group-seat-note"] })),
-  { id: "call-transcript", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "twoSections" }, devices: ["iphone", "ipad"],
-    explicit: true, measure: [".call-transcript", ".call-transcript-head", ".call-transcript-section"] },
+  { id: "call-transcript", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "long" }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".call-transcript", ".call-transcript-head", ".call-transcript-lines", ".call-transcript-avatar", ".call-transcript-toggle"] },
+  { id: "call-transcript-expanded", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "long" }, devices: ["iphone", "ipad"],
+    explicit: true, steps: [{ click: ".call-transcript-toggle" }],
+    measure: [".call-transcript", ".call-transcript-lines", ".call-transcript-download"] },
   // CallSummaryView (`call-summary`) and the rough transcript with its pending-summary note.
   { id: "call-summary", path: "/dev/preview/CallSummary", query: { chrome: "0", variant: "apple" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-summary", ".call-summary-bullets"] },

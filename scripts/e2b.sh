@@ -15,6 +15,7 @@
 #   playwright [args]     component + flow specs without @motion (args go to `playwright test`,
 #                         e.g. --shard=1/4, a spec path, -g "name", --project=phone)
 #   motion [args]         @motion specs, serial
+#   transcription-quality call vs voice-message transcription of the same speech, real Whistle
 #   rust-lint             cargo fmt --check, clippy -D warnings, wasm32 checks, node --check
 #   rust-test [args]      workspace tests with Postgres, Dragonfly, Garage S3 and 3 browsers;
 #                         args run one target instead (-p socialhub-server --test calls [filter])

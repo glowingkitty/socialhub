@@ -391,10 +391,8 @@ export interface MessageParams {
   "calls.a11yCameraOff": undefined;
   "calls.a11yCameraOn": undefined;
   "calls.a11yCancelTranscription": undefined;
-  "calls.a11yCollapseSection": undefined;
   "calls.a11yDeclineFrom": { "name": string | number };
   "calls.a11yDeclineTranscription": undefined;
-  "calls.a11yExpandSection": undefined;
   "calls.a11yMinimize": undefined;
   "calls.a11yNotAvailable": undefined;
   "calls.a11yOptions": undefined;
@@ -413,6 +411,7 @@ export interface MessageParams {
   "calls.a11yTranscribeCall": undefined;
   "calls.a11yTranscribeExplainHint": undefined;
   "calls.a11yTranscribeUnavailable": undefined;
+  "calls.a11yTranscriptDownloadHint": undefined;
   "calls.a11yUnavailable": undefined;
   "calls.a11yYourCamera": undefined;
   "calls.a11yZoom": undefined;
@@ -578,13 +577,15 @@ export interface MessageParams {
   "calls.transcribeUnavailable": { "link": RichTag };
   "calls.transcribeWaiting": { "names": string | number };
   "calls.transcribing": undefined;
+  "calls.transcriptCollapse": undefined;
+  "calls.transcriptDownload": undefined;
+  "calls.transcriptEmpty": undefined;
+  "calls.transcriptExpand": { "count": number };
+  "calls.transcriptFileHeader": { "date": string | number };
+  "calls.transcriptHeading": undefined;
   "calls.transcriptNoteVideo": undefined;
   "calls.transcriptNoteVoice": undefined;
   "calls.transcriptRough": undefined;
-  "calls.transcriptSection": { "number": number };
-  "calls.transcriptSectionDetail": { "time": string | number; "duration": string | number };
-  "calls.transcriptSectionEmpty": undefined;
-  "calls.transcriptTitle": { "count": number };
   "calls.transcriptTruncated": undefined;
   "calls.unmute": undefined;
   "calls.verifyCompare": { "name": string | number };

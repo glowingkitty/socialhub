@@ -6895,23 +6895,6 @@
         }
       }
     },
-    "calls.a11yCollapseSection": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Collapses the section"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klappt den Abschnitt zu"
-          }
-        }
-      }
-    },
     "calls.a11yDeclineFrom": {
       "extractionState": "manual",
       "localizations": {
@@ -6942,23 +6925,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transkription ablehnen"
-          }
-        }
-      }
-    },
-    "calls.a11yExpandSection": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shows what was said"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeigt, was gesagt wurde"
           }
         }
       }
@@ -7267,6 +7233,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transkribieren, hier nicht verfügbar"
+          }
+        }
+      }
+    },
+    "calls.a11yTranscriptDownloadHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves a text file with times and names, made on this device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speichert eine Textdatei mit Zeiten und Namen, auf diesem Gerät erstellt"
           }
         }
       }
@@ -10166,6 +10149,132 @@
       },
       "comment": "Shown on the call pill and button while the call is transcribed (short)."
     },
+    "calls.transcriptCollapse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show less"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weniger anzeigen"
+          }
+        }
+      }
+    },
+    "calls.transcriptDownload": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herunterladen"
+          }
+        }
+      }
+    },
+    "calls.transcriptEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing was said while transcribing."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Während der Transkription wurde nichts gesagt."
+          }
+        }
+      }
+    },
+    "calls.transcriptExpand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show full transcript · %1$lld line"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show full transcript · %1$lld lines"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ganzes Transkript anzeigen · %1$lld Zeile"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ganzes Transkript anzeigen · %1$lld Zeilen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "calls.transcriptFileHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call transcript · %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anruftranskript · %1$@"
+          }
+        }
+      }
+    },
+    "calls.transcriptHeading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call transcript"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anruftranskript"
+          }
+        }
+      }
+    },
     "calls.transcriptNoteVideo": {
       "extractionState": "manual",
       "localizations": {
@@ -10213,99 +10322,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Grobes Transkript · im Browser erstellt"
-          }
-        }
-      }
-    },
-    "calls.transcriptSection": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Section %1$lld"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abschnitt %1$lld"
-          }
-        }
-      }
-    },
-    "calls.transcriptSectionDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$@"
-          }
-        }
-      },
-      "comment": "A transcript section's start time and length."
-    },
-    "calls.transcriptSectionEmpty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing was said in this section."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In diesem Abschnitt wurde nichts gesagt."
-          }
-        }
-      }
-    },
-    "calls.transcriptTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Call transcript · %1$lld section"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Call transcript · %1$lld sections"
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Anruftranskript · %1$lld Abschnitt"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Anruftranskript · %1$lld Abschnitte"
-                }
-              }
-            }
           }
         }
       }

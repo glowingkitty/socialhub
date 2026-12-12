@@ -114,6 +114,37 @@ his decision of 12 Dec 2026 adds the elected device, group calls and AI summarie
   "Transcribing on Lena’s device · AI summary at the end".
 - Consent texts go into the legal docs, flagged for a lawyer's review (German §201 StGB, GDPR).
 
+### The transcript in the chat and its quality (Marco, 12 Dec 2026, evening)
+
+- **One continuous transcript, no sections.** The record still carries a section per stretch of
+  transcription (wire format unchanged), but the chat shows one list: each line with its time
+  (counted from when transcription first started, `0:05`, `1:02:03`), the speaker's small picture
+  and name. The message line is just "Call transcript" (core `call_transcript_line`).
+- **Collapsed by default** to the first three lines (two lines of text each), with "Show full
+  transcript · N lines". Expanded, a **Download** button makes a text file on the device ("Call
+  transcript · <date>", a blank line, then `[0:05] Name: text` per line; `SocialHub call transcript
+  <date> <time>.txt`) and hands it to the share sheet (iPhone, iPad, phone browsers) or the save
+  panel / a download (Mac, desktop browsers). Nothing is uploaded. Web `transcript-view.ts`, Apple
+  `CallTranscriptRecord.entries` / `CallTranscriptFile`, shared vectors
+  `frontend/tests/unit/call-transcript-file.vectors.json`.
+- **Same model and settings as voice messages.** Call transcripts were much worse than voice
+  messages because calls used a different path: on Apple a separate Voz *live* session fed 10 ms
+  chunks (little context, streaming decoder), on the web 1–14 s pieces cut at every half-second
+  pause, resampled live to 16 kHz with the app's UI language as the hint. Now each speaker's stream
+  (own microphone after echo cancellation, each participant's decoded track) is kept separately at
+  its own sample rate, cut into pieces at a pause (Apple 45–90 s, web 20–60 s) and transcribed by
+  the voice messages' model with their settings: Apple `SpeechModelStore.speech` (Voz, WhisperKit
+  fallback) reading a 16-bit WAV of the piece from the temporary folder (deleted right after);
+  web Whistle on the piece resampled offline like a voice message file, with the browser's
+  language as the hint. Audio and text never leave the device.
+- **Quality checks.** SocialHubKit `CallSpeechTapeTests`: the same fixture audio as a voice message
+  file and as a call (10 ms chunks with jittered arrival through the tape and
+  `CallPieceTranscriber`) reaches the model losslessly and gives the same words at the same
+  times. Web `tests/quality/call-transcription-quality.spec.ts` (`scripts/e2b.sh
+  transcription-quality`): a real speech clip through a WebRTC connection, transcribed by the real
+  Whistle model, compared with the voice-message transcript of the same audio and with the old
+  short pieces.
+
 ### Which device transcribes (Marco, 12 Dec 2026)
 
 - Every device in a call says what it can do in a sealed `transcribe` signal with `state: "cap"`,

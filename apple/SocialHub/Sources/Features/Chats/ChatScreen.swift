@@ -1295,11 +1295,12 @@ struct MessageBubble: View {
             if let expiry = message.details?.expiry, expiry.status == .opened, expiry.policy.kind == .timed {
                 GridRow { ChatExpiryIndicator(message: message, expire: expire) }
             }
-            // A call's transcript (CallTranscriptionViews.swift): its sections instead of the text.
+            // A call's transcript (CallTranscriptionViews.swift): one continuous list instead of the text.
             if let transcript = message.callTranscript {
                 GridRow {
                     CallTranscriptView(transcript: transcript, otherName: chat.flatMap { GroupChats.isGroup($0) ? nil : $0.title },
                                        name: { model.person($0)?.name ?? L10n.Chats.someone },
+                                       person: { model.person($0) },
                                        summaryPending: transcript.call.map { call in !(chat?.messages.contains { $0.callSummary?.call == call } ?? false) } ?? false)
                         .frame(maxWidth: min(300, maxWidth * 0.82), alignment: .leading)
                         .padding(.bottom, 2)

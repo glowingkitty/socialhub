@@ -140,6 +140,19 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Call transcript as one list and call transcription quality (Marco, 12 Dec 2026):
+  `CallTranscriptFileTests` (shared vectors with the web: one continuous list, times, the exported
+  text file and its name), `CallSpeechTapeTests` (pieces are lossless, cut at pauses, timed by
+  samples; a gap or a new sample rate starts a new piece; the same fixture audio as a voice
+  message file and as a call gives the model the same audio and the same words at the same
+  times), `CallTranscriptionUITests` (collapsed list with picture, name and time; expanding shows
+  Download; screenshots `call-transcript-collapsed-*`, `call-transcript-*`). Parity with the web
+  `CallTranscript` (web reference `call-transcript`, `call-transcript-expanded`): same layout,
+  three collapsed lines, Download only when expanded. Allowed differences: the Mac saves through
+  the save panel and iPhone/iPad through the share sheet (system pickers); the web shares on
+  phones and downloads on computers. The real-model comparison runs on the web (Whistle, E2B);
+  on Apple the model isn't in the test environment, so the kit test checks that calls hand the
+  voice messages' model the same audio.
 - iPhone and iPad communication notifications: `NotificationAvatarCacheTests` exercises the
   encrypted cache, missing images, replacement, per-sender authentication and the read limit.
   `ContentNotificationsTests.testCommunicationPresentationRequiresAnOpenedMessageAndOpaqueIDs`

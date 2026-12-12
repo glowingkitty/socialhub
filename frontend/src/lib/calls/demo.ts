@@ -139,7 +139,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
     chat.messages.push({
       id: `transcript-${call.id}`,
       authorId: call.personId,
-      text: t("calls.transcriptTitle", { count: sections.length }),
+      text: t("calls.transcriptHeading"),
       time: formatTime(now, { hour: "2-digit", minute: "2-digit" }),
       sentAt: now.toISOString(),
       callTranscript: { media: call.media, sections, call: call.id },

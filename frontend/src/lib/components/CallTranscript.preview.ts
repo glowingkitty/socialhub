@@ -15,16 +15,25 @@ const second: CallTranscriptSection = {
     { speaker: LENA, at: 4, text: "Good idea, I’ll message him tonight." },
   ],
 };
+const long: CallTranscriptSection = {
+  startedAt: START + 240_000, seconds: 95, lines: [
+    { speaker: LENA, at: 2, text: "One more thing: the bike shop closes at noon on Saturdays, so we should pick up the trailer first." },
+    { speaker: "me", at: 9, text: "Then let’s meet at half past eight at the shop instead and ride to the market together." },
+    { speaker: LENA, at: 16, text: "Perfect. I’ll text Sam the new time." },
+    { speaker: "me", at: 21, text: "Great, see you then!" },
+  ],
+};
 const item = (sections: CallTranscriptSection[], extra: Partial<NonNullable<Message["callTranscript"]>> = {}, summaryPending = false) => ({
-  otherName: "Lena", summaryPending,
+  otherName: "Lena", otherAvatar: "", summaryPending,
   message: {
     id: `transcript-${sections.length}`, authorId: LENA, time: "14:05",
-    text: sections.length === 1 ? "Call transcript · 1 section" : `Call transcript · ${sections.length} sections`,
+    text: "Call transcript",
     callTranscript: { media: "audio", sections, ...extra },
   } satisfies Message,
 });
-export default item([first, second]);
+export default item([first, second, long]);
 export const variants = {
+  long: item([first, second, long]),
   twoSections: item([first, second]),
   oneSection: item([first]),
   empty: item([{ startedAt: START, seconds: 6, lines: [] }]),

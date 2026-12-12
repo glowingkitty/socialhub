@@ -60,17 +60,18 @@ test('Lena asks, this browser allows: her app transcribes; stopping keeps the se
   await screen(page).getByRole('button', { name: 'End call' }).click();
   await screen(page).getByRole('button', { name: 'Close' }).click();
 
-  // After the call (Lena's chat is still open): one item with both sections, each expandable,
-  // with who said what.
+  // After the call (Lena's chat is still open): one transcript item, collapsed, both stretches of
+  // transcription in one list with the time and who said it.
   const item = log(page).locator('[data-component="CallTranscript"].call-transcript').last();
-  await expect(item).toContainText('Call transcript · 2 sections');
+  await expect(item.locator('.call-transcript-head')).toHaveText('Call transcript');
   await expect(item).toContainText('transcribed on device');
-  const sections = item.locator('details');
-  await expect(sections).toHaveCount(2);
-  await expect(sections.first().locator('li').first()).toBeHidden();
-  await sections.first().locator('summary').click();
-  await expect(sections.first().locator('li').first()).toContainText('Lena So, are we still on for Saturday morning?');
-  await expect(sections.first().locator('li').nth(1)).toContainText('You Yes, nine o’clock');
+  await expect(item.locator('details')).toHaveCount(0);
+  const lines = item.locator('.call-transcript-lines li');
+  await expect(lines.first()).toContainText('Lena0:00So, are we still on for Saturday morning?');
+  await expect(lines.nth(1)).toContainText('You');
+  await expect(lines.nth(1)).toContainText('Yes, nine o’clock');
+  await item.locator('.call-transcript-toggle').click();
+  await expect(item.getByRole('button', { name: 'Download' })).toBeVisible();
   // The title isn't repeated as text under the item, and its summary is there (no pending note).
   await expect(item.locator('xpath=..').locator('p[data-component="MessageBubble"]')).toHaveCount(0);
   await expect(item.locator('.call-transcript-pending')).toHaveCount(0);

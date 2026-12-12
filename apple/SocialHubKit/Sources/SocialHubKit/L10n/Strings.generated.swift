@@ -791,14 +791,10 @@ extension L10n {
         public static var a11yCameraOn: String { L10n.string("calls.a11yCameraOn", "Turn camera on") }
         /// Cancel the transcription request
         public static var a11yCancelTranscription: String { L10n.string("calls.a11yCancelTranscription", "Cancel the transcription request") }
-        /// Collapses the section
-        public static var a11yCollapseSection: String { L10n.string("calls.a11yCollapseSection", "Collapses the section") }
         /// Decline call from {name}
         public static func a11yDeclineFrom(name: String) -> String { L10n.format("calls.a11yDeclineFrom", "Decline call from %1$@", [L10n.Arg.string(name)]) }
         /// Decline transcription
         public static var a11yDeclineTranscription: String { L10n.string("calls.a11yDeclineTranscription", "Decline transcription") }
-        /// Shows what was said
-        public static var a11yExpandSection: String { L10n.string("calls.a11yExpandSection", "Shows what was said") }
         /// Minimise call
         public static var a11yMinimize: String { L10n.string("calls.a11yMinimize", "Minimise call") }
         /// Not available
@@ -835,6 +831,8 @@ extension L10n {
         public static var a11yTranscribeExplainHint: String { L10n.string("calls.a11yTranscribeExplainHint", "Explains why transcription is off on this device") }
         /// Transcribe, not available here
         public static var a11yTranscribeUnavailable: String { L10n.string("calls.a11yTranscribeUnavailable", "Transcribe, not available here") }
+        /// Saves a text file with times and names, made on this device
+        public static var a11yTranscriptDownloadHint: String { L10n.string("calls.a11yTranscriptDownloadHint", "Saves a text file with times and names, made on this device") }
         /// Unavailable
         public static var a11yUnavailable: String { L10n.string("calls.a11yUnavailable", "Unavailable") }
         /// Your camera
@@ -1165,20 +1163,24 @@ extension L10n {
         public static func transcribeWaiting(names: String) -> String { L10n.format("calls.transcribeWaiting", "Waiting for %1$@ to allow transcription…", [L10n.Arg.string(names)]) }
         /// Transcribing
         public static var transcribing: String { L10n.string("calls.transcribing", "Transcribing") }
+        /// Show less
+        public static var transcriptCollapse: String { L10n.string("calls.transcriptCollapse", "Show less") }
+        /// Download
+        public static var transcriptDownload: String { L10n.string("calls.transcriptDownload", "Download") }
+        /// Nothing was said while transcribing.
+        public static var transcriptEmpty: String { L10n.string("calls.transcriptEmpty", "Nothing was said while transcribing.") }
+        /// {count, plural, one {Show full transcript · # line} other {Show full transcript · # lines}}
+        public static func transcriptExpand(count: Int) -> String { L10n.plural("calls.transcriptExpand", count: count, english: L10n.Forms(one: "Show full transcript · %1$lld line", other: "Show full transcript · %1$lld lines"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Call transcript · {date}
+        public static func transcriptFileHeader(date: String) -> String { L10n.format("calls.transcriptFileHeader", "Call transcript · %1$@", [L10n.Arg.string(date)]) }
+        /// Call transcript
+        public static var transcriptHeading: String { L10n.string("calls.transcriptHeading", "Call transcript") }
         /// Video call · transcribed on device
         public static var transcriptNoteVideo: String { L10n.string("calls.transcriptNoteVideo", "Video call · transcribed on device") }
         /// Voice call · transcribed on device
         public static var transcriptNoteVoice: String { L10n.string("calls.transcriptNoteVoice", "Voice call · transcribed on device") }
         /// Rough transcript · made in a browser
         public static var transcriptRough: String { L10n.string("calls.transcriptRough", "Rough transcript · made in a browser") }
-        /// Section {number, number}
-        public static func transcriptSection(number: Int) -> String { L10n.format("calls.transcriptSection", "Section %1$lld", [L10n.Arg.int(number)]) }
-        /// {time} · {duration}
-        public static func transcriptSectionDetail(time: String, duration: String) -> String { L10n.format("calls.transcriptSectionDetail", "%1$@ · %2$@", [L10n.Arg.string(time), L10n.Arg.string(duration)]) }
-        /// Nothing was said in this section.
-        public static var transcriptSectionEmpty: String { L10n.string("calls.transcriptSectionEmpty", "Nothing was said in this section.") }
-        /// {count, plural, one {Call transcript · # section} other {Call transcript · # sections}}
-        public static func transcriptTitle(count: Int) -> String { L10n.plural("calls.transcriptTitle", count: count, english: L10n.Forms(one: "Call transcript · %1$lld section", other: "Call transcript · %1$lld sections"), [L10n.Arg.int(count)], countIndex: 0) }
         /// The end of this transcript was too long to sync.
         public static var transcriptTruncated: String { L10n.string("calls.transcriptTruncated", "The end of this transcript was too long to sync.") }
         /// Unmute

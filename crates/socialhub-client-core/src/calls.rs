@@ -171,13 +171,10 @@ pub fn call_transcript_ok(v: &Value) -> bool {
         && bytes <= MAX_TRANSCRIPT_BYTES
 }
 
-/// The transcript message's line ("Call transcript · 2 sections"), also what older apps show.
-pub fn call_transcript_line(sections: usize) -> String {
-    if sections == 1 {
-        "Call transcript · 1 section".to_owned()
-    } else {
-        format!("Call transcript · {sections} sections")
-    }
+/// The transcript message's line ("Call transcript"), also what older apps show. One continuous
+/// transcript: pauses in transcription no longer show as sections (`sections` kept for callers).
+pub fn call_transcript_line(_sections: usize) -> String {
+    "Call transcript".to_owned()
 }
 
 /// A call summary message's `call_summary` body: `{call, bullets: [text], model}`, made on a
@@ -636,7 +633,7 @@ impl<T: Transport> Client<T> {
 
     /// A call's transcript (docs/specs/voice-transcription.md "D. Calls"), sent by the device that
     /// transcribed it as an ordinary end-to-end encrypted chat message once the call ends:
-    /// `{"text": "Call transcript · 2 sections", "call_transcript": {call, media, sections}}`.
+    /// `{"text": "Call transcript", "call_transcript": {call, media, sections}}`.
     /// Lines that don't fit the message are dropped from the end (`truncated`).
     pub fn call_transcript_record(
         &mut self,
@@ -788,8 +785,8 @@ mod tests {
             {"started_at":1764400100000u64,"seconds":5,"lines":[]},
         ]});
         assert!(call_transcript_ok(&t));
-        assert_eq!(call_transcript_line(1), "Call transcript · 1 section");
-        assert_eq!(call_transcript_line(2), "Call transcript · 2 sections");
+        assert_eq!(call_transcript_line(1), "Call transcript");
+        assert_eq!(call_transcript_line(2), "Call transcript");
         type Change = Box<dyn Fn(&mut Value)>;
         let broken: Vec<Change> = vec![
             Box::new(|v| v["sections"] = json!([])),

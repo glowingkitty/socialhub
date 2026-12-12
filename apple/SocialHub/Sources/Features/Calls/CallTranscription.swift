@@ -1,8 +1,8 @@
 // Call transcription on this device (docs/specs/voice-transcription.md "D. Calls", "Which device
-// transcribes", "Summaries"): Voz live sessions, one fed by this device's microphone (after
-// WebRTC's echo cancellation, so the others' voices from the speaker aren't heard twice) and one per
-// other participant's decoded audio (the other side of a one-to-one call, or each person in a group
-// mesh). The streams give who said what. When this device was elected and the call ends, the kit
+// transcribes", "Summaries"): one tape fed by this device's microphone (after WebRTC's echo
+// cancellation, so the others' voices from the speaker aren't heard twice) and one per other
+// participant's decoded audio (the other side of a one-to-one call, or each person in a group mesh),
+// each transcribed in pieces by the voice messages' model. The streams give who said what. When this device was elected and the call ends, the kit
 // summarizes on device with Apple Intelligence (`FoundationCallSummarizer`). No audio and no text
 // leaves the device here; the kit's CallEngine sends the finished sections and the summary end-to-end
 // encrypted into the chat.
@@ -18,19 +18,65 @@ import UIKit
 import LiveKitWebRTC
 import SocialHubKit
 
-/// The microphone after WebRTC's processing (the factory's capture post-processing hook).
-/// Called on WebRTC's audio thread in 10 ms frames; samples are Float in Int16 scale.
+/// One stream's tape, fed from a WebRTC audio thread: cut into pieces at pauses and handed to the
+/// voice messages' model (`CallPieceTranscriber`, SocialHubKit/CallSpeechTape.swift).
+final class CallStreamFeed: @unchecked Sendable {
+    let speaker: String
+    private let lock = NSLock()
+    private var tape = CallSpeechTape()
+    private let pieces: CallPieceTranscriber
+    private let zero: Date
+    private var closed = false
+    private var tail: Task<Void, Never>?
+
+    init(speaker: String, pieces: CallPieceTranscriber, zero: Date) {
+        self.speaker = speaker; self.pieces = pieces; self.zero = zero
+    }
+
+    /// Mono samples in [-1, 1] at the stream's own rate, as they arrive.
+    func append(_ samples: [Float], sampleRate: Int) {
+        let at = Date().timeIntervalSince(zero)
+        let done: [CallSpeechTape.Piece] = lock.withLock { closed ? [] : tape.append(samples, sampleRate: sampleRate, at: at) }
+        send(done)
+    }
+    /// The stream ended (track gone, transcription stopped): its last piece, and every piece of
+    /// this stream queued for transcribing when this returns.
+    func close() async {
+        let last: CallSpeechTape.Piece? = lock.withLock {
+            guard !closed else { return nil }
+            closed = true
+            return tape.finish()
+        }
+        send(last.map { [$0] } ?? [])
+        await lock.withLock { tail }?.value
+    }
+    /// Hands finished pieces on in order (one task chain per stream).
+    private func send(_ done: [CallSpeechTape.Piece]) {
+        guard !done.isEmpty else { return }
+        let pieces = pieces, speaker = speaker
+        lock.withLock {
+            let previous = tail
+            tail = Task {
+                await previous?.value
+                for piece in done { await pieces.add(piece, speaker: speaker) }
+            }
+        }
+    }
+}
+
+/// Your microphone after WebRTC's echo cancellation (what the others hear), 10 ms at a time.
 final class CallMicTap: NSObject, LKRTCAudioCustomProcessingDelegate, @unchecked Sendable {
     private let lock = NSLock()
-    private var live: VozLiveTranscriber?
+    private var feed: CallStreamFeed?
     private var muted = false
 
-    func attach(_ live: VozLiveTranscriber?) { lock.withLock { self.live = live } }
+    func attach(_ feed: CallStreamFeed?) { lock.withLock { self.feed = feed } }
     func setMuted(_ muted: Bool) { lock.withLock { self.muted = muted } }
 
     func audioProcessingInitialize(sampleRate sampleRateHz: Int, channels: Int) {}
     func audioProcessingProcess(audioBuffer: LKRTCAudioBuffer) {
-        guard let live = lock.withLock({ muted ? nil : self.live }) else { return }
+        // Muted: nothing is added; the gap starts a new piece, so times stay right.
+        guard let feed = lock.withLock({ muted ? nil : self.feed }) else { return }
         let frames = Int(audioBuffer.frames), channels = Int(audioBuffer.channels)
         guard frames > 0, channels > 0 else { return }
         var samples = [Float](repeating: 0, count: frames)
@@ -38,63 +84,97 @@ final class CallMicTap: NSObject, LKRTCAudioCustomProcessingDelegate, @unchecked
             let data = audioBuffer.rawBuffer(forChannel: channel)
             for i in 0..<frames { samples[i] += data[i] }
         }
+        // WebRTC's processing buffers hold 10 ms in 16-bit range.
         let scale = 1 / (32_768 * Float(channels))
         for i in 0..<frames { samples[i] *= scale }
-        // A buffer is always 10 ms: frames × 100 is the rate.
-        live.append(samples: samples, sampleRate: Double(frames * 100))
+        feed.append(samples, sampleRate: frames * 100)
     }
     func audioProcessingRelease() {}
 }
 
-/// The other side's decoded audio (an audio renderer on the remote track).
+/// A participant's decoded audio track, one per person.
 final class CallRemoteTap: NSObject, LKRTCAudioRenderer, @unchecked Sendable {
-    let live: VozLiveTranscriber
-    init(_ live: VozLiveTranscriber) { self.live = live }
-    func render(pcmBuffer: AVAudioPCMBuffer) { live.append(pcmBuffer) }
+    let feed: CallStreamFeed
+    init(_ feed: CallStreamFeed) { self.feed = feed }
+    func render(pcmBuffer: AVAudioPCMBuffer) {
+        feed.append(Self.mono(pcmBuffer), sampleRate: Int(pcmBuffer.format.sampleRate.rounded()))
+    }
+
+    /// Mono samples in [-1, 1] of a buffer: float or 16-bit, planar or interleaved.
+    static func mono(_ buffer: AVAudioPCMBuffer) -> [Float] {
+        let frames = Int(buffer.frameLength), channels = Int(buffer.format.channelCount)
+        guard frames > 0, channels > 0 else { return [] }
+        var out = [Float](repeating: 0, count: frames)
+        let interleaved = buffer.format.isInterleaved && channels > 1
+        if let data = buffer.floatChannelData {
+            for i in 0..<frames {
+                for c in 0..<channels { out[i] += interleaved ? data[0][i * channels + c] : data[c][i] }
+            }
+        } else if let data = buffer.int16ChannelData {
+            for i in 0..<frames {
+                for c in 0..<channels { out[i] += Float(interleaved ? data[0][i * channels + c] : data[c][i]) / 32_768 }
+            }
+        } else {
+            return []
+        }
+        if channels > 1 { for i in 0..<frames { out[i] /= Float(channels) } }
+        return out
+    }
 }
 
-/// The app's CallTranscriber: Voz on this device, nothing leaves it.
+/// The transcribing device's call transcriber: each stream (your microphone and every
+/// participant's track) at its own rate, in pieces of 45–90 s cut at pauses, transcribed by the
+/// same model and settings as voice messages (`SpeechModelStore.speech`: Voz, WhisperKit as
+/// fallback). Before, calls streamed 10 ms chunks into a separate live transcriber with little
+/// context, which made call transcripts much worse than voice-message ones.
 @MainActor
 final class VozCallTranscriber: CallTranscriber {
     static let mic = CallMicTap()
-    private var local: VozLiveTranscriber?
-    /// One session per other participant's stream: "remote" in a one-to-one call, else the
-    /// participant id; with the track it listens to.
-    private var remotes: [String: (live: VozLiveTranscriber, tap: CallRemoteTap, track: LKRTCAudioTrack)] = [:]
+    private var pieces: CallPieceTranscriber?
+    private var zero = Date()
+    private var local: CallStreamFeed?
+    private var remotes: [String: (feed: CallStreamFeed, tap: CallRemoteTap, track: LKRTCAudioTrack)] = [:]
     private var running = false
+    /// Streams that ended while transcribing, still handing on their last piece.
+    private var closing: [Task<Void, Never>] = []
 
     func start(media: AnyObject?) async -> Bool {
         guard media is WebRTCCallMedia || media is WebRTCGroupMedia,
-              let local = try? await VozLiveTranscriber.start() else { return false }
-        self.local = local
+              let speech = SpeechModelStore.shared.speech else { return false }
+        let pieces = CallPieceTranscriber(speech: speech)
+        self.pieces = pieces
+        zero = Date()
         running = true
+        let local = CallStreamFeed(speaker: CallSpeaker.local.rawValue, pieces: pieces, zero: zero)
+        self.local = local
         Self.mic.attach(local)
         WebRTCCallMedia.audioProcessing.capturePostProcessingDelegate = Self.mic
-        await listen(to: media)
+        listen(to: media)
         return true
     }
-    /// A group call's participants or their audio changed: hear every current stream.
     func refresh(media: AnyObject?) {
         guard running else { return }
-        Task { await listen(to: media) }
+        listen(to: media)
     }
     private func tracks(_ media: AnyObject?) -> [String: LKRTCAudioTrack] {
         if let one = media as? WebRTCCallMedia { return one.remoteAudioTrack.map { [CallSpeaker.remote.rawValue: $0] } ?? [:] }
         if let group = media as? WebRTCGroupMedia { return group.remoteAudioTracks }
         return [:]
     }
-    private func listen(to media: AnyObject?) async {
+    private func listen(to media: AnyObject?) {
+        guard running, let pieces else { return }
         let now = tracks(media)
         for (id, entry) in remotes where now[id] !== entry.track {
             entry.track.remove(entry.tap)
-            _ = await entry.live.stop()
+            let feed = entry.feed
+            closing.append(Task { await feed.close() })
             remotes[id] = nil
         }
         for (id, track) in now where remotes[id] == nil {
-            guard running, let live = try? await VozLiveTranscriber.start() else { continue }
-            let tap = CallRemoteTap(live)
+            let feed = CallStreamFeed(speaker: id, pieces: pieces, zero: zero)
+            let tap = CallRemoteTap(feed)
             track.add(tap)
-            remotes[id] = (live, tap, track)
+            remotes[id] = (feed, tap, track)
         }
     }
 
@@ -102,25 +182,26 @@ final class VozCallTranscriber: CallTranscriber {
         running = false
         Self.mic.attach(nil)
         WebRTCCallMedia.audioProcessing.capturePostProcessingDelegate = nil
-        let local = self.local
-        self.local = nil
-        let streams = remotes
+        var feeds = remotes.values.map(\.feed)
+        if let local { feeds.append(local) }
+        for entry in remotes.values { entry.track.remove(entry.tap) }
+        local = nil
         remotes = [:]
-        for entry in streams.values { entry.track.remove(entry.tap) }
-        var heard = (await local?.stop() ?? []).map { CallHeardSegment(speaker: .local, text: $0.text, start: $0.start, end: $0.end) }
-        for (id, entry) in streams {
-            heard += await entry.live.stop().map { CallHeardSegment(speaker: id, text: $0.text, start: $0.start, end: $0.end) }
-        }
-        return heard
+        // Each stream's last piece is queued, then every queued piece is transcribed.
+        for feed in feeds { await feed.close() }
+        for task in closing { await task.value }
+        closing = []
+        guard let pieces else { return [] }
+        self.pieces = nil
+        return await pieces.finish()
     }
 
     func setMuted(_ muted: Bool) { Self.mic.setMuted(muted) }
-    var ready: Bool { SpeechModelStore.shared.vozFolder != nil }
+    /// The same check as voice messages: a speech model is on this device.
+    var ready: Bool { SpeechModelStore.shared.speech != nil }
     var capability: CallTranscribeCap { CallTranscribeCap(level: ready ? 2 : 0, power: CallDevicePower.current) }
 }
 
-/// This device's power for the election: 2 a Mac or charging, 1 on battery, 0 low battery (under
-/// 20 % and not charging) or Low Power Mode.
 enum CallDevicePower {
     static var current: Int {
         #if os(macOS)
