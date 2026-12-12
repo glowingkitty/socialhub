@@ -61,6 +61,16 @@ Listed in one place, `crates/socialhub-server/permanent-test-accounts.txt` (addr
 credentials). They are always flagged, so always hidden, and never erased by the sweep or by
 `erase-test-account`. Currently: the real-device posting check account (`ipaddevicecheck`).
 
+### Two-device call pair
+
+`call-device-a@example.org` and `call-device-b@example.org` (owner, 12 Dec 2026): connected to each
+other, plan Plus, password only (no second step), hidden, `expires_at` = creation + 21 days. Made
+with `docker exec -e SOCIALHUB_CALL_PAIR_PASSWORD=… socialhub-staging-server-1 staging_call_pair
+seed|reset|expires` (the password lives in the operator's private env file, never in git). Used by
+`apple/scripts/device-call-pair.sh` on the build Mac: a real call between a cabled iPhone or iPad
+and another device or the Mac app (`LiveCallPairUITests`). No chat is seeded: the calling device
+starts it after both signed in.
+
 ### TestFlight review demo accounts
 
 `testflight-review@…` (the App Review login: email and password, second step **off**) and

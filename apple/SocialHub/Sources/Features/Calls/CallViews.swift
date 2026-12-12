@@ -298,7 +298,13 @@ struct CallScreenView: View {
                 if call.demo { DemoScreenView(title: "\(call.title)’s weekend plan") /* i18n-ignore: demo shared-screen content */ } else { CallTrackView(track: media?.remoteScreenTrack, fill: false) }
             }
         } else if call.remoteCamera {
-            if call.demo { DemoVideoView(name: call.title, seed: 1) } else { CallTrackView(track: media?.remoteCameraTrack) }
+            Group {
+                if call.demo { DemoVideoView(name: call.title, seed: 1) } else { CallTrackView(track: media?.remoteCameraTrack) }
+            }
+            // Same name as the web's video ("Lena’s camera").
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.Calls.a11yRemoteCamera(name: call.title))
+            .accessibilityIdentifier("call-remote-camera")
         } else {
             avatar(screen.shortLandscape ? 96 : 160).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
