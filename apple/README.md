@@ -140,6 +140,15 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Opening Posts (12 Dec 2026, iPad TestFlight 202612121139, `81fe4282`). The crash's main
+  thread hit its stack guard in Swift generic metadata resolution. The matching arm64 dSYM
+  places the first app caller in `PostComposer.toolbar(wide:)` at its `HStack` initializer.
+  Erasing the More and Post buttons' nested modifier types before assembling the row keeps
+  both toolbar layouts and their actions intact on iPhone, iPad and Mac. The regression
+  `PostComposerUITests.testOpeningPostsFromChatsRendersTheComposerToolbar` covers the section
+  switch and menu and uses the existing web `posts` screenshot state. The repository is private,
+  so the hosted simulator check is skipped.
+
 - Public media provenance (12 Dec 2026). iPhone, iPad and Mac use the same local Rust reader and
   positive declaration as the web. `PostComposerTests.testDeclaredAiNeedsNeitherAProviderCheckNorAnExportMarker`
   covers the upload arguments, direct label and audience changes.

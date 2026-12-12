@@ -740,6 +740,16 @@ struct PostComposer: View {
             .accessibilityLabel(L10n.Composer.a11yAudience(audience: audienceLabel))
             .audienceGlyphHook(AudienceKind(audience: composer.audience))
             .accessibilityIdentifier("post-audience")
+            moreTool
+            Spacer(minLength: 0)
+            publishTool(wide: wide)
+        }
+    }
+
+    // Bound the HStack's generic type before ViewThatFits measures the two variants.
+    // Looking up the combined button metadata exhausted the main-thread stack on iOS.
+    private var moreTool: AnyView {
+        AnyView(
             Button {
                 showingMore.toggle()
             } label: {
@@ -755,9 +765,12 @@ struct PostComposer: View {
             .accessibilityLabel(L10n.Common.more)
             .accessibilityIdentifier("post-more")
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { moreButtonFrame = $0 }
-            Spacer(minLength: 0)
-            // The main action (web `.composer-submit`): larger, filled accent, semibold, a soft
-            // accent shadow; disabled it is plainly different (soft surface, muted text, no shadow).
+        )
+    }
+
+    private func publishTool(wide: Bool) -> AnyView {
+        // The main action (web `.composer-submit`) keeps its filled capsule and soft shadow.
+        AnyView(
             Button(action: {
                 if holdScheduled { holdScheduled = false } else { publish() }
             }) {
@@ -784,7 +797,7 @@ struct PostComposer: View {
             .onChange(of: model.schedulePanel?.id) { _, id in if id == nil { holdScheduled = false } }
             .accessibilityLabel(composer.publishing ? ComposerCopy.posting : ComposerCopy.post)
             .accessibilityIdentifier("share-post")
-        }
+        )
     }
 
     private func audioDraft(_ clip: PreparedPostMedia) -> some View {

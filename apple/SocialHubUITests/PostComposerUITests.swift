@@ -104,6 +104,25 @@ final class PostComposerUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-post-audio-playback")
     }
 
+    func testOpeningPostsFromChatsRendersTheComposerToolbar() {
+        let app = launch(section: "chats")
+        let posts = app.buttons["tab-posts"]
+        waitFor(posts)
+        XCTAssertFalse(element(app, "post-tool-row").exists)
+        posts.tap()
+
+        waitFor(element(app, "posts-list"))
+        waitFor(element(app, "post-tool-row"))
+        for identifier in ["post-camera", "post-location", "post-audience", "post-more", "share-post"] {
+            waitFor(app.buttons[identifier])
+        }
+        XCTAssertFalse(app.buttons["share-post"].isEnabled)
+        snapshot(app, "\(device)-light-posts")
+
+        app.buttons["post-more"].tap()
+        waitFor(element(app, "post-scheduled"))
+    }
+
     /// Owner bug, 11 Dec 2026: no schedule clock in the post toolbar (web
     /// tests/flows/post-composer-toolbar.spec.ts); Scheduled posts is in "…".
     func testToolbarHasNoScheduleButtonAndMoreListsScheduledPosts() {
