@@ -3,837 +3,159 @@
   "cases": [
     {
       "name": "everyone allows, anyone stops, turning it on again asks again (requester's device)",
-      "participants": [
-        "a",
-        "b"
-      ],
+      "participants": ["a", "b"],
       "me": "a",
-      "caps": {
-        "a": {
-          "level": 2,
-          "power": 1
-        }
-      },
+      "caps": {"a": {"level": 2, "power": 1}},
       "steps": [
-        {
-          "event": {
-            "type": "request",
-            "by": "a",
-            "section": "s1"
-          },
-          "status": "asking",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": true
-        },
-        {
-          "event": {
-            "type": "stop",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "off",
-          "sections": 1,
-          "ended": "s1",
-          "transcribing": false,
-          "notice": "stopped:b"
-        },
-        {
-          "event": {
-            "type": "request",
-            "by": "a",
-            "section": "s2"
-          },
-          "status": "asking",
-          "sections": 1,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "b",
-            "section": "s2"
-          },
-          "status": "active",
-          "sections": 1,
-          "ended": null,
-          "transcribing": true
-        },
-        {
-          "event": {
-            "type": "stop",
-            "by": "a",
-            "section": "s2"
-          },
-          "status": "off",
-          "sections": 2,
-          "ended": "s2",
-          "transcribing": false,
-          "notice": "stopped:a"
-        }
+        {"event": {"type": "request", "by": "a", "section": "s1"}, "status": "asking", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "allow", "by": "b", "section": "s1"}, "status": "active", "sections": 0, "ended": null, "transcribing": true},
+        {"event": {"type": "stop", "by": "b", "section": "s1"}, "status": "off", "sections": 1, "ended": "s1", "transcribing": false, "notice": "stopped:b"},
+        {"event": {"type": "request", "by": "a", "section": "s2"}, "status": "asking", "sections": 1, "ended": null, "transcribing": false},
+        {"event": {"type": "allow", "by": "b", "section": "s2"}, "status": "active", "sections": 1, "ended": null, "transcribing": true},
+        {"event": {"type": "stop", "by": "a", "section": "s2"}, "status": "off", "sections": 2, "ended": "s2", "transcribing": false, "notice": "stopped:a"}
       ]
     },
     {
       "name": "the other participant is asked, allows, sees it active and stops it",
-      "participants": [
-        "a",
-        "b"
-      ],
+      "participants": ["a", "b"],
       "me": "b",
-      "caps": {
-        "a": {
-          "level": 2,
-          "power": 1
-        }
-      },
+      "caps": {"a": {"level": 2, "power": 1}},
       "steps": [
-        {
-          "event": {
-            "type": "request",
-            "by": "a",
-            "section": "s1"
-          },
-          "status": "asked",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "stop",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "off",
-          "sections": 1,
-          "ended": "s1",
-          "transcribing": false,
-          "notice": "stopped:b"
-        }
+        {"event": {"type": "request", "by": "a", "section": "s1"}, "status": "asked", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "allow", "by": "b", "section": "s1"}, "status": "active", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "stop", "by": "b", "section": "s1"}, "status": "off", "sections": 1, "ended": "s1", "transcribing": false, "notice": "stopped:b"}
       ]
     },
     {
       "name": "a decline means it doesn't start, and the requester sees it",
-      "participants": [
-        "a",
-        "b"
-      ],
+      "participants": ["a", "b"],
       "me": "a",
-      "caps": {
-        "a": {
-          "level": 2,
-          "power": 1
-        }
-      },
+      "caps": {"a": {"level": 2, "power": 1}},
       "steps": [
-        {
-          "event": {
-            "type": "request",
-            "by": "a",
-            "section": "s1"
-          },
-          "status": "asking",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "decline",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "off",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "notice": "declined:b"
-        }
+        {"event": {"type": "request", "by": "a", "section": "s1"}, "status": "asking", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "decline", "by": "b", "section": "s1"}, "status": "off", "sections": 0, "ended": null, "transcribing": false, "notice": "declined:b"}
       ]
     },
     {
       "name": "stopping while still asking keeps no section",
-      "participants": [
-        "a",
-        "b"
-      ],
+      "participants": ["a", "b"],
       "me": "b",
-      "caps": {
-        "a": {
-          "level": 2,
-          "power": 1
-        }
-      },
+      "caps": {"a": {"level": 2, "power": 1}},
       "steps": [
-        {
-          "event": {
-            "type": "request",
-            "by": "a",
-            "section": "s1"
-          },
-          "status": "asked",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "stop",
-            "by": "a",
-            "section": "s1"
-          },
-          "status": "off",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "notice": "stopped:a"
-        }
+        {"event": {"type": "request", "by": "a", "section": "s1"}, "status": "asked", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "stop", "by": "a", "section": "s1"}, "status": "off", "sections": 0, "ended": null, "transcribing": false, "notice": "stopped:a"}
       ]
     },
     {
       "name": "someone joins mid-call: paused until they allow",
-      "participants": [
-        "a",
-        "b"
-      ],
+      "participants": ["a", "b"],
       "me": "a",
-      "caps": {
-        "a": {
-          "level": 2,
-          "power": 1
-        }
-      },
+      "caps": {"a": {"level": 2, "power": 1}},
       "steps": [
-        {
-          "event": {
-            "type": "request",
-            "by": "a",
-            "section": "s1"
-          },
-          "status": "asking",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": true
-        },
-        {
-          "event": {
-            "type": "join",
-            "participant": "c"
-          },
-          "status": "paused",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "c",
-            "section": "s1"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": true
-        },
-        {
-          "event": {
-            "type": "stop",
-            "by": "c",
-            "section": "s1"
-          },
-          "status": "off",
-          "sections": 1,
-          "ended": "s1",
-          "transcribing": false,
-          "notice": "stopped:c"
-        }
+        {"event": {"type": "request", "by": "a", "section": "s1"}, "status": "asking", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "allow", "by": "b", "section": "s1"}, "status": "active", "sections": 0, "ended": null, "transcribing": true},
+        {"event": {"type": "join", "participant": "c"}, "status": "paused", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "allow", "by": "c", "section": "s1"}, "status": "active", "sections": 0, "ended": null, "transcribing": true},
+        {"event": {"type": "stop", "by": "c", "section": "s1"}, "status": "off", "sections": 1, "ended": "s1", "transcribing": false, "notice": "stopped:c"}
       ]
     },
     {
       "name": "someone who joined declines: the run ends and its section is kept",
-      "participants": [
-        "a",
-        "b"
-      ],
+      "participants": ["a", "b"],
       "me": "b",
-      "caps": {
-        "a": {
-          "level": 2,
-          "power": 1
-        }
-      },
+      "caps": {"a": {"level": 2, "power": 1}},
       "steps": [
-        {
-          "event": {
-            "type": "request",
-            "by": "a",
-            "section": "s1"
-          },
-          "status": "asked",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "join",
-            "participant": "c"
-          },
-          "status": "paused",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "decline",
-            "by": "c",
-            "section": "s1"
-          },
-          "status": "off",
-          "sections": 1,
-          "ended": "s1",
-          "transcribing": false,
-          "notice": "declined:c"
-        }
+        {"event": {"type": "request", "by": "a", "section": "s1"}, "status": "asked", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "allow", "by": "b", "section": "s1"}, "status": "active", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "join", "participant": "c"}, "status": "paused", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "decline", "by": "c", "section": "s1"}, "status": "off", "sections": 1, "ended": "s1", "transcribing": false, "notice": "declined:c"}
       ]
     },
     {
       "name": "a joiner who missed the request learns it from the transcribing device and must allow",
-      "participants": [
-        "a",
-        "b",
-        "c"
-      ],
+      "participants": ["a", "b", "c"],
       "me": "c",
-      "caps": {
-        "a": {
-          "level": 2,
-          "power": 1
-        }
-      },
+      "caps": {"a": {"level": 2, "power": 1}},
       "steps": [
-        {
-          "event": {
-            "type": "paused",
-            "by": "a",
-            "section": "s1"
-          },
-          "status": "asked",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "asked",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "c",
-            "section": "s1"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        }
+        {"event": {"type": "paused", "by": "a", "section": "s1"}, "status": "asked", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "allow", "by": "b", "section": "s1"}, "status": "asked", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "allow", "by": "c", "section": "s1"}, "status": "active", "sections": 0, "ended": null, "transcribing": false}
       ]
     },
     {
       "name": "someone else leaving resumes a paused run; the run ends when nobody is left to talk to",
-      "participants": [
-        "a",
-        "b"
-      ],
+      "participants": ["a", "b"],
       "me": "b",
-      "caps": {
-        "a": {
-          "level": 2,
-          "power": 1
-        }
-      },
+      "caps": {"a": {"level": 2, "power": 1}},
       "steps": [
-        {
-          "event": {
-            "type": "request",
-            "by": "a",
-            "section": "s1"
-          },
-          "status": "asked",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "join",
-            "participant": "c"
-          },
-          "status": "paused",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "leave",
-            "participant": "c"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "leave",
-            "participant": "a"
-          },
-          "status": "off",
-          "sections": 1,
-          "ended": "s1",
-          "transcribing": false,
-          "notice": "left:a"
-        }
+        {"event": {"type": "request", "by": "a", "section": "s1"}, "status": "asked", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "allow", "by": "b", "section": "s1"}, "status": "active", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "join", "participant": "c"}, "status": "paused", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "leave", "participant": "c"}, "status": "active", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "leave", "participant": "a"}, "status": "off", "sections": 1, "ended": "s1", "transcribing": false, "notice": "left:a"}
       ]
     },
     {
       "name": "stray and repeated signals change nothing",
-      "participants": [
-        "a",
-        "b"
-      ],
+      "participants": ["a", "b"],
       "me": "a",
-      "caps": {
-        "a": {
-          "level": 2,
-          "power": 1
-        }
-      },
+      "caps": {"a": {"level": 2, "power": 1}},
       "steps": [
-        {
-          "event": {
-            "type": "allow",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "off",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "request",
-            "by": "z",
-            "section": "s1"
-          },
-          "status": "off",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "request",
-            "by": "a",
-            "section": "s1"
-          },
-          "status": "asking",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "request",
-            "by": "b",
-            "section": "s9"
-          },
-          "status": "asking",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "stop",
-            "by": "b",
-            "section": "s9"
-          },
-          "status": "asking",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": true
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": true
-        }
+        {"event": {"type": "allow", "by": "b", "section": "s1"}, "status": "off", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "request", "by": "z", "section": "s1"}, "status": "off", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "request", "by": "a", "section": "s1"}, "status": "asking", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "request", "by": "b", "section": "s9"}, "status": "asking", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "stop", "by": "b", "section": "s9"}, "status": "asking", "sections": 0, "ended": null, "transcribing": false},
+        {"event": {"type": "allow", "by": "b", "section": "s1"}, "status": "active", "sections": 0, "ended": null, "transcribing": true},
+        {"event": {"type": "allow", "by": "b", "section": "s1"}, "status": "active", "sections": 0, "ended": null, "transcribing": true}
       ]
     },
     {
       "name": "the best device transcribes: level first, then power, then the smaller id",
-      "participants": [
-        "a",
-        "b",
-        "c",
-        "d"
-      ],
+      "participants": ["a", "b", "c", "d"],
       "me": "c",
-      "caps": {
-        "a": {
-          "level": 2,
-          "power": 2
-        },
-        "b": {
-          "level": 4,
-          "power": 0
-        },
-        "c": {
-          "level": 4,
-          "power": 2
-        },
-        "d": {
-          "level": 4,
-          "power": 2
-        }
-      },
+      "caps": {"a": {"level": 2, "power": 2}, "b": {"level": 4, "power": 0}, "c": {"level": 4, "power": 2}, "d": {"level": 4, "power": 2}},
       "steps": [
-        {
-          "event": {
-            "type": "request",
-            "by": "a",
-            "section": "s1"
-          },
-          "status": "asked",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "transcriber": "c"
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "asked",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "transcriber": "c"
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "c",
-            "section": "s1"
-          },
-          "status": "asking",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "transcriber": "c"
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "d",
-            "section": "s1"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": true,
-          "transcriber": "c"
-        },
-        {
-          "event": {
-            "type": "cap",
-            "by": "d",
-            "level": 4,
-            "power": 2
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": true,
-          "transcriber": "c"
-        }
+        {"event": {"type": "request", "by": "a", "section": "s1"}, "status": "asked", "sections": 0, "ended": null, "transcribing": false, "transcriber": "c"},
+        {"event": {"type": "allow", "by": "b", "section": "s1"}, "status": "asked", "sections": 0, "ended": null, "transcribing": false, "transcriber": "c"},
+        {"event": {"type": "allow", "by": "c", "section": "s1"}, "status": "asking", "sections": 0, "ended": null, "transcribing": false, "transcriber": "c"},
+        {"event": {"type": "allow", "by": "d", "section": "s1"}, "status": "active", "sections": 0, "ended": null, "transcribing": true, "transcriber": "c"},
+        {"event": {"type": "cap", "by": "d", "level": 4, "power": 2}, "status": "active", "sections": 0, "ended": null, "transcribing": true, "transcriber": "c"}
       ]
     },
     {
       "name": "the transcribing device leaves: the next one takes over and the run goes on",
-      "participants": [
-        "a",
-        "b",
-        "c"
-      ],
+      "participants": ["a", "b", "c"],
       "me": "b",
-      "caps": {
-        "a": {
-          "level": 4,
-          "power": 2
-        },
-        "b": {
-          "level": 2,
-          "power": 1
-        },
-        "c": {
-          "level": 1,
-          "power": 2
-        }
-      },
+      "caps": {"a": {"level": 4, "power": 2}, "b": {"level": 2, "power": 1}, "c": {"level": 1, "power": 2}},
       "steps": [
-        {
-          "event": {
-            "type": "request",
-            "by": "c",
-            "section": "s1"
-          },
-          "status": "asked",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "transcriber": "a"
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "a",
-            "section": "s1"
-          },
-          "status": "asked",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "transcriber": "a"
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "b",
-            "section": "s1"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "transcriber": "a"
-        },
-        {
-          "event": {
-            "type": "leave",
-            "participant": "a"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": true,
-          "transcriber": "b"
-        },
-        {
-          "event": {
-            "type": "cap",
-            "by": "b",
-            "level": 0,
-            "power": 1
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "transcriber": "c"
-        },
-        {
-          "event": {
-            "type": "leave",
-            "participant": "c"
-          },
-          "status": "off",
-          "sections": 1,
-          "ended": "s1",
-          "transcribing": false,
-          "notice": "left:c",
-          "transcriber": null
-        }
+        {"event": {"type": "request", "by": "c", "section": "s1"}, "status": "asked", "sections": 0, "ended": null, "transcribing": false, "transcriber": "a"},
+        {"event": {"type": "allow", "by": "a", "section": "s1"}, "status": "asked", "sections": 0, "ended": null, "transcribing": false, "transcriber": "a"},
+        {"event": {"type": "allow", "by": "b", "section": "s1"}, "status": "active", "sections": 0, "ended": null, "transcribing": false, "transcriber": "a"},
+        {"event": {"type": "leave", "participant": "a"}, "status": "active", "sections": 0, "ended": null, "transcribing": true, "transcriber": "b"},
+        {"event": {"type": "cap", "by": "b", "level": 0, "power": 1}, "status": "active", "sections": 0, "ended": null, "transcribing": false, "transcriber": "c"},
+        {"event": {"type": "leave", "participant": "c"}, "status": "off", "sections": 1, "ended": "s1", "transcribing": false, "notice": "left:c", "transcriber": null}
       ]
     },
     {
       "name": "a browser that can't transcribe may still turn it on when an app in the call can",
-      "participants": [
-        "web",
-        "app"
-      ],
+      "participants": ["web", "app"],
       "me": "web",
-      "caps": {
-        "web": {
-          "level": 0,
-          "power": 1
-        }
-      },
+      "caps": {"web": {"level": 0, "power": 1}},
       "steps": [
-        {
-          "event": {
-            "type": "cap",
-            "by": "app",
-            "level": 2,
-            "power": 0
-          },
-          "status": "off",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "transcriber": "app",
-          "action": "request"
-        },
-        {
-          "event": {
-            "type": "request",
-            "by": "web",
-            "section": "s1"
-          },
-          "status": "asking",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "transcriber": "app"
-        },
-        {
-          "event": {
-            "type": "allow",
-            "by": "app",
-            "section": "s1"
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "transcriber": "app"
-        },
-        {
-          "event": {
-            "type": "cap",
-            "by": "app",
-            "level": 0,
-            "power": 0
-          },
-          "status": "active",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "transcriber": null
-        }
+        {"event": {"type": "cap", "by": "app", "level": 2, "power": 0}, "status": "off", "sections": 0, "ended": null, "transcribing": false, "transcriber": "app", "action": "request"},
+        {"event": {"type": "request", "by": "web", "section": "s1"}, "status": "asking", "sections": 0, "ended": null, "transcribing": false, "transcriber": "app"},
+        {"event": {"type": "allow", "by": "app", "section": "s1"}, "status": "active", "sections": 0, "ended": null, "transcribing": false, "transcriber": "app"},
+        {"event": {"type": "cap", "by": "app", "level": 0, "power": 0}, "status": "active", "sections": 0, "ended": null, "transcribing": false, "transcriber": null}
       ]
     },
     {
       "name": "nobody in the call can transcribe: the toggle does nothing",
-      "participants": [
-        "a",
-        "b"
-      ],
+      "participants": ["a", "b"],
       "me": "a",
       "caps": {},
       "steps": [
-        {
-          "event": {
-            "type": "cap",
-            "by": "b",
-            "level": 0,
-            "power": 2
-          },
-          "status": "off",
-          "sections": 0,
-          "ended": null,
-          "transcribing": false,
-          "transcriber": null,
-          "action": null
-        }
+        {"event": {"type": "cap", "by": "b", "level": 0, "power": 2}, "status": "off", "sections": 0, "ended": null, "transcribing": false, "transcriber": null, "action": null}
       ]
     }
   ]
