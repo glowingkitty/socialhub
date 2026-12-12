@@ -47,6 +47,13 @@ export async function checkPrivatePhoto(photo: Blob) {
   if (result !== "passed") throw new Error(result);
 }
 
+/** The private background: nudity only (no face rule), on this device. Nothing of the picture
+ * leaves the browser; the server gets digests and the encrypted variants. */
+export async function checkPrivateBackground(photo: Blob) {
+  const { result } = await analyze(photo, "moderate");
+  if (result !== "passed") throw new Error(result);
+}
+
 export async function locateProfileFace(photo: Blob): Promise<FaceBox | undefined> {
   return (await analyze(photo, "face", 12_000)).box;
 }

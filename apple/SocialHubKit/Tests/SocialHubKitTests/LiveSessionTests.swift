@@ -447,7 +447,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "profile_picture_visibility": return ["id": args["id"], "visibility": args["visibility"]]
             case "profile_picture_delete": return ["deleted": true]
             case "profile_background_status": return backgroundStatus[args["person"].string ?? ""] ?? ["public": .null, "private": .null]
-            case "profile_background_set": return backgroundSetResult
+            case "profile_background_set", "private_profile_background_set_checked": return backgroundSetResult
             case "profile_background_crop": return ["kind": args["kind"], "crop": args["crop"]]
             case "profile_background_remove": return ["removed": true]
             case "contacts": return .array(Array(contactStore.values))

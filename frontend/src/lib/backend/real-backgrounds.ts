@@ -222,7 +222,15 @@ export const profileBackgrounds: ProfileBackgroundsBackend = {
   current: (kind) => (own[kind]?.loading ? null : own[kind]),
   async set(kind, { card, header }, c) {
     if (session.phase !== "signed_in") throw new Error("403: account_required");
-    const r = await core<{ ai?: boolean }>("profile_background_set", { kind, card: await base64(card), crop: cropToWire(c) }, await header.arrayBuffer());
+    let r: { ai?: boolean };
+    if (kind === "private") {
+      // Checked for nudity on this device only; the core sends digests and ciphertext.
+      const { checkPrivateBackground } = await import("../private-photo/check");
+      await checkPrivateBackground(header);
+      r = await core<{ ai?: boolean }>("private_profile_background_set_checked", { card: await base64(card), crop: cropToWire(c) }, await header.arrayBuffer());
+    } else {
+      r = await core<{ ai?: boolean }>("profile_background_set", { kind, card: await base64(card), crop: cropToWire(c) }, await header.arrayBuffer());
+    }
     const cardUrl = URL.createObjectURL(card);
     const headerUrl = URL.createObjectURL(header);
     urls.add(cardUrl);

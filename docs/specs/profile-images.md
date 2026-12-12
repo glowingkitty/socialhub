@@ -1,6 +1,12 @@
 # Profile images
 
-> Since 11 December 2026, private profile photo face and nudity checks run on the device. Private photo bytes reach SocialHub only as encrypted media. See [private photo confirmation](profile-verification.md) and the [SDK network audit](../reports/private-photo-sdk.md). The historical provider-outage notes below record behavior before this change.
+> Since 11 December 2026 (pictures) and 12 December 2026 (backgrounds), private profile pictures
+> and private backgrounds are checked **only on the owner's device** (owner decisions of 6, 11 and
+> 12 Dec 2026). Their bytes reach SocialHub only as end-to-end encrypted media, so they never go to
+> Jev, Sightengine, Arachnid or any other server-side model. See "Private picture and background:
+> checked on the device" below, [private photo confirmation](profile-verification.md) and the
+> [SDK network audit](../reports/private-photo-sdk.md). The provider-outage notes below concern
+> the public picture, the public background and group photos.
 
 Status: implemented 28 Nov 2026 (server, shared core, web; Apple pending parity). Owner
 decisions of 28 Nov 2026.
@@ -11,11 +17,10 @@ decisions of 28 Nov 2026.
 - Two images, both optional (the signup flow offers them; Edit profile changes or removes them):
   - **Public image**: shown to everyone. Anything the [Community Guidelines](../legal/community-guidelines.md)
     allow (people, objects, architecture). Likely AI-generated images get the "AI generated" label.
-  - **Private image**: shown only to people the account has met. It must be a clear photo of the
-    person's face, so people they met can recognise them later. AI-generated pictures are refused
-    ("AI-generated images aren’t allowed as your private profile picture, because people you’ve
-    met need to recognise you.", with only "Choose another" and "Cancel"); it never carries the
-    AI label.
+  - **Private image**: shown only to people the account has met. It must show a face and no
+    nudity, so people they met can recognise them later; the owner's device checks both (no AI
+    detection runs on it, and it never carries the AI label). Web uploads stay "unverified" until
+    people the owner met by QR confirm the picture looks like them (below).
 - AI labels (owner, 5 Dec 2026): an AI public picture's small icon sits centred on the circle's
   bottom edge (People cards: centred under the picture, above the name); an AI background's sits
   centred at the top of the profile header (People cards: the card's top centre). Full screen
@@ -24,7 +29,52 @@ decisions of 28 Nov 2026.
   orientation fixed, metadata (EXIF, GPS) stripped by re-encoding, in three JPEG sizes (see
   "Crop before upload" and "Sizes" below).
 
-## Checked once, before anything is saved
+## Private picture and background: checked on the device
+
+Owner decisions of 6, 11 and 12 Dec 2026. Nothing of a private picture or a private background
+(no bytes, renditions, embeddings or scores) leaves the device except as end-to-end encrypted
+media for the owner's devices and connections.
+
+- **The check**: the private picture needs a face and no nudity; the private background only no
+  nudity. Desert Ant Face Detector v1.0.0 (≈26 MB) and Moderator v1.1.0 (≈10 MB) run on the device:
+  web in the isolated photo worker (`frontend/src/lib/private-photo/`, models downloaded from
+  SocialHub's own static assets on first use, checksum-pinned), Apple through the SDK with the
+  Core ML files from Hugging Face (checksum-pinned, `PrivatePhotoChecks.swift`). Refusals use the
+  same codes and texts as before: `image_no_face`, `image_explicit`; a model that can't load
+  gives `image_check_unavailable`.
+- **What leaves the device for the models**: only Desert Ant's basic licence telemetry (random
+  install id, model and SDK version, platform, app id, key or token), enforced in code by an
+  allowlist of URL, headers and exact JSON fields (web `network.ts`, Apple
+  `DesertAntPhotoNetwork.swift`); see the [audit](../reports/private-photo-sdk.md).
+- **Registration**: `POST /images/private-check {kind, sha256s, evidence?}`, kind `private`
+  (three digests: small, medium, large) or `private_background` (two: card, header). The server
+  stores the digests and `{"local_check": "attested" | "unverified"}`, nothing else.
+- **App Attest** (`photo_app_attest.rs`): the official Apple apps add `evidence`: a one-time
+  challenge (`POST /images/private-attestation-challenge {key_id}`), on first use the key's
+  attestation (chain to Apple's App Attest root, production aaguid, RP ID = SHA-256 of
+  `<team id>.dev.socialhub.app`, nonce extension, key id; on macOS the fixed ACL extension), and
+  an assertion over `SHA-256("<purpose>\n<challenge>\n<digest>\n…")` with purpose
+  `socialhub-private-photo-v1` or `socialhub-private-background-v1`, a rising counter and the
+  key bound to the account and device. The signature is ECDSA P-256/SHA-256 over
+  `nonce = SHA-256(authenticatorData ‖ clientDataHash)` (12 Dec 2026 fix: it was verified over the
+  bare concatenation, which no real device signs). Only then is the check `attested`.
+- **Trust**: an `attested` private picture is trusted fully (status `verified`, nobody is asked).
+  An `unverified` one (the web, or an Apple device without App Attest) is accepted and shown, and
+  the first five people the owner met by QR are asked 12–72 h later, through a push linking to the
+  profile, whether it looks like them: 3 Yes confirm it, 2 No mark it "unverified, please update
+  your photo"; it is never removed automatically ([profile verification](profile-verification.md)).
+- **No server-side CSAM check** for private media: the server can't see it, and there is no
+  client-side scanning. Abuse is handled through reports with verified evidence.
+- **Old clients**: `POST /images/check` refuses kinds `private` and `private_background` with
+  `503 image_check_paused` **before decoding anything**, and the shared core refuses to send them.
+- The private background has no AI label any more (nothing server-side can look at it).
+
+Test: `crates/socialhub-server/tests/private_media_providers.rs` points the real Jev,
+Sightengine and Arachnid clients at a capture server and asserts that saving a private picture and
+background, and every legacy plaintext attempt, makes no request to any of them (a public picture
+does), that the device sends neither picture's bytes, and that only ciphertext is stored.
+
+## Public picture: checked once, before anything is saved
 
 `POST /images/check {kind, variants:[small, medium, large]}` (1–3 variants, smallest first;
 older apps send `[thumb, large]`; accounts only, not while suspended) runs,
@@ -35,15 +85,13 @@ in order, and stores **only the outcome and the SHA-256 of each variant** (`imag
 3. The community guidelines (Jev). Refusal: `image_guidelines`. No checker configured: `503`.
 4. Sightengine on the large variant: explicit nudity or sexual content (`image_explicit`; the
    Instagram-like standard: swimwear, bikinis and swimming shorts are fine; sexual activity,
-   sexual display and erotica are not, at probability ≥ 0.5), AI generation (private:
-   `image_ai_generated` at the AI threshold, default 0.8; public: label), and for the private
-   image a clear face (`image_no_face` unless the largest detected face is at least 15 % of the
-   image width with probability ≥ 0.8).
+   sexual display and erotica are not, at probability ≥ 0.5) and AI generation (the "AI
+   generated" label at the AI threshold, default 0.8). Models `genai,nudity-2.1`; no face check.
 
-Jev's call for a profile picture also asks three photo questions (AI-generated or drawn, nudity
-or sexual content, a clearly visible face), in the same request. When Sightengine can't answer
-(step 4), these answers decide with the same rules (`clear_face` ≥ 0.6, explicit ≥ 0.5, AI at the
-AI threshold); `image_checks.result.by` says which provider decided (`sightengine` or `jev`).
+Jev's call for a profile picture also asks its photo questions (AI-generated or drawn, nudity or
+sexual content) in the same request. When Sightengine can't answer (step 4), these answers decide
+with the same rules (explicit ≥ 0.5, AI at the AI threshold); `image_checks.result.by` says which
+provider decided (`sightengine` or `jev`). Kinds: `public`, `background`, `group`.
 
 ### Provider outages (5 Dec 2026)
 
@@ -88,9 +136,9 @@ Users must never notice a Sightengine outage (used-up plan, refused key, 5xx, ti
   content). The worker retries with back-off (1, 2, 4 … min, at most 1 h; given up after 30 days)
   and then applies the same rules as up front: the post's `labels` (feed icon, full-screen marker;
   a `post.updated` event refreshes readers) or the picture's `ai`. Edited, deleted or replaced items
-  are dropped as stale. Private pictures, private backgrounds and group photos are encrypted after
-  the check, so they can't be checked again: Jev's reading decides up front (a private picture
-  that looks AI-generated is refused, as before).
+  are dropped as stale. Group photos are encrypted after the check, so they can't be checked
+  again: Jev's reading decides up front. (Private pictures and backgrounds never reach these
+  providers; see above.)
 - **CSAM hash matching never depends on Sightengine** and fails closed on its own (posts stay
   pending, pictures `image_check_unavailable`). An empty or broken `SOCIALHUB_CSAM` provider list
   counts as unavailable, never as "no match" (owner, 6 Dec 2026): public posts with pictures stay
@@ -101,9 +149,6 @@ Users must never notice a Sightengine outage (used-up plan, refused key, 5xx, ti
 - **Admin emails**: one `URGENT` email when it starts (deduplicated: again only after 6 h or for a
   new problem), and one recovery email once the queue is worked off (or after 1 h) with how many
   queued items were checked, labelled AI, dropped and still waiting.
-
-The private image is sent to this endpoint once over TLS **before** it is encrypted. The server
-keeps no copy, not even after a CSAM match (only hashes and report metadata).
 
 ## Sizes
 
@@ -266,8 +311,9 @@ replaced keys to connections in its next peer card.
 ## Known CSAM (owner decision: hash matching)
 
 `csam.rs`. Microsoft PhotoDNA and Arachnid Shield (C3P) hash matching on every image the server
-sees in plaintext: public post images and video posters/keyframes, reported content, and both
-profile images (the private one at the check). Google's Content Safety classifier only orders
+sees in plaintext: public post images and video posters/keyframes, reported content, and the
+public profile picture and background. Private pictures and backgrounds are end-to-end encrypted
+and never scanned (no client-side scanning either). Google's Content Safety classifier only orders
 human review and never blocks. On a match (owner decision 28 Nov 2026): the content is blocked
 and **never stored, not even encrypted**: uploaded media are deleted at once (a reported post
 and its media too). Only the image hashes and minimal report metadata are kept in a
@@ -281,10 +327,10 @@ tests only; a server without a provider holds public pictures and refuses profil
 
 ## Tests
 
-`crates/socialhub-server/tests/profile_images.rs`: guests can't upload; public and private
-images are checked, stored, shared and verified; the private image is ciphertext on the server
-and was checked first; AI-generated private images and images without a face are refused while
-an AI-generated public image is allowed and labelled; explicit images are refused and swimwear
+`crates/socialhub-server/tests/profile_images.rs`: guests can't upload; public images are
+checked, stored and shared; the private image is registered as digests only and is ciphertext on
+the server; the legacy plaintext private check is refused before decoding; an AI-generated
+public image is allowed and labelled; explicit images are refused and swimwear
 is allowed; known CSAM (generated test pattern) is blocked, nothing of it is stored (uploaded
 media are deleted at once), the report keeps only hashes, the account is suspended and the admin
 emailed. All images are generated markers; nothing explicit or
@@ -315,22 +361,25 @@ of 30 Nov 2026.
   place in the box, then the zoom around it (web `cropStyle`, Apple `BackgroundCrop.frame`).
   New ones store both crops centred. The crop-only API (`PUT …/crop`, core
   `set_profile_background_crop`) stays for older apps; the apps reposition by uploading a new crop.
-- **Same check as the profile images** (`POST /images/check`, kinds `background` and
-  `private_background`): variants must match, known CSAM (context
-  `public_profile_background` / `private_profile_background`), the community guidelines (Jev)
-  and Sightengine nudity. **No face rule.** AI-generated backgrounds are **allowed with the "AI
-  generated" label, the private one too**: the private photo refuses AI because people must
-  recognise the person; a background is not there for that (decision of 30 Nov 2026). A refused
-  attempt is no strike, as for posts.
+- **Public**: the same check as the public picture (`POST /images/check`, kind `background`):
+  variants must match, known CSAM (context `public_profile_background`), the community
+  guidelines (Jev) and Sightengine nudity. **No face rule.** AI-generated backgrounds are
+  **allowed with the "AI generated" label** (decision of 30 Nov 2026). A refused attempt is no
+  strike, as for posts.
+- **Private** (since 12 Dec 2026): checked for nudity on the owner's device only and registered
+  as two digests (`POST /images/private-check {kind:"private_background"}`, App Attest proof from
+  the Apple apps), see "Private picture and background: checked on the device". It carries no AI
+  label. Core `set_private_profile_background_checked`, op
+  `private_profile_background_set_checked {card, crop, evidence?}` + header bytes; the old
+  `profile_background_set` with kind `private` is refused (`image_check_paused`).
 - Public: `PUT /me/profile-background/public {check_id, variants, crop}` (plaintext objects),
   `PUT /me/profile-background/public/crop {crop}`, `DELETE /me/profile-background/public`,
   `GET /people/{id}/profile-background?size=card|header`; version, AI label and crops in
   `GET /people/{id}/profile-image/meta` (`background`).
-- Private: sent once over TLS to the check, then encrypted on the device (media purpose
-  `profile`), `PUT /me/profile-background/private {check_id, object_ids}`; manifests, crops and
-  check id travel in the owner's encrypted `private_profile` record (`background`) and in the
-  peer cards of active connections only. Viewers verify the decrypted bytes against the check;
-  the AI label comes from the check record, not the card. Replacing or removing it deletes the
+- Private: encrypted on the device (media purpose `profile`),
+  `PUT /me/profile-background/private {check_id, object_ids}`; manifests, crops and check id
+  travel in the owner's encrypted `private_profile` record (`background`) and in the peer cards of
+  active connections only. Viewers verify the decrypted bytes against the check's digests. Replacing or removing it deletes the
   encrypted blobs at once (`media::purge`), not after the unreferenced-media day.
 - Who sees which: connections see the private background (decrypted on their device), falling
   back to the public one; everyone else sees the public one; none: the default style (the
@@ -341,13 +390,17 @@ of 30 Nov 2026.
   accent colour (header) or surface (card) shows while it loads; nothing shifts.
 
 Tests: `crates/socialhub-server/tests/profile_backgrounds.rs` (guests refused; public checked,
-stored, AI-labelled, repositioned without a new check, removed with its objects; private checked
-once, only ciphertext stored, shared with connections only, AI allowed and labelled, crops in the
-card, restored on a new device, blobs deleted on replace and remove; explicit, guidelines and
-mismatched variants refused without a strike; CSAM blocked and reported),
+stored, AI-labelled, repositioned without a new check, removed with its objects; private
+registered as digests, only ciphertext stored, shared with connections only, no AI label, crops in
+the card, restored on a new device, blobs deleted on replace and remove; public explicit,
+guidelines and mismatched variants refused without a strike, the private one refused by the
+server check before decoding; CSAM blocked and reported), `tests/private_media_providers.rs`,
 `frontend/tests/components/profile-background-picker.spec.ts`,
 `frontend/tests/real/profile-backgrounds.spec.ts` (three accounts: owner, a connection and a
-stranger; the header and full screen show the uploaded crop, reposition uploads a new crop).
+stranger; the header and full screen show the uploaded crop, reposition uploads a new crop; the
+private rejection comes from a stand-in photo worker), `frontend/tests/components/private-photo-worker.spec.ts`
+(the real pinned models in the browser, licence telemetry only) and the Apple kit's
+`ProfileBackgroundsTests` (the private one needs the app's check, never takes the server-check op).
 
 Crop before upload tests: `frontend/tests/unit/profile-crop.spec.ts` (crop math),
 `frontend/tests/components/profile-crop-editor.spec.ts` (square + circle and wide + curve

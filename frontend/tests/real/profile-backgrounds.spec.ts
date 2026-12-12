@@ -2,9 +2,28 @@ import { expect, test, type Page, type Locator } from '@playwright/test';
 import { acceptProfileSheet, account, cliDevice, guestName, opened, openAccount, startSignUp, type Account } from './backend';
 
 // Profile backgrounds against the real server (WASM core), docs/specs/profile-images.md
-// "Backgrounds". The E2B stack runs mock moderation, AI detection and CSAM matching, which read
-// generated colour markers: a mostly cyan picture is "AI generated", a mostly pink one
-// "explicit". Every picture is drawn on a canvas here (nothing sexual).
+// "Backgrounds". The E2B stack runs mock moderation, AI detection and CSAM matching for the public
+// background, which read generated colour markers: a mostly cyan picture is "AI generated", a
+// mostly pink one "explicit". The private background is checked only in the browser's photo
+// worker; here a stand-in worker reads the same pink marker (the real models never see explicit
+// test pictures; tests/components/private-photo-worker.spec.ts runs them). Every picture is
+// drawn on a canvas here (nothing sexual).
+
+/** The on-device check, standing in for the Desert Ant worker: pink in the middle is "explicit". */
+async function markerPhotoWorker(page: Page) {
+  await page.route(/\/check\.worker[^/]*\.(?:js|ts)(?:\?.*)?$/, (route) => route.fulfill({
+    contentType: 'application/javascript',
+    body: `self.onmessage = async ({ data }) => {
+      const bitmap = await createImageBitmap(data.photo);
+      const canvas = new OffscreenCanvas(1, 1);
+      const g = canvas.getContext('2d');
+      g.drawImage(bitmap, bitmap.width / 2, bitmap.height / 2, 1, 1, 0, 0, 1, 1);
+      const [r, green, b] = g.getImageData(0, 0, 1, 1).data;
+      const pink = r > 200 && green < 90 && b > 100;
+      self.postMessage({ id: data.id, result: pink && data.action !== 'face' ? 'image_explicit' : 'passed' });
+    };`,
+  }));
+}
 
 type Kind = 'landscape' | 'sea' | 'cyan' | 'pink';
 async function picture(page: Page, kind: Kind) {
@@ -98,6 +117,7 @@ async function geometry(page: Page) {
 
 test('backgrounds: signup step, own-profile sheets, rejections, who sees which background, removal', async ({ page, browser }, info) => {
   test.setTimeout(420_000);
+  await markerPhotoWorker(page);
   const a = account('bgowner');
   await startSignUp(page, a);
   const first = page.getByRole('dialog', { name: 'Introduce yourself' });
@@ -155,7 +175,8 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   await expect(sheet.getByRole('img', { name: 'Your public background' }).locator('.background-image img')).not.toHaveAttribute('src', publicBefore!);
   await sheet.getByRole('button', { name: 'Private', exact: true }).click();
   await expect(privateImg).toHaveAttribute('src', privateSrc!);
-  // A rejected picture is explained in the sheet and nothing changes (no strike for an attempt).
+  // A picture the device's check rejects is explained in the sheet and nothing changes (it never
+  // left the browser).
   await sheet.getByLabel('Choose a private background').setInputFiles(await picture(page, 'pink'));
   await sheet.locator('.profile-background-picker.private').getByRole('button', { name: 'Use this picture' }).click();
   await expect(sheet.getByRole('alert')).toHaveText(EXPLICIT, { timeout: 30_000 });

@@ -154,6 +154,19 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   file protection); the Try again tap has a haptic on Apple (haptics). The latest-own row marks an
   unavailable thumb with a warning sign on both.
 - On-device model downloads (12 Dec 2026). `OnDeviceModelPolicyTests` checks the inclusive 30 MB cutoff and classifies both native transcription models. `TranscriptionUITests.testLargeTranscriberAsksBeforeDownloading` checks the size and cancellation, and `testWhileTheModelDownloadsTheBubbleShowsProgress` captures the progress ring. Web consent and progress references use the larger read-aloud model. Whistle’s web progress screenshot shows the small-model “Transcribing…” state. Storage uses the same per-model name, size and Delete action. Web uses Cache Storage/OPFS. Apple uses Application Support, with a different speech engine and corresponding consent because the Apple download exceeds the threshold.
+- Private background checked on the device (12 Dec 2026, docs/specs/profile-images.md "Private
+  picture and background: checked on the device"). `LiveSession.setBackground(.private, …)` now
+  runs the app's `privateBackgroundEvidence` hook (`PrivatePhotoChecks.isSensitive` on the header
+  size, then `PrivatePhotoAttest.evidence(for: PreparedBackground)` with purpose
+  `socialhub-private-background-v1`) and calls `private_profile_background_set_checked` (digests
+  and ciphertext only); without the hook it refuses. `ProfileBackgroundsTests.testSetSendsTheCardAsBase64TheHeaderAsBytesAndTheCropOnTheWire`
+  checks the hook runs, the evidence is passed, the plaintext server-check op is never used and
+  there is no AI label. Server fix in the same task: App Attest assertions are now verified the way
+  devices sign them (ECDSA over SHA-256(authData ‖ clientDataHash)); the first attested upload
+  from a TestFlight build on a real device is the open proof. Kit compiled on Linux
+  (`swift build --build-tests`); app files `swiftc -parse` only. Parity: web and Apple run the same
+  Desert Ant Moderator check before the same op; allowed difference: only the Apple apps can add
+  App Attest proof (web uploads are "unverified").
 - Swipe back and chat list order (12 Dec 2026). `InteractivePopTests` (kit) checks the commit
   threshold, flick and parallax numbers shared with the web; `ChatActionsTests.testListOrderIsNewestActivityFirstPinnedOnTop`
   the order (same cases as the web unit spec). `DetailNavigationUITests.testEdgeSwipeBackFromAChat`

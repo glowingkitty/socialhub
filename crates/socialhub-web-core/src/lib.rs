@@ -2266,6 +2266,22 @@ impl<T: Transport + Clone> Session<T> {
                 self.client.persist()?;
                 r
             }
+            // The private background after the device's own nudity check (web worker, Apple
+            // model): the core sends digests (plus App Attest `evidence` from the official Apple
+            // apps) and the encrypted variants, never the picture.
+            "private_profile_background_set_checked" => {
+                // As given: the device checked (and an Apple app attested) exactly these bytes,
+                // already stripped of metadata when they were prepared.
+                let card = socialhub_client_core::decoded(&args["card"])?;
+                let header = bytes.context("missing_bytes")?;
+                let crop = args["crop"].clone();
+                let r = self.authed(|c| {
+                    c.set_private_profile_background_checked(&card, header, &crop, args.get("evidence"))
+                })?;
+                let _ = self.authed(|c| c.sync_peer_cards());
+                self.client.persist()?;
+                r
+            }
             "profile_background_crop" => {
                 let kind = arg(args, "kind")?.to_owned();
                 let crop = args["crop"].clone();

@@ -367,11 +367,29 @@ final class ProfileBackgroundsTests: XCTestCase {
         let live = session()
         try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
         await waitUntil { live.posts != nil }
-        bridge.backgroundSetResult = ["kind": "private", "ai": true]
+        // Without the app's on-device check nothing is sent.
+        do {
+            _ = try await live.setBackground(.private, Self.picture, crop: Self.moved)
+            XCTFail("a private background needs the on-device check")
+        } catch {
+            XCTAssertEqual(ProfileImageRejection.from(error), .unavailable)
+        }
+        XCTAssertFalse(bridge.ops().contains("private_profile_background_set_checked"))
+        final class Checked: @unchecked Sendable { var pictures: [PreparedBackground] = [] }
+        let checked = Checked()
+        live.privateBackgroundEvidence = { picture in
+            checked.pictures.append(picture)
+            return ["challenge_id": "c", "key_id": "k", "assertion": "a"]
+        }
+        bridge.backgroundSetResult = ["kind": "private", "ai": false]
         let ai = try await live.setBackground(.private, Self.picture, crop: Self.moved)
-        XCTAssertTrue(ai)
-        let call = try XCTUnwrap(bridge.calls.last { $0.op == "profile_background_set" })
-        XCTAssertEqual(call.args["kind"], "private")
+        XCTAssertFalse(ai, "nothing on the server sees a private background: no AI label")
+        XCTAssertEqual(checked.pictures, [Self.picture])
+        // The private one never takes the server-check op that would carry plaintext.
+        XCTAssertFalse(bridge.ops().contains("profile_background_set"))
+        let call = try XCTUnwrap(bridge.calls.last { $0.op == "private_profile_background_set_checked" })
+        XCTAssertNil(call.args["kind"].string)
+        XCTAssertEqual(call.args["evidence"]["assertion"], "a")
         XCTAssertEqual(call.args["card"].string, Self.picture.card.base64EncodedString())
         XCTAssertEqual(call.args["crop"], Self.moved.wire)
         XCTAssertEqual(call.bytes, Self.picture.header)
@@ -379,7 +397,7 @@ final class ProfileBackgroundsTests: XCTestCase {
         try await live.repositionBackground(.private, crop: .default)
         XCTAssertEqual(bridge.args(of: "profile_background_crop")?["crop"], BackgroundCrop.default.wire)
         XCTAssertEqual(live.ownBackgrounds[.private]?.crop, .default)
-        XCTAssertFalse(bridge.ops().filter { $0 == "profile_background_set" }.count > 1, "reposition never uploads again")
+        XCTAssertEqual(bridge.ops().filter { $0 == "private_profile_background_set_checked" }.count, 1, "reposition never uploads again")
     }
 
     func testGuestsCannotSetBackgrounds() async throws {

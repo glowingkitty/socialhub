@@ -77,7 +77,7 @@ fn a_second_own_device_shows_the_private_picture_and_background_replaced_on_anot
         .unwrap();
     let (c1, h1) = landscape(SKY, FIELD);
     phone
-        .set_profile_background("private", &c1, &h1, &crop())
+        .set_private_profile_background_checked(&c1, &h1, &crop(), None)
         .unwrap();
 
     // The iPad signs in and shows them (its status takes the keys from the record).
@@ -113,7 +113,7 @@ fn a_second_own_device_shows_the_private_picture_and_background_replaced_on_anot
         .unwrap();
     let (c2, h2) = landscape(FIELD, SKY);
     phone
-        .set_profile_background("private", &c2, &h2, &crop())
+        .set_private_profile_background_checked(&c2, &h2, &crop(), None)
         .unwrap();
     phone.sync_peer_cards().unwrap();
     bob.sync_peer_cards().unwrap();

@@ -96,7 +96,8 @@ minute** (≈ 104 MB for 3 min), plus ≈ 1.8 MB of poster and keyframes.
 | Public, N photos | €0.0001 + N × **€0.0144** (8 photos: €0.115) | N × €0.00002 | ⌈3N/4⌉ Jev calls, 2N Sightengine requests |
 | Public video, any length ≤ 3 min | **€0.066** | €0.0005 per minute | cost does not depend on length; storage does |
 | Met / close friends, photos or video | **€0** | same as public | CSAM and Jev only if reported |
-| Profile image (public or private), per change | ≈ €0.016 | ≈ 0 | Jev on 2 variants, Sightengine `genai,nudity-2.1,face-attributes` = 7 ops |
+| Public profile image or background, per change | ≈ €0.016 | ≈ 0 | Jev on the variants, Sightengine `genai,nudity-2.1` |
+| Private profile image or background, per change | 0 | 0 | Checked on the device only (no server-side model) |
 
 **Sightengine `genai` is ≈ 75 % of all variable cost** (5 of every 6 ops). A public video counts
 like ≈ 5 photos. Text, storage and bandwidth are small next to it.

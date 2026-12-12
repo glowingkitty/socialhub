@@ -159,7 +159,7 @@ fn public_background_is_checked_stored_labelled_repositioned_and_removed() {
 }
 
 #[test]
-fn private_background_is_checked_once_encrypted_and_shared_with_connections_only() {
+fn private_background_is_checked_on_the_device_encrypted_and_shared_with_connections_only() {
     let s = system();
     let mut alice = s.user("alice", true);
     let mut bob = s.user("bob", true);
@@ -171,12 +171,14 @@ fn private_background_is_checked_once_encrypted_and_shared_with_connections_only
     alice
         .set_profile_background("public", &pc, &ph, &crop())
         .unwrap();
-    // The private background needs no face and may be AI-generated (it gets the label).
+    // The private background is checked on the device only (no face rule). The server can't
+    // see it, so it gets no AI label, even when the picture would have scored as generated.
     let (c, h) = pair(CYAN, [250, 250, 250], 0.2);
     let r = alice
-        .set_profile_background("private", &c, &h, &crop())
+        .set_private_profile_background_checked(&c, &h, &crop(), None)
         .unwrap();
-    assert_eq!(r["ai"], true);
+    assert_eq!(r["ai"], false);
+    assert_eq!(r["local_check"], "unverified");
     assert_eq!(
         s.count("SELECT count(*) FROM image_checks WHERE kind='private_background' AND ok"),
         1
@@ -206,7 +208,7 @@ fn private_background_is_checked_once_encrypted_and_shared_with_connections_only
     bob.sync_peer_cards().unwrap();
     let status = bob.profile_background_status(&me).unwrap();
     assert_eq!(status["private"]["crop"], crop());
-    assert_eq!(status["private"]["ai"], true);
+    assert_eq!(status["private"]["ai"], false);
     assert_eq!(bob.profile_background(&me, "private", "card").unwrap(), c);
     assert_eq!(bob.profile_background(&me, "private", "header").unwrap(), h);
     carol.sync_peer_cards().unwrap();
@@ -246,7 +248,7 @@ fn private_background_is_checked_once_encrypted_and_shared_with_connections_only
     // Replacing deletes the old encrypted blobs at once.
     let (c3, h3) = pair(FIELD, SKY, 0.4);
     alice
-        .set_profile_background("private", &c3, &h3, &crop())
+        .set_private_profile_background_checked(&c3, &h3, &crop(), None)
         .unwrap();
     for object in &objects {
         assert_eq!(
@@ -298,18 +300,30 @@ fn backgrounds_breaking_the_rules_are_refused_without_a_strike() {
     let s = system();
     let mut alice = s.user("alice", true);
     let me = id(&alice.account);
-    for kind in ["public", "private"] {
-        let (c, h) = pair(PINK, PINK, 0.0);
-        fail(
-            alice.set_profile_background(kind, &c, &h, &crop()),
-            "image_explicit",
-        );
-        let (c, h) = pair(MAGENTA, MAGENTA, 0.0);
-        fail(
-            alice.set_profile_background(kind, &c, &h, &crop()),
-            "image_guidelines",
-        );
-    }
+    // The public background gets the server's checks.
+    let (c, h) = pair(PINK, PINK, 0.0);
+    fail(
+        alice.set_profile_background("public", &c, &h, &crop()),
+        "image_explicit",
+    );
+    let (c, h) = pair(MAGENTA, MAGENTA, 0.0);
+    fail(
+        alice.set_profile_background("public", &c, &h, &crop()),
+        "image_guidelines",
+    );
+    // The private one never goes to the server's check: the old plaintext path is refused
+    // before anything is decoded (the device checks it; see private_media_providers.rs).
+    fail(
+        alice.set_profile_background("private", &c, &h, &crop()),
+        "image_check_paused",
+    );
+    fail(
+        alice.post_json(
+            "/images/check",
+            json!({"kind":"private_background","variants":[socialhub_client_core::encoded(&c),socialhub_client_core::encoded(&h)]}),
+        ),
+        "image_check_paused",
+    );
     // Different pictures as card and header are refused.
     let (c, _) = pair(SKY, FIELD, 0.3);
     let h = stripes(1600, 1000);

@@ -21,7 +21,7 @@ pub fn router() -> Router<AppState> {
     Router::new().route("/people/{id}/profile-photo-confirmation", put(vote))
 }
 
-/// Pick the first five distinct accepted QR contacts. If someone disconnects, their slot is
+/// Pick the first five distinct accepted QR contacts (only for a picture without App Attest proof). If someone disconnects, their slot is
 /// never reused. When a picture changes, the new check id gives those contacts a fresh question.
 pub async fn schedule(
     c: &mut PgConnection,
@@ -83,11 +83,19 @@ pub async fn profile(s: &AppState, subject: &str, viewer: &str) -> Result<Value>
     .bind(s.now())
     .fetch_one(&s.pool)
     .await?;
+    let local_check = local_check.unwrap_or_else(|| "unverified".into());
+    // An official Apple build's attested on-device check is trusted fully; contacts are asked
+    // only about pictures without that proof (`profile_images::set_private`). Questions asked
+    // before this rule still count when two of them say No.
+    let state = match status(yes, no) {
+        "pending" if local_check == "attested" => "verified",
+        state => state,
+    };
     Ok(json!({
-        "state": status(yes,no),
+        "state": state,
         "check_id": check,
         "prompt": prompt.then_some(check),
-        "local_check": local_check.unwrap_or_else(|| "unverified".into()),
+        "local_check": local_check,
     }))
 }
 

@@ -298,6 +298,9 @@ public final class LiveSession {
     /// a verified person's badge is removed when they change the picture.
     @ObservationIgnored public var comparePictures: (@Sendable (Data, Data) async -> String)?
     @ObservationIgnored public var privatePhotoEvidence: ((PreparedProfilePicture) async throws -> JSONValue?)?
+    /// Set by the app: the on-device nudity check of a private background, then its App Attest
+    /// proof (nil where App Attest isn't available). Nil: private backgrounds can't be saved.
+    @ObservationIgnored public var privateBackgroundEvidence: ((PreparedBackground) async throws -> JSONValue?)?
     /// Called after a private picture upload with what happened to the badge.
     @ObservationIgnored public var onPictureReplaced: ((PictureVerification) -> Void)?
     /// After a new signup: the optional private, then public, photo step (nil: none open).

@@ -24,7 +24,7 @@ Questions and requests: [contact@openmates.org](mailto:contact@openmates.org). A
 - Only what you publish for everyone is readable on our side: public posts, public events and projects, places, your public profile, and your username.
 - We keep as little as possible, and delete it as soon as we no longer need it.
 - In the settings menu you can download all your data ("Export my data") and delete everything ("Delete account"), as a guest or with an account.
-- Your device checks private profile photos before encrypting them. Up to five people you met by QR can privately confirm that the picture looks like you.
+- Your device checks your private profile photo and private background before encrypting them; neither ever goes to a moderation or AI service, or to us unencrypted. Up to five people you met by QR can privately confirm that the picture looks like you.
 
 ## What stays on your phone or computer
 
@@ -133,8 +133,9 @@ What it doesn't cover yet:
 - **Who made a decision.** When someone on our team makes a moderation decision, lifts or extends a suspension, or looks at reported material, we record who did it, what they did, why and when. This protects your appeal: you see that a person decided and when, but not who.
 - **AI labels before you post.** While you write a public post, each photo or video is checked for AI generation as soon as it has uploaded, so you see the label before posting. This happens only for public posts, never for posts to people you have met or close friends. We keep only the result for that photo or video (AI or not, and a score), never the picture, and posting uses that result instead of checking again. If you switch the post to people you've met or close friends, the label disappears and nothing more is checked. When a picture or video is found to be AI-generated, your device writes one marker into it saying so (the standard IPTC "digital source type", nothing else) and uploads it again, so the marker stays with the file when it is shared or downloaded. Posts for people you have met or close friends are never checked and never get this marker.
 - **What the checks send, and to whom.** Nothing that identifies you (no name, email address or account details) goes to these services; only what is being checked:
-  - **The moderation model** (Jev, run by TypeSafe AI): the text of a public post, event, project, group name or tag, and smaller copies (at most 960 pixels) of its pictures: every size of each photo and, for a video, its poster frame and four still frames.
-  - **Sightengine**: one copy of each public photo (the feed size), or a video's poster frame and four still frames, to check for AI generation and nudity; and your public profile picture, to check for nudity.
+  - **The moderation model** (Jev, run by TypeSafe AI): the text of a public post, event, project, group name or tag, and smaller copies (at most 960 pixels) of its pictures: every size of each photo and, for a video, its poster frame and four still frames; and smaller copies of your public profile picture, your public background and a group's photo.
+  - **Sightengine**: one copy of each public photo (the feed size), or a video's poster frame and four still frames, to check for AI generation and nudity; and your public profile picture, your public background and a group's photo, to check for nudity and AI generation.
+  - **Never sent to any of these services:** your private profile photo and your private background. They are checked only on your device (see "Private profile photo checks").
 - **What we keep from the checks.** The result of each check (allowed, held, blocked or labelled, with its category and score) as long as the post, picture or account exists; a rejected post for 90 days (see above); a picture's fingerprint where noted above; nothing of known abuse material except what the law requires for the report. The services themselves may keep what they receive only as their agreements with us allow. [Retention per provider to be confirmed in the data processing agreements.]
 
 ### Known child sexual abuse material
@@ -149,11 +150,11 @@ If we confirm a match, we block and delete the content and suspend the account p
 
 ## Private profile photo checks
 
-Your device checks whether a face is visible and whether the picture contains nudity before encrypting and saving it. The photo check runs on your device using Face and Moderator by [Desert Ant Labs](https://desertant.com). We receive fingerprints of the prepared images and the encrypted pictures that your selected audience can open. Supported Apple releases can include proof that the check ran in the official app. The web check is marked unverified.
+Your device checks your private profile photo (a face is visible, no nudity) and your private background (no nudity) before encrypting and saving them. The check runs on your device using Face and Moderator by [Desert Ant Labs](https://desertant.com). We receive only fingerprints (SHA-256) of the prepared images, the result that the check passed, and the encrypted pictures that only you and the people you've met can open. Neither picture, nor anything worked out from it, goes to us unencrypted or to any moderation, AI or abuse-detection service, and we don't scan them. The SocialHub app for iPhone, iPad and Mac adds proof from Apple (App Attest) that the check ran in the official app; that proof concerns the app, not you or the picture. A check from a browser can't carry that proof and is marked unverified.
 
 Your browser downloads the models from SocialHub on first use. The Apple app downloads the model files from Hugging Face when needed. Desert Ant Labs receives basic licence information, including a random installation ID, model and SDK versions, the app or website identifier, platform, and the licence key or token. It receives the connection's IP address and ordinary network headers. It receives no photos, detector results, messages or audio.
 
-We can ask up to the first five people you met by QR whether the private photo looks like you. A new picture can get a new question. Each person can answer once for that picture. Your profile shows the overall status. You never receive a list of voters or individual answers. Three Yes answers with at most one No confirm the photo. Two No answers mark it as unconfirmed and we invite you to choose a more accurate photo.
+When your private photo was checked without Apple's proof (for example in a browser), we can ask up to the first five people you met by QR, 12 to 72 hours later, whether it looks like you. A new picture can get a new question. Each person can answer once for that picture. Your profile shows the overall status. You never receive a list of voters or individual answers. Three Yes answers with at most one No confirm the photo. Two No answers mark it as unconfirmed and we invite you to choose a more accurate photo.
 
 ## How long we keep things
 
@@ -217,7 +218,7 @@ We don't sell your data and don't share it with advertisers. These companies hel
 - **Our server host** stores the server data. [Provider and location to be decided; planned: in the EU.]
 - **Brevo** (France) sends our emails.
 - **TypeSafe AI** (USA) runs the moderation model (Jev) that checks public posts, events, projects, group names, tags and reports. [Data processing agreement to be confirmed.]
-- **Sightengine** (France) checks pictures for nudity, faces and AI-generated images. [Processing region and agreement to be confirmed.]
+- **Sightengine** (France) checks public pictures (posts, public profile pictures and backgrounds) and group photos for nudity and AI-generated images; never private profile photos or backgrounds. [Processing region and agreement to be confirmed.]
 - **Apple** runs the App Store and TestFlight, provides maps in the Apple app, and delivers notifications to Apple devices (Apple Push Notification service), which carry only random numbers and previews sealed to your device.
 - **Browser push services** (Google, Mozilla, Apple or Microsoft, depending on your browser) deliver notifications to browsers where you allowed them, with the same content. [Draft — for lawyer review: processor role and transfer basis.]
 - **Hugging Face** (USA) hosts the on-device speech model that the Apple app downloads after you agree (see "Voice message transcripts"). It sees your IP address and the files requested. [Draft — for lawyer review: transfer basis.]

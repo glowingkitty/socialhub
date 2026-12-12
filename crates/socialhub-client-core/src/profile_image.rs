@@ -691,9 +691,11 @@ pub(crate) fn valid_private_background(b: &Value) -> bool {
         && valid_crop(&b["crop"])
 }
 
-/// Profile backgrounds (docs/specs/profile-images.md "Backgrounds"): the same check as the
-/// profile images, without the face rule; an AI-generated background is allowed and labelled,
-/// the private one too. Variants: `card` ≈640 px and `header` ≈1600 px of the same picture.
+/// Profile backgrounds (docs/specs/profile-images.md "Backgrounds"). The public one gets the
+/// server's check (no face rule; an AI-generated background is allowed and labelled). The private
+/// one is checked for nudity on the owner's device only (`set_private_profile_background_checked`)
+/// and reaches the server as digests and ciphertext. Variants: `card` ≈640 px and `header`
+/// ≈1600 px of the same picture.
 impl<T: Transport> Client<T> {
     pub fn set_profile_background(
         &mut self,
@@ -705,26 +707,47 @@ impl<T: Transport> Client<T> {
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(matches!(kind, "public" | "private"), "invalid_image_kind");
         ensure!(valid_crop(crop), "invalid_crop");
-        let check_kind = if kind == "public" {
-            "background"
-        } else {
-            "private_background"
-        };
+        // The server check would need the plaintext. The private background goes through the
+        // device's own check instead (`set_private_profile_background_checked`).
+        ensure!(kind == "public", "503: image_check_paused");
         let check = self.post_json(
             "/images/check",
-            json!({"kind":check_kind,"variants":[encoded(card),encoded(header)]}),
+            json!({"kind":"background","variants":[encoded(card),encoded(header)]}),
         )?;
         let check_id = text(&check["check_id"])?.to_owned();
-        let ai = check["ai"] == true;
-        if kind == "public" {
-            let r = self.call(
-                "PUT",
-                "/me/profile-background/public",
-                Some(json!({"check_id":check_id,"variants":[encoded(card),encoded(header)],"crop":crop})),
-                BTreeMap::new(),
-            )?;
-            return Ok(json!({"kind":"public","ai":r["ai"],"version":r["version"],"crop":crop}));
-        }
+        let r = self.call(
+            "PUT",
+            "/me/profile-background/public",
+            Some(
+                json!({"check_id":check_id,"variants":[encoded(card),encoded(header)],"crop":crop}),
+            ),
+            BTreeMap::new(),
+        )?;
+        Ok(json!({"kind":"public","ai":r["ai"],"version":r["version"],"crop":crop}))
+    }
+
+    /// Save a private background after the device's own nudity check. The server receives the two
+    /// variants' SHA-256 digests (with App Attest proof from the official Apple apps) and the
+    /// end-to-end encrypted variants; never the picture. No AI label: nothing on the server can
+    /// see it.
+    pub fn set_private_profile_background_checked(
+        &mut self,
+        card: &[u8],
+        header: &[u8],
+        crop: &Value,
+        evidence: Option<&Value>,
+    ) -> Result<Value> {
+        ensure!(!self.is_anonymous(), "account_required");
+        ensure!(valid_crop(crop), "invalid_crop");
+        let digests: Vec<_> = [card, header]
+            .iter()
+            .map(|bytes| format!("{:x}", Sha256::digest(bytes)))
+            .collect();
+        let check = self.post_json(
+            "/images/private-check",
+            json!({"kind":"private_background","sha256s":digests,"evidence":evidence}),
+        )?;
+        let check_id = text(&check["check_id"])?.to_owned();
         let mut manifests = vec![];
         for bytes in [card, header] {
             let mut source = crate::media::MemorySource(bytes);
@@ -739,9 +762,9 @@ impl<T: Transport> Client<T> {
             Some(json!({"check_id":check_id,"object_ids":ids})),
             BTreeMap::new(),
         )?;
-        let background = json!({"check_id":check_id,"card":manifests[0],"header":manifests[1],"crop":crop,"ai":ai});
+        let background = json!({"check_id":check_id,"card":manifests[0],"header":manifests[1],"crop":crop,"ai":false});
         self.store_private_field("background", background)?;
-        Ok(json!({"kind":"private","ai":ai,"crop":crop}))
+        Ok(json!({"kind":"private","ai":false,"crop":crop,"local_check":check["local_check"]}))
     }
 
     /// Reposition a background: only the visible areas change, the picture stays checked.

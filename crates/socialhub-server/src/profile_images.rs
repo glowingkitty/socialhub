@@ -6,9 +6,14 @@
 //!
 //! - Public image: uploaded in plaintext with the check id (the hashes must match), shown to
 //!   everyone, labelled "AI generated" when likely generated.
-//! - Private image: the browser runs the check locally and registers variant hashes. Images are
-//!   encrypted, with keys in peer cards and the owner's records. Recipients verify decrypted
-//!   bytes against the stored hashes (`GET /images/checks/{id}`).
+//! - Private picture and private background: checked only on the owner's device (face and
+//!   nudity for the picture, nudity for the background). The device registers the variants'
+//!   SHA-256 digests with `POST /images/private-check`, with App Attest proof from the official
+//!   Apple apps ("attested") or without it from the web ("unverified"), then uploads the
+//!   variants end-to-end encrypted. The server never receives their plaintext, so it can't send
+//!   them to any moderation, AI or CSAM provider: `/images/check` refuses both kinds before
+//!   decoding anything. Keys travel in peer cards and the owner's records; recipients verify
+//!   decrypted bytes against the stored hashes (`GET /images/checks/{id}`).
 use crate::{
     api::ApiJson,
     error::{ApiError, Result},
@@ -147,11 +152,15 @@ async fn record(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PrivateCheck {
+    /// `private` (the picture: small, medium, large) or `private_background` (card, header).
+    #[serde(default)]
+    kind: Option<String>,
     sha256s: Vec<String>,
     evidence: Option<crate::photo_app_attest::Evidence>,
 }
 
-/// Register only fixed-length digests. A browser's successful local check is unverified.
+/// Register only fixed-length digests of a picture the owner's device checked. With App Attest
+/// proof from an official Apple build the check is `attested`; otherwise (the web) `unverified`.
 async fn private_check(
     State(s): State<AppState>,
     h: HeaderMap,
@@ -162,7 +171,13 @@ async fn private_check(
         return Err(ApiError::new(403, "account_required"));
     }
     crate::strikes::check_not_suspended(&s, &a).await?;
-    if d.sha256s.len() != 3
+    use crate::photo_app_attest::Purpose;
+    let (kind, sizes, purpose) = match d.kind.as_deref().unwrap_or("private") {
+        "private" => ("private", 3, Purpose::Picture),
+        PRIVATE_BACKGROUND => (PRIVATE_BACKGROUND, 2, Purpose::Background),
+        _ => return Err(ApiError::invalid("invalid_image_kind")),
+    };
+    if d.sha256s.len() != sizes
         || d.sha256s.iter().any(|digest| {
             digest.len() != 64
                 || !digest
@@ -174,14 +189,15 @@ async fn private_check(
     }
     let mut tx = s.pool.begin().await?;
     let check = if let Some(evidence) = d.evidence {
-        crate::photo_app_attest::verify(&s, &mut tx, &h, &a.id, evidence, &d.sha256s).await?;
+        crate::photo_app_attest::verify(&s, &mut tx, &h, &a.id, evidence, purpose, &d.sha256s)
+            .await?;
         "attested"
     } else {
         "unverified"
     };
     let id = uuid::Uuid::new_v4().to_string();
-    sqlx::query("INSERT INTO image_checks(id,account_id,kind,sha256s,ok,result,created_at) VALUES($1,$2,'private',$3,true,$4,$5)")
-        .bind(&id).bind(&a.id).bind(&d.sha256s).bind(json!({"local_check":check})).bind(s.now())
+    sqlx::query("INSERT INTO image_checks(id,account_id,kind,sha256s,ok,result,created_at) VALUES($1,$2,$3,$4,true,$5,$6)")
+        .bind(&id).bind(&a.id).bind(kind).bind(&d.sha256s).bind(json!({"local_check":check})).bind(s.now())
         .execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(Json(json!({"check_id":id,"local_check":check})))
@@ -200,13 +216,15 @@ async fn check(
     crate::strikes::check_not_suspended(&s, &a).await?;
     // A group photo (docs/specs/group-chats.md) is checked like a public image: guidelines,
     // nudity, and an "AI generated" label; it is then encrypted for the group's members only.
-    // Backgrounds (public and private) are checked like a public image too: no face is
-    // required, and an AI-generated one is allowed with the label (a background isn't there to
-    // recognise the person by). The private background is encrypted after the check.
+    // The public background is checked like a public image too: no face is required, and an
+    // AI-generated one is allowed with the label (a background isn't there to recognise the
+    // person by).
     match d.kind.as_str() {
-        // Older clients still send plaintext. Do not decode it or call any moderation provider.
-        "private" => return Err(ApiError::new(503, "image_check_paused")),
-        "public" | "group" | BACKGROUND | PRIVATE_BACKGROUND => {}
+        // Private pictures and backgrounds are checked on the owner's device only
+        // (`private_check`). Older clients still send them here in plaintext: refuse before
+        // decoding, so nothing of them reaches any moderation, AI or CSAM provider.
+        "private" | PRIVATE_BACKGROUND => return Err(ApiError::new(503, "image_check_paused")),
+        "public" | "group" | BACKGROUND => {}
         _ => return Err(ApiError::invalid("invalid_image_kind")),
     }
     let raw = decode_variants(&d.variants)?;
@@ -522,7 +540,7 @@ async fn set_private(
     if a.anonymous() {
         return Err(ApiError::new(403, "account_required"));
     }
-    let (hashes, _) = passed(&s, &a.id, "private", &d.check_id).await?;
+    let (hashes, checked) = passed(&s, &a.id, "private", &d.check_id).await?;
     if d.object_ids.len() != hashes.len() {
         return Err(ApiError::invalid("invalid_image"));
     }
@@ -553,7 +571,11 @@ async fn set_private(
     let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,updated_at)VALUES($1,'private',$2,$3,$4) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,version=profile_images.version+1,updated_at=excluded.updated_at RETURNING version")
         .bind(&a.id).bind(&d.check_id).bind(&d.object_ids).bind(s.now())
         .fetch_one(&mut *tx).await?;
-    crate::photo_confirmation::schedule(&mut tx, &a.id, s.now()).await?;
+    // Contacts are asked only about a picture without App Attest proof (a web upload): an
+    // official Apple build's on-device check is trusted fully.
+    if checked["local_check"] != "attested" {
+        crate::photo_confirmation::schedule(&mut tx, &a.id, s.now()).await?;
+    }
     tx.commit().await?;
     // A new private image: an earlier verification no longer describes it, unless it carries the
     // same large picture (a legacy picture re-registered in three sizes by the owner's device) or

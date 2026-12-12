@@ -118,6 +118,30 @@ pub struct Evidence {
     assertion: String,
 }
 
+/// What an assertion vouches for: the on-device check of a private profile picture or of a
+/// private background. The purpose is part of the signed client data, so proof made for one can
+/// never register the other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Purpose {
+    Picture,
+    Background,
+}
+
+impl Purpose {
+    fn label(self) -> &'static str {
+        match self {
+            Purpose::Picture => "socialhub-private-photo-v1",
+            Purpose::Background => "socialhub-private-background-v1",
+        }
+    }
+}
+
+/// The client data an official app asserts: purpose, the one-time challenge and the SHA-256 of
+/// every checked variant (smallest first), one per line. Apple's `clientDataHash` is its SHA-256.
+pub fn client_data(purpose: Purpose, nonce: &str, digests: &[String]) -> String {
+    format!("{}\n{nonce}\n{}", purpose.label(), digests.join("\n"))
+}
+
 /// Verify and consume the challenge while recording the check in the same transaction.
 pub async fn verify(
     s: &AppState,
@@ -125,6 +149,7 @@ pub async fn verify(
     headers: &HeaderMap,
     account: &str,
     evidence: Evidence,
+    purpose: Purpose,
     digests: &[String],
 ) -> Result<()> {
     opaque_id(&evidence.challenge_id)?;
@@ -160,10 +185,7 @@ pub async fn verify(
         let object = b64(&evidence.attestation.ok_or_else(invalid)?, 8192)?;
         (verify_attestation(&object, &client_hash, &rp, &key_id)?, 0)
     };
-    let client_hash = Sha256::digest(format!(
-        "socialhub-private-photo-v1\n{nonce}\n{}",
-        digests.join("\n")
-    ));
+    let client_hash = Sha256::digest(client_data(purpose, &nonce, digests));
     let assertion = b64(&evidence.assertion, 1024)?;
     let counter = verify_assertion(&assertion, &client_hash, &rp, &key, previous)?;
     let changed = sqlx::query(
@@ -331,9 +353,12 @@ fn verify_assertion(
         return Err(invalid());
     }
     let key = PKey::public_key_from_der(public).map_err(|_| invalid())?;
+    // Apple: nonce = SHA-256(authenticatorData || clientDataHash), and the signature is an
+    // ECDSA P-256/SHA-256 signature over that nonce, so the nonce is hashed once more here.
     let mut verifier = Verifier::new(MessageDigest::sha256(), &key).map_err(|_| invalid())?;
-    verifier.update(auth).map_err(|_| invalid())?;
-    verifier.update(client_hash).map_err(|_| invalid())?;
+    verifier
+        .update(&nonce_for(auth, client_hash))
+        .map_err(|_| invalid())?;
     if !verifier.verify(signature).map_err(|_| invalid())? {
         return Err(invalid());
     }
@@ -358,19 +383,31 @@ mod tests {
         let hash = Sha256::digest("photo digest and challenge");
         let mut auth = rp.to_vec();
         auth.extend([0, 0, 0, 0, 2]);
+        // As the Secure Enclave does: ECDSA-SHA256 over nonce = SHA-256(authData || hash).
         let mut signer = Signer::new(MessageDigest::sha256(), &key).unwrap();
-        signer.update(&auth).unwrap();
-        signer.update(&hash).unwrap();
+        signer.update(&nonce_for(&auth, &hash)).unwrap();
         let signature = signer.sign_to_vec().unwrap();
-        let assertion = serde_cbor_2::to_vec(&Cbor::Map(
-            [
-                (Cbor::Text("authenticatorData".into()), Cbor::Bytes(auth)),
-                (Cbor::Text("signature".into()), Cbor::Bytes(signature)),
-            ]
-            .into_iter()
-            .collect(),
-        ))
-        .unwrap();
+        let encode = |auth: &[u8], signature: Vec<u8>| {
+            serde_cbor_2::to_vec(&Cbor::Map(
+                [
+                    (
+                        Cbor::Text("authenticatorData".into()),
+                        Cbor::Bytes(auth.to_vec()),
+                    ),
+                    (Cbor::Text("signature".into()), Cbor::Bytes(signature)),
+                ]
+                .into_iter()
+                .collect(),
+            ))
+            .unwrap()
+        };
+        let assertion = encode(&auth, signature);
+        // A signature over the bare concatenation (hashed once) is not what a device produces.
+        let mut single = Signer::new(MessageDigest::sha256(), &key).unwrap();
+        single.update(&auth).unwrap();
+        single.update(&hash).unwrap();
+        let single = encode(&auth, single.sign_to_vec().unwrap());
+        assert!(verify_assertion(&single, &hash, &rp, &public, 1).is_err());
         assert_eq!(
             verify_assertion(&assertion, &hash, &rp, &public, 1).unwrap(),
             2
@@ -378,5 +415,21 @@ mod tests {
         assert!(verify_assertion(&assertion, &hash, &rp, &public, 2).is_err());
         assert!(verify_assertion(&assertion, &hash, &[0; 32], &public, 1).is_err());
         assert!(verify_assertion(&assertion, &[0; 32], &rp, &public, 1).is_err());
+    }
+
+    #[test]
+    fn picture_and_background_proofs_are_not_interchangeable() {
+        let digests = vec!["a".repeat(64), "b".repeat(64)];
+        let picture = client_data(Purpose::Picture, "n", &digests);
+        let background = client_data(Purpose::Background, "n", &digests);
+        assert_ne!(Sha256::digest(&picture), Sha256::digest(&background));
+        assert_eq!(
+            picture,
+            format!(
+                "socialhub-private-photo-v1\nn\n{}\n{}",
+                "a".repeat(64),
+                "b".repeat(64)
+            )
+        );
     }
 }
