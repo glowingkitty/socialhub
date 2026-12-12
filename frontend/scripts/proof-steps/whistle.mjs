@@ -8,6 +8,11 @@ import { execFileSync } from "node:child_process";
 export default async (page, { caption, checkpoint, armAudio }) => {
   const clip = process.env.SOCIALHUB_PROOF_SPEECH;
   if (!clip) throw new Error("SOCIALHUB_PROOF_SPEECH: the speech clip is missing (run through scripts/e2b.sh proof)");
+  // Give the real first download a visible loading interval on fast sandbox connections.
+  await page.route("**/models/whistle/whistle.cact", async route => {
+    await new Promise(resolve => setTimeout(resolve, 750));
+    await route.continue();
+  });
   await page.route("**/dev/proof-speech.wav", (route) => route.fulfill({ body: readFileSync(clip), contentType: "audio/wav" }));
   await page.goto(new URL("/dev/preview/ChatFiles?chrome=0&variant=speech", page.url()).href);
   await page.getByRole("button", { name: "Transcribe here" }).waitFor();
@@ -52,8 +57,8 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   await page.goto(new URL("/dev/preview/StorageSettings?chrome=0", page.url()).href);
   const models = page.getByRole("region", { name: "On-device models" });
   const remove = models.getByRole("button", { name: "Delete Whistle transcription" });
-  await remove.scrollIntoViewIfNeeded();
   await models.getByText("16.92 MB").waitFor();
+  await models.scrollIntoViewIfNeeded();
   caption("Storage shows the downloaded Whistle model and its size.");
   await checkpoint("downloaded-models");
   await page.waitForTimeout(1700); // Keep the installed row legible in the recording.

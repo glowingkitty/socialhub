@@ -100,7 +100,7 @@ final class TranscriptionUITests: SocialHubUITestCase {
         XCTAssertFalse(app.descendants(matching: .any)["speech-model-progress"].exists)
         transcribe.tap()
         waitFor(app.staticTexts["Download transcription model?"])
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "337 MB")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "337 MB")).firstMatch.exists)
         snapshot(app, "\(device)-light-chat-voice-model-consent")
         app.buttons["Cancel"].tap()
         XCTAssertFalse(app.descendants(matching: .any)["speech-model-progress"].exists)
