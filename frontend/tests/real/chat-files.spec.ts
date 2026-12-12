@@ -356,7 +356,9 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
         expect(await thumbnail.evaluate((image) => image.getBoundingClientRect().bottom))
           .toBeLessThanOrEqual((await file.boundingBox())!.y);
         if (proof) {
-          await row.scrollIntoViewIfNeeded();
+          const notice = recipient.getByRole('button', { name: 'OK', exact: true });
+          if (await notice.isVisible()) await notice.click();
+          await row.evaluate((element) => element.scrollIntoView({ block: 'center' }));
           await recipient.screenshot({ path: info.outputPath('recipient-file-card.png') });
         }
         recipientCaption.endStep('The recipient sees page one and the summary before opening the PDF.');
