@@ -112,9 +112,9 @@ struct ProblemReportView: View {
             if invalidImage { Text(L10n.Settings.diagnosticsInvalidImage) }
             screenshotPreview
             if screenshot != nil {
-                diagnosticButton(L10n.Settings.diagnosticsRemove, primary: false) { screenshot = nil }
+                diagnosticButton(L10n.Settings.diagnosticsRemove, primary: false, expands: true) { screenshot = nil }
             }
-            diagnosticButton(L10n.Settings.diagnosticsReview, primary: true) {
+            diagnosticButton(L10n.Settings.diagnosticsReview, primary: true, expands: true) {
                 busy = true
                 Task {
                     let snapshot = await model.diagnosticsSnapshot()
@@ -170,14 +170,16 @@ struct ProblemReportView: View {
         return output as Data
     }
 
-    private func diagnosticButton(_ text: String, primary: Bool, action: @escaping () -> Void) -> some View {
-        DiagnosticButton(text: text, primary: primary, action: action)
+    private func diagnosticButton(_ text: String, primary: Bool, expands: Bool = false,
+                                  action: @escaping () -> Void) -> some View {
+        DiagnosticButton(text: text, primary: primary, expands: expands, action: action)
     }
 }
 
 struct DiagnosticSettingsView: View {
     @Environment(\.theme) private var theme
     @State private var retention = DiagnosticRetention.thirty
+    @State private var openSelect: String?
     @State private var entries: [[UInt64]]?
     @State private var error = false
     @State private var deleted = false
@@ -186,11 +188,10 @@ struct DiagnosticSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.Settings.diagnosticsRetention)
-            ViewThatFits(in: .horizontal) {
-                HStack { retentionOptions }
-                VStack(alignment: .leading) { retentionOptions }
-            }
+            PostSelect(title: L10n.Settings.diagnosticsRetention, id: "diagnostics-retention",
+                       open: $openSelect, value: String(retention.rawValue), options: retentionOptions,
+                       choose: chooseRetention)
+                .disabled(busy)
             HStack {
                 DiagnosticButton(text: L10n.Settings.diagnosticsView, primary: false) {
                     Task { entries = await log.snapshot() }
@@ -214,23 +215,21 @@ struct DiagnosticSettingsView: View {
         .task { retention = await log.retention() }
     }
 
-    private var retentionOptions: some View {
-        ForEach(DiagnosticRetention.allCases, id: \.self) { option in
-            DiagnosticButton(
-                text: option == .off ? L10n.Common.off : L10n.Settings.diagnosticsMinutes(option: String(option.rawValue)),
-                primary: option == retention
-            ) {
-                busy = true
-                Task {
-                    defer { busy = false }
-                    do { try await log.setRetention(option); retention = option; entries = nil; deleted = false; error = false }
-                    catch { self.error = true }
-                }
-            }
-            .accessibilityIdentifier("diagnostics-retention-\(option.rawValue)")
-            .accessibilityAddTraits(retention == option ? [.isSelected] : [])
+    private var retentionOptions: [(String, String)] {
+        DiagnosticRetention.allCases.map { option in
+            let name = option == .off ? L10n.Common.off : L10n.Settings.diagnosticsMinutes(option: String(option.rawValue))
+            return (String(option.rawValue), name)
         }
-        .disabled(busy)
+    }
+
+    private func chooseRetention(_ value: String) {
+        guard let minutes = Int(value), let option = DiagnosticRetention(rawValue: minutes) else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do { try await log.setRetention(option); retention = option; entries = nil; deleted = false; error = false }
+            catch { self.error = true }
+        }
     }
 }
 
@@ -271,6 +270,7 @@ private struct DiagnosticButton: View {
     @Environment(\.theme) private var theme
     let text: String
     let primary: Bool
+    var expands = false
     let action: () -> Void
 
     var body: some View {
@@ -278,11 +278,15 @@ private struct DiagnosticButton: View {
             Text(text)
                 .font(.lexend(13, .semibold))
                 .multilineTextAlignment(.center)
-                .foregroundStyle(primary && enabled ? theme.inverse : theme.ink)
+                .foregroundStyle(theme.ink)
                 .padding(.horizontal, 11)
                 .frame(minHeight: 44)
-                .frame(maxWidth: .infinity)
-                .background(primary && enabled ? theme.accent : theme.surfaceSoft, in: Capsule())
+                .frame(maxWidth: expands ? .infinity : nil)
+                .background(primary ? theme.surfaceStrong : theme.page, in: Capsule())
+                .overlay {
+                    if !primary { Capsule().strokeBorder(theme.line) }
+                }
+                .opacity(enabled ? 1 : 0.45)
         }
         .buttonStyle(.pressable)
     }

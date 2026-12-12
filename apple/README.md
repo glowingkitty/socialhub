@@ -347,6 +347,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   The Apple settings pages use the same flow and copy. Platform differences are the Photos picker,
   Core ML and device cache counters, iPhone/iPad shake and screenshot cues, and the optional
   consent for MetricKit crash summaries. MetricKit's real delivery requires a physical device.
+  On 12 Dec the iPhone and iPad simulators passed both diagnostics UI cases at `cce94d96e35f`.
+  The screenshots showed a separate button for each retention option. The current Apple
+  implementation uses a single selector matching the web, with a named screenshot assertion
+  for its default value. The updated selector is awaiting its simulator check.
 
 - `DetailNavigationUITests.testEventSpacePersonAndChatKeepTheTabBar` checks all five tab targets
   on detail screens and uses the existing `detail-event-tabbar` and `detail-profile-tabbar`
