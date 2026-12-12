@@ -174,6 +174,68 @@ fn mass_reports_give_one_strike_and_the_same_version_the_same_answer() {
 }
 
 #[test]
+fn expired_post_report_leaves_only_the_original_date_and_outcome() {
+    let s = system();
+    let (mut alice, mut bob, mut carol, _) = circle(&s);
+    let mark = marker();
+    let post = id(&alice.post(&format!("{mark} picnic"), "met", None).unwrap());
+    let first = bob
+        .report_post_as(&post, "other", "private report note", false)
+        .unwrap();
+    let report = id(&first);
+    s.sql(&format!(
+        "UPDATE reports SET decided_at = now() - interval '184 days' WHERE id = '{report}'"
+    ));
+    s.maintain();
+    assert_eq!(
+        s.count(&format!("SELECT count(*) FROM reports WHERE id='{report}'")),
+        0
+    );
+    let stored = s.json(&format!(
+        "SELECT row_to_json(r) FROM expired_post_report_receipts r WHERE post_id='{post}'"
+    ));
+    assert_eq!(stored.as_object().unwrap().len(), 4);
+    assert_eq!(stored["outcome"], "allowed");
+    assert_eq!(stored["receipt_key"].as_str().unwrap().len(), 64);
+    assert!(!stored
+        .to_string()
+        .contains(&bob.account["id"].as_str().unwrap()));
+    assert!(!stored.to_string().contains("private report note"));
+
+    let receipt = bob.post_report_receipt(&post).unwrap();
+    assert_eq!(receipt["reported_at"], first["reported_at"]);
+    assert_eq!(receipt["result"], "allowed");
+    assert_eq!(receipt["id"], "");
+    assert!(receipt.get("human_review").is_none());
+    assert!(carol.post_report_receipt(&post).unwrap().is_null());
+    let repeat = bob.report_post_as(&post, "hate", "", true).unwrap();
+    assert_eq!(repeat["reported_at"], first["reported_at"]);
+    assert_eq!(repeat["hidden"], true);
+    assert_eq!(mock_calls(&mark), 1);
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM reports WHERE target_id='{post}'"
+        )),
+        0
+    );
+
+    let edit = alice
+        .edit_post(&post, &json!({"text": format!("{mark} garden picnic")}))
+        .unwrap();
+    assert_eq!(edit["applied"], true);
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM expired_post_report_receipts WHERE post_id='{post}'"
+        )),
+        0
+    );
+    assert!(bob.post_report_receipt(&post).unwrap().is_null());
+    let next = bob.report_post_as(&post, "other", "", false).unwrap();
+    assert_ne!(next["id"], "");
+    assert_eq!(mock_calls(&mark), 2);
+}
+
+#[test]
 fn an_edited_version_is_checked_fresh() {
     let s = system();
     let (mut alice, mut bob, mut carol, _) = circle(&s);
