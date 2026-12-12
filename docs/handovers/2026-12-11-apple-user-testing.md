@@ -36,3 +36,5 @@
 - The exported offline recording shows the saved post and chat and a transient `transport_failed` toast. The run did not export a call recording or independently verify public staging STUN reachability.
 - Under the December 12 policy, Simulator checks are skipped while the repository is private. The Chromium login and call checks do not reproduce the original Apple reports.
 - TestFlight processed build `202612121139` of SocialHub 0.2.0 for iOS and macOS from `81fe428254cc`. It includes the saved-contact map annotation fix in `5c3a1bcc217d`. The two E2B results above cover `42f2847b9407`.
+- `E2B playwright passed 81fe428254cc 1m53s` — 38 checks passed and two skipped on the exact TestFlight source revision.
+- `E2B web-core passed 81fe428254cc 12m10s` — Chromium passed password login, direct audio and video during signaling loss, and offline restart. The exported offline recording again shows the saved post and chat and the transient `transport_failed` toast. The call test verified live media through packet counters and exported no audio recording. The native login and voice reports remain unverified.
