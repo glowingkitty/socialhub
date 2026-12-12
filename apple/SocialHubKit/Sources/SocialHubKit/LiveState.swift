@@ -98,7 +98,8 @@ public enum LiveMirror {
                                 postQuantum: chat.postQuantum ? true : nil, listSequence: chat.listSequence,
                                 previewPending: chat.previewPending, previewOnly: chat.previewOnly, link: chat.link, met: chat.met,
                                 disappearing: chat.disappearing == 0 ? nil : chat.disappearing,
-                                disappearingCanChange: chat.disappearingCanChange, receipts: chat.receipts)
+                                disappearingCanChange: chat.disappearingCanChange, receipts: chat.receipts,
+                                lastActivityAt: chat.lastActivityAt)
         }
         // Request chats (RequestChats.swift) live on this device until the request is accepted.
         let requests = state.conversations.filter { $0.request != nil && !chats.map(\.id).contains($0.id) }

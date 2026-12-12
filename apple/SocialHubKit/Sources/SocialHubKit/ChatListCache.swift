@@ -59,6 +59,8 @@ public struct ChatListSnapshot: Codable, Equatable, Sendable {
         public var archived: Bool?
         public var mutedUntil: String?
         public var reminder: String?
+        /// The server's last activity (the list's order; optional so older caches decode).
+        public var lastActivityAt: String? = nil
     }
 
     public struct CachedMessage: Codable, Equatable, Sendable {
@@ -145,7 +147,7 @@ extension LiveSession {
                                                group: group, community: chat.community, groupPhotoVersion: groupPhotos[chat.id]?.version, enrolling: chat.enrolling,
                                                postQuantum: chat.postQuantum, listSequence: chat.listSequence, link: chat.link, met: chat.met, last: last,
                                                unread: row?.unread ?? 0, pinned: row?.pinned, archived: row?.archived,
-                                               mutedUntil: row?.mutedUntil, reminder: row?.reminder)
+                                               mutedUntil: row?.mutedUntil, reminder: row?.reminder, lastActivityAt: chat.lastActivityAt)
         }
         let direct = Set(chats.filter { $0.group == nil }.compactMap(\.personIds.first))
         let people = self.people.filter { partners.contains($0.id) }.map { person in
@@ -186,7 +188,8 @@ extension LiveSession {
             return LiveChat(id: cached.id, personIds: cached.personIds, title: cached.title, messages: last.map { [$0] } ?? [],
                             waitingSince: cached.waitingSince, group: cached.group, community: cached.community, enrolling: cached.enrolling,
                             postQuantum: cached.postQuantum, listSequence: cached.listSequence,
-                            previewOnly: last == nil ? nil : true, link: cached.link, met: cached.met)
+                            previewOnly: last == nil ? nil : true, link: cached.link, met: cached.met,
+                            lastActivityAt: cached.lastActivityAt)
         }
         chatsFromCache = true
         chatsCachedAt = Date()
@@ -194,7 +197,8 @@ extension LiveSession {
         return snapshot.chats.map { cached in
             Conversation(id: cached.id, personIds: cached.personIds, title: cached.title, unread: cached.unread, messages: [],
                          pinned: cached.pinned, archived: cached.archived, mutedUntil: cached.mutedUntil, reminder: cached.reminder,
-                         waitingSince: cached.waitingSince, serverWaiting: true, community: cached.community, link: cached.link, met: cached.met)
+                         waitingSince: cached.waitingSince, serverWaiting: true, community: cached.community, link: cached.link, met: cached.met,
+                         lastActivityAt: cached.lastActivityAt)
         }
     }
 

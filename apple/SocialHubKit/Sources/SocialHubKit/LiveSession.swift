@@ -162,6 +162,9 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     /// the chat's setting in seconds (0: off) and whether this account may change it.
     public var disappearing: Int = 0
     public var disappearingCanChange: Bool? = nil
+    /// The server's time of the last message this account can see (`last_activity_at`; the
+    /// list's order, docs/specs/chat-list.md "Order").
+    public var lastActivityAt: String? = nil
 
     /// The flag from one chat list row (missing or not `true`: classical, never overclaim).
     public static func postQuantum(from row: JSONValue) -> Bool { row["post_quantum"] == .bool(true) }
@@ -1118,6 +1121,10 @@ public final class LiveSession {
             guard let id = row["id"].text, let index = chatIndices[id] else { continue }
             let since = row["waiting_since"].text
             if chats[index].waitingSince != since { chats[index].waitingSince = since }
+            // The list's order (web real.ts `applyWaiting`): the server's last activity.
+            if let activity = row["last_activity_at"].text, chats[index].lastActivityAt != activity {
+                chats[index].lastActivityAt = activity
+            }
             // The encryption label follows the core's crypto state (web real.ts `applyWaiting`).
             let pq = LiveChat.postQuantum(from: row)
             if chats[index].postQuantum != pq { chats[index].postQuantum = pq }
@@ -1156,7 +1163,10 @@ public final class LiveSession {
     /// Chat ids by latest activity (the app puts pinned chats first; close enough for ordering
     /// background work so the rows on screen come first).
     func chatOrder() -> [String] {
-        chats.sorted { ($0.messages.last?.createdAt ?? "") > ($1.messages.last?.createdAt ?? "") }.map(\.id)
+        let latest = { (chat: LiveChat) -> Date in
+            [chat.messages.last?.createdAt, chat.lastActivityAt].compactMap { $0.flatMap(SharedFormatters.parseISO) }.max() ?? .distantPast
+        }
+        return chats.sorted { latest($0) > latest($1) }.map(\.id)
     }
 
     /// Group photos in list order (the rows on screen first).

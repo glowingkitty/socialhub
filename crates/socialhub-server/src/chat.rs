@@ -764,6 +764,32 @@ async fn chats(
     .await?
     .into_iter()
     .collect();
+    // When each chat last had activity this account can see (docs/specs/chat-list.md "Order"):
+    // the newest delivered application message (sent or received; scheduled ones count once
+    // delivered, expired ones and those before a deletion don't), else when the account joined.
+    // Server time, so every device sorts the list the same way, newest first.
+    let activity: BTreeMap<String, DateTime<Utc>> = sqlx::query_as::<_, (String, DateTime<Utc>)>(
+        "SELECT m.conversation_id, coalesce((SELECT max(l.created_at) FROM chat_send_log l
+            WHERE l.conversation_id=m.conversation_id AND l.kind='application'
+              AND (l.expires_at IS NULL OR l.expires_at>now())
+              AND (l.destination_id IS NULL OR l.destination_id=$1)
+              AND l.sequence>coalesce((SELECT d.through_sequence FROM chat_deletions d
+                    WHERE d.account_id=$1 AND d.conversation_id=m.conversation_id), -1)),
+            m.joined_at)
+         FROM conversation_members m WHERE m.account_id=$1 AND m.active",
+    )
+    .bind(&a.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .into_iter()
+    .collect();
+    let mut rows = rows;
+    rows.sort_by(|x, y| {
+        activity
+            .get(&y.id)
+            .cmp(&activity.get(&x.id))
+            .then_with(|| x.id.cmp(&y.id))
+    });
     // Open invite-link join requests, so an online member device adds the joiners.
     let joins = crate::group_links::pending_counts(&mut conn, &a.id).await?;
     // Muted chats (docs/specs/push-notifications.md): the same on every device.
@@ -795,6 +821,7 @@ async fn chats(
         .map(|c| {
             let mut v = serde_json::to_value(c).expect("conversation JSON");
             v["waiting_since"] = json!(waiting.get(&c.id).map(|t| t.to_rfc3339()));
+            v["last_activity_at"] = json!(activity.get(&c.id).map(|t| t.to_rfc3339()));
             v["muted_until"] = mutes.get(&c.id).cloned().unwrap_or(Value::Null);
             if let Some(through) = deleted.get(&c.id) {
                 v["deleted_through"] = json!(through);

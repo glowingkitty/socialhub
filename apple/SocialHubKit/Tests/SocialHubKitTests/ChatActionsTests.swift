@@ -57,6 +57,33 @@ final class ChatActionsTests: XCTestCase {
         XCTAssertEqual(ChatSwipe.slotProgress(500, slot: 2), 1)
     }
 
+    /// docs/specs/chat-list.md "Order" (web chat-actions.spec.ts, same cases): pinned first, then
+    /// the newest message sent or received, by the server's time (also a message not loaded yet);
+    /// a chat just started here stays on top; older than a week goes under "Earlier".
+    func testListOrderIsNewestActivityFirstPinnedOnTop() {
+        let now = SharedFormatters.parseISO("2026-12-12T12:00:00Z")!
+        func at(_ id: String, _ iso: String, author: String = "me", pinned: Bool? = nil, server: String? = nil) -> Conversation {
+            var c = chat(id, pinned: pinned)
+            c.messages = [Message(id: "\(id)-m", authorId: author, text: "x", time: "10:00", sentAt: SharedFormatters.parseISO(iso))]
+            c.lastActivityAt = server
+            return c
+        }
+        let list = [
+            at("sent-monday", "2026-12-07T09:00:00Z"),
+            at("received-today", "2026-12-12T08:00:00Z", author: "lena"),
+            at("pinned-old", "2026-11-01T09:00:00Z", pinned: true),
+            // Late evening in UTC: still compared as one instant, never by the local day label.
+            at("sent-yesterday", "2026-12-11T23:30:00Z"),
+            // The server knows a newer message than the one loaded here.
+            at("server-newer", "2026-11-20T09:00:00Z", server: "2026-12-12T09:30:00Z"),
+            chat("just-started"),
+            at("old", "2026-11-02T09:00:00Z"),
+        ]
+        XCTAssertEqual(ChatActions.listOrder(list).map(\.id),
+                       ["pinned-old", "just-started", "server-newer", "received-today", "sent-yesterday", "sent-monday", "old"])
+        XCTAssertEqual(list.filter { ChatList.isEarlier($0, now: now) }.map(\.id), ["old"])
+    }
+
     func testPinnedFirstArchivedOnlyInArchiveUnreadToggles() {
         let list = [chat("a"), chat("b", pinned: true), chat("c", archived: true), chat("d")]
         XCTAssertEqual(ChatActions.listOrder(list).map(\.id), ["b", "a", "d"])

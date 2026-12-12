@@ -52,9 +52,9 @@ struct ChatsScreen: View {
     var body: some View {
         let all = conversations
         let entries = ChatList.rows(all)
-        let recent = entries.filter { $0.chat.pinned == true || !ChatList.isEarlier($0.chat) }
-        let earlier = entries.filter { $0.chat.pinned != true && ChatList.isEarlier($0.chat) }
         let now = Date()
+        let recent = entries.filter { !ChatList.isEarlier($0.chat, now: now) }
+        let earlier = entries.filter { ChatList.isEarlier($0.chat, now: now) }
         ZStack(alignment: .bottomLeading) {
             SectionScroll(identifier: "chats-list", topGap: large ? 0 : 9) {
                 VStack(spacing: 0) {

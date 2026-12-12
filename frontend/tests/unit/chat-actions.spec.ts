@@ -4,6 +4,7 @@ import {
   OPEN_WIDTH,
   SIDE_ACTIONS,
   chatListOrder,
+  isEarlierChat,
   dueReminders,
   isMuted,
   lockInPoint,
@@ -66,4 +67,31 @@ test('mute durations and reminder times', () => {
   expect(remindAt('week', now)).toEqual(new Date(2026, 10, 30, 9, 0));
   const due = [chat('due', { reminder: new Date(now.getTime() - 1).toISOString() }), chat('later', { reminder: new Date(now.getTime() + 60_000).toISOString() })];
   expect(dueReminders(due, now).map((item) => item.id)).toEqual(['due']);
+});
+
+// docs/specs/chat-list.md "Order" (Apple ChatActionsTests, same cases): pinned first, then the
+// newest message sent or received, by the server's time (also a message not loaded yet); a chat
+// just started here stays on top; older than a week goes under "Earlier".
+test('the list is newest activity first, pinned on top, by server time', () => {
+  const now = new Date('2026-12-12T12:00:00Z');
+  const at = (id: string, sentAt: string, extra: Partial<Conversation> = {}, authorId = 'me') =>
+    chat(id, { messages: [{ id: `${id}-m`, authorId, text: 'x', time: '10:00', sentAt }], ...extra });
+  const list = [
+    at('sent-monday', '2026-12-07T09:00:00Z'),
+    at('received-today', '2026-12-12T08:00:00Z', {}, 'lena'),
+    at('pinned-old', '2026-11-01T09:00:00Z', { pinned: true }),
+    // Late evening in UTC: compared as one instant, never by the local day label.
+    at('sent-yesterday', '2026-12-11T23:30:00Z'),
+    // The server knows a newer message than the one loaded here.
+    at('server-newer', '2026-11-20T09:00:00Z', { lastActivityAt: '2026-12-12T09:30:00Z' }),
+    chat('just-started'),
+    at('old', '2026-11-02T09:00:00Z'),
+  ];
+  expect(chatListOrder(list).map(({ id }) => id))
+    .toEqual(['pinned-old', 'just-started', 'server-newer', 'received-today', 'sent-yesterday', 'sent-monday', 'old']);
+  expect(list.filter((c) => isEarlierChat(c, now)).map(({ id }) => id)).toEqual(['old']);
+  // A message on its way counts from when it was sent here.
+  const sending = at('sending', '2026-12-12T11:59:00Z');
+  sending.messages[0].upload = { progress: 0.5 } as never;
+  expect(chatListOrder([...list, sending]).map(({ id }) => id)[2]).toBe('sending');
 });

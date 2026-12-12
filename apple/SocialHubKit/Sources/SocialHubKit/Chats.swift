@@ -44,17 +44,25 @@ public enum ChatList {
         return result
     }
 
-    /// The demo marks older chats by their last message's day label ("Monday").
-    public static func isEarlier(_ chat: Conversation) -> Bool { chat.messages.last?.time == "Monday" }
+    /// "Chats from the last month": the last activity is more than a week ago (web
+    /// `isEarlierChat`); pinned chats never. Demo fixtures mark their older chats with the day
+    /// label "Monday" instead.
+    public static func isEarlier(_ chat: Conversation, now: Date = Date()) -> Bool {
+        if chat.pinned == true { return false }
+        let last = chat.messages.last
+        if last?.sentAt == nil && chat.lastActivityAt == nil { return last?.time == "Monday" }
+        guard let at = ChatActions.activity(chat) else { return false }
+        return now.timeIntervalSince(at) > 7 * 24 * 3600
+    }
 
     /// "Recent chats from the past week" (pinned chats always stay up here).
-    public static func recent(_ conversations: [Conversation]) -> [Conversation] {
-        conversations.filter { $0.pinned == true || !isEarlier($0) }
+    public static func recent(_ conversations: [Conversation], now: Date = Date()) -> [Conversation] {
+        conversations.filter { !isEarlier($0, now: now) }
     }
 
     /// "Chats from the last month. Maybe a good idea to follow up?"
-    public static func earlier(_ conversations: [Conversation]) -> [Conversation] {
-        conversations.filter { $0.pinned != true && isEarlier($0) }
+    public static func earlier(_ conversations: [Conversation], now: Date = Date()) -> [Conversation] {
+        conversations.filter { isEarlier($0, now: now) }
     }
 
     /// The excerpt: the last message, a group event's line, or the empty-chat hint. A voice

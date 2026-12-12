@@ -93,6 +93,31 @@ about 0.1 s, and on a new device from about 4.8 s to about 0.7 s. With the cache
 before any request: web marks `socialhub:chat-list:cache`, measured in
 `frontend/tests/real/chat-list-cache.spec.ts` while the sync is held back.
 
+## Order
+
+Owner report, 12 Dec 2026: chats from the past week looked out of order and the newest was
+sometimes last. Cause: the list only moved pinned chats up and otherwise kept the order the
+server listed them in (no `ORDER BY`), and new live chats were appended.
+
+- One rule on web (`chatListOrder`, `chatActivity`, `isEarlierChat` in
+  `frontend/src/lib/chat-actions.ts`) and Apple (`ChatActions.listOrder`, `ChatActions.activity`,
+  `ChatList.isEarlier`): pinned chats first, then the newest activity first; equal times keep
+  their order; a chat started on this device with no messages yet stays at the top of its group.
+- Activity is the newest of the last loaded message's server time (`created_at`, sent or
+  received; a message still uploading counts from when it was sent) and the server's
+  `last_activity_at`. Times are compared as instants, never by the local day or clock label.
+- `GET /chats` returns `last_activity_at` per chat and lists chats newest first: the newest
+  delivered application message the account can see (expired messages, messages addressed to
+  another member and messages before the account deleted the chat don't count; scheduled
+  messages count once delivered), else when the account joined the chat. Content stays
+  encrypted, so reactions, edits and deletions for everyone, which are messages too, also count
+  as activity. Both apps cache the value with the list.
+- "Recent chats from the past week" / "Earlier": the last activity is more than seven days ago.
+  Demo fixtures without timestamps keep their day-label rule ("Monday").
+- Tests: `frontend/tests/unit/chat-actions.spec.ts`, `ChatActionsTests.testListOrderIsNewestActivityFirstPinnedOnTop`
+  (same cases), `crates/socialhub-server/tests/group_chats.rs`
+  `the_chat_list_is_ordered_by_the_last_message_sent_or_received`.
+
 ## Tests
 
 - Server: `crates/socialhub-server/tests/group_chats.rs`

@@ -7,6 +7,7 @@
 import type { Conversation } from "./types";
 import { t, type MessageKey, type MessageParams } from "./i18n";
 import { formatDate, formatTime } from "./i18n/format";
+import { DEMO_TODAY, postDate } from "./list-groups";
 
 export type SwipeSide = "start" | "end";
 export type ChatAction = "unread" | "pin" | "remind" | "archive" | "delete" | "mute";
@@ -48,10 +49,47 @@ export function releaseTarget(offset: number, rowWidth: number): "closed" | "ope
 
 export const sideOf = (offset: number): SwipeSide => (offset > 0 ? "start" : "end");
 
-/** Pinned chats first (keeping the original order within each group); archived ones left out. */
+/**
+ * When a chat last had activity (ms since 1970; docs/specs/chat-list.md "Order"): the newest of
+ * its last message, sent or received (the server's `created_at`, never the device clock's label),
+ * and the server's `lastActivityAt` (a message this device hasn't loaded yet). Demo fixtures have
+ * only a label ("Yesterday", "10:28"), read against the demo's today. `undefined`: no activity
+ * known yet (a chat just started on this device).
+ */
+export function chatActivity(chat: Conversation): number | undefined {
+  const last = chat.messages.filter((message) => !message.upload || message.sentAt).at(-1);
+  const sent = Date.parse(last?.sentAt ?? "");
+  const server = Date.parse(chat.lastActivityAt ?? "");
+  const times = [sent, server].filter(Number.isFinite);
+  if (times.length) return Math.max(...times);
+  const label = last?.time ? postDate(last.time, DEMO_TODAY)?.getTime() : undefined;
+  return label ?? (last ? 0 : undefined);
+}
+
+/**
+ * The chat list's order (web and Apple alike, `ChatActions.listOrder`): pinned chats first, then
+ * newest activity first; a chat without activity yet (just started here) stays at the top of its
+ * group; equal times keep the original order. Archived chats only in the archive.
+ */
 export function chatListOrder<T extends Conversation>(chats: T[], archived = false): T[] {
-  const shown = chats.filter((chat) => !!chat.archived === archived);
-  return [...shown.filter((chat) => chat.pinned), ...shown.filter((chat) => !chat.pinned)];
+  const keyed = chats
+    .filter((chat) => !!chat.archived === archived)
+    .map((chat, index) => ({ chat, index, at: chatActivity(chat) ?? Infinity }));
+  keyed.sort((a, b) => Number(!!b.chat.pinned) - Number(!!a.chat.pinned) || b.at - a.at || a.index - b.index);
+  return keyed.map(({ chat }) => chat);
+}
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+/**
+ * "Chats from the last month": the last activity is more than a week ago. Demo fixtures mark
+ * their older chats with the day label "Monday" instead.
+ */
+export function isEarlierChat(chat: Conversation, now: Date): boolean {
+  if (chat.pinned) return false;
+  const last = chat.messages.at(-1);
+  if (!last?.sentAt && !chat.lastActivityAt) return last?.time === "Monday";
+  const at = chatActivity(chat);
+  return at !== undefined && now.getTime() - at > WEEK;
 }
 
 export function isUnread(chat: Conversation) {

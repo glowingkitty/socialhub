@@ -620,6 +620,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var disappearingCanChange: Bool? = nil
     /// Live chats: delivered and read receipts (ChatReceipts.swift; never saved in the cache).
     public var receipts: ChatReceipts? = nil
+    /// Account chats: the server's time of the last message this account can see, sent or
+    /// received (ISO; docs/specs/chat-list.md "Order"; web `Conversation.lastActivityAt`).
+    public var lastActivityAt: String? = nil
 }
 
 public struct SharePreset: Codable, Hashable, Identifiable, Sendable {

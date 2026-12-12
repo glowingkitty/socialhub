@@ -111,11 +111,30 @@ public enum RemindChoice: String, CaseIterable, Sendable {
 }
 
 public enum ChatActions {
-    /// Pinned chats first (keeping the original order within each group); archived ones only
-    /// in the archive.
+    /// When a chat last had activity (docs/specs/chat-list.md "Order"; web `chatActivity`): the
+    /// newest of its last message, sent or received (the server's time), and the server's
+    /// `lastActivityAt` (a message this device hasn't loaded yet). Demo fixtures have only a label
+    /// ("Yesterday", "10:28"), read against the demo's today. nil: no activity known yet.
+    public static func activity(_ chat: Conversation) -> Date? {
+        let last = chat.messages.last { $0.upload == nil || $0.sentAt != nil }
+        let server = chat.lastActivityAt.flatMap(SharedFormatters.parseISO)
+        if let newest = [last?.sentAt, server].compactMap({ $0 }).max() { return newest }
+        guard let last else { return nil }
+        return ListGrouper.postDate(last.time, now: ListGrouper.demoToday) ?? .distantPast
+    }
+
+    /// The chat list's order (web `chatListOrder`): pinned chats first, then newest activity
+    /// first; a chat without activity yet (just started here) stays at the top of its group;
+    /// equal times keep the original order. Archived chats only in the archive.
     public static func listOrder(_ chats: [Conversation], archived: Bool = false) -> [Conversation] {
-        let shown = chats.filter { ($0.archived == true) == archived }
-        return shown.filter { $0.pinned == true } + shown.filter { $0.pinned != true }
+        let keyed = chats.filter { ($0.archived == true) == archived }.enumerated()
+            .map { (chat: $1, index: $0, at: activity($1) ?? .distantFuture) }
+        return keyed.sorted { a, b in
+            let pa = a.chat.pinned == true, pb = b.chat.pinned == true
+            if pa != pb { return pa }
+            if a.at != b.at { return a.at > b.at }
+            return a.index < b.index
+        }.map(\.chat)
     }
 
     public static func isUnread(_ chat: Conversation) -> Bool { chat.unread > 0 }

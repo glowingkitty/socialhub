@@ -234,6 +234,8 @@ export interface Conversation {
    * instead of "Say hello", which would be wrong for a chat with history).
    */
   listSequence?: number; previewPending?: boolean;
+  /** Account chats: the server's time of the last message this account can see, sent or received (ISO; docs/specs/chat-list.md "Order"). */
+  lastActivityAt?: string;
   /**
    * A message request in the regular chat UI (lib/request-chats.ts): `draft` until the first
    * message is sent, then `pending` (waiting for them) until they accept.

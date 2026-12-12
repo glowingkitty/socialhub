@@ -508,6 +508,54 @@ fn chat_overview_lists_every_chat_with_its_details() {
     assert!(plain_list["chats"][0]["members"].is_null());
 }
 
+/// docs/specs/chat-list.md "Order": the list comes newest activity first, with the server's
+/// time of the last message each account can see (sent or received), so every device sorts the
+/// same way; a chat without messages counts from when the account joined it.
+#[test]
+fn the_chat_list_is_ordered_by_the_last_message_sent_or_received() {
+    let s = system();
+    let mut alice = s.user("alorder", false);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "boborder", "openmls", &mut alice);
+    let carol = member(&s, "carorder", "openmls", &mut alice);
+    let with_bob = alice.create_chat(&[id(&bob.account)]).unwrap();
+    bob.publish_device().unwrap();
+    let with_carol = alice.create_chat(&[id(&carol.account)]).unwrap();
+    let quiet = alice
+        .create_group("Quiet", &[id(&bob.account), id(&carol.account)], None)
+        .unwrap();
+    alice.send_chat(&with_bob, "first").unwrap();
+    alice.send_chat(&with_carol, "second").unwrap();
+    // Bob's chat: Bob answered last (received counts like sent); Carol's: an hour earlier; the
+    // quiet group: joined a day ago, no messages.
+    s.sql(&format!("UPDATE chat_send_log SET created_at=now()-interval '2 hours' WHERE conversation_id='{with_bob}'"));
+    s.sql(&format!("UPDATE chat_send_log SET created_at=now()-interval '3 hours' WHERE conversation_id='{with_carol}'"));
+    s.sql(&format!("UPDATE conversation_members SET joined_at=now()-interval '1 day' WHERE conversation_id='{quiet}'"));
+    bob.sync_chat(&with_bob).unwrap();
+    bob.send_chat(&with_bob, "reply").unwrap();
+    let list = alice.get("/chats").unwrap();
+    let ids: Vec<&str> = list["chats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        [with_bob.as_str(), with_carol.as_str(), quiet.as_str()]
+    );
+    let at = |chat: &str| {
+        let row = list["chats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == chat)
+            .unwrap();
+        chrono::DateTime::parse_from_rfc3339(row["last_activity_at"].as_str().unwrap()).unwrap()
+    };
+    assert!(at(&with_bob) > at(&with_carol) && at(&with_carol) > at(&quiet));
+}
+
 /// docs/specs/chat-sending.md: the app's local bubble id is the message's id; a retry after a lost
 /// response finishes the same message (no duplicate); a new message after a stuck one goes out
 /// after it, in order.

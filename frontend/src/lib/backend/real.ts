@@ -24,7 +24,7 @@ import type { CallRecord, ChatReceipts, Conversation, GroupEvent, GroupMeta, Mes
 import { GROUP_MEMBER_MAX, groupAvatar, messagePreview } from "../group-chats";
 import { STICKER_PACKS } from "../stickers";
 import { savedVoiceTranscript } from "../voice-transcripts";
-import { isMuted } from "../chat-actions";
+import { chatListOrder, isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
 import { historySetupDue, NEW_DEVICE_OPS } from "../history-prompt";
@@ -994,7 +994,7 @@ const chatUploadsFor = (chat: string) => {
   if (!uploads) chatUploads.set(chat, (uploads = createMediaUploads(core, () => session.phase === "signed_in", chat)));
   return uploads;
 };
-type ChatRow = { id: string; sequence?: number; waiting_since?: string | null; join_requests?: number; post_quantum?: boolean; muted_until?: string | null; info?: ChatRecord };
+type ChatRow = { id: string; sequence?: number; last_activity_at?: string | null; waiting_since?: string | null; join_requests?: number; post_quantum?: boolean; muted_until?: string | null; info?: ChatRecord };
 let chatRefresh: Promise<ChatRow[]> | undefined;
 const loadedChats = new Set<string>();
 const lastChatMaintenance = new Map<string, number>();
@@ -1071,10 +1071,12 @@ async function applyChat(chat: ChatRecord, photo?: string | null) {
 const chatInfo = (id: string) => core<ChatRecord>("group_info", { id });
 
 /** Since when each chat waits for your reply (server metadata; null when you wrote last). */
-function applyWaiting(chats: { id: string; waiting_since?: string | null; post_quantum?: boolean; muted_until?: string | null }[]) {
+function applyWaiting(chats: { id: string; last_activity_at?: string | null; waiting_since?: string | null; post_quantum?: boolean; muted_until?: string | null }[]) {
   const local = new Map(demo.conversations.map((chat) => [chat.id, chat]));
-  for (const { id, waiting_since, post_quantum, muted_until } of chats) {
+  for (const { id, last_activity_at, waiting_since, post_quantum, muted_until } of chats) {
     const chat = local.get(id);
+    // The list's order (docs/specs/chat-list.md "Order"): the server's last activity, sent or received.
+    if (chat && last_activity_at && chat.lastActivityAt !== last_activity_at) chat.lastActivityAt = last_activity_at;
     // Mutes come from the server (`chat_mute`, docs/specs/push-notifications.md); a server
     // without the field leaves this device's choice alone.
     if (chat && muted_until !== undefined && (chat.mutedUntil ?? null) !== (muted_until ?? null)) chat.mutedUntil = muted_until ?? null;
@@ -1170,12 +1172,9 @@ async function loadGroupPhotos(records: ChatRecord[]) {
     if (chat?.group && url && chat.group.photo !== url) chat.group.photo = url;
   }
 }
-/** Chat ids as the list shows them: pinned first, then the latest activity. */
+/** Chat ids as the list shows them: pinned first, then the latest activity (`chatListOrder`). */
 function chatOrder() {
-  const latest = (chat: Conversation) => Date.parse(chat.messages.at(-1)?.sentAt ?? "") || 0;
-  return [...demo.conversations]
-    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || latest(b) - latest(a))
-    .map(({ id }) => id);
+  return [...chatListOrder(demo.conversations), ...chatListOrder(demo.conversations, true)].map(({ id }) => id);
 }
 
 /**
@@ -3243,7 +3242,7 @@ function listSignature() {
     demo.conversations.filter((chat) => !chat.request).map((chat) => {
       const last = chat.messages.filter((message) => !message.upload).at(-1);
       return [chat.id, chat.title, chat.personIds, chat.unread, chat.pinned, chat.archived, chat.mutedUntil, chat.reminder,
-        chat.waitingSince, chat.listSequence, chat.group?.name, chat.group?.photo, last?.id, last?.text, last?.deleted,
+        chat.waitingSince, chat.lastActivityAt, chat.listSequence, chat.group?.name, chat.group?.photo, last?.id, last?.text, last?.deleted,
         last?.attachment, last?.media?.map((m, index) => [m.kind, m.filename, m.duration,
           m.transcript?.text ?? (m.kind === "audio" ? savedVoiceTranscript(chat.id, last.id, index)?.text : undefined)])];
     }),

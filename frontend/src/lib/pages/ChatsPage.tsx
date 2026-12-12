@@ -50,6 +50,7 @@ import {
   MUTE_CHOICES,
   REMIND_CHOICES,
   chatListOrder,
+  isEarlierChat,
   isMuted,
   muteUntil,
   remindAt,
@@ -250,14 +251,9 @@ export default function ChatsPage({
     communityChannels.set(community.id, [chat]);
     return true;
   });
-  const recent = listEntries.filter(
-    (chat) => chat.pinned || chat.messages.at(-1)?.time !== "Monday",
-  );
-
-  const earlier = listEntries.filter(
-    (chat) => !chat.pinned && chat.messages.at(-1)?.time === "Monday",
-  );
   const now = new Date();
+  const recent = listEntries.filter((chat) => !isEarlierChat(chat, now));
+  const earlier = listEntries.filter((chat) => isEarlierChat(chat, now));
 
   /** Mute or unmute: here at once, and for an account on every device and for pushes. */
   function saveMute(chat: Conversation, until: string | null, done?: string) {
