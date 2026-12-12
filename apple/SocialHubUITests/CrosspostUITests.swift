@@ -34,6 +34,31 @@ final class CrosspostUITests: SocialHubUITestCase {
     }
 
 
+    func testOwnPostDetailsShowsAccountPlatformOpenAndUnfinishedDelivery() {
+        let app = launch(section: "posts", extra: ["-SHPostsPreview", "ownCrossposts"], media: "full")
+        let latest = app.buttons["latest-own-row"].firstMatch
+        waitFor(latest)
+        latest.tap()
+        let details = app.buttons["post-audience-icon-crosspost-details-preview"]
+        for _ in 0..<8 where !details.isHittable { app.swipeUp() }
+        waitFor(details)
+        details.tap()
+        expect(app, "crosspost-status")
+        waitFor(app.staticTexts["Only you see this"])
+        for (service, account) in [("instagram", "@ada.makes"), ("mastodon", "@ada@example.social"), ("bluesky", "ada.example.org")] {
+            waitFor(app.staticTexts[account])
+            let open = app.buttons["crosspost-open-ch_\(service)"]
+            waitFor(open)
+            XCTAssertTrue(open.isEnabled)
+            XCTAssertTrue(open.label.contains(account))
+        }
+        XCTAssertFalse(app.buttons["crosspost-open-ch_bluesky_queued"].exists)
+        XCTAssertFalse(app.buttons["crosspost-open-ch_linkedin"].exists)
+        waitFor(app.staticTexts["Failed: LinkedIn posts cannot exceed 3000 characters."])
+        XCTAssertFalse(app.staticTexts["Sent to Buffer to post now"].exists)
+        snapshot(app, "\(device)-light-own-crosspost-details")
+    }
+
     func testAudienceCanSelectAChannelFromTheSecondAccount() {
         let app = preview("crosspostMultiAccount")
         let studio = element(app, "crosspost-channel-ch_studio")

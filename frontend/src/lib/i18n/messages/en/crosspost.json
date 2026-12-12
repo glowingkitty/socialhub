@@ -16,8 +16,6 @@
   "statusQueued": "In your Buffer queue",
   "statusFailedReason": "Failed: {reason}",
   "statusFailed": "Failed",
-  "statusSentNow": "Sent to Buffer to post now",
-  "statusSent": "Sent",
   "statusSending": "Sending…",
   "statusWaiting": "Waiting until your post is published",
   "sendWaiting": "Your post will be cross-posted once it’s published.",

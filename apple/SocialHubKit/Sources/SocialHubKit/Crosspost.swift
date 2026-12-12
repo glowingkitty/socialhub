@@ -329,11 +329,24 @@ public enum Crosspost {
     public static var statusTitle: String { L10n.Crosspost.statusTitle }
     public static var statusOnlyYou: String { L10n.Crosspost.statusOnlyYou }
 
-    public static func statusText(_ row: CrosspostRow, timeZone: TimeZone = .current) -> String {
+    public static func accountLabel(_ row: CrosspostRow) -> String? {
+        let platform = serviceName(row.service)
+        let prefix = "\(platform) · "
+        let label = row.label.trimmingCharacters(in: .whitespacesAndNewlines)
+        if label.isEmpty || label == platform || label == row.service { return nil }
+        return label.hasPrefix(prefix) ? String(label.dropFirst(prefix.count)) : label
+    }
+
+    public static func postPermalink(_ raw: String?) -> URL? {
+        guard let raw, let parts = URLComponents(string: raw),
+              ["http", "https"].contains(parts.scheme?.lowercased() ?? ""),
+              let host = parts.host, !host.isEmpty, parts.user == nil, parts.password == nil else { return nil }
+        return parts.url
+    }
+
+    public static func statusText(_ row: CrosspostRow, timeZone: TimeZone = .current) -> String? {
         switch row.status {
-        case .sent:
-            if isDirect(row.service) { return L10n.Crosspost.statusSent }
-            return row.mode == .now ? L10n.Crosspost.statusSentNow : L10n.Crosspost.statusSent
+        case .sent: return nil
         case .queued:
             if let message = row.message { return message }
             guard let due = row.dueAt else { return row.mode == .now ? L10n.Crosspost.statusPublishing : L10n.Crosspost.statusQueued }

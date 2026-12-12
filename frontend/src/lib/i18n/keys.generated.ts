@@ -1501,8 +1501,6 @@ export interface MessageParams {
   "crosspost.statusQueued": undefined;
   "crosspost.statusQueuedFor": { "date": string | number };
   "crosspost.statusSending": undefined;
-  "crosspost.statusSent": undefined;
-  "crosspost.statusSentNow": undefined;
   "crosspost.statusTitle": undefined;
   "crosspost.statusTitleDirect": undefined;
   "crosspost.statusWaiting": undefined;

@@ -174,6 +174,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 - `ProfilePagingTests` checks axis and edge rejection, travel, release thresholds and label centring. `ProfileSectionsUITests` checks vertical scroll, swiping in both directions and scrubbing, with `profile-section-switched` and `profile-section-scrubbed` as the matching web reference states. `DetailNavigationUITests` covers the profile edge-back gesture. The private repository skips hosted Apple checks.
 - Web and SwiftUI use the same section order, centre the nearest label, track the touch across neighbouring sections and release to the selected section. Apple uses the left screen edge for native back and the existing selection haptic. On macOS, the labels accept click and drag. Native rendering and gesture competition await device verification.
+### Post details cross-post destinations
+
+- `CrosspostTests` checks new and legacy account labels, permalink validation and published rows without a delivery state. `CrosspostUITests` adds `own-crosspost-details`, matching the web reference for iPhone, iPad and Mac. Native tests and screenshots await Apple verification.
+- The web reference and SwiftUI source use the same SVG shapes, platform colors, account text, private note, row states and Open/Retry actions. Allowed platform difference is external navigation through the browser on web and the system URL handler on Apple.
 
 ### Chat timestamps and playback progress
 

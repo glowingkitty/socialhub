@@ -8,26 +8,76 @@
 import SwiftUI
 import SocialHubKit
 
+private struct CrosspostPlatformIcon: View {
+    @Environment(\.theme) private var theme
+    let service: String
+
+    private var color: Color {
+        switch service {
+        case "bluesky": .hex(0x1185FE)
+        case "mastodon": .hex(0x6364FF)
+        case "facebook": .hex(0x0866FF)
+        case "linkedin": .hex(0x0A66C2)
+        case "discord": .hex(0x5865F2)
+        case "telegram": .hex(0x26A5E4)
+        default: theme.isDark ? .white : .black
+        }
+    }
+
+    var body: some View {
+        let asset = "crosspost-\(service == "twitter" ? "x" : service)"
+        Group {
+            if !DemoMediaMode.off, PlatformImage.hasAsset(asset) {
+                Image(asset).resizable().scaledToFit().foregroundStyle(color)
+                    .frame(width: 30, height: 30)
+            } else {
+                ServiceBadge(service: service)
+            }
+        }
+        .frame(width: 32)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct CrosspostOpenButton: View {
+    @Environment(\.openURL) private var openURL
+    let url: URL
+    let destination: String
+
+    var body: some View {
+        Button { openURL(url) } label: {
+            CrosspostPill(title: L10n.Crosspost.open, minHeight: 44)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(L10n.Crosspost.a11yOpen(destination: destination))
+    }
+}
+
 struct PublicCrosspostLinks: View {
     @Environment(\.theme) private var theme
     let links: [PublicCrosspostLink]
 
     var body: some View {
         let destinations = links.compactMap { link -> (String, URL)? in
-            guard let url = URL(string: link.url), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
-            return (link.service, url)
+            Crosspost.postPermalink(link.url).map { (link.service, $0) }
         }
         if !destinations.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(L10n.Crosspost.alsoPostedOn).font(.lexend(13.6, .semibold))
-                ForEach(destinations.indices, id: \.self) { index in
-                    let (service, url) = destinations[index]
-                    HStack(spacing: 10) {
-                        ServiceBadge(service: service)
-                        Link(Crosspost.serviceName(service), destination: url)
-                            .font(.lexend(13.6)).underline()
+                    .accessibilityAddTraits(.isHeader)
+                VStack(spacing: 4) {
+                    ForEach(destinations.indices, id: \.self) { index in
+                        let (service, url) = destinations[index]
+                        let platform = Crosspost.serviceName(service)
+                        if index > 0 { Rectangle().fill(theme.line).frame(height: 1) }
+                        HStack(spacing: 10) {
+                            CrosspostPlatformIcon(service: service)
+                            Text(platform).font(.lexend(13.6, .medium))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            CrosspostOpenButton(url: url, destination: platform)
+                        }
+                        .frame(minHeight: 48)
                     }
-                    .frame(minHeight: 40)
                 }
             }
             .foregroundStyle(theme.ink)
@@ -45,14 +95,12 @@ struct PublicCrosspostLinks: View {
 struct ServiceBadge: View {
     @Environment(\.theme) private var theme
     let service: String
-    var ringed = false
     var body: some View {
         Text(Crosspost.badge(service))
             .font(.lexend(12, .bold))
             .foregroundStyle(theme.ink)
             .frame(width: 28, height: 28)
             .background(Circle().fill(theme.surfaceStrong))
-            .overlay(Circle().strokeBorder(ringed ? theme.success : .clear, lineWidth: 2))
             .accessibilityHidden(true)
     }
 }
@@ -71,12 +119,13 @@ struct CrosspostPill: View {
     @Environment(\.theme) private var theme
     let title: String
     var selected = false
+    var minHeight: CGFloat = 40
     var body: some View {
         Text(title)
             .font(.lexend(13.6, .medium))
             .foregroundStyle(selected ? theme.inverse : theme.ink)
             .padding(.horizontal, 14)
-            .frame(minHeight: 40)
+            .frame(minHeight: minHeight)
             .background(Capsule().fill(selected ? theme.ink : theme.page))
     }
 }
@@ -197,12 +246,18 @@ struct CrosspostStatusView: View {
         let heading = shown.contains { Crosspost.isDirect($0.service) } ? L10n.Crosspost.statusTitleDirect : Crosspost.statusTitle
         let failed = shown.filter { $0.status == .failed }
         if !shown.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                (Text(heading).font(.lexend(13.6, .semibold))
-                 + Text(" · \(Crosspost.statusOnlyYou)").font(.lexend(12)).foregroundColor(theme.muted))
-                    .foregroundStyle(theme.ink)
-                ForEach(shown) { row in line(row) }
-                if failed.count > 1 {
+            VStack(alignment: .leading, spacing: 8) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) { headingLabel(heading); privacyLabel }
+                    VStack(alignment: .leading, spacing: 2) { headingLabel(heading); privacyLabel }
+                }
+                VStack(spacing: 4) {
+                    ForEach(shown) { row in
+                        if row.id != shown.first?.id { Rectangle().fill(theme.line).frame(height: 1) }
+                        line(row)
+                    }
+                }
+                if failed.count > 1, model.bufferSession != nil {
                     Button { retry(failed.map(\.channelId), key: "all") } label: {
                         Text(busy == "all" ? L10n.Crosspost.retrying : L10n.Crosspost.retryAllFailed)
                             .font(.lexend(13.6, .medium)).foregroundStyle(theme.accent).underline()
@@ -218,32 +273,46 @@ struct CrosspostStatusView: View {
             .padding(.vertical, 10).padding(.horizontal, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surfaceSoft))
+            .padding(.vertical, 8)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(shown.contains { Crosspost.isDirect($0.service) } ? L10n.Crosspost.a11yStatusDirect : L10n.Crosspost.a11yStatus)
             .accessibilityIdentifier("crosspost-status")
         }
     }
 
+    private func headingLabel(_ title: String) -> some View {
+        Text(title).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var privacyLabel: some View {
+        Text(Crosspost.statusOnlyYou).font(.lexend(12)).foregroundStyle(theme.muted)
+    }
+
     private func line(_ row: CrosspostRow) -> some View {
-        HStack(spacing: 10) {
-            ServiceBadge(service: row.service, ringed: row.status == .sent || row.status == .queued)
+        let platform = Crosspost.serviceName(row.service)
+        let account = Crosspost.accountLabel(row)
+        return HStack(spacing: 10) {
+            CrosspostPlatformIcon(service: row.service)
             VStack(alignment: .leading, spacing: 1) {
-                Text(row.label).font(.lexend(13.6)).foregroundStyle(theme.ink).lineLimit(1)
-                HStack(spacing: 4) {
-                    Text(Crosspost.statusText(row))
-                        .foregroundStyle(row.status == .failed ? Color.hex(theme.isDark ? 0xFF9C8F : 0xA52A2A) : theme.muted)
-                    if let url = row.url.flatMap(URL.init(string:)) {
-                        Text("·").foregroundStyle(theme.muted)
-                        Link(L10n.Crosspost.open, destination: url).underline().foregroundStyle(theme.ink)
-                    }
+                Text(account ?? platform).font(.lexend(13.6, .medium)).foregroundStyle(theme.ink)
+                if account != nil {
+                    Text(platform).font(.lexend(12)).foregroundStyle(theme.muted)
                 }
-                .font(.lexend(12.5))
-                .fixedSize(horizontal: false, vertical: true)
+                if let state = Crosspost.statusText(row) {
+                    Text(state).font(.lexend(12))
+                        .foregroundStyle(row.status == .failed ? Color.hex(theme.isDark ? 0xFF9C8F : 0xA52A2A) : theme.muted)
+                }
             }
-            Spacer(minLength: 0)
-            if row.status == .failed {
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if row.status == .sent, let url = Crosspost.postPermalink(row.url) {
+                CrosspostOpenButton(url: url, destination: account.map { "\(platform) · \($0)" } ?? platform)
+                    .accessibilityIdentifier("crosspost-open-\(row.channelId)")
+            }
+            if row.status == .failed, model.bufferSession != nil {
                 Button { retry([row.channelId], key: row.channelId) } label: {
-                    CrosspostPill(title: busy == row.channelId ? L10n.Crosspost.retrying : L10n.Crosspost.retry)
+                    CrosspostPill(title: busy == row.channelId ? L10n.Crosspost.retrying : L10n.Crosspost.retry, minHeight: 44)
                 }
                 .buttonStyle(.pressable)
                 .disabled(busy != nil)
@@ -251,7 +320,7 @@ struct CrosspostStatusView: View {
                 .accessibilityIdentifier("crosspost-retry-\(row.channelId)")
             }
         }
-        .frame(minHeight: 40)
+        .frame(minHeight: 48)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("crosspost-row-\(row.channelId)")
     }

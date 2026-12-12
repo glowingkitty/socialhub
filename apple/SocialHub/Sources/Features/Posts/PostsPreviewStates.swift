@@ -14,6 +14,7 @@ import SocialHubKit
 
 extension AppModel {
     func applyPostsPreview(_ variant: String) {
+        if variant == "ownCrossposts" { applyCrosspostDetailsPreview(); return }
         if variant == "mediaUnavailable" { applyMediaUnavailablePreview(); return }
         guard variant == "ai" || variant == "aiFilterPinned" else { return }
         let files = postDraft.files
@@ -74,6 +75,26 @@ extension AppModel {
 }
 
 extension AppModel {
+    /// Matches the synthetic PostCard ownCrossposts reference.
+    private func applyCrosspostDetailsPreview() {
+        guard let latest = PostCircles.latestOwnPost(in: state.posts, userID: state.me.id),
+              let index = state.posts.firstIndex(where: { $0.id == latest.id }) else { return }
+        state.posts[index].id = "crosspost-details-preview"
+        state.posts[index].audience = "public"
+        state.posts[index].crossposts = [
+            CrosspostRow(channelId: "ch_instagram", service: "instagram", label: "Instagram · @ada.makes", // i18n-ignore: synthetic account identity
+                         status: .sent, url: "https://example.test/instagram/post/1"),
+            CrosspostRow(channelId: "ch_mastodon", service: "mastodon", label: "Mastodon · @ada@example.social", // i18n-ignore: synthetic account identity
+                         status: .sent, url: "https://example.test/mastodon/post/1"),
+            CrosspostRow(channelId: "ch_bluesky", service: "bluesky", label: "Bluesky · ada.example.org", // i18n-ignore: synthetic account identity
+                         status: .sent, url: "https://example.test/bluesky/post/1"),
+            CrosspostRow(channelId: "ch_bluesky_queued", service: "bluesky", label: "Bluesky · studio.example.org", // i18n-ignore: synthetic account identity
+                         mode: .queue, status: .queued, dueAt: ISO8601DateFormatter().date(from: "2026-12-06T09:00:00Z")),
+            CrosspostRow(channelId: "ch_linkedin", service: "linkedin", label: "LinkedIn · Ada Example", // i18n-ignore: synthetic account identity
+                         status: .failed, message: "LinkedIn posts cannot exceed 3000 characters."), // i18n-ignore: synthetic provider response
+        ]
+    }
+
     /// UI tests (`-SHPostsPreview mediaUnavailable`): the feed's first photo post as a live post
     /// whose media could not be loaded (web `.post-media-unavailable`): "Photo or video not
     /// available" with Try again instead of a silent placeholder (Marco, 12 Dec 2026).

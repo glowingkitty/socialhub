@@ -3023,10 +3023,6 @@ extension L10n {
         public static func statusQueuedFor(date: String) -> String { L10n.format("crosspost.statusQueuedFor", "In your Buffer queue for %1$@", [L10n.Arg.string(date)]) }
         /// Sending…
         public static var statusSending: String { L10n.string("crosspost.statusSending", "Sending…") }
-        /// Sent
-        public static var statusSent: String { L10n.string("crosspost.statusSent", "Sent") }
-        /// Sent to Buffer to post now
-        public static var statusSentNow: String { L10n.string("crosspost.statusSentNow", "Sent to Buffer to post now") }
         /// Also posted through Buffer
         public static var statusTitle: String { L10n.string("crosspost.statusTitle", "Also posted through Buffer") }
         /// Also posted to connected channels

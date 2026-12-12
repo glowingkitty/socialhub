@@ -26874,40 +26874,6 @@
         }
       }
     },
-    "crosspost.statusSent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sent"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gesendet"
-          }
-        }
-      }
-    },
-    "crosspost.statusSentNow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sent to Buffer to post now"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "An Buffer gesendet, wird jetzt gepostet"
-          }
-        }
-      }
-    },
     "crosspost.statusTitle": {
       "extractionState": "manual",
       "localizations": {

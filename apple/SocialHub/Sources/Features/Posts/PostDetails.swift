@@ -10,7 +10,7 @@ struct PostAudienceDetailsButton: View {
     var body: some View {
         let kind = AudienceKind(audience: post.audience) ?? .met
         let rows = model.isOwnPost(post) ? (model.crosspostResults[post.id] ?? post.crossposts ?? []) : []
-        let crossposted = kind == .public && (rows.contains { $0.status == .sent } || post.crosspostLinks?.isEmpty == false)
+        let crossposted = kind == .public && (rows.contains { $0.status == .sent } || post.crosspostLinks?.contains { Crosspost.postPermalink($0.url) != nil } == true)
         Button {
             model.postMenu = nil
             model.postDialog = .details(post.id)

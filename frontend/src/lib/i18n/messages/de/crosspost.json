@@ -16,8 +16,6 @@
   "statusQueued": "In deiner Buffer-Warteschlange",
   "statusFailedReason": "Fehlgeschlagen: {reason}",
   "statusFailed": "Fehlgeschlagen",
-  "statusSentNow": "An Buffer gesendet, wird jetzt gepostet",
-  "statusSent": "Gesendet",
   "statusSending": "Wird gesendet…",
   "statusWaiting": "Wartet, bis dein Beitrag veröffentlicht ist",
   "sendWaiting": "Dein Beitrag wird auf den anderen Plattformen geteilt, sobald er veröffentlicht ist.",

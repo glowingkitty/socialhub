@@ -112,7 +112,7 @@ final class CrosspostTests: XCTestCase {
         XCTAssertFalse(result.waiting)
         let utc = TimeZone(identifier: "UTC")!
         XCTAssertEqual(result.rows.map { Crosspost.statusText($0, timeZone: utc) }, [
-            "Sent to Buffer to post now", "In your Buffer queue for 6 Dec, 09:00",
+            nil, "In your Buffer queue for 6 Dec, 09:00",
             "Failed: LinkedIn posts cannot exceed 3000 characters.",
         ])
         XCTAssertEqual(result.rows[0].url, "https://example.social/@ada/1")
@@ -125,6 +125,21 @@ final class CrosspostTests: XCTestCase {
                        "Your post goes to Buffer once it’s published.")
         let pending = CrosspostRow(channelId: "c", service: "threads", label: "Threads · Ada", status: .pending)
         XCTAssertEqual(Crosspost.statusText(pending), "Waiting until your post is published")
+    }
+
+    func testDetailsAccountAndPermalink() {
+        let published = CrosspostRow(channelId: "ch", service: "mastodon", label: "Mastodon · @ada@example.social",
+                                     status: .sent, url: "https://example.social/@ada/1")
+        XCTAssertEqual(Crosspost.accountLabel(published), "@ada@example.social")
+        XCTAssertEqual(Crosspost.postPermalink(published.url)?.absoluteString, "https://example.social/@ada/1")
+        var legacy = published
+        legacy.label = "Mastodon · Ada Example"
+        XCTAssertEqual(Crosspost.accountLabel(legacy), "Ada Example")
+        legacy.label = "mastodon"
+        XCTAssertNil(Crosspost.accountLabel(legacy))
+        for unsafe in ["javascript:alert(1)", "https://", "https://user@example.com/post"] {
+            XCTAssertNil(Crosspost.postPermalink(unsafe))
+        }
     }
 
     func testErrorsBecomeSentences() {
