@@ -696,6 +696,7 @@ public final class CallEngine: CallSurface {
         guard session === s, s.view.phase != .ended else { return }
         switch event {
         case .candidate(let c):
+            // i18n-ignore: an SDP candidate marker, not UI text.
             if c.candidate.contains(" typ relay") { s.relayCandidates += 1 }
             if !s.caller && !s.answerSent { s.outgoing.append(c); return }
             var signal: [String: JSONValue] = ["kind": "candidate", "candidate": c.json]
