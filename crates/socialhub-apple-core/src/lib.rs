@@ -564,7 +564,11 @@ pub unsafe extern "C" fn sh_core_sticker_bytes(
 }
 
 /// One part of an opened synced draft's media item (`part`: "file", "preview", "feed", "poster"
-/// or "document"), decrypted here (docs/specs/posting.md "Drafts"); as `sh_core_contact_photo`.
+/// or "document"), decrypted here (docs/specs/posting.md "Drafts"); NULL with `*error` set (free
+/// it) on failure.
+///
+/// # Safety
+/// As `sh_core_contact_photo`.
 #[no_mangle]
 pub unsafe extern "C" fn sh_core_draft_media(
     core: *mut SHCore,
