@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { events, spaces, conversations } from '../../src/lib/fixtures';
 import { healthy } from '../helpers';
 
-test('section overlays retain working event, community and chat filters', async ({ page }) => {
+test('section overlays retain working event, space and chat filters', async ({ page }) => {
   await page.goto('/#events');
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
   for (const section of ['events', 'spaces', 'chats'] as const) {
@@ -13,7 +13,7 @@ test('section overlays retain working event, community and chat filters', async 
     await expect(page.locator(selector)).toHaveCount(all);
     const trigger = page.getByRole('button', { name: 'Search and filter', exact: true });
     await trigger.click();
-    const panel = page.getByRole('dialog', { name: `Filter ${section === 'spaces' ? 'communities' : section}`, exact: true });
+    const panel = page.getByRole('dialog', { name: `Filter ${section}`, exact: true });
     await expect(panel).toBeVisible();
     await expect(page.locator('.global-search')).toHaveCount(0);
     await panel.getByRole('button', { name: section === 'events' ? 'Going' : section === 'spaces' ? 'Saved' : 'Unread only', exact: true }).click();
