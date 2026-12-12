@@ -52,7 +52,7 @@ export default async function steps(page, { caption, checkpoint }) {
   if (!(await log.isVisible().catch(() => false))) {
     await page.getByRole("button", { name: /^Open conversation with Lena(,|$)/ }).first().click();
   }
-  const item = log.locator(".call-transcript").last();
+  const item = log.locator(".call-transcript:not(.call-summary)").last();
   await item.waitFor();
   await item.scrollIntoViewIfNeeded();
   caption("After the call: both sections in the chat, end-to-end encrypted");
