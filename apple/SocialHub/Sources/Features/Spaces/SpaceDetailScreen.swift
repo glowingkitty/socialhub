@@ -66,11 +66,6 @@ struct SpaceDetailScreen: View {
                 .padding(.bottom, 27.2)
             actions(space, reader: reader)
                 .padding(.bottom, websiteInfo || model.isFiller(space: space) ? 16 : 32)
-            if space.owned == true {
-                Button(L10n.Spaces.editSpace) { model.communitySheet = .editSpace(space.id) }
-                    .buttonStyle(.pressable)
-                    .accessibilityIdentifier("space-edit")
-            }
             if !model.isFiller(space: space) { GatheringShareButton(kind: "space", id: space.id) }
             if model.isFiller(space: space) {
                 DummyHint(DemoFiller.Hint.space).padding(.bottom, websiteInfo ? 16 : 32)
@@ -123,6 +118,11 @@ struct SpaceDetailScreen: View {
 
     private func actions(_ space: SpaceItem, reader: ScrollViewProxy) -> some View {
         HStack(spacing: 11) {
+            if space.own == true && model.liveItems != nil {
+                ItemButton(title: L10n.Spaces.editSpace, kind: .outline, identifier: "space-edit") {
+                    model.itemSheet = .space(space)
+                }
+            }
             if space.listingSource == nil {
                 roundAction(L10n.Spaces.website, on: false, identifier: "space-website") {
                     animate(reduced, Motion.small(reduced:)) { websiteInfo.toggle() }

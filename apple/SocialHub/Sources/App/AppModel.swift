@@ -263,6 +263,7 @@ final class AppModel: DemoStateHolder {
     var publicPostMedia: [String: [LivePostMedia]] = [:]
     var publicEvents: [EventItem] = []
     var liveSpaces: [SpaceItem] = []
+    var spaceCatalogRevision = 0
     var publicPreviewFailed = false
     var connectionScan: ConnectionQR.Code?
     var contactMedia: ContactMediaSelection?
@@ -709,7 +710,6 @@ final class AppModel: DemoStateHolder {
     enum CommunitySheet: Equatable {
         case create(space: String?)
         case detail(String)
-        case editSpace(String)
     }
 
     var communitySheet: CommunitySheet?

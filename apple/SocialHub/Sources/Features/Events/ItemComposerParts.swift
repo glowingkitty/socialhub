@@ -18,13 +18,14 @@ struct ItemComposerCard<Content: View>: View {
     let identifier: String
     let close: () -> Void
     var bottomSheet = false
+    var sheetWidth: CGFloat = 620
     @ViewBuilder let content: () -> Content
     @State private var shown = false
 
     var body: some View {
         Group {
             if bottomSheet {
-                BottomSheet(maxWidth: 620, close: close) {
+                BottomSheet(maxWidth: sheetWidth, close: close) {
                     fields
                 }
             } else {
@@ -234,6 +235,7 @@ struct ItemButton: View {
     var kind: Kind = .outline
     var identifier: String
     var upload = false
+    var fill = false
     let action: () -> Void
 
     var body: some View {
@@ -245,7 +247,7 @@ struct ItemButton: View {
                 .font(.lexend(14.4, .medium))
                 .foregroundStyle(foreground)
                 .padding(.horizontal, 16)
-                .frame(minHeight: 44)
+                .frame(maxWidth: fill ? .infinity : nil, minHeight: 44)
                 .background(Capsule().fill(kind == .primary ? theme.accent : kind == .plain ? theme.surfaceSoft : theme.page))
                 .overlay(Capsule().strokeBorder(kind == .outline || kind == .danger ? border : .clear, lineWidth: 1))
         }

@@ -113,7 +113,7 @@ fn the_space_owner_controls_listing_a_visiting_community() {
             Some(details.clone()),
             Default::default(),
         ),
-        "space_owner_required",
+        "404",
     );
     owner
         .call(
@@ -131,6 +131,6 @@ fn the_space_owner_controls_listing_a_visiting_community() {
         .find(|row| row["id"] == space)
         .unwrap();
     assert_eq!(owned["title"], "Workshop updated");
-    assert_eq!(owned["owned"], true);
+    assert_eq!(owned["own"], true);
     assert!(visitor.community(&community).is_ok());
 }

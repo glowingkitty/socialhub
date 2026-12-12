@@ -82,7 +82,7 @@ struct EventComposer: View {
                     ItemTextField(label: L10n.Events.externalPageLink, identifier: "event-external-url", text: $externalUrl, limit: 2000, url: true)
                     ItemHint(text: ItemCopy.externalHint)
             }
-            TagEditor(draft: $tagDraft, title: title, description: text)
+            TagEditor(draft: $tagDraft, title: title, description: text, gathering: true)
             }
             if editing || step == 2 {
                 if !online { addressChoice }
@@ -245,6 +245,7 @@ struct EventComposer: View {
             } else {
                 HStack(alignment: .bottom, spacing: 10) {
                     ItemTextField(label: L10n.Events.address, identifier: "event-address", text: $address, limit: 300)
+                        .onSubmit(find)
                     ItemButton(title: searching ? L10n.Events.searching : L10n.Events.findOnMap, kind: .outline, identifier: "event-find") { find() }
                         .disabled(searching || address.trimmingCharacters(in: .whitespaces).count < 3)
                         .opacity(address.trimmingCharacters(in: .whitespaces).count < 3 ? 0.5 : 1)
@@ -454,11 +455,12 @@ struct EventComposer: View {
 
     private func find() {
         let query = address.trimmingCharacters(in: .whitespaces)
-        guard query.count >= 3 else { return }
+        guard query.count >= 3, !searching else { return }
         searching = true
         Task {
-            found = (try? await PlaceLookup.search(query, near: model.hereCenter)) ?? []
-            searching = false
+            defer { searching = false }
+            let results = (try? await PlaceLookup.search(query, near: model.hereCenter)) ?? []
+            if query == address.trimmingCharacters(in: .whitespaces) { found = results }
         }
     }
 

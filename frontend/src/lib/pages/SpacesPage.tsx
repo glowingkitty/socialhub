@@ -1,3 +1,4 @@
+import SpaceComposer from "#lib/components/SpaceComposer";
 import { communityPlaces } from "#lib/community-places";
 import GatheringShare from "#lib/components/GatheringShare";
 import DummyLabel, { DummyHint } from "#lib/components/DummyLabel";
@@ -11,7 +12,6 @@ import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
 import InterestFilter from "#lib/components/InterestFilter";
 import InterestChips from "#lib/components/InterestChips";
-import SpaceEditSheet from "#lib/components/SpaceEditSheet";
 import SpaceCommunities from "#lib/components/SpaceCommunities";
 import CommunityListingSource from "#lib/components/CommunityListingSource";
 import { t, useLanguage } from "#lib/i18n";
@@ -83,7 +83,7 @@ export default function SpacesPage({
     filter: "all",
     interests: [] as string[],
     websiteInfo: false,
-    editing: false,
+    editingSpace: null as SpaceItem | null,
     detailTab: "about" as "about" | "events" | "communities",
   }));
   const refs = useRef({
@@ -99,6 +99,7 @@ export default function SpacesPage({
         (inShell ? "" : demo.selectedSpace)),
   );
 
+  const editingSpace = state.editingSpace;
   const fillerSelected = !!selected?.dummy;
   const query = ui.search;
   const mine = ownMatchKeys(demo.me);
@@ -126,7 +127,7 @@ export default function SpacesPage({
 
   function select(id: string) {
     state.detailTab = "about";
-    state.editing = false;
+    state.editingSpace = null;
     if (inShell || panel) {
       if (id) openPanel({ kind: "space", id });
       else (onClose || closePanel)();
@@ -143,6 +144,10 @@ export default function SpacesPage({
 
   return (
     <>
+      {editingSpace && editingSpace.id === selected?.id && (
+        <SpaceComposer key={editingSpace.id} space={editingSpace} onClose={() => { state.editingSpace = null; }}
+          onSave={async (draft) => { await backend().spaces!.update(editingSpace.id, draft); }} />
+      )}
       {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
       <div
         className={[
@@ -288,6 +293,8 @@ export default function SpacesPage({
                       .filter(Boolean)
                       .join(" ")}
                   >
+                    {selected.own && !sample && <button className="sc-spacespage round-action"
+                      onClick={() => { state.editingSpace = selected!; }}>{t("spaces.editSpace")}</button>}
                     {!selected.listingSource ? <button
                       aria-expanded={state.websiteInfo}
                       onClick={() => (state.websiteInfo = !state.websiteInfo)}
@@ -329,10 +336,6 @@ export default function SpacesPage({
                     </button>
                   </div>
                   {fillerSelected ? <DummyHint>{FILLER_HINT.space}</DummyHint> : null}
-                  {selected.owned && backend().spaces?.update && <button className="button outline" type="button" onClick={() => (state.editing = true)}>
-                    {t("spaces.editSpace")}
-                  </button>}
-                  {state.editing && selected.owned && <SpaceEditSheet key={selected.id} space={selected} onClose={() => (state.editing = false)} />}
                   {!selected.dummy && <GatheringShare kind="space" id={selected.id} />}
                   {state.websiteInfo && !selected.listingSource ? (
                     <>

@@ -1,0 +1,239 @@
+title: Community and group chat media moderation
+status: proposed_for_marco_decision
+type: planning_only
+report: report.md
+audit:
+  branch: origin/main
+  revision: 0e56f8f2abfdda2a46b79a063ee0639ecfc4915f
+  scope: Committed source audit. Live deployment, provider credentials and model runtime were outside scope.
+  findings:
+    - protection: Desert Ant Moderator
+      where: Receiver after local decryption, web and Apple. Separately on the uploader's device for profile and group artwork.
+      coverage: Default-on, opt-out chat guard for received image items from unconnected authors. Applies through the shared photo views, including group and community channels. No general sender-side check for chat message media.
+      refs:
+        - frontend/src/lib/components/ChatPhotoProtection.tsx:33
+        - frontend/src/lib/private-photo/check.worker.ts:79
+        - apple/SocialHub/Sources/Features/Common/StrangerPhotoGuard.swift:33
+        - apple/SocialHub/Sources/Features/Chats/ChatMediaViews.swift:158
+    - protection: Apple Sensitive Content Warning
+      where: Receiver on Apple devices, under the OS setting and separate sender eligibility.
+      coverage: The current chat hook uses image analysis for eligible received photos when the Desert Ant guard is inactive.
+      refs:
+        - apple/SocialHub/Sources/Features/Common/SensitiveImageGuard.swift:23
+        - apple/SocialHub/Sources/Features/Chats/ChatMediaViews.swift:158
+    - protection: Shield by Project Arachnid
+      where: Server computes PDQ fingerprints from disclosed public content and submits hashes only when Arachnid is configured.
+      coverage: Public post stills, public profile pictures and sampled public video frames. No automatic checks for encrypted chat payloads or private report images.
+      refs:
+        - crates/socialhub-server/src/csam.rs:128
+        - crates/socialhub-server/src/csam.rs:238
+        - crates/socialhub-server/src/csam_video.rs:61
+        - crates/socialhub-server/src/moderation_flow.rs:496
+        - crates/socialhub-server/src/profile_images.rs:261
+        - crates/socialhub-server/src/profile_pictures.rs:661
+    - protection: Community reviewer quorum and silent bans
+      where: A server-side Rust selection and voting module exists without a route or delivery integration. Recipient-side text classification and silent enforcement remain design work.
+      coverage: No active quorum, quarantine or silent ban for chat text or media. Existing group membership removal is separate.
+      refs:
+        - crates/socialhub-server/src/community_quorum.rs:27
+        - crates/socialhub-server/src/chat.rs:1428
+        - docs/handovers/community-chat-moderation.md
+    - protection: Message and upload limits
+      where: Server applies authenticated account, community and configured group scopes, with ciphertext size and upload quota controls.
+      coverage: Community defaults to 20 accepted application messages per member per rolling minute across devices and channels, configurable from 1 to 60. Albums still count as messages. No media-specific send cap or new-member waiting period found.
+      refs:
+        - crates/socialhub-server/src/chat.rs:643
+        - crates/socialhub-server/src/chat.rs:1105
+        - crates/socialhub-server/src/chat.rs:1253
+        - crates/socialhub-server/src/chat/scheduling.rs:387
+        - crates/socialhub-server/src/chat.rs:1916
+        - crates/socialhub-server/src/media.rs:221
+    - protection: Voice transcription
+      where: Native sender transcribes after recording and seals the transcript in the MLS message. Native recipient can automatically transcribe missing text when the voice item appears. Web's voice-message fallback is invoked by the user.
+      coverage: Dictation and accessibility, without abuse classification. General audio attachments and video soundtracks have no equivalent moderation gate.
+      refs:
+        - apple/SocialHub/Sources/Features/Chats/AppModel+Transcripts.swift:26
+        - frontend/src/lib/voice-transcripts.ts:5
+        - docs/specs/voice-transcription.md:41
+        - docs/reports/speech-to-text-models.md:185
+    - protection: User-initiated sticker reports
+      where: Reporter client sends a decrypted still to SocialHub's server as supplied evidence. The server routes reports with private images to manual review.
+      coverage: Sticker still, without automated Shield or external image analysis. No community-wide pending hide, reviewer-only encryption or verified attribution in this route.
+      refs:
+        - frontend/src/lib/components/StickerMessage.tsx:42
+        - apple/SocialHub/Sources/Features/Chats/AppModel+Chats.swift:167
+        - crates/socialhub-server/src/reports.rs:558
+        - crates/socialhub-server/src/reports.rs:667
+        - crates/socialhub-server/src/reports.rs:764
+privacy:
+  - Keep MLS messages and attachment keys E2E. Make automatic decisions on the recipient device and send no automatic score, label, content hash, image or evidence.
+  - The earlier text spec permits automated evidence and enforcement. Revise that policy before wiring shared moderation so a local model result never authorizes disclosure or punishment.
+  - Disclose evidence only when a member explicitly reports after seeing who may receive it. Reviewers send authenticated human decisions independently of local inference.
+  - Keep inference independent of network access once weights are installed. Pin and verify model and runtime artifacts. Keep inference isolated from licence and download requests and audit zero content-derived egress.
+  - Auto-fetch weights up to 30 MB on demand. A larger native model requires one download decision per model family, with size and removal controls. Browser never fetches a model over 30 MB for moderation. Budget aggregate download, runtime and memory separately.
+threats:
+  - scenario: Modified sender bypasses checks or pairs a clean poster with harmful media.
+    response: Recipient verifies decoded media of the actual rendition, with separate checks for thumbnails and playback.
+  - scenario: Harm appears briefly in a clip, in a later GIF frame, or in a disguised file or sticker.
+    response: Bound decoding, verify media by bytes, sample animation across time, and require explicit opening for unverified formats.
+  - scenario: An invited account floods albums, large files or cached stickers across channels and devices.
+    response: New-member gate, atomic per-member item and byte limits, and recipient enforcement for inline or misdeclared content.
+  - scenario: Long or malformed clips, audio and animations exhaust battery, CPU, memory or data on every receiving device.
+    response: Spend no decode budget on background, blocked or rate-limited items. Use verified local cache and bounded visible work, cancel on scroll or thermal pressure, and reserve longer review for one consenting native device.
+  - scenario: A voice note or video soundtrack carries threats, slurs or repeated spam after a benign intro, or a modified sender falsifies the transcript.
+    response: Use local text checks on available transcripts, independently sample actual audio when the recipient is about to play it, and keep coverage explicit for unanalysed sections.
+  - scenario: Removed abuse is re-encoded or modified and posted again.
+    response: Community-scoped exact and perceptual matching, with local blur for near matches and a bounded revocable list.
+  - scenario: Reports are fabricated or coordinated to censor another member.
+    response: Authenticate reviewer assignments and original media references, hide locally on report, and require independent human review for shared action.
+  - scenario: Hateful symbols appear in news, reclaimed imagery, satire or an educational context.
+    response: Use user reports and review in context. Keep automatic hate labels disabled pending category-specific evidence.
+design:
+  receiving_device:
+    default_scope: All inbound visual media in moderated community channels, including posts by connected users. Offer the same control in ordinary groups and retain existing stranger-photo protection outside the pilot.
+    states:
+      checking: Opaque placeholder. Hold pixels, autoplay, thumbnail notifications and visual exports until a decision.
+      high_confidence: Neutral warning with an optional category only after that category passes the precision gate. Reveal is an explicit action for this item and this device.
+      unavailable_or_uncertain: Generic covered state with an explicit open action. Give no AI label.
+      clear: Display the checked rendition. A clear poster never clears the underlying animation or video.
+      pending_review: Hide immediately for the reporter. Shared hold requires a qualified independent human decision or an authorized moderator, with expiry escalating to review.
+      removed: Signed tombstone suppresses rendering and reveal after sync, including restored and offline history on supported clients.
+    formats:
+      stills: Decode with orientation and consistent alpha handling. Check displayed derivatives and actual full image before opening or export.
+      video: Check the poster separately. Allow up to 8 actual classifier frames per clip, split into up to 3 scene-change keyframes, 3 receiver-randomized timestamps across distinct time bands, and 2 start/end samples. Use container seek points and bounded probes instead of a full scene pass. Fall back to additional stratified random samples when scene-change probes are unavailable. Track sampled coverage and require an explicit play action.
+      audio_and_voice: Run the on-device text moderator ahead of displaying any supplied transcript. Treat sender text as a hint only. On explicit play, sample up to 10 seconds of actual audio across the beginning, middle and end using bounded decode. Include audio from a video when it is about to play audibly, inside the shared per-video budget. Use existing native Voz when installed and approved. Consider Whistle on capable web devices under budget. Treat ambiguous ASR, unsupported language, unavailable local text model, and non-speech sounds as unchecked. Offer a report action with a user-selected time range for clips. Local labels require both reliable transcription and a calibrated text classification. No automatic waveform classifier in the pilot.
+      gif_and_animated_stickers: Sample composited frames across the full timeline, including late frames and short loops. Reuse animation renderers for APNG, WebM and TGS only after bounding frame count, dimensions, time and memory. Keep explicit open where a renderer cannot be safely sampled.
+      static_stickers: Check locally rendered pixels, including shared catalog and imported packs.
+      files: Verify signatures and run the visual pipeline for recognized media even if disguised as a generic file. Plain files, archives, documents and unsupported formats are inert rows with explicit open, with no automatic recursive extraction or generated visual previews in the pilot.
+  compute_abuse:
+    device_roles:
+      sender: Cheap bounded preflight on an explicit upload. Check codec, dimensions, bytes and duration, compare a locally computed exact digest against the signed cached blocklist, and reuse any locally produced voice transcript for a warning. A modified sender can skip all these checks.
+      receiver: After admission, check verified exact cache and scoped blocklist before model inference. Compute PDQ only for actual rendered or sampled frames inside the decode budget. Scan only at imminent foreground render or explicit playback. Each device evaluates only what its user approaches. No automatic exchange of verdicts or hashes between recipients.
+      designated_reviewer: After a confirmed user report, assign one opted-in native reviewer device to do bounded additional decoding or transcription of the selected range when suitable, then present the evidence for human review. Further quorum seats receive only what they need under encrypted grants. A reviewer result is neither a universal clean token nor an automatic enforcement signal.
+      server: Authenticate tokens, cap encoded bytes and claim counts per scope, and route encrypted evidence and human decisions. Clients verify actual decoded lengths and resource use.
+    trial_limits:
+      community_admission: Proposed per-category caps of 8 MB still or animation, 25 MB and 30 s video, 5 MB and 60 s audio. Admins can lower these defaults, with a separate generic-file byte limit. Server checks encoded byte reservations and declared duration, and receivers validate actual decoded type and duration before rendering. Over-limit incoming items remain covered through legacy or mislabeled paths.
+      still: 1 image up to 16 megapixels and 0.6 s wall/aggregate CPU-seconds for moderation work.
+      motion: Up to 8 distinct classifier frames and 24 decoded candidate frames per video or animation, 128 MiB scratch decode budget and at most 2 s wall/aggregate CPU-seconds for visual work.
+      audio: Up to 10 source seconds per item, in up to 3 windows, and 2 s wall/aggregate CPU-seconds. A/V shares one total 3 s wall/aggregate CPU-seconds item budget. Use a single bounded transcript segment budget and no initial full-track decode.
+      per_sender: Per recipient device, burst of 2 uncached media jobs and 3 CPU-seconds of work per rolling minute per sender across the community. Add an all-sender per-device 8 CPU-seconds/minute ceiling and one foreground job at a time. Charge reservations and timed-out work.
+      overflow: New, blocked, muted or rate-limited senders and jobs outside size, duration, power or compute caps get an unchecked placeholder and no automatic analysis. Offer explicit opening and a separate report action according to policy. Jobs canceled by a budget do not immediately retry.
+    scheduling: Prioritize visible and requested items. Cancel offscreen, backgrounded or replaced items and release temporary data. On native, defer heavier on-demand work when on low power or serious thermal pressure, and prefer charging for optional expanded review. Where browsers lack reliable power signals, assume constrained, pause when hidden, and use latency and worker backpressure to reduce work.
+    dedupe: Use SHA-256 of verified decrypted attachment bytes or a previously verified local object mapping, never a sender claim. Coalesce concurrent checks. Keep scoped encrypted local LRU keyed by validated digest, rendition, check coverage, model and policy version. Evaluate current signed removal and blocklist state even on a cache hit. Expire caches after update, removal, sign-out or access loss.
+    accounting: Bound header parsing, bytes fetched, seeks, decoded pixels and PCM, compression ratio, memory, wall time and worker CPU time where observable. Where CPU timers are unavailable, enforce one worker plus conservative wall deadlines. Cancel/reset stuck workers. Cap total codec CPU and accelerator use through work units and concurrency.
+    estimated_costs:
+      method: Engineering envelopes only. Assume 2 W incremental active power during warm work on a 12 Wh phone. Joules equal watts times active seconds, and 12 Wh is 43200 J. Estimates exclude ordinary playback, radio and cold model load. CPU budgets are ceilings and may differ from wall time with acceleration or threads.
+      cache_hit: Target under 20 ms CPU for cached validated digest and blocklist lookup, under 0.04 J or 0.0001% of the example battery. First byte verification and hashing are charged to the item.
+      still: Allow up to 0.6 CPU-seconds on fallback. At 0.25 to 0.6 s warm wall time, about 0.5 to 1.2 J or 0.001 to 0.003% battery.
+      video_or_animation: Up to 2 CPU-seconds for visual work. At 0.5 to 2 s warm wall time, about 1 to 4 J or 0.002 to 0.009% battery. Whole A/V job capped at 3 s, about 6 J or 0.014% in this scenario.
+      audio: Up to 2 CPU-seconds, about 1 to 4 J or 0.002 to 0.009% at 0.5 to 2 s warm wall time. Project's Whistle desktop CPU benchmark used about 0.9 s per 10 source seconds and 3.9 s at 4x throttling before moderation. The latter exceeds the trial budget and gets the covered state.
+  hashes:
+    source: After a confirmed moderator removal, authorized client hashes validated offending bytes or a validated frame, with canonicalization, algorithm version and quality checks. Include an exact digest for byte-identical copies.
+    distribution: Authenticated, moderator-signed encrypted community policy feed for eligible member devices. Scope to channel where broader sharing would leak a restricted channel. Add monotonic versions, expiry, revocation, key rotation and rollback protection.
+    policy: Local match before rendering. Near match defaults to covered with reveal and appeal. Confirmed exact repost can be hidden by community policy. Calibrate Hamming thresholds and use restrictive handling for ambiguous or low-quality hashes.
+    limits: Matching can miss cropped or meaningfully changed media and ordinary member devices can read hashes in their scope. Treat them as sensitive. No global pool or lookup service. Keep suspected child-safety material out of ordinary evidence and blocklist distribution, subject to the reviewed safeguarding path.
+  limits:
+    proposed_community_defaults:
+      media_wait_hours: 24
+      early_release: Explicit admin approval. Approval-only mode is available.
+      media_items_per_member_per_minute: 5
+      media_items_per_member_per_day: 30
+    enforcement: Bind an opaque attachment authorization to account, community, channel, immutable message and object references. Count items and ciphertext bytes across devices and channels, with retries charged once and derivatives counted as one item. Cover scheduled sends, forwards, albums, inline sticker references and reused objects.
+    tradeoff: The server learns attachment presence, count and size where needed for enforcement. It cannot infer accurately from arbitrary MLS ciphertext whether a sender hid media inline. Official receivers withhold visual rendering if required authorization is missing or disagrees with the decoded item. Old clients need a negotiated minimum version or an explicit legacy mode.
+  reports:
+    sharing: Ask for confirmation before forwarding the selected attachment, reason and minimal context. Bind the report to channel, MLS epoch, immutable message revision, original ciphertext digest and attachment commitment. Distinguish derived frames and reporter claims from independently verifiable evidence.
+    encryption: Reporter re-encrypts the selected item to eligible current reviewer device keys under a fresh case key. Encrypt note and evidence together. Server handles assignments, deadlines, encrypted envelopes and votes. Do not send original conversation or archive keys.
+    roles: Start with opted-in enrolled moderators for media. Exclude sender and reporter from judging. Reuse the text quorum rules as a basis once authenticated assignments, distinct accounts, membership and immutable votes are wired. Assign optional member seats only after Marco approves and reviewers consent to exposure.
+    outcomes: Approve restores shared visibility subject to personal blur. Confirmed remove creates a tombstone. Ban is a separate human decision with audit and appeal. Pending or contradictory votes escalate after 24 hours and never auto-punish. Use short evidence retention with controlled legal holds, forward-only key revocation, and explicit review access limits.
+    ordinary_groups: Start with local hide and report to explicitly assigned group admins. Where no review role exists, offer local hide or block and an independently named safety contact flow after policy review. No silent community ban semantics.
+  admin_settings:
+    - Community media wait and approval mode, item rate, per-format byte and duration limits, and controlled role exemptions.
+    - Reviewer eligibility, case expiry, remove/restore controls, hash expiry and revocation, and audit history with aggregate counts.
+    - Member preferences for local cover and explicit reveal. Community decisions apply separately from personal warnings.
+  cloud:
+    recommendation: Reject for E2E chats. An admin setting cannot substitute for participants' expectations or authorize disclosure to a new recipient.
+    cost_usd_per_image: 0.001
+    example: About USD 100 per 100000 stills, or USD 600 at six analyzed frames per attachment, before volume discounts and ancillary charges.
+    custom_adapter_example_usd_per_image: 0.0012
+    legal: EU counsel would need to assess lawful basis, potentially sensitive data, transparency, DPIA, processor terms, retention, transfers, procedural safeguards and reporting duties. Admin-set rules still need human review and a clear account of their purpose. Keep public or explicitly non-E2E products outside this decision.
+    pricing: https://aws.amazon.com/rekognition/pricing/
+models:
+  recommendation: Pilot existing Moderator v1.1.0 weights for high-precision nudity on web and Apple if Marco extends the approved licence scope. Keep a reproducible NudeNet 320n candidate for ONNX and Core ML comparison. Use reports and blocklist for gore, violence and hate at launch.
+  candidates:
+    - name: Desert Ant Moderator v1.1.0
+      formats: Core ML INT8 on Apple and LiteRT/TFLite INT8 in browser. No upstream ONNX artifact identified.
+      size_mb: {core_ml: 9.7, browser: 9.2}
+      evaluation: Vendor 464-image holdout at threshold 0.5, 87.8% recall and 93.7% specificity for NSFW with accurate crops. Fast single-crop mode reports 74% recall and 97% specificity per frame. No gore or violence classification. Scores are not calibrated.
+      timing: No comparable device-specific result in the vendor card. Earlier project Linux CPU run measured 171 ms median and 213 ms p95 on 10 synthetic images. Measure cold and warm iPhone, Mac and browser modes.
+      licence: Desert Ant source-available. The documented private-photo exception needs review for expanded use and AGPL publication.
+      source: https://huggingface.co/desert-ant-labs/moderator
+    - name: NudeNet 320n
+      formats: Upstream ONNX at 320 px. Test WebGPU with WASM fallback and reproduce an equivalent Core ML export for Apple.
+      size_mb: {upstream_onnx: 12.15, community_core_ml_package_approx: 6.2, community_core_ml_zip_approx: 5.6}
+      evaluation: Desert Ant's comparison reports 82.6% recall and 87.1% specificity. The compared revision and settings are unclear. No production estimate for the pinned 320n or coverage of gore and violence.
+      timing: No comparable upstream iOS, Mac or browser p95 found.
+      licence: Upstream repository AGPL-3.0. Confirm separately the exact weight, export and redistribution provenance.
+      source: https://github.com/notAI-tech/NudeNet
+    - name: Apple Sensitive Content Analysis
+      formats: OS framework. Apple documents sexual content and gore/violence types in its June 2026 update. Verify minimum versions and availability per target.
+      size_mb: 0 additional app-managed weights
+      evaluation: No comparable published accuracy or timing found. OS policy governs availability and browser has no equivalent.
+      licence: Apple platform API and entitlement terms.
+      source: https://developer.apple.com/documentation/updates/sensitivecontentanalysis
+    - name: reddesert/nsfw_detection
+      formats: ONNX ResNet34, 320 px. Core ML conversion would need validation.
+      size_mb: {upstream_onnx: 85.29, int8_weights_estimate: 21.3}
+      evaluation: Has a gore output. Gore is about 0.2% of the listed dataset. Aggregate training-validation accuracy is 82%. No decision-grade per-class gore metrics or general violence coverage found. INT8 estimate excludes overhead and is not a released validated artifact.
+      timing: No matched on-device result found.
+      licence: OpenMDW-1.0 per card. Weight and training provenance need review.
+      source: https://huggingface.co/reddesert/nsfw_detection
+    - name: Google ShieldGemma 2 Image 4B
+      formats: Offline reference model only for a separately approved evaluation. No small validated Core ML and browser pair found.
+      size_mb: {four_bit_weight_floor_approx: 2000}
+      evaluation: Google internal benchmark precision and recall 87.6% and 89.7% for sexually explicit and 80.3% and 90.4% for violence and gore.
+      timing: No relevant mobile/browser timing found. Outside the product budget.
+      licence: Gemma terms.
+      source: https://gemma.ai/models/shieldgemma/model-card-v2/
+  release_gates:
+    - Proposed minimum 95% measured precision and <=0.5% false-positive rate per label in a realistic benign-heavy holdout. Publish confidence intervals, recall and slice results. Disable each label that fails, including at the clip level.
+    - Measure native and browser ASR plus text moderation jointly. Shieldstral 3B and Desert Ant Toxic exceed 30 MB and have no browser rollout under this policy. Native larger text models require consent and should start on designated reviewer devices if they cannot meet the foreground budget. A browser without a qualifying small text model shows audio as unchecked.
+    - Proposed warm decode plus verdict p95 <=250 ms on minimum iPhone, supported Mac and representative WebGPU browser, <=600 ms on supported WASM fallback. Measure cold load separately and start with a 2 second p95 budget for short-clip sampling after bytes are available. These are engineering targets, not measurements.
+    - Compare model versions, platforms, crop and alpha behavior, quantified peak RAM, thermal impact, runtime bytes and failure behavior before selecting a runner.
+rollout:
+  - phase: 0
+    scope: Decisions and licence review. Benchmark with consented or licensed evaluation data outside Git. Verify data egress and shared client interfaces.
+  - phase: 1
+    scope: Small parity pilot on web, iPhone, iPad and Mac. Extend local still-image guard and cover unverified animation and files. Add community join and media caps with guarded legacy behavior.
+  - phase: 2
+    scope: Add authenticated human report assignments, reviewer-encrypted evidence, tombstones, appeal and encrypted revocable PDQ. Pilot moderators-only first.
+  - phase: 3
+    scope: Add bounded GIF, sticker and video sampling. Expand validated categories and optional member quorum only after category, abuse and privacy gates pass.
+test_plan:
+  - Verify real MLS send/relay/decrypt across web and Apple. Confirm no clear pixel appears through previews, grid, viewer, autoplay, search, restore, export or notification before allowed disclosure.
+  - Test modified sender, clean poster with later harmful frame, spoofed MIME, cropped or recompressed repost, transparent image, decompression bomb, long clip, offline cache, failed model, and old client.
+  - Calibrate with consented adult positives and benign medical, art, breastfeeding, sports, costume, news and diverse skin tones. Exercise synthetic harmful-frame proxy fixtures for integration. Keep prohibited material and private real chats out of the dataset and repository.
+  - Measure decoded frames, PCM seconds, process CPU, wall time, peak memory, battery and thermal effect per item and for a flood. Compare screen-on idle and playback baselines. Test capped long clips, malformed seek tables, repeated payloads, different filenames for identical bytes, cache invalidation, scroll cancellation, charging/low-power, browser throttling and no spontaneous background work.
+  - Check speech threats, spam, late audio, A/V mismatch, falsified transcripts, multilingual slang, quotation, speech in noise, background music and non-speech nuisance. Measure label precision on the full ASR-to-text chain.
+  - Test rate enforcement for concurrent devices and channels, albums, cached stickers, scheduled sends, retries, rejoins and expired or forged authorization.
+  - Test report key isolation, forged evidence, replay, revoked devices, no reviewer available, coordinated reporting, 24-hour escalation, appeals, tombstone sync and backup restore.
+  - Capture packet traces offline and during model download and reporting. Ensure provider traffic contains no content or derived data. Validate signed model updates, offline rollback, and least-privilege storage.
+  - Use E2B for real-stack web and Rust checks and the project-authorized Apple verification path for native parity. Record reviewed private proof when the feature is built.
+decisions_for_marco:
+  - id: pilot
+    question: Start with still-image nudity protection and media caps, then add richer media and categories after validation?
+    recommendation: Yes. Use existing Desert Ant weights if licence scope is approved and the precision gate passes.
+  - id: budget_and_audio
+    question: Approve capped lazy video and audio checks with explicit playback when compute or coverage is insufficient?
+    recommendation: Yes. Use 8 visual frames and 10 audio seconds as trial ceilings. Keep larger audio/text models native and opt-in.
+  - id: reviewer_scope
+    question: Who sees reported media and when should everyone else stop seeing it?
+    recommendation: Opted-in moderators first. Hide for reporter immediately and require independent human authorization for a shared hold.
+  - id: join_and_rate
+    question: Which defaults should communities start with and should attachment presence be visible to the server for enforcement?
+    recommendation: 24 hours or approved early, 5 items per minute and 30 per day, with disclosed minimal attachment metadata.
+  - id: repost_policy
+    question: Should confirmed exact reposts be hidden or only covered?
+    recommendation: Hide exact matches under signed policy. Cover near matches with reveal and appeal.
+  - id: cloud
+    question: Keep cloud image checks out of E2E channels?
+    recommendation: Yes.

@@ -1732,8 +1732,6 @@ export interface MessageParams {
   "events.addPhotosVideos": undefined;
   "events.addQuestion": undefined;
   "events.addToCalendar": undefined;
-  "events.addedDemoOnly": undefined;
-  "events.addedToDemo": undefined;
   "events.address": undefined;
   "events.addressArea": undefined;
   "events.addressAttendees": undefined;
@@ -2336,6 +2334,7 @@ export interface MessageParams {
   "interests.a11yMatching": { "query": string | number };
   "interests.a11yPrivateSuffix": undefined;
   "interests.a11yRemove": { "label": string | number };
+  "interests.a11ySuggested": undefined;
   "interests.a11yValuePrivate": undefined;
   "interests.a11yValuePublic": undefined;
   "interests.a11yValueShared": undefined;
@@ -2844,6 +2843,7 @@ export interface MessageParams {
   "interests.searchLabel": undefined;
   "interests.searchPlaceholder": undefined;
   "interests.searchPlaceholderGathering": undefined;
+  "interests.showAll": undefined;
   "interests.skipAndFinish": undefined;
   "interests.skipForNow": undefined;
   "interests.stepLead": undefined;
@@ -5053,7 +5053,6 @@ export interface MessageParams {
   "sharing.unavailableShort": undefined;
   "shell.addEvent": undefined;
   "shell.addSpace": undefined;
-  "shell.addedDemoOnly": undefined;
   "shell.appCouldNotOpen": undefined;
   "shell.aroundTheWorld": undefined;
   "shell.betaBrand": undefined;
@@ -5074,7 +5073,6 @@ export interface MessageParams {
   "shell.earlier": undefined;
   "shell.endTime": undefined;
   "shell.eventAdded": undefined;
-  "shell.eventAddedDemo": undefined;
   "shell.eventLinkOptional": undefined;
   "shell.eventName": undefined;
   "shell.eventsAround": undefined;
@@ -5110,11 +5108,9 @@ export interface MessageParams {
   "shell.navContact": undefined;
   "shell.newChat": undefined;
   "shell.newEvent": undefined;
-  "shell.newEventDescription": undefined;
   "shell.newEventTitle": undefined;
   "shell.newPost": undefined;
   "shell.newSpace": undefined;
-  "shell.newSpaceDescription": undefined;
   "shell.newSpaceTitle": undefined;
   "shell.nextWeek": undefined;
   "shell.noResults": undefined;
@@ -5151,7 +5147,6 @@ export interface MessageParams {
   "shell.sortNewest": undefined;
   "shell.sortUpcoming": undefined;
   "shell.spaceAdded": undefined;
-  "shell.spaceAddedDemo": undefined;
   "shell.spaceName": undefined;
   "shell.spaceSaved": undefined;
   "shell.spaceUnsaved": undefined;
@@ -5166,7 +5161,6 @@ export interface MessageParams {
   "shell.today": undefined;
   "shell.tryIphoneBeta": undefined;
   "shell.unnamedContact": undefined;
-  "shell.visibleSignedIn": undefined;
   "shell.writePost": undefined;
   "shell.yourPosts": undefined;
   "spaces.a11yCollapsed": undefined;
@@ -5174,20 +5168,12 @@ export interface MessageParams {
   "spaces.a11yShowsMap": undefined;
   "spaces.addHeading": undefined;
   "spaces.addSpace": undefined;
-  "spaces.addedToDemo": undefined;
   "spaces.addressPerLine": undefined;
   "spaces.allSpaces": undefined;
   "spaces.alsoMeetsHere": undefined;
   "spaces.comeSayHello": undefined;
   "spaces.communitySpaces": undefined;
-  "spaces.editAddress": undefined;
-  "spaces.editCategory": undefined;
-  "spaces.editCity": undefined;
-  "spaces.editDescription": undefined;
-  "spaces.editHours": undefined;
-  "spaces.editName": undefined;
   "spaces.editSpace": undefined;
-  "spaces.editSpaceFailed": undefined;
   "spaces.emptyNoMatch": undefined;
   "spaces.emptyNone": undefined;
   "spaces.emptySaved": undefined;
@@ -5211,6 +5197,7 @@ export interface MessageParams {
   "spaces.signInToSave": undefined;
   "spaces.spaceSaved": undefined;
   "spaces.spaceUnsaved": undefined;
+  "spaces.spaceUpdated": undefined;
   "spaces.unavailableBody": undefined;
   "spaces.unavailableTitle": undefined;
   "spaces.visitorsMore": { "count": number; "name": string | number };

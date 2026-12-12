@@ -38,13 +38,40 @@ impl<T: Transport> Client<T> {
     /// Create a space: `fields` may hold category, description, address, hours, city, lat_e6,
     /// lon_e6. Returns its id.
     pub fn create_space(&mut self, title: &str, mut fields: Value) -> Result<String> {
-        ensure!(!title.trim().is_empty(), "title_required");
-        let id = uid();
-        fields["id"] = json!(id);
         fields["title"] = json!(title);
-        self.post_json("/spaces", fields)?;
-        Ok(id)
+        Ok(self.write_space(None, fields)?["id"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("invalid_space_response"))?
+            .to_owned())
     }
+
+    /// The server returns the saved record so clients can show it without fetching the catalog.
+    pub fn write_space(&mut self, id: Option<&str>, mut fields: Value) -> Result<Value> {
+        ensure!(
+            fields["title"]
+                .as_str()
+                .is_some_and(|title| !title.trim().is_empty()),
+            "title_required"
+        );
+        if let Some(id) = id {
+            ensure!(
+                uuid::Uuid::parse_str(id).is_ok_and(|value| value.to_string() == id),
+                "invalid_opaque_id"
+            );
+            self.call(
+                "PATCH",
+                &format!("/spaces/{id}"),
+                Some(fields),
+                BTreeMap::new(),
+            )
+        } else {
+            if fields.get("id").is_none() {
+                fields["id"] = json!(uid());
+            }
+            self.post_json("/spaces", fields)
+        }
+    }
+
     /// Upcoming events in the flat shape older clients (TUI) read: `[{id, title, description,
     /// starts_at, ends_at, external_url, venue, lat_e6, lon_e6, joined, going_count}]`.
     pub fn events(&mut self) -> Result<Value> {

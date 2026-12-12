@@ -1,3 +1,4 @@
+import type { SpaceItem } from "../types";
 import type { PushApi } from "../web-push";
 import type { PostQuota } from "../post-quota";
 /**
@@ -611,15 +612,6 @@ export interface MessageRequestsBackend {
   restore(id: string): Promise<void>;
   declined(): Promise<import("../social").MessageRequest[]>;
 }
-export interface SpaceDetails {
-  title: string;
-  category: string;
-  description: string;
-  address: string;
-  city: string;
-  hours: string;
-}
-
 export interface CommunityDraft {
   id: string;
   title: string;
@@ -767,8 +759,8 @@ export interface Backend {
   projects?: ProjectsBackend;
   spaces?: {
     refresh(): Promise<void>;
-    create(space: SpaceDetails & { interests?: string[]; meeting_places?: { address: string; city?: string }[] }): Promise<void>;
-    update?(id: string, details: SpaceDetails): Promise<void>;
+    create(space: SpaceDraft): Promise<SpaceItem>;
+    update(id: string, space: SpaceDraft): Promise<SpaceItem>;
     save(id: string, saved: boolean): Promise<void>;
   };
   canSearchPeople?: () => boolean;
@@ -1110,3 +1102,17 @@ export interface HistoryBackend {
   transferStatus(): Promise<OwnHistoryTransfer>;
   cancelTransfer(): Promise<void>;
 }
+
+export type SpaceDraft = {
+  id?: string;
+  title: string;
+  address: string;
+  city: string;
+  category: string;
+  description: string;
+  hours: string;
+  interests: string[];
+  lat_e6?: number;
+  lon_e6?: number;
+  meeting_places?: { address: string; city?: string }[];
+};

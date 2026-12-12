@@ -3433,10 +3433,6 @@ extension L10n {
         public static var addQuestion: String { L10n.string("events.addQuestion", "Add a question") }
         /// Add to calendar
         public static var addToCalendar: String { L10n.string("events.addToCalendar", "Add to calendar") }
-        /// Added only to this browser demo.
-        public static var addedDemoOnly: String { L10n.string("events.addedDemoOnly", "Added only to this browser demo.") }
-        /// Your event has been added to the demo.
-        public static var addedToDemo: String { L10n.string("events.addedToDemo", "Your event has been added to the demo.") }
         /// Address
         public static var address: String { L10n.string("events.address", "Address") }
         /// Somewhere in this area
@@ -4650,6 +4646,8 @@ extension L10n {
         public static var a11yPrivateSuffix: String { L10n.string("interests.a11yPrivateSuffix", ", private: only people you’ve met see it") }
         /// Remove {label}
         public static func a11yRemove(label: String) -> String { L10n.format("interests.a11yRemove", "Remove %1$@", [L10n.Arg.string(label)]) }
+        /// Suggested interests
+        public static var a11ySuggested: String { L10n.string("interests.a11ySuggested", "Suggested interests") }
         /// private
         public static var a11yValuePrivate: String { L10n.string("interests.a11yValuePrivate", "private") }
         /// public
@@ -5666,6 +5664,8 @@ extension L10n {
         public static var searchPlaceholder: String { L10n.string("interests.searchPlaceholder", "Search, e.g. bouldering") }
         /// Search, e.g. cycling
         public static var searchPlaceholderGathering: String { L10n.string("interests.searchPlaceholderGathering", "Search, e.g. cycling") }
+        /// Show all
+        public static var showAll: String { L10n.string("interests.showAll", "Show all") }
         /// Skip and finish
         public static var skipAndFinish: String { L10n.string("interests.skipAndFinish", "Skip and finish") }
         /// Skip for now
@@ -9960,8 +9960,6 @@ extension L10n {
         public static var addEvent: String { L10n.string("shell.addEvent", "Add event") }
         /// Add space
         public static var addSpace: String { L10n.string("shell.addSpace", "Add space") }
-        /// Added only to this browser demo.
-        public static var addedDemoOnly: String { L10n.string("shell.addedDemoOnly", "Added only to this browser demo.") }
         /// SocialHub couldn’t open
         public static var appCouldNotOpen: String { L10n.string("shell.appCouldNotOpen", "SocialHub couldn’t open") }
         /// Around the world
@@ -10002,8 +10000,6 @@ extension L10n {
         public static var endTime: String { L10n.string("shell.endTime", "End time") }
         /// Event added.
         public static var eventAdded: String { L10n.string("shell.eventAdded", "Event added.") }
-        /// Your event has been added to the demo.
-        public static var eventAddedDemo: String { L10n.string("shell.eventAddedDemo", "Your event has been added to the demo.") }
         /// Event link (optional)
         public static var eventLinkOptional: String { L10n.string("shell.eventLinkOptional", "Event link (optional)") }
         /// Event name
@@ -10074,16 +10070,12 @@ extension L10n {
         public static var newChat: String { L10n.string("shell.newChat", "New chat") }
         /// New event
         public static var newEvent: String { L10n.string("shell.newEvent", "New event") }
-        /// A new invitation to get together. Created in this browser demo.
-        public static var newEventDescription: String { L10n.string("shell.newEventDescription", "A new invitation to get together. Created in this browser demo.") }
         /// Make a plan. Invite your people.
         public static var newEventTitle: String { L10n.string("shell.newEventTitle", "Make a plan. Invite your people.") }
         /// New post
         public static var newPost: String { L10n.string("shell.newPost", "New post") }
         /// New space
         public static var newSpace: String { L10n.string("shell.newSpace", "New space") }
-        /// A new place for people to meet. Created in this browser demo.
-        public static var newSpaceDescription: String { L10n.string("shell.newSpaceDescription", "A new place for people to meet. Created in this browser demo.") }
         /// A new place to connect.
         public static var newSpaceTitle: String { L10n.string("shell.newSpaceTitle", "A new place to connect.") }
         /// Next week
@@ -10156,8 +10148,6 @@ extension L10n {
         public static var sortUpcoming: String { L10n.string("shell.sortUpcoming", "Upcoming") }
         /// Space added.
         public static var spaceAdded: String { L10n.string("shell.spaceAdded", "Space added.") }
-        /// Your space has been added to the demo.
-        public static var spaceAddedDemo: String { L10n.string("shell.spaceAddedDemo", "Your space has been added to the demo.") }
         /// Space name
         public static var spaceName: String { L10n.string("shell.spaceName", "Space name") }
         /// Space saved.
@@ -10186,8 +10176,6 @@ extension L10n {
         public static var tryIphoneBeta: String { L10n.string("shell.tryIphoneBeta", "Try the iPhone beta") }
         /// Unnamed contact
         public static var unnamedContact: String { L10n.string("shell.unnamedContact", "Unnamed contact") }
-        /// Visible to signed-in users.
-        public static var visibleSignedIn: String { L10n.string("shell.visibleSignedIn", "Visible to signed-in users.") }
         /// Write a post
         public static var writePost: String { L10n.string("shell.writePost", "Write a post") }
         /// Your posts
@@ -10205,8 +10193,6 @@ extension L10n {
         public static var addHeading: String { L10n.string("spaces.addHeading", "A new place to connect.") }
         /// Add space
         public static var addSpace: String { L10n.string("spaces.addSpace", "Add space") }
-        /// Your space has been added to the demo.
-        public static var addedToDemo: String { L10n.string("spaces.addedToDemo", "Your space has been added to the demo.") }
         /// One address per line
         public static var addressPerLine: String { L10n.string("spaces.addressPerLine", "One address per line") }
         /// All spaces
@@ -10217,22 +10203,8 @@ extension L10n {
         public static var comeSayHello: String { L10n.string("spaces.comeSayHello", "Come say hello") }
         /// Spaces
         public static var communitySpaces: String { L10n.string("spaces.communitySpaces", "Spaces") }
-        /// Address
-        public static var editAddress: String { L10n.string("spaces.editAddress", "Address") }
-        /// Category
-        public static var editCategory: String { L10n.string("spaces.editCategory", "Category") }
-        /// City
-        public static var editCity: String { L10n.string("spaces.editCity", "City") }
-        /// Description
-        public static var editDescription: String { L10n.string("spaces.editDescription", "Description") }
-        /// Hours
-        public static var editHours: String { L10n.string("spaces.editHours", "Hours") }
-        /// Name
-        public static var editName: String { L10n.string("spaces.editName", "Name") }
-        /// Edit Space
-        public static var editSpace: String { L10n.string("spaces.editSpace", "Edit Space") }
-        /// Could not save this Space. Try again.
-        public static var editSpaceFailed: String { L10n.string("spaces.editSpaceFailed", "Could not save this Space. Try again.") }
+        /// Edit space
+        public static var editSpace: String { L10n.string("spaces.editSpace", "Edit space") }
         /// No spaces match your search.
         public static var emptyNoMatch: String { L10n.string("spaces.emptyNoMatch", "No spaces match your search.") }
         /// There are no spaces yet.
@@ -10279,6 +10251,8 @@ extension L10n {
         public static var spaceSaved: String { L10n.string("spaces.spaceSaved", "Space saved.") }
         /// Space removed from saved.
         public static var spaceUnsaved: String { L10n.string("spaces.spaceUnsaved", "Space removed from saved.") }
+        /// Space updated.
+        public static var spaceUpdated: String { L10n.string("spaces.spaceUpdated", "Space updated.") }
         /// It may have been removed, or it isn’t listed for you.
         public static var unavailableBody: String { L10n.string("spaces.unavailableBody", "It may have been removed, or it isn’t listed for you.") }
         /// This space isn’t available

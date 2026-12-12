@@ -74,10 +74,10 @@ test('a Space owner edits the place and starts its official community @phone', a
   const space = cli.run(['space-create', 'Riverside Studio', '--city', 'Berlin', '--address', 'Riverside Studio', '--coordinates', '52.52,13.405']);
   await page.goto(`/?panel=space:${space.id}#spaces`);
   captions.begin();
-  await page.getByRole('button', { name: 'Edit Space' }).click();
-  const edit = page.getByRole('dialog', { name: 'Edit Space' });
+  await page.getByRole('button', { name: 'Edit space' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit space' });
   await edit.getByLabel('Hours').fill('Sundays, 10 to 16');
-  await edit.getByRole('button', { name: 'Save', exact: true }).click();
+  await edit.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByText('Sundays, 10 to 16')).toBeVisible();
   await page.getByRole('button', { name: 'Communities', exact: true }).click();
   await page.getByRole('button', { name: 'Start a community' }).click();

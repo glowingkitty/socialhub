@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import Modal from "#lib/Modal";
 import { backend } from "#lib/backend";
+import { useGuestAccount } from "#lib/backend/guest";
 import { askAt } from "#lib/notification-ask-flow";
 import type { ItemMedia, PublishProgress } from "#lib/backend/types";
 import { demo, notify } from "#lib/demo";
@@ -69,6 +70,7 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
   useStore();
   useLanguage();
   const id = useId();
+  const guestAccount = useGuestAccount();
   const [step, setStep] = useState(preview?.step ?? 0);
   const body = event?.body;
   const start = fromRfc3339(body?.starts_at ?? event?.startsAt);
@@ -165,6 +167,9 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
     if (external && !validHttps(externalUrl)) return setError(itemError("invalid_external_link"));
     if (!editing && step === 1) { setStep(2); return; }
     if (preview) return;
+    if (guestAccount) { guestAccount("signup"); return; }
+    const events = backend().events;
+    if (!events) { setError(itemError("account_required")); return; }
     if (audience === "invited" && !invitees.length) return setError(itemError("invites_required"));
     if (questions.some((q) => !q.text.trim())) return setError(itemError("question_required"));
     const form = questions.map((q) => ({ id: q.id, text: q.text.trim(), required: q.required }));
@@ -179,7 +184,7 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
     if (draft.place && !draft.place.label) delete draft.place.label;
     setSaving(true);
     try {
-      const result = await backend().events!.save({ body: draft, audience, invitees: audience === "invited" ? invitees : [], media, id: event?.id }, setProgress);
+      const result = await events.save({ body: draft, audience, invitees: audience === "invited" ? invitees : [], media, id: event?.id }, setProgress);
       if (result.status === "blocked") {
         setError(result.reason ? t("events.eventBlockedReason", { reason: result.reason }) : t("events.eventBlocked"));
         return;
@@ -282,8 +287,9 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
               <>
                 <span className="item-address">
                   <label>{t("events.address")}
-                    <input required maxLength={300} value={address} autoComplete="street-address"
-                      onChange={(e) => { setAddress(e.currentTarget.value); setPoint(null); setFound(null); }} />
+                    <input type="search" required maxLength={300} value={address} autoComplete="street-address"
+                      onChange={(e) => { setAddress(e.currentTarget.value); setPoint(null); setFound(null); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void findAddress(); } }} />
                   </label>
                     <button type="button" className="button outline" disabled={searching || address.trim().length < 3} onClick={() => void findAddress()}>
                       {searching ? t("events.searching") : t("events.findOnMap")}
@@ -325,7 +331,7 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
               <small className="item-hint">{t("events.externalHint")}</small>
             </>
           ) : null}
-          <TagEditor {...tags} />
+          <TagEditor {...tags} gathering />
         </div>
         <div className="item-compose-step" hidden={!editing && step !== 2}>
           {!online && (audience === "public" ? (

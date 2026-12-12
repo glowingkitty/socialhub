@@ -11,8 +11,9 @@ public enum SpaceViews {
                          interests: value["interests"].array?.compactMap(\.text), hours: value["hours"].string ?? "",
                          x: 0, y: 0, latitude: value["latitude"].double, longitude: value["longitude"].double,
                          listingSource: ItemViews.decode(value["listing_source"], as: ListingSource.self),
-                         website: value["website"].text, live: true, owned: value["owned"].bool,
-                         meetingPlaces: ItemViews.decode(value["meeting_places"], as: [CommunityPlace].self))
+                         website: value["website"].text, live: true,
+                         meetingPlaces: ItemViews.decode(value["meeting_places"], as: [CommunityPlace].self),
+                         own: value["own"].bool)
     }
 
     /// Open directories list thousands of places: ask for the 500 nearest to `near`
@@ -31,17 +32,19 @@ extension LiveSession {
         return (response["spaces"].array ?? []).compactMap(SpaceViews.item)
     }
 
-    public func updateSpace(_ id: String, details: JSONValue) async throws {
-        try await call("space_update", ["id": .string(id), "details": details])
-    }
-
     public func saveSpace(_ id: String, saved: Bool) async throws {
         _ = try await call("space_save", ["id": .string(id), "saved": .bool(saved)])
     }
 
-    public func createSpace(_ title: String, address: String, interests: [String], meetingPlaces: [String] = []) async throws {
-        _ = try await call("space_create", ["title": .string(title), "address": .string(address),
-                                            "interests": .array(interests.map(JSONValue.string)),
-                                            "meeting_places": .array(meetingPlaces.map { ["address": .string($0)] })])
+    public func writeSpace(_ draft: JSONValue, editing id: String? = nil) async throws -> SpaceItem {
+        guard isSignedIn else { throw CoreError.accountRequired }
+        let result: JSONValue
+        if let id {
+            result = try await call("space_update", ["id": .string(id), "space": draft])
+        } else {
+            result = try await call("space_create", draft)
+        }
+        guard let space = SpaceViews.item(result["space"]) else { throw CoreError("invalid_space_response") }
+        return space
     }
 }

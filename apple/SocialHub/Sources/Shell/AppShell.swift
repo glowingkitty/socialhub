@@ -513,10 +513,6 @@ struct AppShell: View {
                 case .detail(let id):
                     CommunityDetailView(id: id, close: { model.communitySheet = nil }, joined: { model.communityRevision += 1 })
                         .id(id)
-                case .editSpace(let id):
-                    if let space = model.space(id) {
-                        SpaceEditView(space: space, close: { model.communitySheet = nil })
-                    }
                 case nil:
                     EmptyView()
                 }

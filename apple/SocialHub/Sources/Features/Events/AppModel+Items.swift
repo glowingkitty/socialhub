@@ -11,6 +11,7 @@ import SocialHubKit
 /// The composer or dialog of an event or project, shown above the shell.
 enum ItemSheet: Equatable, Identifiable {
     case event(EventItem?)
+    case space(SpaceItem?)
     case project(Project?)
     case report(kind: String, id: String, encrypted: Bool)
     /// The sign-up form of an event with questions (web `SignupForm`).
@@ -18,6 +19,7 @@ enum ItemSheet: Equatable, Identifiable {
 
     var id: String {
         switch self {
+        case .space(let space): "space-\(space?.id ?? "new")"
         case .event(let e): "event-\(e?.id ?? "new")"
         case .project(let p): "project-\(p?.id ?? "new")"
         case .report(let kind, let id, _): "report-\(kind)-\(id)" // i18n-ignore: id
@@ -82,6 +84,8 @@ extension AppModel {
             loadLiveMedia()
             return outcome
         }
+        #if DEBUG
+        guard gatheringFixtures else { throw CoreError.accountRequired }
         let fresh = media.compactMap { if case .new(let m) = $0 { m } else { nil } }
         var next = state
         let saved = try ItemFixtures.saveEvent(body, audience: audience, invitees: invitees,
@@ -95,6 +99,9 @@ extension AppModel {
         }
         state = next
         return ItemSaveOutcome(id: saved, status: PostStatus.published.rawValue, reason: nil)
+        #else
+        throw CoreError.accountRequired
+        #endif
     }
 
     func deleteEvent(_ id: String) async throws {

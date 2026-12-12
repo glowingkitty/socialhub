@@ -363,6 +363,7 @@ check_info() { # $1 Info.plist, rest: required keys
 if (( ios )); then
   step="7. verify iOS app"; log=""
   app="$(app_in SocialHub-iOS)"; [[ -n "$app" ]] || die "no .app in the iOS archive"
+  node frontend/scripts/check-gathering-release.mjs "$app" || die "release bundle contains fixture copy"
   onnx_framework="$app/Frameworks/onnxruntime.framework"
   if [[ -d "$onnx_framework" ]]; then
     minimum_os="$(plist "$onnx_framework/Info.plist" MinimumOSVersion)" \
@@ -398,6 +399,7 @@ fi
 if (( mac )); then
   step="7. verify macOS app"; log=""
   app="$(app_in SocialHub-macOS)"; [[ -n "$app" ]] || die "no .app in the macOS archive"
+  node frontend/scripts/check-gathering-release.mjs "$app" || die "release bundle contains fixture copy"
   entitlements "$app" "$out/macos-entitlements.plist"
   # network.server and audio-input: calls (WebRTC's UDP sockets, the microphone) fail in the sandbox without them.
   for key in com.apple.security.app-sandbox com.apple.security.network.client com.apple.security.network.server \

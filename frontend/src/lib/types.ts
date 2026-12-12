@@ -97,7 +97,7 @@ export interface CommunityPlace {
 }
 
 export interface SpaceItem {
-  owned?: boolean;
+  own?: boolean;
   meetingPlaces?: CommunityPlace[];
 
   listingSource?: ListingSource;

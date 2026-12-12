@@ -15,7 +15,6 @@ struct SpacesScreen: View {
     /// Going/Saved only and the selected interests live in the model (the filter button counts them).
     private var savedOnly: Bool { model.onlyMine.contains(.spaces) }
     private var sort: ListSort { model.listSort(for: .spaces) }
-    @State private var adding = false
 
     /// Everything the list is computed from.
     private struct Inputs: Equatable {
@@ -68,11 +67,7 @@ struct SpacesScreen: View {
                               interestOptions: list.interestOptions,
                               interests: model.interestsBinding(for: .spaces))
                 .offlineBanner(model.offlineFeedNotice)
-            if adding {
-                AddGatheringModal(kind: .space, close: closeAdd)
-                    .transition(.opacity)
-                    .zIndex(5)
-            }
+
         }
         .onAppear { takePendingAdd(); model.refreshSpaces() }
         .onChange(of: model.pendingAdd) { _, _ in takePendingAdd() }
@@ -81,10 +76,7 @@ struct SpacesScreen: View {
     private func takePendingAdd() {
         guard model.pendingAdd == .spaces else { return }
         model.pendingAdd = nil
-        animate(reduced, Motion.small(reduced:)) { adding = true }
-    }
-
-    private func closeAdd() {
-        animate(reduced, Motion.small(reduced:)) { adding = false }
+        guard model.mayComposeGathering() else { return }
+        animate(reduced, Motion.small(reduced:)) { model.itemSheet = .space(nil) }
     }
 }
