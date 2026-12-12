@@ -35,7 +35,13 @@ final class DrawingUITests: SocialHubUITestCase {
         let app = launch(section: "chats")
         waitFor(app.buttons["chat-christopher"])
         app.buttons["chat-christopher"].tap()
-        app.buttons["chat-add-sketch"].tap()
+        let notificationPrompt = app.buttons["notification-ask-not-now"]
+        if notificationPrompt.exists { notificationPrompt.tap() }
+        let sketch = app.buttons["chat-add-sketch"]
+        waitFor(sketch)
+        XCTAssertTrue(sketch.isEnabled, "The fixture chat should allow a sketch")
+        sketch.tap()
+        waitFor(app.buttons["Add sketch"])
         let board = canvas(app)
         waitFor(board)
         for (height, end) in [(0.23, 0.22), (0.45, 0.46), (0.73, 0.72)] {
