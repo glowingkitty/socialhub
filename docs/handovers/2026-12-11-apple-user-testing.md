@@ -28,3 +28,10 @@
 - App Store Connect confirmed the three December 10 reports on build `202612072339`. The map crash trapped while resolving a SwiftUI environment value. A saved-contact photo on a People map pin used a required model lookup inside MapKit-hosted content. The follow-up gives the annotation its model explicitly and makes the photo refresh optional when no model is provided. The existing saved-contact photo test now reopens the map and checks the pin again. The Swift kit built and the changed native files parsed. Simulator reproduction remains open.
 - The voice-call report is tracked in the December 10 direct-call investigation. That work reproduced a staging STUN reachability fault. The original connection's signaling had expired, and paired Apple/browser verification remained open.
 - The login feedback screenshot shows the password entry screen. It does not establish a failing request or an error code. The new-user regression and the remaining native reproduction are still separate evidence.
+
+## December 12 web verification
+
+- `E2B playwright passed 42f2847b9407 2m16s` — 38 checks passed and two skipped across the split pane, People map, post composer and feed cache.
+- `E2B web-core passed 42f2847b9407 12m30s` — Chromium passed the password and email-code flow, direct audio and video after signaling loss, and offline restart.
+- The exported offline recording shows the saved post and chat and a transient `transport_failed` toast. The run did not export a call recording or independently verify public staging STUN reachability.
+- Under the December 12 policy, Simulator checks are skipped while the repository is private. The map follow-up TestFlight request remains in place. The Chromium login and call checks do not reproduce the original Apple reports.
