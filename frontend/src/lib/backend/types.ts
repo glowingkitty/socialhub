@@ -703,7 +703,7 @@ export interface Backend {
   projects?: ProjectsBackend;
   spaces?: {
     refresh(): Promise<void>;
-    create(space: { title: string; address: string; city: string; category: string; description: string; hours: string; interests?: string[]; meeting_places?: { address: string; city?: string }[] }): Promise<void>;
+    create(space: { id?: string; title: string; address: string; city: string; category: string; description: string; hours: string; interests?: string[]; meeting_places?: { address: string; city?: string }[] }): Promise<void>;
     save(id: string, saved: boolean): Promise<void>;
   };
   canSearchPeople?: () => boolean;

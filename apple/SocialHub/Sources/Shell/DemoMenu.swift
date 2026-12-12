@@ -362,8 +362,10 @@ struct DemoMenu: View {
         case .about:
             Text(L10n.Settings.aboutText)
                 .font(.lexend(10.4)).foregroundStyle(theme.muted)
-            ChoiceRow(title: L10n.Settings.samplePopulation, options: model.fixtures.populationOptions.map { ($0, L10n.Settings.populationCount(count: $0)) },
-                      selection: bound.settings.nearbyPeople, identifier: "population")
+            if !model.guest.isLive {
+                ChoiceRow(title: L10n.Settings.samplePopulation, options: model.fixtures.populationOptions.map { ($0, L10n.Settings.populationCount(count: $0)) },
+                          selection: bound.settings.nearbyPeople, identifier: "population")
+            }
             VStack(spacing: 0) {
                 MenuRow(title: L10n.Shell.searchThisSection, trailing: "⌕") {
                     close(); model.overlay = .filter

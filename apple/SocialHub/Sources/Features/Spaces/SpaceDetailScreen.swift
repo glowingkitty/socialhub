@@ -60,7 +60,7 @@ struct SpaceDetailScreen: View {
                 DummyHint(DemoFiller.Hint.space).padding(.bottom, websiteInfo ? 16 : 32)
             }
             if websiteInfo && space.listingSource == nil {
-                Text(L10n.Spaces.noWebsiteSample)
+                Text(space.live == true ? L10n.Spaces.noWebsite : L10n.Spaces.noWebsiteSample)
                     .font(.lexend(12))
                     .foregroundStyle(theme.muted)
                     .padding(.bottom, 16)

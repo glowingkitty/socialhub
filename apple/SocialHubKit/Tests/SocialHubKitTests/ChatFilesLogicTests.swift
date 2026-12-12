@@ -158,6 +158,7 @@ extension LiveSessionTests {
                                    duration: 3.4, waveform: Array(repeating: 100, count: 64))
         var pdf = ChatFileUpload(kind: .file, data: Data("%PDF-1.4".utf8), filename: "Plan.pdf", mime: "application/pdf")
         pdf.pages = 2
+        pdf.thumbnail = Data([0xff, 0xd8, 0xff, 0xd9])
         pdf.summary = ["The workshop starts at ten."]
         var progress: [(Int, Int)] = []
         _ = try await session.sendMedia("c1", text: "", items: [], files: PostDraftStore.temporary().files,
@@ -172,6 +173,7 @@ extension LiveSessionTests {
         XCTAssertEqual(media[1]["pages"].int, 2)
         XCTAssertEqual(media[1]["summary"].array?.compactMap(\.text), pdf.summary)
         XCTAssertTrue(begins.allSatisfy { $0.args["summary"] == .null })
+        XCTAssertNotNil(bridge.args(of: "media_preview"))
         XCTAssertFalse(progress.isEmpty)
         // Guests can't send voice messages or files.
         let guest = makeSession(profile: "bo")
@@ -220,4 +222,18 @@ extension LiveSessionTests {
         XCTAssertFalse(PostDocument(filename: "schedule.xlsm", size: 12, mime: "").allowsPublic)
     }
 
+}
+
+extension LiveSessionTests {
+    func testCreatingSpaceRequestsAnAtomicSaveForTheSignedInAccount() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        try await session.createSpace("Workshop", address: "19 Workshop Lane", interests: ["repair"],
+                                      meetingPlaces: ["21 Workshop Lane"], id: "client-retry-id")
+        let create = try XCTUnwrap(bridge.args(of: "space_create"))
+        XCTAssertEqual(create["id"], "client-retry-id")
+        XCTAssertEqual(create["save_to_account"], true)
+        XCTAssertEqual(create["interests"].array?.compactMap(\.text), ["repair"])
+        XCTAssertNil(bridge.args(of: "space_save"))
+    }
 }

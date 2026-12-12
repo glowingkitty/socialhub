@@ -106,6 +106,9 @@ final class EventsUITests: SocialHubUITestCase {
         waitFor(app.staticTexts["A new place to connect."])
         // Like the web dialog, nothing is typed into until a field is tapped (no keyboard).
         waitFor(app.textFields["add-gathering-title"])
+        XCTAssertFalse(app.staticTexts["Added only to this browser demo."].exists)
+        XCTAssertFalse(app.buttons["add-gathering-submit"].isEnabled)
+        snapshot(app, "spaces-add")
         app.buttons["close-add"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "add-gathering").firstMatch.waitForNonExistence(timeout: 2))
     }

@@ -190,6 +190,7 @@ export default function AppShell({
     searchOpen: false,
     adding: false,
     newTitle: "",
+    spaceAttempt: undefined as { payload: string; id: string } | undefined,
     newDate: REAL_BACKEND ? "" : "2026-10-30",
     newTime: REAL_BACKEND ? "" : "18:00–21:00",
     newEndTime: "",
@@ -636,8 +637,14 @@ export default function AppShell({
       const title = state.newTitle.trim();
       const description = state.newDescription.trim();
       const interests = state.newInterests.map((item) => item.key);
+      const space = { title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim(), interests, meeting_places: meetingPlaces.map((address) => ({ address })) };
+      if (!space.address) return;
+      const payload = JSON.stringify(space);
+      const attempt = state.spaceAttempt?.payload === payload ? state.spaceAttempt : { payload, id: crypto.randomUUID() };
+      state.spaceAttempt = attempt;
       const create = async () => {
-        await data.spaces!.create({ title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim(), interests, meeting_places: meetingPlaces.map((address) => ({ address })) });
+        await data.spaces!.create({ ...space, id: attempt.id });
+        state.spaceAttempt = undefined;
         state.adding = false;
         state.newTitle = "";
         state.newDescription = "";
@@ -1089,7 +1096,7 @@ export default function AppShell({
                   id: "about", label: t("settings.groupAbout"), icon: "about",
                   content: <>
                     <p className="sc-appshell">{t("settings.aboutText")}</p>
-              <label className={["sc-appshell"].filter(Boolean).join(" ")}>
+              {!REAL_BACKEND && <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {t("settings.samplePopulation")}
                 <select
                   aria-label={t("settings.samplePopulation")}
@@ -1108,7 +1115,7 @@ export default function AppShell({
                     </Fragment>
                   ))}
                 </select>
-              </label>
+              </label>}
               <button
                 onClick={() => {
                   state.searchOpen = !state.searchOpen;

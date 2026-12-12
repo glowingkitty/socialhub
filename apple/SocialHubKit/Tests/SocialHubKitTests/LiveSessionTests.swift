@@ -287,6 +287,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 return ["id": .string(id)]
             case "group_add", "group_remove", "group_rename", "group_role", "group_photo_set", "group_maintain": return [:]
             // Chat photos and videos (docs/specs/chat-media.md): one chunk per file.
+            case "space_create": return ["id": args["id"]]
             case "media_begin": return ["handle": .string("h\(calls.count)"), "chunks": 1]
             case "media_upload_part": return ["done": 1, "total": 1, "complete": true]
             case "media_preview", "media_feed", "media_poster", "media_keyframe", "media_discard": return [:]
