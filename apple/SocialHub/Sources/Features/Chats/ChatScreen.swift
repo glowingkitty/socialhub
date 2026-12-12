@@ -694,6 +694,7 @@ struct ChatMessageLog: View {
     @State private var viewportHeight: CGFloat = 0
     @State private var scrollPosition = ScrollPosition()
     @State private var started = false
+    @State private var resumedTabScroll = false
 
     private struct LogGeometry: Equatable {
         var top: CGFloat
@@ -848,7 +849,8 @@ struct ChatMessageLog: View {
                 }
             }
             .onChange(of: firstUnread) { _, id in
-                if id != nil { reader.scrollTo(Self.unreadDivider, anchor: .top) }
+                // A live read cursor can arrive after restoring the tab's reading position.
+                if id != nil && !resumedTabScroll { reader.scrollTo(Self.unreadDivider, anchor: .top) }
             }
             .onChange(of: playingMessage) { _, id in
                 guard let id else { return }
@@ -863,6 +865,7 @@ struct ChatMessageLog: View {
             .transformAnchorPreference(key: MessageBubbleBounds.self, value: .bounds) { $0[MessageBubbleBounds.log] = $1 }
             .onAppear {
                 if model.returningToTab, let saved = model.chatScrolls[conversation.id] {
+                    resumedTabScroll = true
                     if saved.atBottom { scrollPosition.scrollTo(edge: .bottom) }
                     else { scrollPosition.scrollTo(y: saved.top) }
                 } else if firstUnread != nil {
