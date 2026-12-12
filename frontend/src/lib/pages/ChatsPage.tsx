@@ -1424,7 +1424,8 @@ export default function ChatsPage({
                           progress={speechOwner ? speech.progress : undefined} error={speechOwner ? speech.error : undefined}
                           confirmation={speechOwner && speech.confirmation}
                           onPlay={() => speaking ? stopSpeech() : requestSpeech({ ...slot,
-                            messages: () => demo.conversations.find((chat) => chat.id === slot.chatId)?.messages ?? [],
+                            chat: () => demo.conversations.find((chat) => chat.id === slot.chatId),
+                            sender: (item) => item.authorId === "me" ? demo.me.name : groupChat ? personById(item.authorId).name : selected.title,
                           })}
                           onConfirm={confirmSpeechDownload} onDismiss={dismissSpeechDownload} onCancel={cancelSpeechDownload} /> : undefined}
                         animateSend={animatedSends.has(message.id) ? () => animatedSends.delete(message.id) : undefined}
