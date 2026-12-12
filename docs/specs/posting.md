@@ -445,6 +445,24 @@ Signed-in readers receive the pins in the first author page according to the sam
 hide rules as the chronological posts. Signed-out readers see public pins. Profiles put pinned
 cards first, newest pin first, and show each post once. The general feed stays chronological.
 
+## Public polls and questionnaires
+
+The composer’s More menu adds a poll. A poll has one question, and a questionnaire has up to
+five. Each question offers two to six choices. The caption is optional, and the first question
+identifies a captionless poll in the latest-post row. Select Everyone to publish. The normal
+public moderation check includes all questions and choices. Profile pins work for polls.
+
+A signed-in account submits one choice for each question in a single ballot. Submitting again
+replaces that account’s answers. Signed-out readers see aggregate counts. No reader receives
+another account’s answers. Once published, the questions and choices stay fixed so results keep
+their meaning. The caption and location follow the normal edit rules.
+
+The signed public post body carries `poll: {questions: [{prompt, options}]}`.
+`GET /posts/{id}/poll` returns `{totals, answers}`. The server returns the current account’s
+answers when it has voted. `PUT /posts/{id}/poll` accepts its complete ballot as
+`{answers: [choiceIndex, ...]}` and returns updated counts. Both use the shared Rust client
+through the web and Apple bindings.
+
 ## Editing
 
 Authors can change the text or location of their posts. Comments are editable text.

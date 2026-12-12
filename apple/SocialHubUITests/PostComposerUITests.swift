@@ -44,7 +44,8 @@ final class PostComposerUITests: SocialHubUITestCase {
 
         let app = preview("questionnaire")
         element(app, "share-post").tap()
-        let latest = app.buttons["latest-own-row"].firstMatch
+        let latest = app.buttons.matching(identifier: "latest-own-row")
+            .matching(NSPredicate(format: "label CONTAINS %@", "What should we call the neighbourhood garden?")).firstMatch
         waitFor(latest)
         latest.tap()
         let first = app.buttons["post-poll-choice-0-0"]
