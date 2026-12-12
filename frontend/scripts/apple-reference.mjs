@@ -485,6 +485,12 @@ export const STATES = [
     measure: [".mention-picker", ".mention-option", ".mention-badge", ".composer-wrap"] },
   { id: "chat-mention-received", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "mentions" },
     measure: [".mention-inline", ".mention-card", ".bubble"] },
+  // Shared posts (docs/specs/chat-shared-items.md; ChatSharedItemsUITests): a post card in the
+  // bubble, and the neutral card for a post the reader may not see.
+  { id: "chat-shared-post", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "sharedPost" },
+    measure: [".shared-post-card", ".shared-post-avatar", ".shared-post-media", ".bubble"] },
+  { id: "chat-shared-post-unavailable", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "sharedPostUnavailable" },
+    measure: [".shared-post-card", ".bubble"] },
   { id: "chat-group-jump-latest", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Friday Makers"]',
     steps: [{ click: '.chat-pinned-message', waitFor: ".chat-jump-latest" }],

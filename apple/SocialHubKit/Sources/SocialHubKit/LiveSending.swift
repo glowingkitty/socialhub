@@ -20,11 +20,13 @@ struct PendingSend: Equatable, Sendable {
     var mentions: [ChatMention] = []
     /// A reply to a profile picture (docs/specs/profile-picture-history.md).
     var pictureReply: PictureReply? = nil
+    /// A shared post, event, space or project (docs/specs/chat-shared-items.md).
+    var shared: SharedItem? = nil
 
     static func == (a: PendingSend, b: PendingSend) -> Bool {
         a.chatId == b.chatId && a.message == b.message && a.file?.name == b.file?.name && a.file?.bytes == b.file?.bytes
             && a.replyTo == b.replyTo && a.linkPreview == b.linkPreview && a.sticker == b.sticker && a.mentions == b.mentions
-            && a.pictureReply == b.pictureReply
+            && a.pictureReply == b.pictureReply && a.shared == b.shared
     }
 }
 
@@ -101,6 +103,7 @@ extension LiveSession {
             if let sticker = pending.sticker { object["sticker"] = ["id": .string(sticker.id), "alt": .string(sticker.alt)] }
             if !pending.mentions.isEmpty { object["mentions"] = .array(pending.mentions.map(\.wire)) }
             if let reply = pending.pictureReply { object["picture_reply"] = reply.wire }
+            if let shared = pending.shared, pending.file == nil { object["shared"] = shared.wire }
             args = .object(object)
         }
         do {
@@ -112,7 +115,7 @@ extension LiveSession {
             pendingSends.removeAll { $0.message.id == id }
             if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].messages.removeAll { $0.id == id } }
             queueSend(pending.message.text, in: chatId, replyTo: pending.replyTo, linkPreview: pending.linkPreview,
-                      mentions: pending.mentions, id: id)
+                      mentions: pending.mentions, shared: pending.shared, id: id)
             return
         } catch {
             guard pendingSends.contains(where: { $0.message.id == id }) else { return }

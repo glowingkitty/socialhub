@@ -220,11 +220,16 @@ struct MessageBubble: View {
                     } else if let attachment = message.attachment {
                         Text(message.text.isEmpty ? L10n.Watch.fileLine(name: attachment) : L10n.Watch.textWithFile(text: message.text, name: attachment))
                             .font(WatchFont.lexend(14, .medium))
-                    } else if message.sticker == nil, !message.text.isEmpty {
+                    } else if message.sticker == nil, !message.text.isEmpty, SharedItems.messageShared(message) == nil {
+                        // A shared item's link: the chip below shows it instead.
                         Text(message.text).font(WatchFont.lexend(14, .medium))
                     }
                     Spacer(minLength: 0)
                     Text(message.time).font(WatchFont.lexend(10, .medium)).foregroundStyle(WatchColor.muted)
+                }
+                // A shared post, event, space or project (docs/specs/chat-shared-items.md).
+                if let shared = SharedItems.messageShared(message) {
+                    SharedItemChip(item: shared)
                 }
                 // Spaces and events named with "@" (docs/specs/chat-mentions.md): tappable chips.
                 ForEach(mentions) { mention in
@@ -255,7 +260,8 @@ struct MessageBubble: View {
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(mine ? WatchColor.accentSoft : WatchColor.surfaceStrong))
             .frame(maxWidth: 160, alignment: mine ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
-            .accessibilityElement(children: (group && !mine) || !mentions.isEmpty ? .contain : .combine)
+            .accessibilityElement(children: (group && !mine) || !mentions.isEmpty || SharedItems.messageShared(message) != nil
+                                  ? .contain : .combine)
             .onLongPressGesture {
                 if mine && message.isUnsent { confirmingDelete = true }
             }
@@ -292,6 +298,103 @@ struct MessageBubble: View {
     private var mentions: [ChatMention] {
         guard message.details?.deleted != true, message.sticker == nil else { return [] }
         return ChatMentions.inText(message.text, message.details?.mentions ?? [])
+    }
+}
+
+/// A shared post, event, space or project under the message (docs/specs/chat-shared-items.md; iOS
+/// SharedPostCardView, MentionCard): mark or photo thumbnail, author or name, one line of text or
+/// detail; "Not available" / "Post deleted" when so. Opens the post or item when it is here.
+struct SharedItemChip: View {
+    @Environment(WatchModel.self) private var model
+    let item: SharedItem
+
+    private enum Shown {
+        case post(Post)
+        case snapshot
+        case gone(deleted: Bool)
+        case gathering(ChatMention?)
+    }
+
+    private var shown: Shown {
+        guard item.kind == .post else {
+            let found: ChatMention? = switch item.kind {
+            case .event: model.allEvents.first { $0.id == item.id }.map { ChatMentions.mention($0) }
+            case .space: model.allSpaces.first { $0.id == item.id }.map { ChatMentions.mention($0) }
+            default: nil
+            }
+            return .gathering(found ?? item.mention)
+        }
+        let post = model.post(item.id)
+        let author = post.flatMap { model.person($0.authorId) }
+        let own = post.map { $0.authorId == "me" || $0.authorId == model.state.me.id } ?? false
+        // Accounts: the watch holds only some posts, so one it lacks shows the snapshot.
+        if post == nil, model.live != nil { return item.hasSnapshot ? .snapshot : .gone(deleted: false) }
+        switch SharedItems.demoState(item, post: post, author: author, own: own) {
+        case .available(let post): return .post(post)
+        case .deleted: return .gone(deleted: true)
+        default: return .gone(deleted: false)
+        }
+    }
+
+    var body: some View {
+        switch shown {
+        case .post(let post):
+            Button { model.path.append(.comments(post.id)) } label: {
+                row(mark: model.mediaPath(post), symbol: "text.bubble",
+                    title: model.person(post.authorId)?.name ?? item.author ?? "", line: post.text)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.Sharing.a11yOpenPost(name: model.person(post.authorId)?.name ?? item.author ?? ""))
+            .accessibilityIdentifier("watch-shared-post-\(item.id)")
+        case .snapshot:
+            row(mark: nil, symbol: "text.bubble", title: item.author ?? "", line: item.text ?? "")
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("watch-shared-post-\(item.id)")
+        case .gone(let deleted):
+            row(mark: nil, symbol: deleted ? "trash" : "lock", title: deleted ? L10n.Sharing.postDeleted : L10n.Sharing.unavailableShort,
+                line: "", muted: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier(deleted ? "watch-shared-post-deleted" : "watch-shared-post-unavailable")
+        case .gathering(let mention):
+            if let mention {
+                Button {
+                    model.path.append(mention.kind == .space ? .space(mention.id) : .event(mention.id))
+                } label: {
+                    row(mark: nil, symbol: mention.kind == .space ? "house" : mention.kind == .project ? "paperplane" : "calendar",
+                        title: mention.name, line: ChatMentions.detail(mention))
+                }
+                .buttonStyle(.plain)
+                .disabled(mention.kind == .project)
+                .accessibilityLabel(mention.kind == .project ? mention.name : mention.accessibilityOpenLabel)
+                .accessibilityIdentifier("watch-shared-\(mention.kind.rawValue)-\(mention.id)")
+            }
+        }
+    }
+
+    private func row(mark: String?, symbol: String, title: String, line: String, muted: Bool = false) -> some View {
+        HStack(spacing: 6) {
+            if let mark, WatchPhoto.canShow(mark, model: model) {
+                WatchPhoto(path: mark, name: item.id, initials: false)
+                    .frame(width: 26, height: 26)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            } else {
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(muted ? WatchColor.muted : WatchColor.accent)
+                    .frame(width: 18)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(WatchFont.lexend(12, .semibold)).lineLimit(1)
+                    .foregroundStyle(muted ? WatchColor.muted : WatchColor.ink)
+                if !line.isEmpty {
+                    Text(line.replacingOccurrences(of: "\n", with: " ")).font(WatchFont.lexend(10, .medium))
+                        .foregroundStyle(WatchColor.muted).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 7).padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(WatchColor.surface))
     }
 }
 

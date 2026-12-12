@@ -242,7 +242,9 @@ export interface ChatBackend {
   groups?: GroupBackend;
   read(id: string): Promise<void>;
   /** `messageId`: the local bubble's id (a UUID v4); the sent message keeps it (docs/specs/chat-sending.md). */
-  send(id: string, text: string, file?: File, replyTo?: string, preview?: import("../types").LinkPreview, mentions?: import("../types").MessageMention[], messageId?: string, signal?: AbortSignal, pictureReply?: PictureReply): Promise<void>;
+  send(id: string, text: string, file?: File, replyTo?: string, preview?: import("../types").LinkPreview, mentions?: import("../types").MessageMention[], messageId?: string, signal?: AbortSignal, pictureReply?: PictureReply,
+    /** A shared post, event, space or project (docs/specs/chat-shared-items.md). */
+    shared?: import("../types").SharedItem): Promise<void>;
   messageAction?(id: string, action: import("../types").MessageAction): Promise<void>;
   forwardMessage?(id: string, message: string, destination: string): Promise<void>;
   download(chatId: string, messageId: string, name: string): Promise<void>;
@@ -450,6 +452,8 @@ export interface PostsBackend {
   schedules?: () => Promise<import("../scheduled-messages").MessageSchedules>;
   scheduleBuffer?: (id: string, channels: string[]) => Promise<boolean>;
   get?(id: string): Promise<import("../types").Post | null>;
+  /** A post shared into a chat, as this reader may see it now (docs/specs/chat-shared-items.md). */
+  sharedPost?(id: string): Promise<import("../shared-items").SharedPostState>;
   refresh?: () => Promise<void>;
   publish(post: { text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[]; paidPartnership?: boolean; scheduleAt?: string },
     progress?: (progress: PublishProgress) => void): Promise<PublishResult | string | undefined>;

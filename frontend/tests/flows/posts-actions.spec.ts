@@ -84,8 +84,10 @@ test('feed and profile have three actions, with mutually exclusive centered pane
   for (const [id, title] of [['christopher', 'Christopher'], ['lena', 'Lena']]) {
     await page.goto(`/?panel=chat:${id}#chats`);
     const chat = page.getByRole('region', { name: `Conversation with ${title}`, exact: true });
-    // The link shows as a preview named by its host; find it by its address.
-    await expect(chat.getByRole('log', { name: 'Messages' }).locator(`a[href="${link}"]`).first()).toBeVisible();
+    // The shared post shows as a post card, not a link preview (docs/specs/chat-shared-items.md).
+    const card = chat.getByRole('log', { name: 'Messages' }).getByTestId('shared-post-card').last();
+    await expect(card).toContainText('A table full');
+    await expect(card.getByRole('button', { name: 'Open post by Marco' })).toBeVisible();
   }
   await page.goto(link);
   await expect(page.getByRole('region', { name: 'Post details' }).locator('.post-text')).toContainText('A table full');

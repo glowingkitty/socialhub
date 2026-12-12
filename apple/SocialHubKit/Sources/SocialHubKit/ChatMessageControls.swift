@@ -52,6 +52,8 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
     public var linkPreview: ChatLinkPreview?
     /// Spaces and events named with "@" (docs/specs/chat-mentions.md).
     public var mentions: [ChatMention]?
+    /// A shared post, event, space or project (docs/specs/chat-shared-items.md).
+    public var shared: SharedItem?
     public var edited: Bool?
     public var editedAt: Int?
     public var deleted: Bool?
@@ -75,6 +77,7 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
         linkPreview = ChatLinkPreview(wire: wire["link_preview"])
         let mentions = (wire["mentions"].array ?? []).compactMap(ChatMention.init(wire:))
         self.mentions = mentions.isEmpty ? nil : mentions
+        shared = SharedItem(wire: wire["shared"])
         edited = wire["edited"].bool
         editedAt = wire["edited_at"].int
         deleted = wire["deleted"].bool

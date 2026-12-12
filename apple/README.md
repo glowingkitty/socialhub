@@ -215,6 +215,17 @@ App Store Connect manages the distribution territories. For French App Store dis
 upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
+- Shared posts, events, spaces and projects in chats (12 Dec 2026, docs/specs/chat-shared-items.md).
+  New: kit `SharedItemsTests` (public snapshot with excerpt and media, no content for met and
+  close-friends posts on send and read, malformed references dropped, details decoding, gathering
+  snapshots, bare-link fallback, bubble choice, demo audience rule and deleted vs unavailable, core
+  `shared_post` answers, card content, "Show more" after 4 lines); UI `ChatSharedItemsUITests`
+  (share a public post to Lena, the card in the chat, "Show more", tap opens the post; a link to a
+  post that isn't here shows the neutral card, which opens nothing; screenshot
+  `<device>-light-chat-shared-post` against the web state `chat-shared-post`). Kit and kit tests
+  compiled on Linux (`swift build --build-tests`; Linux XCTest can't list the kit's `@MainActor`
+  tests, so none ran); app, Watch and UI test files not compiled here. No Apple tests on the Mac.
+
 - `PeopleFiltersTests` checks reciprocity, private birth years and independent Public and Private
   values. `PeopleUITests.testFilterSheetAndProfileSetupScroll` covers the filter header and footer,
   scrolls to the languages prompt, and captures `people-filter` and `people-filter-setup` against
@@ -3404,6 +3415,25 @@ highlight, tap targets and "not available" copy. Remaining differences:
   the web also follows the caret when you go back and type "@" in the middle of a draft.
 - Watch: no "@" picker: the Watch writes through the system text entry (`TextFieldLink`), which
   returns the finished text, so there is no typing to follow; received mentions are chips.
+
+## Shared posts in chats (12 Dec 2026)
+
+Owner bug: a post shared to someone through a chat showed a generic link preview. Web first (core
+`shared_items.rs`, `chat_send` `shared`, `shared_post`; web `shared-items.ts`, `SharedPostCard`),
+then iOS, iPadOS and macOS (kit `SharedItems.swift`, `ChatMessageDetails.shared`, `LiveSession.send`
+`shared:`, `LiveSession.sharedPost`; app `SharedPostCardView.swift`, `MessageBubble` (post card, or
+the mention card for events, spaces and projects), `RecentShareChats` `shared` from `PostShare` and
+`GatheringShareButton`, `AppModel.sharedPostState`/`loadSharedPost`) and watchOS (`SharedItemChip`
+in `WatchChatViews.swift`). Parity pass against the web `SharedPostCard.tsx`/`.css` (state
+`chat-shared-post`): same header (28pt avatar, name, "time · place", 16pt audience icon), 4-line
+text with "Show more"/"Show less", 4:3 media at most 220pt with the compact AI label, play mark and
+"+N", dashed neutral card with lock or trash mark, tap anywhere opens the post. Remaining differences:
+- Allowed: haptic on opening the post.
+- Snapshot avatar: the web draws the generated avatar from `author_id` (or `shared:<name>`); Apple
+  uses the same id with `Avatar`, which shows the generated avatar only where `GeneratedAvatars`
+  allows it, else an initials/placeholder fill.
+- Watch: a compact chip (thumbnail or mark, author or name, one line); a post the Watch doesn't hold
+  shows the sender's snapshot (accounts) instead of asking the core, and opens nothing.
 
 ## Disappearing messages (6 Dec 2026)
 

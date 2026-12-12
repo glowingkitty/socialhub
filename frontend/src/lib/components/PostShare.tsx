@@ -8,6 +8,7 @@ import ShareRecipients from "./ShareRecipients";
 import ShareActions from "./ShareActions";
 import { backend } from "#lib/backend";
 import { shortPostLink } from "#lib/post-share-route";
+import { postSnapshot } from "#lib/shared-items";
 import { rememberShareLinkWarning, shareLinkWarned } from "#lib/share-link";
 import type { Post } from "#lib/types";
 import Icon from "./Icon";
@@ -103,7 +104,7 @@ export default function PostShare({ post, own, publicVisitor }: Props) {
         </p>
       ) : null}
       {!encrypted && !guest && !publicVisitor && <ShareActions link={shortPostLink(post.id)} />}
-      {chats.length ? <ShareRecipients chats={chats} link={shortPostLink(post.id)} />
+      {chats.length ? <ShareRecipients chats={chats} link={shortPostLink(post.id)} shared={postSnapshot(post, own ? demo.me : personById(post.authorId))} />
         : !own && post.audience === "met" ? <p className="post-share-note">{t("posts.shareMetNote")}</p>
         : !canLink ? <p className="post-share-note">{t("posts.shareAuthorOnly")}</p> : null}
       {stopping ? <StopSharingDialog post={post} onClose={() => setStopping(false)} onStopped={() => { sessionLinks.delete(post.id); setLink(""); }} /> : null}

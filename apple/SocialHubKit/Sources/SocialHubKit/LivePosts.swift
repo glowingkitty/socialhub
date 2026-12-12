@@ -435,6 +435,13 @@ extension LiveSession {
         return mapPosts(response["posts"].array ?? []).first
     }
 
+    /// A post shared into a chat, as this reader may see it now (core `shared_post`,
+    /// docs/specs/chat-shared-items.md). Throws on network errors: the card keeps its snapshot.
+    public func sharedPost(_ id: String) async throws -> SharedPostState {
+        let result = try await call("shared_post", ["id": .string(id)])
+        return SharedItems.state(result) { self.mapPosts([$0]).first }
+    }
+
     /// Reloads the newest page of the account's feed (web `refreshFeed`).
     public func refreshFeed() async throws {
         guard phase == .signedIn else { return }

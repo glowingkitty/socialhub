@@ -937,7 +937,8 @@ struct ChatMessageLog: View {
                               jump: { if let id = message.details?.replyTo { jump(id) } },
                               expire: { expireMedia(message.id) },
                               onAuthor: groupSender ? { openAuthor(message.authorId) } : nil,
-                              onMention: { openMention($0) })
+                              onMention: { openMention($0) },
+                              onSharedPost: { openSharedPost($0) })
                     .modifier(OutgoingMessageMotion(id: message.id))
                     .allowsHitTesting(selection == nil)
                 if !own { selectionCheck(message) }
@@ -1037,6 +1038,13 @@ struct ChatMessageLog: View {
         }
     }
 
+    /// A post shared in the chat (docs/specs/chat-shared-items.md): the normal full-screen post view.
+    private func openSharedPost(_ id: String) {
+        guard selection == nil else { return }
+        Haptics.tap()
+        animate(reduced, Motion.page(reduced:)) { model.push(.post(id)) }
+    }
+
     private func openAuthor(_ id: String) {
         guard id != "me", selection == nil else { return }
         Haptics.tap()
@@ -1125,6 +1133,8 @@ struct MessageBubble: View {
     var onAuthor: (() -> Void)? = nil
     /// A mentioned space or event opens its page (docs/specs/chat-mentions.md).
     var onMention: ((ChatMention) -> Void)? = nil
+    /// A shared post opens in the full-screen post view (docs/specs/chat-shared-items.md).
+    var onSharedPost: ((String) -> Void)? = nil
     private var canSpeak: Bool { chat?.request == nil && chat != nil && ReadAloud.text(message) != nil }
     private var downloadingSpeech: Bool {
         let player = ReadAloudPlayer.shared
@@ -1159,7 +1169,7 @@ struct MessageBubble: View {
             return .handled
         })
         // Keep links and media controls independently reachable.
-        .accessibilityElement(children: message.sticker == nil && linkAddress == nil && message.callTranscript == nil
+        .accessibilityElement(children: message.sticker == nil && linkAddress == nil && sharedItem == nil && message.callTranscript == nil
                               && onAuthor == nil && !canSpeak && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
@@ -1248,7 +1258,15 @@ struct MessageBubble: View {
             } else if message.callTranscript == nil, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
 
                 GridRow {
-                    if let linkAddress {
+                    // A shared post: its card; a shared event, space or project: the mention card
+                    // (docs/specs/chat-shared-items.md). The link stays in the text for older apps.
+                    if let sharedItem, sharedItem.kind == .post {
+                        SharedPostCardView(item: sharedItem, width: min(320, maxWidth * 0.82), onOpen: onSharedPost)
+                            .padding(.bottom, 1.6)
+                    } else if let sharedMention {
+                        MentionCard(mention: sharedMention, onOpen: onMention)
+                            .frame(width: min(300, maxWidth * 0.82))
+                    } else if let linkAddress {
                         ChatLinkCard(url: linkAddress, preview: message.details?.linkPreview)
                     } else {
                         Text(messageText)
@@ -1369,6 +1387,16 @@ struct MessageBubble: View {
         components.host = mention.kind.rawValue
         components.path = "/" + mention.id
         return components.url
+    }
+
+    /// The post, event, space or project shared in this message, or a bare link of this app to one.
+    private var sharedItem: SharedItem? { SharedItems.messageShared(message) }
+
+    /// A shared event, space or project as the mention card shows it: as this device has it, else
+    /// the sender's snapshot (nil: only its link, which stays a link card).
+    private var sharedMention: ChatMention? {
+        guard let item = sharedItem, item.kind != .post else { return nil }
+        return model.gatheringMention(kind: item.kind.rawValue, id: item.id) ?? item.mention
     }
 
     private var linkAddress: URL? {

@@ -7,7 +7,7 @@ Status: implemented 2026-12-12 (core, server, web, iOS/iPadOS/macOS, watchOS). O
 
 - **Post card.** A post shared through Share → a recent chat shows as a post card in the chat
   bubble: the author's avatar and name, the time, the place, the text (up to 4 lines, then
-  "Show more", which expands the text in the bubble), the first photo or video as a thumbnail
+  "Show more", shown only when the clamp actually hides text, which expands it in the bubble), the first photo or video as a thumbnail
   with a "+N" badge when the post has more, the audience icon (public, met, close friends)
   and the AI label when the post's media is likely AI-generated. Tapping the card opens the post
   in the normal full-screen post view. The link stays in the message text for older apps; the
@@ -22,7 +22,9 @@ Status: implemented 2026-12-12 (core, server, web, iOS/iPadOS/macOS, watchOS). O
   a met or close-friends post shows only the author and the audience icon.
 - **Events, spaces and projects** shared from their Share sheet show the mention card
   (docs/specs/chat-mentions.md): mark or cover, name, date and venue or area. Tapping opens the
-  page; an item the reader can't see says "This event isn't available" (and so on).
+  page; an item the reader can't see says "This event isn't available" (and so on). A link to an
+  event, space or project this device doesn't know and that came without a snapshot stays a link
+  card.
 - **Older messages.** A message that is only a link to a post of this app (`/p/<id>`) or to an
   event, space or project (`/?panel=event:<id>`) shows the same card, with no snapshot.
 - **Watch.** A compact card under the message: mark (photo thumbnail or item mark), author or

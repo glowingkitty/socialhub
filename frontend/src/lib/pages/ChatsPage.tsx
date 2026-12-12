@@ -88,7 +88,7 @@ import ChatInfo from "#lib/components/ChatInfo";
 import DisappearingPicker from "#lib/components/DisappearingPicker";
 import { canChangeDisappearing, disappearingTopLine, disappearingAdminsOnly, pruneExpired, setDemoDisappearing, stampDemoChat } from "#lib/disappearing";
 import { blockFromChat, isBlocked, unblockPerson } from "#lib/blocks";
-import type { ChatMedia, ChatMediaPolicy, LinkPreview, Message, MessageAction, MessageMention } from "#lib/types";
+import type { ChatMedia, ChatMediaPolicy, LinkPreview, Message, MessageAction, MessageMention, SharedItem } from "#lib/types";
 import { applyFixtureMessageAction } from "#lib/fixture-messages";
 import { deletePhoto } from "#lib/photo-store";
 import { ChatMessageActions, ChatMessageDialog, isUnsent, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
@@ -732,6 +732,15 @@ export default function ChatsPage({
   function openMention(mention: MessageMention) {
     if (panel || inShell) openPanel({ kind: mention.kind, id: mention.id });
     else void goto(sectionHref(mention.kind === "space" ? "spaces" : "events", { query: { panel: `${mention.kind}:${mention.id}` } }));
+  }
+  /** A shared post opens full screen; a shared event, space or project opens its page (docs/specs/chat-shared-items.md). */
+  function openShared(item: SharedItem) {
+    if (item.kind !== "post") {
+      openMention({ kind: item.kind, id: item.id, name: item.name ?? "" });
+      return;
+    }
+    if (panel || inShell) openPanel({ kind: "post", id: item.id });
+    else void goto(sectionHref("posts", { query: { panel: `post:${item.id}` } }));
   }
   function openPersonProfile(id: string) {
     if (panel || inShell) openPanel({ kind: "profile", id });
@@ -1428,6 +1437,7 @@ export default function ChatsPage({
                         authorColor={authorColors?.get(message.authorId)}
                         onAuthor={author ? () => openPersonProfile(message.authorId) : undefined}
                         onMention={openMention}
+                        onShared={openShared}
                       ></MessageBubble>
                       {remoteChats && message.authorId === "me" ? (() => {
                         // Media show their own progress and retry in the grid.

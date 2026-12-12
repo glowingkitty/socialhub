@@ -10,8 +10,10 @@ import type { Message } from "#lib/types";
 import StickerMessage from "./StickerMessage";
 import ChatLinkCard from "./ChatLinkCard";
 import MentionCard from "./MentionCard";
+import SharedItemCard from "./SharedItemCard";
+import { messageShared } from "#lib/shared-items";
 import { mentionParts, mentionsInText } from "#lib/chat-mentions";
-import type { MessageMention } from "#lib/types";
+import type { MessageMention, SharedItem } from "#lib/types";
 import { t } from "#lib/i18n";
 interface Props {
   /** The chat (own-pack stickers decrypt from the message; sticker reports name the chat). */
@@ -29,6 +31,8 @@ interface Props {
   quote?: ReactNode;
   /** Tapping a mentioned space or event opens its page. */
   onMention?: (mention: MessageMention) => void;
+  /** Tapping a shared post opens it full screen; events, spaces and projects open their page. */
+  onShared?: (item: SharedItem) => void;
 }
 export default function MessageBubble(props: Props) {
   useStore();
@@ -48,6 +52,9 @@ export default function MessageBubble(props: Props) {
   const time = edit ? messageEditedTime(edit.getTime(), message.sentAt) : message.time;
   // Only mentions still named in the (possibly edited) text count.
   const mentions = message.deleted || message.sticker ? [] : mentionsInText(message.text, message.mentions ?? []);
+  // A shared post, event, space or project shows as its card instead of the link
+  // (docs/specs/chat-shared-items.md).
+  const shared = media ? undefined : messageShared(message);
   return (
       <div
         className={["message-row", own ? "own" : "", avatar ? "has-author" : ""].filter(Boolean).join(" ")}
@@ -82,6 +89,8 @@ export default function MessageBubble(props: Props) {
             <p className="deleted-message" data-component="MessageBubble"><span aria-hidden="true">🗑</span> {t("chats.thisMessageDeleted")}</p>
           ) : media && (!message.text || message.callTranscript) ? null : message.sticker ? (
             <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} />
+          ) : shared ? (
+            <SharedItemCard item={shared} text={message.text} onOpen={props.onShared} />
           ) : !media && !message.attachment && standaloneChatLink(message.text) ? (
             <ChatLinkCard text={message.text} preview={message.linkPreview} />
           ) : (

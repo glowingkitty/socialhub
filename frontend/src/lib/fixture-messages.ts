@@ -1,6 +1,6 @@
 import { applyReaction } from "./chat-reactions";
 import { DEMO_TODAY, postDate } from "./list-groups";
-import type { Conversation, LinkPreview, Message, MessageAction, MessageMention, MessageSticker } from "./types";
+import type { Conversation, LinkPreview, Message, MessageAction, MessageMention, MessageSticker, SharedItem } from "./types";
 
 export function recentFixtureChats(chats: Conversation[]) {
   function activity(chat: Conversation) {
@@ -11,7 +11,7 @@ export function recentFixtureChats(chats: Conversation[]) {
 }
 
 export function appendFixtureMessage(chat: Conversation, text: string, sticker?: MessageSticker, now = new Date(),
-  replyTo?: string, linkPreview?: LinkPreview, mentions?: MessageMention[]) {
+  replyTo?: string, linkPreview?: LinkPreview, mentions?: MessageMention[], shared?: SharedItem) {
   const message: Message = {
     id: crypto.randomUUID(),
     authorId: "me",
@@ -21,6 +21,7 @@ export function appendFixtureMessage(chat: Conversation, text: string, sticker?:
     ...(sticker ? { sticker } : {}),
     ...(linkPreview ? { linkPreview } : {}),
     ...(mentions?.length ? { mentions } : {}),
+    ...(shared ? { shared } : {}),
     sentAt: now.toISOString(),
     time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
   };

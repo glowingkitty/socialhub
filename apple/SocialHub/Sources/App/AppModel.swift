@@ -249,6 +249,8 @@ final class AppModel: DemoStateHolder {
     /// GuestBrowse `/public/preview`); nil until loaded. `publicPreviewFailed`: the last load failed.
     var publicPreview: PublicPreview?
     var referencedPosts: [String: Post] = [:]
+    /// Shared posts in chats, as the core last answered (docs/specs/chat-shared-items.md).
+    var sharedPostStates: [String: SharedPostState] = [:]
     var publicPostMedia: [String: [LivePostMedia]] = [:]
     var publicEvents: [EventItem] = []
     var liveSpaces: [SpaceItem] = []
