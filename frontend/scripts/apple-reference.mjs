@@ -1062,7 +1062,7 @@ STATES.push(
       { click: 'role=button[name="Save"]', waitFor: ".report-error" },
     ], measure: [...editDialogMeasure, ".report-error"],
   })),
-  ...[["post-edit-history", "previousVersions"], ["post-edit-history-guest", "guestHistory"]].map(([id, variant]) => ({
+  ...[["post-edit-history", "previousVersions"], ["post-edit-history-guest", "guestHistory"], ["post-edit-history-shared", "sharedHistory"]].map(([id, variant]) => ({
     id, path: "/dev/preview/PostCard", query: { chrome: "0", variant },
     devices: guestSocialDevices, explicit: true, steps: [
       { click: 'role=button[name="Post options"]' },
