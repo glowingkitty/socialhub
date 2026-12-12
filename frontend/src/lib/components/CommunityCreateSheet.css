@@ -45,7 +45,8 @@ dialog.community-create-sheet {
   padding: .75rem;
 }
 
-.community-create-sheet fieldset label {
+.community-create-sheet fieldset label,
+.community-create-sheet .community-membership-setting {
   display: flex;
   align-items: center;
   gap: .5rem;
@@ -72,6 +73,14 @@ dialog.community-create-sheet {
   display: grid;
   gap: .4rem;
   margin-top: 1rem;
+}
+
+.community-create-sheet input:is([type="checkbox"], [type="radio"]) {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 .community-create-sheet .utility-circle {

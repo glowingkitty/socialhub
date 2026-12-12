@@ -1634,7 +1634,7 @@ export default function ChatsPage({
             </h2>
             <button
               aria-label={t("chats.a11yCloseChooser")}
-              onClick={() => (state.chooserOpen = false)}
+              onClick={() => { state.chooserOpen = false; state.directChooser = false; }}
               className={["sc-chatspage", "close"].filter(Boolean).join(" ")}
             >
               {"×"}

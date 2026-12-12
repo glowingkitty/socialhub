@@ -797,6 +797,7 @@ struct NewChatChooser: View {
     var newGroup: (() -> Void)? = nil
     var newCommunity: (() -> Void)? = nil
     @FocusState private var directSearchFocused: Bool
+    @State private var choosingDirect = false
     @State private var query = ""
 
     /// Real connections only (no demo filler), the newest not-yet-chatted first (ChatCandidates.swift,
@@ -849,10 +850,13 @@ struct NewChatChooser: View {
                 .accessibilityIdentifier("close-chooser")
             }
             .padding(.bottom, 24)
-            if newCommunity != nil {
-                communityChooserEntry(L10n.Groups.communityNewChat, icon: .chats) { directSearchFocused = true }
+            if newCommunity != nil && !choosingDirect {
+                communityChooserEntry(L10n.Groups.communityNewChat, icon: .chats) {
+                    choosingDirect = true
+                    directSearchFocused = true
+                }
             }
-            if let newGroup, model.canCreateGroups {
+            if let newGroup, model.canCreateGroups, !choosingDirect {
                 Button {
                     Haptics.tap()
                     newGroup()
@@ -875,13 +879,13 @@ struct NewChatChooser: View {
                 .accessibilityLabel(L10n.Groups.newGroup)
                 .accessibilityIdentifier("chooser-new-group")
                 .padding(.bottom, 16)
-            } else if newGroup != nil {
+            } else if newGroup != nil && !model.canCreateGroups {
                 Text(L10n.Groups.newGroupLocked)
                     .font(.lexend(12)).foregroundStyle(theme.muted)
                     .padding(.bottom, 16)
                     .accessibilityIdentifier("chooser-new-group-locked")
             }
-            if let newCommunity {
+            if let newCommunity, !choosingDirect {
                 communityChooserEntry(L10n.Groups.newCommunity, icon: .people, action: newCommunity)
             }
             VStack(alignment: .leading, spacing: 6) {

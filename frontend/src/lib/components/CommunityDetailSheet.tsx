@@ -117,7 +117,7 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose,
           const link = new URL(sectionHref("chats", { url: location.origin, query: { community: id } }), location.origin).href;
           void navigator.clipboard.writeText(link).then(() => notify(t("groups.communityInviteCopied")), () => setError(t("groups.communityListError")));
         }}>{t("groups.communityInvite")}</button>
-        <p><label><input type="checkbox" checked={!detail.membership?.hidden} disabled={busy}
+        <p><label className="community-membership-setting"><input type="checkbox" checked={!detail.membership?.hidden} disabled={busy}
           onChange={event => { const hidden = !event.target.checked; void change(() => api.setHidden(id, hidden)); }} /> {t("groups.communityMembershipVisible")}</label></p>
         {detail.admin && <>
           <form onSubmit={add}>
@@ -129,12 +129,13 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose,
             const questions = admission === "open" ? [] : questionDraft.split("\n").map(line => line.trim()).filter(Boolean);
             void change(() => api.settings(id, admission, questions, detail.history_policy));
           }}>
-            <label>{t("groups.communityAdmission")}
-              <select value={admission} disabled={busy} onChange={event => setAdmission(event.target.value as CommunityView["join_mode"])}>
-                <option value="open">{t("groups.communityOpen")}</option>
-                <option value="approval">{t("groups.communityApproval")}</option>
-              </select>
-            </label>
+            <fieldset>
+              <legend>{t("groups.communityAdmission")}</legend>
+              <label><input type="radio" name="community-settings-admission" checked={admission === "open"}
+                disabled={busy} onChange={() => setAdmission("open")} />{t("groups.communityOpen")}</label>
+              <label><input type="radio" name="community-settings-admission" checked={admission === "approval"}
+                disabled={busy} onChange={() => setAdmission("approval")} />{t("groups.communityApproval")}</label>
+            </fieldset>
             {admission === "approval" && <label>{t("groups.communityQuestions")}
               <textarea rows={3} maxLength={1004} value={questionDraft} onChange={event => setQuestionDraft(event.target.value)} />
               <small>{t("groups.communityQuestionsHint")}</small>
@@ -151,16 +152,17 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose,
               <button type="button" className="button outline" disabled={busy} onClick={() => void change(() => api.decide(id, request.id, false))}>{t("groups.decline")}</button>
             </article>)}
           </section>
-          <label className="community-history-setting">{t("groups.communityHistory")}
-            <select value={detail.history_policy} disabled={busy} onChange={event => {
-              const policy = event.target.value as CommunityView["history_policy"];
-              void change(() => api.settings(id, detail.join_mode, detail.questions, policy));
-            }}>
-              <option value="full">{t("groups.communityHistoryFull")}</option>
-              <option value="from_join">{t("groups.communityHistoryFromJoin")}</option>
-              <option value="none">{t("groups.communityHistoryNone")}</option>
-            </select>
-          </label>
+          <fieldset className="community-history-setting">
+            <legend>{t("groups.communityHistory")}</legend>
+            {([
+              ["full", t("groups.communityHistoryFull")],
+              ["from_join", t("groups.communityHistoryFromJoin")],
+              ["none", t("groups.communityHistoryNone")],
+            ] as const).map(([policy, label]) => <label key={policy}>
+              <input type="radio" name="community-history-policy" checked={detail.history_policy === policy} disabled={busy}
+                onChange={() => void change(() => api.settings(id, detail.join_mode, detail.questions, policy))} />{label}
+            </label>)}
+          </fieldset>
           <p>{t("groups.communityHistoryHelp")}</p>
         </>}
       </>}
