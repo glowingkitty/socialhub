@@ -22,7 +22,7 @@ test("open and close People, Events, Spaces and Chats with a pinch", async ({ pa
   for (const [section, card, label] of [
     ["people", ".people-grid .profile-card", "Profile details"],
     ["events", "button.gathering", "Event details"],
-    ["spaces", "button.gathering", "Community details"],
+    ["spaces", "button.gathering", "Space details"],
     ["chats", "button.chat-item", "Chat details"],
   ]) {
     await page.goto(`/#${section}`);

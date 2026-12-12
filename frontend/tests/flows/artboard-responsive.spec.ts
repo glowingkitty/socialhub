@@ -26,7 +26,7 @@ async function listRow(card:Locator){
  expect(outer.height).toBeGreaterThanOrEqual(130);
 }
 // First cards sit below the two-line group heading ("Events nearby" / "Berlin") under the map.
-async function section(page:Page,name:'People'|'Events'|'Communities'|'Chats',width:number){
+async function section(page:Page,name:'People'|'Events'|'Spaces'|'Chats',width:number){
  if(width<=260){await page.getByRole('button',{name:'Switch section',exact:true}).click();await page.getByRole('navigation',{name:'Compact main navigation'}).getByRole('link',{name,exact:true}).click();}
  else await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name,exact:true}).click();
 }
@@ -73,18 +73,18 @@ for(const size of sizes){
   });
 
   await test.step('spaces list, selected layout, functional circular controls and back',async()=>{
-   await section(page,'Communities',size.width);const first=page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true});await expect(first).toBeVisible();
+   await section(page,'Spaces',size.width);const first=page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true});await expect(first).toBeVisible();
    const card=await box(first);near(card.y,compact?165.9:desktop?549.4:351.4);if(compact)await listRow(first);else near(card.height,desktop?194:130);if(size.width===390)near(card.width,362);
    await screenshot(page,'spaces-list',size.width);await first.click();const detail=page.locator('article.detail');await expect(detail.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();await detailShell(page,size.width);
    await expect(detail.getByRole('button',{name:'website',exact:true})).toBeVisible();await expect(detail.getByRole('button',{name:'navigate',exact:true})).toBeVisible();await screenshot(page,'spaces-detail',size.width);
-   await detail.getByRole('button',{name:'website',exact:true}).click();await expect(detail.getByRole('status')).toHaveText('No website is provided for this sample community.');await detail.getByRole('button',{name:'website',exact:true}).click();
+   await detail.getByRole('button',{name:'website',exact:true}).click();await expect(detail.getByRole('status')).toHaveText('No website is provided for this sample space.');await detail.getByRole('button',{name:'website',exact:true}).click();
    const save=detail.locator('button.save');await save.click();await expect(save).toHaveAttribute('aria-pressed','true');
    await detail.getByRole('button',{name:'navigate',exact:true}).click();await expect(detail.getByRole('region',{name:'Map of communities'}).last()).toBeInViewport();
    if(compact){await detail.locator('.visitors a').first().click();await expect(page.locator('#context-pane .profile-page')).toBeVisible();await page.goBack();}
-   else if(desktop){await section(page,'People',size.width);await section(page,'Communities',size.width);}
-   else {await detail.getByRole('button',{name:'Back to Communities',exact:true}).click();await section(page,'People',size.width);await section(page,'Communities',size.width);await page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true}).click();}
+   else if(desktop){await section(page,'People',size.width);await section(page,'Spaces',size.width);}
+   else {await detail.getByRole('button',{name:'Back to Spaces',exact:true}).click();await section(page,'People',size.width);await section(page,'Spaces',size.width);await page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true}).click();}
    await expect(page.locator('article.detail button.save')).toHaveAttribute('aria-pressed','true');
-   await page.locator('article.detail').getByRole('button',{name:'Back to Communities',exact:true}).click();await expect(page.locator('article.detail')).toHaveCount(0);
+   await page.locator('article.detail').getByRole('button',{name:'Back to Spaces',exact:true}).click();await expect(page.locator('article.detail')).toHaveCount(0);
   });
 
   await test.step('chat list scopes, selected conversation, multiline send and restoration',async()=>{

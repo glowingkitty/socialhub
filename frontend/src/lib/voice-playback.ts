@@ -58,3 +58,7 @@ export function ended(chat: Conversation, slot: VoiceSlot) {
   const next = nextVoice(chat, slot);
   set(next ? { current: next, auto: true } : { current: null, auto: false });
 }
+
+export function stopVoicePlayback() {
+  if (state.current) set({ current: null, auto: false });
+}

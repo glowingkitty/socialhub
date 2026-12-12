@@ -49,7 +49,7 @@ test('manual entry: photo, nearby place, derived home city, phone, then saved vi
   // is also on the map (the hackerspace): it is listed once, as the space.
   await expect(nearby.getByRole('radio')).toHaveCount(3);
   await expect(nearby.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
-  await expect(nearby.getByRole('radio').first()).toHaveAccessibleName(/^xHain Hack & Makespace\s*Community\b/);
+  await expect(nearby.getByRole('radio').first()).toHaveAccessibleName(/^xHain Hack & Makespace\s*Space\b/);
   await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveCount(1);
   await nearby.getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
   await expect(nearby.getByRole('radio', { name: /Bench/ })).toHaveCount(0);

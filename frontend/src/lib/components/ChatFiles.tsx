@@ -1,3 +1,4 @@
+import { stopSpeechForVoice } from "#lib/read-aloud/player";
 /**
  * Voice messages and files in a chat bubble (docs/specs/chat-files.md).
  *
@@ -118,6 +119,7 @@ export function Voice({ chat, message, index, item, summary }: {
   }, [playing]);
   function toggle() {
     if (current) { pausedNow(slot); return; }
+    stopSpeechForVoice();
     allowMedia(chat, message, index);
     setWanted(true);
     playingNow(slot);

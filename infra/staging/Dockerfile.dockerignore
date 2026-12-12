@@ -10,6 +10,11 @@
 !scripts/build-signal-import.sh
 !catalog/
 !catalog/congress-40c3.json
+!apple/
+!apple/SocialHub/
+!apple/SocialHub/Resources/
+!apple/SocialHub/Resources/Speech/
+!apple/SocialHub/Resources/Speech/Supertonic3.json
 !frontend/
 !frontend/package.json
 !frontend/pnpm-lock.yaml

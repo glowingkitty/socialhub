@@ -47,7 +47,7 @@ test('people and posts split every city: close friends first, then people met (y
 });
 
 test('headings name the section; with nothing in the current city the first group is "around"', () => {
-  for (const [section, noun] of [['posts', 'Posts'], ['events', 'Events'], ['spaces', 'Communities']] as const) {
+  for (const [section, noun] of [['posts', 'Posts'], ['events', 'Events'], ['spaces', 'Spaces']] as const) {
     const groups = groupByPlace(section, [{ city: 'Potsdam' }, { city: 'Berlin' }], (item) => item, 'Berlin');
     expect(groups.map((group) => group.heading)).toEqual([{ kicker: `${noun} nearby`, title: 'Berlin' }, { kicker: `${noun} around`, title: 'Potsdam' }]);
   }

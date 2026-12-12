@@ -1,3 +1,5 @@
+import ReadAloudButton from "#lib/components/ReadAloudButton";
+import { cancelSpeechDownload, confirmSpeechDownload, dismissSpeechDownload, leaveSpeechChat, requestSpeech, sameSpeech, speechText, stopSpeech, useSpeech } from "#lib/read-aloud/player";
 import { demoSchedules } from "#lib/scheduled-messages";
 import { appendFixtureMessage } from "#lib/fixture-messages";
 import { matchesSearch } from "#lib/search-text";
@@ -196,6 +198,11 @@ export default function ChatsPage({
   // Notification ask (docs/specs/notification-permission.md): a chat opened that shows a message
   // from someone else is a "message" moment. Never on page load: a deep link to a chat opens it
   // without asking until the page was used.
+  const speech = useSpeech();
+  useEffect(() => {
+    const id = selected?.id;
+    return () => { if (id) leaveSpeechChat(id); };
+  }, [selected?.id]);
   const fromOthers = !!selected?.messages.some((m) => m.authorId !== "me" && !m.system && !m.call);
   useEffect(() => {
     if (!selected || !fromOthers || !navigator.userActivation?.hasBeenActive) return;
@@ -1380,6 +1387,9 @@ export default function ChatsPage({
                 ) : null}
                 {selected.messages.length ? (
                   selected.messages.map((message) => {
+                    const slot = { chatId: selected.id, messageId: message.id };
+                    const speechOwner = sameSpeech(speech.owner, slot);
+                    const speaking = sameSpeech(speech.speaking, slot);
                     const hasAuthor = groupChat && message.authorId !== "me";
                     const person = hasAuthor ? personById(message.authorId) : undefined;
                     const author = person?.id === message.authorId ? person : undefined;
@@ -1403,6 +1413,14 @@ export default function ChatsPage({
                       <MessageBubble
                         chatId={selected.id}
                         message={message}
+                        readAloud={!selected.request && speechText(message) ? <ReadAloudButton
+                          speaking={speaking} disabled={speech.phase === "removing" || (speech.phase === "downloading" && !speechOwner)}
+                          progress={speechOwner ? speech.progress : undefined} error={speechOwner ? speech.error : undefined}
+                          confirmation={speechOwner && speech.confirmation}
+                          onPlay={() => speaking ? stopSpeech() : requestSpeech({ ...slot,
+                            messages: () => demo.conversations.find((chat) => chat.id === slot.chatId)?.messages ?? [],
+                          })}
+                          onConfirm={confirmSpeechDownload} onDismiss={dismissSpeechDownload} onCancel={cancelSpeechDownload} /> : undefined}
                         animateSend={animatedSends.has(message.id) ? () => animatedSends.delete(message.id) : undefined}
                         own={message.authorId === "me"}
                         quote={message.pictureReply ? (

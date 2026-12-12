@@ -30,7 +30,7 @@ for (const section of ['events', 'spaces'] as const) {
     const map = page.getByRole('region', { name: MAPS[section] }).first();
     await expect(map).toBeVisible();
     // Group kickers use the section's label: Spaces are Communities (list-groups.ts NOUN).
-    const noun = section === 'spaces' ? 'Communities' : 'Events';
+    const noun = section === 'spaces' ? 'Spaces' : 'Events';
     // The map sits above the first group.
     const mapBox = (await map.boundingBox())!;
     const first = (await page.locator('.section-list .group-heading').first().boundingBox())!;
@@ -160,7 +160,7 @@ test('desktop: the mini map keeps to the left column with rounded right corners 
 test('desktop panel header: the photo is the cover (no empty band); without one it is compact', async ({ page }) => {
   test.skip(phone(page), 'The side panel is desktop only.');
   await mockPlaces(page);
-  for (const [url, name] of [['/?panel=event:crafting#events', 'Event details'], ['/?panel=space:xhain#spaces', 'Community details']] as const) {
+  for (const [url, name] of [['/?panel=event:crafting#events', 'Event details'], ['/?panel=space:xhain#spaces', 'Space details']] as const) {
     await page.goto(url);
     const pane = page.getByRole('region', { name });
     const paneBox = (await pane.boundingBox())!;

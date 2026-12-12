@@ -200,7 +200,7 @@ for (const [section, mapName] of [
     await page.keyboard.press('Escape');
     await expect(page.locator('#context-pane')).toHaveCount(0);
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
-    await page.getByRole('link', { name: section === 'events' ? 'Events' : 'Communities', exact: true }).click();
+    await page.getByRole('link', { name: section === 'events' ? 'Events' : 'Spaces', exact: true }).click();
     await expect(controls.locator(':scope > .grid-fab')).toHaveCount(0);
   });
 }

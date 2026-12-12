@@ -13,7 +13,7 @@ test('the feed shows 10 posts, the Around you break and Show more posts', async 
   await expect(page.locator('.group-title')).toHaveText(['Berlin', 'Potsdam']);
   const around = page.getByRole('region', { name: 'Around you' });
   await expect(around).toHaveCount(1);
-  for (const heading of ['People nearby', 'Events nearby', 'Communities nearby']) {
+  for (const heading of ['People nearby', 'Events nearby', 'Spaces nearby']) {
     await expect(around.getByRole('heading', { name: heading, exact: true })).toBeVisible();
   }
   await expect(around.getByRole('link', { name: 'See people' })).toHaveAttribute('href', /#people$/);
@@ -62,6 +62,6 @@ test('Around you hides a sub-row without items', async ({ page }) => {
   const around = page.getByRole('region', { name: 'Around you' });
   await expect(around.getByRole('heading', { name: 'People nearby' })).toBeVisible();
   await expect(around.getByRole('heading', { name: 'Events nearby' })).toHaveCount(0);
-  await expect(around.getByRole('heading', { name: 'Communities nearby' })).toHaveCount(0);
+  await expect(around.getByRole('heading', { name: 'Spaces nearby' })).toHaveCount(0);
   await healthy(page);
 });

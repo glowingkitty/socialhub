@@ -498,13 +498,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community details"
+            "value": "Space details"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community-Details"
+            "value": "Space-Details"
           }
         }
       }
@@ -11017,13 +11017,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mention a community, event or project"
+            "value": "Mention a space, event or project"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community, Veranstaltung oder Projekt erwähnen"
+            "value": "Space, Veranstaltung oder Projekt erwähnen"
           }
         }
       }
@@ -11276,13 +11276,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open community %1$@"
+            "value": "Open space %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community %1$@ öffnen"
+            "value": "Space %1$@ öffnen"
           }
         }
       }
@@ -15688,13 +15688,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No communities, events or projects match “%1$@”"
+            "value": "No spaces, events or projects match “%1$@”"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keine Communitys, Veranstaltungen oder Projekte passen zu „%1$@“"
+            "value": "Keinen Spaces, Veranstaltungen oder Projekte passen zu „%1$@“"
           }
         }
       }
@@ -15705,13 +15705,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No communities, events or projects yet"
+            "value": "No spaces, events or projects yet"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Noch keine Communitys, Veranstaltungen oder Projekte"
+            "value": "Noch keine Spaces, Veranstaltungen oder Projekte"
           }
         }
       }
@@ -20416,13 +20416,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communities"
+            "value": "Spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys"
+            "value": "Spaces"
           }
         }
       },
@@ -29240,13 +29240,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens the community"
+            "value": "Opens the space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffnet die Community"
+            "value": "Öffnet den Space"
           }
         }
       }
@@ -30080,13 +30080,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community events"
+            "value": "Space events"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community-Events"
+            "value": "Space-Events"
           }
         }
       }
@@ -31136,13 +31136,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Explore the project’s community"
+            "value": "Explore the project’s space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community des Projekts entdecken"
+            "value": "Space des Projekts entdecken"
           }
         }
       }
@@ -59030,13 +59030,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shared communities"
+            "value": "Shared spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gemeinsame Communitys"
+            "value": "Gemeinsame Spaces"
           }
         }
       }
@@ -59321,13 +59321,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shared communities or events"
+            "value": "Shared spaces or events"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gemeinsame Communitys oder Veranstaltungen"
+            "value": "Gemeinsame Spaces oder Veranstaltungen"
           }
         }
       }
@@ -61794,13 +61794,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld community here. Zoom in"
+                  "value": "%1$lld space here. Zoom in"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld communities here. Zoom in"
+                  "value": "%1$lld spaces here. Zoom in"
                 }
               }
             }
@@ -61812,13 +61812,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld Community hier. Hineinzoomen"
+                  "value": "%1$lld Space hier. Hineinzoomen"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld Communitys hier. Hineinzoomen"
+                  "value": "%1$lld Spaces hier. Hineinzoomen"
                 }
               }
             }
@@ -61835,13 +61835,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld community"
+                  "value": "%1$lld space"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld communities"
+                  "value": "%1$lld spaces"
                 }
               }
             }
@@ -61853,13 +61853,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld Community"
+                  "value": "%1$lld Space"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%1$lld Communitys"
+                  "value": "%1$lld Spaces"
                 }
               }
             }
@@ -61873,13 +61873,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community listing"
+            "value": "Space listing"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community-Eintrag"
+            "value": "Space-Eintrag"
           }
         }
       },
@@ -61959,13 +61959,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community"
+            "value": "Space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community"
+            "value": "Space"
           }
         }
       },
@@ -61977,13 +61977,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community · %1$@"
+            "value": "Space · %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community · %1$@"
+            "value": "Space · %1$@"
           }
         }
       },
@@ -62291,13 +62291,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Map of communities"
+            "value": "Map of spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karte der Communitys"
+            "value": "Karte der Spaces"
           }
         }
       }
@@ -62974,13 +62974,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See communities"
+            "value": "See spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys ansehen"
+            "value": "Spaces ansehen"
           }
         }
       }
@@ -63189,13 +63189,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View %1$@ on communities map"
+            "value": "View %1$@ on spaces map"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ auf der Community-Karte ansehen"
+            "value": "%1$@ auf der Space-Karte ansehen"
           }
         }
       }
@@ -67626,13 +67626,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open community"
+            "value": "Open space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community öffnen"
+            "value": "Space öffnen"
           }
         }
       }
@@ -84060,13 +84060,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Profiles, events, communities and posts can appear in system search. The index stays on this device. Turning this off removes it."
+            "value": "Profiles, events, spaces and posts can appear in system search. The index stays on this device. Turning this off removes it."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Profile, Events, Communitys und Beiträge können in der Systemsuche erscheinen. Das Suchverzeichnis bleibt auf diesem Gerät. Wenn du die Funktion ausschaltest, wird es entfernt."
+            "value": "Profile, Events, Spaces und Beiträge können in der Systemsuche erscheinen. Das Suchverzeichnis bleibt auf diesem Gerät. Wenn du die Funktion ausschaltest, wird es entfernt."
           }
         }
       }
@@ -84797,13 +84797,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add community"
+            "value": "Add space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community hinzufügen"
+            "value": "Space hinzufügen"
           }
         }
       }
@@ -85432,13 +85432,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filter communities"
+            "value": "Filter spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys filtern"
+            "value": "Spaces filtern"
           }
         }
       }
@@ -85625,13 +85625,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community"
+            "value": "Space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community"
+            "value": "Space"
           }
         }
       },
@@ -85848,13 +85848,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New community"
+            "value": "New space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Neue Community"
+            "value": "Neuer Space"
           }
         }
       }
@@ -86358,13 +86358,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search communities"
+            "value": "Search spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys suchen"
+            "value": "Spaces suchen"
           }
         }
       }
@@ -86513,13 +86513,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community added."
+            "value": "Space added."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community hinzugefügt."
+            "value": "Space hinzugefügt."
           }
         }
       }
@@ -86530,13 +86530,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your community has been added to the demo."
+            "value": "Your space has been added to the demo."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine Community wurde zur Demo hinzugefügt."
+            "value": "Dein Space wurde zur Demo hinzugefügt."
           }
         }
       }
@@ -86547,13 +86547,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community name"
+            "value": "Space name"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name der Community"
+            "value": "Name des Space"
           }
         }
       }
@@ -86598,13 +86598,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communities around"
+            "value": "Spaces around"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys rund um"
+            "value": "Spaces rund um"
           }
         }
       },
@@ -86616,13 +86616,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communities nearby"
+            "value": "Spaces nearby"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys in der Nähe"
+            "value": "Spaces in der Nähe"
           }
         }
       },
@@ -86908,13 +86908,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add community"
+            "value": "Add space"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community hinzufügen"
+            "value": "Space hinzufügen"
           }
         }
       }
@@ -86925,13 +86925,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your community has been added to the demo."
+            "value": "Your space has been added to the demo."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine Community wurde zur Demo hinzugefügt."
+            "value": "Dein Space wurde zur Demo hinzugefügt."
           }
         }
       }
@@ -86959,13 +86959,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All communities"
+            "value": "All spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alle Communitys"
+            "value": "Alle Spaces"
           }
         }
       }
@@ -87010,13 +87010,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communities"
+            "value": "Spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys"
+            "value": "Spaces"
           }
         }
       }
@@ -87027,13 +87027,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No communities match your search."
+            "value": "No spaces match your search."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zu deiner Suche passen keine Communitys."
+            "value": "Zu deiner Suche passen keine Spaces."
           }
         }
       }
@@ -87044,13 +87044,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There are no communities yet."
+            "value": "There are no spaces yet."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Es gibt noch keine Communitys."
+            "value": "Es gibt noch keine Spaces."
           }
         }
       }
@@ -87061,13 +87061,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You haven’t saved any matching communities yet."
+            "value": "You haven’t saved any matching spaces yet."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du hast noch keine passenden Communitys gespeichert."
+            "value": "Du hast noch keine passenden Spaces gespeichert."
           }
         }
       }
@@ -87095,13 +87095,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community name"
+            "value": "Space name"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Name der Community"
+            "value": "Name des Space"
           }
         }
       }
@@ -87130,13 +87130,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filter communities"
+            "value": "Filter spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys filtern"
+            "value": "Spaces filtern"
           }
         }
       }
@@ -87147,13 +87147,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading the community…"
+            "value": "Loading the space…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community wird geladen …"
+            "value": "Space wird geladen …"
           }
         }
       }
@@ -87182,13 +87182,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communities nearby"
+            "value": "Spaces nearby"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys in der Nähe"
+            "value": "Spaces in der Nähe"
           }
         }
       }
@@ -87233,13 +87233,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No website is available for this community."
+            "value": "No website is available for this space."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für diese Community ist keine Website verfügbar."
+            "value": "Für diesen Space ist keine Website verfügbar."
           }
         }
       }
@@ -87250,13 +87250,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No website is provided for this sample community."
+            "value": "No website is provided for this sample space."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für diese Beispiel-Community gibt es keine Website."
+            "value": "Für diesen Beispiel-Space gibt es keine Website."
           }
         }
       }
@@ -87320,13 +87320,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search communities"
+            "value": "Search spaces"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys suchen"
+            "value": "Spaces suchen"
           }
         }
       }
@@ -87337,13 +87337,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search communities…"
+            "value": "Search spaces…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitys suchen …"
+            "value": "Spaces suchen …"
           }
         }
       }
@@ -87354,13 +87354,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to save a community."
+            "value": "Sign in to save a space."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Melde dich an, um eine Community zu speichern."
+            "value": "Melde dich an, um einen Space zu speichern."
           }
         }
       }
@@ -87371,13 +87371,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community saved."
+            "value": "Space saved."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community gespeichert."
+            "value": "Space gespeichert."
           }
         }
       }
@@ -87388,13 +87388,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community removed from saved."
+            "value": "Space removed from saved."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community aus deinen gespeicherten Communitys entfernt."
+            "value": "Space aus deinen gespeicherten Spaces entfernt."
           }
         }
       }
@@ -87422,13 +87422,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This community isn’t available"
+            "value": "This space isn’t available"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Community ist nicht verfügbar"
+            "value": "Dieser Space ist nicht verfügbar"
           }
         }
       }
@@ -94111,6 +94111,23 @@
         }
       }
     },
+    "voice.speechDownloadAmount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ MB of %2$@ MB downloaded"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ MB von %2$@ MB geladen"
+          }
+        }
+      }
+    },
     "voice.speechDownloadAsk": {
       "extractionState": "manual",
       "localizations": {
@@ -94145,6 +94162,23 @@
         }
       }
     },
+    "voice.speechDownloadDetails": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech model download"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachmodell-Download"
+          }
+        }
+      }
+    },
     "voice.speechDownloadFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -94168,13 +94202,47 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supertonic 3 needs a one-time %1$@ download. Messages are spoken on this device. You can remove the model in Settings → Storage."
+            "value": "Supertonic 3 needs a one-time %1$@ download. It uses Wi-Fi by default. Messages are spoken on this device. You can remove the model in Settings → Storage."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supertonic 3 muss einmalig heruntergeladen werden (%1$@). Nachrichten werden auf diesem Gerät vorgelesen. Unter Einstellungen → Speicher kannst du das Modell entfernen."
+            "value": "Supertonic 3 muss einmalig heruntergeladen werden (%1$@). Der Download nutzt standardmäßig WLAN. Nachrichten werden auf diesem Gerät vorgelesen. Unter Einstellungen → Speicher kannst du das Modell entfernen."
+          }
+        }
+      }
+    },
+    "voice.speechDownloadProgress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech download, %1$lld%%. Show details"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachmodell-Download, %1$lld %%. Details anzeigen"
+          }
+        }
+      }
+    },
+    "voice.speechDownloadSpeed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ MB/s"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ MB/s"
           }
         }
       }
@@ -94311,6 +94379,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Das Sprachmodell ist nicht verfügbar."
+          }
+        }
+      }
+    },
+    "voice.speechWaitingForWifi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for Wi-Fi…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warten auf WLAN …"
           }
         }
       }
@@ -95402,13 +95487,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community listing"
+            "value": "Space listing"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community-Eintrag"
+            "value": "Space-Eintrag"
           }
         }
       }
@@ -96023,13 +96108,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community listing from %1$@"
+            "value": "Space listing from %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community-Eintrag von %1$@"
+            "value": "Space-Eintrag von %1$@"
           }
         }
       }

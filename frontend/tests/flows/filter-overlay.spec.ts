@@ -6,7 +6,7 @@ test('section overlays retain working event, community and chat filters', async 
   await page.goto('/#events');
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
   for (const section of ['events', 'spaces', 'chats'] as const) {
-    if (section !== 'events') await nav.getByRole('link', { name: section === 'spaces' ? 'Communities' : 'Chats', exact: true }).click();
+    if (section !== 'events') await nav.getByRole('link', { name: section === 'spaces' ? 'Spaces' : 'Chats', exact: true }).click();
     const selector = section === 'chats' ? '#main-content .chat-items .chat-item' : '#main-content .gathering';
     const all = section === 'events' ? events.length + 1 : section === 'spaces' ? spaces.length : conversations.length;
     const filtered = section === 'events' ? events.filter(item => item.going).length : section === 'spaces' ? spaces.filter(item => item.saved).length : conversations.filter(item => item.unread > 0).length;
