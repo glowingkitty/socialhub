@@ -251,24 +251,25 @@ export default function App() {
   else if (/^\/dev\/preview\/?$/.test(page.url.pathname))
     content = <PreviewLibrary />;
   else if (page.url.pathname.startsWith("/dev/preview/")) content = <Preview />;
-  else if (section === "add_contact" && page.url.searchParams.get("recover") !== "contacts")
+  else {
+    const contactSheetOpen = section === "add_contact";
+    const shellSection = contactSheetOpen ? "people" : section;
     content = (
-      <AppShell section="people">
-        <AnimatedSections section="people" />
-        <BottomSheet aria-label={t("shell.sectionAddContact")} className="add-contact-sheet"
-          onClose={() => goto(sectionHref("people", { preservePanel: false, query: {
-            panel: page.url.searchParams.get("edit") ? `contact:${page.url.searchParams.get("edit")}` : null,
-          } }))}>
+      <>
+        <AppShell section={shellSection} obscured={contactSheetOpen}>
+          <AnimatedSections section={shellSection} />
+        </AppShell>
+        {contactSheetOpen && <BottomSheet aria-label={t("shell.sectionAddContact")} className="add-contact-sheet"
+          onClose={() => {
+            const edit = page.url.searchParams.get("edit");
+            void goto(sectionHref("people", { preservePanel: false, query: { panel: edit ? `contact:${edit}` : null } }));
+            if (!edit) requestAnimationFrame(() => document.querySelector<HTMLElement>(".add-fab")?.focus({ preventScroll: true }));
+          }}>
           <Screen section="add_contact" />
-        </BottomSheet>
-      </AppShell>
+        </BottomSheet>}
+      </>
     );
-  else
-    content = (
-      <AppShell section={section}>
-        <AnimatedSections section={section} />
-      </AppShell>
-    );
+  }
   if (AccountGate && !page.url.pathname.startsWith("/dev/") && !legalDoc && !removal) content = <AccountGate>{content}</AccountGate>;
   const lockable = !page.url.pathname.startsWith("/dev/") && !legalDoc;
   return (

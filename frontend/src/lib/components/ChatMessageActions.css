@@ -59,14 +59,19 @@
 /* Blur the conversation around the selected row while preserving that row's layout. */
 .chat-action-layer { position: fixed; inset: 0; z-index: 10000; }
 .chat-action-layer[data-state="closing"] { opacity: 0; transition: opacity 170ms ease-in; pointer-events: none; }
-.conversation:has(.chat-message-row[data-menu-open]) .chat-header,
-.conversation:has(.chat-message-row[data-menu-open]) .chat-pinned-message,
-.conversation:has(.chat-message-row[data-menu-open]) .device-note,
-.conversation:has(.chat-message-row[data-menu-open]) .system-line,
-.conversation:has(.chat-message-row[data-menu-open]) .composer-wrap,
-.conversation:has(.chat-message-row[data-menu-open]) .chat-reply-draft,
-.conversation:has(.chat-message-row[data-menu-open]) .chat-message-row:not([data-menu-open]) {
-  filter: blur(7px);
+.chat-action-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgb(0 0 0 / .15);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    var(--message-left, 0px) var(--message-top, 0px),
+    var(--message-left, 0px) var(--message-bottom, 0px),
+    var(--message-right, 0px) var(--message-bottom, 0px),
+    var(--message-right, 0px) var(--message-top, 0px),
+    var(--message-left, 0px) var(--message-top, 0px));
 }
 .chat-message-menu .chat-menu-actions,
 .chat-message-menu .chat-quick-reactions,

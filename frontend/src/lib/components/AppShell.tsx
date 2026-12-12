@@ -124,6 +124,7 @@ import { avatarSrc, mediaOff, PROOF_GALLERY } from "#lib/media";
 import EventComposer from "./EventComposer";
 type Props = {
   section: Section;
+  obscured?: boolean;
 } & (
   | {
       preview: true;
@@ -157,6 +158,7 @@ export default function AppShell({
   section,
   children,
   preview = false,
+  obscured = false,
 }: Props) {
   useStore();
   const ownAvatar = avatarSrc(demo.me);
@@ -457,7 +459,7 @@ export default function AppShell({
   // An open chat never hides its bars while scrolling (Marco, 29 Nov 2026: the header, the field
   // and the tab bar stay); People, Posts, Events, Spaces and profiles keep the scroll-hide.
   const canHideChrome = section !== "add_contact" && panel?.kind !== "share" && panel?.kind !== "chat" && !(state.desktop && panel);
-  const blocked = state.blockingSurface || state.menuOpen || state.searchOpen || state.adding ||
+  const blocked = obscured || state.blockingSurface || state.menuOpen || state.searchOpen || state.adding ||
     section === "add_contact" || panel?.kind === "share";
   const chromeHidden = canHideChrome && !blocked && state.chromeHidden;
   const restoreChrome = useCallback(() => {
@@ -706,6 +708,8 @@ export default function AppShell({
     <ViewChromeContext.Provider value={{ canHide: canHideChrome, blocked, hidden: chromeHidden, hide: hideChrome, restore: restoreChrome }}>
     <LayoutMotion open={!!panel} root={()=>refs.shellNode}>
       <div
+        inert={obscured || undefined}
+        aria-hidden={obscured || undefined}
         data-chrome-hidden={chromeHidden || undefined}
         data-section={section}
         className={[

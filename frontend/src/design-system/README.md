@@ -25,6 +25,7 @@ Open the requested destination directly. Add an intermediate chooser only when t
 explicitly requested one. In People, the plus opens Add contact and the scanner's Import instead
 link opens the contact import flow.
 
-Each menu, list or chooser row that represents an action uses a glyph from the app's icon set.
+Every labelled action has a glyph from the app's icon set, including message long-press menus,
+other options menus, lists and choosers.
 Preserve existing semantic colours where the design calls for colour. Solid dots can communicate
 status, selection or pagination. They cannot represent an action.

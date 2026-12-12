@@ -1,3 +1,4 @@
+import BottomSheet from "#lib/components/BottomSheet";
 import { messageTime } from "#lib/message-presentation";
 import { demoSchedules } from "#lib/scheduled-messages";
 import { appendFixtureMessage } from "#lib/fixture-messages";
@@ -1587,7 +1588,7 @@ export default function ChatsPage({
         </section>
       </div>
       {state.chooserOpen ? (
-        <Modal
+        <BottomSheet
           aria-labelledby={"new-chat-title"}
           onClose={() => (state.chooserOpen = false)}
           className={["sc-chatspage"].filter(Boolean).join(" ")}
@@ -1701,7 +1702,7 @@ export default function ChatsPage({
               </>
             )}
           </div>
-        </Modal>
+        </BottomSheet>
       ) : null}
       {state.newGroup ? (
         <NewGroupDialog

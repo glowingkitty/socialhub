@@ -178,7 +178,7 @@ test("Unicode imports and corrupted browser contacts survive opening People", as
   await expect(cards).toHaveCount(0);
 });
 
-test("imports a UTF-8 vCard from the People plus menu", async ({ page }) => {
+test("imports a UTF-8 vCard from the Add contact screen", async ({ page }) => {
   await page.goto("/#people");
   await page.getByRole("button", { name: "Add contact", exact: true }).click();
   await page.getByRole("link", { name: "Import instead", exact: true }).click();

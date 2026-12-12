@@ -54,7 +54,8 @@ translations and invalid ICU messages. Details, glossary and how to add a langua
 
 - Open every creation flow directly in a bottom sheet that slides up over blurred app content.
   Respect Reduce Motion. Every app-owned modal or overlay blurs the background.
-- Use real icon glyphs for action rows in menus, lists and choosers. Preserve the existing
+- Give every labelled option a real icon glyph, including message long-press menus, other
+  options menus, lists and choosers. Preserve the existing
   colourful styling where called for. A plain coloured circle is never an action icon.
 - Go directly to the requested screen. Add an intermediate chooser only when Marco explicitly
   asks for one. The People plus opens Add contact. Contact import starts at Import instead

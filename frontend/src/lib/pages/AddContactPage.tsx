@@ -235,7 +235,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   // The column keeps the People grid's order (read once, as the grid is still on screen
   // when this page first renders), so each card moves to its new place without reshuffling.
   const [peopleOrder] = useState(() => (typeof document === "undefined" ? [] : personCardOrder()));
-  const asidePeople = peopleBehind ? [] : (() => {
+  const asidePeople = peopleBehind || inSheet ? [] : (() => {
     const people = REAL_BACKEND
       ? contactPeople.filter((person) => person.connected || person.following)
       : populationPeople(contactPeople, demoSettings.nearbyPeople);
