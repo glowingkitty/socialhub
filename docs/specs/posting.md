@@ -426,7 +426,9 @@ increments the revision. The card shows the edit time.
   stay unchanged. An unanswered comparison leaves the current post in place. The normal
   public safety check follows the meaning check, with the usual statement and appeal if blocked.
 - Met and close-friends edits reuse the existing content key. Reports always judge the current
-  revision. Existing private share links continue opening the latest version.
+  revision. A private share link opens the latest version and earlier versions sealed for the
+  same audience epoch and content key. Stopping sharing revokes existing links and rotates the key.
+  A new link then opens versions created with the new key.
 
 The post menu shows **Edit history** on edited posts. Versions saved since archiving began are
 listed newest first, with their original text and place. A viewer must be able to read the

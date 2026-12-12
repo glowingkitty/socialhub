@@ -167,6 +167,7 @@ test('the author changes a post’s audience and shares it by link; stopping end
 
 test('a guest opens prior revisions from an encrypted share link', async ({ page, browser }, info) => {
   test.setTimeout(240_000);
+  const captions = proofCaptions(info);
   const writer = account('sharehistory');
   const context = await browser.newContext();
   try {
@@ -193,7 +194,7 @@ test('a guest opens prior revisions from an encrypted share link', async ({ page
     await expect(linkInput).toHaveValue(/#k=/);
     const link = await linkInput.inputValue();
 
-    const captions = proofCaptions(info);
+    captions.begin();
     await page.goto(link);
     const shared = page.getByRole('region', { name: 'Profile details' }).locator('[data-shared-visit]');
     await expect(shared).toContainText(edited);
