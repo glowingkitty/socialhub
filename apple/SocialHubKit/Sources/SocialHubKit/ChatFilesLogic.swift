@@ -20,6 +20,7 @@ public struct ChatFileUpload: Sendable, Equatable {
     public var waveform: [Int]?
     public var thumbnail: Data? = nil
     public var pages: Int? = nil
+    public var summary: [String]? = nil
     /// Voice messages: made on this device right after recording (Voz), sent encrypted with the audio.
     public var transcript: VoiceTranscript?
     public init(kind: Kind, data: Data, filename: String, mime: String, duration: Double? = nil, waveform: [Int]? = nil,
@@ -37,7 +38,8 @@ public struct ChatFileUpload: Sendable, Equatable {
                     "transcript": transcript.map { ["text": .string($0.text), "lang": $0.lang.map(JSONValue.string) ?? .null] } ?? .null]
         case .file:
             return ["handle": .string(handle), "kind": .string("file"), "mime": .string(mime), "filename": .string(filename),
-                    "pages": pages.map { .number(Double($0)) } ?? .null]
+                    "pages": pages.map { .number(Double($0)) } ?? .null,
+                    "summary": summary.map { .array($0.map(JSONValue.string)) } ?? .null]
         }
     }
 }
@@ -144,7 +146,11 @@ public enum ChatFilesLogic {
         return .file
     }
     public static func isPdf(_ item: ChatMedia) -> Bool {
-        item.kind == .file && (ext(item.filename ?? "") == "pdf" || item.mime == "application/pdf")
+        item.kind == .file && isPdf(filename: item.filename, mime: item.mime)
+    }
+
+    public static func isPdf(filename: String?, mime: String?) -> Bool {
+        ext(filename ?? "") == "pdf" || mime?.lowercased() == "application/pdf"
     }
 
     private static let mimes: [String: String] = ["pdf": "application/pdf", "zip": "application/zip", "txt": "text/plain", "csv": "text/csv",

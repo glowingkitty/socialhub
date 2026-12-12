@@ -994,7 +994,7 @@ export default function AppShell({
                   id: "about", label: t("settings.groupAbout"), icon: "about",
                   content: <>
                     <p className="sc-appshell">{t("settings.aboutText")}</p>
-              <label className={["sc-appshell"].filter(Boolean).join(" ")}>
+              {!REAL_BACKEND && <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {t("settings.samplePopulation")}
                 <select
                   aria-label={t("settings.samplePopulation")}
@@ -1013,7 +1013,7 @@ export default function AppShell({
                     </Fragment>
                   ))}
                 </select>
-              </label>
+              </label>}
               <button
                 onClick={() => {
                   state.searchOpen = !state.searchOpen;

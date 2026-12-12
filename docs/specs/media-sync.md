@@ -48,7 +48,9 @@ Defaults (Settings → Storage & data, each type separately for Wi-Fi and for mo
 | Voice messages | always | always |
 | Photos | always | always |
 | Videos | always | tap to download |
-| Files (PDFs etc.) | always | tap to download |
+| Files other than PDFs | always | tap to download |
+| PDF first-page previews | always | always |
+| PDF originals | tap to open or download | tap to open or download |
 
 Anything over **100 MB** waits for a tap, whatever the setting. A tile that wasn't downloaded shows
 its blurred preview, the size and a download button.
@@ -92,7 +94,8 @@ then sends everything else, end-to-end encrypted, with a progress bar on the new
 
 1. **Request.** The new device (`media_transfer_start`) writes an own-device record
    (`media_request`, purpose sealed with the account master key, so the server sees only an opaque
-   envelope) for every media item in its history that it doesn't have, in batches of 50 items,
+   envelope) for every media item in its history that it doesn't have, excluding PDF originals,
+   in batches of 50 items,
    tagged with one transfer id, plus one `history_request`.
 2. **Serve.** Any of the user's other native devices that is online picks the requests up on its
    next sync (`media_requests`). For each item it has, it re-encrypts the stored sizes with fresh

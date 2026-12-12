@@ -1261,7 +1261,7 @@ impl<T: Transport + Clone> Session<T> {
                         .into_iter()
                         .flatten()
                         // Voice messages add their waveform; files their name, type and size.
-                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),"blur":m["blur"],"filename":m["filename"],"mime":m["mime"].as_str().map(|_| m["mime"].clone()).unwrap_or_else(|| m["file"]["mime"].clone()),"size":m["file"]["size"],"thumbnail":m["kind"] == "file" && !m["file"]["preview"].is_null(),"pages":m["pages"],"waveform":m["waveform"],"transcript":m["transcript"]}))
+                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),"blur":m["blur"],"filename":m["filename"],"mime":m["mime"].as_str().map(|_| m["mime"].clone()).unwrap_or_else(|| m["file"]["mime"].clone()),"size":m["file"]["size"],"thumbnail":m["kind"] == "file" && !m["file"]["preview"].is_null(),"pages":m["pages"],"summary":m["summary"],"waveform":m["waveform"],"transcript":m["transcript"]}))
                         .collect();
                     message["media"] = json!(media);
                     message["attachment"] = message["body"]["attachment"]["filename"].clone();
@@ -1684,7 +1684,11 @@ impl<T: Transport + Clone> Session<T> {
                             item
                         }
                         Some("file") => {
-                            json!({"kind":"file","filename":m["filename"],"mime":m["mime"],"size":file["size"],"pages":m["pages"],"file":file})
+                            let mut item = json!({"kind":"file","filename":m["filename"],"mime":m["mime"],"size":file["size"],"pages":m["pages"],"file":file});
+                            if !m["summary"].is_null() {
+                                item["summary"] = m["summary"].clone();
+                            }
+                            item
                         }
                         _ => {
                             json!({"kind":m["kind"],"width":whole(&m["width"]),"height":whole(&m["height"]),"duration_ms":duration_ms,"blur":m["blur"],"filename":m["filename"],"file":file})

@@ -10,18 +10,25 @@ export default async function steps(page, { caption, checkpoint }) {
   const composer = page.getByRole("dialog", { name: /^Send to/ });
   await composer.getByRole("img", { name: "Photo preview" }).waitFor();
   await composer.getByRole("button", { name: "Send", exact: true }).click();
-  await log.locator(".cf-document-thumb").last().waitFor();
-  caption("The PDF, Word and Excel files have previews before the original is opened.");
+  const card = log.getByRole("button", { name: "Preview of Workshop plan.pdf" });
+  await card.waitFor();
+  await card.locator("..").scrollIntoViewIfNeeded();
+  caption("The first PDF page fills the chat card, with file details below.");
   await page.waitForTimeout(1400);
   await checkpoint("file-card");
 
   const viewer = page.getByRole("dialog", { name: "Fullscreen chat media" });
   const close = viewer.getByRole("button", { name: "Close fullscreen media" });
-  await log.getByRole("button", { name: /^Open Workshop plan\.pdf/ }).click();
+  await card.click();
   await viewer.getByRole("img", { name: "Workshop plan.pdf, page 1" }).waitFor();
   caption("The PDF opens in SocialHub, with Download still available.");
   await page.waitForTimeout(1500);
   await checkpoint("pdf-page-one");
+  await viewer.getByRole("img", { name: "Workshop plan.pdf, page 1" }).dblclick();
+  await viewer.locator('.cmv-pdf-scroll[data-zoomed="true"]').waitFor();
+  caption("Double-click to zoom. Text is re-rendered at the new scale.");
+  await page.waitForTimeout(1400);
+  await checkpoint("pdf-zoom");
   await viewer.getByRole("button", { name: "Next page" }).click();
   await viewer.getByRole("img", { name: "Workshop plan.pdf, page 2" }).waitFor();
   caption("Next page renders the second page.");

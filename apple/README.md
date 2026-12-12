@@ -4030,6 +4030,16 @@ Parity pass against `frontend/src/lib/components/PostDrafts.tsx`, `PostComposer.
 No other differences found. No Simulator or Mac runs while the repository is private. The web live
 proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
+## Chat PDFs and Add space
+
+- The PDF card, page controls, zoom and Add space form have matching web reference captures.
+  Native PDFKit uses the document's vector data and system gestures. Native Share uses the
+  system share sheet. Browser PDF.js re-renders the visible page at the new scale on zoom.
+- `ChatFilesUITests.testDocumentPreviewsAndRasterizedSVG` covers the card, arrows and native
+  gesture flow, with named card, page and zoom screenshots. `EventsUITests.testAddSpaceLocationAndInterestsStartEmptyAndCompact`
+  captures the form. The kit tests cover the PDF preview-only automatic download, summary
+  metadata and the signed-in create-and-save request.
+
 ## Pending web changes
 
 - Questionnaire parity. The browser and SwiftUI use the same question and option limits, one

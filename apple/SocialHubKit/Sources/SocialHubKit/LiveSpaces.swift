@@ -42,7 +42,9 @@ extension LiveSession {
         if let id {
             result = try await call("space_update", ["id": .string(id), "space": draft])
         } else {
-            result = try await call("space_create", draft)
+            var newSpace = draft
+            newSpace["save_to_account"] = .bool(true)
+            result = try await call("space_create", newSpace)
         }
         guard let space = SpaceViews.item(result["space"]) else { throw CoreError("invalid_space_response") }
         return space

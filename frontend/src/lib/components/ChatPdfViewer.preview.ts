@@ -6,7 +6,7 @@ export function samplePdf(): string {
     const commands = `0.93 0.96 1 rg 0 320 360 160 re f
 0.08 0.19 0.34 rg BT /F1 27 Tf 32 403 Td (${heading}) Tj /F1 12 Tf 0 -29 Td (${subtitle}) Tj ET
 0.15 0.38 0.7 rg 32 280 296 5 re f
-0.15 0.25 0.4 rg BT /F1 14 Tf 32 243 Td (10:00   Welcome to the workshop) Tj 0 -34 Td (10:30   Small group activities) Tj 0 -34 Td (12:00   Lunch on the terrace) Tj ET
+0.15 0.25 0.4 rg BT /F1 14 Tf 32 243 Td (10:00   Welcome to the workshop) Tj 0 -34 Td (10:30   Small group activities) Tj 0 -34 Td (12:00   Lunch on the terrace) Tj 0 -34 Td (13:00   Share what each group made) Tj 0 -34 Td (14:30   Clean up the workshop together) Tj ET
 `;
     return `<< /Length ${commands.length} >>\nstream\n${commands}endstream`;
   };

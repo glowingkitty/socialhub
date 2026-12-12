@@ -625,6 +625,7 @@ export const STATES = [
     ["chat-document-card"],
     ["chat-document-pdf-page-one", "Workshop plan.pdf", "canvas"],
     ["chat-document-pdf-page-two", "Workshop plan.pdf", "canvas", "Next page"],
+    ["chat-document-pdf-zoom", "Workshop plan.pdf", "canvas"],
     ["chat-document-word", "Workshop agenda.docx", ".cmv-pdf-page img"],
     ["chat-document-sheet", "Workshop supplies.xlsx", ".cmv-pdf-page img"],
     ["chat-document-svg", undefined, '.viewer-media img[alt*="Workshop sign"]'],
@@ -636,6 +637,7 @@ export const STATES = [
       { click: 'dialog.chat-media-composer button:text-is("Send")', waitFor: ".cf-document-thumb" },
       ...(name ? [{ click: `button[aria-label^="Open ${name}"]`, waitFor: ready }] : []),
       ...(button ? [{ click: `role=button[name="${button}"]`, waitFor: 'canvas[aria-label$="page 2"]' }] : []),
+      ...(id === "chat-document-pdf-zoom" ? [{ doubleClick: ".cmv-pdf-raster canvas", waitFor: '.cmv-pdf-scroll[data-zoomed="true"]' }] : []),
       ...(id === "chat-document-svg" ? [{ click: ".cm-grid .cm-tile", waitFor: ready }] : []),
     ],
     measure: [".cf-file", ".cf-document-thumb", ...viewerMeasure, ".cmv-pdf", ".cmv-pdf-controls"],
@@ -1669,7 +1671,7 @@ async function main() {
           let failed = false;
           for (const step of state.steps ?? []) {
             try {
-              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.draw ?? step.wheel ?? step.top ?? step.followLink ?? step.click).first();
+              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.pinch ?? step.draw ?? step.wheel ?? step.top ?? step.followLink ?? step.doubleClick ?? step.click).first();
               if (step.fill) await target.fill(step.value);
               // Open the link a field shows in this tab (share links: the key rides in the fragment).
               else if (step.followLink) {
@@ -1716,6 +1718,7 @@ async function main() {
                 await target.setInputFiles({ name: "contact.jpg", mimeType: "image/jpeg", buffer: Buffer.from(photo, "base64") });
               }
               else if (step.press) await target.press(step.key);
+              else if (step.doubleClick) await target.dblclick();
               else if (step.fraction !== undefined) {
                 const box = await target.boundingBox();
                 await target.click({ position: { x: box.width * step.fraction, y: box.height / 2 } });

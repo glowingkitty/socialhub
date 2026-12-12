@@ -173,6 +173,8 @@ struct SpaceCreate {
     lon_e6: Option<i64>,
     #[serde(default)]
     meeting_places: Vec<MeetingPlaceInput>,
+    #[serde(default)]
+    save_to_account: bool,
     /// Curated interest ids (docs/specs/interests.md), at most five.
     #[serde(default)]
     interests: Vec<String>,
@@ -214,6 +216,13 @@ async fn space_create(
         .execute(&mut *tx)
         .await?;
     if created.rows_affected() != 0 {
+        if d.save_to_account {
+            sqlx::query("INSERT INTO space_saves(space_id,account_id) VALUES($1,$2)")
+                .bind(&d.id)
+                .bind(&a.id)
+                .execute(&mut *tx)
+                .await?;
+        }
         for place in &d.meeting_places {
             let city = place.city.as_ref().or(d.city.as_ref());
             sqlx::query(

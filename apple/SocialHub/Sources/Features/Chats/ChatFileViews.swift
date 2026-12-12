@@ -8,7 +8,7 @@
 // described in SpeechModelStore.swift): the one the sender sent, or for a received message
 // without one, the receiver's automatic fallback.
 // Files: an icon for the type, the name and size, and Save or share (the system share sheet);
-// PDFs open in Quick Look (the system viewer); apps, scripts and archives warn first.
+// PDFs open in the in-app PDFKit viewer. Apps, scripts and archives warn first.
 // Media sync (docs/specs/media-sync.md): voice messages and files are kept on this device; one
 // whose server copy is gone shows "Not available on this device" with "Request from your other
 // device" (then "Requested · waiting for your other device"); an unknown sender's voice message
@@ -444,12 +444,35 @@ struct FileRowView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if isPdf, let image = PlatformImage.image(thumbnail) {
+                Button(action: openDocument) {
+                    image.resizable().scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: 448)
+                        .background(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                }
+                .buttonStyle(.pressableFlat)
+                .accessibilityLabel(L10n.Chats.previewOf(file: name))
+                .accessibilityIdentifier("chat-pdf-preview-\(index)")
+            }
             row
+            if isPdf, let summary = item.summary, !summary.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(L10n.Voice.summaryTitle, systemImage: "sparkle")
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(Array(summary.enumerated()), id: \.offset) { _, bullet in
+                        Text("• \(bullet)")
+                    }
+                }
+                .font(.lexend(12.8))
+                .foregroundStyle(theme.ink)
+                .accessibilityIdentifier("chat-pdf-summary-\(index)")
+            }
             if let syncState {
                 ChatFileUnavailable(requested: syncState == "requested") { model.requestMedia(chat.id, message.id, index) }
             }
         }
-        .task(id: ChatMediaCache.shared.revisions[itemKey] ?? 0) {
+        .task(id: "\(ChatMediaCache.shared.revisions[itemKey] ?? 0):\(item.thumbnail == true):\(model.mediaKnown(chat))") {
             await refreshSyncState()
             if item.thumbnail == true { await loadThumbnail() }
         }
@@ -479,16 +502,16 @@ struct FileRowView: View {
         HStack(spacing: 10) {
             Button(action: openDocument) {
                 HStack(spacing: 10) {
-                    if let image = PlatformImage.image(thumbnail) {
+                    if !isPdf, let image = PlatformImage.image(thumbnail) {
                         image.resizable().scaledToFit().frame(width: 52, height: 60)
                             .background(.white, in: RoundedRectangle(cornerRadius: 5))
                             .accessibilityHidden(true)
-                    } else {
+                    } else if !isPdf || thumbnail == nil {
                         FileIconView(name: name, mime: item.mime)
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(name).font(.lexend(13.6, .medium)).foregroundStyle(theme.ink).lineLimit(1).truncationMode(.middle)
-                        Text([item.size.map(ChatFilesLogic.format), item.pages.map { "\($0) \($0 == 1 ? "page" : "pages")" }, ChatFilesLogic.risk(name) != nil ? L10n.Chats.checkBeforeOpening : nil]
+                        Text([item.size.map(ChatFilesLogic.format), item.pages.map { L10n.Chats.pageCount(count: $0) }, ChatFilesLogic.risk(name) != nil ? L10n.Chats.checkBeforeOpening : nil]
                             .compactMap { $0 }.joined(separator: " · "))
                             .font(.lexend(11.2)).foregroundStyle(theme.muted)
                     }

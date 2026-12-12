@@ -9,6 +9,19 @@ import XCTest
 final class MediaSyncLogicTests: XCTestCase {
     typealias Logic = MediaSyncLogic
 
+    func testPDFBackgroundDownloadsOnlyThePreview() {
+        var item = MediaSyncItem(chat: "c", message: "m", index: 0, kind: .file, filename: "plan.PDF", thumbnail: true)
+        XCTAssertEqual(item.automaticParts, [.thumb])
+        XCTAssertEqual(MediaSyncLogic.neededParts(item.kind, thumbnail: true), [.thumb, .full])
+        item.thumbnail = false
+        XCTAssertTrue(item.automaticParts.isEmpty)
+        item.filename = nil
+        item.mime = "application/pdf"
+        XCTAssertTrue(item.automaticParts.isEmpty)
+        item.mime = "text/plain"
+        XCTAssertEqual(item.automaticParts, [.full])
+    }
+
     func testKeysAndFolderNamesStayInsideTheStore() {
         XCTAssertEqual(Logic.itemKey(chat: "c1", message: "m2", index: 3), "c1/m2/3")
         XCTAssertEqual(Logic.fileName(index: 0, part: .thumb), "0-thumb")

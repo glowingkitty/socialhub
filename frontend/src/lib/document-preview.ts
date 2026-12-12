@@ -93,19 +93,42 @@ function snapshot(canvas: HTMLCanvasElement, rows: string[][], grid: boolean) {
   });
 }
 
-export async function makeDocumentPreview(file: Blob, name: string, mime: string): Promise<{ thumbnail: Blob; pages?: number } | undefined> {
+export async function makeDocumentPreview(file: Blob, name: string, mime: string, chat = false): Promise<{ thumbnail: Blob; pages?: number; summary?: string[] } | undefined> {
   const extension = name.split(".").pop()?.toLowerCase();
   const pdf = isPdf(name, mime);
   if (!file.size || file.size > MAX_PREVIEW_SOURCE || (!pdf && !/^(docx|xlsx|csv|tsv|txt|md|markdown|pptx)$/.test(extension ?? ""))) return;
   const canvas = document.createElement("canvas");
   let pages: number | undefined;
+  let summary: string[] | undefined;
   if (pdf) {
     const { loadPdf, renderPdfPage } = await import("./pdf-render");
     const task = loadPdf(await file.arrayBuffer());
     try {
       const document = await task.promise;
       pages = document.numPages;
-      await renderPdfPage(document, 1, canvas, 480);
+      await renderPdfPage(document, 1, canvas, chat ? 960 : 480);
+      if (chat && "Summarizer" in globalThis && pages <= 40) {
+        try {
+          const signal = AbortSignal.timeout(3500);
+          const parts: string[] = [];
+          let length = 0;
+          for (let position = 1; position <= pages && length <= 4_000 && !signal.aborted; position++) {
+            const page = await document.getPage(position);
+            const content = await page.getTextContent();
+            const text = content.items.map((item) => "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "").join("");
+            parts.push(text);
+            length += text.length;
+          }
+          const text = parts.join("\n").trim();
+          if (length <= 4_000 && text.length >= 300 && !signal.aborted) {
+            const { summarizeMessage } = await import("./message-summary");
+            summary = (await summarizeMessage(text, undefined, signal))
+              .map((bullet) => Array.from(bullet).slice(0, 500).join("").trim()).filter(Boolean);
+          }
+        } catch {
+          // A PDF preview still works when local text extraction or summarization fails.
+        }
+      }
     } finally {
       await task.destroy();
     }
@@ -129,7 +152,7 @@ export async function makeDocumentPreview(file: Blob, name: string, mime: string
     snapshot(canvas, rows, extension === "csv" || extension === "tsv" || extension === "xlsx");
   }
   const thumbnail = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
-  return thumbnail ? { thumbnail, pages } : undefined;
+  return thumbnail ? { thumbnail, pages, summary: summary?.length ? summary : undefined } : undefined;
 }
 
 

@@ -112,6 +112,7 @@ final class EventsUITests: SocialHubUITestCase {
         XCTAssertEqual(address.value as? String ?? "", "")
         XCTAssertFalse(app.buttons["space-find"].isEnabled)
         XCTAssertFalse(app.buttons["space-submit"].isEnabled)
+        XCTAssertFalse(app.staticTexts["Added only to this browser demo."].exists)
         snapshot(app, "\(device)-light-space-composer")
 
         let composer = app.scrollViews.containing(.textField, identifier: "space-location").firstMatch

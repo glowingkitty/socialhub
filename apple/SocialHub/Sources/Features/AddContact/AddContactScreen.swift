@@ -415,7 +415,7 @@ struct AddContactScreen: View {
     func select(_ person: Person) {
         guard !prefilling, !transitioning else { return }
         if model.guest.isLive {
-            pendingConnect = PendingConnect(personId: person.id, name: person.name)
+            pendingConnect = nil
             var next = ContactDraft()
             next.name = person.name
             next.accounts = [PrivateMessengers.profileLinkAccount(person.id)]

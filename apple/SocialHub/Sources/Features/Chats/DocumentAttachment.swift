@@ -1,5 +1,6 @@
 // Web counterparts: frontend/src/lib/document-preview.ts and components/ChatPdfViewer.tsx.
 import CoreText
+import FoundationModels
 import ImageIO
 import PDFKit
 import QuickLookThumbnailing
@@ -8,22 +9,58 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum DocumentAttachment {
-    static func prepare(_ item: ChatFileUpload) async -> ChatFileUpload {
+    static func prepare(_ item: ChatFileUpload, chat: Bool = true) async -> ChatFileUpload {
         let suffix = (item.filename as NSString).pathExtension.lowercased()
-        guard ["pdf", "docx", "xlsx", "csv", "tsv", "txt", "md", "markdown", "pptx"].contains(suffix),
+        let isPDF = suffix == "pdf" || item.mime.lowercased() == "application/pdf"
+        guard isPDF || ["docx", "xlsx", "csv", "tsv", "txt", "md", "markdown", "pptx"].contains(suffix),
               item.data.count <= ChatFilesLogic.maxDocumentBytes else { return item }
         var result = item
-        let pdf = suffix == "pdf" ? PDFDocument(data: item.data) : nil
-        if let pdf, !pdf.isLocked, pdf.pageCount > 0 { result.pages = pdf.pageCount }
-        let quickThumbnail = try? await quickLook(item.data, filename: item.filename, size: 480)
-        let firstPage = pdf?.page(at: 0)?.thumbnail(of: CGSize(width: 360, height: 480), for: .cropBox)
-        #if os(iOS)
-        let pdfThumbnail = firstPage?.cgImage
-        #else
-        let pdfThumbnail = firstPage?.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        #endif
-        if let image = quickThumbnail ?? pdfThumbnail { result.thumbnail = encode(image, type: .jpeg) }
+        if isPDF {
+            guard let pdf = PDFDocument(data: item.data), !pdf.isLocked, let page = pdf.page(at: 0)?.pageRef else { return item }
+            result.pages = pdf.pageCount
+            result.thumbnail = pdfPreview(page, pixels: chat ? 960 : 480)
+            if chat, #available(iOS 26, macOS 26, *), case .available = SystemLanguageModel.default.availability {
+                result.summary = await pdfSummary(pdf)
+            }
+        } else if let image = try? await quickLook(item.data, filename: item.filename, size: 480) {
+            result.thumbnail = encode(image, type: .jpeg)
+        }
         return result
+    }
+
+    private static func pdfPreview(_ page: CGPDFPage, pixels: CGFloat) -> Data? {
+        let crop = page.getBoxRect(.cropBox)
+        guard crop.width.isFinite, crop.height.isFinite, crop.width > 0, crop.height > 0 else { return nil }
+        let longest = max(crop.width, crop.height)
+        let swapped = page.rotationAngle % 180 != 0
+        let width = max(1, Int(ceil((swapped ? crop.height : crop.width) / longest * pixels)))
+        let height = max(1, Int(ceil((swapped ? crop.width : crop.height) / longest * pixels)))
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        let rect = CGRect(x: 0, y: 0, width: width, height: height)
+        context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+        context.fill(rect)
+        context.concatenate(page.getDrawingTransform(.cropBox, rect: rect, rotate: 0, preserveAspectRatio: true))
+        context.drawPDFPage(page)
+        return context.makeImage().flatMap { encode($0, type: .jpeg) }
+    }
+
+    @available(iOS 26, macOS 26, *)
+    private static func pdfSummary(_ pdf: PDFDocument) async -> [String]? {
+        guard pdf.pageCount <= 40 else { return nil }
+        var text = ""
+        for index in 0..<pdf.pageCount {
+            text += (pdf.page(at: index)?.string ?? "") + "\n"
+            guard text.utf16.count <= 4_000, !Task.isCancelled else { return nil }
+        }
+        text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.utf16.count >= 300,
+              let bullets = try? await VoiceFoundationSummary.generate(text, document: true) else { return nil }
+        let summary = bullets.prefix(4).map {
+            String(String.UnicodeScalarView($0.unicodeScalars.prefix(500))).trimmingCharacters(in: .whitespacesAndNewlines)
+        }.filter { !$0.isEmpty }
+        return summary.isEmpty ? nil : summary
     }
 
     static func readPostDocument(at url: URL) async throws -> Data {
@@ -42,7 +79,7 @@ enum DocumentAttachment {
         let name = ChatFilesLogic.cleanName(filename)
         guard !data.isEmpty else { throw ChatFilesLogic.FileError.empty(name: name) }
         let type = UTType(filenameExtension: (name as NSString).pathExtension)?.preferredMIMEType ?? ChatFilesLogic.mime(name)
-        let attachment = await prepare(ChatFileUpload(kind: .file, data: data, filename: name, mime: type))
+        let attachment = await prepare(ChatFileUpload(kind: .file, data: data, filename: name, mime: type), chat: false)
         guard let preview = attachment.thumbnail ?? fallbackJPEG(name) else { throw PostMediaError.unreadableImage }
         var media = try PostMediaProcessing.photo(preview, id: id, files: files)
         media.document = PostDocument(filename: name, size: data.count, mime: type, pages: attachment.pages)
@@ -106,7 +143,8 @@ enum DocumentAttachment {
     static func encode(_ image: CGImage, type: UTType) -> Data? {
         let bytes = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(bytes, type.identifier as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(destination, image, nil)
+        let properties = type == .jpeg ? [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary : nil
+        CGImageDestinationAddImage(destination, image, properties)
         return CGImageDestinationFinalize(destination) ? (bytes as Data) : nil
     }
 }
@@ -119,7 +157,6 @@ struct ChatDocumentViewer: View {
     let onClose: () -> Void
     let export: () async -> URL?
     @State private var page = 0
-    @State private var rendering: Image?
     @State private var exportURL: URL?
     @State private var saving = false
     @State private var failed = false
@@ -135,8 +172,9 @@ struct ChatDocumentViewer: View {
                 .accessibilityLabel(L10n.Chats.a11yCloseViewer)
             }
             Group {
-                if let rendering {
-                    rendering.resizable().scaledToFit()
+                if let pdf {
+                    ChatPdfView(document: pdf, page: $page)
+                        .accessibilityElement(children: .contain)
                         .accessibilityLabel(L10n.Chats.documentPage(file: name, position: page + 1))
                         .accessibilityIdentifier("chat-document-page")
                 } else if let thumbnail, let image = PlatformImage.image(thumbnail) {
@@ -149,9 +187,11 @@ struct ChatDocumentViewer: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let pdf, pdf.pageCount > 1 {
                 HStack {
-                    Button(L10n.Chats.previousPage) { page -= 1 }.disabled(page == 0)
-                    Text("\(page + 1) / \(pdf.pageCount)").accessibilityLabel(L10n.Chats.documentPageOf(position: page + 1, total: pdf.pageCount))
-                    Button(L10n.Chats.nextPage) { page += 1 }.disabled(page + 1 == pdf.pageCount)
+                    pageButton(previous: true, disabled: page == 0)
+                    Text("\(L10nFormat.number(page + 1)) / \(L10nFormat.number(pdf.pageCount))")
+                        .accessibilityLabel(L10n.Chats.documentPageOf(position: page + 1, total: pdf.pageCount))
+                        .accessibilityIdentifier("chat-pdf-page-position")
+                    pageButton(previous: false, disabled: page + 1 == pdf.pageCount)
                 }
                 .buttonStyle(.pressable)
             }
@@ -181,18 +221,21 @@ struct ChatDocumentViewer: View {
         .padding()
         .background(.black)
         .accessibilityIdentifier("chat-document-viewer")
-        .task(id: "\(page)-\(pdf?.pageCount ?? 0)") {
-            guard let page = pdf?.page(at: page) else { return }
-            let image = page.thumbnail(of: CGSize(width: 1350, height: 1800), for: .cropBox)
-            #if os(iOS)
-            rendering = Image(uiImage: image)
-            #else
-            rendering = Image(nsImage: image)
-            #endif
-        }
         .task(id: pdf?.pageCount) {
             // PDFs already have their named file available. Office files keep the original lazy.
             if pdf != nil { exportURL = await export() }
         }
+    }
+    private func pageButton(previous: Bool, disabled: Bool) -> some View {
+        Button { page += previous ? -1 : 1 } label: {
+            Image(systemName: previous ? "arrow.left" : "arrow.right")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.black)
+                .frame(width: 44, height: 44)
+                .background(.white, in: Capsule())
+                .opacity(disabled ? 0.45 : 1)
+        }
+        .disabled(disabled)
+        .accessibilityLabel(previous ? L10n.Chats.previousPage : L10n.Chats.nextPage)
     }
 }

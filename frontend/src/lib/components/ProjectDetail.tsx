@@ -211,7 +211,7 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
           </section></> : null}
         </div>
       ) : lookup === "loading" ? <p className="project-detail-content" role="status">{t("events.projectLoading")}</p>
-        : <p className="project-detail-content">{backend().projects?.get ? t("events.projectUnavailable") : t("events.projectNotInDemo")}</p>}
+        : <p className="project-detail-content">{t("events.projectUnavailable")}</p>}
     </article>
   );
 }

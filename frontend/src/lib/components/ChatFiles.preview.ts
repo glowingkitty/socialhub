@@ -1,3 +1,4 @@
+import pdfPreview from "./ChatPdfViewer.preview";
 import type { ChatMedia, Conversation, Message, VoiceTranscript } from "#lib/types";
 
 // A generated voice message (no recorded or licensed audio): a soft tone whose loudness follows
@@ -34,7 +35,19 @@ const long: VoiceTranscript = {
 };
 
 export default { chat, message: message("v-short", [voice(4, short)]), onOpen };
+const sample = { filename: pdfPreview.name, mime: "application/pdf", size: 270 * 1024, pages: 2 };
+const firstPage = await (async () => {
+  const { makeDocumentPreview } = await import("#lib/document-preview");
+  const file = await fetch(pdfPreview.url).then((response) => response.blob());
+  const rendered = await makeDocumentPreview(file, sample.filename, sample.mime);
+  return rendered ? URL.createObjectURL(rendered.thumbnail) : undefined;
+})();
+
 export const variants = {
+  pdf: {
+    chat, message: message("pdf", [{ kind: "file", width: 1, height: 1, ...sample, thumbnail: true,
+      local: { full: pdfPreview.url, thumb: firstPage }, summary: ["The workshop starts at 10:00 on Saturday."] }]), onOpen,
+  },
   summary: {
     chat, message: message("v-summary", [voice(12, long)]), onOpen,
     voiceSummaries: { 0: ["Friday’s workshop moves to the big room.", "Bring the lamp and soldering station.", "Setup starts at five."] },

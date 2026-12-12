@@ -71,20 +71,46 @@ final class ChatFilesUITests: SocialHubUITestCase {
         let composer = app.descendants(matching: .any)["chat-media-composer"]
         waitFor(composer, timeout: 30)
         composer.buttons["Send"].tap()
-        let pdf = app.buttons["Open Workshop plan.pdf"]
+        let pdf = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open Workshop plan.pdf")).firstMatch
         waitFor(pdf, timeout: 30)
+        let preview = app.buttons["Preview of Workshop plan.pdf"]
+        waitFor(preview)
         waitFor(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "2 pages")).firstMatch)
+        XCTAssertLessThan(preview.frame.maxY, pdf.frame.minY + 1)
+        XCTAssertGreaterThan(preview.frame.width, pdf.frame.width)
         snapshot(app, "chat-document-card")
 
-        pdf.tap()
-        let first = app.images["chat-document-page"]
-        waitFor(first)
-        XCTAssertEqual(first.label, "Workshop plan.pdf, page 1")
+        preview.tap()
+        let viewer = app.descendants(matching: .any)["chat-document-page"].firstMatch
+        let position = app.descendants(matching: .any)["chat-pdf-page-position"].firstMatch
+        waitFor(viewer)
+        waitFor(position)
+        XCTAssertEqual(position.label, "Page 1 of 2")
         snapshot(app, "chat-document-pdf-page-one")
-        app.buttons["Next page"].tap()
-        XCTAssertTrue(NSPredicate(format: "label ENDSWITH %@", "page 2").evaluate(with: first))
+        let next = app.buttons["Next page"]
+        next.tap()
+        expectation(for: NSPredicate(format: "label == %@", "Page 2 of 2"), evaluatedWith: position)
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(next.isEnabled)
         waitFor(app.buttons["Save or share"])
         snapshot(app, "chat-document-pdf-page-two")
+
+        app.buttons["Previous page"].tap()
+        expectation(for: NSPredicate(format: "label == %@", "Page 1 of 2"), evaluatedWith: position)
+        waitForExpectations(timeout: 10)
+        #if os(iOS)
+        viewer.doubleTap()
+        snapshot(app, "chat-document-pdf-zoom")
+        viewer.doubleTap()
+        viewer.pinch(withScale: 2, velocity: 1)
+        viewer.doubleTap()
+        viewer.swipeLeft()
+        expectation(for: NSPredicate(format: "label == %@", "Page 2 of 2"), evaluatedWith: position)
+        waitForExpectations(timeout: 10)
+        #else
+        viewer.doubleClick()
+        snapshot(app, "chat-document-pdf-zoom")
+        #endif
         app.buttons["Close fullscreen media"].tap()
 
         for (name, state) in [("Workshop agenda.docx", "chat-document-word"), ("Workshop supplies.xlsx", "chat-document-sheet")] {

@@ -317,3 +317,41 @@ dialog.cf-risky[data-component="ChatFiles"] p {
   background: #fff;
   object-fit: contain;
 }
+
+.cf[data-component="ChatFiles"]:has(.cf-file[data-pdf-preview]) {
+  width: min(21rem, 74vw);
+}
+.cf-file[data-pdf-preview][data-component="ChatFiles"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.cf-pdf-preview[data-component="ChatFiles"] {
+  grid-column: 1 / -1;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0.45rem;
+  background: #fff;
+  box-shadow: var(--shadow);
+  transition: filter 0.15s ease-out, transform 0.15s ease-out;
+}
+.cf-pdf-preview[data-component="ChatFiles"]:hover { filter: brightness(0.94); }
+.cf-pdf-preview[data-component="ChatFiles"]:active { transform: scale(0.99); }
+.cf-pdf-preview .cf-document-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 28rem;
+  object-fit: contain;
+}
+.cf-document-summary[data-component="ChatFiles"] {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  min-width: 0;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.cf-file[data-component="ChatFiles"]:has(.cf-document-summary) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.cf-document-summary ul { margin-block: 0.25rem 0; padding-inline-start: 1.15rem; }
