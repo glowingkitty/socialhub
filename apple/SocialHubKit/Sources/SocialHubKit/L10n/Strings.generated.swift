@@ -6074,6 +6074,13 @@ extension L10n {
         public static var why: String { L10n.string("moderation.why", "Why") }
     }
 
+    public enum NativeSpeech {
+        /// Supertonic 3 needs a one-time {size} download. It uses Wi-Fi by default. Messages are spoken on this device. You can remove the model in Settings → Storage.
+        public static func speechDownloadNote(size: String) -> String { L10n.format("nativeSpeech.speechDownloadNote", "Supertonic 3 needs a one-time %1$@ download. It uses Wi-Fi by default. Messages are spoken on this device. You can remove the model in Settings → Storage.", [L10n.Arg.string(size)]) }
+        /// Supertonic 3 · {size}
+        public static func speechModelSize(size: String) -> String { L10n.format("nativeSpeech.speechModelSize", "Supertonic 3 · %1$@", [L10n.Arg.string(size)]) }
+    }
+
     public enum Notifications {
         /// {kind}: {title}. Open
         public static func a11yBannerOpen(kind: String, title: String) -> String { L10n.format("notifications.a11yBannerOpen", "%1$@: %2$@. Open", [L10n.Arg.string(kind), L10n.Arg.string(title)]) }
@@ -10900,16 +10907,12 @@ extension L10n {
         public static var speechDownloadDetails: String { L10n.string("voice.speechDownloadDetails", "Speech model download") }
         /// Couldn’t download the speech model. Try again.
         public static var speechDownloadFailed: String { L10n.string("voice.speechDownloadFailed", "Couldn’t download the speech model. Try again.") }
-        /// Supertonic 3 needs a one-time {size} download. It uses Wi-Fi by default. Messages are spoken on this device. You can remove the model in Settings → Storage.
-        public static func speechDownloadNote(size: String) -> String { L10n.format("voice.speechDownloadNote", "Supertonic 3 needs a one-time %1$@ download. It uses Wi-Fi by default. Messages are spoken on this device. You can remove the model in Settings → Storage.", [L10n.Arg.string(size)]) }
         /// Speech download, {percent, number}%. Show details
         public static func speechDownloadProgress(percent: Int) -> String { L10n.format("voice.speechDownloadProgress", "Speech download, %1$lld%%. Show details", [L10n.Arg.int(percent)]) }
         /// {speed} MB/s
         public static func speechDownloadSpeed(speed: String) -> String { L10n.format("voice.speechDownloadSpeed", "%1$@ MB/s", [L10n.Arg.string(speed)]) }
         /// Downloading speech model…
         public static var speechDownloading: String { L10n.string("voice.speechDownloading", "Downloading speech model…") }
-        /// Supertonic 3 · {size}
-        public static func speechModelSize(size: String) -> String { L10n.format("voice.speechModelSize", "Supertonic 3 · %1$@", [L10n.Arg.string(size)]) }
         /// Remove speech model
         public static var speechRemoveAction: String { L10n.string("voice.speechRemoveAction", "Remove speech model") }
         /// Remove speech model?

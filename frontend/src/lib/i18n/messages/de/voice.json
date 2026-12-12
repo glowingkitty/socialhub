@@ -51,8 +51,6 @@
   "speechUnavailable": "Das Sprachmodell ist nicht verfügbar.",
   "speechDownloadAction": "Sprachmodell herunterladen",
   "speechDownloadAsk": "Sprachmodell herunterladen?",
-  "speechDownloadNote": "Supertonic 3 muss einmalig heruntergeladen werden ({size}). Der Download nutzt standardmäßig WLAN. Nachrichten werden auf diesem Gerät vorgelesen. Unter Einstellungen → Speicher kannst du das Modell entfernen.",
-  "speechModelSize": "Supertonic 3 · {size}",
   "speechDownloading": "Sprachmodell wird heruntergeladen …",
   "speechDownloadCancel": "Download abbrechen",
   "speechDownloadFailed": "Das Sprachmodell konnte nicht heruntergeladen werden. Versuch es noch einmal.",

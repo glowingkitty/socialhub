@@ -1,0 +1,4 @@
+{
+  "speechDownloadNote": "Supertonic 3 muss einmalig heruntergeladen werden ({size}). Der Download nutzt standardmäßig WLAN. Nachrichten werden auf diesem Gerät vorgelesen. Unter Einstellungen → Speicher kannst du das Modell entfernen.",
+  "speechModelSize": "Supertonic 3 · {size}"
+}

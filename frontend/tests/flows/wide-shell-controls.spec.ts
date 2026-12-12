@@ -58,7 +58,14 @@ test.describe('wide shell controls', () => {
       expect(splitFilter.x + splitFilter.width).toBeLessThan(splitNav.x);
       expect(splitNav.x + splitNav.width).toBeLessThan(splitPlus.x);
       expect(splitPlus.x + splitPlus.width).toBeLessThan((await box(pane)).x);
-      for (const link of await nav.getByRole('link').all()) expect((await box(link)).width).toBeGreaterThanOrEqual(44);
+      const tabs = await nav.getByRole('link').all();
+      const firstWidth = (await box(tabs[0])).width;
+      expect(tabs).toHaveLength(5);
+      for (const link of tabs) {
+        const { width } = await box(link);
+        expect(width).toBeGreaterThanOrEqual(44);
+        expect(width).toBeCloseTo(firstWidth, 1);
+      }
     });
   }
 

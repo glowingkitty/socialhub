@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { t } from "#lib/i18n";
 import { formatNumber } from "#lib/i18n/format";
 import { removeSmallModel, smallModels, storedSmallModelBytes, watchSmallModels, type SmallModel } from "#lib/on-device-models";
-import ReadAloudStorage from "./ReadAloudStorage";
 
 const labels = {
   whistle: "settings.modelWhistle",
@@ -57,7 +56,6 @@ export default function DownloadedModels() {
         </ul>
       )}
       {failed && <p role="status">{t("settings.deleteModelFailed")}</p>}
-      <ReadAloudStorage />
     </section>
   );
 }

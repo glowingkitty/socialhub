@@ -65,18 +65,6 @@ function withUnreadPlayback() {
   return { initialSelectedId: "christopher" };
 }
 
-function withReadAloudProgress() {
-  const chat = demo.conversations.find(({ id }) => id === "christopher");
-  if (chat) {
-    chat.messages = [{
-      id: "speech-progress", authorId: "christopher", text: "Bring the little lamp to the workshop.",
-      time: "09:30", sentAt: "2026-10-23T09:30:00Z",
-    }];
-    chat.unread = 0;
-  }
-  return { initialSelectedId: "christopher" };
-}
-
 export default { initialSelectedId: "" };
 export const variants = {
   list: { initialSelectedId: "" },
@@ -85,6 +73,5 @@ export const variants = {
   compactDetail: { initialSelectedId: "christopher" },
   get voiceList() { return withVoiceMessages(); },
   get unreadPlayback() { return withUnreadPlayback(); },
-  get readAloudProgress() { return withReadAloudProgress(); },
 };
 export const layout = "fill";

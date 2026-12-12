@@ -10,7 +10,7 @@ test("opens at the first unread message and plays consecutive voice messages onl
   const divider = log.getByText("Unread", { exact: true });
   await expect(divider).toBeInViewport();
   await expect(first).toBeInViewport();
-  await expect(first.getByRole("button", { name: "Speak message" })).toBeVisible();
+  await expect(first.getByRole("button", { name: "Speak message" })).toHaveCount(0);
   await expect(log.getByText("Later message 10", { exact: true })).not.toBeInViewport();
   await first.getByRole("button", { name: "Play voice message" }).click();
   await expect(first.locator("audio")).toHaveJSProperty("paused", false);

@@ -38,11 +38,11 @@ const STORAGE_KEY = "socialhub-language";
 const CACHE = "socialhub-i18n-v1";
 
 /** `<lang>/<ns>` → hashed URL of the JSON file (only URLs are bundled, never messages). The server's
- * (`server`, `email`) and the Watch's (`watch`) namespaces are never fetched by the web app. */
+ * (`server`, `email`) and Apple-only namespaces (`watch`, `nativeSpeech`) are never fetched by the web app. */
 const URLS: Record<string, string> = {};
 let globbed: Record<string, string> = {};
 try {
-  globbed = import.meta.glob<string>(["./messages/*/*.json", "!./messages/*/server.json", "!./messages/*/email.json", "!./messages/*/watch.json"], { eager: true, query: "?url&no-inline", import: "default" });
+  globbed = import.meta.glob<string>(["./messages/*/*.json", "!./messages/*/server.json", "!./messages/*/email.json", "!./messages/*/watch.json", "!./messages/*/nativeSpeech.json"], { eager: true, query: "?url&no-inline", import: "default" });
 } catch {
   // Outside Vite (Node unit specs): playwright.config.ts preloads English instead (below).
 }

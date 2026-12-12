@@ -1,6 +1,5 @@
 import "./SpokenProgress.css";
 import { estimatedSpokenOffset, spokenWordCount } from "#lib/spoken-progress";
-import { stopSpeechForVoice, useSpeech, voiceProgressKey } from "#lib/read-aloud/player";
 /**
  * Voice messages and files in a chat bubble (docs/specs/chat-files.md).
  *
@@ -52,8 +51,6 @@ export function Voice({ chat, message, index, item, summary }: {
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [transcriptTime, setTranscriptTime] = useState<number>();
-  const speech = useSpeech();
-  const readAloudTime = speech.progressChat === chat.id ? speech.voiceTimes?.get(voiceProgressKey(message.id, index)) : undefined;
   const [speed, setSpeed] = useState(1);
   const [wanted, setWanted] = useState(false);
   const duration = item.duration ?? 0;
@@ -65,8 +62,8 @@ export function Voice({ chat, message, index, item, summary }: {
   // The audio is decrypted when you first press play (the waveform is already in the message).
   const source = wanted ? chatMediaUrl(chat, message, index, "full") : null;
   useEffect(() => {
-    if (((playing && source?.url) || Number.isFinite(readAloudTime)) && transcript && !timings) void prepareVoiceTiming(chat, message, index, transcript);
-  }, [playing, source?.url, transcript, timings, Number.isFinite(readAloudTime)]);
+    if (playing && source?.url && transcript && !timings) void prepareVoiceTiming(chat, message, index, transcript);
+  }, [playing, source?.url, transcript, timings]);
   // Unknown senders (and the auto-download settings): a download button instead of play.
   const tap = !wanted && mediaPolicy(chat, message, index) === "tap";
   // The sender's 64 bars, resampled to what fits (3 px bars, 2 px gaps), so the whole message
@@ -123,7 +120,6 @@ export function Voice({ chat, message, index, item, summary }: {
   }, [playing]);
   function toggle() {
     if (current) { pausedNow(slot); return; }
-    stopSpeechForVoice(slot);
     allowMedia(chat, message, index);
     setWanted(true);
     playingNow(slot);
@@ -203,8 +199,8 @@ export function Voice({ chat, message, index, item, summary }: {
           </ul>
         </div>
       ) : null}
-      {transcript ? <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} timings={timings} time={readAloudTime ?? (playing ? time : transcriptTime)} duration={duration}
-        followingPlayback={playing || (Number.isFinite(readAloudTime) && speech.speaking?.messageId === message.id)} />
+      {transcript ? <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} timings={timings} time={playing ? time : transcriptTime} duration={duration}
+        followingPlayback={playing} />
         : !mine ? <TranscribeHere chat={chat} message={message} index={index} /> : null}
     </div>
   );

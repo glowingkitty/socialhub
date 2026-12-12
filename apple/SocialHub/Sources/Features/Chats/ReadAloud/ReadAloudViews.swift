@@ -8,7 +8,7 @@ struct ReadAloudDownloadDialog: View {
     var body: some View {
         ProfileConfirmDialog(
             title: L10n.Voice.speechDownloadAsk,
-            message: L10n.Voice.speechDownloadNote(size: ReadAloudModel.size),
+            message: L10n.NativeSpeech.speechDownloadNote(size: ReadAloudModel.size),
             confirm: L10n.Chats.downloadButton,
             onConfirm: player.confirmDownload,
             onCancel: player.dismissDownload
@@ -105,7 +105,7 @@ struct ReadAloudStorage: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.Voice.readAloud).font(.lexend(15.2, .bold)).foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text(L10n.Voice.speechModelSize(size: ReadAloudModel.size))
+            Text(L10n.NativeSpeech.speechModelSize(size: ReadAloudModel.size))
                 .font(.lexend(12.8)).foregroundStyle(theme.muted)
             switch player.state {
             case .missing:

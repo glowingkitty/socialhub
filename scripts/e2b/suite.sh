@@ -80,7 +80,8 @@ run_suite() {
       step "tsc"; pn check
       browsers chromium
       step "unit specs"; (pn exec playwright test tests/unit --project=phone --reporter=list)
-      step "production build"; pn build ;;
+      step "production build"; pn build
+      step "web model policy"; (cd frontend && node scripts/check-web-models.mjs) ;;
     playwright)
       [[ $# -gt 0 ]] || set -- tests/components tests/flows
       playwright_specs skip "$@" ;;
@@ -142,6 +143,7 @@ run_suite() {
         fi
         export VITE_BACKEND_MODE=real VITE_SOCIALHUB_TEST=1 VITE_SOCIALHUB_API_URL=http://localhost:5188/api
         VITE_SOCIALHUB_SYNC_MS=1000 corepack pnpm exec vite build --outDir build-real
+        node scripts/check-web-models.mjs build-real
         if [[ "${SOCIALHUB_PWA_TEST:-}" == 1 ]]; then
           VITE_SOCIALHUB_SYNC_MS=1900 corepack pnpm exec vite build --outDir build-next
         fi

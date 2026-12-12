@@ -53536,6 +53536,40 @@
       },
       "comment": "moderation/legal wording: heading in a statement of reasons"
     },
+    "nativeSpeech.speechDownloadNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supertonic 3 needs a one-time %1$@ download. It uses Wi-Fi by default. Messages are spoken on this device. You can remove the model in Settings → Storage."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supertonic 3 muss einmalig heruntergeladen werden (%1$@). Der Download nutzt standardmäßig WLAN. Nachrichten werden auf diesem Gerät vorgelesen. Unter Einstellungen → Speicher kannst du das Modell entfernen."
+          }
+        }
+      }
+    },
+    "nativeSpeech.speechModelSize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supertonic 3 · %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supertonic 3 · %1$@"
+          }
+        }
+      }
+    },
     "notifications.a11yBannerOpen": {
       "extractionState": "manual",
       "localizations": {
@@ -95950,23 +95984,6 @@
         }
       }
     },
-    "voice.speechDownloadNote": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supertonic 3 needs a one-time %1$@ download. It uses Wi-Fi by default. Messages are spoken on this device. You can remove the model in Settings → Storage."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supertonic 3 muss einmalig heruntergeladen werden (%1$@). Der Download nutzt standardmäßig WLAN. Nachrichten werden auf diesem Gerät vorgelesen. Unter Einstellungen → Speicher kannst du das Modell entfernen."
-          }
-        }
-      }
-    },
     "voice.speechDownloadProgress": {
       "extractionState": "manual",
       "localizations": {
@@ -96014,23 +96031,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sprachmodell wird heruntergeladen …"
-          }
-        }
-      }
-    },
-    "voice.speechModelSize": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supertonic 3 · %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supertonic 3 · %1$@"
           }
         }
       }

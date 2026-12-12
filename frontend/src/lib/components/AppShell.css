@@ -849,9 +849,6 @@
     inset-inline-start: var(--split-nav-center);
     width: 256px;
   }
-  .app-shell.context-open > .nav-position .bottom-nav > a[data-section="spaces"] {
-    flex-grow: 1.55;
-  }
   .app-shell.context-open > .add-fab.sc-appshell {
     inset-inline-start: calc(430px - var(--row-edge) - 67px);
     inset-inline-end: auto;

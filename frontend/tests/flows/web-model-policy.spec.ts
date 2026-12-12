@@ -1,0 +1,25 @@
+import { expect, test } from "@playwright/test";
+import { preview } from "../helpers";
+import { openSettings } from "../settings";
+
+test("web chat plays recorded voice without requesting the native speech model", async ({ page }) => {
+  const requests: string[] = [];
+  page.context().on("request", (request) => {
+    if (/supertonic/i.test(request.url())) requests.push(request.url());
+  });
+
+  await preview(page, "pages/ChatsPage", "unreadPlayback");
+  const chat = page.locator('[data-message-id="voice-boundary"]');
+  await expect(chat).toContainText("That’s everything for the workshop.");
+  await expect(page.getByRole("button", { name: "Speak message", exact: true })).toHaveCount(0);
+
+  const voice = page.locator('[data-message-id="first-unread-voice"]');
+  await voice.getByRole("button", { name: "Play voice message" }).click();
+  await expect(voice.getByRole("button", { name: "Pause voice message" })).toBeVisible();
+
+  await page.goto("/people");
+  const storage = await openSettings(page, "Storage & data");
+  await expect(storage.getByText("On-device models", { exact: true })).toBeVisible();
+  await expect(storage.getByRole("button", { name: "Download speech model" })).toHaveCount(0);
+  expect(requests).toEqual([]);
+});

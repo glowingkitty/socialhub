@@ -6,9 +6,13 @@ test('bottom navigation uses a 59px bar and 44px+ targets', async ({ page }) => 
   await preview(page, 'BottomNav', 'events');
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
   expect((await nav.boundingBox())!.height).toBe(59);
-  for (const link of await nav.getByRole('link').all()) {
+  const tabs = await nav.getByRole('link').all();
+  const firstWidth = (await tabs[0].boundingBox())!.width;
+  expect(tabs).toHaveLength(5);
+  for (const link of tabs) {
     expect((await link.boundingBox())!.height).toBe(49);
     expect((await link.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    expect((await link.boundingBox())!.width).toBeCloseTo(firstWidth, 1);
     await expect(link.locator('.icon')).toHaveCSS('width', '28px');
   }
   await nav.getByRole('link', { name: 'People', exact: true }).focus();

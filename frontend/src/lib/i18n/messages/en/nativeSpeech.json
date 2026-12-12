@@ -1,0 +1,4 @@
+{
+  "speechDownloadNote": "Supertonic 3 needs a one-time {size} download. It uses Wi-Fi by default. Messages are spoken on this device. You can remove the model in Settings → Storage.",
+  "speechModelSize": "Supertonic 3 · {size}"
+}

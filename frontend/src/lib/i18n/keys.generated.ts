@@ -3038,6 +3038,8 @@ export interface MessageParams {
   "moderation.suspendedUntil": { "date": string | number };
   "moderation.whatsWrong": undefined;
   "moderation.why": undefined;
+  "nativeSpeech.speechDownloadNote": { "size": string | number };
+  "nativeSpeech.speechModelSize": { "size": string | number };
   "notifications.a11yBannerOpen": { "kind": string | number; "title": string | number };
   "notifications.a11yBannerOpenBody": { "kind": string | number; "title": string | number; "body": string | number };
   "notifications.a11yCloseAskBanner": undefined;
@@ -5517,11 +5519,9 @@ export interface MessageParams {
   "voice.speechDownloadCancel": undefined;
   "voice.speechDownloadDetails": undefined;
   "voice.speechDownloadFailed": undefined;
-  "voice.speechDownloadNote": { "size": string | number };
   "voice.speechDownloadProgress": { "percent": number };
   "voice.speechDownloadSpeed": { "speed": string | number };
   "voice.speechDownloading": undefined;
-  "voice.speechModelSize": { "size": string | number };
   "voice.speechRemoveAction": undefined;
   "voice.speechRemoveAsk": undefined;
   "voice.speechRemoveFailed": undefined;

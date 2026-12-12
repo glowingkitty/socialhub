@@ -786,7 +786,7 @@ export default function AppShell({
               </button>
             </div>
           </div>
-          {!signedIn && !panel && section === "people" ? (
+          {!panel && section === "people" ? (
             <a className="sc-appshell beta-link" href="https://testflight.apple.com/join/fhNxjpA7">
               <strong>{t("shell.betaBrand")}</strong><span>{t("shell.tryIphoneBeta")}</span>
             </a>
