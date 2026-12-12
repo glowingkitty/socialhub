@@ -80,7 +80,7 @@ fn post_audio_duration_ms(bytes: &[u8]) -> Result<u64> {
     let len = bytes.len();
     ensure!(
         (46..=44 + POST_AUDIO_SAMPLES * 2).contains(&len)
-            && len % 2 == 0
+            && len.is_multiple_of(2)
             && &bytes[..4] == b"RIFF"
             && bytes[4..8] == (len as u32 - 8).to_le_bytes()
             && &bytes[8..16] == b"WAVEfmt "
