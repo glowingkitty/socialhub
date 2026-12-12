@@ -89,6 +89,14 @@ const tapVoiceMic = { click: 'role=button[name="Record a voice message"]', waitF
 const voiceStates = ["voice-tap-hint", "voice-paused", "voice-locked"];
 const voiceComposer = [".voice-strip", ".voice-bars", ".voice-time", ".voice-cancel", ".voice-pause", ".voice-play", ".send"];
 export const STATES = [
+  { id: "chat-tab-returned", hash: "chats", fresh: true, explicit: true, devices: ["iphone", "ipad", "ipad-landscape", "mac"],
+    steps: [
+      { click: 'role=button[name=/^Open conversation with Friday Makers/]', waitFor: '#chat-messages' },
+      { fill: '#context-pane [data-composer-input]', value: "I can bring the spare lamp." },
+      { click: '.bottom-nav [data-section="posts"]' },
+      { click: '.bottom-nav [data-section="chats"]', waitFor: '#chat-messages' },
+    ],
+    measure: ["#context-pane", "#chat-messages", "#context-pane [data-composer-input]"] },
   { id: "voice-tap-hint", hash: "chats", devices: composerDevices, explicit: true, steps: [openVoiceChat, tapVoiceMic],
     measure: [...voiceComposer, ".mic-hint"] },
   { id: "voice-paused", hash: "chats", devices: composerDevices, explicit: true,

@@ -15,6 +15,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -70,7 +71,7 @@ import MessageBubble from "#lib/components/MessageBubble";
 import PictureQuote from "#lib/components/PictureQuote";
 import { clearPictureReplyDraft, draftLabel, pictureReplyDrafts, pictureReplyLabel } from "#lib/picture-reply";
 import type { PictureReply } from "#lib/backend/types";
-import MessageComposer from "#lib/components/MessageComposer";
+import MessageComposer, { type MessageDraft } from "#lib/components/MessageComposer";
 import RequestComposer from "#lib/components/RequestComposer";
 import { isRequestChat, REQUEST_CHAT_PREFIX, syncRequestChats } from "#lib/request-chats";
 import { avatarSrc } from "#lib/media";
@@ -140,6 +141,10 @@ function toLocalInput(date: Date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+// In-memory only. A detail pane can unmount on a tab switch or when another pane takes its place.
+const chatDrafts = new Map<string, MessageDraft>();
+const chatScrolls = new Map<string, { top: number; atBottom: boolean }>();
+
 export default function ChatsPage({
   initialSelectedId,
   inShell = false,
@@ -198,6 +203,14 @@ export default function ChatsPage({
         initialSelectedId ??
         (inShell ? "" : demo.selectedChat)),
   );
+  const draft = useMemo(() => {
+    if (!selected || !panel) return undefined;
+    const existing = chatDrafts.get(selected.id);
+    if (existing) return existing;
+    const next: MessageDraft = { text: "", mentions: [] };
+    chatDrafts.set(selected.id, next);
+    return next;
+  }, [selected?.id, panel]);
   // Notification ask (docs/specs/notification-permission.md): a chat opened that shows a message
   // from someone else is a "message" moment. Never on page load: a deep link to a chat opens it
   // without asking until the page was used.
@@ -873,12 +886,18 @@ export default function ChatsPage({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(list);
-    list.addEventListener("scroll", measure, { passive: true });
+    const onScroll = () => {
+      measure();
+      if (panel && chatId) chatScrolls.set(chatId, {
+        top: list.scrollTop, atBottom: stick.current.fromBottom - list.clientHeight <= 2,
+      });
+    };
+    list.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       observer.disconnect();
-      list.removeEventListener("scroll", measure);
+      list.removeEventListener("scroll", onScroll);
     };
-  }, [selected?.id, selected?.messages.length, refs.messagesElement]);
+  }, [chatId, panel, selected?.messages.length, refs.messagesElement]);
   const positionedUnread = useRef<typeof unread>(undefined);
   useLayoutEffect(() => {
     const list = refs.messagesElement;
@@ -888,6 +907,12 @@ export default function ChatsPage({
     const nearBottom = list.scrollHeight - list.clientHeight - list.scrollTop < 120;
     const grew = messages.length > stick.current.count;
     stick.current = { ...stick.current, id, count: messages.length };
+    const saved = opened && panel && history.state?.tabPaneOwner ? chatScrolls.get(id) : undefined;
+    if (saved) {
+      list.scrollTop = saved.atBottom ? list.scrollHeight : saved.top;
+      positionedUnread.current = unread;
+      return;
+    }
     if (firstUnread && positionedUnread.current !== unread) {
       const divider = list.querySelector<HTMLElement>(".chat-unread-divider");
       if (divider) {
@@ -898,7 +923,7 @@ export default function ChatsPage({
     }
     if (!playingMessage && (opened || (grew && (nearBottom || messages.at(-1)?.authorId === "me"))))
       list.scrollTop = list.scrollHeight;
-  }, [chatId, selected?.messages.length, firstUnread, state.chatInfo]);
+  }, [chatId, panel, selected?.messages.length, firstUnread, state.chatInfo]);
 
   useLayoutEffect(() => {
     if (!playingMessage || state.chatInfo) return;
@@ -1538,7 +1563,7 @@ export default function ChatsPage({
                         (error) => notify(friendlyError(error, t("chats.unblockError"))));
                     }}>{t("chats.unblock")}</button>
                   </div>
-                ) : <MessageComposer mentions
+                ) : <MessageComposer key={selected.id} draft={draft} mentions
                   schedules={remoteChats ? backend().messageSchedules?.(selected.id) : demoSchedules(selected.id)}
                   scheduleReplyTo={state.reply?.id} onScheduled={() => { state.reply = null; }}
                   onSend={(text, preview, mentions) =>

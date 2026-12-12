@@ -1,6 +1,7 @@
 import { shortPostId } from "./post-share-route";
 import { profileSharePath } from "./profile-share-route";
-import type { Person } from "./types";
+import type { Person, Section } from "./types";
+import { sectionForUrl, sectionHref } from "./navigation";
 import { observable } from "./store";
 import { goto } from "./router";
 import { ownPostTarget } from "./own-post-route";
@@ -43,7 +44,37 @@ const encodePanel = (panel: Panel) => panel.kind === "share" ? "share" : `${pane
  * to your profile). A panel opened by a deep link has no in-app entry behind it and falls back
  * to its parent (`from`) or the section. The Apple app mirrors this in `AppModel.back()`.
  */
-type HistoryState = { appDepth?: number; backLabel?: string };
+type HistoryState = { appDepth?: number; backLabel?: string; tabPaneOwner?: Section };
+const tabDetails = new Map<Section, URL>();
+
+/** Switch the list while keeping each tab's detail history. On wide screens an empty tab can
+ * show the pane from another tab, with Back and Close acting on the tab that owns it. */
+export function switchTab(section: Section, palette: string, wide: boolean) {
+  const current = new URL(location.href);
+  const leaving = sectionForUrl(current);
+  if (leaving === section) return;
+  const owner = historyState().tabPaneOwner ?? leaving;
+  const hasDetail = panelFromUrl(current) !== null;
+  if (hasDetail) tabDetails.set(owner, current);
+  else tabDetails.delete(owner);
+
+  const saved = tabDetails.get(section);
+  const detail = saved ?? (wide && hasDetail ? current : undefined);
+  const url = new URL(sectionHref(section, {
+    url: current, palette, preservePanel: false, query: { comments: null },
+  }), current);
+  if (detail) {
+    if (ownPostTarget(detail) || shortPostId(detail.pathname)) url.pathname = detail.pathname;
+    for (const key of ["panel", "person", "from", "comments"])
+      for (const value of detail.searchParams.getAll(key)) url.searchParams.append(key, value);
+  }
+  // An entry reached through a tab switch cannot use history.back() to close its pane:
+  // the preceding browser entry is on another tab. The URL still carries its panel parents.
+  void goto(url, {
+    reset: false,
+    state: detail ? { tabPaneOwner: saved ? section : owner } satisfies HistoryState : {},
+  });
+}
 const SECTION_LABELS: Record<string, MessageKey> = {
   people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces", chats: "common.chats", add_contact: "shell.sectionAddContact", profile: "common.profile",
 };
@@ -64,7 +95,12 @@ const historyState = (): HistoryState => (typeof history === "undefined" ? {} : 
 /** The label of the screen Back returns to, when the open panel was opened inside the app. */
 export function historyBackLabel(): string | undefined {
   const state = historyState();
-  return state.appDepth && state.appDepth > 0 ? state.backLabel : undefined;
+  if (state.appDepth && state.appDepth > 0) return state.backLabel;
+  if (!state.tabPaneOwner) return undefined;
+  const parent = parsePanel(new URL(location.href).searchParams.getAll("from").at(-1) ?? null);
+  if (parent) return nameOf(parent) ?? t(KIND_LABELS[parent.kind]);
+  const label = SECTION_LABELS[state.tabPaneOwner === "profile" ? "people" : state.tabPaneOwner];
+  return label && t(label);
 }
 // Commit each shallow history entry before rendering its selection. Otherwise a
 // fast follow-up click or Back can run before goto has resolved its route intent.
@@ -124,10 +160,16 @@ function navigate(next: Panel | null, preserveParent = false) {
         url.searchParams.set("person", selection.id);
     } else url.searchParams.delete("panel");
     // Opening a panel inside the app records the way back; a fallback close (deep link) does not.
-    const state: HistoryState = next ? { appDepth: (behind.appDepth ?? 0) + 1, backLabel: screenLabel(from) } : {};
+    const state: HistoryState = next
+      ? { appDepth: (behind.appDepth ?? 0) + 1, backLabel: screenLabel(from) }
+      : { tabPaneOwner: behind.tabPaneOwner };
+    if (!next && behind.tabPaneOwner) {
+      if (selection) tabDetails.set(behind.tabPaneOwner, url);
+      else tabDetails.delete(behind.tabPaneOwner);
+    }
     // The page this one opens over, for the back swipe to show behind it (lib/edge-swipe.ts).
     if (state.appDepth) rememberPaneBehind(state.appDepth);
-    await goto(url, { state, shallow: true, reset: false });
+    await goto(url, { state, shallow: true, reset: false, replace: !next && !!behind.tabPaneOwner });
     panels.selected = panelFromUrl(new URL(window.location.href));
   };
   pendingNavigation = pendingNavigation.then(commit, commit);

@@ -6,6 +6,7 @@ import Icon from "./Icon";
 import NavBadge from "./NavBadge";
 import type { Section } from "#lib/types";
 import { sectionHref } from "#lib/navigation";
+import { switchTab } from "#lib/panels";
 import { t } from "#lib/i18n";
 interface Props {
   active: Section;
@@ -29,17 +30,16 @@ export default function BottomNav(props: Props) {
         {items.map((item, index) => (
           <Fragment key={index}>
             <a
-              href={props.preview?.href ?? sectionHref(item, { url: page.url.href, palette })}
+              href={props.preview?.href ?? sectionHref(item, { url: page.url.href, palette, preservePanel: false })}
               onClick={(e) => {
                 if (props.preview) {
                   e.preventDefault();
                   props.preview.select(item);
                   return;
                 }
-                // Phones: a tab tapped on a detail screen shows that section (the detail screen
-                // covers the whole page); wide screens keep the side pane open.
-                const phone = !window.matchMedia("(min-width: 900px)").matches;
-                e.currentTarget.href = sectionHref(item, { palette, ...(phone ? { preservePanel: false } : {}) });
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                switchTab(item, palette, window.matchMedia("(min-width: 900px)").matches);
               }}
               data-section={item}
               aria-current={active === item ? "page" : undefined}

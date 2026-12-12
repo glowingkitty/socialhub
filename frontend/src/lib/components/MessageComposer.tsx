@@ -39,7 +39,13 @@ import type { MessageSchedules } from "#lib/scheduled-messages";
 // The emoji/sticker panel loads with its first opening, not with every chat.
 const EmojiPanel = lazy(() => import("./EmojiPanel"));
 
+export interface MessageDraft {
+  text: string;
+  mentions: MessageMention[];
+}
+
 interface Props {
+  draft?: MessageDraft;
   /** `mentions`: the spaces and events named with "@" (docs/specs/chat-mentions.md). */
   onSend: (text: string, preview?: LinkPreview, mentions?: MessageMention[]) => void | Promise<void>;
   /** Typing "@" opens the space and event picker (chats; not message requests). */
@@ -145,11 +151,19 @@ export default function MessageComposer(props: Props) {
     onPointerEnter: (event: { pointerType: string }) => { if (event.pointerType === "mouse") showHint(0); },
     onPointerLeave: (event: { pointerType: string }) => { if (event.pointerType === "mouse") hideHint(); },
   } : {};
-  const draftRef = useLocalValue("");
+  const draftRef = useLocalValue(props.draft?.text ?? "");
+  function setDraft(text: string) {
+    draftRef.current = text;
+    if (props.draft) props.draft.text = text;
+  }
   // "@" mentions: the query being typed, the highlighted row and what was picked so far.
   const [mention, setMention] = useState<{ start: number; caret: number; query: string } | null>(null);
   const [mentionActive, setMentionActive] = useState(0);
-  const chosenMentions = useRef<MessageMention[]>([]);
+  const chosenMentions = useRef<MessageMention[]>(props.draft?.mentions ?? []);
+  function setChosenMentions(mentions: MessageMention[]) {
+    chosenMentions.current = mentions;
+    if (props.draft) props.draft.mentions = mentions;
+  }
   const mentionListId = useId();
   const selectedMentions = mentionsInText(draftRef.current, chosenMentions.current);
   const available = (kind: MessageMention["kind"], id: string) => !selectedMentions.some((item) => item.kind === kind && item.id === id);
@@ -183,8 +197,8 @@ export default function MessageComposer(props: Props) {
   function pickMention(candidate: MentionCandidate) {
     if (!mention) return;
     const next = insertMention(draftRef.current, mention.start, mention.caret, candidate.mention.name);
-    draftRef.current = next.text;
-    chosenMentions.current = [...chosenMentions.current.filter((m) => !(m.kind === candidate.mention.kind && m.id === candidate.mention.id)), candidate.mention];
+    setDraft(next.text);
+    setChosenMentions([...chosenMentions.current.filter((m) => !(m.kind === candidate.mention.kind && m.id === candidate.mention.id)), candidate.mention]);
     setMention(null);
     requestAnimationFrame(() => {
       const field = inputRef.current;
@@ -273,8 +287,8 @@ export default function MessageComposer(props: Props) {
         kind: mention.kind, id: mention.id, name: mention.name, starts_at: mention.startsAt, area: mention.area,
       })) : undefined,
     });
-    draftRef.current = "";
-    chosenMentions.current = [];
+    setDraft("");
+    setChosenMentions([]);
     setMention(null);
     linkRequest.current?.abort();
     props.onScheduled?.();
@@ -463,8 +477,8 @@ export default function MessageComposer(props: Props) {
       catch { return; }
       finally { sendingRef.current = false; }
     }
-    draftRef.current = "";
-    chosenMentions.current = [];
+    setDraft("");
+    setChosenMentions([]);
     setMention(null);
     linkRequest.current?.abort();
     attachmentRef.current = "";
@@ -563,7 +577,7 @@ export default function MessageComposer(props: Props) {
     const value = draftRef.current;
     const start = field?.selectionStart ?? value.length;
     const end = field?.selectionEnd ?? start;
-    draftRef.current = value.slice(0, start) + char + value.slice(end);
+    setDraft(value.slice(0, start) + char + value.slice(end));
     caret.current = start + char.length;
   }
   useLayoutEffect(() => {
@@ -665,7 +679,7 @@ export default function MessageComposer(props: Props) {
           await onSendFile(caption, [...files, ...attachments.map(({ file }) => file)], undefined, expiry);
           setMediaDraft(undefined);
           setAttachments([]);
-          draftRef.current = "";
+          setDraft("");
         }}
       />}
       {attachments.length ? (
@@ -858,7 +872,7 @@ export default function MessageComposer(props: Props) {
             disabled={disabled || sendingRef.current}
             value={draftRef.current}
             onInput={(event) => {
-              draftRef.current = event.currentTarget.value;
+              setDraft(event.currentTarget.value);
               trackMention(event.currentTarget);
             }}
             onSelect={(event) => trackMention(event.currentTarget)}

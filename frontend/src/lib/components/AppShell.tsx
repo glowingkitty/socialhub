@@ -559,7 +559,7 @@ export default function AppShell({
     }
     if (!pane) return;
     // An own post opened by a link scrolls to its anchor in its own effect.
-    const target = back ? panelScroll.get(panelKey) ?? 0 : ownPostTarget(page.url) ? pane.scrollTop : 0;
+    const target = back || history.state?.tabPaneOwner ? panelScroll.get(panelKey) ?? 0 : ownPostTarget(page.url) ? pane.scrollTop : 0;
     pane.scrollTop = target;
     // The panel's content may still be filling in (a freshly mounted pane is short at first):
     // keep restoring for a few frames until it is tall enough, unless the user scrolls first.

@@ -14,6 +14,7 @@ import "./CompactNav.css";
 import { usePage } from "#lib/router";
 import type { Section } from "#lib/types";
 import { sectionHref } from "#lib/navigation";
+import { switchTab } from "#lib/panels";
 import { openPanel } from "#lib/panels";
 import Icon from "./Icon";
 import NavBadge from "./NavBadge";
@@ -72,10 +73,12 @@ export default function CompactNav(props: Props) {
               <Fragment key={index}>
                 <a
                   onClick={(e) => {
-                    e.currentTarget.href = sectionHref(item, { palette });
+                    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                    e.preventDefault();
+                    switchTab(item, palette, false);
                     openRef.current = false;
                   }}
-                  href={sectionHref(item, { url: page.url.href, palette })}
+                  href={sectionHref(item, { url: page.url.href, palette, preservePanel: false })}
                   aria-current={active === item ? "page" : undefined}
                   data-component="CompactNav"
                 >
