@@ -4,8 +4,12 @@
 //
 // - Someone turns it on (`request`, a new section id). Everyone else must allow; it starts only
 //   once every participant allowed (the requester counts as allowed). One decline ends the run.
-// - The requester's device transcribes, locally (Voz in the app). Only these small signals and,
-//   after the call, the end-to-end encrypted transcript message leave a device.
+// - ONE device transcribes the whole call (Marco, 12 Dec 2026): every device says what it can do
+//   (`cap`: level, power) and all elect the same one (`transcriber`: level, then power, then the
+//   smaller participant id). It hears its microphone and every other participant's own audio
+//   stream, so each line names its speaker; if it leaves or fails, the next one takes over. At the
+//   end it summarizes on device when it can (CallSummaryRecord). Only these small signals and,
+//   after the call, the end-to-end encrypted transcript and summary messages leave a device.
 // - Anyone can stop it at once; what was transcribed so far is kept as a section. Turning it on
 //   again asks everyone again. Someone who joins mid-call pauses it until they allow.
 //
@@ -31,6 +35,8 @@ public enum CallTranscribeEvent: Equatable, Sendable {
     case paused(by: String, section: String)
     case join(String)
     case leave(String)
+    /// What a device can do (`cap` signal): level 0–4, power 0–2.
+    case cap(by: String, level: Int, power: Int)
 
     /// From a `transcribe` signal's state (`request`, `allow`, `decline`, `active`, `paused`, `stop`).
     public init?(state: String, by: String, section: String) {
@@ -49,6 +55,9 @@ public enum CallTranscribeEvent: Equatable, Sendable {
         switch json["type"].string {
         case "join": guard let p = json["participant"].string else { return nil }; self = .join(p)
         case "leave": guard let p = json["participant"].string else { return nil }; self = .leave(p)
+        case "cap":
+            guard let by = json["by"].string, let level = json["level"].int else { return nil }
+            self = .cap(by: by, level: level, power: json["power"].int ?? 1)
         case let type?:
             guard let by = json["by"].string, let section = json["section"].string else { return nil }
             self.init(state: type, by: by, section: section)
@@ -64,6 +73,21 @@ public struct CallTranscribeStep: Equatable, Sendable {
     public var state: CallTranscribe
     /// A section that ended with this event (its run had been active): the transcriber keeps it.
     public var ended: String?
+}
+
+/// What a device can do for call transcription (voice-transcription.md "Which device transcribes"):
+/// level 4 the app with Apple Intelligence, 3 the app with a downloaded offline summary model, 2 the
+/// app with its speech model only, 1 a browser on a computer (rough), 0 none. Power: 2 a Mac or
+/// charging, 1 on battery, 0 low battery or Low Power Mode.
+public struct CallTranscribeCap: Equatable, Sendable, Hashable {
+    public var level: Int
+    public var power: Int
+    public init(level: Int, power: Int) {
+        self.level = min(4, max(0, level)); self.power = min(2, max(0, power))
+    }
+    /// From this level the device also writes the summary at the end.
+    public static let summaryLevel = 3
+    public static let none = CallTranscribeCap(level: 0, power: 1)
 }
 
 public struct CallTranscribe: Equatable, Sendable {
@@ -82,6 +106,8 @@ public struct CallTranscribe: Equatable, Sendable {
     public var sections = 0
     /// Why the last run ended (shown until the next one starts).
     public var notice: CallTranscribeNotice?
+    /// What each device said it can do (`cap` signals), by participant id.
+    public var caps: [String: CallTranscribeCap] = [:]
 
     public init(participants: [String]) {
         var seen = Set<String>()
@@ -118,6 +144,12 @@ public struct CallTranscribe: Equatable, Sendable {
         let unchanged = CallTranscribeStep(state: self, ended: nil)
         func same(_ s: String) -> Bool { section != nil && s == section }
         switch event {
+        case .cap(let by, let level, let power):
+            let cap = CallTranscribeCap(level: level, power: power)
+            guard caps[by] != cap else { return unchanged }
+            var next = self
+            next.caps[by] = cap
+            return CallTranscribeStep(state: next, ended: nil)
         case .request(let by, let s), .active(let by, let s), .paused(let by, let s):
             // One run at a time; a repeated request (sent again for someone who joined) changes nothing.
             guard section == nil, participants.contains(by) else { return unchanged }
@@ -149,19 +181,40 @@ public struct CallTranscribe: Equatable, Sendable {
             var rest = self
             rest.participants.removeAll { $0 == p }
             rest.allowed.removeAll { $0 == p }
-            if p == requester { return rest.ended(CallTranscribeNotice(kind: .left, by: p)) }
+            // The requester going doesn't end it: the others allowed, and the next device takes over.
+            // Only when nobody else is left to talk to does the run end.
+            if rest.participants.count < 2, section != nil { return rest.ended(CallTranscribeNotice(kind: .left, by: p)) }
             return CallTranscribeStep(state: rest.settled(me: me), ended: nil)
         }
     }
 
-    /// This device transcribes right now (it asked, and everyone allowed).
-    public func transcribing(me: String) -> Bool { status == .active && requester == me }
+    /// Everyone in the call who can transcribe, best first: higher level, then more power, then the
+    /// smaller participant id. Every device computes the same list from the same signals.
+    public var transcriberOrder: [String] {
+        participants.filter { (caps[$0]?.level ?? 0) > 0 }.sorted { a, b in
+            let x = caps[a]!, y = caps[b]!
+            if x.level != y.level { return x.level > y.level }
+            if x.power != y.power { return x.power > y.power }
+            return a < b
+        }
+    }
+    /// The device that transcribes (and summarizes) this call, or nil when none can.
+    public var transcriber: String? { transcriberOrder.first }
+    /// The elected device will also write the summary when the call ends.
+    public var summaryOnDevice: Bool { transcriber.map { (caps[$0]?.level ?? 0) >= CallTranscribeCap.summaryLevel } ?? false }
+    /// The elected device transcribes only roughly (a browser).
+    public var roughTranscriber: Bool { transcriber.map { caps[$0]?.level == 1 } ?? false }
+    /// Some device in the call can transcribe, so anyone may turn it on.
+    public var canRequest: Bool { transcriber != nil }
+
+    /// This device transcribes right now (everyone allowed, and it is the elected device).
+    public func transcribing(me: String) -> Bool { status == .active && transcriber == me }
     /// The toggle shows on (with the glow) for everyone while transcription runs or is paused.
     public var on: Bool { status == .active || status == .paused }
-    /// What tapping the toggle means for this device (nil: it can't start it here).
+    /// What tapping the toggle means for this device (nil: nobody in the call can start it).
     public func toggleAction(canTranscribe: Bool) -> CallTranscribeAction? {
         switch status {
-        case .off: return canTranscribe ? .request : nil
+        case .off: return canTranscribe || canRequest ? .request : nil
         case .asked: return .decline
         default: return .stop
         }
@@ -194,7 +247,7 @@ public enum CallTranscribeText {
         switch t.status {
         case .asking: return L10n.Calls.a11yCancelTranscription
         case .asked: return L10n.Calls.a11yDeclineTranscription
-        default: return canTranscribe ? L10n.Calls.a11yTranscribeCall : unavailableLabel
+        default: return canTranscribe || t.canRequest ? L10n.Calls.a11yTranscribeCall : unavailableLabel
         }
     }
 
@@ -208,7 +261,11 @@ public enum CallTranscribeText {
         case .asked:
             return L10n.Calls.transcribeAsked(name: who(t.requester))
         case .active:
-            return t.requester == me ? L10n.Calls.transcribeActiveMine : L10n.Calls.transcribeActiveOther(name: who(t.requester))
+            // Who transcribes (the elected device) and what happens with the summary.
+            let by = t.transcriber
+            let status = by == me ? L10n.Calls.transcribeActiveMine : L10n.Calls.transcribeActiveOther(name: who(by))
+            if t.summaryOnDevice { return L10n.Calls.transcribeSummaryEnd(status: status) }
+            return t.roughTranscriber ? L10n.Calls.transcribeRoughLater(status: status) : L10n.Calls.transcribeSummaryLater(status: status)
         case .paused:
             return L10n.Calls.transcribePaused
         case .off:
@@ -241,14 +298,21 @@ public struct CallTranscriptSection: Codable, Hashable, Sendable {
         self.startedAt = startedAt; self.seconds = seconds; self.lines = lines
     }
 }
-/// A call's transcript message (`{"call_transcript": {call, media, sections, truncated?}}`, core
-/// `call_transcript_ok`; web `CallTranscriptRecord`).
+/// A call's transcript message (`{"call_transcript": {call, media, sections, truncated?, rough?}}`,
+/// core `call_transcript_ok`; web `CallTranscriptRecord`). `call` links its summary; `rough`: made
+/// in a browser.
 public struct CallTranscriptRecord: Codable, Hashable, Sendable {
     public var media: String
     public var sections: [CallTranscriptSection]
     public var truncated: Bool
-    public init(media: String, sections: [CallTranscriptSection], truncated: Bool = false) {
-        self.media = media; self.sections = sections; self.truncated = truncated
+    public var call: String?
+    public var rough: Bool
+    public init(media: String, sections: [CallTranscriptSection], truncated: Bool = false, call: String? = nil, rough: Bool = false) {
+        self.media = media; self.sections = sections; self.truncated = truncated; self.call = call; self.rough = rough
+    }
+    /// The plain text a summary is made from: "Name: line" per line, sections in order.
+    public func plainText(name: (String) -> String) -> String {
+        sections.flatMap { $0.lines.map { "\(name($0.speaker)): \($0.text)" } }.joined(separator: "\n")
     }
     /// "Call transcript · 2 sections" (core `call_transcript_line`).
     public static func title(_ sections: Int) -> String {
@@ -267,7 +331,8 @@ public struct CallTranscriptRecord: Codable, Hashable, Sendable {
                                       return CallTranscriptLine(speaker: personId(speaker), at: l["at"].int ?? 0, text: text)
                                   })
         }
-        return CallTranscriptRecord(media: json["media"].string ?? "audio", sections: sections, truncated: json["truncated"].bool ?? false)
+        return CallTranscriptRecord(media: json["media"].string ?? "audio", sections: sections, truncated: json["truncated"].bool ?? false,
+                                    call: json["call"].string, rough: json["rough"].bool ?? false)
     }
     /// The sections as `call_transcript_record` sends them (speakers are account ids already).
     public static func wire(_ sections: [CallTranscriptSection]) -> JSONValue {
@@ -278,16 +343,21 @@ public struct CallTranscriptRecord: Codable, Hashable, Sendable {
     }
 }
 
-/// Who a recognised word came from: this device's microphone or the other side's audio.
+/// Who a recognised word came from: this device's microphone or the other side's audio (one-to-one).
 public enum CallSpeaker: String, Sendable { case local, remote }
 /// A recognised word (or phrase) with its times in seconds from the start of the section.
+/// `speaker`: the stream it came from: "local" (this device's microphone), "remote" (the other side
+/// of a one-to-one call) or a group participant id; the engine turns these into account ids.
 public struct CallHeardSegment: Equatable, Sendable {
-    public var speaker: CallSpeaker
+    public var speaker: String
     public var text: String
     public var start: TimeInterval
     public var end: TimeInterval
-    public init(speaker: CallSpeaker, text: String, start: TimeInterval, end: TimeInterval) {
+    public init(speaker: String, text: String, start: TimeInterval, end: TimeInterval) {
         self.speaker = speaker; self.text = text; self.start = start; self.end = end
+    }
+    public init(speaker: CallSpeaker, text: String, start: TimeInterval, end: TimeInterval) {
+        self.init(speaker: speaker.rawValue, text: text, start: start, end: end)
     }
 }
 public enum CallTranscriptLines {
@@ -296,8 +366,13 @@ public enum CallTranscriptLines {
     /// Words from both audio streams merged into lines in time order: one speaker's words join
     /// into a line until the other one speaks or they pause. `local`/`remote` are the speakers' ids.
     public static func lines(_ segments: [CallHeardSegment], local: String, remote: String) -> [CallTranscriptLine] {
+        lines(segments) { $0 == CallSpeaker.local.rawValue ? local : remote }
+    }
+    /// Words from every stream merged into lines (web `transcriptLines`); `speaker` maps a stream
+    /// ("local", "remote" or a participant id) to its account id.
+    public static func lines(_ segments: [CallHeardSegment], speaker: (String) -> String) -> [CallTranscriptLine] {
         var lines: [CallTranscriptLine] = []
-        var last: (speaker: CallSpeaker, end: TimeInterval)?
+        var last: (speaker: String, end: TimeInterval)?
         let sorted = segments.enumerated().sorted { a, b in
             a.element.start == b.element.start ? a.offset < b.offset : a.element.start < b.element.start
         }.map(\.element)
@@ -309,7 +384,7 @@ public enum CallTranscriptLines {
                 if line.text.count > 1900 { lines.append(line); last = nil; continue }
                 lines.append(line)
             } else {
-                lines.append(CallTranscriptLine(speaker: segment.speaker == .local ? local : remote, at: max(0, Int(segment.start)), text: word))
+                lines.append(CallTranscriptLine(speaker: speaker(segment.speaker), at: max(0, Int(segment.start)), text: word))
             }
             last = (segment.speaker, segment.end)
         }
@@ -321,9 +396,10 @@ public enum CallTranscriptLines {
 /// side's audio; a fake one in UI tests). Nothing it hears or writes leaves the device.
 @MainActor
 public protocol CallTranscriber: AnyObject {
-    /// Starts listening to this device's microphone and the call's remote audio. False when it
-    /// can't (no model yet).
-    func start(media: CallMedia?) async -> Bool
+    /// Starts listening to this device's microphone ("local") and the call's remote audio: the
+    /// other side of a one-to-one call ("remote", `CallMedia`) or each participant of a group call
+    /// (by participant id, `GroupCallMedia`). False when it can't (no model yet).
+    func start(media: AnyObject?) async -> Bool
     /// Stops and returns what was heard since `start`, times from that start.
     func stop() async -> [CallHeardSegment]
     /// While muted, the microphone's words are not transcribed.
@@ -331,8 +407,50 @@ public protocol CallTranscriber: AnyObject {
     /// This device can transcribe now (the speech model is on it). Read again on every tap, so
     /// the toggle turns on once a download finishes during the call.
     var ready: Bool { get }
+    /// What this device can do (level and power) for the election; read when the call starts and
+    /// on every tap.
+    var capability: CallTranscribeCap { get }
+    /// A group call's participants or their audio changed: hear every participant's stream now.
+    func refresh(media: AnyObject?)
 }
 
 public extension CallTranscriber {
     var ready: Bool { true }
+    var capability: CallTranscribeCap { ready ? CallTranscribeCap(level: 2, power: 1) : .none }
+    func refresh(media: AnyObject?) {}
+}
+
+// MARK: - The summary in the chat
+
+/// A call's AI summary message (`{"call_summary": {call, bullets, model}}`, core `call_summary_ok`;
+/// web `CallSummaryRecord`): bullets made on a participant's device from the transcript.
+public struct CallSummaryRecord: Codable, Hashable, Sendable {
+    public var call: String
+    public var bullets: [String]
+    /// "apple" (Apple Intelligence) or "offline" (a downloaded model).
+    public var model: String
+    public init(call: String, bullets: [String], model: String) { self.call = call; self.bullets = bullets; self.model = model }
+    public var note: String { model == "apple" ? L10n.Calls.summaryNoteApple : L10n.Calls.summaryNoteOffline }
+    public static func received(_ json: JSONValue) -> CallSummaryRecord? {
+        guard let call = json["call"].string, let bullets = json["bullets"].array?.compactMap(\.string), !bullets.isEmpty else { return nil }
+        return CallSummaryRecord(call: call, bullets: bullets, model: json["model"].string ?? "apple")
+    }
+    /// Bullets as the core accepts them: 1–8, trimmed, at most 300 characters, no repeats.
+    public static func clean(_ bullets: [String]) -> [String] {
+        var seen = Set<String>()
+        return bullets.compactMap { b -> String? in
+            let line = b.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            guard !line.isEmpty, seen.insert(line).inserted else { return nil }
+            return String(line.prefix(300))
+        }.prefix(8).map { $0 }
+    }
+}
+
+/// The app's on-device summarizer (Apple Foundation Models; a fake one in UI tests). It sees only
+/// the transcript text and returns bullets; nothing leaves the device.
+@MainActor
+public protocol CallSummarizer: AnyObject {
+    /// "apple" or "offline" while this device can summarize now, else nil.
+    var model: String? { get }
+    func summarize(_ text: String) async throws -> [String]
 }

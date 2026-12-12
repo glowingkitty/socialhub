@@ -9,5 +9,18 @@
   "groupLabel": "{title}, Gruppe",
   "sending": "Wird gesendet…",
   "eventTitle": "Veranstaltung teilen",
-  "spaceTitle": "Ort teilen"
+  "spaceTitle": "Ort teilen",
+  "postUnavailable": "Dieser Beitrag ist für dich nicht verfügbar",
+  "postDeleted": "Beitrag gelöscht",
+  "postLoading": "Beitrag wird geladen …",
+  "showMore": "Mehr anzeigen",
+  "showLess": "Weniger anzeigen",
+  "a11yOpenPost": "Beitrag von {name} öffnen",
+  "a11yPostCard": "Beitrag von {name}",
+  "moreMedia": "+{count}",
+  "a11yMoreMedia": "{count, plural, one {# weiteres Foto oder Video} other {# weitere Fotos oder Videos}}",
+  "a11yVideo": "Video",
+  "unavailableShort": "Nicht verfügbar",
+  "previewPost": "Beitrag von {name}",
+  "previewPostUnnamed": "Geteilter Beitrag"
 }

@@ -271,6 +271,11 @@ export const STATES = [
     explicit: true, measure: [".group-grid", ".group-tile", ".call-controls", ".group-incoming-who", ".group-incoming-full", ".group-seat-note"] })),
   { id: "call-transcript", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "twoSections" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-transcript", ".call-transcript-head", ".call-transcript-section"] },
+  // CallSummaryView (`call-summary`) and the rough transcript with its pending-summary note.
+  { id: "call-summary", path: "/dev/preview/CallSummary", query: { chrome: "0", variant: "apple" }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".call-summary", ".call-summary-bullets"] },
+  { id: "call-transcript-rough", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "roughPending" }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".call-transcript", ".call-transcript-pending"] },
   { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,
 
     steps: [{ click: 'role=button[name="Open photo fullscreen"]', waitFor: viewerStage }, { click: 'button.viewer-like[aria-pressed="false"]' }],
@@ -489,6 +494,12 @@ export const STATES = [
     measure: [".mention-picker", ".mention-option", ".mention-badge", ".composer-wrap"] },
   { id: "chat-mention-received", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "mentions" },
     measure: [".mention-inline", ".mention-card", ".bubble"] },
+  // Shared posts (docs/specs/chat-shared-items.md; ChatSharedItemsUITests): a post card in the
+  // bubble, and the neutral card for a post the reader may not see.
+  { id: "chat-shared-post", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "sharedPost" },
+    measure: [".shared-post-card", ".shared-post-avatar", ".shared-post-media", ".bubble"] },
+  { id: "chat-shared-post-unavailable", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "sharedPostUnavailable" },
+    measure: [".shared-post-card", ".bubble"] },
   { id: "chat-group-jump-latest", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Friday Makers"]',
     steps: [{ click: '.chat-pinned-message', waitFor: ".chat-jump-latest" }],

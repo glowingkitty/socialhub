@@ -99,7 +99,10 @@ struct PostShare: View {
             if own, encrypted, post.sharedByLink == true || !link.isEmpty { activeRow }
             if !encrypted && !model.guest.active { SharePublishActions(link: reference) }
             if !chats.isEmpty {
-                RecentShareChats(chats: chats, link: reference)
+                // The card the chat shows (docs/specs/chat-shared-items.md): met and close-friends
+                // posts carry no content.
+                RecentShareChats(chats: chats, link: reference,
+                                 shared: SharedItems.postSnapshot(post, author: model.person(post.authorId)?.name))
             } else if !own && post.audience == "met" {
                 Text(L10n.Posts.shareMetNote)
                     .font(.lexend(14.4)).foregroundStyle(theme.muted)
@@ -310,6 +313,8 @@ struct RecentShareChats: View {
     @Environment(\.theme) private var theme
     let chats: [Conversation]
     let link: URL
+    /// The shared post, event, space or project with the sender's snapshot (docs/specs/chat-shared-items.md).
+    var shared: SharedItem? = nil
     @State private var selected: Set<String> = []
     @State private var confirmation = ""
     @State private var sending = false
@@ -379,7 +384,7 @@ struct RecentShareChats: View {
         let recipients = chats.filter { selected.contains($0.id) }
         guard !sending, !recipients.isEmpty else { return }
         sending = true
-        let failed = await model.sendSharedReference(link, to: recipients.map(\.id))
+        let failed = await model.sendSharedReference(link, shared: shared, to: recipients.map(\.id))
         selected = Set(failed)
         let names = ListFormatter.localizedString(byJoining: recipients.filter { failed.isEmpty || failed.contains($0.id) }.map(\.title))
         confirmation = failed.isEmpty ? L10n.Sharing.sentTo(names: names) : L10n.Sharing.sendFailed(names: names)
@@ -436,7 +441,9 @@ struct GatheringShareButton: View {
                         if !model.guest.active { SharePublishActions(link: link) }
                     }
                     if !chats.isEmpty {
-                        RecentShareChats(chats: chats, link: link)
+                        RecentShareChats(chats: chats, link: link,
+                                         shared: model.gatheringMention(kind: kind, id: id).map(SharedItems.gatheringSnapshot)
+                                            ?? SharedItems.gatheringReference(kind: kind, id: id))
                     } else if audience == .met && !own {
                         Text(L10n.Events.shareMetOnly).font(.lexend(14))
                     } else if audience != .everyone {

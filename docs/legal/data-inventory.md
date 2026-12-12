@@ -165,6 +165,7 @@ can access them. "Guest" = device-origin account (`accounts.device_origin = true
 |---|---|---|---|
 | `conversations`, `conversation_members` | owner, adapter, sequence, current epoch; members, active | metadata | while the conversation exists (**no cleanup, F11**) |
 | `chat_messages` | see the top section | E2EE + metadata | **30 days** |
+| `post_tombstones` (0113) | per post its author deleted: the opaque post id and when; no author, audience or content (docs/specs/chat-shared-items.md) | metadata | 30 days after deletion |
 | `chat_send_log` (0069/0070) | per sent packet: id, conversation, sender, kind, sequence, destination, request digest, created and ordinary expiry; no packet or key material (docs/specs/chat-history.md) | metadata | 30 days after sending (kept while the packet is) |
 | `scheduled_messages` (0105) | chat, sender, due time, expiry, revision and delivery outcome. Pending rows have a signed encrypted message packet, sealed notification previews and a copy encrypted to the sender's account for editing or refreshing the epoch. | E2EE + scheduling metadata | encrypted content removed at release, cancellation or terminal failure. A delayed item may wait for its sender for 30 days after its due time. |
 | `chat_deliveries` (0070) | per packet and eligible device: account, MLS device id, acknowledged at, native or browser | metadata | with the packet |

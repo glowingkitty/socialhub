@@ -4,6 +4,7 @@ import { demo, personById } from "#lib/demo";
 import { useGuestAccount } from "#lib/backend/guest";
 import Modal from "#lib/Modal";
 import { shareRecipients } from "#lib/share-recipients";
+import { gatheringShared } from "#lib/shared-items";
 import type { ItemAudience } from "#lib/types";
 import Icon from "./Icon";
 import ShareActions from "./ShareActions";
@@ -35,7 +36,7 @@ export default function GatheringShare({ kind, id, audience = "public", authorId
           <input aria-label={t(SHARE_LINK[kind])} readOnly value={link.href} onFocus={(event) => event.currentTarget.select()} />
         </div>}
         {audience === "public" && !guest && <ShareActions link={link.href} />}
-        {chats.length ? <ShareRecipients chats={chats} link={link.href} />
+        {chats.length ? <ShareRecipients chats={chats} link={link.href} shared={gatheringShared(kind, id)} />
           : audience === "met" && !own ? <p className="post-share-note">{t("events.shareMetOnly")}</p>
           : audience !== "public" ? <p className="post-share-note">{t("events.shareNoChats")}</p> : null}
       </section>

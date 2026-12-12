@@ -135,6 +135,11 @@ export function systemText(event: GroupEvent, authorId: string): string {
 export function messagePreview(message: Message, transcript?: string | null): string {
   if (message.system) return systemText(message.system, message.authorId);
   if (message.deleted) return `🗑 ${t("chats.messageDeleted")}`;
+  // A shared post, event, space or project (docs/specs/chat-shared-items.md): never the bare link.
+  // Only the sender's snapshot is used (author, name), nothing of a post's content.
+  const shared = message.shared;
+  if (shared?.kind === "post") return `📝 ${shared.author ? t("sharing.previewPost", { name: shared.author }) : t("sharing.previewPostUnnamed")}`;
+  if (shared?.name) return `${shared.kind === "event" ? "📅" : shared.kind === "project" ? "🛠" : "📍"} ${shared.name}`;
   const media = message.media ?? [];
   const icons = [
     media.some((item) => item.kind === "image") && "📷",

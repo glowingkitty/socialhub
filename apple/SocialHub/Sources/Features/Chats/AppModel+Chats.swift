@@ -75,11 +75,13 @@ extension AppModel {
                                         fixtureConnections: fixtures.fixtureConnections ?? [])
     }
 
-    func sendSharedReference(_ url: URL, to conversationIDs: [String]) async -> [String] {
+    /// Shares a post, event, space or project: its link as the text and (docs/specs/chat-shared-items.md)
+    /// the reference with the sender's snapshot inside the encrypted message.
+    func sendSharedReference(_ url: URL, shared: SharedItem? = nil, to conversationIDs: [String]) async -> [String] {
         if let live = guest.live, live.isSignedIn {
             var failed: [String] = []
             for id in conversationIDs {
-                do { try await live.send(url.absoluteString, in: id) }
+                do { try await live.send(url.absoluteString, in: id, shared: shared) }
                 catch { failed.append(id) }
             }
             mirrorLive()
@@ -88,10 +90,57 @@ extension AppModel {
         let sentAt = Date()
         var updated = state
         for id in conversationIDs {
-            updated.sendMessage(ChatMessages.make(text: url.absoluteString, at: sentAt), to: id)
+            var message = ChatMessages.make(text: url.absoluteString, at: sentAt)
+            if let shared {
+                var details = ChatMessageDetails()
+                details.shared = shared
+                details.sequence = Int(sentAt.timeIntervalSince1970 * 1000)
+                message.details = details
+            }
+            updated.sendMessage(message, to: id)
         }
         state = updated
         return []
+    }
+
+    // MARK: Shared posts (docs/specs/chat-shared-items.md; web shared-items.ts `useSharedPost`)
+
+    /// The card state of a shared post: the demo looks the post up on this device with the feed's
+    /// audience rule; accounts use the core's last answer (loading until it comes).
+    func sharedPostState(_ item: SharedItem) -> SharedPostState {
+        guard guest.isLive else {
+            let post = postById(item.id)
+            let author = post.flatMap { person($0.authorId) }
+            return SharedItems.demoState(item, post: post, author: author,
+                                         own: post.map { $0.authorId == state.me.id || $0.authorId == "me" } ?? false)
+        }
+        return sharedPostStates[item.id] ?? .loading
+    }
+
+    /// Asks the core for the shared post again (each time a card appears, so edits and deletions
+    /// show at once). A network error keeps the snapshot ("offline").
+    func loadSharedPost(_ item: SharedItem) async {
+        guard guest.isLive, item.kind == .post else { return }
+        guard let live = guest.live, live.isSignedIn || live.status?.guestOnline == true else {
+            if sharedPostStates[item.id] == nil { sharedPostStates[item.id] = .offline }
+            return
+        }
+        do {
+            var next = try await live.sharedPost(item.id)
+            guard !Task.isCancelled else { return }
+            if case .available(let post) = next {
+                if isBlocked(post.authorId) {
+                    next = .unavailable
+                } else {
+                    referencedPosts[item.id] = post
+                    mirrorLive()
+                    loadLiveMedia()
+                }
+            }
+            sharedPostStates[item.id] = next
+        } catch {
+            if sharedPostStates[item.id] == nil || sharedPostStates[item.id] == .loading { sharedPostStates[item.id] = .offline }
+        }
     }
 
     /// A sticker is its own message; its text ("Sticker: …") is what previews show.
@@ -158,6 +207,7 @@ extension AppModel {
             details.forwarded = true
             details.linkPreview = message.details?.linkPreview
             details.mentions = message.details?.mentions
+            details.shared = message.details?.shared
             details.sequence = Int(Date().timeIntervalSince1970 * 1000)
             forwarded.details = details
             forwarded.media = message.media

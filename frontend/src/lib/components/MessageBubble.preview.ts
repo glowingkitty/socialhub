@@ -15,6 +15,17 @@ export const variants = {
       ] },
     own: false, authorName: 'Christopher', onMention: () => {},
   },
+  // A shared post (docs/specs/chat-shared-items.md): the card instead of the link.
+  sharedPost: {
+    message: { id: 'm7', authorId: 'christopher', time: '18:12', text: 'https://socialhub.example/p/craft-night',
+      shared: { kind: 'post', id: 'craft-night', audience: 'met', author: 'Marco' } },
+    own: false, authorName: 'Christopher', onShared: () => {},
+  },
+  sharedPostUnavailable: {
+    message: { id: 'm8', authorId: 'christopher', time: '18:13', text: 'https://socialhub.example/p/canal-loop',
+      shared: { kind: 'post', id: 'canal-loop', audience: 'met', author: 'Jonas' } },
+    own: false, authorName: 'Christopher', onShared: () => {},
+  },
   edited: {
     message: { id: 'm5', authorId: 'lena', text: 'Bring the checklist (https://example.com/repair-guide).', time: '10:24',
       sentAt: '2026-10-23T09:30:00Z', edited: true, editedAt: Date.parse('2026-10-23T09:38:00Z') },

@@ -14,9 +14,17 @@ final class FakeCallTranscriber: CallTranscriber {
         CallHeardSegment(speaker: .local, text: "Hi", start: 1.0, end: 1.2),
         CallHeardSegment(speaker: .local, text: "Lena", start: 1.3, end: 1.6),
     ]
-    func start(media: CallMedia?) async -> Bool { started += 1; return available }
+    func start(media: AnyObject?) async -> Bool { started += 1; return available }
     func stop() async -> [CallHeardSegment] { stopped += 1; return words }
     func setMuted(_ muted: Bool) { self.muted = muted }
+}
+
+/// A summarizer that returns fixed bullets and keeps what it was given.
+@MainActor
+final class FakeCallSummarizer: CallSummarizer {
+    var model: String? = "apple"
+    var given: [String] = []
+    func summarize(_ text: String) async throws -> [String] { given.append(text); return ["  Saturday at nine ", "Saturday at nine", "Bikes"] }
 }
 
 @MainActor
@@ -35,6 +43,9 @@ final class CallTranscribeTests: XCTestCase {
             let name = c["name"].string ?? ""
             let me = c["me"].string ?? ""
             var state = CallTranscribe(participants: (c["participants"].array ?? []).compactMap(\.string))
+            for (by, cap) in c["caps"].object ?? [:] {
+                state = state.step(.cap(by: by, level: cap["level"].int ?? 0, power: cap["power"].int ?? 1), me: me).state
+            }
             for (index, step) in (c["steps"].array ?? []).enumerated() {
                 let event = try XCTUnwrap(CallTranscribeEvent(json: step["event"]), "\(name) \(index)")
                 let next = state.step(event, me: me)
@@ -43,6 +54,12 @@ final class CallTranscribeTests: XCTestCase {
                 XCTAssertEqual(next.state.sections, step["sections"].int, at)
                 XCTAssertEqual(next.ended, step["ended"].string, at)
                 XCTAssertEqual(next.state.transcribing(me: me), step["transcribing"].bool, at)
+                if case .object(let o) = step, o["transcriber"] != nil {
+                    XCTAssertEqual(next.state.transcriber, step["transcriber"].string, "\(at) transcriber")
+                }
+                if case .object(let o) = step, o["action"] != nil {
+                    XCTAssertEqual(next.state.toggleAction(canTranscribe: false)?.rawValue, step["action"].string, "\(at) action")
+                }
                 if let notice = step["notice"].string {
                     XCTAssertEqual(next.state.notice.map { "\($0.kind.rawValue):\($0.by)" }, notice, at)
                 }
@@ -55,6 +72,8 @@ final class CallTranscribeTests: XCTestCase {
         let name: (String) -> String = { $0 == "b" ? "You" : "Lena" }
         var t = CallTranscribe(participants: ["a", "b"])
         XCTAssertNil(t.toggleAction(canTranscribe: false))
+        t = t.step(.cap(by: "a", level: 4, power: 2), me: "b").state
+        XCTAssertEqual(t.toggleAction(canTranscribe: false), .request, "another device can transcribe: anyone may ask")
         XCTAssertEqual(t.toggleAction(canTranscribe: true), .request)
         XCTAssertNil(CallTranscribeText.status(t, me: "b", name: name))
         t = t.step(.request(by: "a", section: "s1"), me: "b").state
@@ -64,7 +83,13 @@ final class CallTranscribeTests: XCTestCase {
         XCTAssertTrue(CallTranscribeText.status(t, me: "b", name: name)?.hasPrefix("Lena wants to transcribe this call on their device.") == true)
         t = t.step(.allow(by: "b", section: "s1"), me: "b").state
         XCTAssertTrue(t.on)
-        XCTAssertEqual(CallTranscribeText.status(t, me: "b", name: name), "Transcribing on Lena’s device")
+        XCTAssertEqual(CallTranscribeText.status(t, me: "b", name: name), "Transcribing on Lena’s device · AI summary at the end")
+        let native = t.step(.cap(by: "a", level: 2, power: 2), me: "b").state
+        XCTAssertEqual(CallTranscribeText.status(native, me: "b", name: name), "Transcribing on Lena’s device · AI summary added later")
+        let browser = t.step(.cap(by: "a", level: 0, power: 2), me: "b").state.step(.cap(by: "b", level: 1, power: 2), me: "b").state
+        XCTAssertEqual(browser.transcriber, "b", "Lena's app can't any more: the browser takes over")
+        XCTAssertEqual(CallTranscribeText.status(browser, me: "b", name: name),
+                       "Transcribing on your device · rough browser transcript, AI summary added later")
         XCTAssertEqual(CallTranscribeText.toggleLabel(t, canTranscribe: true), "Stop transcription")
         t = t.step(.stop(by: "b", section: "s1"), me: "b").state
         XCTAssertEqual(CallTranscribeText.status(t, me: "b", name: name), "You stopped transcription · what was transcribed is kept")
@@ -92,6 +117,56 @@ final class CallTranscribeTests: XCTestCase {
         ])
     }
 
+    /// Group calls: each participant's stream is its own speaker.
+    func testLinesBySpeakerStream() {
+        let segments = [
+            CallHeardSegment(speaker: "sam:s1", text: "Me too.", start: 2.7, end: 3.1),
+            CallHeardSegment(speaker: "lena:l1", text: "Are we on?", start: 0.2, end: 1.0),
+            CallHeardSegment(speaker: CallSpeaker.local.rawValue, text: "Yes,", start: 2.4, end: 2.6),
+        ]
+        let lines = CallTranscriptLines.lines(segments) { $0 == "local" ? "me" : String($0.split(separator: ":")[0]) }
+        XCTAssertEqual(lines, [
+            CallTranscriptLine(speaker: "lena", at: 0, text: "Are we on?"),
+            CallTranscriptLine(speaker: "me", at: 2, text: "Yes,"),
+            CallTranscriptLine(speaker: "sam", at: 2, text: "Me too."),
+        ])
+    }
+
+    /// The election: Apple Intelligence first, then power, then the id; the next one takes over.
+    func testElectionOrderAndHandover() {
+        var t = CallTranscribe(participants: ["a", "b", "c", "d"])
+        for (by, level, power) in [("a", 2, 2), ("b", 4, 0), ("c", 4, 2), ("d", 4, 2)] {
+            t = t.step(.cap(by: by, level: level, power: power), me: "a").state
+        }
+        XCTAssertEqual(t.transcriberOrder, ["c", "d", "b", "a"])
+        t = t.step(.leave("c"), me: "a").state
+        XCTAssertEqual(t.transcriber, "d")
+        t = t.step(.cap(by: "d", level: 0, power: 2), me: "a").state
+        XCTAssertEqual(t.transcriber, "b")
+        XCTAssertTrue(t.summaryOnDevice)
+    }
+
+    func testSummaryRecordAndMissingCalls() {
+        XCTAssertEqual(CallSummaryRecord.clean(["  a  b ", "a b", "", String(repeating: "x", count: 400)]).map(\.count), [3, 300])
+        XCTAssertEqual(CallSummaryRecord.clean((1...12).map { "b\($0)" }).count, 8)
+        let json: JSONValue = ["call": "c1", "bullets": ["One", "Two"], "model": "offline"]
+        let summary = CallSummaryRecord.received(json)
+        XCTAssertEqual(summary?.bullets, ["One", "Two"])
+        XCTAssertEqual(summary?.note, "Made on device with an offline model")
+        XCTAssertNil(CallSummaryRecord.received(["call": "c1", "bullets": []]))
+        let line = CallTranscriptSection(startedAt: 0, seconds: 5, lines: [CallTranscriptLine(speaker: "me", at: 0, text: "Hi")])
+        let other = CallTranscriptSection(startedAt: 0, seconds: 5, lines: [CallTranscriptLine(speaker: "acct:lena", at: 0, text: "Hi")])
+        let messages: [(authorId: String, transcript: CallTranscriptRecord?, summary: CallSummaryRecord?)] = [
+            ("acct:lena", CallTranscriptRecord(media: "audio", sections: [line], call: "c1"), nil),
+            ("acct:lena", CallTranscriptRecord(media: "audio", sections: [line], call: "c2"), nil),
+            ("acct:lena", nil, CallSummaryRecord(call: "c2", bullets: ["x"], model: "apple")),
+            ("acct:lena", CallTranscriptRecord(media: "audio", sections: [other], call: "c3"), nil),
+            ("me", CallTranscriptRecord(media: "audio", sections: [other], call: "c4"), nil),
+            ("acct:lena", CallTranscriptRecord(media: "audio", sections: [line]), nil),
+        ]
+        XCTAssertEqual(CallSummaryWriter.missing(messages), ["c1", "c4"], "with a summary, without this account, or without a call id: skipped")
+    }
+
     func testReceivedTranscriptMapsSpeakers() {
         let json: JSONValue = ["call": "c1", "media": "video", "truncated": true, "sections": [
             ["started_at": 1_764_400_000_000, "seconds": 42, "lines": [["speaker": "alice", "at": 0, "text": "Hi"], ["speaker": "lena", "at": 2, "text": "Hallo"]]],
@@ -113,8 +188,10 @@ final class CallTranscribeTests: XCTestCase {
         let core = FakeCallCore()
         let media = FakeCallMedia()
         let transcriber = FakeCallTranscriber()
+        let summarizer = FakeCallSummarizer()
         let engine = CallEngine(core: core, media: { media }, sleep: noSleep)
         engine.transcriber = transcriber
+        engine.summarizer = summarizer
         await engine.start(chatId: "chat", media: .audio)
         func signal(_ kind: String, _ extra: [String: JSONValue] = [:]) -> JSONValue {
             var s: [String: JSONValue] = ["kind": .string(kind), "from": "lena:ll"]
@@ -128,6 +205,11 @@ final class CallTranscribeTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertEqual(engine.current?.transcribe?.participants, ["alice:aa", "lena:ll"])
         XCTAssertEqual(engine.current?.canTranscribe, true)
+        // This device told Lena what it can: Apple Intelligence (level 4) on battery.
+        let cap = try XCTUnwrap(core.signals("transcribe").first)
+        XCTAssertEqual(cap["state"].string, "cap")
+        XCTAssertEqual(cap["level"].int, 4)
+        XCTAssertEqual(engine.current?.transcribe?.transcriber, "alice:aa")
 
         // Asking: nothing runs until Lena allows.
         await engine.toggleTranscribe()
@@ -170,6 +252,47 @@ final class CallTranscribeTests: XCTestCase {
         XCTAssertEqual(sent["sections"][0]["lines"].array?.map { $0["speaker"].string ?? "" }, ["lena", "alice"])
         XCTAssertEqual(sent["sections"][0]["lines"][1]["text"].string, "Hi Lena")
         XCTAssertEqual(core.refreshed.last, "chat")
+        // The same device summarizes on device; the summary goes in as its own encrypted message.
+        let summary = try XCTUnwrap(core.ops.last { $0.0 == "call_summary_record" }?.1)
+        XCTAssertEqual(summary["call_id"].string, "call-1")
+        XCTAssertEqual(summary["model"].string, "apple")
+        XCTAssertEqual(summary["bullets"].array?.compactMap(\.string), ["Saturday at nine", "Bikes"])
+        XCTAssertEqual(summarizer.given.count, 1)
+        XCTAssertTrue(summarizer.given[0].contains("Hi Lena"))
+    }
+
+    /// The elected device can't start after all: it says so (level 0), so the next one takes over.
+    func testElectedDeviceThatCannotStartHandsOver() async throws {
+        let core = FakeCallCore()
+        let media = FakeCallMedia()
+        let transcriber = FakeCallTranscriber()
+        transcriber.available = false
+        let engine = CallEngine(core: core, media: { media }, sleep: noSleep)
+        engine.transcriber = transcriber
+        await engine.start(chatId: "chat", media: .audio)
+        func signal(_ kind: String, _ extra: [String: JSONValue] = [:]) -> JSONValue {
+            var s: [String: JSONValue] = ["kind": .string(kind), "from": "lena:ll"]
+            s.merge(extra) { $1 }
+            return ["call_id": "call-1", "conversation_id": "chat", "epoch_id": "e1", "sender_id": "lena", "signal": .object(s)]
+        }
+        let live: JSONValue = [["id": "call-1", "conversation_id": "chat", "caller_id": "alice", "media": "audio", "state": "answered"]]
+        core.poll = ["cursor": 5, "signals": [signal("answer", ["sdp": "v=0\r\na=fingerprint:sha-256 CC:DD\r\n"]),
+                                               signal("transcribe", ["state": "cap", "level": 1, "power": 2])], "calls": live]
+        await engine.poll()
+        media.onEvent?(.connected)
+        try await Task.sleep(for: .milliseconds(50))
+        await engine.toggleTranscribe()
+        let section = try XCTUnwrap(core.signals("transcribe").last?["section"].string)
+        core.poll = ["cursor": 6, "signals": [signal("transcribe", ["state": "allow", "section": .string(section)])], "calls": live]
+        await engine.poll()
+        XCTAssertEqual(transcriber.started, 1)
+        let handover = try XCTUnwrap(core.signals("transcribe").last)
+        XCTAssertEqual(handover["state"].string, "cap")
+        XCTAssertEqual(handover["level"].int, 0)
+        XCTAssertEqual(engine.current?.transcribe?.status, .active, "still on: Lena's browser transcribes now")
+        XCTAssertEqual(engine.current?.transcribe?.transcriber, "lena:ll")
+        await engine.hangUp()
+        XCTAssertNil(core.ops.first { $0.0 == "call_transcript_record" })
     }
 
     /// The other side asks: this device is asked, declines; nothing is transcribed or sent.
@@ -209,8 +332,10 @@ final class CallTranscribeTests: XCTestCase {
 
     func testDemoTheSimulatedPersonAllowsAndTheSectionsGoIntoTheChat() async throws {
         var transcripts: [CallTranscriptRecord] = []
+        var summaries: [CallSummaryRecord] = []
         let demo = DemoCallEngine(chat: { _ in ("Lena", "lena") }, record: { _, _ in }, sleep: { _ in await Task.yield() })
         demo.recordTranscript = { _, record in transcripts.append(record) }
+        demo.recordSummary = { _, record in summaries.append(record) }
         await demo.start(chatId: "chat", media: .audio)
         for _ in 0..<40 where demo.current?.phase != .active { await Task.yield() }
         XCTAssertEqual(demo.current?.phase, .active)
@@ -224,5 +349,7 @@ final class CallTranscribeTests: XCTestCase {
         await demo.hangUp()
         XCTAssertEqual(transcripts.first?.sections.count, 1)
         XCTAssertEqual(transcripts.first?.title, "Call transcript · 1 section")
+        XCTAssertEqual(transcripts.first?.call, summaries.first?.call, "the summary belongs to the call")
+        XCTAssertEqual(summaries.first?.model, "apple")
     }
 }

@@ -54,6 +54,7 @@ extension LiveMessage {
         message.sticker = ownSticker ?? stickerId.flatMap(StickerCatalog.sticker)
         message.call = call
         message.callTranscript = callTranscript
+        message.callSummary = callSummary
         message.attachment = attachment
         message.details = details
         message.upload = upload

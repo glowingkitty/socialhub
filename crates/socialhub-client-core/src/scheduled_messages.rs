@@ -64,6 +64,9 @@ impl<T: Transport> Client<T> {
             if let Some(reply) = args["reply_to"].as_str() {
                 body["reply_to"] = json!(reply);
             }
+            if let Some(shared) = crate::shared_items::attached(&args["shared"]) {
+                body["shared"] = shared;
+            }
             let mentions = crate::mentions::attached_to(content, &args["mentions"]);
             if !mentions.is_empty() {
                 body["mentions"] = json!(mentions);

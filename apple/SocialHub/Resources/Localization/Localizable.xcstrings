@@ -9686,6 +9686,91 @@
         }
       }
     },
+    "calls.summaryNoteApple": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Made on device with Apple Intelligence"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf dem Gerät mit Apple Intelligence erstellt"
+          }
+        }
+      }
+    },
+    "calls.summaryNoteOffline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Made on device with an offline model"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf dem Gerät mit einem Offline-Modell erstellt"
+          }
+        }
+      }
+    },
+    "calls.summaryPending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI summary is added once a device that can make one opens this chat."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die KI-Zusammenfassung kommt dazu, sobald ein Gerät, das sie erstellen kann, diesen Chat öffnet."
+          }
+        }
+      }
+    },
+    "calls.summaryTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI summary of the call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KI-Zusammenfassung des Anrufs"
+          }
+        }
+      }
+    },
+    "calls.summaryWorking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarizing the call on this device…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Anruf wird auf diesem Gerät zusammengefasst…"
+          }
+        }
+      }
+    },
     "calls.transcribe": {
       "extractionState": "manual",
       "localizations": {
@@ -9761,13 +9846,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ wants to transcribe this call on their device. The audio stays there; only the text is shared with this chat, end-to-end encrypted."
+            "value": "%1$@ wants to transcribe this call. One device in the call does it offline and makes an AI summary at the end; the audio stays there. Only the text and the summary are shared with this chat, end-to-end encrypted."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ möchte diesen Anruf auf dem eigenen Gerät transkribieren. Das Audio bleibt dort; nur der Text wird Ende-zu-Ende-verschlüsselt mit diesem Chat geteilt."
+            "value": "%1$@ möchte diesen Anruf transkribieren. Ein Gerät im Anruf macht das offline und erstellt am Ende eine KI-Zusammenfassung; das Audio bleibt dort. Nur der Text und die Zusammenfassung werden Ende-zu-Ende-verschlüsselt mit diesem Chat geteilt."
           }
         }
       }
@@ -9857,6 +9942,23 @@
         }
       }
     },
+    "calls.transcribeNoDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody in this call can transcribe yet. It needs the SocialHub app with its speech model, or a browser on a computer."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch kann niemand in diesem Anruf transkribieren. Dafür braucht es die SocialHub-App mit ihrem Sprachmodell oder einen Browser auf einem Computer."
+          }
+        }
+      }
+    },
     "calls.transcribePaused": {
       "extractionState": "manual",
       "localizations": {
@@ -9891,6 +9993,23 @@
         }
       }
     },
+    "calls.transcribeRoughLater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · rough browser transcript, AI summary added later"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · grobes Transkript im Browser, KI-Zusammenfassung folgt später"
+          }
+        }
+      }
+    },
     "calls.transcribeStoppedMine": {
       "extractionState": "manual",
       "localizations": {
@@ -9921,6 +10040,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ hat die Transkription beendet · das bisher Transkribierte bleibt erhalten"
+          }
+        }
+      }
+    },
+    "calls.transcribeSummaryEnd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · AI summary at the end"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · KI-Zusammenfassung am Ende"
+          }
+        }
+      }
+    },
+    "calls.transcribeSummaryLater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · AI summary added later"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · KI-Zusammenfassung folgt später"
           }
         }
       }
@@ -10007,6 +10160,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sprachanruf · auf dem Gerät transkribiert"
+          }
+        }
+      }
+    },
+    "calls.transcriptRough": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rough transcript · made in a browser"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grobes Transkript · im Browser erstellt"
           }
         }
       }
@@ -85671,6 +85841,102 @@
         }
       }
     },
+    "sharing.a11yMoreMedia": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld more photo or video"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld more photos or videos"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld weiteres Foto oder Video"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld weitere Fotos oder Videos"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "Screen reader text for the +N badge."
+    },
+    "sharing.a11yOpenPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open post by %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitrag von %1$@ öffnen"
+          }
+        }
+      },
+      "comment": "Screen reader label of a shared post card in a chat; {name} is the author."
+    },
+    "sharing.a11yPostCard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post by %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitrag von %1$@"
+          }
+        }
+      },
+      "comment": "Screen reader label of a shared post card that can't be opened."
+    },
+    "sharing.a11yVideo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video"
+          }
+        }
+      },
+      "comment": "Screen reader text for a video thumbnail."
+    },
     "sharing.closeQuote": {
       "extractionState": "manual",
       "localizations": {
@@ -85738,6 +86004,114 @@
           }
         }
       }
+    },
+    "sharing.moreMedia": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%1$@"
+          }
+        }
+      },
+      "comment": "Badge on the thumbnail: how many more photos or videos the post has."
+    },
+    "sharing.postDeleted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post deleted"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitrag gelöscht"
+          }
+        }
+      },
+      "comment": "Chat card for a shared post its author deleted."
+    },
+    "sharing.postLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading post…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitrag wird geladen …"
+          }
+        }
+      },
+      "comment": "Chat card while the shared post loads."
+    },
+    "sharing.postUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This post isn’t available to you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Beitrag ist für dich nicht verfügbar"
+          }
+        }
+      },
+      "comment": "Chat card for a shared post the reader may not see (met or close-friends post). Neutral: says nothing about the post."
+    },
+    "sharing.previewPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post by %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitrag von %1$@"
+          }
+        }
+      },
+      "comment": "Chat list line and notification banner for a message that shares a post; {name} is the post's author."
+    },
+    "sharing.previewPostUnnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared post"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geteilter Beitrag"
+          }
+        }
+      },
+      "comment": "Chat list line for a shared post whose author isn't known."
     },
     "sharing.quote": {
       "extractionState": "manual",
@@ -85845,6 +86219,42 @@
       },
       "comment": "names is a list like 'Christopher and Friday Makers'"
     },
+    "sharing.showLess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show less"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weniger anzeigen"
+          }
+        }
+      },
+      "comment": "Collapses the expanded text again."
+    },
+    "sharing.showMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show more"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr anzeigen"
+          }
+        }
+      },
+      "comment": "Expands a shared post's text inside the chat card."
+    },
     "sharing.spaceTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -85861,6 +86271,24 @@
           }
         }
       }
+    },
+    "sharing.unavailableShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht verfügbar"
+          }
+        }
+      },
+      "comment": "Watch: short text on a shared item card that can't be shown."
     },
     "shell.addEvent": {
       "extractionState": "manual",

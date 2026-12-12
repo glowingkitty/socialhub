@@ -223,6 +223,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   Apple share the order rule, the threshold and the parallax; allowed differences: the edge swipe
   itself is platform convention (Apple: system screen-edge recognizer, live page behind; web: touch
   handler in the phone layout, a still copy of a previous page behind; Mac: drag from the window edge).
+- Shared posts, events, spaces and projects in chats (12 Dec 2026, docs/specs/chat-shared-items.md).
+  New: kit `SharedItemsTests` (public snapshot with excerpt and media, no content for met and
+  close-friends posts on send and read, malformed references dropped, details decoding, gathering
+  snapshots, bare-link fallback, bubble choice, demo audience rule and deleted vs unavailable, core
+  `shared_post` answers, card content, "Show more" after 4 lines); UI `ChatSharedItemsUITests`
+  (share a public post to Lena, the card in the chat, "Show more", tap opens the post; a link to a
+  post that isn't here shows the neutral card, which opens nothing; screenshot
+  `<device>-light-chat-shared-post` against the web state `chat-shared-post`). Kit and kit tests
+  compiled on Linux (`swift build --build-tests`; Linux XCTest can't list the kit's `@MainActor`
+  tests, so none ran); app, Watch and UI test files not compiled here. No Apple tests on the Mac.
 - People default order and "Shown around …" (12 Dec 2026, docs/specs/people-location.md). Kit:
   `PeopleOrderTests` (in town now / new people / met here / elsewhere, visiting, coarse location,
   names-only wire), updated `PeopleTests` and `CircleOrderTests` ("New people" kickers); compiled
@@ -866,6 +876,28 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   People when the OS hands the link to the app, or when tapped in a chat; the live build's
   `apple-app-site-association` (infra/staging/Dockerfile) now lists `/u/*` next to `/s/`, `/i/`
   and `/g/` (takes effect with the next staging deploy). No parity defects known.
+- Call transcription by one elected device, with an AI summary (12 Dec 2026, Marco;
+  docs/specs/voice-transcription.md "Which device transcribes", "Summaries"): every device sends
+  a `cap` signal (level 4 Apple Intelligence, 2 speech model only, 1 browser on a computer, 0
+  none; power 2 Mac or charging, 1 battery, 0 low battery or Low Power Mode) and all elect the
+  same transcriber (level, power, id); a failed start sends level 0 and the next one takes over.
+  It hears its microphone plus every other participant's stream (`VozCallTranscriber`, one Voz
+  session per stream; group calls through `WebRTCGroupMedia.remoteAudioTracks`), and at the end
+  `FoundationCallSummarizer` (Apple Intelligence, the voice-summary chunking) writes the summary,
+  sent end-to-end encrypted as `call_summary_record`. A chat opened on a capable device writes
+  missing summaries (`CallSummaryWriter.catchUp`). Group calls transcribe too (`GroupCalls.swift`,
+  toggle and prompt on the group call screen). Views: `CallSummaryView` (sparkle, bullets, model
+  note), rough and pending notes in `CallTranscriptView`. Kit tests `CallTranscribeTests` (+5:
+  caps in the shared vectors with transcriber and action, election order and handover, stream
+  speakers, summary record and missing calls, summary posted at the end, handover when the
+  elected device can't start; the demo posts a summary) compiled with `swift build
+  --build-tests`, not run (the Linux XCTest runner aborts at discovery on `@MainActor` classes).
+  UI tests `CallTranscriptionUITests` (5, new screenshot `call-summary-*` matching web
+  `call-summary`; `call-transcript-rough` is the web reference for the rough/pending notes, no
+  Apple demo state yet). App files not compiled locally; first full compile is the next
+  TestFlight build. Parity differences: none in behaviour; Apple can make summaries (web
+  browsers cannot, so web shows only the pending note); the browser transcriber (level 1) is
+  web-only by design.
 - Call transcription (5 Dec 2026, owner requirement; docs/specs/voice-transcription.md "D.
   Calls"): kit `CallTranscribeTests` (6: the shared consent vectors
   `frontend/tests/unit/call-transcribe.vectors.json` read by both the web spec and the kit, texts
@@ -3479,6 +3511,25 @@ highlight, tap targets and "not available" copy. Remaining differences:
   the web also follows the caret when you go back and type "@" in the middle of a draft.
 - Watch: no "@" picker: the Watch writes through the system text entry (`TextFieldLink`), which
   returns the finished text, so there is no typing to follow; received mentions are chips.
+
+## Shared posts in chats (12 Dec 2026)
+
+Owner bug: a post shared to someone through a chat showed a generic link preview. Web first (core
+`shared_items.rs`, `chat_send` `shared`, `shared_post`; web `shared-items.ts`, `SharedPostCard`),
+then iOS, iPadOS and macOS (kit `SharedItems.swift`, `ChatMessageDetails.shared`, `LiveSession.send`
+`shared:`, `LiveSession.sharedPost`; app `SharedPostCardView.swift`, `MessageBubble` (post card, or
+the mention card for events, spaces and projects), `RecentShareChats` `shared` from `PostShare` and
+`GatheringShareButton`, `AppModel.sharedPostState`/`loadSharedPost`) and watchOS (`SharedItemChip`
+in `WatchChatViews.swift`). Parity pass against the web `SharedPostCard.tsx`/`.css` (state
+`chat-shared-post`): same header (28pt avatar, name, "time · place", 16pt audience icon), 4-line
+text with "Show more"/"Show less", 4:3 media at most 220pt with the compact AI label, play mark and
+"+N", dashed neutral card with lock or trash mark, tap anywhere opens the post. Remaining differences:
+- Allowed: haptic on opening the post.
+- Snapshot avatar: the web draws the generated avatar from `author_id` (or `shared:<name>`); Apple
+  uses the same id with `Avatar`, which shows the generated avatar only where `GeneratedAvatars`
+  allows it, else an initials/placeholder fill.
+- Watch: a compact chip (thumbnail or mark, author or name, one line); a post the Watch doesn't hold
+  shows the sender's snapshot (accounts) instead of asking the core, and opens nothing.
 
 ## Disappearing messages (6 Dec 2026)
 

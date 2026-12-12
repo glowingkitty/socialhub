@@ -288,10 +288,18 @@ fn edits_keep_the_audience_and_a_failing_public_edit_keeps_the_old_version() {
     assert!(raw["versions"][0].get("wrapped_key").is_none());
     assert!(raw["versions"][0]["payload"].get("text").is_none());
     alice.stop_sharing_post(&private).unwrap();
-    fail(stranger.open_shared_post(&token, &link["key"]), "share_link_expired");
+    fail(
+        stranger.open_shared_post(&token, &link["key"]),
+        "share_link_expired",
+    );
     let new_link = alice.post_share_link(&private).unwrap();
-    let new_token = new_link["url_path"].as_str().unwrap().trim_start_matches("/s/");
-    let reopened = stranger.open_shared_post(new_token, &new_link["key"]).unwrap();
+    let new_token = new_link["url_path"]
+        .as_str()
+        .unwrap()
+        .trim_start_matches("/s/");
+    let reopened = stranger
+        .open_shared_post(new_token, &new_link["key"])
+        .unwrap();
     assert_eq!(reopened["previous_versions"], json!([]));
 
     // The audience cannot change by an edit, and others cannot edit.

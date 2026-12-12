@@ -253,8 +253,10 @@ fn met_and_close_friends_posts_reach_exactly_their_audience() {
     assert!(texts.contains(&"met after removal".to_string()));
 
     // Deletion: gone for everyone, including the media references.
+    // The post is gone; its tombstone (id and time only) says so to shared-post cards
+    // (docs/specs/chat-shared-items.md).
     alice.delete_post(&later).unwrap();
-    fail(dave.get(&format!("/posts/{later}")), "404");
+    fail(dave.get(&format!("/posts/{later}")), "410: deleted");
     assert!(!feed_texts(&mut dave).contains(&"close after promotion".to_string()));
     assert!(!feed_texts(&mut alice).contains(&"close after promotion".to_string()));
     assert_eq!(

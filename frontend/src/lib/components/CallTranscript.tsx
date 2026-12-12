@@ -3,7 +3,9 @@
  * transcribing participant's app made on device, synced end-to-end encrypted after the call. One
  * item per call ("Call transcript · 2 sections"), each section expandable with its lines and who
  * said them ("You" or the person's name). Shown inside the message bubble, so it can be deleted,
- * copied or replied to like any message. No summaries. Apple: `CallTranscriptView`.
+ * copied or replied to like any message. A rough one (made in a browser) says so. Its AI summary
+ * is its own message (CallSummary); until one exists, a note says it is added later
+ * (`summaryPending`). Apple: `CallTranscriptView`.
  */
 import { personById } from "#lib/demo";
 import { callDuration } from "#lib/calls/state";
@@ -11,6 +13,7 @@ import { t } from "#lib/i18n";
 import { formatTime } from "#lib/i18n/format";
 import type { Message } from "#lib/types";
 import CallIcon from "./CallIcons";
+import { Sparkle } from "./CallSummary";
 import "./CallTranscript.css";
 
 /** "You" or the speaker's name: in a one-to-one chat its title (`other`), else the person's name. */
@@ -24,7 +27,7 @@ export function transcriptTitle(sections: number) {
   return t("calls.transcriptTitle", { count: sections });
 }
 
-export default function CallTranscript({ message, otherName }: { message: Message; otherName?: string }) {
+export default function CallTranscript({ message, otherName, summaryPending }: { message: Message; otherName?: string; summaryPending?: boolean }) {
   const transcript = message.callTranscript!;
   return (
     <div className="call-transcript" data-component="CallTranscript">
@@ -33,6 +36,7 @@ export default function CallTranscript({ message, otherName }: { message: Messag
         <strong>{transcriptTitle(transcript.sections.length)}</strong>
       </p>
       <p className="call-transcript-note">{transcript.media === "video" ? t("calls.transcriptNoteVideo") : t("calls.transcriptNoteVoice")}</p>
+      {transcript.rough ? <p className="call-transcript-note" data-rough="true">{t("calls.transcriptRough")}</p> : null}
       {transcript.sections.map((section, index) => {
         const time = formatTime(section.startedAt, { hour: "2-digit", minute: "2-digit" });
         return (
@@ -54,6 +58,7 @@ export default function CallTranscript({ message, otherName }: { message: Messag
         );
       })}
       {transcript.truncated ? <p className="call-transcript-note">{t("calls.transcriptTruncated")}</p> : null}
+      {summaryPending ? <p className="call-transcript-pending" data-component="CallTranscript"><Sparkle />{t("calls.summaryPending")}</p> : null}
     </div>
   );
 }

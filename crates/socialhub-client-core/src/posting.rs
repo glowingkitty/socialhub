@@ -553,8 +553,10 @@ impl<T: Transport> Client<T> {
                     && previous["epoch_id"] == header["epoch_id"]
                     && previous["key_commitment"].is_string()
                     && previous["key_commitment"] == header["key_commitment"]
-                    && Some(previous["revision"].as_u64().unwrap_or(0)) == older["revision"].as_u64()
-                    && previous["revision"].as_u64().unwrap_or(0) < header["revision"].as_u64().unwrap_or(0),
+                    && Some(previous["revision"].as_u64().unwrap_or(0))
+                        == older["revision"].as_u64()
+                    && previous["revision"].as_u64().unwrap_or(0)
+                        < header["revision"].as_u64().unwrap_or(0),
                 "invalid_post_edit_history"
             );
             let old = open_shared_body(older, author_key, key)?;

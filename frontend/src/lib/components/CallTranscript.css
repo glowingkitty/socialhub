@@ -21,3 +21,8 @@
 .call-transcript-lines li { line-height: 1.4; overflow-wrap: anywhere; }
 .call-transcript-lines strong { margin-inline-end: 4px; }
 .call-transcript-empty { margin: 2px 0 6px; color: var(--muted); font-size: 0.875rem; }
+.call-summary-sparkle { flex: none; width: 16px; height: 16px; color: var(--accent); }
+.call-summary-bullets { display: grid; gap: 4px; margin: 2px 0 4px; padding-inline-start: 1.2rem; }
+.call-summary-bullets li { line-height: 1.4; overflow-wrap: anywhere; }
+.call-transcript-pending { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; color: var(--muted); font-size: 0.8125rem; }
+.call-transcript-pending .call-summary-sparkle { color: var(--muted); margin-top: 2px; }

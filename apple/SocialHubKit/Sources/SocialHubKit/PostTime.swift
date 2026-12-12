@@ -26,6 +26,12 @@ public enum PostTime {
     public static func label(_ post: Post, now: Date, compact: Bool = false, calendar: Calendar = .current,
                              locale: Locale = L10n.locale) -> String {
         guard let created = post.createdAt ?? ListGrouper.postDate(post.time) else { return post.time }
+        return label(created: created, now: now, compact: compact, calendar: calendar, locale: locale)
+    }
+
+    /// The same label for a bare time (a shared post's snapshot, docs/specs/chat-shared-items.md).
+    public static func label(created: Date, now: Date, compact: Bool = false, calendar: Calendar = .current,
+                             locale: Locale = L10n.locale) -> String {
         let elapsed = max(0, now.timeIntervalSince(created))
         let minutes = Int(elapsed / 60)
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: created),

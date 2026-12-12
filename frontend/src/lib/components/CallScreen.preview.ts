@@ -16,8 +16,14 @@ const base: CallView = {
 /** Call transcription (transcribe.ts) after these events, as this browser ("me") sees them. */
 const after = (...events: TranscribeEvent[]): Transcribe =>
   events.reduce((t, e) => transcribeStep(t, e, "me").state, transcribeIdle(["me", "lena"]));
-const asked = after({ type: "request", by: "lena", section: "s1" });
-const live = after({ type: "request", by: "lena", section: "s1" }, { type: "allow", by: "me", section: "s1" });
+/** Lena's app has Apple Intelligence (level 4); this browser can't transcribe (level 0). */
+const lenaCan: TranscribeEvent[] = [{ type: "cap", by: "lena", level: 4, power: 2 }, { type: "cap", by: "me", level: 0, power: 1 }];
+/** This device (the app on a Mac) is the best one; Lena's phone has no speech model yet. */
+const meCan: TranscribeEvent[] = [{ type: "cap", by: "me", level: 4, power: 2 }, { type: "cap", by: "lena", level: 0, power: 0 }];
+const asked = after(...lenaCan, { type: "request", by: "lena", section: "s1" });
+const live = after(...lenaCan, { type: "request", by: "lena", section: "s1" }, { type: "allow", by: "me", section: "s1" });
+/** A browser on a computer transcribes roughly when no app in the call can (level 1). */
+const rough = after({ type: "cap", by: "me", level: 1, power: 2 }, { type: "cap", by: "lena", level: 0, power: 1 }, { type: "request", by: "lena", section: "s1" }, { type: "allow", by: "me", section: "s1" });
 const action = (name: string) => () => document.dispatchEvent(new CustomEvent("preview-action", { detail: name }));
 const props = (call: Partial<CallView>, screenShare: "yes" | "mobile" | "no" = "yes") => ({
   call: { ...base, ...call }, avatar, now: NOW, screenShare,
@@ -63,8 +69,12 @@ export const variants = {
   transcribeStopped: props({ transcribe: transcribeStep(live, { type: "stop", by: "me", section: "s1" }, "me").state }),
   transcribeDeclined: props({ transcribe: transcribeStep(asked, { type: "decline", by: "me", section: "s1" }, "me").state }),
   /** The app (it can transcribe): waiting for Lena to allow, then transcribing on this device. */
-  transcribeAsking: props({ canTranscribe: true, transcribe: after({ type: "request", by: "me", section: "s1" }) }),
-  transcribeOwn: props({ canTranscribe: true, transcribe: after({ type: "request", by: "me", section: "s1" }, { type: "allow", by: "lena", section: "s1" }) }),
+  transcribeAsking: props({ canTranscribe: true, transcribe: after(...meCan, { type: "request", by: "me", section: "s1" }) }),
+  transcribeOwn: props({ canTranscribe: true, transcribe: after(...meCan, { type: "request", by: "me", section: "s1" }, { type: "allow", by: "lena", section: "s1" }) }),
+  /** This browser on a computer transcribes roughly; the summary comes later from an app. */
+  transcribeRough: props({ canTranscribe: true, transcribe: rough }),
+  /** Lena's app can transcribe, so this browser may turn it on too. */
+  transcribeCanAsk: props({ canTranscribe: true, transcribe: after(...lenaCan) }),
   get transcribeVideo() { return props({ media: "video", camera: true, remoteCamera: true, streams: video(), transcribe: live }); },
 
 };

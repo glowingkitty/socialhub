@@ -8,7 +8,8 @@ import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-m
  * observable `demo` store, so pages render real contacts and posts exactly like fixtures.
  */
 import { fold, fromWire, normalizeTag, splitInterests, toWire } from "../interests";
-import { demo, emptyDraft, notify, type ContactDraft } from "../demo";
+import { demo, emptyDraft, notify, personById, type ContactDraft } from "../demo";
+import { sharedFromWire, wireShared } from "../shared-item-wire";
 import { metAsked } from "../link-chats";
 import { circleContext } from "../circles";
 import { cityPoint } from "../places";
@@ -984,12 +985,16 @@ type ChatMessage = {
   picture_reply?: { owner: string; picture: string } | null;
   sequence?: number; reply_to?: string; forwarded?: boolean; message_request?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
   link_preview?: import("../types").LinkPreview | null;
+  /** A shared post, event, space or project (core snapshot, snake_case). */
+  shared?: Record<string, unknown> | null;
   /** Spaces and events named with "@" (core snapshot, snake_case). */
   mentions?: { kind: "space" | "event" | "project"; id: string; name: string; starts_at?: string; area?: string }[] | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string; group?: boolean } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
-  call_transcript?: { media: "audio" | "video"; truncated?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
+  /** A call's summary (core `call_summary_ok`), made on a participant's device. */
+  call_summary?: { call: string; bullets: string[]; model: "apple" | "offline" } | null;
+  call_transcript?: { call?: string; media: "audio" | "video"; truncated?: boolean; rough?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
   media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
@@ -1249,6 +1254,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
     replyTo: message.reply_to ?? undefined,
     ...(message.picture_reply ? { pictureReply: { owner: personId(message.picture_reply.owner), picture: message.picture_reply.picture } } : {}),
     linkPreview: message.link_preview ?? undefined,
+    ...(sharedFromWire(message.shared) ? { shared: sharedFromWire(message.shared) } : {}),
     ...(message.mentions?.length ? { mentions: message.mentions.map((m) => ({ kind: m.kind, id: m.id, name: m.name,
       ...(m.starts_at ? { startsAt: m.starts_at } : {}), ...(m.area ? { area: m.area } : {}) })) } : {}),
     forwarded: message.forwarded ?? undefined,
@@ -1282,13 +1288,16 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
     ...(message.call_transcript ? {
       callTranscript: {
         media: message.call_transcript.media,
+        ...(message.call_transcript.call ? { call: message.call_transcript.call } : {}),
         ...(message.call_transcript.truncated ? { truncated: true } : {}),
+        ...(message.call_transcript.rough ? { rough: true } : {}),
         sections: message.call_transcript.sections.map((s) => ({
           startedAt: s.started_at, seconds: s.seconds,
           lines: s.lines.map((l) => ({ speaker: personId(l.speaker), at: l.at, text: l.text })),
         })),
       },
     } : {}),
+    ...(message.call_summary ? { callSummary: { call: message.call_summary.call, bullets: message.call_summary.bullets, model: message.call_summary.model } } : {}),
 
     // Group events name people by account id; the app uses its own person ids.
     ...(message.system ? { system: { ...message.system, ids: message.system.ids?.map(personId) } } : {}),
@@ -2110,6 +2119,13 @@ const realBackend: Backend = {
       const result = await core<{ posts: CorePost[] }>("post_get", { id });
       return result.posts[0] ? toPost(result.posts[0]) : null;
     },
+    async sharedPost(id) {
+      const result = await core<{ state: "available" | "deleted" | "unavailable"; post?: CorePost }>("shared_post", { id });
+      if (result.state !== "available" || !result.post) return { state: result.state === "deleted" ? "deleted" : "unavailable" };
+      const post = toPost(result.post);
+      if (!post) return { state: "unavailable" };
+      return { state: "available", post, author: personById(post.authorId) ?? demo.me };
+    },
     async refresh() { await refreshConnections(); await refreshFeed(); },
     hasOlder: () => session.feedCursor !== null,
     async loadOlder() {
@@ -2728,7 +2744,7 @@ const realBackend: Backend = {
       await core("chat_mute", { id, until });
     },
     read: readChat,
-    async send(id, text, file, replyTo, preview, mentions, messageId, signal, pictureReply) {
+    async send(id, text, file, replyTo, preview, mentions, messageId, signal, pictureReply, shared) {
       // Files are for accounts only (the server refuses guest uploads as well).
       if (file && session.phase !== "signed_in") throw new Error("account_required");
       if (file && file.size > 4 * 1024 * 1024) throw new Error("The attachment is larger than 4 MiB.");
@@ -2736,6 +2752,8 @@ const realBackend: Backend = {
       const wireMentions = !file && mentions?.length
         ? mentions.map((m) => ({ kind: m.kind, id: m.id, name: m.name, starts_at: m.startsAt, area: m.area })) : undefined;
       await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo, link_preview: preview, mentions: wireMentions, message_id: messageId,
+        // A shared post, event, space or project: only inside the encrypted message.
+        ...(shared && !file ? { shared: wireShared(shared) } : {}),
         ...(pictureReply && !file ? { picture_reply: wirePictureReply(pictureReply) } : {}) }, await file?.arrayBuffer(), { signal });
       // You replied: the wait ends here at once (the server agrees on the next refresh), and the
       // core has ended this chat's manual reminder on every device.
@@ -3253,7 +3271,7 @@ async function thumbnail(url: string | undefined): Promise<Uint8Array | undefine
 
 /** The last message only, without anything that points at this page's object URLs. */
 function previewMessage(message: Conversation["messages"][number], chatId: string) {
-  const { upload: _upload, sticker, media, linkPreview: _link, reactions: _reactions, callTranscript: _transcript, ...rest } = message;
+  const { upload: _upload, sticker, media, linkPreview: _link, reactions: _reactions, callTranscript: _transcript, callSummary: _summary, ...rest } = message;
   return {
     ...rest,
     ...(sticker ? { sticker: { ...sticker, src: sticker.pack === "own" ? "" : sticker.src } } : {}),

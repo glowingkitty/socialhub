@@ -550,6 +550,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var call: CallRecord?
     /// A call's transcript sections (CallTranscribe.swift), shown instead of the text.
     public var callTranscript: CallTranscriptRecord?
+    /// A call's AI summary (CallSummaries.swift), shown instead of the text with the AI sparkle.
+    public var callSummary: CallSummaryRecord? = nil
     public var details: ChatMessageDetails?
     /// Disappearing messages (docs/specs/disappearing-messages.md): when this message vanishes on
     /// every device (accounts: the core's `expires_at`; demo: stamped while the chat's timer is on).

@@ -1109,6 +1109,16 @@ extension L10n {
         public static var statusRinging: String { L10n.string("calls.statusRinging", "Ringing…") }
         /// Stop sharing
         public static var stopSharing: String { L10n.string("calls.stopSharing", "Stop sharing") }
+        /// Made on device with Apple Intelligence
+        public static var summaryNoteApple: String { L10n.string("calls.summaryNoteApple", "Made on device with Apple Intelligence") }
+        /// Made on device with an offline model
+        public static var summaryNoteOffline: String { L10n.string("calls.summaryNoteOffline", "Made on device with an offline model") }
+        /// The AI summary is added once a device that can make one opens this chat.
+        public static var summaryPending: String { L10n.string("calls.summaryPending", "The AI summary is added once a device that can make one opens this chat.") }
+        /// AI summary of the call
+        public static var summaryTitle: String { L10n.string("calls.summaryTitle", "AI summary of the call") }
+        /// Summarizing the call on this device…
+        public static var summaryWorking: String { L10n.string("calls.summaryWorking", "Summarizing the call on this device…") }
         /// Transcribe
         public static var transcribe: String { L10n.string("calls.transcribe", "Transcribe") }
         /// Transcribing on your device
@@ -1117,8 +1127,8 @@ extension L10n {
         public static func transcribeActiveOther(name: String) -> String { L10n.format("calls.transcribeActiveOther", "Transcribing on %1$@’s device", [L10n.Arg.string(name)]) }
         /// Allow
         public static var transcribeAllow: String { L10n.string("calls.transcribeAllow", "Allow") }
-        /// {name} wants to transcribe this call on their device. The audio stays there; only the text is shared with this chat, end-to-end encrypted.
-        public static func transcribeAsked(name: String) -> String { L10n.format("calls.transcribeAsked", "%1$@ wants to transcribe this call on their device. The audio stays there; only the text is shared with this chat, end-to-end encrypted.", [L10n.Arg.string(name)]) }
+        /// {name} wants to transcribe this call. One device in the call does it offline and makes an AI summary at the end; the audio stays there. Only the text and the summary are shared with this chat, end-to-end encrypted.
+        public static func transcribeAsked(name: String) -> String { L10n.format("calls.transcribeAsked", "%1$@ wants to transcribe this call. One device in the call does it offline and makes an AI summary at the end; the audio stays there. Only the text and the summary are shared with this chat, end-to-end encrypted.", [L10n.Arg.string(name)]) }
         /// You can still allow it when someone in the call starts it.
         public static var transcribeCanStillAllow: String { L10n.string("calls.transcribeCanStillAllow", "You can still allow it when someone in the call starts it.") }
         /// You declined transcription
@@ -1129,14 +1139,22 @@ extension L10n {
         public static var transcribeLeft: String { L10n.string("calls.transcribeLeft", "Transcription stopped") }
         /// Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready.
         public static var transcribeModelMissing: String { L10n.string("calls.transcribeModelMissing", "Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready.") }
+        /// Nobody in this call can transcribe yet. It needs the SocialHub app with its speech model, or a browser on a computer.
+        public static var transcribeNoDevice: String { L10n.string("calls.transcribeNoDevice", "Nobody in this call can transcribe yet. It needs the SocialHub app with its speech model, or a browser on a computer.") }
         /// Transcription paused until everyone allows
         public static var transcribePaused: String { L10n.string("calls.transcribePaused", "Transcription paused until everyone allows") }
         /// Allow this call to be transcribed on device?
         public static var transcribePrompt: String { L10n.string("calls.transcribePrompt", "Allow this call to be transcribed on device?") }
+        /// {status} · rough browser transcript, AI summary added later
+        public static func transcribeRoughLater(status: String) -> String { L10n.format("calls.transcribeRoughLater", "%1$@ · rough browser transcript, AI summary added later", [L10n.Arg.string(status)]) }
         /// You stopped transcription · what was transcribed is kept
         public static var transcribeStoppedMine: String { L10n.string("calls.transcribeStoppedMine", "You stopped transcription · what was transcribed is kept") }
         /// {name} stopped transcription · what was transcribed is kept
         public static func transcribeStoppedOther(name: String) -> String { L10n.format("calls.transcribeStoppedOther", "%1$@ stopped transcription · what was transcribed is kept", [L10n.Arg.string(name)]) }
+        /// {status} · AI summary at the end
+        public static func transcribeSummaryEnd(status: String) -> String { L10n.format("calls.transcribeSummaryEnd", "%1$@ · AI summary at the end", [L10n.Arg.string(status)]) }
+        /// {status} · AI summary added later
+        public static func transcribeSummaryLater(status: String) -> String { L10n.format("calls.transcribeSummaryLater", "%1$@ · AI summary added later", [L10n.Arg.string(status)]) }
         /// Transcription runs offline in the SocialHub app. <link>Get the app</link> to transcribe calls.
         public static var transcribeUnavailable: String { L10n.string("calls.transcribeUnavailable", "Transcription runs offline in the SocialHub app. <link>Get the app</link> to transcribe calls.") }
         /// Waiting for {names} to allow transcription…
@@ -1147,6 +1165,8 @@ extension L10n {
         public static var transcriptNoteVideo: String { L10n.string("calls.transcriptNoteVideo", "Video call · transcribed on device") }
         /// Voice call · transcribed on device
         public static var transcriptNoteVoice: String { L10n.string("calls.transcriptNoteVoice", "Voice call · transcribed on device") }
+        /// Rough transcript · made in a browser
+        public static var transcriptRough: String { L10n.string("calls.transcriptRough", "Rough transcript · made in a browser") }
         /// Section {number, number}
         public static func transcriptSection(number: Int) -> String { L10n.format("calls.transcriptSection", "Section %1$lld", [L10n.Arg.int(number)]) }
         /// {time} · {duration}
@@ -9728,6 +9748,14 @@ extension L10n {
     }
 
     public enum Sharing {
+        /// {count, plural, one {# more photo or video} other {# more photos or videos}}
+        public static func a11yMoreMedia(count: Int) -> String { L10n.plural("sharing.a11yMoreMedia", count: count, english: L10n.Forms(one: "%1$lld more photo or video", other: "%1$lld more photos or videos"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Open post by {name}
+        public static func a11yOpenPost(name: String) -> String { L10n.format("sharing.a11yOpenPost", "Open post by %1$@", [L10n.Arg.string(name)]) }
+        /// Post by {name}
+        public static func a11yPostCard(name: String) -> String { L10n.format("sharing.a11yPostCard", "Post by %1$@", [L10n.Arg.string(name)]) }
+        /// Video
+        public static var a11yVideo: String { L10n.string("sharing.a11yVideo", "Video") }
         /// Close quote
         public static var closeQuote: String { L10n.string("sharing.closeQuote", "Close quote") }
         /// Close repost
@@ -9736,6 +9764,18 @@ extension L10n {
         public static var eventTitle: String { L10n.string("sharing.eventTitle", "Share event") }
         /// {title}, group
         public static func groupLabel(title: String) -> String { L10n.format("sharing.groupLabel", "%1$@, group", [L10n.Arg.string(title)]) }
+        /// +{count}
+        public static func moreMedia(count: String) -> String { L10n.format("sharing.moreMedia", "+%1$@", [L10n.Arg.string(count)]) }
+        /// Post deleted
+        public static var postDeleted: String { L10n.string("sharing.postDeleted", "Post deleted") }
+        /// Loading post…
+        public static var postLoading: String { L10n.string("sharing.postLoading", "Loading post…") }
+        /// This post isn’t available to you
+        public static var postUnavailable: String { L10n.string("sharing.postUnavailable", "This post isn’t available to you") }
+        /// Post by {name}
+        public static func previewPost(name: String) -> String { L10n.format("sharing.previewPost", "Post by %1$@", [L10n.Arg.string(name)]) }
+        /// Shared post
+        public static var previewPostUnnamed: String { L10n.string("sharing.previewPostUnnamed", "Shared post") }
         /// Quote
         public static var quote: String { L10n.string("sharing.quote", "Quote") }
         /// Recent contacts and groups
@@ -9748,8 +9788,14 @@ extension L10n {
         public static var sending: String { L10n.string("sharing.sending", "Sending…") }
         /// Sent to {names}.
         public static func sentTo(names: String) -> String { L10n.format("sharing.sentTo", "Sent to %1$@.", [L10n.Arg.string(names)]) }
+        /// Show less
+        public static var showLess: String { L10n.string("sharing.showLess", "Show less") }
+        /// Show more
+        public static var showMore: String { L10n.string("sharing.showMore", "Show more") }
         /// Share space
         public static var spaceTitle: String { L10n.string("sharing.spaceTitle", "Share space") }
+        /// Not available
+        public static var unavailableShort: String { L10n.string("sharing.unavailableShort", "Not available") }
     }
 
     public enum Shell {

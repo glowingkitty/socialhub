@@ -112,6 +112,8 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     public var call: CallRecord? = nil
     /// A call's transcript sections (CallTranscribe.swift).
     public var callTranscript: CallTranscriptRecord? = nil
+    /// A call's AI summary (CallSummaries.swift).
+    public var callSummary: CallSummaryRecord? = nil
 
     public var details: ChatMessageDetails? = nil
     /// Only on the sender's device until the server's copy is read back: sending, sent or failed
@@ -1329,6 +1331,7 @@ public final class LiveSession {
                                ownSticker: Stickers.receivedSticker(message["sticker"]),
                                call: CallRecord.received(message["call"], selfId: status?.accountId),
                                callTranscript: CallTranscriptRecord.received(message["call_transcript"], personId: personId),
+                               callSummary: CallSummaryRecord.received(message["call_summary"]),
                                details: ChatMessageDetails(wire: message, personId: personId),
                                expiresAt: message["expires_at"].string)
         }
@@ -1714,7 +1717,8 @@ public final class LiveSession {
     /// takes its place. Throws (and the bubble says "Not sent · Retry") when it couldn't be sent.
     public func send(_ text: String, in chatId: String, file: (name: String, bytes: Data)? = nil,
                      replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil, mentions: [ChatMention] = [],
-                     pictureReply: PictureReply? = nil, messageId: String = LiveSession.newMessageId()) async throws {
+                     pictureReply: PictureReply? = nil, shared: SharedItem? = nil,
+                     messageId: String = LiveSession.newMessageId()) async throws {
         if let file {
             // Guests never reach the core with a file (the server refuses them as well).
             guard phase == .signedIn else { throw CoreError.accountRequired }
@@ -1742,8 +1746,16 @@ public final class LiveSession {
             details.pictureReply = pictureReply
             message.details = details
         }
+        // A shared post, event, space or project: only inside the encrypted message
+        // (docs/specs/chat-shared-items.md).
+        let shared = file == nil ? shared : nil
+        if let shared {
+            var details = message.details ?? ChatMessageDetails()
+            details.shared = shared
+            message.details = details
+        }
         try await begin(PendingSend(chatId: chatId, message: message, file: file, replyTo: replyTo, linkPreview: linkPreview,
-                                    mentions: mentions, pictureReply: pictureReply))
+                                    mentions: mentions, pictureReply: pictureReply, shared: shared))
     }
 
     public func messageAction(_ action: ChatMessageAction, in chatId: String) async throws {

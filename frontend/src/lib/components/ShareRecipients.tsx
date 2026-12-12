@@ -3,12 +3,13 @@ import { backend } from "#lib/backend";
 import { demo, personById, saveDemo } from "#lib/demo";
 import { appendFixtureMessage } from "#lib/fixture-messages";
 import { avatarSrc } from "#lib/media";
-import type { Conversation } from "#lib/types";
+import type { Conversation, SharedItem } from "#lib/types";
 import { t } from "#lib/i18n";
 import { formatList } from "#lib/i18n/format";
 import Icon from "./Icon";
 
-export default function ShareRecipients({ chats, link }: { chats: Conversation[]; link: string }) {
+/** `shared`: the post, event, space or project, sent with its link inside the encrypted message. */
+export default function ShareRecipients({ chats, link, shared }: { chats: Conversation[]; link: string; shared?: SharedItem }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -20,8 +21,8 @@ export default function ShareRecipients({ chats, link }: { chats: Conversation[]
     setStatus("");
     const live = backend().chats;
     const results = await Promise.allSettled(recipients.map(async (chat) => {
-      if (live) await live.send(chat.id, link);
-      else appendFixtureMessage(chat, link);
+      if (live) await live.send(chat.id, link, undefined, undefined, undefined, undefined, undefined, undefined, undefined, shared);
+      else appendFixtureMessage(chat, link, undefined, undefined, undefined, undefined, undefined, shared);
     }));
     if (!live) saveDemo();
     const failed = recipients.filter((_, index) => results[index].status === "rejected");
