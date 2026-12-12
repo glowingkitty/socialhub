@@ -186,6 +186,8 @@ final class PostSharingTests: XCTestCase {
         // Without an account: a shared post opens, and a stopped link answers nil.
         bridge.sharedPost = ["id": "c", "author": "ari", "author_id": "me1", "created_at": "2026-11-27T10:00:00.000Z",
                              "text": "Hello c", "body_access": "available", "shared_by_link": true,
+                             "edited_at": "2026-11-27T11:00:00Z",
+                             "previous_versions": [["revision": 0, "created_at": "2026-11-27T10:00:00Z", "text": "Earlier text"]],
                              "media": [["index": 0, "mime": "image/jpeg", "size": 10, "preview": true]]]
         let target = ShareLinkTarget(token: "AbCdEfGhIjKlMnOp", key: "k+y")
         let opened = await session.openSharedPost(target)
@@ -195,6 +197,8 @@ final class PostSharingTests: XCTestCase {
         XCTAssertEqual(view.corePostId, "c")
         XCTAssertEqual(view.author, "ari")
         XCTAssertEqual(view.post.text, "Hello c")
+        XCTAssertNotNil(view.post.editedAt)
+        XCTAssertEqual(view.post.previousVersions?.map(\.text), ["Earlier text"])
         XCTAssertEqual(view.post.likes, 0)
         XCTAssertNil(view.post.sharedByLink)
         XCTAssertEqual(view.media.map(\.index), [0])
