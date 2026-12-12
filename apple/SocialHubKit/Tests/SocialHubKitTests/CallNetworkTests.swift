@@ -69,10 +69,22 @@ final class CallNetworkTests: XCTestCase {
         let core = FakeCallCore()
         let media = FakeCallMedia()
         let engine = await answered(core, media)
+        // This device reached the relay: the other side couldn't be reached.
+        media.onEvent?(.candidate(CallCandidate(candidate: "candidate:1 1 udp 1 203.0.113.1 3478 typ relay", sdpMid: "0", sdpMLineIndex: 0)))
+        try await Task.sleep(for: .milliseconds(20))
         core.poll = ["cursor": 7, "signals": [signal("hangup", ["reason": "network"])], "calls": live]
         await engine.poll()
         XCTAssertEqual(engine.current?.ended, .networkPeer)
         XCTAssertEqual(core.signals("hangup").count, 0, "nothing is sent back")
+    }
+
+    func testTheirNetworkHangUpWhileThisDeviceHasNoRelayRouteBlamesTheCallServer() async throws {
+        // Their 20 seconds ran out first, but the relay was never reachable from here.
+        let core = FakeCallCore()
+        let engine = await answered(core, FakeCallMedia())
+        core.poll = ["cursor": 7, "signals": [signal("hangup", ["reason": "network"])], "calls": live]
+        await engine.poll()
+        XCTAssertEqual(engine.current?.ended, .networkServer)
     }
 
     func testAPersonHangingUpWhileConnectingIsStillCancelled() async throws {

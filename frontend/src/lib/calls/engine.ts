@@ -429,7 +429,9 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   /** What a hang up from the other side means here. */
   function hangupEnd(s: Session, sig: Signal): CallEnd {
     if (s.view.phase === "active") return "completed";
-    return sig.reason === "network" ? "network_peer" : "cancelled";
+    if (sig.reason !== "network") return "cancelled";
+    // Their side gave up first, but this device never found a relay route: the cause is here.
+    return networkEnd(s);
   }
   /** Which network reason fits a call that never connected: no relay route here, or none to them. */
   function networkEnd(s: Session): CallEnd {

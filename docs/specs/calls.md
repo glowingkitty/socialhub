@@ -401,7 +401,9 @@ sandbox). Now:
   details from the API) and `network_peer` "Couldn't reach the other person's device: network.
   Try again in a moment." (this side reached the relay, the other didn't, or ICE failed).
 - **The other side is told**: the hang up carries `reason: "network"` (an optional field older
-  apps ignore), so the other screen shows `network_peer` instead of "Call cancelled".
+  apps ignore), so the other screen shows `network_peer` instead of "Call cancelled", unless
+  that device itself never found a relay route: then it shows `network_server` (the callee's
+  timer starts first, so its hang up can arrive before the caller's own timeout).
 - The server records `failed`, the caller's history line says "Voice call failed", the screen stays
   until closed, and an unanswered-looking outgoing call offers "Leave a voice message".
 - A call that drops after it was connected still ends as "Call failed. Check your connection…".

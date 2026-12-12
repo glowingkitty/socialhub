@@ -964,7 +964,9 @@ public final class CallEngine: CallSurface {
     /// What a hang up from the other side means here.
     private func hangupEnd(_ s: Session, _ sig: JSONValue) -> CallEnd {
         if s.view.phase == .active { return .completed }
-        return sig["reason"].string == "network" ? .networkPeer : .cancelled
+        guard sig["reason"].string == "network" else { return .cancelled }
+        // Their side gave up first, but this device never found a relay route: the cause is here.
+        return networkEnd(s)
     }
     /// Which network reason fits a call that never connected: no relay route here, or none to them.
     private func networkEnd(_ s: Session) -> CallEnd {
