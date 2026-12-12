@@ -15,4 +15,4 @@ The same message transport is available through macOS Now Playing.
 
 ## Web and installed PWA
 
-Voice messages use their recorded audio player. Text-to-speech and its model download are Apple-only. Web models are capped at 30 MB.
+Received text messages have a read-aloud button. It opens a blurred sheet with a TestFlight link for iPhone, iPad and Mac. Voice messages use their recorded audio player. Text-to-speech and its model download are Apple-only. Web models are capped at 30 MB.

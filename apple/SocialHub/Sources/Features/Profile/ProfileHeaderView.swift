@@ -720,6 +720,7 @@ struct ProfileDialog<Content: View>: View {
     var body: some View {
         ZStack {
             Color.hex(0x17231f, alpha: 0x66)
+                .background(.ultraThinMaterial)
                 .ignoresSafeArea()
                 .onTapGesture(perform: onClose)
                 .accessibilityHidden(true)

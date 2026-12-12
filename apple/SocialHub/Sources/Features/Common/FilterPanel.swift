@@ -101,7 +101,7 @@ struct FilterPanel<Options: View>: View {
                 max(0, 10 - proxy.safeAreaInsets.bottom) + BottomNav.height + 12 + 60
             let maxHeight: CGFloat = max(0, min(620, proxy.size.height - bottom - 16))
             ZStack(alignment: .bottomLeading) {
-                Color.black.opacity(0.001)
+                Rectangle().fill(.ultraThinMaterial)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: close)
                     .accessibilityHidden(true)

@@ -255,7 +255,9 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - Written but unrun. `ReadAloudTests` checks that outgoing text and voice are excluded.
   `ReadAloudUITests` checks the outgoing bubble and the incoming control. The outgoing
   screenshot reference is `chat-outgoing-message`. Its counterpart on web also shows no
-  read-aloud button. Native-only incoming controls and model settings are intentional.
+  read-aloud button. The received-message control opens a download-free TestFlight sheet
+  on web and starts read-aloud on Apple. Speech model settings are Apple-only. Shared
+  dialogs and sheets use a blurred backdrop on web and native material on Apple.
 - `DetailNavigationUITests` checks equal tab sizes and keeps the existing event/profile
   screenshots. The full-width and split tab bars use five equal tabs on web and Apple.
   The web People header links to TestFlight as an installation entry point.

@@ -175,6 +175,7 @@ struct AccountDialogOverlay<Content: View>: View {
             let shape = RoundedRectangle(cornerRadius: 23, style: .continuous)
             ZStack {
                 Color(red: 15 / 255, green: 18 / 255, blue: 16 / 255).opacity(0.52)
+                    .background(.ultraThinMaterial)
                     .ignoresSafeArea()
                     .onTapGesture(perform: close)
                     .accessibilityHidden(true)

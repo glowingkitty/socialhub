@@ -23,7 +23,7 @@ struct CompactSheet<Content: View>: View {
             let centred = !connection && proxy.size.width >= 700
             ZStack(alignment: centred ? .center : .bottom) {
                 Color.black.opacity(0.4)
-                    .background { if connection { Rectangle().fill(.ultraThinMaterial) } }
+                    .background(.ultraThinMaterial)
                     .ignoresSafeArea()
                     .onTapGesture(perform: onClose)
                     .accessibilityHidden(true)

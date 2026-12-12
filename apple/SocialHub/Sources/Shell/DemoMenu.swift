@@ -37,7 +37,7 @@ struct DemoMenu: View {
     var body: some View {
         let bound = Bindable(model)
         ZStack(alignment: .topLeading) {
-            Color.black.opacity(0.001)
+            Rectangle().fill(.ultraThinMaterial)
                 .ignoresSafeArea()
                 .onTapGesture(perform: close)
                 .accessibilityHidden(true)
