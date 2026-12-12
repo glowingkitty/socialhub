@@ -20,7 +20,7 @@ export default async function steps(page, { caption, checkpoint, armWebAudio }) 
   await checkpoint?.("reason");
   caption("It stays until you close it, and you can leave a voice message");
   await pause(page, 3000);
-  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog", { name: "Call with Lena" }).getByRole("button", { name: "Close" }).click();
   await pause(page, 1200);
   caption("The chat shows the call as failed");
   await pause(page, 2000);
