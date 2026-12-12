@@ -340,6 +340,7 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
 test('a guest is offered an account before creating a space or event @phone', async ({ page }) => {
   for (const [section, label] of [['spaces', 'Add space'], ['events', 'Add event']]) {
     await page.goto('/#' + section);
+    await page.reload();
     await page.getByRole('button', { name: label, exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Log in', exact: true })).toBeVisible();
     await expect(page.getByRole('dialog', { name: label, exact: true })).toHaveCount(0);

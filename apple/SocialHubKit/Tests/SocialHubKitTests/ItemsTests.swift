@@ -199,6 +199,7 @@ final class ItemsTests: XCTestCase {
         XCTAssertEqual(encoded["hidden"], .null)
     }
 
+    #if DEBUG
     func testSignupsWaitForTheHostAndCheckTheForm() throws {
         var view = Self.coreEvent(mine: "going")
         view["rsvp"]["approval"] = "pending"
@@ -287,6 +288,7 @@ final class ItemsTests: XCTestCase {
         state.events[0].live = true
         XCTAssertTrue(LiveMirror.persistable(state).events.isEmpty)
     }
+    #endif
 }
 
 @MainActor

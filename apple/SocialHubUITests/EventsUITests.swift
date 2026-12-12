@@ -92,7 +92,11 @@ final class EventsUITests: SocialHubUITestCase {
         waitFor(title)
         typeText(into: title, "Picnic in the park")
         app.buttons["event-save"].tap()
-        typeText(into: app.textFields["event-address"], "Tempelhofer Feld, Berlin")
+        let eventAddress = app.textFields["event-address"]
+        waitFor(eventAddress)
+        XCTAssertEqual(eventAddress.value as? String ?? "", "")
+        snapshot(app, "\(device)-light-event-composer-location-interests")
+        typeText(into: eventAddress, "Tempelhofer Feld, Berlin")
         app.buttons["event-save"].tap()
         app.buttons["event-save"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "event-composer").firstMatch.waitForNonExistence(timeout: 4))
