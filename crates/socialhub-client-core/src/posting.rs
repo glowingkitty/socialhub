@@ -56,7 +56,7 @@ fn open_shared_body(record: &Value, author_key: &Value, key: &Value) -> Result<V
             "open",
         )
         .context("share_link_expired")?;
-        crate::decode_json(&opened["plaintext"])?
+        crate::decode_json(&opened["plaintext"])
     }
 }
 
