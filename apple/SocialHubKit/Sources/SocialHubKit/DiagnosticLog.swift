@@ -3,18 +3,23 @@ import Foundation
 
 public enum DiagnosticEvent: Int, Sendable {
     case environment = 1, network, console, request, sync, call, rtc, capacity, webStorage
-    case indexedStore, cache, model, content, crash, disk, appleEnvironment, build
+    case indexedStore, cache, model, content, crash, disk, appleEnvironment, build, startup
 
     fileprivate var fields: Int {
         switch self {
         case .environment, .rtc, .capacity, .build: 4
         case .console, .sync: 1
         case .call, .cache, .network: 2
-        case .request, .webStorage, .indexedStore, .content, .disk, .appleEnvironment: 3
+        case .request, .webStorage, .indexedStore, .content, .disk, .appleEnvironment, .startup: 3
         case .model: 7
         case .crash: 6
         }
     }
+}
+
+/// Startup event fields: stage, stage duration in ms, and ms since launch.
+public enum StartupStage: UInt64 {
+    case journal = 1, cachedMessages, cachedProfilePhoto, downloadedProfilePhoto
 }
 
 public enum DiagnosticRetention: Int, CaseIterable, Sendable {

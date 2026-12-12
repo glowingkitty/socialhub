@@ -13,10 +13,12 @@ extension AppModel {
         ? MemoryChatListVault() : SealedChatListVault.standard()
 
     /// While the core opens: the list of the last visit (rows, previews, row state) on screen.
-    func restoreChatListCache() {
-        guard DataMode.live, let live = guest.live, state.conversations.filter({ $0.request == nil }).isEmpty,
-              let plain = Self.chatListVault.load(), let snapshot = ChatListSnapshot.decoded(plain),
-              let rows = live.restoreChatList(snapshot, expectedAccount: nil) else { return }
+    func restoreChatListCache() async {
+        guard DataMode.live, let live = guest.live, state.conversations.allSatisfy({ $0.request != nil }) else { return }
+        let vault = Self.chatListVault
+        let cached = await Task.detached(priority: .userInitiated) { vault.load().flatMap(ChatListSnapshot.decoded) }.value
+        guard !Task.isCancelled, let snapshot = cached,
+              let rows = live.restoreChatList(snapshot, expectedAccount: live.chatListAccount) else { return }
         cachedChatAccount = snapshot.account
         chatListSaved = snapshot
         // The rows' own state (unread, pinned, archived, muted) for the mirror to keep.

@@ -463,7 +463,7 @@ struct ChatMediaViewer: View {
         }
         // Closed after a video: give the audio back to other apps (off the main thread).
         .onDisappear {
-            if all.contains(where: { $0.message.media?[safe: $0.index]?.kind == .video }) { AudioSessionGate.release() }
+            if all.contains(where: { $0.message.media?[safe: $0.index]?.kind == .video }) { AudioSessionGate.release(.video) }
         }
         .onChange(of: privateMessage?.details?.expiry?.status) { _, value in
             if value == .expired { close() }
@@ -799,12 +799,23 @@ private struct ChatMediaPage: View {
                         player.pause()
                         playerChanged(player, false)
                     }
-                    .onChange(of: playing, initial: true) { _, active in
-                        if active { player.play() } else { player.pause() }
-                        playerChanged(player, active)
+                    .task(id: playing) {
+                        if playing {
+                            await AudioSessionGate.prepareMutedPlayback()
+                            guard !Task.isCancelled else { return }
+                            player.play()
+                        } else {
+                            player.pause()
+                        }
+                        playerChanged(player, playing)
                     }
                     .task(id: sound) {
-                        guard sound else { player.isMuted = true; return }
+                        guard sound else {
+                            let wasAudible = !player.isMuted
+                            player.isMuted = true
+                            if wasAudible { AudioSessionGate.release(.video) }
+                            return
+                        }
                         await AudioSessionGate.prepare(.video)
                         guard !Task.isCancelled else { return }
                         player.isMuted = false

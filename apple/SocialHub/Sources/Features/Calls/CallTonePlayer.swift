@@ -17,8 +17,7 @@ final class CallTonePlayer: @unchecked Sendable {
     static let shared = CallTonePlayer()
 
     private let queue = DispatchQueue(label: "dev.socialhub.call-tones", qos: .userInitiated)
-    private let engine = AVAudioEngine()
-    private let node = AVAudioPlayerNode()
+    private lazy var node = AVAudioPlayerNode()
     private let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
     /// Only on `queue`: the tone that should be playing and whether the engine runs.
     private var wanted: CallToneCue?
@@ -28,7 +27,8 @@ final class CallTonePlayer: @unchecked Sendable {
     private var callSession = false
     private var sessionActive = false
 
-    private init() {
+    private lazy var engine: AVAudioEngine = {
+        let engine = AVAudioEngine()
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
         // The route changed (WebRTC's audio unit started, headphones, Bluetooth): the engine
@@ -40,7 +40,10 @@ final class CallTonePlayer: @unchecked Sendable {
                 if case .loop(_)? = self.wanted, let cue = self.wanted { self.apply(cue) }
             }
         }
-    }
+        return engine
+    }()
+
+    private init() {}
 
     /// Whether CallKit owns the audio session (real calls on iPhone and iPad).
     func useCallSession(_ on: Bool) { queue.async { self.callSession = on } }
@@ -80,7 +83,7 @@ final class CallTonePlayer: @unchecked Sendable {
     }
 
     private func apply(_ cue: CallToneCue) {
-        node.stop()
+        if running { node.stop() }
         let tone: CallTone
         let loops: Bool
         switch cue {
@@ -122,8 +125,10 @@ final class CallTonePlayer: @unchecked Sendable {
     }
 
     private func halt() {
-        node.stop()
-        if engine.isRunning { engine.stop() }
-        running = false
+        if running {
+            node.stop()
+            if engine.isRunning { engine.stop() }
+            running = false
+        }
     }
 }

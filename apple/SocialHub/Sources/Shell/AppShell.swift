@@ -108,6 +108,7 @@ struct AppShell: View {
     @State private var peopleAddOpen = false
     @State private var peopleAddFrame = CGRect.zero
     @State private var keyboardOpen = false
+    @State private var keyboardDocked = false
     @State private var activeSearch: AppModel.SearchScope?
     @State private var pointerAtEdge = false
     @State private var hoveredControls: Set<String> = []
@@ -167,7 +168,7 @@ struct AppShell: View {
                                           if !desktopInteracting { chromeHidden = true }
                                       } : nil,
                                       restore: revealControls, backAtTop: backAtTop, chatOwnsTop: chatOwnsTop,
-                                      navShown: navShown)
+                                      navShown: navShown, keyboardOpen: keyboardDocked)
             // Web: bottom = max(10px, safe-area inset); this view already sits inside the safe area.
             let navBottom = max(0, (wide ? 14 : 10) - proxy.safeAreaInsets.bottom)
             ZStack(alignment: .topLeading) {
@@ -619,7 +620,20 @@ struct AppShell: View {
         .animation(Motion.small(reduced: reduced), value: model.voice.pillVisible)
         #if os(iOS)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardOpen = true }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardOpen = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+                  let window = UIApplication.shared.connectedScenes
+                    .compactMap({ $0 as? UIWindowScene })
+                    .first(where: { $0.activationState == .foregroundActive })?.keyWindow else { return }
+            let local = window.convert(frame, from: window.screen.coordinateSpace)
+            // Floating iPad keyboards do not change the bottom safe area.
+            keyboardDocked = local.minY < window.bounds.maxY && local.maxY >= window.bounds.maxY - 1
+                && local.width >= window.bounds.width - 1
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardOpen = false
+            keyboardDocked = false
+        }
         #endif
     }
 

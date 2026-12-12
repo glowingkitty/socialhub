@@ -13,6 +13,7 @@ final class MutedInlinePlayback {
     private var loop: AVPlayerLooper?
     private var observation: NSKeyValueObservation?
     private var preparation: NSKeyValueObservation?
+    private var playbackTask: Task<Void, Never>?
     private(set) var ready = false
 
     func prepare(_ url: URL, gravity: AVLayerVideoGravity = .resizeAspect) {
@@ -27,8 +28,9 @@ final class MutedInlinePlayback {
         layer.player = queue
         preparation = queue.observe(\.status, options: [.initial, .new]) { [weak self] _, _ in
             Task { @MainActor in
-                guard let self, let player = self.player, player.status == .readyToPlay,
-                      Self.current !== self else { return }
+                await AudioSessionGate.prepareMutedPlayback()
+                guard let self, self.loadedURL == url, let player = self.player, player.status == .readyToPlay,
+                      self.playbackTask == nil, player.timeControlStatus == .paused else { return }
                 player.preroll(atRate: 1) { _ in }
             }
         }
@@ -47,8 +49,14 @@ final class MutedInlinePlayback {
             Self.current?.pause()
             Self.current = self
         }
-        player.cancelPendingPrerolls()
-        player.play()
+        playbackTask?.cancel()
+        playbackTask = Task { [weak self, weak player] in
+            await AudioSessionGate.prepareMutedPlayback()
+            guard !Task.isCancelled, let self, let player, self.player === player else { return }
+            self.playbackTask = nil
+            player.cancelPendingPrerolls()
+            player.play()
+        }
     }
 
     func setVoiceOverlay(_ playing: Bool) {
@@ -57,6 +65,8 @@ final class MutedInlinePlayback {
     }
 
     func pause() {
+        playbackTask?.cancel()
+        playbackTask = nil
         player?.pause()
         if Self.current === self { Self.current = nil }
     }

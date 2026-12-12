@@ -282,9 +282,19 @@ test('three sizes: each place loads the size it needs, also after a reload', asy
 
   for (const round of ['saved', 'reloaded']) {
     if (round === 'reloaded') {
-      // From the server: the own avatar (small) and full screen (large).
-      await page.reload();
-      await opened(page);
+      // Reload the open profile with the API blocked. Its portrait uses the sealed thumbnail.
+      const api = (url: URL) => url.href.startsWith(API_URL);
+      const context = page.context();
+      await context.route(api, route => route.abort('internetdisconnected'));
+      try {
+        await page.reload();
+        await opened(page);
+        const cached = details.getByRole('img', { name: a.username, exact: true });
+        await expect.poll(() => naturalWidth(cached), { timeout: 15_000 }).toBe(160);
+        await page.screenshot({ path: info.outputPath('own-profile-photo-offline.png') });
+      } finally {
+        await context.unroute(api);
+      }
     }
     await page.goto('/#people');
     const own = page.getByRole('button', { name: 'Your profile', exact: true }).locator('img');

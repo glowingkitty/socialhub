@@ -61,6 +61,31 @@ final class ChatsUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons["chat-christopher"].label.contains("unread"))
     }
 
+    #if os(iOS)
+    func testComposerDocksToTheSoftwareKeyboard() {
+        let app = launch(section: "chats")
+        let row = app.buttons["chat-christopher"]
+        waitFor(row)
+        row.tap()
+
+        let field = app.descendants(matching: .any)["message-field"].firstMatch
+        let composer = app.descendants(matching: .any)["message-composer"].firstMatch
+        let keyboard = app.keyboards.firstMatch
+        waitFor(field)
+        field.tap()
+        waitFor(keyboard)
+        waitFor(composer)
+
+        let docked = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let gap = keyboard.frame.minY - composer.frame.maxY
+            return (-2...10).contains(gap)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [docked], timeout: 3), .completed,
+                       "Keyboard gap: \(keyboard.frame.minY - composer.frame.maxY) pt")
+        snapshot(app, "\(device)-light-chat-keyboard-docked")
+    }
+    #endif
+
     func testTabSwitchRestoresOpenChatScrollAndDraft() {
         let app = launch(section: "chats")
         let row = app.buttons["chat-makers"]

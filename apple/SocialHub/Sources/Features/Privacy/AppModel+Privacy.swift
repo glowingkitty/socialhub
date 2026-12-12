@@ -86,6 +86,7 @@ extension AppModel {
         voice.discardAll()
         TranscriptStore.shared.clearNotices()
         clearChatListCache()
+        guest.live?.clearOwnPhotoCache()
         for contact in state.contacts { if let id = contact.photoId { ContactPhotoStore.shared.delete(id) } }
         ContactPhotoStore.shared.clearMemory()
         Task { await LiveContactPhotoCache.shared.clear() }

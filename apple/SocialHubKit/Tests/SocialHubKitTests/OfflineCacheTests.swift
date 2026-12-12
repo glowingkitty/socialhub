@@ -59,6 +59,75 @@ final class OfflineCacheTests: XCTestCase {
                        "the journal is read once per chat and launch")
     }
 
+    func testColdLaunchPublishesThumbnailAndFullChatWithinOneSecondWhileSyncWaits() async throws {
+        let first = try await signedIn()
+        let snapshot = try XCTUnwrap(first.chatListSnapshot(conversations: []))
+        let vault = MemoryChatListVault()
+        let defaults = UserDefaults(suiteName: "ColdLaunchTests-\(UUID().uuidString)")!
+        let profile = LocalProfileStore(defaults: defaults)
+        let journal = MemoryJournalStore(record: ["api_url": .string(bridge.apiURL)])
+        let keys = MemoryMasterKeyStore(master: "test-master")
+        let writerBridge = FakeBridge()
+        writerBridge.restoreAsGuest = false
+        writerBridge.failing["profile_image_status"] = "offline"
+        let photoStore = ProfileImageStore()
+        let writerClient = CoreClient(apiURL: bridge.apiURL, bridge: writerBridge, journal: journal, masterStore: keys)
+        let writer = LiveSession(client: writerClient, profileStore: profile, autoPoll: false,
+                                 profileImageStore: photoStore, ownPhotoVault: vault)
+        let jpeg = Data([1, 2, 3])
+        await writer.start()
+        _ = try await writer.setProfileImage(.public, PreparedProfilePicture(small: jpeg, medium: jpeg, large: jpeg, width: 1, height: 1))
+        await writer.ownPhotoWrite?.value
+        XCTAssertNotNil(vault.load())
+
+        let liveBridge = FakeBridge()
+        liveBridge.restoreAsGuest = false
+        let reader = FakeBridge()
+        reader.restoreAsGuest = false
+        reader.localMessages["g1"] = Self.local
+        let photoReady = expectation(description: "cached profile thumbnail published")
+        let chatReady = expectation(description: "full local history published")
+        let networkStarted = expectation(description: "background sync entered its network call")
+        let network = ColdLaunchNetworkGate()
+        liveBridge.beforeCall = { op in
+            if op == "chat_overview" {
+                networkStarted.fulfill()
+                await network.wait()
+            } else if op != "device_platform" {
+                await network.wait()
+            }
+        }
+        let client = CoreClient(apiURL: bridge.apiURL, bridge: liveBridge, journal: journal, masterStore: keys,
+                                makeLocalReader: { reader })
+        let launch = LiveSession(client: client, profileStore: profile, autoPoll: false,
+                                 profileImageStore: ProfileImageStore(), ownPhotoVault: vault)
+        _ = launch.restoreChatList(snapshot, expectedAccount: "me1")
+        var stages: [UInt64: UInt64] = [:]
+        launch.onDiagnosticEvent = { event, fields in
+            guard event == .startup, stages[fields[0]] == nil else { return }
+            stages[fields[0]] = fields[2]
+            if fields[0] == StartupStage.cachedProfilePhoto.rawValue { photoReady.fulfill() }
+            if fields[0] == StartupStage.cachedMessages.rawValue { chatReady.fulfill() }
+        }
+        let startup = Task { await launch.start() }
+        await XCTWaiter.fulfillment(of: [networkStarted], timeout: 1)
+        let opening = Task { try? await launch.readChat("g1") }
+        await XCTWaiter.fulfillment(of: [photoReady, chatReady], timeout: 1)
+        XCTAssertLessThan(stages[StartupStage.cachedProfilePhoto.rawValue] ?? .max, 1_000)
+        XCTAssertLessThan(stages[StartupStage.cachedMessages.rawValue] ?? .max, 1_000)
+        let restored = launch.currentProfileImage(.public)
+        XCTAssertEqual(launch.profileImageStore.data(restored?.path), jpeg)
+        XCTAssertEqual(launch.chat("g1")?.messages.map(\.id), ["m1", "m2", "m3"])
+        XCTAssertNil(launch.chatReadAt["g1"])
+        XCTAssertEqual(reader.ops(), ["restore", "chat_messages"])
+        await network.release()
+        await startup.value
+        await opening.value
+        launch.forgetIdentity()
+        await launch.ownPhotoWrite?.value
+        XCTAssertNil(vault.load())
+    }
+
     func testOfflineWording() {
         let zone = TimeZone(identifier: "Europe/Berlin")!
         let now = ISO8601DateFormatter().date(from: "2026-12-08T03:00:00Z")!
@@ -123,5 +192,21 @@ final class OfflineCacheTests: XCTestCase {
         XCTAssertTrue(session.restoreFeed(mine))
         XCTAssertEqual(session.posts?.map(\.id), ["p1"])
         XCTAssertFalse(session.restoreFeed(mine), "a loaded feed is never replaced by the cache")
+    }
+}
+
+private actor ColdLaunchNetworkGate {
+    private var released = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        if released { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func release() {
+        released = true
+        for waiter in waiters { waiter.resume() }
+        waiters = []
     }
 }

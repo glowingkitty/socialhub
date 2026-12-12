@@ -17,6 +17,7 @@ struct ScrollChrome {
     /// Phones: the tab bar is on screen under this page (lists and every detail screen but Share
     /// and Edit profile).
     var navShown = false
+    var keyboardOpen = false
 
     /// One shared offset for the floating buttons (owner request, 29 Nov 2026; web
     /// `--bars-drop`, components/bars-offset.css): above the tab bar while the bars show, at the

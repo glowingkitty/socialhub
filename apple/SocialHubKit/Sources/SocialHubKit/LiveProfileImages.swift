@@ -29,6 +29,7 @@ struct OwnMediaSync {
     var publicVersion: Int?
     var backgroundKeys: [BackgroundKind: String] = [:]
     var lastCheck = Date.distantPast
+    var refreshingPhotos = false
     var imageRetry: Task<Void, Never>?
     var imageAttempt = 0
     var backgroundRetry: Task<Void, Never>?
@@ -42,6 +43,20 @@ struct OwnMediaSync {
         for task in [imageRetry, backgroundRetry, peerImageRetry, peerBackgroundRetry] { task?.cancel() }
         self = OwnMediaSync()
     }
+}
+
+/// Only the two own thumbnails used for first paint. The vault is encrypted and device-local.
+private struct OwnPhotoSnapshot: Codable, Equatable, Sendable {
+    struct Photo: Codable, Equatable, Sendable {
+        let bytes: Data
+        let ai: Bool
+        let sizes: Int
+    }
+    let account: String
+    let privatePhoto: Photo?
+    let publicPhoto: Photo?
+    let privateKey: String?
+    let publicVersion: Int?
 }
 
 extension LiveSession: ProfileImageBackend {
@@ -98,6 +113,7 @@ extension LiveSession: ProfileImageBackend {
         }
         sizedProfileImages[Self.sizedKey("me", path, .medium)] = profileImageStore.add(photo.medium, name: "me-\(kind.rawValue)-medium") // i18n-ignore: image cache key
         sizedProfileImages[Self.sizedKey("me", path, .large)] = profileImageStore.add(photo.large, name: "me-\(kind.rawValue)-large") // i18n-ignore: image cache key
+        persistOwnPhotos()
         return ai
     }
 
@@ -121,6 +137,7 @@ extension LiveSession: ProfileImageBackend {
         } else {
             ownMediaSync.publicVersion = nil
         }
+        persistOwnPhotos()
     }
 
     func setOwnImage(_ kind: ProfileImageKind, _ image: OwnProfileImage?) {
@@ -133,14 +150,65 @@ extension LiveSession: ProfileImageBackend {
         onChange?()
     }
 
+    func restoreOwnPhotos(account: String) async -> Bool {
+        guard let vault = ownPhotoVault else { return false }
+        let generation = imageGeneration
+        let cached = await Task.detached(priority: .userInitiated) {
+            vault.load().flatMap { try? JSONDecoder().decode(OwnPhotoSnapshot.self, from: $0) }
+        }.value
+        guard generation == imageGeneration, let cached, cached.account == account else { return false }
+        for (kind, photo) in [(ProfileImageKind.private, cached.privatePhoto), (.public, cached.publicPhoto)] {
+            if let photo {
+                let path = profileImageStore.add(photo.bytes, name: "me-\(kind.rawValue)")
+                ownProfileImages[kind] = OwnProfileImage(path: path, ai: photo.ai, sizes: photo.sizes)
+            }
+        }
+        ownMediaSync.privateKey = cached.privateKey
+        ownMediaSync.publicVersion = cached.publicVersion
+        return !ownProfileImages.isEmpty
+    }
+
+    private func persistOwnPhotos() {
+        guard let account = status?.accountId, let vault = ownPhotoVault else { return }
+        func photo(_ kind: ProfileImageKind) -> OwnPhotoSnapshot.Photo? {
+            guard let image = ownProfileImages[kind], let bytes = profileImageStore.data(image.path) else { return nil }
+            return OwnPhotoSnapshot.Photo(bytes: bytes, ai: image.ai, sizes: image.sizes)
+        }
+        let snapshot = OwnPhotoSnapshot(account: account, privatePhoto: photo(.private), publicPhoto: photo(.public),
+                                        privateKey: ownMediaSync.privateKey, publicVersion: ownMediaSync.publicVersion)
+        let previous = ownPhotoWrite
+        ownPhotoWrite = Task.detached(priority: .utility) {
+            await previous?.value
+            if snapshot.privatePhoto == nil && snapshot.publicPhoto == nil {
+                vault.clear()
+            } else if let bytes = try? JSONEncoder().encode(snapshot) {
+                try? vault.save(bytes)
+            }
+        }
+    }
+
+    /// Enqueue behind any previous save, so signing out cannot leave a photo behind.
+    public func clearOwnPhotoCache() {
+        guard let vault = ownPhotoVault else { return }
+        let previous = ownPhotoWrite
+        ownPhotoWrite = Task.detached(priority: .utility) {
+            await previous?.value
+            vault.clear()
+        }
+    }
+
     /// The account's own images: after sign-in, every few minutes and when the app comes back
     /// (another own device may have replaced them; docs/specs/profile-images.md "Own devices").
     /// A picture downloads only when it changed. A private one that is pending or fails to
     /// download shows as loading and is asked for again with backoff, never as the public one.
     public func refreshOwnProfileImages() async {
-        guard phase == .signedIn else { return }
+        guard phase == .signedIn, !ownMediaSync.refreshingPhotos else { return }
+        ownMediaSync.refreshingPhotos = true
+        defer { ownMediaSync.refreshingPhotos = false }
+        let started = ContinuousClock.now
         ownMediaSync.lastCheck = clock()
         let generation = imageGeneration
+        let original = ownProfileImages
         let account = status?.accountId
         guard let json = try? await call("profile_image_status", ["person": "me"]) else { return }
         let status = ProfileImageStatus(json)
@@ -153,7 +221,7 @@ extension LiveSession: ProfileImageBackend {
         if needPrivate { privateThumb = try? await client.profileImage(person: "me", kind: "private", size: "small") }
         if needPublic { publicThumb = try? await client.profileImage(person: "me", kind: "public", size: "small") }
         // Signed out (or another account) meanwhile: drop what arrived.
-        guard generation == imageGeneration, phase == .signedIn, self.status?.accountId == account else { return }
+        guard generation == imageGeneration, phase == .signedIn, self.status?.accountId == account, original == ownProfileImages else { return }
         var pending = status.pending
         if !status.hasPrivate {
             setOwnImage(.private, nil)
@@ -163,7 +231,7 @@ extension LiveSession: ProfileImageBackend {
                                                   sizes: status.privateSizes ?? 2))
             ownMediaSync.privateKey = status.privateKey
         } else if needPrivate {
-            // It exists but didn't download (yet): loading, asked again below.
+            // Status confirmed a private image we could not validate as the cached one.
             setOwnImage(.private, nil)
             ownMediaSync.privateKey = nil
             pending = true
@@ -180,6 +248,8 @@ extension LiveSession: ProfileImageBackend {
             ownPrivateImagePending = pending
             onChange?()
         }
+        if original != ownProfileImages { persistOwnPhotos() }
+        if privateThumb != nil || publicThumb != nil { recordStartup(.downloadedProfilePhoto, started: started) }
         scheduleOwnImageRetry(pending)
     }
 
@@ -315,6 +385,7 @@ extension LiveSession: ProfileImageBackend {
     /// Sign out: no own or people's pictures stay on this device.
     func forgetProfileImages() {
         imageGeneration += 1
+        clearOwnPhotoCache()
         peerImageRefresh?.cancel()
         peerImageRefresh = nil
         peerImageAgain = false

@@ -11,10 +11,10 @@
 //   messengers).
 // - `.recording`: voice message recording (play and record, speaker, Bluetooth).
 // - `.video`: the full-screen viewer, with sound (like Instagram: plays through the silent switch).
-// - `.feed`: muted autoplay in the feed; ambient, mixes with other apps' audio, honours the switch.
+// Muted players use the ambient category. They never explicitly activate the session.
 // - The voice recorder itself (VoiceRecorder) is created, started, paused and stopped on the same
 //   queue: a mic tap hung for 588 ms with AVAudioRecorder.prepareToRecord()/record() on the main
-//   thread (Marco, 7 Dec 2026). A chat with the mic button prewarms the category (never activates).
+//   thread (Marco, 7 Dec 2026). A chat with the mic button reads the permission ahead of time.
 // Calls are not here: CallKit owns their session (CallKitController's didActivate/didDeactivate).
 import AVFoundation
 import Foundation
@@ -26,7 +26,7 @@ final class RecorderHandle: @unchecked Sendable {
 }
 
 enum AudioSessionGate {
-    enum Use: Sendable { case voice, recording, video, feed }
+    enum Use: Equatable, Sendable { case voice, recording, video }
     enum RecordAccess: Sendable { case granted, denied, undetermined }
 
     struct RecorderSample: Sendable {
@@ -37,7 +37,8 @@ enum AudioSessionGate {
 
     private static let queue = DispatchQueue(label: "dev.socialhub.audio-session", qos: .userInitiated)
     /// Only read and written on `queue`: the session was activated by the gate and not released.
-    nonisolated(unsafe) private static var active = false
+    nonisolated(unsafe) private static var activeUse: Use?
+    nonisolated(unsafe) private static var callActive = false
     nonisolated(unsafe) private static var recorderInUse: RecorderHandle?
 
     /// Run `work` on the gate's queue, after every session change asked for before it.
@@ -56,21 +57,52 @@ enum AudioSessionGate {
         case .voice: (category, mode, options) = (.playback, .spokenAudio, [])
         case .recording: (category, mode, options) = (.playAndRecord, .spokenAudio, [.defaultToSpeaker, .allowBluetooth])
         case .video: (category, mode, options) = (.playback, .moviePlayback, [])
-        case .feed: (category, mode, options) = (.ambient, .moviePlayback, [.mixWithOthers])
         }
         guard session.category != category || session.mode != mode || session.categoryOptions != options else { return }
         try session.setCategory(category, mode: mode, options: options)
     }
+
+    private static func configureAmbientIfIdle() {
+        guard activeUse == nil, !callActive else { return }
+        let session = AVAudioSession.sharedInstance()
+        guard session.category != .ambient || session.mode != .default else { return }
+        try? session.setCategory(.ambient, mode: .default)
+    }
+
+    static func setCallActive(_ active: Bool) {
+        queue.async {
+            callActive = active
+            if !active { configureAmbientIfIdle() }
+        }
+    }
     #endif
+
+    static func configureAtLaunch() {
+        #if os(iOS)
+        queue.async { configureAmbientIfIdle() }
+        #endif
+    }
+
+    static func prepareMutedPlayback() async {
+        #if os(iOS)
+        try? await run { configureAmbientIfIdle() }
+        #endif
+    }
 
     /// Set the category for `use` and activate the session, off the main thread.
     static func activate(_ use: Use) async throws {
         #if os(iOS)
+        try Task.checkCancellation()
         try await run {
-            guard recorderInUse == nil else { return }
+            guard recorderInUse == nil, !callActive else { return }
             try configure(use)
-            try AVAudioSession.sharedInstance().setActive(true)
-            active = true
+            do {
+                try AVAudioSession.sharedInstance().setActive(true)
+                activeUse = use
+            } catch {
+                configureAmbientIfIdle()
+                throw error
+            }
         }
         #endif
     }
@@ -79,17 +111,20 @@ enum AudioSessionGate {
     static func prepare(_ use: Use) async { try? await activate(use) }
 
     /// Give the audio back to other apps when the recorder does not own it.
-    static func release() {
+    static func release(_ use: Use? = nil) {
         #if os(iOS)
-        queue.async { releaseOnQueue() }
+        queue.async { releaseOnQueue(use) }
         #endif
     }
 
-    private static func releaseOnQueue() {
+    private static func releaseOnQueue(_ use: Use? = nil) {
         #if os(iOS)
-        guard recorderInUse == nil else { return }
-        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
-        active = false
+        guard recorderInUse == nil, let activeUse, use == nil || use == activeUse else { return }
+        if !callActive {
+            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        }
+        self.activeUse = nil
+        configureAmbientIfIdle()
         #endif
     }
 
@@ -115,18 +150,10 @@ enum AudioSessionGate {
         #endif
     }
 
-    /// A chat with the microphone opened: warm up the permission and, while the session is idle,
-    /// the recording category, so the first hold doesn't wait for them. Never activates.
-    /// A chat with the microphone button opened: read the permission and set the recording
-    /// category ahead of the tap, without activating anything (other audio keeps playing).
+    /// Read microphone permission ahead of a tap without changing the app's audio category.
     static func prewarmRecording() {
         #if os(iOS)
-        queue.async {
-            _ = AVAudioApplication.shared.recordPermission
-            // Only when idle: changing the category of an active session would cut other audio.
-            guard !active else { return }
-            try? configure(.recording)
-        }
+        queue.async { _ = AVAudioApplication.shared.recordPermission }
         #endif
     }
 
@@ -137,9 +164,15 @@ enum AudioSessionGate {
         return try await run {
             guard recorderInUse == nil else { throw VoiceRecorder.RecorderError.failed }
             #if os(iOS)
+            guard !callActive else { throw VoiceRecorder.RecorderError.failed }
             try configure(.recording)
-            try AVAudioSession.sharedInstance().setActive(true)
-            active = true
+            do {
+                try AVAudioSession.sharedInstance().setActive(true)
+                activeUse = .recording
+            } catch {
+                configureAmbientIfIdle()
+                throw error
+            }
             #endif
             do {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

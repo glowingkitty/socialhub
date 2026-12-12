@@ -436,8 +436,6 @@ final class AppModel: DemoStateHolder {
         live?.onDeviceSignedOut = { [weak self] in Task { await self?.wipeSignedOutElsewhere() } }
         // Signed in to an existing account here: offer to bring the chat history.
         live?.onHistorySetupDue = { [weak self] in self?.markHistorySetupDue() }
-        // Chats shows the list of the last visit at once, before the core opens (docs/specs/chat-list.md).
-        restoreChatListCache()
         if testing && ProcessInfo.processInfo.arguments.contains("-SHTestCommunityChannels") {
             let community = ChatCommunity(id: "workshop-collective", title: "Workshop Collective") // i18n-ignore: UI test fixture name
             for (index, title) in ["Woodworking", "Sewing"].enumerated().reversed() {
@@ -469,6 +467,7 @@ final class AppModel: DemoStateHolder {
     /// Starts (or reopens) the live session once the UI shows.
     func startLive() async {
         guard let live = guest.live else { return }
+        await restoreChatListCache()
         await live.start()
         checkChatListAccount()
         if let notice = live.notice {

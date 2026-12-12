@@ -179,6 +179,40 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - `CrosspostTests` checks new and legacy account labels, permalink validation and published rows without a delivery state. `CrosspostUITests` adds `own-crosspost-details`, matching the web reference for iPhone, iPad and Mac. Native tests and screenshots await Apple verification.
 - The web reference and SwiftUI source use the same SVG shapes, platform colors, account text, private note, row states and Open/Retry actions. Allowed platform difference is external navigation through the browser on web and the system URL handler on Apple.
 
+### Cached chat and profile photo on cold launch
+
+- Startup timing event 18 records the stage number, elapsed milliseconds for the stage, and
+  milliseconds since the live session was created. Stages are journal open (1), cached chat
+  publication (2), cached own photo publication (3), and downloaded own photo (4). The events
+  contain no account, chat, picture or message data.
+- The Apple-only delay came from the live FFI queue and the relay acknowledgement after a local
+  read. An independent reader opens the durable journal with the existing key and returns the
+  shared core's local projection. SwiftUI receives the messages before the live read runs
+  maintenance, catch-up, and receipts. The chat list's sealed snapshot is opened off the main
+  actor too.
+- Own thumbnails now survive a relaunch in an account-bound sealed file excluded from backups.
+  The first launch after upgrading fills the file when the photo is downloaded or saved. The
+  browser uses its existing IndexedDB sealed-store convention for the same thumbnail. Browser
+  storage can be evicted independently of the Apple Keychain and protected file.
+- `OfflineCacheTests.testColdLaunchPublishesThumbnailAndFullChatWithinOneSecondWhileSyncWaits`
+  asserts a one-second publication budget for the full cached history and the own thumbnail
+  while background network calls are held open. The test uses synthetic data and fake bridges.
+  It is a regression test for ordering and publication latency. Physical iPhone measurements
+  are recorded separately.
+
+### iOS audio and chat keyboard
+
+- Muted video starts in the mixable ambient category. Merely launching the app, preparing
+  a call tone, or opening the chat composer does not activate a playback or recording session.
+  Audible video follows the active play and sound controls. CallKit continues to own call audio.
+- `ChatsUITests.testComposerDocksToTheSoftwareKeyboard` measures the distance from the composer
+  to the docked keyboard and captures `chat-keyboard-docked`. The chat stops reserving tab-bar
+  height during keyboard input, equivalent to the web visual viewport layout. The OS keyboard is
+  platform-owned. A floating iPad keyboard keeps the regular chat layout.
+- Physical verification needs the TestFlight revision with the changes. Check the keyboard without
+  sending a message. Use synthetic chat and picture data for any recording and a separate audible
+  app to check uninterrupted audio across launch and muted scroll playback.
+
 ### Chat timestamps and playback progress
 
 - `ChatMessageControlsTests` checks the elapsed 24-hour boundary, a German locale and legacy timestamp labels. `ChatFilesLogicTests` checks word boundaries, gaps and seeks. `ReadAloudUITests` and `TranscriptionUITests` add the matching `chat-older-*`, `chat-read-aloud-*` and `chat-voice-*` screenshots. These tests are written and unrun under the no-simulator rule.
