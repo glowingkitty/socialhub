@@ -362,7 +362,7 @@ Like FaceTime: when you call and nobody answers, the call screen offers to leave
   declined, busy, missed or couldn't connect. A group call only while **nobody has joined** (and
   when it ended with nobody joining). Never on an answered call, an incoming one or one you ended.
   Such an unanswered call **stays on screen** with the button and Close until you choose; every
-  other ended call clears itself after 2.5 seconds (`keepsEndedScreen`, web and Apple).
+  other ended call shows "Call ended" and closes itself after 1.5 seconds, also while the history line and the summary are still being written (owner, 12 Dec 2026; web `ENDED_SCREEN_MS`, Apple `CallEndedScreen`) (`keepsEndedScreen`, web and Apple).
 - **Voice calls**: "Leave a voice message". Tapping it ends the call attempt (history: cancelled),
   opens the chat and starts the voice recorder at once with the call's already open microphone
   (pause, resume, cancel, send). It goes out as a normal end-to-end encrypted voice message with
@@ -583,3 +583,35 @@ tests written but not run on the Mac):
 - Group calls, incoming: iOS shows CallKit's system screen with the group's name (Join is
   CallKit's answer); the web and macOS show the in-app sheet with the faces, Join with camera off
   and Join with audio. Opening the app from CallKit shows the same in-app call view.
+
+## Ringing, ending, video and the Mac (owner, 12 Dec 2026)
+
+Four reports from Marco's TestFlight calls on 12 Dec:
+
+- **Incoming calls didn't ring** on a phone that had installed the TestFlight app: no CallKit
+  screen and no notification until the app was opened. Staging held an alert token for that
+  phone but no VoIP token: PushKit hands the token over at launch, before a new install has
+  signed in, and that first upload failed silently. The app now sends the VoIP token again after
+  every sign-in (`CallKitController.syncToken`, with the alert token in `SocialHubApp`), and the
+  server sends the time-sensitive call alert to every iPhone or iPad whose VoIP push APNs didn't
+  accept (no VoIP token, or a refused one), besides Macs (`notifications::call_apple`,
+  `fallback_wanted`). A phone CallKit rings gets no second alert. VoIP pushes use the
+  `dev.socialhub.app.voip` topic, push type `voip`, priority 10, `apns-expiration: 0`, and the
+  production host for TestFlight tokens (`apns::apns_host`); tests:
+  `tests/push_notifications.rs` "calls_ring_iphones…" and "a_phone_the_voip_push_cannot_ring…",
+  `apns::tests::production_tokens_go_to_the_production_host`.
+- **The screen stayed after a hang up** until Close: the close timer started only after the
+  history line (and on Apple the on-device call summary) was written. It now starts when the call
+  ends: "Call ended" for 1.5 s, then the screen closes on both sides and CallKit's call ends
+  (web `ENDED_SCREEN_MS`, Apple `CallEndedScreen`; group calls too). Calls that offer something
+  (a network reason, "Leave a voice message") still stay until closed.
+- **Video**: on Apple an outgoing video call turned the camera on before the offer had made its
+  transceivers, so the camera stayed off and the other side never saw video; the caller's
+  transceivers are now made first (`WebRTCCallMedia.outgoingTransceivers`). Turning the camera on
+  mid-call crashed the app (`-[AVCaptureSession addConnection:]` in LiveKit's capturer, build
+  202612072339, iPhone 13, iOS 26.6.1): its capturers share one multi-camera session and a camera
+  switch left the old connection behind. `CallCamera` gives each capturer its own session, stops
+  before switching cameras and runs camera changes one at a time.
+- **Calls answered on a Mac failed at once**: the sandboxed Mac app lacked
+  `com.apple.security.network.server`, which WebRTC's UDP sockets need. Added; the TestFlight
+  script now refuses a Mac build without it, `network.client`, the camera and the microphone.

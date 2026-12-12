@@ -28,6 +28,26 @@ final class CallNetworkTests: XCTestCase {
         return engine
     }
 
+    /// Owner, 12 Dec 2026: the screen stayed until Close after a hang up; it waited for the history
+    /// line (and the call summary). "Call ended" shows briefly, then it closes on its own.
+    func testAHangUpClosesTheScreenWithoutWaitingForTheHistoryLine() async throws {
+        XCTAssertEqual(CallEndedScreen.milliseconds, 1500)
+        let core = FakeCallCore()
+        let media = FakeCallMedia()
+        let engine = await answered(core, media)
+        media.onEvent?(.connected)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(engine.current?.phase, .active)
+        core.holdRecord = true
+        core.poll = ["cursor": 7, "signals": [signal("hangup")], "calls": live]
+        let ending = Task { await engine.poll() }
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertNil(engine.current, "closed while the history line is still being written")
+        core.holdRecord = false
+        await ending.value
+        XCTAssertEqual(core.ops.last { $0.0 == "call_record" }?.1["outcome"].string, "completed")
+    }
+
     func testTexts() {
         XCTAssertEqual(CallText.end(.networkPeer), "Couldn’t reach the other person’s device: network. Try again in a moment.")
         XCTAssertEqual(CallText.end(.networkServer), "Couldn’t reach the call server: network. Check your connection and try again.")

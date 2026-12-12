@@ -88,6 +88,14 @@ final class CallKitController: NSObject {
         registry.desiredPushTypes = [.voIP]
     }
 
+    /// Sends the VoIP token for the signed-in account (owner, 12 Dec 2026: PushKit hands the token
+    /// over at launch, before a new install has signed in, so that first upload failed and the
+    /// phone never rang until the app was opened). Called again whenever an account signs in.
+    func syncToken() async {
+        guard let token, let engine else { return }
+        await engine.registerVoipToken(token, environment: Self.environment)
+    }
+
     /// Settings → "Show calls in iPhone Recents" (off by default). Applies to the next call.
     func setIncludesInRecents(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: Self.recentsDefaultsKey)

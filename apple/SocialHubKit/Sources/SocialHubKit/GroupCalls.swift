@@ -820,6 +820,15 @@ extension CallEngine {
         s.media?.close()
         groupHandled.insert(s.id)
         onEnded?(s.view)
+        // "Call ended" briefly, then closed, without waiting for the leave and the history line.
+        let delay = wasActive || reason != .completed ? CallEndedScreen.milliseconds : 0
+        Task { [weak self] in
+            try? await self?.sleep(.milliseconds(delay))
+            guard let self else { return }
+            if self.group === s { self.group = nil }
+            if self.current?.id == s.id, self.current?.phase == .ended, self.current?.keepsEndedScreen != true { self.current = nil }
+            self.minimized = false
+        }
         if leave, !s.me.isEmpty {
             await send(s, ["kind": "leave"])
             // The last one out writes how the call went (the starter's device wrote "started").
@@ -831,14 +840,6 @@ extension CallEngine {
         }
         running[s.chatId] = nil
         if !s.transcript.isEmpty { Task { await self.recordGroupTranscript(s) } }
-        let delay = wasActive || reason != .completed ? 2500 : 0
-        Task { [weak self] in
-            try? await self?.sleep(.milliseconds(delay))
-            guard let self else { return }
-            if self.group === s { self.group = nil }
-            if self.current?.id == s.id, self.current?.phase == .ended, self.current?.keepsEndedScreen != true { self.current = nil }
-            self.minimized = false
-        }
     }
 
     /// A join refused for its seats: `call_full` ends; `video_full` offers audio only.
@@ -1259,7 +1260,7 @@ final class DemoGroupCalls {
         // In the demo you are the last one out: the line says how it went.
         record(call, wasActive ? .completed : .missed, seconds: wasActive ? seconds : 0)
         engine.running[call.chatId] = nil
-        later(2500) { [weak self] in
+        later(CallEndedScreen.milliseconds) { [weak self] in
             if self?.engine.current?.id == call.id, self?.engine.current?.keepsEndedScreen != true { self?.engine.current = nil }
             self?.engine.minimized = false
         }

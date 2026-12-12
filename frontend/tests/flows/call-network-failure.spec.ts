@@ -24,7 +24,7 @@ test('an answered call that never connects ends with a clear network reason and 
   await expect(screen.getByRole('status')).toHaveText(reason, { timeout: 15_000 });
   // No technical noise: no codes, candidates or addresses on the screen.
   await expect(screen).not.toContainText(/\b(ICE|TURN|STUN|SDP)\b|[Cc]andidate|\b\d+\.\d+\.\d+\.\d+\b|[Ee]rror code/);
-  // It stays (other ended calls clear after 2.5 seconds) and can leave a voice message.
+  // It stays (other ended calls clear after 1.5 seconds) and can leave a voice message.
   await page.waitForTimeout(3500);
   await expect(screen.getByRole('status')).toHaveText(reason);
   await expect(page.getByRole('button', { name: 'Leave a voice message' })).toBeVisible();

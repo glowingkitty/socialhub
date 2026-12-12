@@ -292,7 +292,13 @@ struct RootView: View {
             #endif
             // Request pushes: the device token, sent again whenever an account signs in.
             .task { AlertPushes.shared.start(model) }
-            .task(id: model.guest.live?.isSignedIn == true) { await AlertPushes.shared.sync() }
+            .task(id: model.guest.live?.isSignedIn == true) {
+                await AlertPushes.shared.sync()
+                #if os(iOS)
+                // The VoIP token too: the first upload at launch fails before a new install signs in.
+                if model.guest.live?.isSignedIn == true { await CallKitController.shared.syncToken() }
+                #endif
+            }
             // The UI language for emails and pushes (LanguageSync.swift), again after sign-in.
             .task(id: "\(model.guest.live != nil)\(model.guest.live?.isSignedIn == true)") { await LanguageSync.shared.sync(model) }
             // Hidden-post notices (a confirmed report): an in-app banner once per notice, a local

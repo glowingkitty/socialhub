@@ -421,6 +421,14 @@ test('video: encrypted camera and screen frames, camera off and on, a shared scr
     await expect(callScreen(callee).getByLabel(`${alice.username}’s camera`)).toHaveCount(0, LONG);
     await callScreen(caller).getByRole('button', { name: 'Turn camera on' }).click();
     await expect(callScreen(callee).getByLabel(`${alice.username}’s camera`)).toBeVisible(LONG);
+    // The other direction (owner, 12 Dec 2026: turning the camera on mid-call on the answering
+    // side crashed the app): Bob's camera off, then on again; Alice sees it play again.
+    await callScreen(callee).getByRole('button', { name: 'Turn camera off' }).click();
+    await expect(callScreen(caller).getByLabel(`${bob.username}’s camera`)).toHaveCount(0, LONG);
+    await callScreen(callee).getByRole('button', { name: 'Turn camera on' }).click();
+    const back = callScreen(caller).getByLabel(`${bob.username}’s camera`);
+    await expect(back).toBeVisible(LONG);
+    await expect.poll(() => back.evaluate((v: HTMLVideoElement) => v.videoWidth), LONG).toBeGreaterThan(0);
     // The encoders adapt to a poor connection: lower bitrate and resolution.
     await caller.evaluate(() => (window as unknown as { __socialhubCalls: { adapt(b: number): Promise<void> } }).__socialhubCalls.adapt(200_000));
     const enc = await caller.evaluate(() => (window as unknown as { __socialhubCalls: { encodings(): { camera: RTCRtpEncodingParameters | null } } }).__socialhubCalls.encodings());
@@ -451,7 +459,9 @@ test('video: encrypted camera and screen frames, camera off and on, a shared scr
 
     await callScreen(caller).getByRole('button', { name: 'End call' }).click();
     await expect(callScreen(callee).getByRole('status')).toHaveText('Call ended', LONG);
-    await callee.waitForTimeout(3000);
+    // Both screens close by themselves about 1.5 s later (owner, 12 Dec 2026), without Close.
+    for (const page of [caller, callee]) await expect(callScreen(page)).toHaveCount(0, { timeout: 4000 });
+    captions.endStep('Ended: “Call ended” briefly, then both screens close by themselves.');
     for (const [name, page] of [['caller', caller], ['callee', callee]] as const) {
       const lines = await messages(page).locator('[data-system="call"]').allTextContents().catch(() => ['(no log)']);
       console.log(`${name} records ${JSON.stringify(await page.evaluate(() => (window as unknown as { __socialhubCalls: { records: unknown } }).__socialhubCalls.records))} lines ${JSON.stringify(lines)} url ${page.url()}`);
@@ -461,6 +471,48 @@ test('video: encrypted camera and screen frames, camera off and on, a shared scr
       await expect(messages(page).locator('[data-system="call"]').filter({ hasText: /^(Voice|Video) call · (Outgoing|Incoming) · \d+ s/ })).toBeVisible(LONG);
     }
     captions.endStep('The history: “Video call started” and “Call ended” with its length.');
+  } finally {
+    await Promise.all(contexts.map((c) => c.close()));
+    await browser.close();
+  }
+});
+
+test('a voice call becomes video both ways mid-call; the answering side hangs up and both screens close', async ({ browser: _browser }) => {
+  // Owner, 12 Dec 2026: the other person never saw the caller's video, turning the camera on
+  // during a call crashed the answering app, and the screen stayed after the other side hung up.
+  test.setTimeout(240_000);
+  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  const alice = account('midva');
+  const bob = account('midvb');
+  const contexts = await Promise.all([context(browser), context(browser)]);
+  try {
+    const [caller, callee] = await Promise.all(contexts.map((c) => c.newPage()));
+    await signUp(caller, alice);
+    await signUp(callee, bob);
+    for (const a of [alice, bob]) {
+      const cli = cliDevice();
+      await cli.login(a.email);
+      cli.run(['development-entitlement']);
+    }
+    await connectRemotely(caller, callee, alice, bob);
+    await startChat(caller, bob.username);
+    await openChat(callee, alice.username);
+
+    await caller.getByRole('button', { name: `Call ${bob.username}` }).click();
+    await callee.getByRole('button', { name: `Accept call from ${alice.username}` }).click(LONG);
+    for (const page of [caller, callee]) await expect(callScreen(page).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
+    // The answering side turns its camera on first, then the caller: each sees the other's picture.
+    for (const [page, other, them] of [[callee, caller, bob], [caller, callee, alice]] as const) {
+      await callScreen(page).getByRole('button', { name: 'Turn camera on' }).click();
+      await expect(callScreen(page).getByLabel('Your camera')).toBeVisible(LONG);
+      const remote = callScreen(other).getByLabel(`${them.username}’s camera`);
+      await expect(remote).toBeVisible(LONG);
+      await expect.poll(() => remote.evaluate((v: HTMLVideoElement) => v.videoWidth), LONG).toBeGreaterThan(0);
+    }
+    // Bob hangs up: Alice's screen says "Call ended" and closes by itself, like Bob's.
+    await callScreen(callee).getByRole('button', { name: 'End call' }).click();
+    await expect(callScreen(caller).getByRole('status')).toHaveText('Call ended', LONG);
+    for (const page of [callee, caller]) await expect(callScreen(page)).toHaveCount(0, { timeout: 4000 });
   } finally {
     await Promise.all(contexts.map((c) => c.close()));
     await browser.close();

@@ -17,7 +17,7 @@ import { events, record as recordDiagnostic, recordRTC } from "#lib/diagnostics/
  * id, `account:join`) and, when meant for one device, `to`.
  */
 import { t } from "#lib/i18n";
-import { calls, keepsEndedScreen, NETWORK_ENDS, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
+import { calls, keepsEndedScreen, NETWORK_ENDS, type CallEnd, type CallEngine, type CallMedia, type CallView, ENDED_SCREEN_MS } from "./state";
 import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { canRequest, newSectionId, toggleAction, transcribeIdle, transcribeStep, type TranscribeEvent } from "./transcribe";
 import { browserCap, CallTranscriptRun, wireSections } from "./call-transcriber";
@@ -580,6 +580,14 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     if (s.remote) s.remote.srcObject = null;
     frames().postMessage({ type: "forget" });
     handled.add(s.view.id);
+    // "Call ended" shows briefly, then the screen closes by itself (owner, 12 Dec 2026: the timer
+    // used to wait for the history line, so the screen stayed until Close). Calls that offer
+    // something (a reason, "Leave a voice message") stay until closed.
+    setTimeout(() => {
+      if (session === s) session = null;
+      if (calls.current?.id === s.view.id && calls.current.phase === "ended" && !keepsEndedScreen(calls.current)) calls.current = null;
+      calls.minimized = false;
+    }, ENDED_SCREEN_MS);
     const serverReason = reason === "completed" || reason === "declined" || reason === "missed" || reason === "cancelled" || reason === "busy" ? reason : "failed";
     if (tell && reason !== "answered_elsewhere") {
       const kind = s.view.direction === "incoming" && !wasActive && reason === "declined" ? "decline" : "hangup";
@@ -595,11 +603,6 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       await s.startedLine;
       await record(s, outcome, wasActive ? seconds : 0);
     }
-    setTimeout(() => {
-      if (session === s) session = null;
-      if (calls.current?.id === s.view.id && calls.current.phase === "ended" && !keepsEndedScreen(calls.current)) calls.current = null;
-      calls.minimized = false;
-    }, 2500);
   }
 
   // ---- incoming ------------------------------------------------------------------------------

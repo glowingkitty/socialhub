@@ -399,12 +399,15 @@ if (( mac )); then
   step="7. verify macOS app"; log=""
   app="$(app_in SocialHub-macOS)"; [[ -n "$app" ]] || die "no .app in the macOS archive"
   entitlements "$app" "$out/macos-entitlements.plist"
-  for key in com.apple.security.app-sandbox com.apple.security.network.client com.apple.security.device.camera \
+  # network.server and audio-input: calls (WebRTC's UDP sockets, the microphone) fail in the sandbox without them.
+  for key in com.apple.security.app-sandbox com.apple.security.network.client com.apple.security.network.server \
+    com.apple.security.device.camera com.apple.security.device.audio-input \
     com.apple.security.files.user-selected.read-write; do
     [[ "$(plist "$out/macos-entitlements.plist" "$key")" == true ]] || die "the signed macOS app lacks $key"
   done
-  say "macOS: sandbox, network.client, camera and user-selected files entitlements"
-  check_info "$app/Contents/Info.plist" NSCameraUsageDescription NSPhotoLibraryUsageDescription NSLocationUsageDescription
+  say "macOS: sandbox, network client and server, camera, microphone and user-selected files entitlements"
+  check_info "$app/Contents/Info.plist" NSCameraUsageDescription NSMicrophoneUsageDescription NSPhotoLibraryUsageDescription \
+    NSLocationUsageDescription
 fi
 
 # --- 8. export + upload ---------------------------------------------------------------------------
