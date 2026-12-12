@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { account, latestMailCode, opened, signUp, signedIn } from './backend';
+import { readdirSync } from 'node:fs';
+import { MAILBOX, account, mailCode, opened, signUp, signedIn } from './backend';
 
 test('the signed-out profile sheet opens login and returns to the profile draft @phone', async ({ page }, info) => {
   await page.goto('/#people');
@@ -49,8 +50,10 @@ test('logging in from the profile sheet finishes without creating a guest profil
   const form = page.getByRole('form', { name: 'Log in' });
   await form.getByLabel('Email').fill(user.email);
   await form.getByLabel('Password').fill(user.password);
+  // Signup and login can write mail within the same filesystem timestamp.
+  const previousMessages = new Set(readdirSync(MAILBOX));
   await form.getByRole('button', { name: 'Log in with password' }).click();
-  await form.getByLabel('Code from the email').fill(await latestMailCode(user.email));
+  await form.getByLabel('Code from the email').fill(await mailCode(user.email, 0, previousMessages));
   await form.getByRole('button', { name: 'Log in', exact: true }).click();
   await signedIn(page, user);
   await expect(page.locator('.local-profile-sheet')).toHaveCount(0);
