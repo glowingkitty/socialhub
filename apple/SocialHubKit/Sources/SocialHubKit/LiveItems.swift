@@ -93,7 +93,13 @@ extension LiveSession {
                           progress: (@MainActor (PostingStage) -> Void)? = nil) async throws -> ItemSaveOutcome {
         let outcome = try await saveItem(kind: "event", item: ItemViews.json(body), audience: audience, invitees: invitees,
                                          media: media, id: id, progress: progress)
-        if !outcome.blocked { try? await refreshEvents() }
+        if !outcome.blocked {
+            try? await refreshEvents()
+            if events?.contains(where: { $0.id == outcome.id }) != true,
+               let created = try? await event(outcome.id), isSignedIn {
+                rememberEvent(created)
+            }
+        }
         return outcome
     }
 

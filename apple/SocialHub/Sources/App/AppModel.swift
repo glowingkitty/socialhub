@@ -264,6 +264,7 @@ final class AppModel: DemoStateHolder {
     var publicPostMedia: [String: [LivePostMedia]] = [:]
     var publicEvents: [EventItem] = []
     var liveSpaces: [SpaceItem] = []
+    var spaceCatalogRevision = 0
     var publicPreviewFailed = false
     var connectionScan: ConnectionQR.Code?
     var contactMedia: ContactMediaSelection?

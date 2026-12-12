@@ -574,6 +574,35 @@ final class LiveSessionTests: XCTestCase {
         return LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
     }
 
+    func testSpaceWritesUseLiveCoreAndReturnOwnedRecord() async throws {
+        let session = makeSession()
+        let draft: JSONValue = ["title": "Community workshop", "address": "10 Canal Road", "interests": ["repair"]]
+        do {
+            _ = try await session.writeSpace(draft)
+            XCTFail("Guest write succeeded")
+        } catch {
+            XCTAssertEqual(error as? CoreError, .accountRequired)
+        }
+        XCTAssertFalse(bridge.calls.contains { $0.op == "space_create" })
+
+        _ = try await session.passwordLogin(email: "ari@example.org", password: "correct horse battery")
+        let row: JSONValue = ["id": "space-1", "title": draft["title"], "address": draft["address"],
+                              "interests": draft["interests"], "own": true, "saved": false]
+        bridge.stubs["space_create"] = ["space": row]
+        let created = try await session.writeSpace(draft)
+        XCTAssertEqual(bridge.args(of: "space_create"), draft)
+        XCTAssertEqual(created.id, "space-1")
+        XCTAssertEqual(created.address, "10 Canal Road")
+        XCTAssertEqual(created.interests, ["repair"])
+        XCTAssertEqual(created.own, true)
+        XCTAssertFalse(created.saved)
+        XCTAssertEqual(created.image, "")
+
+        bridge.stubs["space_update"] = ["space": row]
+        _ = try await session.writeSpace(draft, editing: created.id)
+        XCTAssertEqual(bridge.args(of: "space_update"), ["id": "space-1", "space": draft])
+    }
+
     /// A guest who is online (device registered), as after `connectDevice`.
     func onlineGuest() async throws -> LiveSession {
         let session = makeSession(profile: "ari")

@@ -3433,10 +3433,6 @@ extension L10n {
         public static var addQuestion: String { L10n.string("events.addQuestion", "Add a question") }
         /// Add to calendar
         public static var addToCalendar: String { L10n.string("events.addToCalendar", "Add to calendar") }
-        /// Added only to this browser demo.
-        public static var addedDemoOnly: String { L10n.string("events.addedDemoOnly", "Added only to this browser demo.") }
-        /// Your event has been added to the demo.
-        public static var addedToDemo: String { L10n.string("events.addedToDemo", "Your event has been added to the demo.") }
         /// Address
         public static var address: String { L10n.string("events.address", "Address") }
         /// Somewhere in this area
@@ -10121,8 +10117,6 @@ extension L10n {
         public static var addHeading: String { L10n.string("spaces.addHeading", "A new place to connect.") }
         /// Add space
         public static var addSpace: String { L10n.string("spaces.addSpace", "Add space") }
-        /// Your space has been added to the demo.
-        public static var addedToDemo: String { L10n.string("spaces.addedToDemo", "Your space has been added to the demo.") }
         /// One address per line
         public static var addressPerLine: String { L10n.string("spaces.addressPerLine", "One address per line") }
         /// All spaces

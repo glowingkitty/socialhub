@@ -418,6 +418,7 @@ public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
     public var website: String? = nil
     public var live: Bool? = nil
     public var meetingPlaces: [CommunityPlace]? = nil
+    public var own: Bool? = nil
     public var communityPlaces: [CommunityPlace] {
         if let meetingPlaces { return meetingPlaces }
         guard !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }

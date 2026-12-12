@@ -91,6 +91,19 @@ final class LiveCatalogUITests: SocialHubUITestCase {
         XCTAssertTrue(app.buttons["login-submit"].waitForNonExistence(timeout: 60), "login did not finish")
     }
 
+    func testGuestIsPromptedBeforeCreatingSpaceOrEvent() {
+        for section in ["spaces", "events"] {
+            let app = liveApp(section: section)
+            let add = app.buttons["add-fab"]
+            waitFor(add)
+            add.tap()
+            waitFor(app.buttons["Log in"])
+            XCTAssertFalse(app.textFields["space-title"].exists)
+            XCTAssertFalse(app.textFields["event-title"].exists)
+            app.terminate()
+        }
+    }
+
     func testAGuestSeesCommunityEventsAndSpaces() {
         let app = liveApp(section: "posts")
         checkSection(app, kind: "event", name: "guest")

@@ -100,14 +100,27 @@ final class EventsUITests: SocialHubUITestCase {
         waitFor(app.staticTexts["Picnic in the park"])
     }
 
-    func testAddSpaceCloses() {
+    func testAddSpaceLocationAndInterestsStartEmptyAndCompact() {
         let app = launch(section: "spaces")
         app.buttons["add-fab"].tap()
-        waitFor(app.staticTexts["A new place to connect."])
-        // Like the web dialog, nothing is typed into until a field is tapped (no keyboard).
-        waitFor(app.textFields["add-gathering-title"])
-        app.buttons["close-add"].tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "add-gathering").firstMatch.waitForNonExistence(timeout: 2))
+        let address = app.textFields["space-location"]
+        waitFor(address)
+        XCTAssertEqual(address.value as? String ?? "", "")
+        XCTAssertFalse(app.buttons["space-find"].isEnabled)
+        XCTAssertFalse(app.buttons["space-submit"].isEnabled)
+        snapshot(app, "\(device)-light-space-composer")
+
+        let composer = app.scrollViews.containing(.textField, identifier: "space-location").firstMatch
+        let browse = app.buttons["interest-browse"]
+        for _ in 0..<4 where !browse.isHittable { composer.swipeUp() }
+        waitFor(browse)
+        XCTAssertEqual(browse.label, "Show all")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'interest-category-'")).firstMatch.exists)
+        browse.tap()
+        XCTAssertEqual(browse.label, "Show less")
+        snapshot(app, "\(device)-light-space-composer-expanded")
+        app.buttons["item-composer-close"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "space-composer").firstMatch.waitForNonExistence(timeout: 5))
     }
 
     func testEventsScreenshots() {

@@ -38,13 +38,16 @@ extension AppModel {
     func refreshSpaces() {
         guard guest.isLive else { return }
         restoreFeedCache()
+        let revision = spaceCatalogRevision
         Task {
             // The 500 nearest to the current city (web real.ts spaces.refresh).
             let near = hereCenter
             if let live = guest.live, live.isSignedIn, let spaces = try? await live.catalogSpaces(near: near), live.isSignedIn {
+                guard revision == spaceCatalogRevision else { return }
                 liveSpaces = spaces
                 scheduleFeedCacheSave()
             } else if guest.active, let value = try? await publicCatalog(SpaceViews.publicPath(near: near)) {
+                guard guest.active, revision == spaceCatalogRevision else { return }
                 liveSpaces = (value["spaces"].array ?? []).compactMap(SpaceViews.item)
             }
         }
@@ -143,50 +146,31 @@ extension AppModel {
         notify(state.spaces[index].saved ? L10n.Spaces.spaceSaved : L10n.Spaces.spaceUnsaved)
     }
 
-    /// "Add event": a copy of the first event, you are going. Returns false without a name.
-    @discardableResult
-    func addEvent(title: String, location: String, date: Date, time: String, interests: [String] = []) -> Bool {
-        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let template = state.events.first ?? fixtures.events.first else { return false }
-        var event = Gatherings.newEvent(from: template, id: UUID().uuidString.lowercased(), title: title, location: location, date: date, time: time,
-                                         interests: interests)
-        event.host = nil
-        event.hostId = state.me.id
-        state.events.insert(event, at: 0)
-        notify(L10n.Events.addedToDemo)
-        // The `event` moment for notification permission (docs/specs/notification-permission.md).
-        NotificationAskFlow.shared.moment(.event)
-        return true
+    var gatheringFixtures: Bool {
+        #if DEBUG
+        return !guest.isLive && DataMode.fixturesRequested && !guest.active
+        #else
+        return false
+        #endif
     }
 
-    /// "Add space": a copy of the first space, saved. Returns false without a name.
+    /// Sends signed-out visitors to the shared Log in / Create profile sheet.
+    func mayComposeGathering() -> Bool {
+        if liveItems != nil || gatheringFixtures { return true }
+        guest.signupOpen = true
+        return false
+    }
+
     @discardableResult
-    func addSpace(title: String, location: String, interests: [String] = [], otherPlaces: [String] = []) -> Bool {
-        if guest.isLive {
-            guard let live = guest.live, live.isSignedIn,
-                  !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  !location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-            Task {
-                do {
-                    try await live.createSpace(title, address: location, interests: interests, meetingPlaces: otherPlaces)
-                    refreshSpaces()
-                } catch { notify(CoreErrors.message(error)) }
-            }
-            return true
-        }
-        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let template = state.spaces.first ?? fixtures.spaces.first else { return false }
-        var space = Gatherings.newSpace(from: template, id: UUID().uuidString.lowercased(), title: title, location: location,
-                                         interests: interests)
-        space.host = nil
-        space.hostId = state.me.id
-        let addresses = [location] + otherPlaces
-        var seen = Set<String>()
-        space.meetingPlaces = addresses.compactMap { address in
-            let place = CommunityPlace(address: address)
-            return !address.isEmpty && seen.insert(place.id).inserted ? place : nil
-        }
-        state.spaces.insert(space, at: 0)
-        notify(L10n.Spaces.addedToDemo)
-        return true
+    func writeSpace(_ draft: JSONValue, editing id: String?) async throws -> SpaceItem {
+        guard let live = liveItems else { throw CoreError.accountRequired }
+        let space = try await live.writeSpace(draft, editing: id)
+        guard live.isSignedIn else { throw CoreError.accountRequired }
+        spaceCatalogRevision += 1
+        liveSpaces.removeAll { $0.id == space.id }
+        liveSpaces.insert(space, at: 0)
+        scheduleFeedCacheSave()
+        return space
     }
 
     /// The event's venue: switch to Spaces and open the space there (web `venue()`).

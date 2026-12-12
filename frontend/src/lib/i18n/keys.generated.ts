@@ -1732,8 +1732,6 @@ export interface MessageParams {
   "events.addPhotosVideos": undefined;
   "events.addQuestion": undefined;
   "events.addToCalendar": undefined;
-  "events.addedDemoOnly": undefined;
-  "events.addedToDemo": undefined;
   "events.address": undefined;
   "events.addressArea": undefined;
   "events.addressAttendees": undefined;
@@ -5132,7 +5130,6 @@ export interface MessageParams {
   "spaces.a11yShowsMap": undefined;
   "spaces.addHeading": undefined;
   "spaces.addSpace": undefined;
-  "spaces.addedToDemo": undefined;
   "spaces.addressPerLine": undefined;
   "spaces.allSpaces": undefined;
   "spaces.alsoMeetsHere": undefined;

@@ -227,6 +227,7 @@ struct ItemButton: View {
     var kind: Kind = .outline
     var identifier: String
     var upload = false
+    var fill = false
     let action: () -> Void
 
     var body: some View {
@@ -238,7 +239,7 @@ struct ItemButton: View {
                 .font(.lexend(14.4, .medium))
                 .foregroundStyle(foreground)
                 .padding(.horizontal, 16)
-                .frame(minHeight: 44)
+                .frame(maxWidth: fill ? .infinity : nil, minHeight: 44)
                 .background(Capsule().fill(kind == .primary ? theme.accent : kind == .plain ? theme.surfaceSoft : theme.page))
                 .overlay(Capsule().strokeBorder(kind == .outline || kind == .danger ? border : .clear, lineWidth: 1))
         }
