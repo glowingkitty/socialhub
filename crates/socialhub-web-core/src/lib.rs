@@ -2021,26 +2021,12 @@ impl<T: Transport + Clone> Session<T> {
                 let limit = args["limit"].as_u64().unwrap_or(500) as u32;
                 self.authed(|c| c.spaces_near(near, limit))?
             }
-            "space_create" => {
-                let mut space = args.clone();
-                space["id"] = json!(socialhub_client_core::uid());
-                self.authed(|c| c.post_json("/spaces", space.clone()))?
+            "space_create" => self.authed(|c| c.write_space(None, args.clone()))?,
+            "space_update" => {
+                let id = arg(args, "id")?;
+                self.authed(|c| c.write_space(Some(id), args["space"].clone()))?
             }
-            "space_save" => {
-                let method = if args["saved"] == true {
-                    "POST"
-                } else {
-                    "DELETE"
-                };
-                self.authed(|c| {
-                    c.call(
-                        method,
-                        &format!("/spaces/{}/save", arg(args, "id")?),
-                        None,
-                        BTreeMap::new(),
-                    )
-                })?
-            }
+            "space_save" => self.authed(|c| c.save_space(arg(args, "id")?, args["saved"] == true))?,
             // Posts
             "shared_post" => {
                 // A post shared into a chat: available, deleted or unavailable for this reader.

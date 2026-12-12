@@ -1,4 +1,6 @@
 {
+  "editSpace": "Space bearbeiten",
+  "spaceUpdated": "Space aktualisiert.",
   "nearby": "Spaces in der Nähe",
   "visitorsOne": "{name} war hier",
   "visitorsMore": "{count, plural, one {{name} und # weitere Person waren hier} other {{name} und # weitere waren hier}}",

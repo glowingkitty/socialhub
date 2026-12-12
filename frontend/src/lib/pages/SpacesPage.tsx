@@ -1,3 +1,4 @@
+import SpaceComposer from "#lib/components/SpaceComposer";
 import { communityPlaces } from "#lib/community-places";
 import GatheringShare from "#lib/components/GatheringShare";
 import DummyLabel, { DummyHint } from "#lib/components/DummyLabel";
@@ -81,6 +82,7 @@ export default function SpacesPage({
     filter: "all",
     interests: [] as string[],
     websiteInfo: false,
+    editingSpace: null as SpaceItem | null,
   }));
   const refs = useRef({
     locationElement: undefined as HTMLDivElement | undefined,
@@ -137,6 +139,10 @@ export default function SpacesPage({
 
   return (
     <>
+      {state.editingSpace?.id === selected?.id && state.editingSpace && (
+        <SpaceComposer key={state.editingSpace.id} space={state.editingSpace} onClose={() => { state.editingSpace = null; }}
+          onSave={async (draft) => { if (selected) await backend().spaces!.update(selected.id, draft); }} />
+      )}
       {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
       <div
         className={[
@@ -282,6 +288,8 @@ export default function SpacesPage({
                       .filter(Boolean)
                       .join(" ")}
                   >
+                    {selected.own && !sample && <button className="sc-spacespage round-action"
+                      onClick={() => { state.editingSpace = selected!; }}>{t("spaces.editSpace")}</button>}
                     {!selected.listingSource ? <button
                       aria-expanded={state.websiteInfo}
                       onClick={() => (state.websiteInfo = !state.websiteInfo)}

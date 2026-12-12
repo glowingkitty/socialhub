@@ -5,3 +5,6 @@
 .tag-editor p { color: var(--muted); font-size: .85rem; }
 .tag-editor-input { display: flex; gap: .5rem; align-items: center; }
 .tag-editor-input input { min-width: 0; flex: 1; }
+
+.tag-suggestions { display: flex; flex-wrap: wrap; gap: .375rem; }
+.tag-suggestions .button { padding: .375rem .75rem; }

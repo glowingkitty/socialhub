@@ -80,14 +80,14 @@ COPY --from=rust-build /src/frontend/src/lib/verification/generated/ ./src/lib/v
 COPY --from=rust-build /src/frontend/static/models/face/ ./static/models/face/
 # Rough browser transcripts: the Whistle WASM; its SHA-256 pinned model is fetched below.
 COPY --from=rust-build /src/frontend/src/lib/whistle/generated/ ./src/lib/whistle/generated/
-COPY frontend/scripts/fetch-face-models.mjs frontend/scripts/fetch-whistle-model.mjs frontend/scripts/fetch-profile-photo-models.mjs scripts/
+COPY frontend/scripts/fetch-face-models.mjs frontend/scripts/fetch-whistle-model.mjs frontend/scripts/fetch-profile-photo-models.mjs frontend/scripts/check-gathering-release.mjs scripts/
 RUN node scripts/fetch-face-models.mjs --real && node scripts/fetch-whistle-model.mjs && node scripts/fetch-profile-photo-models.mjs
 ARG SOCIALHUB_ORIGIN
 ARG SOCIALHUB_PUBLIC_API_URL
 ARG VITE_DESERT_ANT_API_KEY
 ARG SOCIALHUB_BUILD_REV
 RUN VITE_BACKEND_MODE=real VITE_SOCIALHUB_BUILD="$SOCIALHUB_BUILD_REV" VITE_SOCIALHUB_API_URL="${SOCIALHUB_PUBLIC_API_URL:-${SOCIALHUB_ORIGIN}/api}" \
-    corepack pnpm exec vite build --outDir build-real
+    corepack pnpm exec vite build --outDir build-real && node scripts/check-gathering-release.mjs build-real
 # Native app passkeys and universal links (apple/project.yml associated domains): the apps
 # allowed to use this domain's passkeys, "<TEAM ID>.dev.socialhub.app" (team id from the release
 # config, not stored in the repo), and that open share links (`/s/<token>`, the key stays in the

@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import {
-  addInterest, categoryInterests, curatedFor, customKey, customText, interestCategories, interestLabel, isCustom,
+  GATHERING_SUGGESTIONS, addInterest, categoryInterests, curatedFor, customKey, customText, interestCategories, interestLabel, isCustom,
   matchKey, MAX_CUSTOM_TAGS, MAX_GATHERING_INTERESTS, MAX_INTERESTS, normalizeTag, searchInterests, tagProblem,
   type OwnInterest,
 } from "#lib/interests";
@@ -38,6 +38,7 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
   const id = useId();
   const gathering = mode === "gathering";
   const categories = interestCategories();
+  const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(initialCategory ?? categories[0]?.id ?? "");
   const [busy, setBusy] = useState("");
@@ -158,7 +159,7 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
             );
           })}
         </ul>
-      ) : (
+      ) : gathering ? null : (
         <p className="ip-empty" data-component="InterestPicker">{gathering ? t("interests.emptyGathering") : t("interests.emptyProfile")}</p>
       )}
       {gathering || audience ? null : (
@@ -200,6 +201,10 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
             </p>
           ) : null}
         </>
+      ) : gathering && !expanded ? (
+        <ul className="ip-options" aria-label={t("interests.a11ySuggested")} data-component="InterestPicker">
+          {GATHERING_SUGGESTIONS.map((key) => option(key))}
+        </ul>
       ) : (
         <>
           <div className="ip-categories" role="group" aria-label={t("interests.a11yCategories")} data-component="InterestPicker">
@@ -214,6 +219,10 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
           </ul>
         </>
       )}
+      {gathering && !trimmed && <button type="button" className="button outline ip-browse-toggle"
+        aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {t(expanded ? "common.showLess" : "interests.showAll")}
+      </button>}
     </div>
   );
 }
