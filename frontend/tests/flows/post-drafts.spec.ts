@@ -5,6 +5,19 @@ import { expect, test, type Page } from "@playwright/test";
 const composer = (page: Page) => page.locator("[data-post-composer]");
 const field = (page: Page) => composer(page).getByRole("textbox", { name: "Your post" });
 
+/** The text of this browser's copy of the open draft (restored after a reload). */
+const openCopy = (page: Page) => page.evaluate(() => new Promise<string>((resolve) => {
+  const request = indexedDB.open("socialhub-post-draft", 1);
+  request.onerror = () => resolve("");
+  request.onsuccess = () => {
+    const db = request.result;
+    if (!db.objectStoreNames.contains("drafts")) { db.close(); resolve(""); return; }
+    const all = db.transaction("drafts").objectStore("drafts").getAll();
+    all.onsuccess = () => { db.close(); resolve((all.result as { text?: string }[]).map(({ text }) => text ?? "").join("|")); };
+    all.onerror = () => { db.close(); resolve(""); };
+  };
+}));
+
 async function drafts(page: Page) {
   await composer(page).getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("menuitem", { name: "Drafts", exact: true }).click();
@@ -46,6 +59,8 @@ test("the demo keeps several drafts: start another, switch back, delete, and a r
   await sheet.locator("li").filter({ hasText: "First idea for the weekend" }).getByRole("button", { name: "Open", exact: true }).click();
   await expect(field(page)).toHaveValue("First idea for the weekend");
 
+  // This browser's copy of the open draft follows a moment after the change.
+  await expect.poll(() => openCopy(page)).toBe("First idea for the weekend");
   await page.reload();
   await expect(field(page)).toHaveValue("First idea for the weekend");
   sheet = await drafts(page);
