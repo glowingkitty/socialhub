@@ -108,9 +108,18 @@ final class PostComposerModel {
         var flagged: Int
         var audio: PreparedPostMedia?
         var includeAudio: Bool
+        var poll: PostPollDefinition?
     }
 
     var text = ""
+    var poll: PostPollDefinition?
+    var pollBlocked: Bool { poll.map { audience != "public" || !$0.normalized.complete } ?? false }
+
+    func changePoll(_ definition: PostPollDefinition?) {
+        poll = definition
+        flaggedText = nil
+    }
+
     var projectReference: ChatMention?
     var pickedMentions: [ChatMention] = []
     private var textWithReferences: String {
@@ -224,12 +233,12 @@ final class PostComposerModel {
 
     var live: Bool { !isPreview && app?.livePostsActive == true }
     var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var hasDraft: Bool { audioForPost != nil || !transcriptOnly.isEmpty || !trimmed.isEmpty || !media.isEmpty || !preparing.isEmpty || projectReference != nil }
+    var hasDraft: Bool { audioForPost != nil || !transcriptOnly.isEmpty || !trimmed.isEmpty || !media.isEmpty || !preparing.isEmpty || projectReference != nil || poll != nil }
     var suspended: Bool { standing?.suspended() ?? false }
     var paused: Bool { standing?.publicPaused() ?? false }
     var working: Bool { publishing || !preparing.isEmpty }
     var locked: Bool { publishing || suspended }
-    var offersPublic: Bool { previewPublic || (!isPreview && DataMode.live) }
+    var offersPublic: Bool { poll != nil || previewPublic || (!isPreview && DataMode.live) }
     var restriction: String { ComposerCopy.restriction(standing) }
     /// The account's Buffer connection when it can be used here (signed in, live; or a preview).
     var crossConnection: BufferConnection? {
@@ -238,8 +247,8 @@ final class PostComposerModel {
         return buffer
     }
     /// Channels "Also post to…" offers; empty hides the button (web `crossOn`).
-    var crossChannels: [BufferChannel] { crossConnection?.choosable ?? [] }
-    var crossPublic: Bool { audience == "public" }
+    var crossChannels: [BufferChannel] { poll == nil ? crossConnection?.choosable ?? [] : [] }
+    var crossPublic: Bool { audience == "public" && poll == nil }
     var crossSelected: [String] {
         (cross ?? crossConnection?.defaults ?? []).filter { id in crossChannels.contains { $0.id == id } }
     }
@@ -276,7 +285,7 @@ final class PostComposerModel {
     }
     var overText: Bool { PostTextLimit.isOver(limitedText) }
     var draftKey: DraftKey {
-        DraftKey(text: text, audience: audience, location: location, place: place, media: media.map(\.id), flagged: flagged.count, audio: audio, includeAudio: includeAudio)
+        DraftKey(text: text, audience: audience, location: location, place: place, media: media.map(\.id), flagged: flagged.count, audio: audio, includeAudio: includeAudio, poll: poll)
     }
 
     /// The flag of an attachment: flagged as this id, or the same bytes as a flagged item.
@@ -353,7 +362,7 @@ final class PostComposerModel {
         guard !usesShareReference else { return }
         let announce = Self.firstDraftLoad
         Self.firstDraftLoad = false
-        if let draft = app.postDraft.load(), text.isEmpty, media.isEmpty, audio == nil {
+        if let draft = app.postDraft.load(), text.isEmpty, media.isEmpty, audio == nil, poll == nil {
             text = draft.text
             audience = draft.audience
             let saved = draft.restoredLocation(me: app.state.me, grouper: app.grouper)
@@ -369,6 +378,7 @@ final class PostComposerModel {
             media = draft.media.filter { !$0.isAudio }
             audio = draft.media.first(where: \.isAudio)
             includeAudio = draft.includeAudio ?? true
+            poll = draft.poll
             flagged = draft.flagged ?? []
             restored = announce
         }
@@ -432,7 +442,7 @@ final class PostComposerModel {
     func scheduleSave() {
         guard !isPreview, !usesShareReference, draftReady, let store = app?.postDraft else { return }
         saveTask?.cancel()
-        let draft = StoredPostDraft(text: text, audience: audience, location: location, place: place, media: media + (audio.map { [$0] } ?? []), flagged: flagged, includeAudio: includeAudio)
+        let draft = StoredPostDraft(text: text, audience: audience, location: location, place: place, media: media + (audio.map { [$0] } ?? []), flagged: flagged, includeAudio: includeAudio, poll: poll)
         saveTask = Task {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
@@ -450,6 +460,7 @@ final class PostComposerModel {
         pickedMentions = []
         media = []
         audio = nil
+        poll = nil
         includeAudio = true
         audioTranscriptionFailed = false
         originals = [:]
@@ -818,7 +829,7 @@ final class PostComposerModel {
             error = PostDocument.publicError
             return false
         }
-        guard hasDraft, !overText, !audioBlockedForPublic, picker != .audio, !publishing, locating.isEmpty, !suspended, paidQuestion == nil, overQuota == nil, !hasFlags,
+        guard hasDraft, !overText, !audioBlockedForPublic, !pollBlocked, picker != .audio, !publishing, locating.isEmpty, !suspended, paidQuestion == nil, overQuota == nil, !hasFlags,
               let app else { return false }
         if audience == "public" && paused {
             error = ComposerCopy.pausedError(standing)
@@ -861,7 +872,7 @@ final class PostComposerModel {
         let media = mediaForPost
         // Attachments finished preparing meanwhile: check them against the quota (and the flagged
         // items: one attached meanwhile is never sent) too.
-        guard error.isEmpty, !text.isEmpty || !media.isEmpty, overQuota == nil, !hasFlags else {
+        guard error.isEmpty, !text.isEmpty || !media.isEmpty || poll != nil, overQuota == nil, !hasFlags else {
             if live { background.finish(shared: false, notify: false) }
             return false
         }
@@ -882,7 +893,7 @@ final class PostComposerModel {
                     try? await Task.sleep(for: .milliseconds(150))
                     outcome = preset
                 } else {
-                    outcome = try await app.publishLivePost(text: text, audience: audience, location: location, media: media, scheduleAt: scheduleAt) { [weak self] stage in
+                    outcome = try await app.publishLivePost(text: text, audience: audience, location: location, media: media, scheduleAt: scheduleAt, poll: poll?.normalized) { [weak self] stage in
                         guard let self else { return }
                         self.posting = stage
                         if let bar = self.bar { background.report(bar) }
@@ -937,7 +948,7 @@ final class PostComposerModel {
             }
         } else if let scheduleAt {
             do {
-                try app.saveDemoPostSchedule(text: text, audience: audience, location: location, date: scheduleAt, media: media)
+                try app.saveDemoPostSchedule(text: text, audience: audience, location: location, date: scheduleAt, media: media, poll: poll?.normalized)
             } catch {
                 self.error = L10n.Composer.errorSaveLocal
                 return false
@@ -976,7 +987,7 @@ final class PostComposerModel {
     private func addDemoPost(text: String, location: PostLocation?, media: [PreparedPostMedia], paidPartnership: Bool = false) -> Bool {
         guard let app else { return false }
         do {
-            _ = try app.publishPost(text: text, audience: audience, location: location, media: media, paidPartnership: paidPartnership)
+            _ = try app.publishPost(text: text, audience: audience, location: location, media: media, paidPartnership: paidPartnership, poll: poll?.normalized)
             return true
         } catch {
             let underlying = error as NSError
@@ -1179,6 +1190,12 @@ final class PostComposerModel {
                                                       flagged: ModerationFlagged(text: flagText, media: flagMedia), attemptStrike: false))
         }
         switch name {
+        case "questionnaire":
+            audience = "public"
+            poll = PostPollDefinition(questions: [
+                .init(prompt: "What should we call the neighbourhood garden?", options: ["The Harbour", "The Greenhouse", "The Orchard"]), // i18n-ignore: preview fixture
+                .init(prompt: "When should we meet?", options: ["Saturday", "Sunday"]), // i18n-ignore: preview fixture
+            ])
         case "audioClip":
             text = "Notes from the garden." // i18n-ignore: preview fixture
             var clip = PreparedPostMedia(kind: .audio, fileExtension: "wav", width: 0, height: 0, duration: 7)

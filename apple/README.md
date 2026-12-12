@@ -216,6 +216,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- `PostPollTests` checks poll drafting and results projection. `PostComposerUITests.testQuestionnaireDraftAndBallot`
+  exercises completing a questionnaire and saving the first ballot. Its named references are
+  `post-composer-questionnaire` and `post-poll-voted` for iPhone, iPad and Mac.
+
 ### 12 December TestFlight feedback
 
 - `DrawingTests.testStrokeTraceAccuracy` replays the web's 34 hand-authored,
@@ -3769,6 +3773,10 @@ private notice is triggered only on a device running a voice transcription engin
 display available transcripts and currently have no voice transcription engine.
 
 ## Pending web changes
+
+- Questionnaire parity. The browser and SwiftUI use the same question and option limits, one
+  response per question, update states, and public results. Apple uses the platform keyboard and
+  standard safe areas. Compare the named simulator screenshots against the browser references.
 - People request stack "…" menu (11 Dec 2026): on Apple the Report/Block menu opens in place under
   the card's "…" button without the blurred, dimmed backdrop of the web FocusMenu. Follow-up: present
   it on the shell's `AnchoredActionsMenu` layer like the People plus menu.

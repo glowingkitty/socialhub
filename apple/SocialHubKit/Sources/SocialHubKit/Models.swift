@@ -279,6 +279,8 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     public var editedAt: Date? = nil
     public var previousVersions: [PostEditVersion]? = nil
     public var profilePinnedAt: Date? = nil
+    public var poll: PostPollDefinition? = nil
+    public var localPollAnswers: [Int]? = nil
     /// The "Paid partnership" label under the author row (web `paidPartnership`).
     public var paidPartnership: Bool? = nil
     /// Own posts: the statement of reasons for a removal or hold, and the appeal against it.

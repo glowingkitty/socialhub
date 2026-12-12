@@ -86,8 +86,10 @@ struct PostMenuItem: Identifiable, Equatable {
         items += [
             PostMenuItem(id: "edit", title: EditCopy.menuItem, dialog: .edit(post.id)),
             PostMenuItem(id: "paid", title: PaidPartnershipCopy.menuItem(paid: post.paidPartnership == true), action: .togglePaid(post.id)),
-            PostMenuItem(id: "audience", title: PostAudienceCopy.menuItem, dialog: .audience(post.id)),
         ]
+        if post.poll == nil {
+            items.append(PostMenuItem(id: "audience", title: PostAudienceCopy.menuItem, dialog: .audience(post.id)))
+        }
         if post.status == nil || post.status == "published" {
             items.insert(PostMenuItem(id: "profile-pin",
                                       title: post.profilePinnedAt == nil ? L10n.Posts.pinProfile : L10n.Posts.unpinProfile,
@@ -219,12 +221,12 @@ extension AppModel {
     /// isn't stored and shows no toast (the composer keeps it with the warning); a held one says
     /// so in the composer; a shared one shows "Post shared.".
     func publishLivePost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
-                         paidPartnership: Bool? = nil, scheduleAt: Date? = nil,
+                         paidPartnership: Bool? = nil, scheduleAt: Date? = nil, poll: PostPollDefinition? = nil,
                          progress: @escaping @MainActor (PostingStage) -> Void) async throws -> PublishOutcome {
         guard let live = guest.live else { throw CoreError.accountRequired }
         let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(5000))
         let outcome = try await live.publishPost(text: clean, audience: audience, location: location, media: media,
-                                                 paidPartnership: paidPartnership, scheduleAt: scheduleAt, progress: progress)
+                                                 paidPartnership: paidPartnership, scheduleAt: scheduleAt, poll: poll, progress: progress)
         mirrorLive()
         // Blocked: the composer keeps it; looks like paid promotion: the composer asks first.
         if scheduleAt != nil || outcome.blocked || outcome.needsPaidAnswer { return outcome }
