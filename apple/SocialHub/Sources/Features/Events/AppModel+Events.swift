@@ -154,7 +154,10 @@ extension AppModel {
             notify(L10n.Shell.spaceAdded)
             return
         }
-        guard let template = state.spaces.first ?? fixtures.spaces.first else { return }
+        #if DEBUG
+        guard DataMode.fixturesRequested, let template = state.spaces.first ?? fixtures.spaces.first else {
+            throw CoreError("offline")
+        }
         var space = Gatherings.newSpace(from: template, id: id, title: title, location: location, interests: interests)
         space.host = nil
         space.hostId = state.me.id
@@ -166,6 +169,9 @@ extension AppModel {
         }
         state.spaces.insert(space, at: 0)
         notify(L10n.Shell.spaceAdded)
+        #else
+        throw CoreError("offline")
+        #endif
     }
 
     /// The event's venue: switch to Spaces and open the space there (web `venue()`).
