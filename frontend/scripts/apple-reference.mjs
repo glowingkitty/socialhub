@@ -782,8 +782,8 @@ export const STATES = [
   // testWhereWeMetPinsCardAndLegend screenshots people-map-met, people-map-met-card).
   { id: "people-map-met", hash: "people", fresh: true, click: ".view-fab", measure: [".people-map", ".people-map-legend", ".people-map-legend button", ".people-map-pin.met", ".people-map-badge.met"] },
   { id: "people-map-met-card", hash: "people", fresh: true, click: [".view-fab", 'role=button[name="Lena, where you met"]'], measure: [".people-map-met-card", ".people-map-met-card .who", ".people-map-met-card .where", ".people-map-met-card .when", ".people-map-met-open"] },
-  { id: "people-filter", hash: "people", click: [".view-fab", ".filter-fab"], measure: [".filter-panel", ".filter-panel-header h2", ".filter-panel-header button", ".filter-search", ".filter-search input", ".filter-panel select", ".filter-panel .tabs button", ".interest-options span", ".filter-hint", ".filter-panel-footer .button"] },
-  { id: "people-filter-setup", hash: "people", fresh: true,
+  { id: "people-filter", hash: "people", devices: composerDevices, fresh: true, click: ".filter-fab", measure: [".filter-panel", ".filter-panel-header h2", ".filter-panel-header button", ".filter-search", ".filter-search input", ".filter-panel select", ".filter-panel .tabs button", ".interest-options span", ".filter-hint", ".filter-panel-footer .button"] },
+  { id: "people-filter-setup", hash: "people", devices: composerDevices, fresh: true,
     steps: [
       { click: ".filter-fab" },
       { click: "text=Add your languages first to filter by languages" },

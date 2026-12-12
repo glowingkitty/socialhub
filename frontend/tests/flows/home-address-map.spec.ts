@@ -125,13 +125,11 @@ test('People map toggle: grid ↔ full map, OSM tiles with attribution, choice r
   await page.reload();
   await expect(page.getByRole('region', { name: 'Map of people' })).toBeVisible();
 
-  // The same choice lives in the filter panel's tabs.
+  // The toolbar keeps the view switch while the filter panel only filters and sorts.
   await page.getByRole('button', { name: 'Search and filter' }).click();
-  const views = page.getByRole('tablist', { name: 'People view' });
-  await expect(views.getByRole('tab')).toHaveText(['Grid', 'Map']);
-  await expect(views.getByRole('tab', { name: 'Map' })).toHaveAttribute('aria-selected', 'true');
-  await views.getByRole('tab', { name: 'Grid' }).click();
+  await expect(page.getByRole('tablist', { name: 'People view' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Show results' }).click();
+  await page.locator('.view-fab').click();
   await expect(page.locator('.people-grid').first()).toBeVisible();
   await expect(page.getByRole('region', { name: 'Map of people' })).toBeHidden();
   await expectIconToggle(page.locator('.view-fab'), false);

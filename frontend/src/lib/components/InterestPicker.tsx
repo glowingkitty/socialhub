@@ -110,7 +110,9 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
         setBusy("");
       }
     }
-    onChange(value.map((entry) => (entry.key === item.key ? { ...entry, visibility } : entry)));
+    const rest = value.filter((entry) => entry.key !== item.key || entry.visibility !== item.visibility);
+    onChange(rest.some((entry) => matchKey(entry.key) === matchKey(item.key) && entry.visibility === visibility)
+      ? rest : [...rest, { ...item, visibility }]);
     setMessage({ text: t(visibility === "public" ? "interests.nowPublic" : "interests.nowPrivate", { label: interestLabel(item.key) }), alert: false });
   }
 
@@ -138,7 +140,7 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
             const label = interestLabel(item.key);
             const isPublic = item.visibility === "public";
             return (
-              <li key={item.key} className="ip-item" data-interest={item.key} data-visibility={gathering ? undefined : item.visibility} data-component="InterestPicker">
+              <li key={gathering ? item.key : item.visibility + ":" + item.key} className="ip-item" data-interest={item.key} data-visibility={gathering ? undefined : item.visibility} data-component="InterestPicker">
                 <span className="ip-item-label">{label}{isCustom(item.key) ? <small> {t("interests.yourTagMarker")}</small> : null}</span>
                 {gathering || audience ? null : (
                   <button type="button" className="ip-visibility" disabled={!!busy || (!isPublic && !allowPublic)}
@@ -150,7 +152,7 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
                   </button>
                 )}
                 <button type="button" className="ip-remove" aria-label={t("interests.a11yRemove", { label })} disabled={!!busy}
-                  onClick={() => { onChange(value.filter((entry) => entry.key !== item.key)); setMessage({ text: t("interests.removed", { label }), alert: false }); }}
+                  onClick={() => { onChange(value.filter((entry) => entry.key !== item.key || entry.visibility !== item.visibility)); setMessage({ text: t("interests.removed", { label }), alert: false }); }}
                   data-component="InterestPicker">×</button>
               </li>
             );

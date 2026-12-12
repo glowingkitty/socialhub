@@ -201,7 +201,7 @@ struct InterestPickerView: View {
                     .font(.lexend(12.8)).foregroundStyle(theme.muted)
             } else {
                 FlowLayout(spacing: 8) {
-                    ForEach(value, id: \.key) { item in selectedChip(item) }
+                    ForEach(value, id: \.self) { item in selectedChip(item) }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(gathering ? L10n.Interests.a11yChosen : L10n.Interests.a11yYours)
@@ -268,7 +268,7 @@ struct InterestPickerView: View {
                 .accessibilityIdentifier("interest-visibility-\(item.key)")
             }
             Button {
-                value.removeAll { $0.key == item.key }
+                value.removeAll { $0 == item }
                 message = (L10n.Interests.removed(label: label), false)
             } label: {
                 Text("×").font(.lexend(16)).foregroundStyle(theme.ink)

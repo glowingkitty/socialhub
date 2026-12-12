@@ -27,7 +27,7 @@ test('Lexend Deca loads and is used for headings, body, controls, nav, maps and 
   for (const weight of ['400', '500', '600', '700']) expect(loaded).toContain(weight);
 
   await page.getByRole('button', { name: 'Search and filter' }).click();
-  const people = await families(page, ['body', '.group-kicker', '.group-title', '.profile-card strong', 'nav a span', '.filter-panel h2', '.filter-panel input', '.filter-panel button', '.filter-sort-option span']);
+  const people = await families(page, ['body', '.group-kicker', '.group-title', '.profile-card strong', 'nav a span', '.filter-panel h2', '.filter-panel input', '.filter-panel button', '.filter-panel select']);
   await page.getByRole('button', { name: 'Close filters' }).click();
   await page.goto('/#events');
   await expect(page.locator('.leaflet-container').first()).toBeVisible();
