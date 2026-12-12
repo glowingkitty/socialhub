@@ -1,150 +1,103 @@
-# SocialHub core prototype
+# Project "SocialHub"
 
-**SocialHub is the current repository codename.** A [preliminary naming review](docs/reports/name-assessment-2026-10-11.md) recommends a more distinctive outward-facing name before launch because other social-media software and an Apple social client already use it. No rename has been chosen.
+**"SocialHub" is a temporary name and will change.**
 
-The core prototype runs a Rust/Axum API and worker, PostgreSQL through SQLx, encrypted S3 objects, a rebuildable Dragonfly cache, and a Rust CLI using the shared Rust client core. A minimal JavaScript browser client exercises the same Rust cryptography through WASM. Both OpenMLS and mls-rs remain executable candidates; no production library choice is finalized.
+Project "SocialHub" helps you stay in touch with people you've already met in person and make new friends in person. Add someone after you meet, remember where you met, and find opportunities to see them again. Events and community spaces help you meet new people face to face. The feed is for keeping up with people you know or choose to follow. It isn't a feed of recommended strangers.
 
-**Selected target, 2026-10-24:** Rust backend/workers/CLI and shared Rust client core; React/TypeScript/Vite as a static browser-rendered frontend; SwiftUI for iOS/iPadOS/macOS/watchOS. No SSR or production Node application server. The backend, worker, CLI, client workflows, migrations and acceptance tooling have been ported from Python. See the [migration evidence and limits](docs/reports/rust-migration.md). The React migration preserves the UI dummy and local fixtures; encryption/decryption, sync and full-core WASM integration are separate work. See [React migration evidence](docs/reports/react-migration.md). See the [architecture decision](docs/specs/architecture.md#confirmed-stack-and-rendering-decisions--2026-10-24) and [migration sequencing](docs/reports/rust-stack-evaluation.md#recommended-sequencing-not-additional-work-already-performed).
+## Project status
 
-A separate responsive React UI playground now implements the Figma people, posts, events, spaces, chats, contact and profile screens with browser-local fixtures. It does not connect to this API or change its security guarantees. Apple apps come later. Profile validation and detailed post moderation are deferred for the next discussion. Production public posts stay pending moderation; local fixtures are explicitly enabled and never count as real safety validation.
+**Early alpha.** Features, interfaces, and data formats change quickly. The hosted web demo uses fictional people and conversations stored in your browser. The native beta connects to a live API. The repository also includes a backend-enabled web build for development and testing.
 
-Track implemented/tested milestones and release gates in [the implementation plan](docs/implementation-plan.md). See [test evidence](docs/reports/core-validation.md), the [MLS comparison](docs/reports/mls-comparison.md), and the [native Apple crypto spike](docs/reports/apple-crypto-spike.md).
+## Try it
 
-The [2026-10-11 mindmap update](docs/specs/source-notes.md#updated-mindmap-2026-10-11) preserves proposed product features. The historical [2026-10-20 Rust stack decision](docs/reports/rust-stack-evaluation.md) records the backend decision; the [2026-10-24 architecture](docs/specs/architecture.md#confirmed-stack-and-rendering-decisions--2026-10-24) supersedes its web framework choice.
+- **Web** — Explore the browser app with sample data. [Open the web demo](https://socialhub-ui-demo.vercel.app/#people)
+- **iPhone and iPad** — Install Apple's TestFlight app, then open the beta invitation on your device. [Join on TestFlight](https://testflight.apple.com/join/fhNxjpA7)
 
-## Responsive UI playground
+## Architecture
 
-See [frontend/README.md](frontend/README.md) for the new React app, three URL-selectable color palettes, `/dev/preview` component library, local checks and captioned browser proof. The [artboard explorer](https://socialhub-ui-demo.vercel.app/dev/artboards) covers compact, phone, tablet and desktop states. Its local example data stays in browser storage. Current deployment verification is recorded in [the Vercel setup](docs/ui/vercel-setup.md). The existing crypto/browser prototype below is separate.
+- **Clients.** The native iOS, iPadOS, and macOS app uses SwiftUI. The installable web app uses React, TypeScript, and Vite. It renders in the browser. The Rust CLI provides a terminal client.
+- **Shared Rust client core.** The core handles encryption, authentication, and synchronization. The Apple app calls it through native bindings, the backend-enabled web build uses WebAssembly, and the CLI calls it directly. The hosted web demo runs on local fixtures.
+- **Rust server and worker.** The Axum API handles accounts, public content, and delivery of encrypted data. PostgreSQL stores records through SQLx, S3-compatible storage holds media objects, and Dragonfly provides caching. The worker handles jobs such as expiry and notification delivery.
 
-```bash
-pnpm --dir frontend install --frozen-lockfile
-pnpm --dir frontend dev
+## Privacy and safety
+
+These protections describe the backend-enabled clients.
+
+- **End-to-end encryption.** Private chats use Messaging Layer Security (MLS) groups. The core supports hybrid post-quantum X-Wing (X25519 plus ML-KEM-768) for MLS and for wrapping keys for recipients. It retains a classical MLS suite for compatibility. The server stores and relays ciphertext and cannot read end-to-end encrypted content. It can see metadata needed to operate the service, such as group membership, and can read public posts and material someone explicitly includes in an abuse report.
+- **Private messages.** There is no client-side safety scanning of private messages or chat attachments. Transcription and summarization process audio and text on the device. Raw audio and transcripts are never uploaded for AI processing. Sent voice messages and shared call transcripts travel end-to-end encrypted. A user's saved voice-message transcripts can also sync between their devices as encrypted records.
+- **Private profile pictures.** The app checks photos on the device before encrypting them for sharing. SocialHub receives the check result and SHA-256 digests, plus device attestation where applicable. These checks send no private image bytes to external moderation services.
+- **Known CSAM checks.** When checking public images and sampled public video frames for known child sexual abuse material, the server sends Arachnid Shield only perceptual hashes (PDQ). Shield receives no images or video frames. Public media can separately undergo external moderation.
+- **Contact discovery.** Discovery is opt-in. The client blinds eligible handles from saved contacts, fetches hash buckets, and finds exact matches on the device. It doesn't upload the raw address book.
+- **Diagnostics.** Reports use a fixed schema for counters, timings, and other operational metadata. They exclude message content, files, cryptographic keys, and authentication tokens.
+
+## On-device models
+
+| Model or technology | Current use |
+| --- | --- |
+| Whistle | Speech-to-text in supported browsers. Results are marked as rough transcripts. |
+| Desert Ant Voz and WhisperKit | Native speech-to-text. Voz is the default, with WhisperKit as a fallback. Both run through locally loaded models on Apple devices. |
+| Desert Ant Face and Moderator | Local face and safety checks for private profile images where applicable. |
+| Supertonic 3 | Optional text-to-speech download for reading chat messages aloud on web and Apple. |
+| Apple Foundation Models | On-device summaries of voice messages and calls on supported Apple Intelligence devices. A downloadable fallback summary model is planned. |
+| C2PA and IPTC | The device reads provenance metadata from the original media before preparing an upload. This is metadata inspection, separate from AI inference. |
+
+Small model downloads of up to **30 MB** can start automatically when first needed. Larger optional downloads, such as read-aloud, ask for consent and remember the choice. Apple manages delivery of its system models.
+
+## External services
+
+Integrations depend on the client and deployment configuration.
+
+| Service | Purpose and data it receives |
+| --- | --- |
+| Sightengine | Detects AI-generated imagery in public images and selected video frames. It receives image or frame bytes and no audio. |
+| Arachnid Shield | Checks known-abuse fingerprints. It receives PDQ hashes only. |
+| TypeSafe AI (Jev) and OpenRouter, when configured | Moderate selected public content and material explicitly included in reports. They can receive the text and images being evaluated. |
+| Desert Ant Labs and model download hosts | Desert Ant's licence checks can receive a random installation ID, app and platform identifiers, model and SDK versions, and licence credentials. Asset hosts receive requests for model files and ordinary connection metadata. Neither receives the input to local inference. |
+| Brevo or a configured SMTP provider | Delivers sign-in codes and other account email. It receives the recipient address and email contents. |
+| Vercel, Apple Push Notification service, and browser push services | The web host receives normal page request data. Push providers receive device routing information and notification payloads. Browser push payloads are encrypted for the receiving device. |
+| OpenStreetMap tile providers, Photon, Overpass, and Apple Maps | Provide map tiles and place lookup. Depending on the action, they receive a viewed map area, search text, or coordinates, along with connection metadata. |
+| Telegram Bot API | Fetches a sticker pack when you request an import. Telegram receives the pack name and sticker file identifiers. |
+| Call relays | STUN and TURN see connection metadata and may carry encrypted media for calls. |
+| Discord, when configured | Receives a generic notification that a diagnostics report is ready for review. |
+| Buffer | Receives public post text and media you choose to cross-post, with the Buffer credential needed to authorize the request. |
+
+## Local development
+
+Use the Rust toolchain pinned in `rust-toolchain.toml`, Node.js 24 and the pnpm version pinned in `frontend/package.json`. The API workflow also requires Docker with Compose. These commands use development defaults and synthetic data.
+
+### Web demo
+
+```sh
+rustup show active-toolchain
+cd frontend
+corepack pnpm install --frozen-lockfile
+corepack pnpm dev
 ```
 
-## Run the core prototype locally
+Open [the local web app](http://127.0.0.1:5187/). Run `corepack pnpm check` for TypeScript and localization checks and `corepack pnpm build` for a static build. The scripts fetch pinned model assets as part of setup.
 
-Requires Docker Compose, Rust, and Node/pnpm for browser checks and frontend tooling. The bootstrap installs Rust locally if needed; it downloads official Rust/tool crates and does not change shell startup files.
+### API and Rust client
 
-```bash
-scripts/bootstrap-crypto.sh
-docker compose up -d
-cp .env.example .env
+From the repository root in a separate terminal:
+
+```sh
+docker compose up -d --wait
+export SOCIALHUB_DEVELOPMENT=true SOCIALHUB_ALLOW_DEVELOPMENT_FIXTURES=true
+scripts/cargo.sh build --locked -p socialhub-server -p socialhub-cli
 scripts/cargo.sh run --locked -p socialhub-server -- init-db
 scripts/cargo.sh run --locked -p socialhub-server -- serve
 ```
 
-Open [http://localhost:8017](http://localhost:8017). API behavior is described in [the client specification](docs/specs/api-clients.md) and exercised in [Rust integration tests](crates/socialhub-server/tests/parity.rs). Services bind to localhost: PostgreSQL 5457, Dragonfly 6387, S3 9017, app 8017. Garage is a local S3 substitute; production storage configuration is separate. The default secrets are development fixtures. Use TLS and configured credentials outside localhost.
+The API listens on `http://localhost:8017` with local PostgreSQL, Dragonfly, and Garage S3 services. Development sign-in codes appear in `.local/development-mailbox/`. In another terminal, run `target/debug/socialhub --help` to explore the CLI. The `worker --interval 5` subcommand runs background jobs if your change exercises them.
 
-Schema changes use SQLx migrations in `crates/socialhub-server/migrations/`. `init-db` creates a bucket and upgrades development schemas. The initial migration also adopts the previous Alembic 0001 schema without replacing stored keys/data; an upgrade fixture checks this. Review and back up deployment data before running `socialhub-server migrate` with its configured credentials.
+### Apple kit
 
-To process message/object expiry and notification outbox entries:
+Build the shared Swift package with `swift build --package-path apple/SocialHubKit`. The native app uses Xcode, XcodeGen, and the Rust Apple bridge. [Apple development notes](apple/README.md)
 
-```bash
-scripts/cargo.sh run --locked -p socialhub-server -- maintain
-# Or run continuous maintenance:
-scripts/cargo.sh run --locked -p socialhub-server -- worker --interval 5
-```
+## Contributing
 
-Schedule maintenance regularly in a deployment. There is no deployed backend infrastructure, SMTP provider, billing integration or moderation provider in this prototype. The separate static UI testing site uses browser-local fixtures. Dev email codes are stored in `.local/development-mailbox/<verification_id>` with restricted file permissions; the API never returns the code. SMTP supports STARTTLS when configured.
+For ordinary bugs or proposals, open an issue before starting a large change. Include the client, version or commit, and steps to reproduce with synthetic data. Keep pull requests focused and describe how you checked the change. Send vulnerabilities privately using the [security policy](SECURITY.md).
 
-## CLI journeys
+## License
 
-Build the binaries with `scripts/cargo.sh build --locked -p socialhub-cli -p socialhub-server`; they are written to `target/debug/socialhub` and `target/debug/socialhub-server`. The commands below exercise the development prototype. Free `socialhub signup` remains a product CLI command and must confirm email ownership; the current prototype uses separate `email-code` and `signup` steps. `socialhub login` stays separate for returning/additional devices, with browser QR/link approval intended to be folded into it. Payment and validated profile completion happen later before in-app discoverability; basic encrypted chat remains free. Routine device/key/history sync will be automatic, with device revocation in browser Security settings. The proposed production rule that free accounts are hidden from discovery and can initiate a connection only through a payer invite or another user's QR is **not implemented** in this prototype; the earlier five-free-requests proposal is superseded.
-
-Passwords and email codes are prompted, never passed as command arguments. Each session file contains an encrypted device journal and public credential-wrapper metadata. Choose a separate `SOCIALHUB_SESSION` path for another account/device. A lock and atomic fsync/replacement protect the CLI journal. Avoid copying a live journal to another device; fresh login creates a new device identity.
-
-```bash
-export SOCIALHUB_SESSION=.local/client/alice.json
-target/debug/socialhub email-code alice@example.test
-# Read the local development mailbox or delivered email.
-target/debug/socialhub signup alice@example.test alice VERIFICATION_UUID
-target/debug/socialhub add-contact "A friend" --phone +491234567
-target/debug/socialhub contacts
-target/debug/socialhub import-contacts contacts.vcf
-target/debug/socialhub import-signal 'https://signal.me/#p/+491234567' 'A Signal contact'
-```
-
-Contacts use the full model of the web demo and sync across devices (see [contact sync](docs/specs/contact-sync.md)): `socialhub contacts add|edit|show|delete|sync|photo`, `--offline` for queued edits, `--json-file` to keep private fields out of process arguments. `SOCIALHUB_API_URL` replaces `--api-url`. An optional recovery key (`socialhub recovery-key create`, then `socialhub recover EMAIL` on a fresh device, with an emailed code) helps if the password is forgotten. A new device gets the account's key material only after an email code, a passkey or pairing (`socialhub key-releases` lists every release); see [account recovery](docs/specs/account-recovery.md).
-
-A Signal username QR may contain an opaque identifier, not a phone number. Import preserves the actual link, contacts nobody, and creates no SocialHub relationship.
-
-```bash
-target/debug/socialhub connect BOB_ACCOUNT_UUID
-target/debug/socialhub requests
-target/debug/socialhub accept REQUEST_UUID
-target/debug/socialhub share-keys
-target/debug/socialhub connection-code
-target/debug/socialhub verify-connection BOB_ACCOUNT_UUID
-```
-
-Opening/scanning a connection link preselects the person; sending and accepting remain explicit actions. The QR fragment includes an identity fingerprint, not a private audience/master key. A one-way scan verifies that displayed identity to the scanner; compare reciprocally for mutual verification. Remote discovery starts with directory trust and pinned identities; an unexpected identity change stops processing.
-
-```bash
-target/debug/socialhub development-entitlement
-target/debug/socialhub post 'Hello friends' --audience met
-target/debug/socialhub feed
-target/debug/socialhub post 'Reply' --parent PARENT_POST_UUID
-target/debug/socialhub replies PARENT_POST_UUID
-```
-
-The entitlement command works only with both development flags. Public is the reply default. Private publishing is text-only in this client; media processing will be designed next. The server does not implement a general proof that arbitrary encrypted payloads contain approved media.
-
-```bash
-target/debug/socialhub chat-create BOB_ACCOUNT_UUID CAROL_ACCOUNT_UUID
-target/debug/socialhub chat-send CHAT_UUID 'Hello'
-target/debug/socialhub chat-history CHAT_UUID
-target/debug/socialhub chat-sync CHAT_UUID
-target/debug/socialhub chat-add CHAT_UUID CAROL_ACCOUNT_UUID
-target/debug/socialhub chat-remove CHAT_UUID CAROL_ACCOUNT_UUID
-target/debug/socialhub retry
-target/debug/socialhub send-file CHAT_UUID ./photo.jpg
-target/debug/socialhub download-file CHAT_UUID MESSAGE_UUID ./download.jpg
-```
-
-Images and videos use chunked end-to-end encrypted media instead (`socialhub media send CHAT_ID clip.mp4 --preview thumb.jpg`, `media download … --range OFFSET:LEN`, `media post …`, `media resume`), up to 2 GiB; see [media](docs/specs/media.md).
-
-Chat is available on the free account. Daily message limits are 50/500/1,500 for free/basic/creator. Upload reservation limits are 1/4/10 GiB daily, measured as encrypted object bytes, enforced in PostgreSQL. Contact attachments have a provisional 50 MiB persistent storage budget. The prototype file limit is 4 MiB plaintext; larger videos need chunked streaming encryption. Original filenames travel only inside encrypted manifests. Chats/media are not automatically scanned.
-
-## Recovery
-
-Fresh password login restores the same master, persistent contacts/posts, and granted recent chat archive; it never generates an empty replacement vault. Browser users can enroll a PRF-capable passkey after signup and then log in with that passkey. Virtual-authenticator PRF is tested; physical authenticator coverage and passkey-first signup remain release work.
-
-```bash
-export SOCIALHUB_SESSION=.local/client/new-device.json
-target/debug/socialhub login alice@example.test
-# Alternatively, approve a separate CLI from the authenticated browser:
-export SOCIALHUB_SESSION=.local/client/paired-cli.json
-target/debug/socialhub pair
-```
-
-Pairing sends only a recipient-encrypted packet through the service. The CLI owns the ephemeral private receiving key; the browser checks the fragment's target key. Approval expires after five minutes and is acknowledged after local persistence. Pairing's prompted password protects this local journal, not the account's server credential wrapper.
-
-A fresh device can read recent history immediately. CLI sessions renew expired authentication tokens without replacing their journal. For live MLS sending, the chat owner adds its published device package using `chat-add CHAT_UUID ACCOUNT_UUID --device-id DEVICE_UUID`. If the owner lost its live state, `chat-recover CHAT_UUID` explicitly creates a fresh MLS group, preserves archive access, and invites peers with available packages. An unavailable peer/device remains pending enrollment. Do not restore old sending ratchets from account recovery.
-
-The server retains messages for 30 days and chat attachments for seven days. Reading/syncing retains messages in the encrypted local journal. An older message never downloaded before server expiry cannot be reconstructed. A surviving device can relay its local archive to another device of the same account:
-
-```bash
-target/debug/socialhub history-export CHAT_UUID > encrypted-transfer.json
-target/debug/socialhub history-import encrypted-transfer.json
-```
-
-Transfer chunks are owner-only, independently encrypted objects with a one-hour expiry. The manifest is encrypted with the owner master; import is idempotent and copies no live MLS state. It preserves old messages, not already-expired attachments. Contacts, posts and their audience grants never inherit chat TTL.
-
-## Verify
-
-The full suite runs in an E2B sandbox, never on the shared dev server and never in GitHub Actions
-(disabled, owner rule 23 Nov 2026): commit, then `scripts/e2b.sh rust-test` (Postgres, Dragonfly
-and Garage S3 are started inside the sandbox), `scripts/e2b.sh rust-lint`, `scripts/e2b.sh web-core`
-or `scripts/e2b.sh bench`; see AGENTS.md "Testing and CI". Locally, while debugging, run one filtered test:
-
-```bash
-docker compose up -d
-scripts/cargo.sh test --locked -p socialhub-server --test parity hundred_readers_thousand_posts
-scripts/cargo.sh run --release --example compare
-```
-
-Tests need local services and built native/WASM artifacts. They use isolated PostgreSQL schemas and S3 buckets, not production accounts. The scaling fixture measures post/grant/query growth with 100 synthetic admitted readers and 1,000 real encrypted API publications; it is not a concurrent load/capacity claim. Results and remaining gates are documented in [core validation](docs/reports/core-validation.md).
-
-## Licence
-
-SocialHub is planned to be released under the AGPL-3.0. Whether it is "-only" or "-or-later" is still undecided. The repository is not published yet and has no `LICENSE` file yet. See the [licence decision and dependency audit](docs/reports/licence-agpl.md).
+The repository license is pending. This project has no top-level `LICENSE` file yet. Third-party components retain their own licenses.
