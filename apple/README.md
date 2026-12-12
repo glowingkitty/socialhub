@@ -246,17 +246,19 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ### Background read-aloud
 
-- Web and Apple continue the mixed text and voice queue. Both expose sender-only
-  system metadata and move between messages with the available system transport
-  controls. The first unread voice message also offers the read-aloud action.
-- iOS/iPadOS use the native background audio capability, including when locked.
-  Browser background execution depends on the tab, browser and OS. This platform
-  limitation and the fallback are documented in [Background read-aloud](../docs/specs/read-aloud.md).
-- Written but unrun. `ReadAloudTests` covers original voice selection, message
-  skips and interruption resume policy. `ReadAloudUITests.testReadAloudAdvancesAcrossMessagesWhileHomeIsVisible`
-  exercises real native playback with deterministic synthesis output. The
-  screenshot reference is `read-aloud-background-playing`. Device lock-screen,
-  call and route behavior still require device verification.
+- Apple read-aloud advances through received messages and uses the original audio
+  when it reaches a voice message. Web and Apple both play recorded voice messages.
+  Mixed read-aloud and the Supertonic download are Apple-only by owner request.
+- iOS/iPadOS use native background audio, including when locked. The system media
+  controls show the current sender and offer transport controls. See
+  [Background read-aloud](../docs/specs/read-aloud.md).
+- Written but unrun. `ReadAloudTests` checks that outgoing text and voice are excluded.
+  `ReadAloudUITests` checks the outgoing bubble and the incoming control. The outgoing
+  screenshot reference is `chat-outgoing-message`. Its counterpart on web also shows no
+  read-aloud button. Native-only incoming controls and model settings are intentional.
+- `DetailNavigationUITests` checks equal tab sizes and keeps the existing event/profile
+  screenshots. The full-width and split tab bars use five equal tabs on web and Apple.
+  The web People header links to TestFlight as an installation entry point.
 
 ### 12 December TestFlight feedback
 

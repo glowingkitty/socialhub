@@ -6,14 +6,21 @@ final class ReadAloudTests: XCTestCase {
         let start = Message(id: "start", authorId: "a", text: "Start here", time: "")
         let voice = Message(id: "voice", authorId: "b", text: "A voice transcript must not be spoken", time: "",
                             media: [ChatMedia(kind: .audio, width: 1, height: 1)])
-        let end = Message(id: "end", authorId: "me", text: "I’ll be there", time: "")
+        let own = Message(id: "own", authorId: "me", text: "I’ll be there", time: "")
+        let ownVoice = Message(id: "own-voice", authorId: "me", text: "", time: "",
+                               media: [ChatMedia(kind: .audio, width: 1, height: 1)])
+        let end = Message(id: "end", authorId: "a", text: "See you soon", time: "")
         let chat = Conversation(id: "chat", personIds: ["a", "b"], title: "Chat", unread: 2,
-                                messages: [start, voice, end])
+                                messages: [start, own, voice, ownVoice, end])
         XCTAssertEqual(ReadAloud.messageIDs(in: chat, startingAt: "start"), ["start", "voice", "end"])
         XCTAssertEqual(ReadAloud.messageIDs(in: chat, startingAt: "voice"), ["voice", "end"])
+        XCTAssertTrue(ReadAloud.messageIDs(in: chat, startingAt: "own").isEmpty)
+        XCTAssertTrue(ReadAloud.messageIDs(in: chat, startingAt: "own-voice").isEmpty)
+        XCTAssertNil(ReadAloud.content(own))
+        XCTAssertTrue(ReadAloud.clips(for: ownVoice).isEmpty)
         XCTAssertEqual(ReadAloud.content(voice), .voice([0]))
         XCTAssertNil(ReadAloud.text(voice))
-        XCTAssertEqual(ReadAloud.content(end), .speech("I’ll be there"))
+        XCTAssertEqual(ReadAloud.content(end), .speech("See you soon"))
         var expired = start
         expired.expiresAt = Date(timeIntervalSince1970: 100)
         XCTAssertNil(ReadAloud.content(expired, now: Date(timeIntervalSince1970: 101)))

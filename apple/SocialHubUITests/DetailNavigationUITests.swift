@@ -12,13 +12,16 @@ final class DetailNavigationUITests: SocialHubUITestCase {
     private var phone: Bool { device == "iphone" }
 
     private func expectTabBar(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        var widths: [CGFloat] = []
         for name in ["people", "posts", "events", "spaces", "chats"] {
             let tab = app.buttons["tab-\(name)"]
             waitFor(tab, file: file, line: line)
             XCTAssertTrue(tab.isHittable, "tab usable on a detail screen", file: file, line: line)
             XCTAssertGreaterThanOrEqual(tab.frame.width, 44, file: file, line: line)
             XCTAssertGreaterThanOrEqual(tab.frame.height, 44, file: file, line: line)
+            widths.append(tab.frame.width)
         }
+        XCTAssertEqual(widths.min()!, widths.max()!, accuracy: 1, file: file, line: line)
     }
 
     private func expectHeader(_ app: XCUIApplication, back: String, file: StaticString = #filePath, line: UInt = #line) {

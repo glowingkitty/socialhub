@@ -19,13 +19,6 @@ struct BottomNav: View {
     static let maxWidth: CGFloat = 374
     static let splitWidth: CGFloat = 256
 
-    private func tabWidth(_ item: AppSection) -> CGFloat? {
-        guard widthLimit == Self.splitWidth else { return nil }
-        let usableWidth = Self.splitWidth - 2 * CGFloat(DesignTokens.navInset) - 2
-        let regularWidth = usableWidth / 5.55
-        return item == .spaces ? regularWidth * 1.55 : regularWidth
-    }
-
     var body: some View {
         HStack(spacing: 0) {
             ForEach(AppSection.tabs) { item in
@@ -41,7 +34,6 @@ struct BottomNav: View {
                     }
                     .foregroundStyle(current ? theme.accent : theme.controlMuted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .frame(width: tabWidth(item))
                     .background {
                         if current {
                             Capsule().fill(theme.accentSoft)

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Selects locally visible text for native speech playback.
+/// Selects locally visible incoming messages for native speech playback.
 public enum ReadAloud {
     public enum Content: Equatable, Sendable {
         case speech(String)
@@ -8,7 +8,7 @@ public enum ReadAloud {
     }
 
     public static func content(_ message: Message, now: Date = Date()) -> Content? {
-        guard message.system == nil, message.call == nil, message.callTranscript == nil, message.callSummary == nil,
+        guard message.authorId != "me", message.system == nil, message.call == nil, message.callTranscript == nil, message.callSummary == nil,
               message.details?.deleted != true,
               message.details?.expiry.map({ $0.status == .opened && !$0.expired(at: now) }) ?? true,
               message.expiresAt.map({ $0 > now }) ?? true else { return nil }
@@ -25,7 +25,7 @@ public enum ReadAloud {
 
     public static func messageIDs(in chat: Conversation, startingAt id: String) -> [String] {
         guard let start = chat.messages.firstIndex(where: { $0.id == id }), content(chat.messages[start]) != nil else { return [] }
-        return chat.messages[start...].map(\.id)
+        return chat.messages[start...].filter { $0.authorId != "me" }.map(\.id)
     }
 
     public struct Clip: Equatable, Sendable {

@@ -247,6 +247,7 @@ export const STATES = [
     ["chat-preview-video", "ChatListItem", "videoOnly", ".excerpt"],
     ["chat-preview-file", "ChatListItem", "fileCaption", ".excerpt"],
     ["chat-preview-deleted", "ChatListItem", "deleted", ".excerpt"],
+    ["chat-outgoing-message", "MessageBubble", "outgoing", ".bubble-footer"],
     ["chat-older-message", "MessageBubble", "older", "time"],
     ["chat-older-list", "ChatListItem", "older", "time"],
     ["chat-bubble-deleted", "MessageBubble", "deleted", ".deleted-message"],

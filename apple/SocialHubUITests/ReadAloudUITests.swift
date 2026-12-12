@@ -1,4 +1,4 @@
-// Web counterpart: read-aloud.spec.ts and the read-aloud states in apple-reference.mjs.
+// The web counterpart uses original voice playback only. See chat-first-unread in apple-reference.mjs.
 import XCTest
 
 final class ReadAloudUITests: SocialHubUITestCase {
@@ -30,6 +30,19 @@ final class ReadAloudUITests: SocialHubUITestCase {
         XCTAssertTrue(speak.wait(for: \.label, toEqual: "Speak message", timeout: 7))
         XCTAssertTrue(text.exists)
         snapshot(app, "\(device)-light-chat-read-aloud-complete")
+    }
+
+    func testOutgoingMessageHasNoReadAloudButton() {
+        let app = launch(section: "chats", extra: ["-SHChatMessageState", "outgoing", "-SHTestReadAloudDownload"])
+        let chat = app.buttons["chat-christopher"]
+        waitFor(chat)
+        chat.tap()
+        let own = app.descendants(matching: .any)["chat-message-row-message-state-fixture"]
+        waitFor(own)
+        XCTAssertTrue(own.staticTexts["Hey there, how are you?"].exists)
+        XCTAssertFalse(own.buttons["read-aloud-message"].exists)
+        waitFor(app.buttons.matching(identifier: "read-aloud-message").firstMatch)
+        snapshot(app, "\(device)-light-chat-outgoing-message")
     }
 
     func testSpeakMessagePromptsForTheOptionalModel() {
