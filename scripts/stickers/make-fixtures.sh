@@ -2,7 +2,7 @@
 # Generates the synthetic sticker fixtures used by tests (docs/specs/stickers.md "Tests").
 # Everything is drawn by this script (ffmpeg test patterns and a hand-written Lottie file):
 # no third-party stickers. Output: frontend/tests/fixtures/stickers/ (also used by the Rust
-# server tests). Re-run only to change the fixtures; the results are committed.
+# server tests). The video is generated when needed and stays out of Git.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=frontend/tests/fixtures/stickers
@@ -14,13 +14,15 @@ disc() { # $1 = r,g,b  $2 = radius expression
   echo "format=rgba,geq=r='$(cut -d, -f1 <<<"$1")':g='$(cut -d, -f2 <<<"$1")':b='$(cut -d, -f3 <<<"$1")':a='if(lte(hypot(X-W/2,Y-H/2),$2),255,0)'"
 }
 
+# Video sticker: WEBM VP9 with alpha, 512 px, 2 s at 30 fps, no audio, the disc pulsing.
+ff -f lavfi -i "color=c=black@0:s=512x512:r=30:d=2,$(disc 230,120,40 '120+80*sin(2*PI*T)')" \
+  -c:v libvpx-vp9 -pix_fmt yuva420p -auto-alt-ref 0 -b:v 200k -an "$out/video.webm"
+[[ "${1:-}" != --video-only ]] || exit 0
+
 # Static WebP (Telegram's static sticker format): 512 px, transparent outside the disc.
 ff -f lavfi -i "color=c=black@0:s=512x512:d=1,$(disc 40,170,120 200)" -frames:v 1 -c:v libwebp -lossless 1 "$out/static.webp"
 # Its 128 px thumbnail.
 ff -i "$out/static.webp" -vf scale=128:128 -c:v libwebp "$out/static-thumb.webp"
-# Video sticker: WEBM VP9 with alpha, 512 px, 2 s at 30 fps, no audio, the disc pulsing.
-ff -f lavfi -i "color=c=black@0:s=512x512:r=30:d=2,$(disc 230,120,40 '120+80*sin(2*PI*T)')" \
-  -c:v libvpx-vp9 -pix_fmt yuva420p -auto-alt-ref 0 -b:v 200k -an "$out/video.webm"
 ff -f lavfi -i "color=c=black@0:s=128x128:d=1,$(disc 230,120,40 50)" -frames:v 1 -c:v libwebp "$out/video-thumb.webp"
 
 # Animated TGS: gzipped Lottie JSON (512 px, 60 frames at 30 fps), a purple disc scaling.

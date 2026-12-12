@@ -14,7 +14,11 @@ q=(-hide_banner -loglevel error -y)
 ffmpeg "${q[@]}" -f lavfi -i testsrc2=size=1920x1080:rate=30 -f lavfi -i sine=frequency=440:sample_rate=44100 \
   -t 1.5 -c:v libx265 -x265-params log-level=error:crf=36 -tag:v hvc1 -pix_fmt yuv420p -c:a aac -b:a 64k \
   -f mov "$tmp/hevc.mov"
-ffmpeg "${q[@]}" -display_rotation:v:0 -90 -i "$tmp/hevc.mov" -c copy -tag:v hvc1 -f mov "$out/iphone-hevc.mov"
+if [[ "$(ffmpeg -hide_banner -h full 2>/dev/null)" == *-display_rotation* ]]; then
+  ffmpeg "${q[@]}" -display_rotation:v:0 -90 -i "$tmp/hevc.mov" -c copy -tag:v hvc1 -f mov "$out/iphone-hevc.mov"
+else
+  ffmpeg "${q[@]}" -i "$tmp/hevc.mov" -c copy -metadata:s:v:0 rotate=-90 -tag:v hvc1 -f mov "$out/iphone-hevc.mov"
+fi
 
 # H.264 High, 1280×720 at 30 fps, AAC, index at the front.
 ffmpeg "${q[@]}" -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=660:sample_rate=44100 \

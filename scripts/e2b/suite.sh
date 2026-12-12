@@ -43,8 +43,21 @@ frontend_deps() {
 }
 browsers() { # $@: browser names
   frontend_deps
+  video_fixtures
   step "Playwright browsers: $*"
   pn exec playwright install --with-deps "$@"
+}
+video_fixtures() {
+  local clips=frontend/tests/fixtures/video sticker=frontend/tests/fixtures/stickers/video.webm
+  [[ -s "$clips/h264.mp4" && -s "$clips/iphone-hevc.mov" && -s "$sticker" ]] && return 0
+  step "Generate synthetic video fixtures"
+  command -v ffmpeg >/dev/null || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg >/dev/null
+  if [[ ! -s "$clips/h264.mp4" || ! -s "$clips/iphone-hevc.mov" ]]; then
+    bash frontend/scripts/make-video-fixtures.sh
+  fi
+  if [[ ! -s "$sticker" ]]; then
+    bash scripts/stickers/make-fixtures.sh --video-only
+  fi
 }
 rust_toolchain() {
   step "Rust toolchain (rust-toolchain.toml)"
@@ -89,7 +102,7 @@ run_suite() {
       [[ $# -gt 0 ]] || set -- tests/components tests/flows
       PW_WORKERS=1 playwright_specs only "$@" ;;
     rust-lint)
-      rust_toolchain
+      rust_toolchain; video_fixtures
       step "cargo fmt"; cargo fmt --all -- --check
       step "clippy"; cargo clippy --all-targets --locked -- -D warnings
       step "wasm32 check"
