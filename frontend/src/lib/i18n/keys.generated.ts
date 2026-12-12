@@ -1396,6 +1396,7 @@ export interface MessageParams {
   "composer.whatThisMeans": undefined;
   "composer.yourProjects": undefined;
   "crosspost.a11yChannel": { "channel": string | number; "detail": string | number };
+  "crosspost.a11yOpen": { "destination": string | number };
   "crosspost.a11yRetry": { "channel": string | number };
   "crosspost.a11yStatus": undefined;
   "crosspost.a11yStatusDirect": undefined;
@@ -1496,7 +1497,6 @@ export interface MessageParams {
   "crosspost.statusFailed": undefined;
   "crosspost.statusFailedReason": { "reason": string | number };
   "crosspost.statusOnlyYou": undefined;
-  "crosspost.statusOnlyYouSmall": undefined;
   "crosspost.statusPublishing": undefined;
   "crosspost.statusQueued": undefined;
   "crosspost.statusQueuedFor": { "date": string | number };

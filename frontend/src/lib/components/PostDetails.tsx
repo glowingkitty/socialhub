@@ -3,12 +3,12 @@ import { crosspostResults } from "#lib/crosspost";
 import { t } from "#lib/i18n";
 import type { Post } from "#lib/types";
 import AudienceIcon from "./AudienceIcon";
-import CrosspostStatus, { CrosspostLinks } from "./CrosspostStatus";
+import CrosspostStatus, { CrosspostLinks, postPermalink } from "./CrosspostStatus";
 import { AUDIENCE_CHOICES } from "./PostAudienceDialog";
 
 export function hasExternalPosts(post: Post, own: boolean) {
   return post.audience === "public" && (
-    !!post.crosspostLinks?.some(({ url }) => /^https?:\/\//i.test(url)) ||
+    !!post.crosspostLinks?.some(({ url }) => postPermalink(url)) ||
     (own && !!(crosspostResults[post.id] ?? post.crossposts)?.some(({ status }) => status === "sent"))
   );
 }

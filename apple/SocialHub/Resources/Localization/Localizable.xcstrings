@@ -24870,6 +24870,23 @@
       },
       "comment": "Accessibility label of a channel row"
     },
+    "crosspost.a11yOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open post on %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitrag auf %1$@ öffnen"
+          }
+        }
+      }
+    },
     "crosspost.a11yRetry": {
       "extractionState": "manual",
       "localizations": {
@@ -26777,30 +26794,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "only you see this"
+            "value": "Only you see this"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "nur du siehst das"
-          }
-        }
-      }
-    },
-    "crosspost.statusOnlyYouSmall": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "· only you see this"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "· nur du siehst das"
+            "value": "Nur du siehst das"
           }
         }
       }

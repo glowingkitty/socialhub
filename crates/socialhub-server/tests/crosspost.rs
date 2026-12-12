@@ -326,7 +326,7 @@ fn a_public_post_goes_to_the_chosen_buffer_channels_and_the_key_stays_private() 
         .unwrap();
     let masto = row(&result, "c_masto");
     assert_eq!(masto["status"], "queued");
-    assert_eq!(masto["label"], "Mastodon · Me on Mastodon");
+    assert_eq!(masto["label"], "Mastodon · me");
     assert!(masto["due_at"]
         .as_str()
         .unwrap()

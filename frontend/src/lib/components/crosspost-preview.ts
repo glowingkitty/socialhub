@@ -123,7 +123,9 @@ export function previewApi(start: BufferView = { connected: false }, delay = 250
 
 /** A post's results with one failure, for the status preview. */
 export const previewResults: Crosspost[] = [
-  { channel_id: "ch_mastodon", service: "mastodon", label: "Mastodon · Ada on Mastodon", mode: "now", status: "sent" },
-  { channel_id: "ch_bluesky", service: "bluesky", label: "Bluesky · ada.example.org", mode: "queue", status: "queued", due_at: "2026-12-06T09:00:00Z" },
+  { channel_id: "ch_instagram", service: "instagram", label: "Instagram · @ada.makes", mode: "now", status: "sent", url: "https://example.test/instagram/post/1" },
+  { channel_id: "ch_mastodon", service: "mastodon", label: "Mastodon · @ada@example.social", mode: "now", status: "sent", url: "https://example.test/mastodon/post/1" },
+  { channel_id: "ch_bluesky", service: "bluesky", label: "Bluesky · ada.example.org", mode: "now", status: "sent", url: "https://example.test/bluesky/post/1" },
+  { channel_id: "ch_bluesky_queued", service: "bluesky", label: "Bluesky · studio.example.org", mode: "queue", status: "queued", due_at: "2026-12-06T09:00:00Z" },
   { channel_id: "ch_linkedin", service: "linkedin", label: "LinkedIn · Ada Example", mode: "now", status: "failed", message: "LinkedIn posts cannot exceed 3000 characters." },
 ];

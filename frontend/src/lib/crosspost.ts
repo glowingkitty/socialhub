@@ -196,11 +196,18 @@ export function bufferError(error: unknown, fallback = t("crosspost.errorReach")
   return fallback;
 }
 
-/** "Queued for 6 Dec, 09:00", "Sent", "Failed: …" for one result. */
-export function statusText(result: Crosspost): string {
+/** Row labels are stored as "Platform · account". Older posts may only have a display name. */
+export function accountLabel(row: Crosspost): string {
+  const platform = serviceName(row.service);
+  const prefix = `${platform} · `;
+  const label = row.label.trim();
+  return label === platform || label === row.service ? "" : label.startsWith(prefix) ? label.slice(prefix.length) : label;
+}
+
+/** Delivery detail only while publication is incomplete or failed. */
+export function statusText(result: Crosspost): string | undefined {
   switch (result.status) {
-    case "sent": if (isDirect(result.service)) return t("crosspost.statusSent");
-      return result.mode === "now" ? t("crosspost.statusSentNow") : t("crosspost.statusSent");
+    case "sent": return;
     case "queued": return result.message ?? (result.due_at
       ? t("crosspost.statusQueuedFor", { date: new Date(result.due_at).toLocaleString(language() === "en" ? "en-GB" : locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })
       : t(result.mode === "now" ? "crosspost.statusPublishing" : "crosspost.statusQueued"));

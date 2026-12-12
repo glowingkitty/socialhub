@@ -855,10 +855,11 @@ impl<T: Transport> Client<T> {
                     || !matches!(channel["service"].as_str(), Some("discord" | "telegram")),
                 "crosspost_destination_now_only"
             );
-            let label = match (
-                channel["name"].as_str(),
-                platform(channel["service"].as_str().unwrap_or("")),
-            ) {
+            let account = channel["handle"]
+                .as_str()
+                .filter(|handle| !handle.trim().is_empty())
+                .or_else(|| channel["name"].as_str());
+            let label = match (account, platform(channel["service"].as_str().unwrap_or(""))) {
                 (Some(name), Some(rules)) => format!("{} · {name}", rules.name),
                 (Some(name), None) => name.to_owned(),
                 _ => channel["service"].as_str().unwrap_or("").to_owned(),

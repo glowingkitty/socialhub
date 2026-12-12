@@ -188,15 +188,50 @@ for (const [mode, variant] of [['now', 'crosspostPublic'], ['queue', 'crosspostQ
   });
 }
 
-test('Status on the own post: sent, queued and failed with the reason; retry', async ({ page }) => {
+test('Status on the own post: platform, account, open, queued and failed delivery', async ({ page }) => {
   await preview(page, 'CrosspostStatus');
   const status = page.getByRole('region', { name: 'Also posted through Buffer (only you see this)' });
-  await expect(status.locator('[data-channel=ch_mastodon]')).toContainText('Sent to Buffer to post now');
-  await expect(status.locator('[data-channel=ch_bluesky]')).toContainText('In your Buffer queue for 6 Dec');
+  await expect(status.getByRole('heading', { name: 'Also posted through Buffer' })).toBeVisible();
+  await expect(status.getByText('Only you see this')).toBeVisible();
+  await expect(status.locator('[data-status=sent] .crosspost-delivery-state')).toHaveCount(0);
+  for (const [service, account] of [['instagram', '@ada.makes'], ['mastodon', '@ada@example.social'], ['bluesky', 'ada.example.org']]) {
+    const row = status.locator(`[data-channel=ch_${service}]`);
+    await expect(row.locator('.crosspost-status-label')).toHaveText(account);
+    if (process.env.VITE_SOCIALHUB_MEDIA !== 'none') {
+      await expect(row.locator(`.crosspost-platform-icon[data-service=${service}]`)).toHaveCSS('mask-image', /url/);
+    }
+    await expect(row.getByRole('button', { name: /Open post on/ })).toHaveText('Open');
+  }
+  await page.context().route('https://example.test/mastodon/post/1', route => route.fulfill({ body: 'Mastodon post' }));
+  const open = status.getByRole('button', { name: 'Open post on Mastodon · @ada@example.social' });
+  await open.focus();
+  const [destination] = await Promise.all([page.waitForEvent('popup'), open.press('Enter')]);
+  await expect(destination).toHaveURL('https://example.test/mastodon/post/1');
+  await destination.close();
+
+  const queued = status.locator('[data-channel=ch_bluesky_queued]');
+  await expect(queued).toContainText('In your Buffer queue for 6 Dec');
+  await expect(queued.getByRole('button')).toHaveCount(0);
   const linkedin = status.locator('[data-channel=ch_linkedin]');
   await expect(linkedin).toHaveAttribute('data-status', 'failed');
   await expect(linkedin).toContainText('Failed: LinkedIn posts cannot exceed 3000 characters.');
   await linkedin.getByRole('button', { name: 'Retry LinkedIn · Ada Example' }).click();
   await expect(linkedin).toHaveAttribute('data-status', 'sent');
   await expect(linkedin.getByRole('button')).toHaveCount(0);
+});
+
+test('Post details shows private crosspost states only to the author', async ({ page }) => {
+  await preview(page, 'PostCard', 'ownCrossposts');
+  await page.getByRole('button', { name: 'Post details' }).click();
+  const details = page.getByRole('dialog', { name: 'Post details' });
+  await expect(details.getByText('Only you see this')).toBeVisible();
+  await expect(details.getByText('@ada.makes')).toBeVisible();
+  await expect(details.getByRole('button', { name: /Open post on/ })).toHaveCount(3);
+
+  await preview(page, 'PostCard', 'externalPost');
+  await page.getByRole('button', { name: 'Post details' }).click();
+  await expect(details.getByRole('heading', { name: 'Also posted on' })).toBeVisible();
+  await expect(details.getByRole('button', { name: /Open post on/ })).toHaveCount(3);
+  await expect(details.getByText('Only you see this')).toHaveCount(0);
+  await expect(details.locator('.crosspost-delivery-state')).toHaveCount(0);
 });

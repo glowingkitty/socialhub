@@ -2813,6 +2813,8 @@ extension L10n {
     public enum Crosspost {
         /// {channel}, {detail}
         public static func a11yChannel(channel: String, detail: String) -> String { L10n.format("crosspost.a11yChannel", "%1$@, %2$@", [L10n.Arg.string(channel), L10n.Arg.string(detail)]) }
+        /// Open post on {destination}
+        public static func a11yOpen(destination: String) -> String { L10n.format("crosspost.a11yOpen", "Open post on %1$@", [L10n.Arg.string(destination)]) }
         /// Retry {channel}
         public static func a11yRetry(channel: String) -> String { L10n.format("crosspost.a11yRetry", "Retry %1$@", [L10n.Arg.string(channel)]) }
         /// Also posted through Buffer (only you see this)
@@ -3011,10 +3013,8 @@ extension L10n {
         public static var statusFailed: String { L10n.string("crosspost.statusFailed", "Failed") }
         /// Failed: {reason}
         public static func statusFailedReason(reason: String) -> String { L10n.format("crosspost.statusFailedReason", "Failed: %1$@", [L10n.Arg.string(reason)]) }
-        /// only you see this
-        public static var statusOnlyYou: String { L10n.string("crosspost.statusOnlyYou", "only you see this") }
-        /// · only you see this
-        public static var statusOnlyYouSmall: String { L10n.string("crosspost.statusOnlyYouSmall", "· only you see this") }
+        /// Only you see this
+        public static var statusOnlyYou: String { L10n.string("crosspost.statusOnlyYou", "Only you see this") }
         /// Buffer is publishing this post…
         public static var statusPublishing: String { L10n.string("crosspost.statusPublishing", "Buffer is publishing this post…") }
         /// In your Buffer queue

@@ -1,36 +1,52 @@
 .crosspost-status {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   margin: 8px 0;
   padding: 10px 12px;
   border-radius: 14px;
   background: var(--surface-soft);
   font-size: .85rem;
 }
-.crosspost-status-head { font-weight: 600; }
-.crosspost-status ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.crosspost-status-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.crosspost-status-head { margin: 0; font-size: inherit; font-weight: 600; }
+.crosspost-status ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .crosspost-status li {
   display: grid;
-  grid-template-columns: 28px 1fr auto;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  min-height: 40px;
+  min-height: 48px;
 }
+.crosspost-status li + li { border-top: 1px solid var(--line); }
+.crosspost-platform-icon {
+  display: block;
+  width: 30px;
+  height: 30px;
+  justify-self: center;
+  background: #000;
+  mask: no-repeat center / contain;
+}
+[data-theme=dark] .crosspost-platform-icon { background: #fff; }
+.crosspost-platform-icon[data-service=bluesky] { background: #1185fe; }
+.crosspost-platform-icon[data-service=mastodon] { background: #6364ff; }
+.crosspost-platform-icon[data-service=facebook] { background: #0866ff; }
+.crosspost-platform-icon[data-service=linkedin] { background: #0a66c2; }
+.crosspost-platform-icon[data-service=discord] { background: #5865f2; }
+.crosspost-platform-icon[data-service=telegram] { background: #26a5e4; }
 .crosspost-status-text { display: grid; min-width: 0; }
-.crosspost-status-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crosspost-status small { line-height: 1.4; }
-.crosspost-status a { text-decoration: underline; text-underline-offset: 3px; }
-.crosspost-status li[data-status=failed] small { color: #a52a2a; }
-[data-theme=dark] .crosspost-status li[data-status=failed] small { color: #ff9c8f; }
-.crosspost-status li[data-status=sent] .service-badge,
-.crosspost-status li[data-status=queued] .service-badge { box-shadow: 0 0 0 2px var(--success, #2e7d32); }
+.crosspost-status-label { overflow-wrap: anywhere; font-weight: 500; }
+.crosspost-status small { font-size: .75rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.crosspost-status li[data-status=failed] .crosspost-delivery-state,
+.crosspost-status-error { color: #a52a2a; }
+[data-theme=dark] .crosspost-status li[data-status=failed] .crosspost-delivery-state,
+[data-theme=dark] .crosspost-status-error { color: #ff9c8f; }
 .crosspost-status .button {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 14px;
   box-shadow: var(--button-shadow);
   transition: box-shadow .15s ease, transform .15s ease;
 }
 .crosspost-status .button:hover:not(:disabled) { box-shadow: var(--button-shadow-hover); }
 .crosspost-status .button:active:not(:disabled) { transform: translateY(1px); box-shadow: var(--button-shadow-pressed); }
-.crosspost-status-error { color: #a52a2a; font-size: .8rem; }
+.crosspost-status-error { font-size: .8rem; }
 @media (prefers-reduced-motion: reduce) { .crosspost-status .button { transition: none; } }
