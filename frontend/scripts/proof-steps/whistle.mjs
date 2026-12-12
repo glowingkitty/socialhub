@@ -56,8 +56,10 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   await models.getByText("16.92 MB").waitFor();
   caption("Storage shows the downloaded Whistle model and its size.");
   await checkpoint("downloaded-models");
+  await page.waitForTimeout(1700); // Keep the installed row legible in the recording.
   await remove.click();
   await remove.waitFor({ state: "hidden" });
   caption("Deleting Whistle frees its cached model.");
   await checkpoint("model-deleted");
+  await page.waitForTimeout(1400);
 };
