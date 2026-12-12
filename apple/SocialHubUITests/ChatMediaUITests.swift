@@ -18,6 +18,7 @@ final class ChatMediaUITests: SocialHubUITestCase {
         let row = app.buttons["chat-christopher"]
         waitFor(row)
         row.tap()
+        app.buttons["chat-add"].tap()
         app.buttons["attach-file"].tap()
         waitFor(app.buttons["attach-media"])
         app.buttons["attach-media"].tap()
@@ -115,6 +116,7 @@ final class ChatMediaUITests: SocialHubUITestCase {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "chats", extra: ["-SHTestChatMedia"])
             app.buttons["chat-christopher"].tap()
+            app.buttons["chat-add"].tap()
             app.buttons["attach-file"].tap()
             app.buttons["attach-media"].tap()
             waitFor(app.descendants(matching: .any)["chat-media-composer"])

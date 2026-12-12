@@ -177,7 +177,7 @@ final class LandscapeUITests: SocialHubUITestCase {
         chat.tap()
         waitFor(app.buttons["chat-call"])
         onScreen(app, app.buttons["chat-call"])
-        onScreen(app, app.buttons["send-message"].exists ? app.buttons["send-message"] : app.buttons["attach-file"])
+        onScreen(app, app.buttons["send-message"].exists ? app.buttons["send-message"] : app.buttons["chat-add"])
         shot(app, "chat")
         app.buttons["chat-call"].tap()
         waitFor(any(app, "call-screen"))
@@ -254,6 +254,7 @@ final class LandscapeUITests: SocialHubUITestCase {
 
         let chats = landscape(section: "chats", extra: ["-SHTestChatMedia"])
         chats.buttons["chat-christopher"].tap()
+        chats.buttons["chat-add"].tap()
         chats.buttons["attach-file"].tap()
         waitFor(chats.buttons["attach-media"])
         chats.buttons["attach-media"].tap()

@@ -276,6 +276,7 @@ final class GuestSocialUITests: SocialHubUITestCase {
         let row = app.buttons["chat-christopher"]
         waitFor(row)
         row.tap()
+        app.buttons["chat-add"].tap()
         let attach = app.buttons["attach-file"]
         waitFor(attach)
         XCTAssertEqual(attach.value as? String, "Not available")
@@ -289,6 +290,7 @@ final class GuestSocialUITests: SocialHubUITestCase {
         // Accounts keep the file picker.
         let account = launch(section: "chats")
         account.buttons["chat-christopher"].tap()
+        account.buttons["chat-add"].tap()
         let accountAttach = account.buttons["attach-file"]
         waitFor(accountAttach)
         XCTAssertEqual(accountAttach.label, "Attach a local file")

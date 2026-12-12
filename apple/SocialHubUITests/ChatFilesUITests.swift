@@ -42,6 +42,7 @@ final class ChatFilesUITests: SocialHubUITestCase {
     func testFilesShowIconNameSizeAndWarnBeforeAScript() {
         let app = launch(section: "chats", extra: ["-SHTestChatFile"])
         app.buttons["chat-christopher"].tap()
+        app.buttons["chat-add"].tap()
         app.buttons["attach-file"].tap()
         waitFor(app.buttons["attach-other-file"])
         app.buttons["attach-other-file"].tap()
@@ -49,6 +50,7 @@ final class ChatFilesUITests: SocialHubUITestCase {
         XCTAssertFalse(app.staticTexts["Plan.pdf"].exists, "no file names in the composer")
         app.buttons["remove-file-2"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["composer-file-2"].waitForNonExistence(timeout: 2))
+        app.buttons["chat-add"].tap()
         app.buttons["attach-file"].tap()
         app.buttons["attach-other-file"].tap()
         app.buttons["send-message"].tap()
@@ -61,6 +63,7 @@ final class ChatFilesUITests: SocialHubUITestCase {
     func testDocumentPreviewsAndRasterizedSVG() {
         let app = launch(section: "chats", extra: ["-SHTestDocumentAttachments"])
         app.buttons["chat-christopher"].tap()
+        app.buttons["chat-add"].tap()
         app.buttons["attach-file"].tap()
         waitFor(app.buttons["attach-other-file"])
         app.buttons["attach-other-file"].tap()

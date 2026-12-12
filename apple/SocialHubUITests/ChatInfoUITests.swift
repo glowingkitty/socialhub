@@ -136,6 +136,7 @@ final class ChatInfoUITests: SocialHubUITestCase {
     func testMediaAndLinksTabsAndTheViewerClosesLikeThePostViewer() {
         let app = launch(section: "chats", extra: ["-SHTestChatMedia"])
         openChat(app, "christopher")
+        app.buttons["chat-add"].tap()
         app.buttons["attach-file"].tap()
         waitFor(app.buttons["attach-media"])
         app.buttons["attach-media"].tap()
@@ -178,6 +179,7 @@ final class ChatInfoUITests: SocialHubUITestCase {
     func testViewerMovesUpAndDownAndClosesPastTheEnd() {
         let app = launch(section: "chats", extra: ["-SHTestChatMedia"])
         openChat(app, "christopher")
+        app.buttons["chat-add"].tap()
         app.buttons["attach-file"].tap()
         waitFor(app.buttons["attach-media"])
         app.buttons["attach-media"].tap()

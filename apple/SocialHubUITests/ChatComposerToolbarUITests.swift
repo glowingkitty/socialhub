@@ -3,7 +3,7 @@ import XCTest
 final class ChatComposerToolbarUITests: SocialHubUITestCase {
     func testChatActionsSwapInPlaceAndSendReplacesCameraAndMic() {
         let app = launch(section: "chats")
-        let conversation = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open conversation with Christopher")).firstMatch
+        let conversation = app.buttons["chat-christopher"]
         waitFor(conversation)
         conversation.tap()
 
