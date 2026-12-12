@@ -335,7 +335,7 @@
   "pollRemoveOption": "Antwortoption {number} entfernen",
   "pollQuestion": "Frage {number}",
   "pollOption": "Antwortoption {number}",
-  "pollPublic": "Wähle Öffentlich, um eine Umfrage zu veröffentlichen.",
+  "pollPublic": "Wähle Alle, um eine Umfrage zu veröffentlichen.",
   "pollVote": "Antworten senden",
   "pollUpdate": "Antworten aktualisieren",
   "pollSaved": "Antworten gespeichert.",

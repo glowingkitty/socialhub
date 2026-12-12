@@ -68395,13 +68395,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose Public to publish a poll."
+            "value": "Choose Everyone to publish a poll."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wähle Öffentlich, um eine Umfrage zu veröffentlichen."
+            "value": "Wähle Alle, um eine Umfrage zu veröffentlichen."
           }
         }
       }

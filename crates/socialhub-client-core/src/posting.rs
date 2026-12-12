@@ -451,6 +451,10 @@ impl<T: Transport> Client<T> {
             "invalid_audience"
         );
         let record = self.own_root_post(post_id)?;
+        ensure!(
+            record["header"]["visibility"] != "public" || record["payload"]["poll"].is_null(),
+            "post_poll_audience_fixed"
+        );
         let rekey = record["header"]["visibility"] == "public" && audience != "public";
         self.reseal_post(&record, audience, rekey)
     }

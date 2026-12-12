@@ -335,7 +335,7 @@
   "pollRemoveOption": "Remove option {number}",
   "pollQuestion": "Question {number}",
   "pollOption": "Option {number}",
-  "pollPublic": "Choose Public to publish a poll.",
+  "pollPublic": "Choose Everyone to publish a poll.",
   "pollVote": "Submit answers",
   "pollUpdate": "Update answers",
   "pollSaved": "Answers saved.",

@@ -13,7 +13,7 @@ export default async function (page, { caption, checkpoint }) {
   await question.getByRole("textbox", { name: "Option 2" }).fill("Daffodils");
   await expect(composer.getByRole("button", { name: "Post", exact: true })).toBeEnabled();
 
-  await page.goto("/dev/preview/PostPoll?chrome=0");
+  await page.goto(new URL("/dev/preview/PostPoll?chrome=0", page.url()).href);
   const poll = page.getByRole("region", { name: "Poll" });
   await poll.getByRole("radio", { name: /The Harbour/ }).check();
   await poll.getByRole("radio", { name: /Sunday/ }).check();

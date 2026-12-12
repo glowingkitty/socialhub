@@ -7726,8 +7726,8 @@ extension L10n {
         public static func pollOption(number: String) -> String { L10n.format("posts.pollOption", "Option %1$@", [L10n.Arg.string(number)]) }
         /// Poll
         public static var pollPoll: String { L10n.string("posts.pollPoll", "Poll") }
-        /// Choose Public to publish a poll.
-        public static var pollPublic: String { L10n.string("posts.pollPublic", "Choose Public to publish a poll.") }
+        /// Choose Everyone to publish a poll.
+        public static var pollPublic: String { L10n.string("posts.pollPublic", "Choose Everyone to publish a poll.") }
         /// Question {number}
         public static func pollQuestion(number: String) -> String { L10n.format("posts.pollQuestion", "Question %1$@", [L10n.Arg.string(number)]) }
         /// Remove poll
