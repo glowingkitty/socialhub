@@ -112,6 +112,19 @@ test("the guest sheet asks only for the name and the consent checkbox, with link
   await expect(page.getByRole("dialog", { name: "Privacy Policy" }).getByRole("heading", { name: "Privacy Policy", level: 1 })).toBeVisible();
 });
 
+test("the profile preview offers Log in as a secondary action", async ({ page }) => {
+  await page.goto("/dev/preview/LocalProfileForm?chrome=0");
+  const form = page.getByRole("form", { name: "Your profile" });
+  const primary = form.getByRole("button", { name: "Continue" });
+  const login = form.getByRole("button", { name: "Log in", exact: true });
+  await expect(primary).toHaveClass(/primary/);
+  await expect(login).toHaveClass(/outline/);
+  await expect(login).toHaveAttribute("type", "button");
+  await login.focus();
+  await page.keyboard.press("Enter");
+  await expect(form.getByRole("alert")).toHaveCount(0);
+});
+
 test("Terms of Use and Privacy Policy are pages and in the settings menu", async ({ page }) => {
   await page.goto("/legal/terms");
   await expect(page.getByRole("heading", { name: "Terms of Use", level: 1 })).toBeVisible();

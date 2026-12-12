@@ -8,7 +8,12 @@
   color: var(--ink);
   box-shadow: var(--shadow);
 }
-.local-profile-sheet::backdrop { background: rgb(0 0 0 / 0.4); }
+.local-profile-sheet::backdrop {
+  background: rgb(0 0 0 / 0.4);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+.local-profile-login { justify-self: stretch; }
 @media (min-width: 700px) {
   .local-profile-sheet { margin: auto; }
 }
