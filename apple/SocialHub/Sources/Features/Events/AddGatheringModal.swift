@@ -1,33 +1,29 @@
-// "Add event" / "Add community" dialog, opened by the shell's + button (model.pendingAdd).
-// A custom overlay like the web <dialog class="modal">: dimmed, blurred backdrop; a 25pt
-// rounded card (page colour, line border) with a round × close, the heading, labelled fields
-// and the primary "Add event"/"Add community" button.
-//
-// Web counterparts: frontend/src/lib/components/AppShell.tsx (state.adding, saveNew, Modal),
-// frontend/src/lib/Modal.tsx, frontend/src/lib/styles.css (.modal, .close, label, input, .button.primary),
-// frontend/src/lib/components/InterestPicker.tsx (mode "gathering": "Interests (optional)", curated only, at most 5)
+// Add space, opened from the Spaces section. Web counterpart: frontend/src/lib/components/AppShell.tsx (saveNew).
 import SwiftUI
 import SocialHubKit
 
 struct AddGatheringModal: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    let kind: GatheringKind
     let close: () -> Void
 
     @State private var title = ""
-    @State private var location = Gatherings.defaultNewLocation
+    @State private var location = ""
     @State private var otherPlaces = ""
-    @State private var date = Gatherings.defaultNewEventDate
-    @State private var time = Gatherings.defaultNewTime
+    @State private var saving = false
+    @State private var error: String?
+    @State private var requestId = UUID().uuidString.lowercased()
     @State private var interests: [OwnInterest] = []
     @FocusState private var focused: Bool
     @FocusState private var locationFocused: Bool
 
-    private var isEvent: Bool { kind == .event }
+    private var valid: Bool {
+        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     var body: some View {
-        BottomSheet(maxWidth: 560, close: close) {
+        BottomSheet(maxWidth: 560, close: { if !saving { close() } }) {
             ScrollView {
                 card.frame(maxWidth: .infinity)
             }
@@ -40,14 +36,14 @@ struct AddGatheringModal: View {
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text(isEvent ? L10n.Events.composerHeading : L10n.Spaces.addHeading)
+            Text(L10n.Spaces.addHeading)
                 .font(.lexend(20, .bold))
                 .lineSpacing(1)
                 .foregroundStyle(theme.ink)
                 .padding(.trailing, 25)
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 18) {
-                field(isEvent ? L10n.Events.fieldName : L10n.Spaces.fieldName, identifier: "add-gathering-title") {
+                field(L10n.Spaces.fieldName, identifier: "add-gathering-title") {
                     TextField("", text: $title)
                         .focused($focused)
                         .submitLabel(.done)
@@ -57,23 +53,9 @@ struct AddGatheringModal: View {
                     TextField("", text: $location)
                         .focused($locationFocused)
                 }
-                if !isEvent {
-                    ItemTextField(label: L10n.Spaces.otherMeetingPlaces, identifier: "community-other-places",
-                                  text: $otherPlaces, limit: 2700, multiline: true)
-                    ItemHint(text: L10n.Spaces.addressPerLine)
-                }
-                if isEvent {
-                    field(L10n.Events.fieldDate, identifier: "add-gathering-date") {
-                        // The OS date picker (web <input type="date">), inside the field look.
-                        DatePicker(L10n.Events.fieldDate, selection: $date, displayedComponents: .date)
-                            .labelsHidden()
-                            .datePickerStyle(.compact)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    field(L10n.Events.fieldTime, identifier: "add-gathering-time") {
-                        TextField("", text: $time)
-                    }
-                }
+                ItemTextField(label: L10n.Spaces.otherMeetingPlaces, identifier: "community-other-places",
+                              text: $otherPlaces, limit: 2700, multiline: true)
+                ItemHint(text: L10n.Spaces.addressPerLine)
                 VStack(alignment: .leading, spacing: 10) {
                     Text(L10n.Events.interestsOptional).font(.lexend(14.4)).foregroundStyle(theme.ink)
                         .accessibilityAddTraits(.isHeader)
@@ -83,7 +65,7 @@ struct AddGatheringModal: View {
                 .accessibilityLabel(L10n.Events.interestsOptional)
                 .accessibilityIdentifier("add-gathering-interests")
                 Button(action: save) {
-                    Text(isEvent ? L10n.Events.addEvent : L10n.Spaces.addSpace)
+                    Text(saving ? L10n.Events.saving : L10n.Spaces.addSpace)
                         .font(.lexend(14.4, .medium))
                         .foregroundStyle(theme.inverse)
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -91,11 +73,22 @@ struct AddGatheringModal: View {
                 }
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("add-gathering-submit")
-                Text(L10n.Events.addedDemoOnly)
-                    .font(.lexend(12.8))
-                    .foregroundStyle(theme.muted)
+                .disabled(saving || !valid)
+                .opacity(saving || !valid ? 0.6 : 1)
+                if model.guest.isLive {
+                    ItemHint(text: L10n.Shell.visibleSignedIn)
+                }
+                if let error {
+                    Text(error).font(.lexend(12.8)).foregroundStyle(theme.ink)
+                        .accessibilityIdentifier("add-gathering-error")
+                }
             }
+            .disabled(saving)
         }
+        .onChange(of: title) { _, _ in resetRequest() }
+        .onChange(of: location) { _, _ in resetRequest() }
+        .onChange(of: otherPlaces) { _, _ in resetRequest() }
+        .onChange(of: interests) { _, _ in resetRequest() }
         .padding(30)
         .background(RoundedRectangle(cornerRadius: 25, style: .continuous).fill(theme.page))
         .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
@@ -108,13 +101,14 @@ struct AddGatheringModal: View {
                     .background(Circle().fill(theme.surfaceSoft))
             }
             .buttonStyle(.pressable)
+            .disabled(saving)
             .accessibilityLabel(L10n.Events.closeNewItem)
             .accessibilityIdentifier("close-add")
             .padding(.top, 10).padding(.trailing, 13)
         }
         .shadow(color: .black.opacity(0.2), radius: 40, x: 0, y: 25)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(isEvent ? L10n.Events.addEvent : L10n.Spaces.addSpace)
+        .accessibilityLabel(L10n.Spaces.addSpace)
         .accessibilityIdentifier("add-gathering")
     }
 
@@ -139,15 +133,31 @@ struct AddGatheringModal: View {
         }
     }
 
+    private func resetRequest() {
+        requestId = UUID().uuidString.lowercased()
+        error = nil
+    }
+
     private func save() {
-        let added: Bool
-        if isEvent {
-            added = model.addEvent(title: title, location: location, date: date, time: time, interests: interests.map(\.key))
-        } else {
-            let places = otherPlaces.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-            added = model.addSpace(title: title, location: location, interests: interests.map(\.key), otherPlaces: Array(places.prefix(9)))
+        guard valid, !saving else { return }
+        let places = otherPlaces.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let address = location.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tags = interests.map(\.key)
+        let id = requestId
+        focused = false
+        locationFocused = false
+        saving = true
+        error = nil
+        Task { @MainActor in
+            defer { saving = false }
+            do {
+                try await model.addSpace(id: id, title: name, location: address, interests: tags, otherPlaces: Array(places.prefix(9)))
+                close()
+            } catch {
+                self.error = CoreErrors.message(error)
+            }
         }
-        if added { close() } else { focused = true }
     }
 }

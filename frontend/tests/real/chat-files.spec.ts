@@ -304,6 +304,7 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
   });
   const recipient = await other.newPage();
   const requests: string[] = [];
+  const recipientCaption = proofCaptions(info, 'recipient');
   const recipientChunks = new Set<string>();
   await page.addInitScript(() => {
     Object.defineProperty(globalThis, "Summarizer", { value: { availability: async () => "available", create: async () => ({
@@ -329,6 +330,7 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
     await page.getByRole('button', { name: 'Start a new chat' }).click();
     await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(bob.username) }).click();
     await messages(page).waitFor();
+    caption.begin();
     await page.getByLabel('Choose an attachment').setInputFiles([...documentFiles, svgFile]);
     const composer = page.getByRole('dialog', { name: /^Send to/ });
     await expect(composer.getByRole('img', { name: 'Photo preview' })).toBeVisible();
@@ -338,6 +340,7 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
     await opened(recipient);
     await recipient.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();
     const log = messages(recipient);
+    recipientCaption.begin();
     const viewer = recipient.getByRole('dialog', { name: 'Fullscreen chat media' });
     for (const { name } of documentFiles) {
       const file = log.getByRole('button', { name: new RegExp(`^Open ${name}`) });
@@ -353,6 +356,7 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
         expect(await thumbnail.evaluate((image) => image.getBoundingClientRect().bottom))
           .toBeLessThanOrEqual((await file.boundingBox())!.y);
         if (proof) await recipient.screenshot({ path: info.outputPath('recipient-file-card.png') });
+        recipientCaption.endStep('The recipient sees page one and the summary before opening the PDF.');
       }
       const beforeOpen = recipientChunks.size;
       await file.click();
@@ -384,6 +388,7 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
     expect(requests.some((value) => /svg-preview-marker|synthetic test marker|Workshop agenda\.docx|Workshop supplies\.xlsx|The synthetic workshop starts at ten|%PDF-1\.4/.test(value))).toBe(false);
   } finally {
     await caption.save();
+    await recipientCaption.save();
     await other.close();
   }
 });

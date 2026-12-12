@@ -1288,7 +1288,9 @@ struct MessageBubble: View {
             // Voice messages and files (docs/specs/chat-files.md).
             if let chat, !ChatFilesLogic.entries(message).isEmpty {
                 GridRow {
-                    ChatFilesView(chat: chat, message: message, width: min(272, maxWidth * 0.78))
+                    ChatFilesView(chat: chat, message: message, width: message.media?.contains {
+                        ChatFilesLogic.isPdf($0) && $0.thumbnail == true
+                    } == true ? min(336, maxWidth * 0.86) : min(272, maxWidth * 0.78))
                         .padding(.bottom, message.text.isEmpty ? 2 : 6)
                 }
             }

@@ -143,39 +143,17 @@ extension AppModel {
         notify(state.spaces[index].saved ? L10n.Spaces.spaceSaved : L10n.Spaces.spaceUnsaved)
     }
 
-    /// "Add event": a copy of the first event, you are going. Returns false without a name.
-    @discardableResult
-    func addEvent(title: String, location: String, date: Date, time: String, interests: [String] = []) -> Bool {
-        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let template = state.events.first ?? fixtures.events.first else { return false }
-        var event = Gatherings.newEvent(from: template, id: UUID().uuidString.lowercased(), title: title, location: location, date: date, time: time,
-                                         interests: interests)
-        event.host = nil
-        event.hostId = state.me.id
-        state.events.insert(event, at: 0)
-        notify(L10n.Events.addedToDemo)
-        // The `event` moment for notification permission (docs/specs/notification-permission.md).
-        NotificationAskFlow.shared.moment(.event)
-        return true
-    }
-
-    /// "Add space": a copy of the first space, saved. Returns false without a name.
-    @discardableResult
-    func addSpace(title: String, location: String, interests: [String] = [], otherPlaces: [String] = []) -> Bool {
-        if guest.isLive {
-            guard let live = guest.live, live.isSignedIn,
-                  !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  !location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-            Task {
-                do {
-                    try await live.createSpace(title, address: location, interests: interests, meetingPlaces: otherPlaces)
-                    refreshSpaces()
-                } catch { notify(CoreErrors.message(error)) }
-            }
-            return true
+    /// Publishing and saving are one server transaction. A failed request keeps the form open.
+    func addSpace(id: String, title: String, location: String, interests: [String], otherPlaces: [String]) async throws {
+        if let live = guest.live {
+            guard live.isSignedIn else { throw CoreError.accountRequired }
+            try await live.createSpace(title, address: location, interests: interests, meetingPlaces: otherPlaces, id: id)
+            refreshSpaces()
+            notify(L10n.Shell.spaceAdded)
+            return
         }
-        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let template = state.spaces.first ?? fixtures.spaces.first else { return false }
-        var space = Gatherings.newSpace(from: template, id: UUID().uuidString.lowercased(), title: title, location: location,
-                                         interests: interests)
+        guard let template = state.spaces.first ?? fixtures.spaces.first else { return }
+        var space = Gatherings.newSpace(from: template, id: id, title: title, location: location, interests: interests)
         space.host = nil
         space.hostId = state.me.id
         let addresses = [location] + otherPlaces
@@ -185,8 +163,7 @@ extension AppModel {
             return !address.isEmpty && seen.insert(place.id).inserted ? place : nil
         }
         state.spaces.insert(space, at: 0)
-        notify(L10n.Spaces.addedToDemo)
-        return true
+        notify(L10n.Shell.spaceAdded)
     }
 
     /// The event's venue: switch to Spaces and open the space there (web `venue()`).

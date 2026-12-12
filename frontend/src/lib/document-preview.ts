@@ -112,7 +112,7 @@ export async function makeDocumentPreview(file: Blob, name: string, mime: string
           const signal = AbortSignal.timeout(3500);
           const parts: string[] = [];
           let length = 0;
-          for (let position = 1; position <= pages && length <= 12_000 && !signal.aborted; position++) {
+          for (let position = 1; position <= pages && length <= 4_000 && !signal.aborted; position++) {
             const page = await document.getPage(position);
             const content = await page.getTextContent();
             const text = content.items.map((item) => "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "").join("");
@@ -120,7 +120,7 @@ export async function makeDocumentPreview(file: Blob, name: string, mime: string
             length += text.length;
           }
           const text = parts.join("\n").trim();
-          if (length <= 12_000 && text.length >= 300 && !signal.aborted) {
+          if (length <= 4_000 && text.length >= 300 && !signal.aborted) {
             const { summarizeMessage } = await import("./message-summary");
             summary = (await summarizeMessage(text, undefined, signal))
               .map((bullet) => Array.from(bullet).slice(0, 500).join("").trim()).filter(Boolean);

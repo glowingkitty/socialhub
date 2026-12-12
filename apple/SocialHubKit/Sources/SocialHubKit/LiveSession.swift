@@ -1405,6 +1405,7 @@ public final class LiveSession {
                 item.size = m["size"].int
                 item.thumbnail = m["thumbnail"].bool
                 item.pages = m["pages"].int
+                item.summary = m["summary"].array?.compactMap(\.text)
                 return item
             }
             return LiveMessage(id: message["id"].string ?? UUID().uuidString, authorId: authorId, sender: sender,

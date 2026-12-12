@@ -62,3 +62,42 @@ test("fills the PDF card with the first page and shows the encrypted summary bel
   expect(await image.evaluate((img: HTMLImageElement) => img.clientWidth / img.closest(".cf-file")!.clientWidth)).toBeGreaterThan(0.98);
   expect((await image.boundingBox())!.y).toBeLessThan((await card.getByRole("button", { name: /^Open Workshop/ }).boundingBox())!.y);
 });
+
+test("uses touch to swipe, pinch and double-tap the page", async ({ browser }, info) => {
+  test.skip(info.project.name !== "phone", "Touch is covered at the phone viewport.");
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 2 });
+  try {
+    const page = await context.newPage();
+    await page.goto("/dev/preview/ChatPdfViewer?chrome=0");
+    const client = await context.newCDPSession(page);
+    const pane = page.locator(".cmv-pdf-scroll");
+    const first = pane.getByRole("img", { name: "Workshop plan.pdf, page 1" });
+    await expect(first).toBeVisible();
+    const fit = await first.evaluate((canvas: HTMLCanvasElement) => canvas.width);
+    const view = (await pane.boundingBox())!;
+    const x = Math.round(view.x + view.width / 2);
+    const y = Math.round(view.y + view.height / 2);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", xs: number[]) =>
+      client.send("Input.dispatchTouchEvent", { type, touchPoints: xs.map((point, id) => ({ x: point, y, id })) });
+
+    await touch("touchStart", [x + 80]);
+    await touch("touchMove", [x - 80]);
+    await touch("touchEnd", []);
+    await expect(pane.getByRole("img", { name: "Workshop plan.pdf, page 2" })).toBeVisible();
+    await page.getByRole("button", { name: "Previous page" }).click();
+    await expect(first).toBeVisible();
+    await touch("touchStart", [x - 30, x + 30]);
+    await touch("touchMove", [x - 75, x + 75]);
+    await touch("touchEnd", []);
+    await expect.poll(() => first.evaluate((canvas: HTMLCanvasElement) => canvas.width)).toBeGreaterThan(fit * 2);
+
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+    await expect(pane).toHaveAttribute("data-zoomed", "false");
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+    await expect(pane).toHaveAttribute("data-zoomed", "true");
+  } finally {
+    await context.close();
+  }
+});

@@ -156,7 +156,9 @@ extension LiveSessionTests {
         try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
         let voice = ChatFileUpload(kind: .audio, data: Data(repeating: 1, count: 5000), filename: "Voice message.m4a", mime: "audio/mp4",
                                    duration: 3.4, waveform: Array(repeating: 100, count: 64))
-        let pdf = ChatFileUpload(kind: .file, data: Data("%PDF-1.4".utf8), filename: "Plan.pdf", mime: "application/pdf")
+        var pdf = ChatFileUpload(kind: .file, data: Data("%PDF-1.4".utf8), filename: "Plan.pdf", mime: "application/pdf")
+        pdf.pages = 2
+        pdf.summary = ["The workshop starts at ten."]
         var progress: [(Int, Int)] = []
         _ = try await session.sendMedia("c1", text: "", items: [], files: PostDraftStore.temporary().files,
                                         attachments: [voice, pdf]) { progress.append(($0, $1)) }
@@ -167,6 +169,9 @@ extension LiveSessionTests {
         XCTAssertEqual(media.map { $0["kind"].string }, ["audio", "file"])
         XCTAssertEqual(media[0]["waveform"].array?.count, 64)
         XCTAssertEqual(media[1]["filename"], "Plan.pdf")
+        XCTAssertEqual(media[1]["pages"].int, 2)
+        XCTAssertEqual(media[1]["summary"].array?.compactMap(\.text), pdf.summary)
+        XCTAssertTrue(begins.allSatisfy { $0.args["summary"] == .null })
         XCTAssertFalse(progress.isEmpty)
         // Guests can't send voice messages or files.
         let guest = makeSession(profile: "bo")

@@ -35,8 +35,9 @@ extension LiveSession {
         _ = try await call("space_save", ["id": .string(id), "saved": .bool(saved)])
     }
 
-    public func createSpace(_ title: String, address: String, interests: [String], meetingPlaces: [String] = []) async throws {
-        _ = try await call("space_create", ["title": .string(title), "address": .string(address),
+    public func createSpace(_ title: String, address: String, interests: [String], meetingPlaces: [String] = [], id: String = UUID().uuidString.lowercased()) async throws {
+        _ = try await call("space_create", ["id": .string(id), "title": .string(title), "address": .string(address),
+                                            "save_to_account": .bool(true),
                                             "interests": .array(interests.map(JSONValue.string)),
                                             "meeting_places": .array(meetingPlaces.map { ["address": .string($0)] })])
     }

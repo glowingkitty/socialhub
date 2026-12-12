@@ -2027,7 +2027,9 @@ impl<T: Transport + Clone> Session<T> {
             }
             "space_create" => {
                 let mut space = args.clone();
-                space["id"] = json!(socialhub_client_core::uid());
+                if space["id"].is_null() {
+                    space["id"] = json!(socialhub_client_core::uid());
+                }
                 self.authed(|c| c.post_json("/spaces", space.clone()))?
             }
             "space_save" => {
