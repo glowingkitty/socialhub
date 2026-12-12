@@ -60,7 +60,9 @@ struct ComposerActionRow: View {
     private var toggle: some View {
         Button { open.toggle() } label: {
             ComposerCircle {
-                Image(systemName: "plus").rotationEffect(.degrees(open ? 45 : 0))
+                Image(systemName: "plus")
+                    .rotationEffect(.degrees(open ? 45 : 0))
+                    .transaction { if reduced { $0.animation = nil } }
             }
         }
         .buttonStyle(.pressable)
@@ -77,7 +79,10 @@ struct ComposerActionRow: View {
                         open = false
                         item.perform()
                     } label: {
-                        ComposerCircle { Image(systemName: item.icon) }
+                        ComposerCircle {
+                            if item.icon == "rocket" { ProjectRocketGlyph() }
+                            else { Image(systemName: item.icon) }
+                        }
                     }
                     .buttonStyle(.pressable)
                     .disabled(item.disabled)
