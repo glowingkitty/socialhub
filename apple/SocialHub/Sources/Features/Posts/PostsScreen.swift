@@ -166,11 +166,15 @@ struct PostsScreen: View {
     private func list(_ posts: [Post], pinned: Post?, aiHidden: Int, reader: ScrollViewProxy) -> some View {
         let grid = model.postsGrid
         let groups = feedGroups(posts, grid: grid)
-        let ordered = groups.flatMap(\.items)
+        // Each post once, in feed order (a post listed in two groups keeps its first place).
+        let ordered = PostPaging.posts(of: PostPaging.rows(groups, limit: .max, hasMore: false).rows)
         // No infinite scroll: the first `pageLimit` posts, a break after every 10 (web PostsOverview paging).
-        let page = PostPaging.page(groups, limit: pageLimit)
-        let shownPosts = Array(ordered.prefix(page.shown))
-        let hasMore = PostPaging.hasMore(total: ordered.count, shown: page.shown, hasOlder: model.liveHasOlderPosts)
+        // One lazy stack of rows with unique ids (PostPaging.rows): a heading, each post (grid:
+        // each run of tiles), the "Around you" breaks and "Show more posts". A lazy stack per
+        // group inside this one left empty space, repeated a post and jumped back to the top.
+        let hasMore = PostPaging.hasMore(total: ordered.count, shown: min(ordered.count, pageLimit), hasOlder: model.liveHasOlderPosts)
+        let page = PostPaging.rows(groups, limit: pageLimit, hasMore: hasMore, grid: grid)
+        let shownPosts = PostPaging.posts(of: page.rows)
         let inset = metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter
         let available = CollectionLayout.width(in: metrics.contentWidth, inset: inset)
         let columns = CollectionLayout.columns(for: available)
@@ -222,7 +226,7 @@ struct PostsScreen: View {
                 }
                 ZStack(alignment: .topLeading) {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        if page.groups.isEmpty {
+                        if shownPosts.isEmpty {
                             Text(grid ? L10n.Posts.noMediaMatchSearch : L10n.Posts.noPostsMatch)
                                 .font(.lexend(14))
                                 .foregroundStyle(theme.muted)
@@ -230,23 +234,12 @@ struct PostsScreen: View {
                                 .padding(.top, 22)
                                 .accessibilityIdentifier("posts-empty")
                         } else {
-                            ForEach(Array(page.groups.enumerated()), id: \.element.group.id) { entry in
-                                let paged = entry.element
-                                ForEach(PostPaging.chunks(count: paged.group.items.count, start: paged.start), id: \.lowerBound) { range in
-                                    let end = paged.start + range.upperBound
-                                    // The heading stays with the group's first chunk (the break may fall inside a group).
-                                    PostsGroupContent(heading: range.lowerBound == 0 ? paged.group.heading : nil,
-                                                      posts: Array(paged.group.items[range]),
-                                                      first: entry.offset == 0, gridColumns: grid ? columns : nil, gallery: gallery,
-                                                      revealFocus: $revealFocus)
-                                    if PostPaging.breakAfter(end: end, shown: page.shown, hasMore: hasMore) {
-                                        AroundYouSection(picks: nearbyPicks(block: PostPaging.block(end: end)), width: columnWidth)
-                                            .id(Self.breakID(end))
-                                        if end >= page.shown { more.id(Self.moreID) }
-                                    }
-                                }
+                            ForEach(Array(page.rows.enumerated()), id: \.element.id) { entry in
+                                // Posts in a row keep the list's gap between cards (web `.post-list` gap).
+                                let afterPost = !grid && entry.offset > 0 && page.rows[entry.offset - 1].isItems && entry.element.isItems
+                                feedRow(entry.element, grid: grid, columns: columns, gallery: gallery, width: columnWidth, more: more)
+                                    .padding(.top, afterPost ? (metrics.wide ? 26 : 21) : 0)
                             }
-                            if hasMore && !PostPaging.endsAtBreak(shown: page.shown) { more.id(Self.moreID) }
                         }
                     }
                     .id(grid)
@@ -332,7 +325,29 @@ struct PostsScreen: View {
     private func orderedFeed(grid: Bool) -> [Post] {
         let visible = model.visiblePosts(filter: filter, audience: visibility) + publicCards
         let discovery = AiMediaFilter.split(visible.filter { $0.authorId != model.state.me.id }, hide: model.hideAiMedia).kept
-        return feedGroups(discovery, grid: grid).flatMap(\.items)
+        return PostPaging.posts(of: PostPaging.rows(feedGroups(discovery, grid: grid), limit: .max, hasMore: false).rows)
+    }
+
+    @ViewBuilder
+    private func feedRow(_ row: PostPaging.FeedRow<Post>, grid: Bool, columns: Int, gallery: [Post], width: CGFloat,
+                         more: ShowMorePostsButton) -> some View {
+        switch row {
+        case .heading(_, let heading, let first):
+            GroupHeadingView(heading: heading)
+                .padding(.top, first ? (metrics.wide ? 30 : 22) : (metrics.wide ? 46 : 34))
+                .padding(.bottom, metrics.wide ? 24 : 18)
+        case .items(let posts, _, _):
+            if grid {
+                PostsMediaGrid(posts: posts, columns: columns, gallery: gallery, revealFocus: $revealFocus)
+            } else if let post = posts.first {
+                PostFeedCard(post: post, gallery: gallery, revealFocus: $revealFocus)
+            }
+        case .pageBreak(let end):
+            AroundYouSection(picks: nearbyPicks(block: PostPaging.block(end: end)), width: width)
+                .id(Self.breakID(end))
+        case .more:
+            more.id(Self.moreID)
+        }
     }
 
     // MARK: Modals

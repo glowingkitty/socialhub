@@ -51,8 +51,8 @@ final class CircleOrderTests: XCTestCase {
             ["Close friends", "Around the world", "close-unknown"],
             ["People you've met in other cities", "Leipzig", "met-leipzig"],
             ["People you've met in other cities", "Hamburg", "met-hamburg"],
-            ["Other people nearby", "Berlin", "stranger-berlin,example-person-1,sample"],
-            ["Other people nearby", "Potsdam", "followed-potsdam"],
+            ["New people nearby", "Berlin", "stranger-berlin,example-person-1,sample"],
+            ["New people nearby", "Potsdam", "followed-potsdam"],
         ])
         XCTAssertEqual(groups.map(\.key), [
             "circle-a:city:berlin", "circle-a:city:potsdam", "circle-b:city:berlin", "circle-b:city:potsdam",

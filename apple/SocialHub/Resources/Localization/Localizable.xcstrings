@@ -59029,13 +59029,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Other people"
+            "value": "New people"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Andere Personen"
+            "value": "Neue Leute"
           }
         }
       }
@@ -59046,13 +59046,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Other people nearby"
+            "value": "New people nearby"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Andere Personen in der Nähe"
+            "value": "Neue Leute in der Nähe"
           }
         }
       }
@@ -60032,6 +60032,57 @@
       },
       "comment": "Profile row label: the cities this person lives in"
     },
+    "people.inTownNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In town now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerade in der Stadt"
+          }
+        }
+      }
+    },
+    "people.inTownVisiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People you've met in %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute aus %1$@, die du kennst"
+          }
+        }
+      }
+    },
+    "people.inTownVisitors": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visiting %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu Besuch in %1$@"
+          }
+        }
+      }
+    },
     "people.invite": {
       "extractionState": "manual",
       "localizations": {
@@ -60168,6 +60219,295 @@
         }
       }
     },
+    "people.locationArea": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Area where you're shown: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereich, in dem du angezeigt wirst: %1$@"
+          }
+        }
+      }
+    },
+    "people.locationAuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update when I travel"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Reisen automatisch anpassen"
+          }
+        }
+      }
+    },
+    "people.locationAutoHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your device checks which city you're in. Only the city or area name is shared."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Gerät prüft, in welcher Stadt du bist. Geteilt wird nur der Name der Stadt oder des Stadtteils."
+          }
+        }
+      }
+    },
+    "people.locationBackHome": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back in %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück in %1$@"
+          }
+        }
+      }
+    },
+    "people.locationChangeHome": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change home city"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heimatstadt ändern"
+          }
+        }
+      }
+    },
+    "people.locationChoose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose another city or area"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere Stadt oder anderen Stadtteil wählen"
+          }
+        }
+      }
+    },
+    "people.locationCityPlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City or area"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stadt oder Stadtteil"
+          }
+        }
+      }
+    },
+    "people.locationDetecting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finding your city…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche deine Stadt …"
+          }
+        }
+      }
+    },
+    "people.locationDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fertig"
+          }
+        }
+      }
+    },
+    "people.locationFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't find your city. Choose it below."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Stadt wurde nicht gefunden. Wähl sie unten aus."
+          }
+        }
+      }
+    },
+    "people.locationHome": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home city: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heimatstadt: %1$@"
+          }
+        }
+      }
+    },
+    "people.locationNoHome": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set your home city once. Then the app notices when you're somewhere else."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leg einmal deine Heimatstadt fest. Dann merkt die App, wenn du woanders bist."
+          }
+        }
+      }
+    },
+    "people.locationPrivacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only people you've met see this, end-to-end encrypted: just the city or area, never your exact location."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das sehen nur Leute, die du getroffen hast, Ende-zu-Ende-verschlüsselt: nur die Stadt oder der Stadtteil, nie dein genauer Standort."
+          }
+        }
+      }
+    },
+    "people.locationPullHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pull down to change where you're shown"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zieh nach unten, um deinen Ort zu ändern"
+          }
+        }
+      }
+    },
+    "people.locationSetHome": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set your home city"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heimatstadt festlegen"
+          }
+        }
+      }
+    },
+    "people.locationTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where people you've met see you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo dich Leute sehen, die du kennst"
+          }
+        }
+      }
+    },
+    "people.locationUseDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use my location"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meinen Standort verwenden"
+          }
+        }
+      }
+    },
     "people.matching": {
       "extractionState": "manual",
       "localizations": {
@@ -60220,6 +60560,23 @@
         }
       },
       "comment": "Card tagline: the place where you met this contact in person"
+    },
+    "people.metLocal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People you've met who live here"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute, die du kennst und die hier wohnen"
+          }
+        }
+      }
     },
     "people.noMatch": {
       "extractionState": "manual",
@@ -60372,6 +60729,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Foto von %1$@"
+          }
+        }
+      }
+    },
+    "people.placeWithArea": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@"
           }
         }
       }
@@ -61018,6 +61392,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Frau"
+          }
+        }
+      }
+    },
+    "people.shownAround": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown around %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angezeigt rund um %1$@"
           }
         }
       }

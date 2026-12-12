@@ -13,9 +13,10 @@ test('People circles preserve seeded order through filters, profile interactions
  await expect(page.locator('[data-group^="circle-e:"] [data-person-id="ines"]')).toBeAttached();
  await page.getByRole('button',{name:'Search and filter',exact:true}).click();
  await page.getByRole('tab',{name:'Close friends',exact:true}).click();
- // The filter narrows the combined section to close friends.
- await expect(page.locator('.section-group')).toHaveCount(1);
- expect(await page.locator('.section-group').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-group')))).toEqual(['connections']);
+ // The filter narrows the list to close friends: in town now, here, then other cities.
+ await expect(page.locator('.section-group').first()).toHaveAttribute('data-group','in-town');
+ const closeKeys=await page.locator('.section-group').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-group')!));
+ expect(closeKeys.slice(0,2)).toEqual(['in-town','met-local']);expect(closeKeys.slice(2).every(key=>key.startsWith('circle-c:'))).toBe(true);
  await page.getByRole('tab',{name:'Nearby',exact:true}).click();expect(await personOrder(page)).toEqual(initial);
  await page.getByRole('button',{name:'Show results',exact:true}).click();
  await page.getByRole('button',{name:"View Marco's profile",exact:true}).click();

@@ -57,9 +57,11 @@ for(const component of ['PeoplePage','PostsPage'])test(`bare ${component} render
  if(component==='PostsPage')await showAllPosts(page);
  const keys=await page.locator('.section-group').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-group')!));
  if (component === 'PeoplePage') {
-   expect(keys.filter(key => key === 'connections')).toHaveLength(1);
-   expect(keys[0]).toBe('connections');
-   await expect(page.getByRole('heading', { name: 'Close friends & people you met', exact: true })).toBeVisible();
+   // Default order (docs/specs/people-location.md): in town now, new people, met who live here.
+   expect(keys[0]).toBe('in-town');
+   expect(keys.filter(key => key === 'met-local')).toHaveLength(1);
+   expect(keys.indexOf('met-local')).toBeGreaterThan(keys.findIndex(key => key.startsWith('circle-e:')));
+   await expect(page.getByRole('heading', { name: 'In town now', exact: true })).toBeVisible();
  } else {
    expect(keys.slice(0, 2)).toEqual(['circle-a:city:berlin', 'circle-a:city:potsdam']);
    const circles = keys.map(key => key.slice(0, 8));
@@ -70,7 +72,7 @@ for(const component of ['PeoplePage','PostsPage'])test(`bare ${component} render
  expect(new Set(keys).size).toBe(keys.length);
  const selector=component==='PeoplePage'?'[data-person-id]':'[data-post-id]';
  const ids=await page.locator(selector).evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-person-id')??node.getAttribute('data-post-id')));expect(new Set(ids).size).toBe(ids.length);
- // People you haven't met (Amina) are in "Other people", after every connection.
+ // People you haven't met (Amina) are in "New people".
  if(component==='PeoplePage'){await page.mouse.move(0,0);await expect(page.locator('[data-group^="circle-e:"] [data-person-id="amina"]')).toHaveCount(1);}
  await healthy(page);await page.screenshot({path:info.outputPath(`${component}-circles.png`),fullPage:true,animations:'disabled'});
 });

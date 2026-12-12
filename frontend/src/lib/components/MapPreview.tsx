@@ -23,6 +23,8 @@ interface Props {
   linkLabel?: string;
   /** Accessible name when no place label is shown. */
   description?: string;
+  /** Draw a shaded circle of this radius (m) around the point instead of the pin (people-location.md). */
+  areaMetres?: number;
 }
 
 const TILE = 256;
@@ -33,7 +35,7 @@ const tileOffsets = (radius: number) => Array.from({ length: radius * 2 + 1 }, (
  * and attribution. Never a drawn placeholder: without coordinates there is no map at
  * all, and while tiles load a neutral skeleton shows.
  */
-export default function MapPreview({ latitude, longitude, label, zoom = 16, small = false, href, linkLabel, description, passive = false }: Props) {
+export default function MapPreview({ latitude, longitude, label, zoom = 16, small = false, href, linkLabel, description, passive = false, areaMetres }: Props) {
   const [loaded, setLoaded] = useState(false);
   const node = useRef<HTMLDivElement>(null);
   const [radius, setRadius] = useState({ x: 0, y: 0 });
@@ -86,13 +88,22 @@ export default function MapPreview({ latitude, longitude, label, zoom = 16, smal
           }),
         )}
       </div>
-      {/* The pin's tip marks the point (the map's centre). */}
+      {areaMetres ? (
+        <span
+          className="map-area"
+          data-testid="map-area"
+          aria-hidden="true"
+          style={{ "--area-px": `${Math.round(areaMetres / ((156543.03392 * Math.cos((latitude * Math.PI) / 180)) / 2 ** zoom))}px` } as CSSProperties}
+        />
+      ) : (
+      /* The pin's tip marks the point (the map's centre). */
       <span
         className="place-pin map-pin"
         style={{ "--pin-tip-x": `${PLACE_PIN_TIP.x}px`, "--pin-tip-y": `${PLACE_PIN_TIP.y}px` } as CSSProperties}
         aria-hidden="true"
         dangerouslySetInnerHTML={{ __html: placePinSvg() }}
       />
+      )}
       {label ? <span className="map-label">{label}</span> : null}
       {href ? <a className="map-open" href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" aria-label={linkLabel ?? t("places.openInMaps")} /> : null}
       {passive ? <span className="map-attribution">{OSM_ATTRIBUTION}</span>

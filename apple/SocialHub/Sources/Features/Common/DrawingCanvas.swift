@@ -147,10 +147,10 @@ struct DrawingCanvas<Background: View>: View {
                 return .handled
             }
         }
+        #if os(macOS)
         .accessibilityElement()
         .accessibilityLabel(L10n.Drawing.canvas)
         .accessibilityIdentifier("drawing-canvas")
-        #if os(macOS)
         .focusable(zoomable)
         #endif
     }
@@ -218,6 +218,9 @@ private struct DrawingTouchSurface: UIViewRepresentable {
         view.point = point
         view.end = end
         view.pinch = pinch
+        view.isAccessibilityElement = true
+        view.accessibilityLabel = L10n.Drawing.canvas
+        view.accessibilityIdentifier = "drawing-canvas"
     }
 
     final class InputView: UIView {

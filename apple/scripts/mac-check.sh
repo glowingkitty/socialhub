@@ -104,7 +104,8 @@ step "4. generate + build for testing"
 # The bundled face-match model (also fetched by build-core.sh; needed with --skip-rust too).
 "$root/apple/scripts/fetch-face-model.sh"
 xcodegen generate --spec apple/project.yml
-list="$(xcrun simctl list devices available)"
+simctl="$(xcrun --find simctl)" || die "the selected Xcode has no simctl"
+list="$("$simctl" list devices available)"
 uuid() { sed -E 's/^ +(.*) \(([0-9A-F-]{36})\).*/\2/'; }
 # `|| true`: no match is a normal answer here (set -o pipefail would end the script silently).
 first() { { grep -E "$1" <<<"$list" || true; } | head -1 | uuid; }
@@ -112,12 +113,12 @@ first() { { grep -E "$1" <<<"$list" || true; } | head -1 | uuid; }
 # iOS runtime and the first device type matching the name; existing devices are never touched.
 create_sim() { # $1: device name, $2: device-type pattern
   local runtime type
-  runtime="$({ xcrun simctl list runtimes available || true; } | { grep -Eo 'com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+' || true; } | tail -1)"
-  type="$({ xcrun simctl list devicetypes || true; } | { grep -E "$2" || true; } | head -1 | sed -E 's/.*\((com\.apple\.[^)]+)\).*/\1/')"
+  runtime="$({ "$simctl" list runtimes available || true; } | { grep -Eo 'com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+' || true; } | tail -1)"
+  type="$({ "$simctl" list devicetypes || true; } | { grep -E "$2" || true; } | head -1 | sed -E 's/.*\((com\.apple\.[^)]+)\).*/\1/')"
   [[ -n "$runtime" && -n "$type" ]] || return 0
   echo "creating the missing simulator \"$1\" ($type, $runtime)" >&2
   # Only the new device's UDID: newer simctl versions also print a "runtime: …" line.
-  { xcrun simctl create "$1" "$type" "$runtime" 2>/dev/null || true; } | { grep -Eo '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' || true; } | tail -1
+  { "$simctl" create "$1" "$type" "$runtime" 2>/dev/null || true; } | { grep -Eo '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' || true; } | tail -1
 }
 phone="$(first '^\s+iPhone 17 \(')"
 [[ -n "$phone" ]] || phone="$(create_sim "iPhone 17" '^iPhone 17 \(')"
@@ -126,8 +127,8 @@ pad="$(first '^\s+iPad Air 11-inch')"
 [[ -n "$pad" ]] || pad="$(create_sim "iPad Air 11-inch" '^iPad Air 11-inch')"
 [[ -n "$phone" && -n "$pad" ]] || die "need an iPhone 17 and an iPad simulator (Xcode > Settings > Components)"
 for id in $phone $pad; do
-  xcrun simctl boot "$id" 2>/dev/null || true
-  xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 || true
+  "$simctl" boot "$id" 2>/dev/null || true
+  "$simctl" status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 || true
 done
 set -o pipefail
 xcodebuild build-for-testing -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
@@ -150,11 +151,15 @@ if (( ! quick )); then
     # A requested simulator check (owner rule, 5 Dec 2026): record both simulators while the
     # selected tests run (proof/, copied back by scripts/apple-remote-release.sh).
     mkdir -p "$out/proof"
-    xcrun simctl io "$phone" recordVideo --codec=h264 --force "$out/proof/check-iphone.mp4" & rec_phone=$!
-    xcrun simctl io "$pad" recordVideo --codec=h264 --force "$out/proof/check-ipad.mp4" & rec_pad=$!
+    "$simctl" io "$phone" recordVideo --codec=h264 --force "$out/proof/check-iphone.mp4" & rec_phone=$!
+    "$simctl" io "$pad" recordVideo --codec=h264 --force "$out/proof/check-ipad.mp4" & rec_pad=$!
     sleep 2
     ui_tests UITests || status=1
-    kill -INT "$rec_phone" "$rec_pad"; wait "$rec_phone" "$rec_pad" || true
+    kill -INT "$rec_phone" "$rec_pad" 2>/dev/null || true
+    wait "$rec_phone" "$rec_pad" || true
+    for recording in "$out/proof/check-iphone.mp4" "$out/proof/check-ipad.mp4"; do
+      [[ -s "$recording" ]] || { echo "missing simulator recording: $recording"; status=1; }
+    done
   else ui_tests UITests || status=1; fi
   if [[ "$media" == none ]]; then
     step "5b. UI tests, media-off mode"
@@ -165,7 +170,7 @@ if (( ! quick )); then
   step "5c. walkthrough recording (proof)"
   mkdir -p "$out/proof"
   if (( filtered )); then echo "skipped: --only-testing run"; else
-  xcrun simctl io "$phone" recordVideo --codec=h264 --force "$out/proof/walkthrough-iphone.mp4" &
+  "$simctl" io "$phone" recordVideo --codec=h264 --force "$out/proof/walkthrough-iphone.mp4" &
   recorder=$!
   sleep 2
   xcodebuild test-without-building -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \

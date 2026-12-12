@@ -185,6 +185,24 @@ export async function searchPlaces(query: string, near?: { latitude: number; lon
   return features.map(photonPlace).filter((place): place is MeetingPlace => !!place);
 }
 
+/**
+ * City and area ("Mitte") of an already coarsened point (own-location.ts): Photon reverse
+ * lookup. Only a rounded point is ever sent; callers fall back to the fixture cities offline.
+ */
+export async function reverseArea(point: GeoPoint, signal?: AbortSignal): Promise<{ city: string; area?: string; country?: string } | undefined> {
+  const limited = withTimeout(signal, 5000);
+  try {
+    const [feature] = await photon("/reverse", { lat: point.latitude.toFixed(2), lon: point.longitude.toFixed(2), lang: "en", limit: "1" }, limited.signal);
+    const props = feature?.properties ?? {};
+    const city = props.city ?? props.town ?? props.village ?? (props.osm_key === "place" ? props.name : undefined);
+    if (!city) return undefined;
+    const area = props.district ?? props.locality;
+    return { city, area: area && area !== city ? area : undefined, country: props.country };
+  } finally {
+    limited.done();
+  }
+}
+
 export interface CityOption extends GeoPoint {
   /** "City, Country" */
   label: string;
@@ -203,6 +221,33 @@ export async function searchCities(query: string, signal?: AbortSignal): Promise
     const [longitude, latitude] = feature.geometry?.coordinates ?? [];
     if (label && latitude !== undefined && longitude !== undefined && !options.some((option) => option.label === label))
       options.push({ label, latitude, longitude });
+  }
+  return options;
+}
+
+export interface ShownPlaceOption extends GeoPoint {
+  city: string;
+  area?: string;
+  country?: string;
+}
+
+/** Cities and city areas ("Berlin Kreuzberg") for "where you are shown" (Photon). */
+export async function searchShownPlaces(query: string, signal?: AbortSignal): Promise<ShownPlaceOption[]> {
+  const features = await photon(
+    "/api/",
+    { q: query, limit: "8", lang: "en", osm_tag: ["place:city", "place:town", "place:village", "place:suburb", "place:quarter", "place:borough"] },
+    signal,
+  );
+  const options: ShownPlaceOption[] = [];
+  for (const feature of features) {
+    const props = feature.properties ?? {};
+    const [longitude, latitude] = feature.geometry?.coordinates ?? [];
+    if (!props.name || latitude === undefined || longitude === undefined) continue;
+    const isArea = ["suburb", "quarter", "borough", "district"].includes(props.osm_value ?? props.type ?? "");
+    const city = isArea ? props.city : props.name;
+    if (!city) continue;
+    const option = { city, area: isArea ? props.name : undefined, country: props.country, latitude, longitude };
+    if (!options.some((item) => item.city === option.city && item.area === option.area)) options.push(option);
   }
   return options;
 }
