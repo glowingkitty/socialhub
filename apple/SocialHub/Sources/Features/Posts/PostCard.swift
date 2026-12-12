@@ -41,13 +41,28 @@ struct PostFeed: View {
 
     private func cards(_ media: [Post]) -> some View {
         ForEach(posts) { post in
-            let active = destination?.id == post.id
-            PostCard(post: post, gallery: media, startsWithComments: active && destination?.comments == true)
-                .modifier(OwnPostHighlight(active: active || model.publishedPostID == post.id))
-                .modifier(RevealFocus(focus: revealFocus, id: post.id))
-                .onAppear { prefetch(post.id) }
-                .id(post.id)
+            PostFeedCard(post: post, gallery: media, destination: destination, revealFocus: revealFocus)
         }
+    }
+}
+
+/// One card of a post list with its highlight, VoiceOver landing, image prefetch and scroll id:
+/// a row of `PostFeed` and of the main feed's single lazy stack (PostsScreen `feedRow`).
+struct PostFeedCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.prefetchPostsAfter) private var prefetch
+    let post: Post
+    let gallery: [Post]
+    var destination: OwnPostDestination? = nil
+    var revealFocus: AccessibilityFocusState<String?>.Binding? = nil
+
+    var body: some View {
+        let active = destination?.id == post.id
+        PostCard(post: post, gallery: gallery, startsWithComments: active && destination?.comments == true)
+            .modifier(OwnPostHighlight(active: active || model.publishedPostID == post.id))
+            .modifier(RevealFocus(focus: revealFocus, id: post.id))
+            .onAppear { prefetch(post.id) }
+            .id(post.id)
     }
 }
 
