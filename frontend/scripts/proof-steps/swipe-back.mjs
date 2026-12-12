@@ -50,7 +50,7 @@ export default async function steps(page, { device, width, caption, checkpoint }
   await page.waitForTimeout(900);
   await checkpoint("list-after");
   caption("A chat opened from a profile: the profile shows behind it");
-  await page.goto("/?panel=profile:lena&person=lena#people");
+  await page.goto(new URL("/?panel=profile:lena&person=lena#people", page.url()).href);
   const pane = page.locator("#context-pane");
   await pane.getByRole("button", { name: "Message", exact: true }).first().click();
   await field.waitFor();
