@@ -152,7 +152,7 @@ struct ChannelCheckRow: View {
                         if on { StrokeGlyph(path: "M5 12.5l4.5 4.5L19 7.5", size: 16, lineWidth: 3).foregroundStyle(theme.inverse) } // i18n-ignore: svg path
                     }
                     .frame(width: 20, height: 20)
-                ComposerCrosspostIcon(service: channel.service)
+                CrosspostPlatformIcon(service: channel.service)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(channel.displayName).font(.lexend(14.4)).foregroundStyle(theme.ink).lineLimit(1)
                     Text(detail ?? Crosspost.channelNetwork(channel)).font(.lexend(12)).foregroundStyle(theme.muted)
@@ -286,7 +286,11 @@ struct CrosspostStatusView: View {
     }
 
     private var privacyLabel: some View {
-        Text(Crosspost.statusOnlyYou).font(.lexend(12)).foregroundStyle(theme.muted)
+        HStack(spacing: 4) {
+            Text("·").accessibilityHidden(true)
+            Text(Crosspost.statusOnlyYou)
+        }
+        .font(.lexend(12)).foregroundStyle(theme.muted)
     }
 
     private func line(_ row: CrosspostRow) -> some View {
@@ -332,36 +336,5 @@ struct CrosspostStatusView: View {
             error = await model.retryCrossposts(postId: postId, channels: channels) ?? ""
             busy = nil
         }
-    }
-}
-
-private struct ComposerCrosspostIcon: View {
-    @Environment(\.theme) private var theme
-    let service: String
-
-    private var color: Color {
-        switch service {
-        case "bluesky": .hex(0x1185FE)
-        case "mastodon": .hex(0x6364FF)
-        case "facebook": .hex(0x0866FF)
-        case "linkedin": .hex(0x0A66C2)
-        case "discord": .hex(0x5865F2)
-        case "telegram": .hex(0x26A5E4)
-        default: theme.isDark ? .white : .black
-        }
-    }
-
-    var body: some View {
-        let asset = "crosspost-\(service == "twitter" ? "x" : service)"
-        Group {
-            if !DemoMediaMode.off, PlatformImage.hasAsset(asset) {
-                Image(asset).resizable().scaledToFit().foregroundStyle(color)
-                    .frame(width: 30, height: 30)
-            } else {
-                ServiceBadge(service: service)
-            }
-        }
-        .frame(width: 32)
-        .accessibilityHidden(true)
     }
 }

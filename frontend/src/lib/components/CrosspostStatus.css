@@ -18,21 +18,6 @@
   min-height: 48px;
 }
 .crosspost-status li + li { border-top: 1px solid var(--line); }
-.crosspost-platform-icon {
-  display: block;
-  width: 30px;
-  height: 30px;
-  justify-self: center;
-  background: #000;
-  mask: no-repeat center / contain;
-}
-[data-theme=dark] .crosspost-platform-icon { background: #fff; }
-.crosspost-platform-icon[data-service=bluesky] { background: #1185fe; }
-.crosspost-platform-icon[data-service=mastodon] { background: #6364ff; }
-.crosspost-platform-icon[data-service=facebook] { background: #0866ff; }
-.crosspost-platform-icon[data-service=linkedin] { background: #0a66c2; }
-.crosspost-platform-icon[data-service=discord] { background: #5865f2; }
-.crosspost-platform-icon[data-service=telegram] { background: #26a5e4; }
 .crosspost-status-text { display: grid; min-width: 0; }
 .crosspost-status-label { overflow-wrap: anywhere; font-weight: 500; }
 .crosspost-status small { font-size: .75rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }

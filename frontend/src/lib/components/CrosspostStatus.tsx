@@ -1,20 +1,10 @@
 import { useState } from "react";
 import { t } from "#lib/i18n";
-import { mediaOff } from "#lib/media";
 import { useStore } from "#lib/store";
 import { accountLabel, isDirect, serviceName, bufferError, crosspostApi, crosspostResults, statusText, type Crosspost, type CrosspostBackend } from "#lib/crosspost";
 import type { CrosspostLink } from "#lib/types";
-import { ServiceBadge } from "./BufferSettings";
+import CrosspostPlatformIcon from "./CrosspostPlatformIcon";
 import "./CrosspostStatus.css";
-
-const logos = import.meta.glob<string>("./crosspost-icons/*.svg", { eager: true, import: "default", query: "?url" });
-
-function PlatformIcon({ service }: { service: string }) {
-  const logo = logos[`./crosspost-icons/${service === "twitter" ? "x" : service}.svg`];
-  if (!logo || mediaOff) return <ServiceBadge service={service} />;
-  return <span aria-hidden="true" className="crosspost-platform-icon" data-service={service}
-    style={{ maskImage: `url("${logo}")` }} />;
-}
 
 export function postPermalink(raw?: string | null): URL | undefined {
   if (!raw || !/^https?:\/\//i.test(raw)) return;
@@ -43,7 +33,7 @@ export function CrosspostLinks({ links }: { links: CrosspostLink[] }) {
       <h3 className="crosspost-status-head">{t("crosspost.alsoPostedOn")}</h3>
       <ul>{valid.map(({ service, permalink }, index) => (
         <li key={index}>
-          <PlatformIcon service={service} />
+          <CrosspostPlatformIcon service={service} />
           <span className="crosspost-status-label">{serviceName(service)}</span>
           <OpenPost url={permalink} destination={serviceName(service)} />
         </li>
@@ -84,7 +74,7 @@ export default function CrosspostStatus({ postId, rows: initial, api = crosspost
     <section className="crosspost-status" aria-label={t(direct ? "crosspost.a11yStatusDirect" : "crosspost.a11yStatus")} data-component="CrosspostStatus">
       <header className="crosspost-status-header">
         <h3 className="crosspost-status-head">{t(direct ? "crosspost.statusTitleDirect" : "crosspost.statusTitle")}</h3>
-        <small>{t("crosspost.statusOnlyYou")}</small>
+        <small><span aria-hidden="true">· </span>{t("crosspost.statusOnlyYou")}</small>
       </header>
       <ul>
         {rows.map((row) => {
@@ -94,7 +84,7 @@ export default function CrosspostStatus({ postId, rows: initial, api = crosspost
           const url = row.status === "sent" ? postPermalink(row.url) : undefined;
           return (
             <li key={row.channel_id} data-status={row.status} data-channel={row.channel_id}>
-              <PlatformIcon service={row.service} />
+              <CrosspostPlatformIcon service={row.service} />
               <span className="crosspost-status-text">
                 {account && <span className="crosspost-status-label" title={account}>{account}</span>}
                 {account ? <small>{platform}</small> : <span className="crosspost-status-label">{platform}</span>}

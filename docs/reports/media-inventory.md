@@ -318,14 +318,15 @@ PDF.js supplies its bundled rendering resources as a software dependency.
 
 The browser and Rust test setup generates the two phone video clips and the synthetic
 `frontend/tests/fixtures/stickers/video.webm` in E2B. The video outputs are ignored by Git.
-## Post-details platform marks
+## Cross-post platform marks
 
 The SVGs in `frontend/src/lib/components/crosspost-icons/` and their identical copies in
 `apple/SocialHub/Resources/Assets.xcassets/crosspost-*.imageset/` are from
 [Simple Icons 16.0.0](https://github.com/simple-icons/simple-icons/tree/16.0.0/icons).
 LinkedIn is from the [13.21.0 archive](https://github.com/simple-icons/simple-icons/blob/13.21.0/icons/linkedin.svg).
 The set is distributed under [CC0-1.0](https://github.com/simple-icons/simple-icons/blob/16.0.0/LICENSE.md).
-The logos identify post destinations and remain their owners’ trademarks. The SVG paths are
+The audience picker and post details share the same platform marks. The logos identify post
+destinations and remain their owners’ trademarks. The SVG paths are
 preserved. The interface uses the brand colors for [Bluesky](https://bsky.social/about/support/branding),
 [Mastodon](https://joinmastodon.org/branding), [Facebook](https://www.meta.com/brand/resources/facebookapp/logo/),
 [LinkedIn](https://brand.linkedin.com/downloads), [Discord](https://discord.com/branding) and
