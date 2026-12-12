@@ -507,7 +507,7 @@ test('a relay this device cannot reach: both sides get a plain network reason, n
     await expect(callScreen(caller).getByRole('status')).toHaveText(/^Couldn’t reach the call server: network\./, LONG);
     await expect(callScreen(callee).getByRole('status')).toHaveText(/^Couldn’t reach the other person’s device: network\./, LONG);
     for (const page of [caller, callee]) {
-      await expect(callScreen(page)).not.toContainText(/ICE|TURN|STUN|candidate|\d+\.\d+\.\d+\.\d+|error code/i);
+      await expect(callScreen(page)).not.toContainText(/\b(ICE|TURN|STUN|SDP)\b|[Cc]andidate|\b\d+\.\d+\.\d+\.\d+\b|[Ee]rror code/);
       await expect(callScreen(page).getByRole('button', { name: 'Close' })).toBeVisible();
     }
     captions.endStep('Both screens say why in plain words and stay until closed.');
