@@ -3,93 +3,18 @@
 SwiftUI app matching the web UI demo (`frontend/`, deployed at the Vercel demo) screen for
 screen, with native-only extras. Rules for agents: [AGENTS.md](AGENTS.md).
 
-## Try it
-- **Simulator (any Mac with Xcode 26)**: `brew install xcodegen && apple/scripts/build-core.sh && apple/scripts/build-signal-import.sh && xcodegen generate --spec apple/project.yml`,
-  open `apple/SocialHub.xcodeproj`, run scheme `SocialHub_iOS` on an iPhone 17 or iPad simulator,
-  or `SocialHub_macOS` for the Mac app.
-- **No Apple CI**: Apple builds and tests never run on GitHub, E2B or any other cloud service
-  (owner rule, 23 Nov 2026). The former workflow is parked in `.github/workflows-disabled/apple.yml`
-  for reference only. Everything runs on Marco's Mac, see below.
-- **TestFlight** (iOS + macOS): from the dev server, `scripts/apple-remote-release.sh` builds,
-  tests, signs and uploads on the Mac over SSH; see "TestFlight release (iOS + macOS)" below.
-  Real NFC reads an NDEF tag (sticker/card); iPhones cannot act as an NDEF tag for each other,
-  so phone-to-phone exchange uses the QR code.
+## Build and verification
 
-## Build and test on the Mac
-The only place Apple code is built. **Owner rule (28 Nov 2026): Apple tests are not run on the Mac;
-the Mac only builds, archives and uploads to TestFlight.** The steps below stay for when Marco asks
-for a test run himself (remotely: `SOCIALHUB_APPLE_MAC_TESTS=1 scripts/apple-remote-release.sh
---tests-only`). Run from a clean checkout of `main` on the Mac:
+Request TestFlight with `scripts/testflight-batch.sh request`. The build Mac signs,
+archives and uploads iPhone, iPad and macOS builds. Use it for an explicitly needed
+check on a connected device. Simulator and macOS app checks use the shared GitHub
+queue once the repository is public:
 
-1. One-time setup: Xcode 26 (`sudo xcode-select -s /Applications/Xcode.app`), simulator runtimes
-   for iPhone 17 and an iPad (Xcode > Settings > Components), `brew install xcodegen`, Node 24
-   (`corepack` provides the pnpm pinned in `frontend/package.json`), signed in to the Apple
-   developer account in Xcode > Settings > Accounts.
-2. Tests only (no signing, no upload):
-   ```sh
-   apple/scripts/mac-check.sh                # Rust XCFrameworks, kit tests, fixture check, web reference, iPhone + iPad UI
-                                             # tests, walkthrough recording, macOS build and UI tests, comparison
-   apple/scripts/mac-check.sh --quick        # kit tests + iOS/macOS builds only
-   apple/scripts/mac-check.sh --media none   # also runs the UI tests in media-off mode
-   apple/scripts/mac-check.sh --skip-rust    # reuse the Rust XCFrameworks already built
-   ```
-   Individual steps, for debugging one failure:
-   ```sh
-   swift test --package-path apple/SocialHubKit
-   apple/scripts/build-core.sh               # shared Rust core -> apple/build/core/SocialHubCore.xcframework
-   (cd frontend && corepack pnpm install --frozen-lockfile && node scripts/export-apple-fixtures.mjs --check)
-   apple/scripts/build-signal-import.sh
-   xcodegen generate --spec apple/project.yml
-   xcodebuild build-for-testing -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
-     -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath apple/build/dd CODE_SIGNING_ALLOWED=NO
-   xcodebuild test-without-building -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
-     -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath apple/build/dd \
-     -only-testing:SocialHubUITests/ChatsUITests
-   xcodebuild build -project apple/SocialHub.xcodeproj -scheme SocialHub_macOS -destination 'platform=macOS' \
-     CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=-
-   ```
-3. TestFlight: see "TestFlight release (iOS + macOS)" below (`scripts/apple-testflight.sh`, no
-   tests unless `--with-tests`; `apple/scripts/testflight.sh` still works and calls it).
-4. Results land in `apple/build/mac-check-<time>/` (logs, `screens/`, `proof/walkthrough-iphone.mp4`,
-   `compare/summary.md`). Update "Verification status" below and clear the tests from
-   "Written but unrun" once they pass. Proof for Discord comes from `proof/` and `screens/`.
+    python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub
 
-### Simulator devices on the SSD (build Mac, 11 Dec 2026)
-
-The build Mac keeps its simulator devices in an APFS disk image on the external data SSD, mounted
-at `~/Library/Developer/CoreSimulator/DevicesVolume` (`Devices` links to it) by the login agent
-`dev.socialhub.simulator-volume`. A plain folder on the SSD does not work: macOS refuses the
-simulator service writes to an external drive, and that background service cannot be given Full
-Disk Access. While the image is not mounted, the mount folder is immutable and every build and test
-stops (`mac_check_xcode` runs `apple/scripts/mac-sim-volume.sh check`), so macOS never starts an
-empty device set on the internal disk. `apple/scripts/mac-sim-volume.sh status` shows the state;
-`mount` mounts it by hand.
-
-### Landscape screenshots (simulator, build Mac)
-The landscape pass is a simulator check (owner rule, 5 Dec 2026: simulator only, under the Xcode
-lock; no real devices). From the dev server, after pushing:
-```sh
-# iPhone 17 (874×402 landscape: one column) + iPad Air 11-inch, filtered to the landscape tests;
-# records both simulators, exports the named screenshots and compares them with the web
-# reference (landscape-* states, iphone-landscape / ipad-landscape) into
-# .local/apple-release/<build>/ (screens/, proof/check-*.mp4, compare/summary.md).
-SOCIALHUB_APPLE_MAC_TESTS=1 scripts/apple-remote-release.sh --tests-only \
-  --only-testing SocialHubUITests/LandscapeUITests
-```
-The iPhone Pro Max (956×440: side by side, like the web at ≥ 900px) on the Mac, in the same
-checkout after that run (reuses its `dd` build; hold the Xcode lock as `mac-check.sh` does):
-```sh
-out=$(ls -dt apple/build/mac-check-* | head -1)
-max=$(xcrun simctl list devices available | grep -E '^\s+iPhone 17 Pro Max \(' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
-xcrun simctl boot "$max" 2>/dev/null || true
-xcrun simctl status_bar "$max" override --time 9:41 --batteryState charged --batteryLevel 100
-xcodebuild test-without-building -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
-  -destination "id=$max" -only-testing:SocialHubUITests/LandscapeUITests \
-  -derivedDataPath "$out/dd" -resultBundlePath "$out/LandscapeProMax.xcresult"
-xcrun xcresulttool export attachments --path "$out/LandscapeProMax.xcresult" --output-path "$out/screens-promax"
-# web reference for the same names: node frontend/scripts/apple-reference.mjs --only <landscape-* ids>
-```
-A single state while debugging: `-only-testing:SocialHubUITests/LandscapeUITests/testOwnProfileAndShareInLandscape`.
+While private, continue with web/E2B tests. The hosted Apple workflow has build,
+unit and full UI lanes. One runner covers iPhone, iPad, Watch and macOS. Report
+verification against the source SHA and run link returned by the queue.
 
 ## TestFlight release (iOS + macOS)
 Version 0.2.0 talks to the live API (`SocialHubAPIURL` in Info.plist, from build setting
@@ -175,8 +100,7 @@ Build status by hand (on the Mac, API key in the environment):
 prints one JSON line per platform (`processingState`, `betaState`).
 
 **One-time setup** (the Mac has the tools, keychain and key since Nov 2026; check the portal and App Store Connect items before the first 0.2.0 upload):
-- Xcode 26 in `/Applications`, opened once (license + components), iPhone 17 and iPad simulator
-  runtimes; rustup with targets `aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+- Xcode 26 in `/Applications`, opened once (license + components); rustup with targets `aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
   aarch64-apple-darwin x86_64-apple-darwin` (the build scripts add them); Node 24 for `mac-check.sh`.
 - A build keychain with the signing identities, in the user search list, and its password in a file
   readable only by the Mac user.

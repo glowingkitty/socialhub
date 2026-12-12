@@ -35,7 +35,19 @@ const ai = [aiPhotosPost(), aiVideoPost(), aiMixedPost(), photosPost()];
 function unavailablePost() {
   const base = posts.find((post) => post.authorId !== "me" && post.image) ?? posts[0];
   const post = { ...base, id: "media-unavailable", image: undefined, imageAlt: undefined };
-  registerRemoteMedia(post.id, [{ index: 0, mime: "image/jpeg", size: 1, preview: true }], async () => { throw new Error("410: expired"); });
+  // The first load finds nothing (410); Try again loads a generated photo (proof of recovery).
+  let tries = 0;
+  registerRemoteMedia(post.id, [{ index: 0, mime: "image/png", size: 1, preview: true }], async () => {
+    if (tries++ === 0) throw new Error("410: expired");
+    const canvas = new OffscreenCanvas(800, 600);
+    const g = canvas.getContext("2d")!;
+    const fill = g.createLinearGradient(0, 0, 800, 600);
+    fill.addColorStop(0, "#2f6f8f");
+    fill.addColorStop(1, "#e0a23a");
+    g.fillStyle = fill;
+    g.fillRect(0, 0, 800, 600);
+    return (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer();
+  });
   return post;
 }
 

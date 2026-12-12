@@ -1,16 +1,11 @@
 #!/usr/bin/env bash
 # TestFlight release of the SocialHub Apple apps (iOS + macOS), driven from the dev server over
-# SSH (Tailscale) on Marco's Mac. Apple builds and tests run only on that Mac (owner rule).
+# SSH (Tailscale) on Marco's Mac. The build Mac handles signing, archives and uploads.
 #
 #   scripts/apple-remote-release.sh [--ios-only|--macos-only] [--no-upload]
 #                                   [--no-wait] [--wait-minutes 45] [--config FILE]
 #
-# Owner rule (28 Nov 2026): Apple tests are NOT run on the Mac; the Mac only builds, archives and
-# uploads to TestFlight. Tests are skipped by default (--skip-tests is accepted and changes nothing)
-# and nobody asks Marco about it. Only when Marco asks for a Mac test run in that chat, with
-# SOCIALHUB_APPLE_MAC_TESTS=1: --with-tests (mac-check before the archive) or --tests-only
-# [--only-testing SocialHubUITests/ChatsUITests …] (no keychain, archive or upload); their
-# mac-check results are copied back to .local/apple-release/<build>/.
+# The build Mac handles releases. App checks use the shared GitHub macOS queue.
 #
 # 1. reads the local, uncommitted config (default ~/.config/socialhub/apple-remote.env, mode 600):
 #      SSH_TARGET, MAC_REPO, DEVELOPMENT_TEAM, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (.p8 on the Mac),
@@ -40,16 +35,14 @@ config="${SOCIALHUB_APPLE_REMOTE_ENV:-$HOME/.config/socialhub/apple-remote.env}"
 # Upper bound for the Mac step (waiting for the Xcode lock, build, archive, upload): a hung step
 # fails with a message instead of waiting forever.
 mac_timeout_minutes="${SOCIALHUB_MAC_TIMEOUT_MINUTES:-180}"
-mac_args=() wait=1 wait_minutes=45 ios=1 mac=1 upload=1 tests_only=0 mac_tests=0
+mac_args=() wait=1 wait_minutes=45 ios=1 mac=1 upload=1
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --ios-only) mac=0; mac_args+=("$1") ;;
     --macos-only) ios=0; mac_args+=("$1") ;;
     --no-upload) upload=0; mac_args+=("$1") ;;
     --skip-tests) ;;   # the default
-    --with-tests) mac_tests=1; mac_args+=("$1") ;;
-    --tests-only) upload=0 tests_only=1 mac_tests=1; mac_args+=("$1") ;;
-    --only-testing) mac_args+=("$1" "${2:?--only-testing needs a test id}"); shift ;;
+    --with-tests|--tests-only|--only-testing) printf "%s\n" "Build Mac simulator jobs are refused. Use python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub. While the repo is private, use web/E2B tests." >&2; exit 2 ;;
     --no-wait) wait=0 ;;
     --wait-minutes) wait_minutes="${2:?--wait-minutes needs a number}"; shift ;;
     --config) config="${2:?--config needs a file}"; shift ;;
@@ -59,19 +52,13 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 (( ios || mac )) || die "--ios-only and --macos-only exclude each other"
-(( ! mac_tests )) || [[ "${SOCIALHUB_APPLE_MAC_TESTS:-}" == 1 ]] \
-  || die "Apple tests are not run on the Mac (owner rule, 28 Nov 2026); run without --with-tests/--tests-only (SOCIALHUB_APPLE_MAC_TESTS=1 only when Marco asks for a Mac test run)"
-# Releases normally run from the shared Mac queue. Keep accepting a request from the
-# older hourly scheduler so a queued batch can finish during the transition.
+[[ "${MAC_TESTFLIGHT_QUEUE_WORKER:-}" == 1 || "${SOCIALHUB_TESTFLIGHT_BATCH:-}" == 1 || "${SOCIALHUB_TESTFLIGHT_DIRECT:-}" == 1 ]] \
+  || die "Queue the release with mac_testflight_queue.py enqueue --app socialhub --commit SHA"
 batch_release=0
-if (( ! tests_only )); then
-  [[ "${MAC_TESTFLIGHT_QUEUE_WORKER:-}" == 1 || "${SOCIALHUB_TESTFLIGHT_BATCH:-}${SOCIALHUB_TESTFLIGHT_DIRECT:-}" == *1* ]] \
-    || die "Queue the release with mac_testflight_queue.py enqueue --app socialhub --commit SHA"
-  [[ "${SOCIALHUB_TESTFLIGHT_BATCH:-}" == 1 ]] && batch_release=1
-else
-  # A short simulator check holds the Xcode lock only for a bounded time.
-  mac_timeout_minutes="${SOCIALHUB_MAC_TIMEOUT_MINUTES:-90}"
-fi
+[[ "${SOCIALHUB_TESTFLIGHT_BATCH:-}" != 1 ]] || batch_release=1
+
+# Admit the release at the connector before opening the Mac transport.
+python3 "$HOME/projects/openmates-dev-mcp/apple_mac_gate.py" socialhub release
 
 # --- 1. config ------------------------------------------------------------------------------------
 [[ -r "$config" ]] || die "no config at $config (see apple/README.md \"TestFlight release\")"
@@ -90,12 +77,6 @@ remote_env() {
     SOCIALHUB_APPLE_CORE_FROM_BUILD DESERT_ANT_API_KEY; do
     [[ -n "${!key:-}" ]] && printf 'export %s=%q\n' "$key" "${!key}"
   done
-  # A requested Simulator check of live flows: TEST_RUNNER_SH_* (e.g. SH_LIVE_UI_TESTS and the
-  # permanent test account's SH_DEVICE_*) reach the test runner the same way, never argv.
-  local name
-  while IFS= read -r name; do
-    printf 'export %s=%q\n' "$name" "${!name}"
-  done < <(compgen -e | grep '^TEST_RUNNER_SH_' || true)
   printf 'export PATH="$HOME/.cargo/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"\n'
   printf '[[ -n "${DEVELOPER_DIR:-}" ]] || export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer\n'
   printf 'cd %q || exit 1\n' "$MAC_REPO"
@@ -115,21 +96,12 @@ ssh "${ssh_opts[@]}" "$SSH_TARGET" true 2>/dev/null \
 say "Mac reachable; releasing commit ${sha:0:12}"
 
 # --- release priority -----------------------------------------------------------------------------
-# A batched release puts a marker next to the Xcode lock on the Mac. Simulator checks
-# (--tests-only) wait while it exists (younger than 4 h), so they never take the Xcode lock during
-# a release; a check that is already running finishes first (bounded by its 90 min timeout).
+# Mark the release for other tools that share the Mac.
 release_marker="$SOCIALHUB_MAC_XCODE_LOCK.release"
 if (( batch_release )); then
   ssh "${ssh_opts[@]}" "$SSH_TARGET" "touch $(printf %q "$release_marker")" \
     || die "could not set the release marker on the Mac"
   trap 'ssh "${ssh_opts[@]}" "$SSH_TARGET" "rm -f $(printf %q "$release_marker")" >/dev/null 2>&1 || true' EXIT
-elif (( tests_only )); then
-  said=0
-  while printf 'f=%q; [[ -e "$f" ]] && (( $(date +%%s) - $(stat -f %%m "$f") < 14400 ))\n' "$release_marker" | on_mac 2>/dev/null; do
-    (( said )) || say "a batched TestFlight release is running on the Mac; this simulator check waits for it"
-    said=1
-    sleep 120
-  done
 fi
 
 # --- 3. checkout, build, and upload under one Mac Xcode lock ---------------------------------
@@ -140,8 +112,7 @@ mkdir -p "$root/.local/apple-release"
 log="$root/.local/apple-release/$build.log"
 say "running scripts/apple-testflight.sh on the Mac (build $build); log: $log"
 set +e
-# A simulator run may have left another revision or local changes while this release waited.
-# Preserve those changes and select the release commit before launching Xcode on the same lock.
+# Preserve local changes and select the release commit under the shared Xcode lock.
 {
   remote_env
   printf 'sha=%q\n' "$sha"
@@ -184,23 +155,10 @@ status=("${PIPESTATUS[@]}")
 (( status[1] == 124 || status[1] == 137 )) \
   && die "the Mac step did not finish within ${mac_timeout_minutes} min (lock wait + build + upload; SOCIALHUB_MAC_TIMEOUT_MINUTES); last lines in $log. Check the Mac: pgrep -fl apple-testflight.sh"
 set -e
-# Copy the newest mac-check results back (small files only; build products and result bundles stay).
-results="$root/.local/apple-release/$build"
-mkdir -p "$results"
-{
-  remote_env
-  cat <<'MAC'
-d="$(ls -dt apple/build/mac-check-* 2>/dev/null | head -1)"
-[[ -n "$d" ]] || exit 0
-COPYFILE_DISABLE=1 tar -C "$d" --exclude dd --exclude dd-mac --exclude '*.xcresult' --exclude 'web/node_modules' -cf - .
-MAC
-} | on_mac 2>/dev/null | tar -xf - -C "$results" 2>/dev/null \
-  && say "mac-check results: $results" || say "could not copy the mac-check results back"
 if (( status[1] != 0 )); then
   (( status[1] == 255 )) && say "the SSH connection failed or dropped (Mac asleep/offline?)"
   die "the Mac release script failed (exit ${status[1]}); see the FAILED/hint lines above and $log (Mac logs: $MAC_REPO/apple/build/testflight-$build/)"
 fi
-(( tests_only )) && { say "tests passed on the Mac (--tests-only), commit ${sha:0:12}; results: $results"; exit 0; }
 (( upload )) || { say "archives verified on the Mac, nothing uploaded (--no-upload)"; exit 0; }
 version="$(awk -F'"' '/MARKETING_VERSION:/ { print $2; exit }' apple/project.yml)"
 (( wait )) || { say "uploaded SocialHub $version ($build), commit ${sha:0:12}; not waiting for processing (--no-wait)"; exit 0; }
