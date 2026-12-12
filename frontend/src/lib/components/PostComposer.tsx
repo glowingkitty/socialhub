@@ -363,6 +363,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const state = useMutableState(() => ({
     text: preview?.text ?? shareReference ?? "",
     textEngaged: false,
+    draftLoaded: false,
     audience: (preview?.audience ?? "met") as PublishAudience,
     publishing: !!preview?.posting,
     posting: (preview?.posting ?? null) as PostingStage | null,
@@ -550,6 +551,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         }
       }
       draftReady.current = true;
+      // Changes made while the stored draft was loading are saved now.
+      if (!cancelled) state.draftLoaded = true;
     })();
     const discarded = () => reset();
     window.addEventListener(POST_DRAFT_DISCARDED, discarded);
@@ -582,7 +585,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       else void savePostDraft({ ...draftContent(), draftId: state.draftId, revision: state.draftRevision });
     }, 250);
     return () => clearTimeout(timer);
-  }, [draftKey, state.draftId, state.draftRevision]);
+  }, [draftKey, state.draftId, state.draftRevision, state.draftLoaded]);
   // The stored draft follows a little later (synced: once each attachment has finished uploading).
   const storedKey = draftKey + "|" + [...state.media, ...(state.audio ? [state.audio] : [])]
     .map(({ id }) => uploads?.handle?.(id) ?? "").join(",");
@@ -590,7 +593,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     if (preview || shareReference || !draftReady.current || !draftsApi) return;
     const timer = setTimeout(() => { void storeDraft(); }, 1200);
     return () => clearTimeout(timer);
-  }, [storedKey]);
+  }, [storedKey, state.draftLoaded]);
 
   function draftContent(): DraftContent {
     return { text: state.text, audience: state.audience, location: state.location, place: state.place, media: state.media,
