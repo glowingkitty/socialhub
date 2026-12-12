@@ -10,7 +10,7 @@ function touch(client: CDPSession, type: "touchStart" | "touchMove" | "touchEnd"
 
 test("profile sections page horizontally, yield to vertical scroll, and scrub while held", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/dev/preview/ProfilePage?chrome=0&variant=own");
+  await page.goto("/dev/preview/pages/ProfilePage?chrome=0&variant=own");
   const bar = page.getByRole("tablist", { name: "Profile sections" });
   const selected = bar.locator('[aria-selected="true"]');
   const tabs = bar.getByRole("tab");
