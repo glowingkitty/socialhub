@@ -18,7 +18,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
 
-const PURPOSES: [&str; 13] = [
+const PURPOSES: [&str; 14] = [
     "contact",
     "contact_invite",
     "private_profile",
@@ -46,6 +46,10 @@ const PURPOSES: [&str; 13] = [
     // one record per draft. Its `object_refs` are the owner's own `post` media objects (every
     // variant), which stay stored while a live draft references them.
     POST_DRAFT,
+    // The own home address and who sees it (close friends or everyone met), padded to one
+    // size; connections get it only in their end-to-end encrypted peer cards
+    // (docs/specs/private-profile.md, "Home address and who sees it").
+    "home_address",
 ];
 pub const POST_DRAFT: &str = "post_draft";
 const MAX_OBJECT_REFS: usize = 4;

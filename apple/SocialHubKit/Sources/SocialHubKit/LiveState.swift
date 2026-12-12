@@ -36,6 +36,9 @@ extension LivePerson {
         person.verified = picture != nil ? verified : nil
         person.background = background
         person.meetingPlace = meetingPlace
+        // A card carries the address only when its owner allows this account (people-map.md).
+        person.homeAddress = homeAddress
+        person.homeAddressVisibility = homeAddress == nil ? nil : .met
         person.connectedAt = connectedAt
         person.guest = anonymous ? true : nil
         return person

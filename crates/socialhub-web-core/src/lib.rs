@@ -371,14 +371,28 @@ impl<T: Transport + Clone> Session<T> {
                 self.status()
             }
             // The name peers see (end-to-end encrypted peer cards).
-            // `{"username","shared":{…},"shared_version","shared_published"}`; the shared fields
-            // form the end-to-end encrypted private profile (docs/specs/private-profile.md).
+            // `{"username","shared":{…},"shared_version","shared_published","home_address"}`; the
+            // shared fields form the end-to-end encrypted private profile
+            // (docs/specs/private-profile.md). `home_address` is `{"address","visibility"}` as
+            // from the `home_address` op; it is not a shared field (`shared.home_address` mirrors
+            // the address, stored form, for apps written before 7 Dec 2026).
             "profile" => {
                 self.signed_in()?;
                 // The private name and key come from the account's encrypted record: a newly
                 // paired device (a watch) has them only after this (at most once a minute).
                 if !self.client.token.is_null()
                     && self.authed(|c| c.sync_private_profile(false)).is_ok()
+                {
+                    let _ = self.client.persist();
+                }
+                // The home address record too (at most once a minute; another device may
+                // have changed it): `home_address` below.
+                if !self.client.token.is_null()
+                    && self
+                        .authed(|c| {
+                            c.refresh_home_card(socialhub_client_core::home_address::SYNC_INTERVAL_MS)
+                        })
+                        .is_ok()
                 {
                     let _ = self.client.persist();
                 }
@@ -435,6 +449,31 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 self.call("profile", &json!({}), None)?
             }
+            // The own home address and who sees it (docs/specs/private-profile.md, "Home address
+            // and who sees it"): `{"address": place | null, "visibility": "close_friends" |
+            // "met"}`, the place in display form (decimal `latitude`/`longitude`). Fetched
+            // fresh from the account's encrypted record.
+            "home_address" => {
+                self.signed_in()?;
+                if !self.client.token.is_null() {
+                    self.authed(|c| c.sync_home_address())?;
+                    self.client.persist()?;
+                }
+                self.client.home_address_view()
+            }
+            // `{"address": place | null, "visibility"?: "close_friends" (default) | "met"}`;
+            // never public, never in the private profile or QR code. Connections allowed to see
+            // it get it with their next peer card (sent right away). Same result as
+            // `home_address`. Accounts only (`account_required` for a guest's address).
+            "home_address_set" => {
+                self.signed_in()?;
+                let (address, visibility) = (args["address"].clone(), args["visibility"].clone());
+                let view = self.authed(|c| c.set_home_address(&address, Some(&visibility)))?;
+                if !self.client.token.is_null() {
+                    let _ = self.authed(|c| c.sync_peer_cards());
+                }
+                view
+            }
             // A new profile key: new QR codes carry it, active connections get it by card.
             "profile_key_rotate" => {
                 let rotated = self.authed(|c| c.rotate_profile_key())?;
@@ -459,10 +498,13 @@ impl<T: Transport + Clone> Session<T> {
                 profile
             }
             // `{"names":{peer_id: username}, "private_names":{peer_id: name},
-            // "mutuals":{peer_id: [account_id]}}`; private names come from connections only.
+            // "mutuals":{peer_id: [account_id]}, "home_addresses":{peer_id: place}}`; private
+            // names come from connections only, home addresses from the connections that let
+            // this account see theirs (display form).
             "peer_cards_sync" => {
                 let mut synced = self.authed(|c| c.sync_peer_cards())?;
                 synced["private_names"] = self.client.peer_private_names();
+                synced["home_addresses"] = self.client.peer_home_addresses();
                 synced["meeting_places"] = self.client.peer_meeting_places();
                 synced["private_image_versions"] = self.client.peer_private_image_versions();
                 synced
@@ -915,11 +957,14 @@ impl<T: Transport + Clone> Session<T> {
                 self.client.persist()?;
                 let names = self.client.peer_names();
                 let private_names = self.client.peer_private_names();
+                let homes = self.client.peer_home_addresses();
                 for row in &mut rows {
                     let id = row["peer"]["id"].as_str().unwrap_or("").to_owned();
                     row["peer"]["card_name"] = names[&id].clone();
                     // How the connection introduces themselves (end-to-end encrypted card).
                     row["peer"]["private_name"] = private_names[&id].clone();
+                    // Their home address, only when they let this account see it (card).
+                    row["peer"]["home_address"] = homes[&id].clone();
                 }
                 json!(rows)
             }

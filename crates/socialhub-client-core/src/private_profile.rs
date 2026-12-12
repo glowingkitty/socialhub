@@ -26,8 +26,10 @@ pub const PAD_BLOCK: usize = 1024;
 pub const MAX_ACCOUNTS: usize = 50;
 /// How long the own row is trusted before `connection_code` checks for a newer key.
 pub const SYNC_INTERVAL_MS: u64 = 60_000;
-/// The fields a person may share.
-pub const SHARED_FIELDS: [&str; 13] = [
+/// The fields a person may share. The home address is not one of them (7 Dec 2026): everyone
+/// with the profile key (the QR code, every connection) could read it. It has its own record
+/// and travels in peer cards to the connections allowed to see it (`crate::home_address`).
+pub const SHARED_FIELDS: [&str; 12] = [
     "name",
     "username",
     "photo",
@@ -35,7 +37,6 @@ pub const SHARED_FIELDS: [&str; 13] = [
     "phone",
     "email",
     "home_city",
-    "home_address",
     "note",
     "interests",
     "story",
@@ -180,11 +181,6 @@ pub fn normalize_shared(input: &Value) -> Result<Value> {
                 Some(list) => list,
                 None => continue,
             },
-            "home_address" => {
-                ensure!(v.is_object(), "invalid_home_address");
-                contact_model::validate_field("home_address", v)?;
-                v.clone()
-            }
             _ => unreachable!(),
         };
         out.insert(k.clone(), value);
@@ -344,10 +340,27 @@ pub fn open_with_media(
     version: u64,
     envelope: &Value,
 ) -> Result<(Value, Value)> {
+    let (shared, media, _) = open_full(key, owner_id, version, envelope)?;
+    Ok((shared, media))
+}
+
+/// `open_with_media` plus the home address a version from before 7 Dec 2026 may still carry
+/// (`null` when none). It is never part of the returned shared fields: only the owner's own
+/// sync reads it, to move it into its record.
+fn open_full(
+    key: &[u8],
+    owner_id: &str,
+    version: u64,
+    envelope: &Value,
+) -> Result<(Value, Value, Value)> {
     let plain = socialhub_crypto::open_bytes(key, envelope, &envelope_context(owner_id, version))
         .map_err(|_| anyhow::anyhow!("private_profile_undecryptable"))?;
-    let plain: Value =
+    let mut plain: Value =
         serde_json::from_slice(&plain).map_err(|_| anyhow::anyhow!("invalid_private_profile"))?;
+    let legacy_home = plain["shared"]
+        .as_object_mut()
+        .and_then(|o| o.remove("home_address"))
+        .unwrap_or(Value::Null);
     ensure!(
         plain["v"] == 1 && plain["owner_id"] == owner_id && plain["version"] == version,
         "invalid_private_profile"
@@ -367,7 +380,7 @@ pub fn open_with_media(
     if let Ok(location) = normalize_location(&plain["location"]) {
         shared["location"] = location;
     }
-    Ok((shared, Value::Object(media)))
+    Ok((shared, Value::Object(media), legacy_home))
 }
 
 fn key_bytes(v: &Value) -> Option<Zeroizing<Vec<u8>>> {
@@ -415,12 +428,28 @@ impl<T: Transport> Client<T> {
 
     /// The owner's shared fields (no key): `{"shared":{…},"shared_version":n|null,
     /// "shared_published":bool}`.
+    /// `home_address` is the own address and who sees it (`{"address","visibility"}`, see
+    /// `crate::home_address`); for apps written before it left the shared fields, the address
+    /// is also shown as `shared.home_address` (stored form). It is never published with them.
     pub fn private_profile_view(&self) -> Value {
         let p = self.own_private();
+        let mut shared = if p["shared"].is_object() {
+            p["shared"].clone()
+        } else {
+            json!({})
+        };
+        if let Some(o) = shared.as_object_mut() {
+            o.remove("home_address");
+            let (address, _) = self.own_home();
+            if !address.is_null() {
+                o.insert("home_address".into(), address);
+            }
+        }
         json!({
-            "shared": if p["shared"].is_object() { p["shared"].clone() } else { json!({}) },
+            "shared": shared,
             "shared_version": p["version"],
             "shared_published": p["published"] == true,
+            "home_address": self.home_address_view(),
         })
     }
 
@@ -492,7 +521,7 @@ impl<T: Transport> Client<T> {
             )
             .map_err(|_| anyhow::anyhow!("private_profile_undecryptable"))?;
             ensure!(key.len() == 32, "invalid_private_profile");
-            let (shared, media) = open_with_media(&key, &me, remote, &m["envelope"])?;
+            let (shared, media, legacy_home) = open_full(&key, &me, remote, &m["envelope"])?;
             let key = encoded(&*key);
             let local = self.own_private().clone();
             let key_changed = local["key"] != key.as_str();
@@ -505,6 +534,11 @@ impl<T: Transport> Client<T> {
                 });
             }
             self.state["private_profile"]["remote_version"] = json!(remote);
+            if !legacy_home.is_null() {
+                // Published before the home address left the shared fields (or by an older
+                // app): `migrate_home_address` moves it and republishes without it.
+                self.state["private_profile"]["legacy_home"] = legacy_home;
+            }
             // A key or a private name changed on another device: connections get a new card.
             if key_changed || local["shared"]["name"] != self.own_private()["shared"]["name"] {
                 self.bump_card_version();
@@ -555,11 +589,15 @@ impl<T: Transport> Client<T> {
         for attempt in 0..2 {
             self.sync_private_profile(true)?;
             let p = self.own_private();
-            let shared = if p["shared"].is_object() {
+            let mut shared = if p["shared"].is_object() {
                 p["shared"].clone()
             } else {
                 json!({})
             };
+            // Never published again (an older local copy may still hold it).
+            if let Some(o) = shared.as_object_mut() {
+                o.remove("home_address");
+            }
             let (key, shared) = change(p["key"].as_str().map(str::to_owned), shared)?;
             match self.commit_private_profile(&key, shared) {
                 Err(e) if attempt == 0 && e.to_string() == "409: private_profile_conflict" => {}
@@ -571,8 +609,20 @@ impl<T: Transport> Client<T> {
 
     /// Replace the shared fields (`profile_shared_set`). Offline guests store them locally;
     /// they are published with the next connection code.
+    /// A `home_address` among them (apps written before 7 Dec 2026) is not published: it is
+    /// saved to the home address record (`set_home_address`), keeping its visibility.
     pub fn set_private_profile(&mut self, shared: &Value) -> Result<Value> {
-        let shared = normalize_shared(shared)?;
+        let mut shared = shared.clone();
+        let home = shared
+            .as_object_mut()
+            .and_then(|o| o.remove("home_address"));
+        let shared = normalize_shared(&shared)?;
+        if let Some(home) = home {
+            let home = crate::home_address::normalize_address(&home)?;
+            if home != self.own_home().0 {
+                self.set_home_address(&home, None)?;
+            }
+        }
         plaintext(
             text(&self.account["id"])?,
             u64::MAX,
@@ -669,6 +719,12 @@ impl<T: Transport> Client<T> {
         }
         self.persist()?;
         Ok(self.private_profile_view())
+    }
+
+    /// Publish the latest shared fields again under the same key (a new version).
+    pub(crate) fn republish_private_profile(&mut self) -> Result<()> {
+        self.change_shared(Ok)?;
+        Ok(())
     }
 
     pub(crate) fn set_shared_profile_photo(&mut self, data: Option<&[u8]>) -> Result<()> {
@@ -784,10 +840,20 @@ impl<T: Transport> Client<T> {
     /// Fetch the latest version of a peer's private profile with the key kept from a scan or
     /// a peer card (`private_profile_refresh`); allowed while connected or a request is
     /// pending.
+    ///
+    /// For an active connection that may see it, the home address from their last peer card is
+    /// added: `home_address` (display form) and, for apps written before 7 Dec 2026,
+    /// `shared.home_address` (stored form). It never comes from the private profile itself.
     pub fn private_profile_refresh(&mut self, peer_id: &str) -> Result<Value> {
         let key = key_bytes(&self.state["peer_profile_keys"][peer_id]).context("no_profile_key")?;
         let response = self.get(&format!("/profile/private/{peer_id}"))?;
-        self.open_fetched(peer_id, &key, &response)
+        let mut out = self.open_fetched(peer_id, &key, &response)?;
+        let home = self.peer_home_address(peer_id);
+        if !home.is_null() {
+            out["shared"]["home_address"] = home.clone();
+            out["home_address"] = crate::contact_model::place_view(&home);
+        }
+        Ok(out)
     }
 }
 
@@ -804,7 +870,6 @@ mod tests {
                         {"platform":"whatsapp","kind":"phone","raw":"+49 30 1234567","phone":"+49 30 1234567","href":"https://wa.me/49301234567"}],
             "phone":"+49 30 1234567","email":"ari@example.org",
             "home_city":{"name":"Berlin","lat_e6":52520000,"lon_e6":13405000},
-            "home_address":{"label":"Example Street 1, Berlin","street":"Example Street","housenumber":"1","city":"Berlin"},
             "note":"Coffee any time."
         })
     }
@@ -845,6 +910,36 @@ mod tests {
                 "invalid_location"
             );
         }
+    }
+
+    #[test]
+    fn home_address_is_no_shared_field_and_older_versions_lose_it_on_open() {
+        let home = json!({"label":"Example Street 1, Berlin","street":"Example Street","housenumber":"1","city":"Berlin"});
+        let mut fields = shared();
+        fields["home_address"] = home.clone();
+        assert_eq!(
+            normalize_shared(&fields).unwrap_err().to_string(),
+            "unknown_shared_field"
+        );
+        assert!(!SHARED_FIELDS.contains(&"home_address"));
+        // A version sealed by an older app still carries it: anyone with the key gets the
+        // other fields only; the owner's own sync sees it to move it into its record.
+        let key = random_key().unwrap();
+        let mut plain = json!({"v":1,"owner_id":"owner-a","version":4,"shared":{"name":"Ari","home_address":home},"pad":""});
+        plain["pad"] = json!(" ".repeat(100));
+        let envelope = socialhub_crypto::seal_bytes(
+            &key,
+            &canonical(&plain).unwrap(),
+            &envelope_context("owner-a", 4),
+        )
+        .unwrap();
+        assert_eq!(
+            open(&key, "owner-a", 4, &envelope).unwrap(),
+            json!({"name":"Ari"})
+        );
+        let (shared, _, legacy) = open_full(&key, "owner-a", 4, &envelope).unwrap();
+        assert_eq!(shared, json!({"name":"Ari"}));
+        assert_eq!(legacy, home);
     }
 
     #[test]

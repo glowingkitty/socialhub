@@ -175,8 +175,9 @@ part of a card.
   bytes of SHA-256(`"socialhub-mutual-v1"` ‖ salt ‖ account_id), base64, for every active
   connection of the sender except the recipient. At most 224 real hints are sent (the first by
   account id); the list is padded with random 8-byte values to the next multiple of 32 (at
-  least 32) and sorted, so neither order nor exact count shows. The largest card is about
-  5.5 KiB; `peer_card_bytes` is 8 KiB, well under the 16 KiB guest message cap.
+  least 32) and sorted, so neither order nor exact count shows. The hint list is about 5.5 KiB
+  at most; with the picture manifests, where we met and the padded home address field
+  (docs/specs/private-profile.md) `peer_card_bytes` is 16 KiB.
 - Republishing: the device state keeps `profile_connections_digest`, a digest of the sorted
   active connection ids. When `sync_peer_cards()` finds it changed, the profile version grows
   (`max(previous + 1, wall clock ms)`), so every peer receives a new card with fresh hints. A

@@ -15,7 +15,8 @@ import HomeAddressInput from "./HomeAddressInput";
 import { CITY_MAX, ownProfileApi, PRIVATE_ABOUT_MAX, PUBLIC_ABOUT_MAX } from "#lib/own-profile";
 import { ownPublic } from "#lib/public-directory";
 import { usernameOf } from "#lib/display-name";
-import { REAL_BACKEND } from "#lib/backend";
+import { backend, REAL_BACKEND } from "#lib/backend";
+import { homeFromPlace, placeFromHome } from "#lib/backend/contact-map";
 import { useStore } from "#lib/store";
 import type { CorePlace, PublicProfileFields } from "#lib/backend/types";
 import AboutField, { GlobeIcon, LockIcon } from "./AboutField";
@@ -161,7 +162,7 @@ export default function OwnAbout({ account, nameEditor }: Props) {
         ) : null}
       </section>
 
-      {REAL_BACKEND || everyone ? null : <DemoHomeAddress />}
+      {everyone || (REAL_BACKEND && !(account && backend().homeAddress)) ? null : <HomeAddressSection />}
 
       <div className="own-about-group sc-profilepage panel stack" data-component="OwnAbout">
         {editingInterests ? (
@@ -185,42 +186,63 @@ export default function OwnAbout({ account, nameEditor }: Props) {
 /**
  * Your optional home address (docs/specs/people-map.md), with who may see it: close friends
  * only (the default) or everyone you've met. Never public, never in a share link or the QR
- * profile. The demo keeps it in this browser; accounts keep it end-to-end encrypted and send it
- * only to the people allowed.
+ * profile. The demo keeps it in this browser; accounts keep it in its own end-to-end encrypted
+ * record (core `home_address_set`), and the core sends it only to the connections allowed.
  */
-function DemoHomeAddress() {
+function HomeAddressSection() {
   const [draft, setDraft] = useState<HomeAddress | null>(demo.me.homeAddress ? { ...demo.me.homeAddress } : null);
   const [visibility, setVisibility] = useState<HomeVisibility>(demo.me.homeAddressVisibility ?? "close_friends");
-  const [saved, setSaved] = useState(false);
+  const [status, setStatus] = useState<"" | "saved" | "failed">("");
+  const [busy, setBusy] = useState(false);
   useLanguage();
+  // Accounts: the record may have changed on another own device.
+  useEffect(() => {
+    let live = true;
+    void (REAL_BACKEND ? backend().homeAddress?.get() : undefined)?.then((view) => {
+      if (!live) return;
+      setDraft(view.address ? homeFromPlace(view.address) : null);
+      setVisibility(view.visibility);
+    }, () => {});
+    return () => { live = false; };
+  }, []);
+  async function save() {
+    setBusy(true);
+    try {
+      if (REAL_BACKEND) {
+        await backend().homeAddress!.set(draft ? placeFromHome(draft) : null, visibility);
+      } else if (draft) {
+        demo.me.homeAddress = JSON.parse(JSON.stringify(draft));
+        demo.me.homeAddressVisibility = visibility;
+      } else {
+        delete demo.me.homeAddress;
+        delete demo.me.homeAddressVisibility;
+      }
+      saveDemo();
+      setStatus("saved");
+    } catch {
+      setStatus("failed");
+    } finally {
+      setBusy(false);
+    }
+  }
   const hint = visibility === "met" ? t("story.addressHintMet") : t("story.addressHintClose");
   return (
     <section className="own-about-group sc-profilepage panel stack own-address" aria-label={t("story.addressHeading")} data-component="OwnAbout">
       <h2>{t("story.addressHeading")}</h2>
-      <HomeAddressInput value={draft} onChange={(address) => { setDraft(address); setSaved(false); }} hint={hint} />
+      <HomeAddressInput value={draft} onChange={(address) => { setDraft(address); setStatus(""); }} hint={hint} />
       <fieldset className="own-address-visibility sc-profilepage">
         <legend>{t("story.addressWhoSees")}</legend>
         {([["close_friends", t("story.addressCloseFriends")], ["met", t("story.addressEveryoneMet")]] as const).map(([value, label]) => (
           <label key={value}>
             <input type="radio" name="home-visibility" value={value} checked={visibility === value}
-              onChange={() => { setVisibility(value); setSaved(false); }} />
+              onChange={() => { setVisibility(value); setStatus(""); }} />
             <span>{label}</span>
           </label>
         ))}
         <p className="own-address-note">{t("story.addressNote")}</p>
       </fieldset>
-      <button type="button" className="button" onClick={() => {
-        if (draft) {
-          demo.me.homeAddress = JSON.parse(JSON.stringify(draft));
-          demo.me.homeAddressVisibility = visibility;
-        } else {
-          delete demo.me.homeAddress;
-          delete demo.me.homeAddressVisibility;
-        }
-        saveDemo();
-        setSaved(true);
-      }}>{t("story.addressSave")}</button>
-      <p className="own-about-username" role="status">{saved ? t("story.savedCheck") : ""}</p>
+      <button type="button" className="button" disabled={busy} onClick={() => void save()}>{t("story.addressSave")}</button>
+      <p className="own-about-username" role="status">{status === "saved" ? t("story.savedCheck") : status === "failed" ? t("story.saveFailed") : ""}</p>
     </section>
   );
 }

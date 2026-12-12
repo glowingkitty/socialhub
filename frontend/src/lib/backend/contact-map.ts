@@ -13,6 +13,13 @@ const point = (p: { latitude?: number; longitude?: number }) =>
 const clean = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "")) as T;
 
+/** A core place (display form, decimal coordinates) as a home address. */
+export const homeFromPlace = (p: CorePlace): HomeAddress =>
+  clean<HomeAddress>({ label: p.label ?? "", street: p.street, housenumber: p.housenumber, postcode: p.postcode, city: p.city, country: p.country, source: (p.source as HomeAddress["source"]) || "typed", ...point(p) });
+/** A home address as the core place `home_address_set` takes. */
+export const placeFromHome = (h: HomeAddress): CorePlace =>
+  clean({ label: h.label, street: h.street, housenumber: h.housenumber, postcode: h.postcode, city: h.city, country: h.country, source: h.source, ...point(h) });
+
 /** Photo ids of core contacts resolve through the worker (`photo-store.ts`), never IndexedDB. */
 export const corePhotoId = (contact: Pick<CoreContact, "id" | "photo">) =>
   contact.photo ? `core:${contact.id}:${contact.photo.object_id}` : undefined;
@@ -112,9 +119,6 @@ export function sharedToDraft(shared: SharedProfile): Partial<ContactDraft> {
     if (parsed?.href) accounts.push({ ...parsed, id: `shared-${kind}`, addedAt: now, via: "shared" });
   }
   const city = shared.home_city?.name ?? shared.home_city?.label;
-  const address = shared.home_address
-    ? clean<HomeAddress>({ label: shared.home_address.label ?? "", street: shared.home_address.street, housenumber: shared.home_address.housenumber, postcode: shared.home_address.postcode, city: shared.home_address.city, country: shared.home_address.country, source: "typed", ...point(shared.home_address) })
-    : null;
   const photo = typeof shared.photo === "string" ? shared.photo : shared.photo?.data;
   const mime = typeof shared.photo === "object" && shared.photo ? shared.photo.mime : "image/jpeg";
   let blob: Blob | undefined;
@@ -128,7 +132,6 @@ export function sharedToDraft(shared: SharedProfile): Partial<ContactDraft> {
     accounts,
     homeCities: city ? [city] : undefined,
     homeCityPoints: city && shared.home_city ? Object.fromEntries(Object.keys(point(shared.home_city)).length ? [[city, point(shared.home_city) as GeoPoint]] : []) : undefined,
-    homeAddress: address ?? undefined,
     photo: blob,
   }) as Partial<ContactDraft>;
 }

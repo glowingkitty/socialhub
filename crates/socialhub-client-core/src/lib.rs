@@ -27,6 +27,7 @@ pub mod disappearing;
 pub mod group_links;
 pub mod grouping;
 pub mod groups;
+pub mod home_address;
 pub mod import;
 pub mod instrument;
 pub mod interests;

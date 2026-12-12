@@ -147,7 +147,7 @@ fn peer_cards_require_a_relationship_a_signature_and_a_growing_version() {
         "422: invalid_card",
     );
     let mut large = card(&a, &b, &"a".repeat(40), 9);
-    large["message"]["grant"]["ciphertext"] = json!(encoded(vec![0u8; 11000]));
+    large["message"]["grant"]["ciphertext"] = json!(encoded(vec![0u8; 15000]));
     fail(put_card(large, &mut a), "413: card_too_large");
     b.accept_connection(&request).unwrap();
     put_card(card(&a, &b, "a_connected", 10), &mut a).unwrap();

@@ -112,6 +112,21 @@ final class PeopleTests: XCTestCase {
         XCTAssertEqual(Set(result.pins.map(\.id)).count, result.pins.count, "pin kinds never share an id")
     }
 
+    /// Live accounts: a peer card carries the address only when its owner allows this account, so
+    /// a connection with one shows it; the core place round-trips (web contact-map.ts).
+    func testLivePeerHomeAddress() throws {
+        let place: JSONValue = ["label": "Example Street 1, Berlin", "street": "Example Street", "housenumber": "1",
+                                "city": "Berlin", "latitude": .number(52.52), "longitude": .number(13.405)]
+        let home = try XCTUnwrap(LiveContactMap.homeAddress(place))
+        XCTAssertEqual(home.point?.latitude, 52.52)
+        XCTAssertEqual(LiveContactMap.homeAddress(LiveContactMap.place(home)), home)
+        XCTAssertNil(LiveContactMap.homeAddress(.null))
+        var live = LivePerson(id: "acct:ari", coreId: "ari", username: "ari", name: "Ari", connected: true, closeFriend: false)
+        XCTAssertNil(PeopleDirectory.visibleProfileAddress(live.asPerson))
+        live.homeAddress = home
+        XCTAssertEqual(PeopleDirectory.visibleProfileAddress(live.asPerson), home)
+    }
+
     /// docs/specs/people-map.md: close friends only by default, everyone met as a choice, never for people not met.
     func testProfileAddressVisibility() throws {
         let fixtures = try SocialHubKitTests.fixtures()

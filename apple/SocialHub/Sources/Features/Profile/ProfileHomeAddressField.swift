@@ -4,7 +4,7 @@
 // that used it is gone: the profile is edited in place, OwnAboutView.swift.)
 //
 // Web counterparts: frontend/src/lib/components/HomeAddressInput.tsx, HomeAddressInput.css,
-// frontend/src/lib/components/OwnAbout.tsx (DemoHomeAddress),
+// frontend/src/lib/components/OwnAbout.tsx (HomeAddressSection),
 // frontend/src/lib/styles.css (label, input)
 import SwiftUI
 import MapKit

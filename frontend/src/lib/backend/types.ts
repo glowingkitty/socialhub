@@ -27,6 +27,7 @@ export interface SharedProfile {
   phone?: string | null;
   email?: string | null;
   home_city?: CorePlace | null;
+  /** Read only: a mirror of the own home address for older apps; it is not a shared field (`homeAddress`). */
   home_address?: CorePlace | null;
   note?: string | null;
   /** Private interests (end-to-end encrypted with the rest of the private profile). */
@@ -58,6 +59,8 @@ export interface CoreStatus {
 }
 
 /** A place in the core's display shape (decimal coordinates). */
+/** The own home address (display form) and who sees it. */
+export interface HomeAddressView { address: CorePlace | null; visibility: import("../types").HomeVisibility }
 export interface CorePlace {
   name?: string;
   label?: string;
@@ -671,6 +674,14 @@ export interface Backend {
      * encrypted profile; connections see it instead of your username.
      */
     setName(name: string): Promise<SharedProfile>;
+  };
+  /**
+   * Your home address and who sees it (core `home_address` / `home_address_set`): an encrypted
+   * record of its own, sent in peer cards only to the connections allowed. Accounts only.
+   */
+  homeAddress?: {
+    get(): Promise<HomeAddressView>;
+    set(address: CorePlace | null, visibility: import("../types").HomeVisibility): Promise<HomeAddressView>;
   };
   /** Silent rejects, contact invites and email notifications (docs/specs/invite-links.md). */
   invites?: InvitesBackend;

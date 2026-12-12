@@ -854,6 +854,9 @@ final class AppModel: DemoStateHolder {
         // About me for people you've met (your private profile) and for everyone (public profile).
         me.privateAbout = guest.live?.ownPrivateAbout
         me.privateHomeCity = guest.live?.ownPrivateHomeCity
+        // An account's home address and who sees it (its own encrypted record); never the fixture's.
+        me.homeAddress = signedIn ? guest.live?.ownHomeAddress : nil
+        me.homeAddressVisibility = me.homeAddress == nil ? nil : guest.live?.ownHomeVisibility
         me.publicAbout = signedIn ? ownPublicProfile?.about : nil
         me.publicLinks = signedIn ? ownPublicProfile?.links : nil
         me.currentCity = nil
