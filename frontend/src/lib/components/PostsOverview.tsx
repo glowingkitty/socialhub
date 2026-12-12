@@ -13,6 +13,7 @@ import { postMedia } from "#lib/demo-post-store";
 import { postHasAi } from "#lib/post-ai";
 import { prefetchImages, useWindowing, type Windowing } from "#lib/windowing";
 import type { ListGroup } from "#lib/list-groups";
+import { uniqueFeedGroups } from "#lib/feed-groups";
 import type { Person, Post } from "#lib/types";
 import type { MapPin } from "#lib/people-map";
 import PostCard, { feedImageSrc } from "./PostCard";
@@ -153,9 +154,10 @@ export default function PostsOverview({
       longitude: post.location.longitude,
     }];
   });
-  const visibleGroups = grid ? groups
+  // Each post once and unique group keys (lib/feed-groups.ts): the rows are keyed by them.
+  const visibleGroups = uniqueFeedGroups(grid ? groups
     .map((group) => ({ ...group, items: group.items.filter(hasPostMedia) }))
-    .filter((group) => group.items.length) : groups;
+    .filter((group) => group.items.length) : groups);
 
   // Paging: the first `limit` posts across the groups (a deep-link target always fits in).
   const ordered = visibleGroups.flatMap((group) => group.items);

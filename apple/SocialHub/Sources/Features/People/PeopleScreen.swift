@@ -23,6 +23,9 @@ struct PeopleScreen: View {
     @Environment(\.shellMetrics) private var metrics
 
     @State private var compactCards = false
+    /// "Shown around …" panel (PeopleLocationView) and the pull that reveals it.
+    @State private var locationOpen = false
+    @State private var pull: CGFloat = 0
     private let guestDataPreview = ProcessInfo.processInfo.arguments.contains("-SHGuestDataPreview")
     /// The guest intro (fixture guest preview, or a live guest without an account).
     private var showsIntro: Bool { GuestPreviewLabel.fixtureGuest || (model.guest.isLive && model.guest.active) }
@@ -78,8 +81,14 @@ struct PeopleScreen: View {
         let hasGuestData = guestDataPreview || (model.guest.isLive && (!livePeople.isEmpty || !model.state.conversations.isEmpty))
         let header = showsIntro ? AnyView(GuestIntro(hasGuestData: hasGuestData) { model.guest.signupOpen = true }) : nil
         return SectionScroll(identifier: "people-list", topGap: 0,
-                             collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header) {
+                             collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header,
+                             pullChanged: showsIntro ? nil : { pull = $0 },
+                             onPull: showsIntro ? nil : { locationOpen = true }) {
             VStack(alignment: .leading, spacing: 0) {
+                // Where you are shown: the very top, above requests and captions (people-location.md).
+                if !showsIntro && (model.searches[.people] ?? "").isEmpty && model.peopleFilter != .discover {
+                    PeopleLocationView(open: $locationOpen, pull: pull)
+                }
                 // One request stack (docs/specs/message-requests.md "One request stack"): "Wants to
                 // message you" (never for guests) and "Says you've met" (docs/specs/invite-links.md),
                 // one card at a time with "1 of N" (web PeopleRequests).

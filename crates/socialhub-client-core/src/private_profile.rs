@@ -27,7 +27,7 @@ pub const MAX_ACCOUNTS: usize = 50;
 /// How long the own row is trusted before `connection_code` checks for a newer key.
 pub const SYNC_INTERVAL_MS: u64 = 60_000;
 /// The fields a person may share.
-pub const SHARED_FIELDS: [&str; 12] = [
+pub const SHARED_FIELDS: [&str; 13] = [
     "name",
     "username",
     "photo",
@@ -40,7 +40,13 @@ pub const SHARED_FIELDS: [&str; 12] = [
     "interests",
     "story",
     "filter_profile",
+    "location",
 ];
+/// Shared fields kept beside `shared` in the envelope plaintext, so older clients (which refuse
+/// unknown shared fields) still open every other field.
+const ENVELOPE_EXTENSIONS: [&str; 2] = ["filter_profile", "location"];
+/// Longest city, area or country name in a shared location.
+pub const LOCATION_NAME_CHARS: usize = 80;
 
 fn envelope_context(owner_id: &str, version: u64) -> Value {
     purpose(
@@ -168,6 +174,7 @@ pub fn normalize_shared(input: &Value) -> Result<Value> {
                 None => continue,
             },
             "filter_profile" => normalize_filter_profile(v)?,
+            "location" => normalize_location(v)?,
             // The About me story's private items (`crate::about_story`).
             "story" => match crate::about_story::normalize(v)? {
                 Some(list) => list,
@@ -233,16 +240,59 @@ fn normalize_filter_profile(input: &Value) -> Result<Value> {
     Ok(Value::Object(profile))
 }
 
+/// Where the owner is shown to people they've met (docs/specs/people-location.md): names only,
+/// `{"city","area"?,"country"?,"source":"home"|"device"|"manual","at"?}`. Coordinates are refused,
+/// so even inside the encrypted envelope nothing finer than a city area can be shared.
+pub fn normalize_location(input: &Value) -> Result<Value> {
+    let fields = input.as_object().context("invalid_location")?;
+    let mut out = Map::new();
+    for (field, value) in fields {
+        if value.is_null() {
+            continue;
+        }
+        let normalized = match field.as_str() {
+            "city" | "area" | "country" => {
+                let name = limited(value, "location", LOCATION_NAME_CHARS)?;
+                if name.is_empty() {
+                    continue;
+                }
+                json!(name)
+            }
+            "source" => {
+                let source = value.as_str().context("invalid_location")?;
+                ensure!(
+                    matches!(source, "home" | "device" | "manual"),
+                    "invalid_location"
+                );
+                json!(source)
+            }
+            "at" => json!(value.as_u64().context("invalid_location")?),
+            _ => bail!("invalid_location"),
+        };
+        out.insert(field.clone(), normalized);
+    }
+    ensure!(
+        out.get("city").is_some_and(Value::is_string),
+        "invalid_location"
+    );
+    Ok(Value::Object(out))
+}
+
 /// The padded canonical plaintext of one version.
 fn plaintext(owner_id: &str, version: u64, shared: &Value, media: &Value) -> Result<Vec<u8>> {
-    // Older clients ignore envelope extensions and can still open existing shared fields.
+    // Extensions sit beside `shared`; older clients read only `shared` and ignore them.
     let mut shared = shared.clone();
-    let filter_profile = shared
-        .as_object_mut()
-        .and_then(|fields| fields.remove("filter_profile"));
+    let mut extensions = Map::new();
+    if let Some(fields) = shared.as_object_mut() {
+        for name in ENVELOPE_EXTENSIONS {
+            if let Some(value) = fields.remove(name) {
+                extensions.insert(name.to_owned(), value);
+            }
+        }
+    }
     let mut plain = json!({"v":1,"owner_id":owner_id,"version":version,"shared":shared,"pad":""});
-    if let Some(fields) = filter_profile {
-        plain["filter_profile"] = fields;
+    for (name, value) in extensions {
+        plain[name] = value;
     }
     // The private picture and background manifests (keys included) beside `shared`: whoever
     // scans the QR can show them the moment the connection is redeemed, before the owner's peer
@@ -312,6 +362,10 @@ pub fn open_with_media(
     let mut shared = normalize_shared(&plain["shared"])?;
     if let Ok(profile) = normalize_filter_profile(&plain["filter_profile"]) {
         shared["filter_profile"] = profile;
+    }
+    // A newer client's extension that this one cannot read is dropped, not fatal.
+    if let Ok(location) = normalize_location(&plain["location"]) {
+        shared["location"] = location;
     }
     Ok((shared, Value::Object(media)))
 }
@@ -525,10 +579,14 @@ impl<T: Transport> Client<T> {
             &shared,
             &self.qr_media(),
         )?;
+        // Forms that replace the shared fields don't carry the People attributes or the
+        // location: keep them.
         self.change_shared(|previous| {
             let mut next = shared.clone();
-            if next.get("filter_profile").is_none() && !previous["filter_profile"].is_null() {
-                next["filter_profile"] = previous["filter_profile"].clone();
+            for name in ENVELOPE_EXTENSIONS {
+                if next.get(name).is_none() && !previous[name].is_null() {
+                    next[name] = previous[name].clone();
+                }
             }
             Ok(next)
         })
@@ -567,6 +625,28 @@ impl<T: Transport> Client<T> {
                 fields.remove("name");
             } else {
                 fields.insert("name".into(), name.clone());
+            }
+            Ok(shared)
+        })
+    }
+
+    /// Set or clear (null) only where the owner is shown (`profile_location_set`), keeping every
+    /// other shared field. Only people holding the profile key (people they've met) can read it.
+    pub fn set_private_location(&mut self, location: &Value) -> Result<Value> {
+        let location = if location.is_null() {
+            Value::Null
+        } else {
+            normalize_location(location)?
+        };
+        if self.own_private()["shared"]["location"] == location {
+            return Ok(self.private_profile_view());
+        }
+        self.change_shared(|mut shared| {
+            let fields = shared.as_object_mut().context("invalid_shared")?;
+            if location.is_null() {
+                fields.remove("location");
+            } else {
+                fields.insert("location".into(), location.clone());
             }
             Ok(shared)
         })
@@ -727,6 +807,44 @@ mod tests {
             "home_address":{"label":"Example Street 1, Berlin","street":"Example Street","housenumber":"1","city":"Berlin"},
             "note":"Coffee any time."
         })
+    }
+
+    #[test]
+    fn location_is_names_only_and_beside_shared() {
+        let mut fields = shared();
+        fields["location"] = json!({"city":" Lisbon ","area":"Alfama","source":"device","at":5});
+        let key = random_key().unwrap();
+        let envelope = seal(&key, "owner-a", 4, &fields).unwrap();
+        assert!(!envelope.to_string().contains("Alfama"));
+        let opened = open(&key, "owner-a", 4, &envelope).unwrap();
+        assert_eq!(
+            opened["location"],
+            json!({"city":"Lisbon","area":"Alfama","source":"device","at":5})
+        );
+        // Older clients read `shared` only: the location is not inside it.
+        let plain = plaintext(
+            "owner-a",
+            4,
+            &normalize_shared(&fields).unwrap(),
+            &Value::Null,
+        )
+        .unwrap();
+        let plain: Value = serde_json::from_slice(&plain).unwrap();
+        assert!(plain["shared"].get("location").is_none());
+        assert_eq!(plain["location"]["city"], "Lisbon");
+        // Coordinates, unknown sources and a missing city are refused.
+        for bad in [
+            json!({"city":"Lisbon","lat_e6":38722300}),
+            json!({"city":"Lisbon","latitude":38.7}),
+            json!({"city":"Lisbon","source":"gps"}),
+            json!({"area":"Alfama"}),
+            json!("Lisbon"),
+        ] {
+            assert_eq!(
+                normalize_location(&bad).unwrap_err().to_string(),
+                "invalid_location"
+            );
+        }
     }
 
     #[test]

@@ -40,6 +40,88 @@ public enum PostPaging {
         return (result, shown)
     }
 
+    /// One row of the paged feed, rendered directly by one lazy stack (owner bug, 12 Dec 2026:
+    /// nesting a lazy stack per group inside the feed's lazy stack left empty space, showed a
+    /// post twice and threw the feed back to the top while scrolling). Every row has a stable,
+    /// unique id, so the lazy stack never confuses two rows.
+    public enum FeedRow<T: Identifiable>: Identifiable where T.ID == String {
+        /// A group's heading; `first` is the feed's first group (less space above it).
+        case heading(key: String, heading: ListHeading, first: Bool)
+        /// List: one post. Grid: one run of tiles of a group, up to a page boundary.
+        case items([T], key: String, start: Int)
+        /// The "Around you" break after the post at feed position `end` (exclusive).
+        case pageBreak(end: Int)
+        /// "Show more posts".
+        case more
+
+        public var id: String {
+            switch self {
+            case .heading(let key, _, _): "heading:\(key)" // i18n-ignore: row id
+            case .items(_, let key, _): key
+            case .pageBreak(let end): "break:\(end)" // i18n-ignore: row id
+            case .more: "more" // i18n-ignore: row id
+            }
+        }
+
+        public var isItems: Bool {
+            if case .items = self { return true }
+            return false
+        }
+    }
+
+    /// The posts of the rows, in order.
+    public static func posts<T: Identifiable>(of rows: [FeedRow<T>]) -> [T] where T.ID == String {
+        rows.flatMap { row -> [T] in
+            if case .items(let items, _, _) = row { return items }
+            return []
+        }
+    }
+
+    /// The rows of the first `limit` posts (`page`), with the breaks and the button where
+    /// `breakAfter` puts them. A post already listed in an earlier group is left out (one id, one
+    /// row), and two groups with the same key keep separate headings. `grid`: a group's tiles
+    /// form one row per page run instead of one row per post.
+    public static func rows<T: Identifiable>(_ groups: [ListGroup<T>], limit: Int, hasMore: Bool, grid: Bool = false,
+                                             pageSize: Int = pageSize) -> (rows: [FeedRow<T>], shown: Int) where T.ID == String {
+        var seen = Set<String>()
+        var unique: [ListGroup<T>] = []
+        var keys = Set<String>()
+        for group in groups {
+            var copy = group
+            copy.items = group.items.filter { seen.insert($0.id).inserted }
+            guard !copy.items.isEmpty else { continue }
+            var key = group.key
+            var suffix = 2
+            while !keys.insert(key).inserted { key = "\(group.key)#\(suffix)"; suffix += 1 } // i18n-ignore: row id
+            copy.key = key
+            unique.append(copy)
+        }
+        let paged = page(unique, limit: limit)
+        var rows: [FeedRow<T>] = []
+        for (index, entry) in paged.groups.enumerated() {
+            if let heading = entry.group.heading {
+                rows.append(.heading(key: entry.group.key, heading: heading, first: index == 0))
+            }
+            for range in chunks(count: entry.group.items.count, start: entry.start, pageSize: pageSize) {
+                let posts = Array(entry.group.items[range])
+                if grid {
+                    rows.append(.items(posts, key: "tiles:\(entry.group.key):\(range.lowerBound)", start: entry.start + range.lowerBound)) // i18n-ignore: row id
+                } else {
+                    for (offset, post) in posts.enumerated() {
+                        rows.append(.items([post], key: "post:\(post.id)", start: entry.start + range.lowerBound + offset)) // i18n-ignore: row id
+                    }
+                }
+                let end = entry.start + range.upperBound
+                if breakAfter(end: end, shown: paged.shown, hasMore: hasMore, pageSize: pageSize) {
+                    rows.append(.pageBreak(end: end))
+                    if end >= paged.shown { rows.append(.more) }
+                }
+            }
+        }
+        if hasMore && !endsAtBreak(shown: paged.shown, pageSize: pageSize) { rows.append(.more) }
+        return (rows, paged.shown)
+    }
+
     /// Split a group's items where the global position reaches a page boundary (web `chunksOf`).
     /// The ranges index into the group's items.
     public static func chunks(count: Int, start: Int, pageSize: Int = pageSize) -> [Range<Int>] {

@@ -63,7 +63,7 @@ for (const section of ['people', 'posts'] as const) {
     const groups = await headings(page);
     const expected =
       section === 'people'
-        ? [['', 'Close friends & people you met']]
+        ? [['Visiting Berlin', 'In town now']]
         : [['Posts from close friends nearby', 'Berlin'], ['Posts from close friends nearby', 'Potsdam'], ["Posts from people you've met nearby", 'Berlin']];
     expect(groups.slice(0, expected.length)).toEqual(expected);
     // Nearby cities first, then farther ones by distance (lib/circle-order.ts).

@@ -77,6 +77,8 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     /// A connection's "about me" and home city from the same private profile (About me).
     public var privateAbout: String? = nil
     public var privateHomeCity: String? = nil
+    /// Where they are now, when they share it with people they've met (LiveLocation.swift).
+    public var sharedCity: String? = nil
     /// …and their About me story's private items (AboutStory.swift).
     public var privateStory: [StoryItem]? = nil
     /// Profile verification of the private photo shown (LiveVerification.swift).

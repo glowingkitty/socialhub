@@ -47,6 +47,12 @@ struct SectionScroll<Content: View>: View {
     var topGap: CGFloat = 22
     var collectionMaxWidth: CGFloat? = nil
     var fullWidthHeader: AnyView? = nil
+    /// Pulling past the top (instead of pull to refresh): the distance while pulling, and a
+    /// release beyond `pullThreshold` (People: "Shown around …", people-location.md).
+    var pullChanged: ((CGFloat) -> Void)? = nil
+    var onPull: (() -> Void)? = nil
+    var pullThreshold: CGFloat = 72
+    @State private var pullDistance: CGFloat = 0
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -68,6 +74,17 @@ struct SectionScroll<Content: View>: View {
         }
         .collapsesViewOptions(onCollapse: collapseViewOptions)
         .scrollIndicators(.hidden)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
+        } action: { _, pull in
+            guard onPull != nil, pull != pullDistance else { return }
+            pullDistance = pull
+            pullChanged?(pull)
+        }
+        .onScrollPhaseChange { old, new in
+            // Released (or the bounce began) while pulled far enough.
+            if old == .interacting, new != .interacting, pullDistance >= pullThreshold { onPull?() }
+        }
         .accessibilityIdentifier(identifier)
     }
 

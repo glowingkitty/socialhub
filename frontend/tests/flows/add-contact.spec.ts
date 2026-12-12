@@ -85,10 +85,11 @@ test('manual entry: photo, nearby place, derived home city, phone, then saved vi
   });
   expect(data.contacts[0].photoId).toBeTruthy();
 
-  // In the square People grid: close friends and people you met share one section (6c2327f3),
-  // close friends first; the new contact (met, not a close friend) leads the people you met, once.
+  // In the square People grid: met in Berlin, so with the people you've met who live here
+  // (people-location.md), close friends first; the new contact (met, not a close friend) leads the
+  // people you met, once (its Lisbon card is not shown a second time).
   await pane.getByRole('button', { name: 'Back to people', exact: true }).click();
-  const connections = page.locator('[data-group="connections"]');
+  const connections = page.locator('[data-group="met-local"]');
   const contactId = `contact:${data.contacts[0].id}`;
   await expect(connections.locator(`[data-person-id="${contactId}"]`)).toHaveCount(1);
   await expect(page.getByRole('button', { name: "View Robin Lee's profile" })).toHaveCount(1);

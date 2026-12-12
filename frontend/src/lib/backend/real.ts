@@ -264,6 +264,9 @@ async function refreshPeerInterests() {
       if (person.privateAbout !== about) person.privateAbout = about;
       const city = shared.home_city?.name?.trim() || undefined;
       if (person.privateHomeCity !== city) person.privateHomeCity = city;
+      // Where they are now, if they share it with people they've met (people-location.md).
+      const now = shared.location?.city?.trim() || null;
+      if ((person.currentCity ?? null) !== now) person.currentCity = now;
       // Their About me story's private items (lib/about-story.ts).
       if (JSON.stringify(person.privateStory ?? []) !== JSON.stringify(shared.story ?? [])) person.privateStory = shared.story ?? [];
     } catch {
@@ -2565,6 +2568,13 @@ const realBackend: Backend = {
     },
     async met(id) {
       await core("profile_link_met", { peer_id: id.slice(AUTHOR_PREFIX.length) });
+    },
+  },
+  location: {
+    // Names only, end-to-end encrypted for people you've met (docs/specs/people-location.md).
+    async set(location) {
+      if (!session.status?.signed_in) return;
+      await core("profile_location_set", { location });
     },
   },
   connectionCodes: {

@@ -16,3 +16,5 @@
 .map-attribution{z-index:2}
 a.map-attribution{text-decoration:underline;text-underline-offset:2px}
 @media(max-width:260px){.map-preview{height:6.4rem}.map-pin .place-pin-svg{width:22px;height:30px}.map-pin{left:calc(50% - 11px);top:calc(50% - 29.3px)}.map-label{font-size:.7rem;padding:.45rem .5rem;bottom:.25rem}.map-attribution{font-size:.45rem}}
+/* An area, not a point (where you are shown, people-location.md). */
+.map-area{position:absolute;left:50%;top:50%;width:calc(var(--area-px) * 2);height:calc(var(--area-px) * 2);transform:translate(-50%,-50%);border-radius:50%;border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent);z-index:1;pointer-events:none}

@@ -18,18 +18,23 @@ async function sections(page: Page, item: '[data-person-id]' | '[data-post-id]')
 }
 const circleOf = (key: string) => /^circle-([a-e]):/.exec(key)?.[1] ?? '?';
 
-test('People: one combined section, with close friends first and other people afterward', async ({ page }) => {
+test('People: in town now, then new people, then people you met who live here, then elsewhere', async ({ page }) => {
   await page.goto('/#people');
   await expect(page.locator('#main-content .section-group').first()).toBeVisible();
   const list = await sections(page, '[data-person-id]');
-  expect(list[0].key).toBe('connections');
-  expect(list[0].title).toBe('Close friends & people you met');
-  expect(list[0].kicker).toBe('');
-  expect(list.slice(1).every(({ key }) => circleOf(key) === 'e')).toBe(true);
-  const closeFriends = ['ava', 'lena', 'marco', 'mira', 'ravi'];
-  expect(list[0].ids.slice(0, closeFriends.length).sort()).toEqual(closeFriends);
-  expect(list[0].ids.slice(closeFriends.length)).toContain('christopher');
-  expect(new Set(list[0].ids).size).toBe(list[0].ids.length);
+  // Close friends from Hamburg in Berlin (Lena) and Potsdam (Ava): visiting you.
+  expect(list[0]).toMatchObject({ key: 'in-town', kicker: 'Visiting Berlin', title: 'In town now' });
+  expect([...list[0].ids].sort()).toEqual(['ava', 'lena']);
+  const local = list.findIndex(({ key }) => key === 'met-local');
+  expect(local).toBeGreaterThan(1);
+  expect(list.slice(1, local).every(({ key }) => circleOf(key) === 'e')).toBe(true);
+  // Marco (close friend) first, then Christopher and Ben (lives in Berlin, in Potsdam today).
+  expect(list[local]).toMatchObject({ kicker: 'Berlin', title: "People you've met who live here" });
+  expect(list[local].ids[0]).toBe('marco');
+  expect(list[local].ids).toEqual(expect.arrayContaining(['christopher', 'ben']));
+  expect(list.slice(local + 1).every(({ key }) => ['c', 'd'].includes(circleOf(key)))).toBe(true);
+  const all = list.flatMap(({ ids }) => ids);
+  expect(new Set(all).size).toBe(all.length);
   await healthy(page);
 });
 
@@ -57,7 +62,7 @@ test('close-friend status is never sent anywhere while sorting or changing it', 
   expect((await stored(page)).people.find((person: { id: string }) => person.id === 'christopher').closeFriend).toBe(true);
   // Christopher now sorts into the close-friend cards (on this device only).
   await page.goto('/#people');
-  const connections = page.locator('[data-group="connections"] [data-person-id]');
+  const connections = page.locator('[data-group="met-local"] [data-person-id]');
   await expect(connections.filter({ has: page.getByRole('button', { name: /view christopher/i }) })).toBeVisible();
   const ids = await connections.evaluateAll((cards) => cards.map((card) => card.getAttribute('data-person-id')));
   expect(ids).toContain('ben');
