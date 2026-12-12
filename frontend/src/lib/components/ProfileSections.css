@@ -1,0 +1,86 @@
+.tabs.profile-sections-bar {
+  position: relative;
+  width: min(calc(100% - 28px), 700px);
+  margin: 0 auto 9px;
+  padding: 6px 0 0;
+  display: block;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+
+.profile-sections-track {
+  position: relative;
+  display: flex;
+  gap: 32px;
+  width: max-content;
+  margin-left: 50%;
+
+}
+
+.profile-sections-bar .profile-sections-track button {
+  white-space: nowrap;
+  min-height: 28px;
+  padding: 4px 0;
+  border-radius: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--accent) var(--profile-tab-accent), var(--ink));
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 20px;
+  transition: color 300ms ease-in-out;
+}
+
+.profile-sections-pager {
+  position: relative;
+  touch-action: pan-y pinch-zoom;
+}
+
+.profile-sections-pager[data-moving] {
+  overflow: clip;
+}
+
+.profile-section-pane {
+  position: relative;
+  width: 100%;
+}
+
+.profile-sections-pager[data-moving] .profile-section-pane {
+  transition: left 300ms ease-in-out;
+}
+
+.profile-section-pane[inert] {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+}
+
+.profile-sections-bar .profile-sections-track[data-dragging] button,
+.profile-sections-pager[data-dragging] .profile-section-pane {
+  transition: none;
+}
+
+@media (max-width: 260px) {
+  .tabs.profile-sections-bar { width: calc(100% - 10px); }
+  .profile-sections-track { gap: 18px; }
+  .profile-sections-bar .profile-sections-track button { font-size: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-sections-bar .profile-sections-track button,
+  .profile-sections-pager[data-moving] .profile-section-pane { transition-duration: 0s; }
+  .profile-sections-pager[data-dragging] .profile-section-pane:not([inert]) { left: 0 !important; }
+  .profile-sections-pager[data-dragging] .profile-section-pane[inert] { visibility: hidden; }
+}
+
+/* Room for the last label to reach the centre, even when it is narrower than its neighbours. */
+.profile-sections-track::after {
+  content: "";
+  flex: none;
+  width: 350px;
+}
+
+.tabs.profile-sections-bar .profile-sections-track button[aria-selected="true"] {
+  background: transparent;
+  color: color-mix(in srgb, var(--accent) var(--profile-tab-accent), var(--ink));
+}

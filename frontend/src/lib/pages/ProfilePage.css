@@ -26,27 +26,6 @@
   width: 13.5px;
   height: 24px;
 }
-.tabs.sc-profilepage {
-  margin: 0 0 9px;
-  padding: 6px calc(50% - 25px) 0;
-  gap: 32px;
-  scrollbar-width: none;
-  scroll-margin-top: max(80px, 18dvh);
-}
-.tabs.sc-profilepage button:where(.sc-profilepage) {
-  padding: 4px 0;
-  background: transparent;
-  border-radius: 0;
-  color: var(--ink);
-  font-size: 1rem;
-  line-height: 20px;
-  font-weight: 700;
-  min-height: 28px;
-}
-.tabs.sc-profilepage button[aria-selected="true"]:where(.sc-profilepage) {
-  background: transparent;
-  color: var(--accent);
-}
 .panel.sc-profilepage .button:where(.sc-profilepage) {
   justify-self: start;
 }
@@ -72,26 +51,6 @@
   .profile-page.in-panel.sc-profilepage {
     margin-top: 0;
     min-height: 100%;
-  }
-  .tabs.sc-profilepage {
-    padding-inline-start: calc(50% - 123px);
-    padding-inline-end: calc(50% - 123px);
-  }
-  .tabs.sc-profilepage button[data-tab="Posts"]:where(.sc-profilepage) {
-    order: 0;
-  }
-  .tabs.sc-profilepage button[data-tab="Events"]:where(.sc-profilepage) {
-    order: 1;
-  }
-  .tabs.sc-profilepage button[data-tab="Projects"]:where(.sc-profilepage) {
-    order: 2;
-  }
-  .tabs.sc-profilepage button[data-tab="About me"]:where(.sc-profilepage) {
-    order: 3;
-  }
-  .tabs.sc-profilepage
-    button[data-tab="We both have met"]:where(.sc-profilepage) {
-    order: 4;
   }
   .mutual-grid.sc-profilepage {
     grid-template-columns: repeat(3, 1fr);
@@ -133,14 +92,6 @@
   .page-content.sc-profilepage {
     width: calc(100% - 10px);
     padding-bottom: 20px;
-  }
-  .tabs.sc-profilepage {
-    gap: 18px;
-    margin-bottom: 10px;
-    padding: 4px calc(50% - 17px) 0;
-  }
-  .tabs.sc-profilepage button:where(.sc-profilepage) {
-    font-size: 12px;
   }
   .mutual-grid.sc-profilepage {
     grid-template-columns: 1fr;
@@ -217,12 +168,6 @@
   justify-self: center;
   min-width: 140px;
 }
-@media (min-width: 900px) {
-  /* Saved contacts keep About me first on desktop too. */
-  .tabs.contact-tabs.sc-profilepage button[data-tab="About me"]:where(.sc-profilepage) {
-    order: -1;
-  }
-}
 
 
 .profile-view-section {
@@ -281,10 +226,6 @@
 .profile-page .page-content.profile-posts-tab {
   width: min(calc(100% - 1.75rem), var(--collection-max-width));
   max-width: none;
-}
-.profile-page .page-content.profile-posts-tab > .tabs {
-  max-width: 700px;
-  margin-inline: auto;
 }
 @media (max-width: 260px) {
   .profile-page .page-content.profile-posts-tab {

@@ -1,3 +1,4 @@
+import ProfileSections from "#lib/components/ProfileSections";
 import AddGlyph from "#lib/components/AddGlyph";
 import AvatarViewer, { ViewerAiLabel } from "#lib/components/AvatarViewer";
 import ProfileZoomImage from "#lib/components/ProfileZoomImage";
@@ -293,7 +294,17 @@ export default function ProfilePage({
   const tabKey = contact ? `contact:${contact.id}` : personId;
   // Only real shared connections; the tab is left out when there are none.
   const mutuals = contact || own ? [] : mutualConnections(person, demo.people);
-  const tabs = (contact ? CONTACT_TABS : PERSON_TABS).filter((tab) => tab !== MUTUAL_TAB || mutuals.length > 0);
+  const [wideTabs, setWideTabs] = useState(() => matchMedia("(min-width: 900px)").matches);
+  useEffect(() => {
+    const media = matchMedia("(min-width: 900px)");
+    const update = () => setWideTabs(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const tabOrder = wideTabs
+    ? contact ? ["About me", "Posts", "Events", "Projects"] : ["Posts", "Events", "Projects", "About me", MUTUAL_TAB] // i18n-ignore: tab ids
+    : contact ? CONTACT_TABS : PERSON_TABS;
+  const tabs = tabOrder.filter((tab) => tab !== MUTUAL_TAB || mutuals.length > 0);
   useEffect(() => {
     if (target) {
       state.tab = "Posts";
@@ -301,7 +312,7 @@ export default function ProfilePage({
     }
     const wanted = initialTab || demo.profileTabs[tabKey];
     state.tab = wanted && tabs.includes(wanted) ? wanted : tabs[0];
-  }, [initialTab, tabKey, demo.profileTabs[tabKey], target?.id, target?.comments, tabs.length]);
+  }, [initialTab, tabKey, target?.id, target?.comments, tabs.length]);
 
   function selectTab(value: string) {
     if (target && value !== "Posts") clearOwnPostTarget();
@@ -522,6 +533,189 @@ export default function ProfilePage({
   }
 
   const backName = backLabel ?? t("common.people");
+  function renderSection(section: string, active: boolean) {
+    return (
+      <div className={`sc-profilepage page-content narrow ${!contact && section === "Posts" ? "profile-posts-tab" : ""}`}>
+        {contact ? (
+          section === "About me" ? (
+            <ProfileCards ref={active ? metHere : undefined} contact={contact} onEdit={onEdit} onDelete={onDelete} />
+          ) : (
+            <section className="sc-profilepage panel invite-state" aria-label={t("profile.a11yTabInvite", { tab: tabLabel(section) })}>
+              <p className="sc-profilepage">
+                {t("profile.inviteToSee", { name: contactDisplayName(contact).split(" ")[0] })}
+              </p>
+              <button type="button" onClick={invite} className="sc-profilepage button primary">
+                {t("profile.invite")}
+              </button>
+            </section>
+          )
+        ) : section === "Posts" ? (
+          <ProfilePosts key={person.id} personId={person.id} posts={personPosts} name={person.name}
+            own={own && !publicProfile} publicView={own && publicProfile} dummy={guestSample} target={active ? target : undefined} />
+        ) : (
+          <>
+            {section === "About me" ? (
+              <>
+                {ownEditable ? <OwnAbout account={!guestAccount} nameEditor={(start) => { nameEditor.current = start; }} /> : null}
+                {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
+                  <PrivateMessengers person={person} shared={sharedEntries(person)} />
+                ) : null}
+                {/* Public links: what everyone sees (strangers, and your own public view). */}
+                {!ownEditable && (publicProfile || relationOf(person) === "other") && aboutPerson.publicLinks?.length ? (
+                  <PublicLinks links={aboutPerson.publicLinks} />
+                ) : null}
+                {ownEditable ? null : <section
+                  className={["sc-profilepage", "panel stack"]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  <h2
+                    className={["sc-profilepage"].filter(Boolean).join(" ")}
+                  >
+                    {own ? t("story.aboutHeading") : t("profile.aboutOtherHeading", { name: person.name.split(" ")[0] })}
+                  </h2>
+                  {aboutText ? (
+                    <p className="sc-profilepage about-text">{aboutText}</p>
+                  ) : (
+                    <p className="sc-profilepage muted">{own ? t("story.emptyOwn") : t("story.emptyOther", { name: person.name.split(" ")[0] })}</p>
+                  )}
+                  {/* Public first, then private ones for people they've met; shared ones are highlighted (compared on this device). */}
+                  <InterestChips
+                    items={visibleInterests(person, { own, publicView: publicProfile || guestSample, met: !guestSample && relationOf(person) !== "other" })}
+                    mine={ownMatchKeys(demo.me)}
+                    own={own}
+                  />
+                  {filterProfile.gender && filterProfile.gender.kind !== "preferNotToSay" ? (
+                    <p className="sc-profilepage">{filterProfile.gender.description || genderLabel(filterProfile.gender.kind)}</p>
+                  ) : null}
+                  {filterProfile.languages?.length ? <p className="sc-profilepage">{filterProfile.languages.join(", ")}</p> : null}
+                  {filterProfile.city || aboutCity ? (
+                    <>
+                      <div className="sc-profilepage divider"></div>
+                      <p className="sc-profilepage muted about-city">
+                        {/* The home city (with its country) first; the People filter city only when no home city is known. */}
+                        {!aboutCity ? t("story.fromCity", { city: filterProfile.city ?? "" }) : person.country && !aboutCity.includes(",") ? t("story.fromCityCountry", { city: aboutCity, country: person.country }) : t("story.fromCity", { city: aboutCity })}
+                      </p>
+                    </>
+                  ) : null}
+                  {!own && !publicProfile && !guestSample && relationOf(person) === "other" ? (
+                    <p className={["sc-profilepage", "muted"].join(" ")}>
+                      {t("profile.contactDetailsAfterAccept")}
+                    </p>
+                  ) : null}
+                </section>}
+                {/* The About me story after the about text: public items for everyone, private ones for connections (lib/about-story.ts). */}
+                {ownEditable || guestSample ? null : (
+                  <StoryView personId={person.id} label={own ? t("story.storyHeading") : t("story.storyOf", { name: person.name.split(" ")[0] })}
+                    items={mergeStory(person.publicStory, connectedView && !own ? person.privateStory : [])} />
+                )}
+                {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
+                  <ProfileCards ref={active ? metHere : undefined} person={person} />
+                ) : null}
+                {safetyActions}
+              </>
+            ) : (
+              <>
+                {section === MUTUAL_TAB ? (
+                  <>
+                    <h2
+                      className={["sc-profilepage", "subheading"]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      {t("profile.familiarFaces")}
+                    </h2>
+                    <div
+                      className={["sc-profilepage", "mutual-grid"]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      {mutuals
+                        .map((mutual, __index) => (
+                          <Fragment key={__index}>
+                            <ProfileCard
+                              person={mutual}
+                              onOpen={() =>
+                                panel
+                                  ? openPanel({
+                                      kind: "profile",
+                                      id: mutual.id,
+                                    })
+                                  : goto(
+                                      sectionHref("people", {
+                                        query: {
+                                          person: mutual.id,
+                                          panel: `profile:${mutual.id}`,
+                                        },
+                                      }),
+                                    )
+                              }
+                            ></ProfileCard>
+                          </Fragment>
+                        ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {section === "Events" ? (
+                      <>
+                        <EventsPage profile={{ personId: person.id, items: personEvents,
+                          empty: ownEditable ? t("profile.eventsEmptyOwn") : t("profile.eventsEmpty") }} />
+                        {own && !guestSample && !publicProfile ? <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateEvent")} onClick={() => setComposingEvent(true)}><AddGlyph /></button> : null}
+                        {active && composingEvent ? <EventComposer onClose={() => setComposingEvent(false)}
+                          onSaved={(id) => openPanel({ kind: "event", id }, { preserveParent: true })} /> : null}
+                      </>
+                    ) : (
+                      <>
+                        <div
+                          className={["sc-profilepage", "stack"]
+                            .filter(Boolean)
+                            .join(" ")}
+                        >
+                          {profileProjects.map((project, __index) => (
+                            <Fragment key={__index}>
+                              <ProjectCard
+                                project={project}
+                                onOpen={() => {
+                                  if (page.url.pathname.startsWith("/dev/preview/")) {
+                                    void goto(sectionHref("people", { query: { panel: `project:${project.id}` } }));
+                                  } else {
+                                    void openPanel({ kind: "project", id: project.id }, { preserveParent: true });
+                                  }
+                                }}
+                              ></ProjectCard>
+                            </Fragment>
+                          ))}
+                          {own && !guestSample && !publicProfile ? (
+                            <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateProject")} onClick={() => setComposingProject(true)}><AddGlyph /></button>
+                          ) : null}
+                          {active && composingProject ? (
+                            <ProjectComposer onClose={() => setComposingProject(false)} onSaved={() => setProjectsRevision((n) => n + 1)} />
+                          ) : null}
+                          {!profileProjects.length ? (
+                            <>
+                              <p
+                                className={["sc-profilepage", "empty"]
+                                  .filter(Boolean)
+                                  .join(" ")}
+                              >
+                                {ownEditable ? t("profile.projectsEmptyOwn") : t("profile.projectsEmpty")}
+                              </p>
+                            </>
+                          ) : null}
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
+
   return (
     <>
       <div
@@ -670,208 +864,12 @@ export default function ProfilePage({
         <p role="status" className="sc-profilepage sr-only">
           {state.closeFriendNote}
         </p>
-        <div
-          className={["sc-profilepage", "page-content narrow", !contact && state.tab === "Posts" && "profile-posts-tab"]
-            .filter(Boolean)
-            .join(" ")}
-          hidden={guestPerson}
-        >
-          <div
-            role={"tablist"}
-            aria-label={t("profile.a11yTabs")}
-            className={["sc-profilepage", "tabs", contact ? "contact-tabs" : ""].filter(Boolean).join(" ")}
-          >
-            {tabs.map((item) => (
-              <Fragment key={item}>
-                <button
-                  role={"tab"}
-                  data-tab={item}
-                  aria-selected={state.tab === item}
-                  onClick={() => selectTab(item)}
-                  className={["sc-profilepage"].filter(Boolean).join(" ")}
-                >
-                  {tabLabel(item)}
-                </button>
-              </Fragment>
-            ))}
-          </div>
-          {contact ? (
-            state.tab === "About me" ? (
-              <ProfileCards ref={metHere} contact={contact} onEdit={onEdit} onDelete={onDelete} />
-            ) : (
-              <section className="sc-profilepage panel invite-state" aria-label={t("profile.a11yTabInvite", { tab: tabLabel(state.tab) })}>
-                <p className="sc-profilepage">
-                  {t("profile.inviteToSee", { name: contactDisplayName(contact).split(" ")[0] })}
-                </p>
-                <button type="button" onClick={invite} className="sc-profilepage button primary">
-                  {t("profile.invite")}
-                </button>
-              </section>
-            )
-          ) : state.tab === "Posts" ? (
-            <ProfilePosts key={person.id} personId={person.id} posts={personPosts} name={person.name}
-              own={own && !publicProfile} publicView={own && publicProfile} dummy={guestSample} target={target} />
-          ) : (
-            <>
-              {state.tab === "About me" ? (
-                <>
-                  {ownEditable ? <OwnAbout account={!guestAccount} nameEditor={(start) => { nameEditor.current = start; }} /> : null}
-                  {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
-                    <PrivateMessengers person={person} shared={sharedEntries(person)} />
-                  ) : null}
-                  {/* Public links: what everyone sees (strangers, and your own public view). */}
-                  {!ownEditable && (publicProfile || relationOf(person) === "other") && aboutPerson.publicLinks?.length ? (
-                    <PublicLinks links={aboutPerson.publicLinks} />
-                  ) : null}
-                  {ownEditable ? null : <section
-                    className={["sc-profilepage", "panel stack"]
-                      .filter(Boolean)
-                      .join(" ")}
-                  >
-                    <h2
-                      className={["sc-profilepage"].filter(Boolean).join(" ")}
-                    >
-                      {own ? t("story.aboutHeading") : t("profile.aboutOtherHeading", { name: person.name.split(" ")[0] })}
-                    </h2>
-                    {aboutText ? (
-                      <p className="sc-profilepage about-text">{aboutText}</p>
-                    ) : (
-                      <p className="sc-profilepage muted">{own ? t("story.emptyOwn") : t("story.emptyOther", { name: person.name.split(" ")[0] })}</p>
-                    )}
-                    {/* Public first, then private ones for people they've met; shared ones are highlighted (compared on this device). */}
-                    <InterestChips
-                      items={visibleInterests(person, { own, publicView: publicProfile || guestSample, met: !guestSample && relationOf(person) !== "other" })}
-                      mine={ownMatchKeys(demo.me)}
-                      own={own}
-                    />
-                    {filterProfile.gender && filterProfile.gender.kind !== "preferNotToSay" ? (
-                      <p className="sc-profilepage">{filterProfile.gender.description || genderLabel(filterProfile.gender.kind)}</p>
-                    ) : null}
-                    {filterProfile.languages?.length ? <p className="sc-profilepage">{filterProfile.languages.join(", ")}</p> : null}
-                    {filterProfile.city || aboutCity ? (
-                      <>
-                        <div className="sc-profilepage divider"></div>
-                        <p className="sc-profilepage muted about-city">
-                          {/* The home city (with its country) first; the People filter city only when no home city is known. */}
-                          {!aboutCity ? t("story.fromCity", { city: filterProfile.city ?? "" }) : person.country && !aboutCity.includes(",") ? t("story.fromCityCountry", { city: aboutCity, country: person.country }) : t("story.fromCity", { city: aboutCity })}
-                        </p>
-                      </>
-                    ) : null}
-                    {!own && !publicProfile && !guestSample && relationOf(person) === "other" ? (
-                      <p className={["sc-profilepage", "muted"].join(" ")}>
-                        {t("profile.contactDetailsAfterAccept")}
-                      </p>
-                    ) : null}
-                  </section>}
-                  {/* The About me story after the about text: public items for everyone, private ones for connections (lib/about-story.ts). */}
-                  {ownEditable || guestSample ? null : (
-                    <StoryView personId={person.id} label={own ? t("story.storyHeading") : t("story.storyOf", { name: person.name.split(" ")[0] })}
-                      items={mergeStory(person.publicStory, connectedView && !own ? person.privateStory : [])} />
-                  )}
-                  {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
-                    <ProfileCards ref={metHere} person={person} />
-                  ) : null}
-                  {safetyActions}
-                </>
-              ) : (
-                <>
-                  {state.tab === MUTUAL_TAB ? (
-                    <>
-                      <h2
-                        className={["sc-profilepage", "subheading"]
-                          .filter(Boolean)
-                          .join(" ")}
-                      >
-                        {t("profile.familiarFaces")}
-                      </h2>
-                      <div
-                        className={["sc-profilepage", "mutual-grid"]
-                          .filter(Boolean)
-                          .join(" ")}
-                      >
-                        {mutuals
-                          .map((mutual, __index) => (
-                            <Fragment key={__index}>
-                              <ProfileCard
-                                person={mutual}
-                                onOpen={() =>
-                                  panel
-                                    ? openPanel({
-                                        kind: "profile",
-                                        id: mutual.id,
-                                      })
-                                    : goto(
-                                        sectionHref("people", {
-                                          query: {
-                                            person: mutual.id,
-                                            panel: `profile:${mutual.id}`,
-                                          },
-                                        }),
-                                      )
-                                }
-                              ></ProfileCard>
-                            </Fragment>
-                          ))}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      {state.tab === "Events" ? (
-                        <>
-                          <EventsPage profile={{ personId: person.id, items: personEvents,
-                            empty: ownEditable ? t("profile.eventsEmptyOwn") : t("profile.eventsEmpty") }} />
-                          {own && !guestSample && !publicProfile ? <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateEvent")} onClick={() => setComposingEvent(true)}><AddGlyph /></button> : null}
-                          {composingEvent ? <EventComposer onClose={() => setComposingEvent(false)}
-                            onSaved={(id) => openPanel({ kind: "event", id }, { preserveParent: true })} /> : null}
-                        </>
-                      ) : (
-                        <>
-                          <div
-                            className={["sc-profilepage", "stack"]
-                              .filter(Boolean)
-                              .join(" ")}
-                          >
-                            {profileProjects.map((project, __index) => (
-                              <Fragment key={__index}>
-                                <ProjectCard
-                                  project={project}
-                                  onOpen={() => {
-                                    if (page.url.pathname.startsWith("/dev/preview/")) {
-                                      void goto(sectionHref("people", { query: { panel: `project:${project.id}` } }));
-                                    } else {
-                                      void openPanel({ kind: "project", id: project.id }, { preserveParent: true });
-                                    }
-                                  }}
-                                ></ProjectCard>
-                              </Fragment>
-                            ))}
-                            {own && !guestSample && !publicProfile ? (
-                              <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateProject")} onClick={() => setComposingProject(true)}><AddGlyph /></button>
-                            ) : null}
-                            {composingProject ? (
-                              <ProjectComposer onClose={() => setComposingProject(false)} onSaved={() => setProjectsRevision((n) => n + 1)} />
-                            ) : null}
-                            {!profileProjects.length ? (
-                              <>
-                                <p
-                                  className={["sc-profilepage", "empty"]
-                                    .filter(Boolean)
-                                    .join(" ")}
-                                >
-                                  {ownEditable ? t("profile.projectsEmptyOwn") : t("profile.projectsEmpty")}
-                                </p>
-                              </>
-                            ) : null}
-                          </div>
-                        </>
-                      )}
-                    </>
-                  )}
-                </>
-              )}
-            </>
-          )}
-        </div>
+        {!guestPerson && (
+          <ProfileSections key={tabKey} tabs={tabs} selected={state.tab}
+            label={t("profile.a11yTabs")} title={tabLabel} select={selectTab}>
+            {renderSection}
+          </ProfileSections>
+        )}
 
         {state.signup ? (
           <>

@@ -1,0 +1,204 @@
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import "./ProfileSections.css";
+
+interface Props {
+  tabs: string[];
+  selected: string;
+  label: string;
+  title: (tab: string) => string;
+  select: (tab: string) => void;
+  children: (tab: string, active: boolean) => ReactNode;
+}
+
+type Surface = "bar" | "content";
+interface Drag {
+  id: number;
+  surface: Surface;
+  x: number;
+  y: number;
+  start: number;
+  centre: number;
+  time: number;
+  width: number;
+  horizontal: boolean;
+}
+
+const snapDuration = 300;
+const closest = (centres: number[], x: number) => {
+  const end = centres.findIndex((centre) => centre >= x);
+  if (end === -1) return centres.length - 1;
+  if (end === 0) return 0;
+  return end - (centres[end] - x) / (centres[end] - centres[end - 1]);
+};
+
+export default function ProfileSections({ tabs, selected, title, label, select, children }: Props) {
+  const bar = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const pager = useRef<HTMLDivElement>(null);
+  const drag = useRef<Drag | null>(null);
+  const suppressClick = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [centres, setCentres] = useState<number[]>([]);
+  const [motion, setMotion] = useState<{ page: number; from: number; dragging: boolean } | null>(null);
+  const active = Math.max(0, tabs.indexOf(selected));
+  const page = motion?.page ?? active;
+  const left = Math.floor(page);
+  const right = Math.ceil(page);
+  const centre = (centres[left] ?? 0) + ((centres[right] ?? 0) - (centres[left] ?? 0)) * (page - left);
+
+  useLayoutEffect(() => {
+    const node = track.current;
+    if (!node) return;
+    const measure = () => setCentres(Array.from(node.children, (node) => {
+      const button = node as HTMLElement;
+      return button.offsetLeft + button.offsetWidth / 2;
+    }));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    for (const button of node.children) observer.observe(button);
+    return () => observer.disconnect();
+  }, [tabs.join("|")]);
+
+  useLayoutEffect(() => {
+    const strip = bar.current;
+    if (!strip) return;
+    if (motion?.dragging || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      strip.scrollLeft = centre;
+      return;
+    }
+    const start = strip.scrollLeft;
+    const began = performance.now();
+    let frame = requestAnimationFrame(advance);
+    function advance(now: number) {
+      const progress = Math.min(1, (now - began) / snapDuration);
+      const eased = progress * progress * (3 - 2 * progress);
+      strip!.scrollLeft = start + (centre - start) * eased;
+      if (progress < 1) frame = requestAnimationFrame(advance);
+    }
+    return () => cancelAnimationFrame(frame);
+  }, [centre, motion?.dragging]);
+
+  useLayoutEffect(() => () => clearTimeout(timer.current), []);
+
+  function selectIndex(index: number) {
+    if (index !== active) select(tabs[index]);
+  }
+
+  function onTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const next = {
+      ArrowLeft: Math.max(0, index - 1),
+      ArrowRight: Math.min(tabs.length - 1, index + 1),
+      Home: 0,
+      End: tabs.length - 1,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    selectIndex(next);
+    (track.current?.children[next] as HTMLButtonElement | undefined)?.focus({ preventScroll: true });
+  }
+
+  function handlers(surface: Surface) {
+    return {
+      onPointerDown(event: PointerEvent<HTMLDivElement>) {
+        if (!event.isPrimary || event.button !== 0 || drag.current) return;
+        suppressClick.current = false;
+        if (event.clientX < 24 || (surface === "content" && event.pointerType === "mouse")) return;
+        if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable], [data-profile-no-swipe]")) return;
+        drag.current = {
+          id: event.pointerId, surface, x: event.clientX, y: event.clientY, start: active,
+          centre: bar.current?.scrollLeft ?? 0, time: event.timeStamp, width: Math.max(1, pager.current?.clientWidth ?? 1), horizontal: false,
+        };
+      },
+      onPointerMove(event: PointerEvent<HTMLDivElement>) {
+        const current = drag.current;
+        if (!current || current.id !== event.pointerId || current.surface !== surface) return;
+        const dx = event.clientX - current.x;
+        const dy = event.clientY - current.y;
+        if (!current.horizontal) {
+          if (Math.hypot(dx, dy) < 10) return;
+          if (Math.abs(dx) <= Math.abs(dy) * 1.35) {
+            drag.current = null;
+            return;
+          }
+          current.horizontal = true;
+          suppressClick.current = true;
+          clearTimeout(timer.current);
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }
+
+        const last = tabs.length - 1;
+        const next = surface === "bar" && centres.length === tabs.length
+          ? closest(centres, current.centre - dx)
+          : Math.max(0, Math.min(last, current.start - dx / current.width));
+        const position = surface === "content"
+          ? Math.max(current.start - 1, Math.min(current.start + 1, next))
+          : next;
+        setMotion({ page: position, from: position, dragging: true });
+        if (surface === "bar") selectIndex(Math.round(position));
+      },
+      onPointerUp: finish,
+      onPointerCancel: finish,
+      onLostPointerCapture: finish,
+      onPointerLeave(event: PointerEvent<HTMLDivElement>) {
+        if (drag.current?.id === event.pointerId && !drag.current.horizontal) drag.current = null;
+      },
+      onClickCapture(event: MouseEvent) {
+        if (event.detail && suppressClick.current) {
+          event.preventDefault();
+          event.stopPropagation();
+          suppressClick.current = false;
+        }
+      },
+    };
+  }
+
+  function finish(event: PointerEvent<HTMLDivElement>) {
+    const current = drag.current;
+    if (!current || current.id !== event.pointerId) return;
+    drag.current = null;
+    if (!current.horizontal) return;
+    let next = active;
+    if (current.surface === "content" && event.type === "pointerup") {
+      const dx = event.clientX - current.x;
+      const distance = Math.abs(dx);
+      const flick = distance >= 24 && distance / Math.max(1, event.timeStamp - current.time) >= 0.45;
+      if (distance >= Math.min(80, current.width * 0.22) || flick) {
+        next = Math.max(0, Math.min(tabs.length - 1, current.start - Math.sign(dx)));
+      }
+    }
+    if (current.surface === "bar" && motion?.dragging) next = Math.round(motion.page);
+    selectIndex(next);
+    setMotion({ page: next, from: page, dragging: false });
+    timer.current = setTimeout(() => setMotion(null), snapDuration);
+  }
+
+  return (
+    <>
+      <div ref={bar} className="profile-sections-bar tabs" role="tablist" aria-label={label} {...handlers("bar")}>
+        <div ref={track} className="profile-sections-track" data-dragging={motion?.dragging || undefined}>
+          {tabs.map((tab, index) => (
+            <button type="button" role="tab" data-tab={tab} key={tab} aria-selected={index === active}
+              style={{ "--profile-tab-accent": `${Math.max(0, 1 - Math.abs(index - page)) * 100}%` } as CSSProperties}
+              tabIndex={index === active ? 0 : -1} onKeyDown={(event) => onTabKey(event, index)}
+              onClick={() => selectIndex(index)}>
+              {title(tab)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div ref={pager} className="profile-sections-pager" data-dragging={motion?.dragging || undefined}
+        data-moving={!!motion || undefined} {...handlers("content")}>
+        {tabs.map((tab, index) => {
+          if (index !== active && (!motion || ![left, right, Math.floor(motion.from), Math.ceil(motion.from)].includes(index))) return null;
+          return (
+            <div key={tab} className="profile-section-pane" inert={index !== active}
+              aria-hidden={index !== active || undefined} style={{ left: `${(index - page) * 100}%` }}>
+              {children(tab, index === active)}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
