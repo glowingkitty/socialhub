@@ -135,7 +135,7 @@ fn apple_post_photos_decrypt_for_the_author_a_connection_and_after_reopening() {
         assert_eq!(media[0]["feed"], true, "{media}");
         check_parts(&mut ari, "author feed", post);
     }
-    ok(&mut ari, "author_page", json!({"id":"me","limit":20}));
+    ok(&mut ari, "author_page", json!({"id":ari_id,"limit":20}));
     for post in &posts {
         check_parts(&mut ari, "author profile", post);
     }
