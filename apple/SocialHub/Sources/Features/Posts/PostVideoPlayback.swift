@@ -28,14 +28,14 @@ final class PostVideoPlayback {
     private var seeking = false
     /// Bumped per loaded item: a session preparation finishing late never starts an old item.
     private var loadID = 0
-    /// The audio session is set up for this item (AudioSessionGate `.video`).
+    /// The item's ambient or audible playback setup has finished.
     private var sessionReady = false
     /// Playback was asked for (on open, or by the play button) and not stopped by the person.
     private var wantsPlay = false
     /// `play()` has been issued for the current item; before that `playing` is the intent.
     private var started = false
-    /// Some item of this viewer switched the session to `.video` (kept across items until `finish()`).
-    private var sessionUsed = false
+    private var audioTask: Task<Void, Never>?
+    private var muted = true
     var active = false
     var playing = false
     var ready = false
@@ -112,7 +112,8 @@ final class PostVideoPlayback {
         }
         let item = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: item)
-        player.isMuted = muted
+        self.muted = muted
+        player.isMuted = true
         layer.player = player
         layer.videoGravity = .resizeAspect
         active = true
@@ -166,24 +167,25 @@ final class PostVideoPlayback {
                 }
             })
         }
-        // The session switch (playback category: sound even with the silent switch on, like
-        // Instagram) runs off the main thread; play once it is done and the item is ready.
-        sessionUsed = true
-        Task { [weak self] in
-            await AudioSessionGate.prepare(.video)
-            guard let self, self.loadID == id else { return }
+        prepareAudio()
+    }
+
+    /// Closes the viewer and releases any audible video session it acquired.
+    func finish() { unload() }
+
+    private func prepareAudio() {
+        audioTask?.cancel()
+        sessionReady = false
+        let silent = muted
+        let id = loadID
+        audioTask = Task { [weak self] in
+            if silent { await AudioSessionGate.prepareMutedPlayback() }
+            else { await AudioSessionGate.prepare(.video) }
+            guard !Task.isCancelled, let self, self.loadID == id, self.wantsPlay else { return }
+            self.player.isMuted = silent
             self.sessionReady = true
             self.startIfReady()
         }
-    }
-
-    /// Closes the viewer's playback and gives the session back to the feed (ambient, muted
-    /// autoplay that honours the silent switch), off the main thread.
-    func finish() {
-        unload()
-        guard sessionUsed else { return }
-        sessionUsed = false
-        Task { await AudioSessionGate.prepare(.feed) }
     }
 
     /// Issues `play()` once: the person still wants playback, the session is set up and the item is ready.
@@ -196,6 +198,8 @@ final class PostVideoPlayback {
     }
 
     func unload() {
+        audioTask?.cancel()
+        audioTask = nil
         subtitleTask?.cancel()
         subtitleTask = nil
         subtitleWords = []
@@ -239,13 +243,16 @@ final class PostVideoPlayback {
         guard active else { return }
         if playing {
             wantsPlay = false
+            audioTask?.cancel()
             player.pause()
+            if !muted { AudioSessionGate.release(.video) }
+            started = false
             playing = false
         } else {
             if duration > 0, time >= duration - 0.1 { seek(0) }
             wantsPlay = true
             playing = true
-            if started { player.play() } else { startIfReady() }
+            prepareAudio()
         }
     }
 
@@ -265,7 +272,15 @@ final class PostVideoPlayback {
         }
     }
 
-    func mute(_ muted: Bool) { player.isMuted = muted }
+    func mute(_ muted: Bool) {
+        guard self.muted != muted else { return }
+        self.muted = muted
+        if muted {
+            player.isMuted = true
+            AudioSessionGate.release(.video)
+        }
+        if wantsPlay { prepareAudio() }
+    }
 
     func togglePiP() {
         guard let pip else { return }

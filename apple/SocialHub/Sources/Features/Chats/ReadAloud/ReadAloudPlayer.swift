@@ -249,7 +249,7 @@ final class ReadAloudPlayer {
         }
         if sessionRequested {
             sessionRequested = false
-            AudioSessionGate.release()
+            AudioSessionGate.release(.voice)
         }
         request = nil
         clips.removeAll()

@@ -51,6 +51,7 @@ struct SocialHubApp: App {
     #endif
 
     init() {
+        AudioSessionGate.configureAtLaunch()
         if ProcessInfo.processInfo.arguments.contains("-SHResetVoiceTapHint") {
             UserDefaults.standard.removeObject(forKey: "voice-tap-hint-seen")
         }

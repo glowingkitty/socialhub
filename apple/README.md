@@ -187,6 +187,19 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   It is a regression test for ordering and publication latency. Physical iPhone measurements
   are recorded separately.
 
+### iOS audio and chat keyboard
+
+- Muted video starts in the mixable ambient category. Merely launching the app, preparing
+  a call tone, or opening the chat composer does not activate a playback or recording session.
+  Audible video follows the active play and sound controls. CallKit continues to own call audio.
+- `ChatsUITests.testComposerDocksToTheSoftwareKeyboard` measures the distance from the composer
+  to the docked keyboard and captures `chat-keyboard-docked`. The chat stops reserving tab-bar
+  height during keyboard input, equivalent to the web visual viewport layout. The OS keyboard is
+  platform-owned. A floating iPad keyboard keeps the regular chat layout.
+- Physical verification needs the TestFlight revision with the changes. Check the keyboard without
+  sending a message. Use synthetic chat and picture data for any recording and a separate audible
+  app to check uninterrupted audio across launch and muted scroll playback.
+
 ### Chat timestamps and playback progress
 
 - `ChatMessageControlsTests` checks the elapsed 24-hour boundary, a German locale and legacy timestamp labels. `ChatFilesLogicTests` checks word boundaries, gaps and seeks. `ReadAloudUITests` and `TranscriptionUITests` add the matching `chat-older-*`, `chat-read-aloud-*` and `chat-voice-*` screenshots. These tests are written and unrun under the no-simulator rule.

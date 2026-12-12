@@ -439,8 +439,9 @@ public actor CoreClient {
         // A journal written for another server (a changed SocialHubAPIURL) is ignored.
         guard record["api_url"].string == apiURL else { return nil }
         let status = try await bridge.restore(record: record, master: master)
+        // Rust restore opens an existing durable record without writing a journal. Avoid
+        // asking the live transport queue again, after its account has become usable.
         storedMaster = master
-        try await commit()
         return status
     }
 

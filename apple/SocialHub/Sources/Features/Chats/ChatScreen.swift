@@ -223,7 +223,9 @@ struct ChatScreen: View {
             }
             // Phones: no global top bar over a chat; the header, the field and the tab bar stay.
             .padding(.top, inPane || chrome.chatOwnsTop ? 0 : TopBar.height - 10)
-            .padding(.bottom, inPane ? 8 : BottomNav.height + 8)
+            // The hosting view already ends at the docked keyboard's top. Only reserve
+            // room for the bottom navigation when the keyboard is away.
+            .padding(.bottom, chrome.keyboardOpen ? 0 : (inPane || !chrome.navShown ? 8 : BottomNav.height + 8))
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }
         .background(theme.page)

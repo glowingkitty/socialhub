@@ -465,6 +465,9 @@ public final class LiveSession {
 
     private func initialize() async {
         do {
+            // Configure the unopened handle before any restored credentials can be used
+            // by other launch tasks. This operation is local and cannot flush relay acks.
+            if let devicePlatform { await client.setInitialDevicePlatform(devicePlatform) }
             let opening = ContinuousClock.now
             var restored: JSONValue?
             do {
@@ -476,11 +479,6 @@ public final class LiveSession {
             let json: JSONValue
             if let restored { json = restored } else { json = try await call("status") }
             let current = CoreStatus(json)
-            // This op sets local state only. Use the underlying client so it cannot flush
-            // pending network acknowledgements before the cache has been shown.
-            if let devicePlatform {
-                await client.setInitialDevicePlatform(devicePlatform)
-            }
             if current.signedIn {
                 if !current.anonymous, let account = current.accountId {
                     await restoreOwnPhotos(account: account)
@@ -534,8 +532,8 @@ public final class LiveSession {
             Task { _ = try? await self.refreshChats() }
             startPolling()
             Task {
-                await self.refreshOwnInterests()
                 await self.refreshOwnProfileImages()
+                await self.refreshOwnInterests()
                 await self.refreshOwnBackgrounds()
                 try? await self.refreshConnections()
                 try? await self.refreshFeed()

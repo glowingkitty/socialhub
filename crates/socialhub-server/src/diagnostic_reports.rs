@@ -21,7 +21,7 @@ use uuid::Uuid;
 const MAX_REQUEST: usize = 5 * 1024 * 1024;
 const MAX_SCREENSHOT: usize = 2 * 1024 * 1024;
 const MAX_ENTRIES: usize = 16_000;
-const FIELD_COUNTS: [usize; 18] = [0, 4, 2, 1, 3, 1, 2, 4, 4, 3, 3, 2, 7, 3, 6, 3, 3, 4];
+const FIELD_COUNTS: [usize; 19] = [0, 4, 2, 1, 3, 1, 2, 4, 4, 3, 3, 2, 7, 3, 6, 3, 3, 4, 3];
 const MAX_VALUE: u64 = (1 << 48) - 1;
 
 #[derive(Deserialize, Serialize)]
