@@ -95,7 +95,10 @@ final class ConnectFlowUITests: SocialHubUITestCase {
         let back = app.buttons["task-back"]
         waitFor(back)
         XCTAssertEqual(back.label, "Back to people")
-        XCTAssertLessThan(back.frame.minX, app.frame.width / 3, "the one control sits at the top left")
+        let sheet = any(app, "add-contact")
+        waitFor(sheet)
+        XCTAssertLessThan(back.frame.minX - sheet.frame.minX, sheet.frame.width / 3,
+                          "the one control sits at the top left of the sheet")
 
         app.buttons["manual-entry"].tap()
         waitFor(app.textFields["contact-name"])
