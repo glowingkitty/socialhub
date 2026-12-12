@@ -25,9 +25,11 @@ public enum VoicePlaybackRule {
             return VoiceSlot(chatId: slot.chatId, messageId: slot.messageId, index: later)
         }
         let author = messages[at].authorId
-        // System lines (joins, renames) and call history lines don't interrupt; any other message does.
-        guard let next = messages[(at + 1)...].first(where: { $0.system == nil && $0.call == nil && $0.details?.deleted != true }),
-              next.authorId == author, let first = voices(next).first else { return nil }
+        guard messages.indices.contains(at + 1) else { return nil }
+        let next = messages[at + 1]
+        guard next.authorId == author, next.system == nil, next.call == nil, next.details?.deleted != true,
+              next.details?.expiry.map({ $0.status == .opened }) ?? true,
+              let first = voices(next).first else { return nil }
         return VoiceSlot(chatId: slot.chatId, messageId: next.id, index: first)
     }
 }
@@ -46,6 +48,8 @@ public enum VoicePlaybackRule {
     public func playing(_ slot: VoiceSlot) {
         if current != slot || auto { set(slot, auto: false) }
     }
+    public func startAutomatically(_ slot: VoiceSlot) { set(slot, auto: true) }
+
     /// It was paused by hand: nothing follows.
     public func paused(_ slot: VoiceSlot) {
         if current == slot { set(nil, auto: false) }

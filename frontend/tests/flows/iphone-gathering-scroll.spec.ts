@@ -1,12 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../motion";
 
 const count = 500;
+const fixtureCard = 'button.gathering[aria-label^="View Gathering "]';
 const baseline = process.env.SH_GATHERING_BASELINE === "1";
 // Fixed-size synthetic tiles keep network and provider availability out of the comparison.
 const tile = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAAACXBIWXMAAAABAAAAAQBPJcTWAAADzklEQVR4nO3asQmAMBRF0ew/obiAUwi2dpJCA97zuAP8IqfL2I8t1Tm55Qfr1cbyCz4OAN0DAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOnG7IMw+9MAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPR8hnvY8oP1agAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQLoL7hQpDsE4wUUAAAAASUVORK5CYII=", "base64");
 
 for (const section of ["events", "spaces"]) {
-  test(`${section} 500-card scroll`, async ({ page, browserName }) => {
+  test(`${section} 500-card scroll`, { tag: "@motion" }, async ({ page, browserName }) => {
     test.setTimeout(60_000);
     const errors: string[] = [];
     page.on("crash", () => errors.push("Page crashed"));
@@ -25,15 +26,16 @@ for (const section of ["events", "spaces"]) {
       }));
       saveDemo();
     }, { count, section });
-    await page.goto(`/${section}`);
-    const cards = page.locator("button.gathering");
+    await page.getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: section === "events" ? "Events" : "Communities", exact: true }).click();
+    const cards = page.locator(fixtureCard);
     await expect(cards).toHaveCount(count);
     await expect(page.locator(".section-map-wrap .leaflet-container")).toHaveCount(1);
 
     const cdp = browserName === "chromium" ? await page.context().newCDPSession(page) : undefined;
     await cdp?.send("HeapProfiler.collectGarbage");
     const heapBefore = await cdp?.send("Runtime.getHeapUsage");
-    const result = await cards.first().evaluate(async (card) => {
+    const result = await cards.first().evaluate(async (card, fixtureCard) => {
       let owner: HTMLElement | null = card.parentElement;
       while (owner && !["auto", "scroll"].includes(getComputedStyle(owner).overflowY)) owner = owner.parentElement;
       const scroller = owner ?? document.scrollingElement!;
@@ -56,10 +58,10 @@ for (const section of ["events", "spaces"]) {
         scrollPx: scroller.scrollTop, totalPx: end,
         frames: frameMs.length, p95FrameMs: frameMs[Math.floor(frameMs.length * 0.95)],
         slowFrames: frameMs.filter((ms) => ms > 32).length,
-        cardImages: document.querySelectorAll(".gathering .image-wrap img").length,
-        cardMaps: document.querySelectorAll(".gathering .map-preview, .gathering .leaflet-container").length,
+        cardImages: document.querySelectorAll(`${fixtureCard} .image-wrap img`).length,
+        cardMaps: document.querySelectorAll(`${fixtureCard} :is(.map-preview, .leaflet-container)`).length,
       };
-    });
+    }, fixtureCard);
     await cdp?.send("HeapProfiler.collectGarbage");
     const heapAfter = await cdp?.send("Runtime.getHeapUsage");
     const dom = await cdp?.send("Memory.getDOMCounters");

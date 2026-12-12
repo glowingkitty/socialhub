@@ -198,10 +198,12 @@ pub(crate) fn owner(s: &System) -> Device {
         "profile_shared_set",
         json!({"shared":{"name":"Marco Timing","note":"Ask me about night trains"}}),
     );
-    let (thumb, large) = (jpeg(480, 360, SKY, SKIN), jpeg(1280, 960, SKY, SKIN));
+    let small = jpeg(213, 160, SKY, SKIN);
+    let medium = jpeg(1365, 1024, SKY, SKIN);
+    let large = jpeg(2048, 1536, SKY, SKIN);
     d.ok_bytes(
-        "profile_image_set",
-        json!({"kind":"private","thumb":socialhub_client_core::encoded(&thumb)}),
+        "private_profile_image_set_checked",
+        json!({"small":socialhub_client_core::encoded(&small),"medium":socialhub_client_core::encoded(&medium)}),
         &large,
     );
     let (card, header) = (jpeg(640, 400, SKY, FIELD), jpeg(1600, 1000, SKY, FIELD));

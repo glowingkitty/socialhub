@@ -42,6 +42,8 @@ struct ChatScreen: View {
     @State private var pinIndex = 0
     @State private var jumpId: String?
     @State private var jumpCount = 0
+    @State private var firstUnread: String?
+    @State private var openingUnreadCount = 0
     private let readAloud = ReadAloudPlayer.shared
 
     private var focusedMessage: String? {
@@ -95,27 +97,6 @@ struct ChatScreen: View {
         .animation(Motion.small(reduced: reduced), value: controls)
     }
 
-    @ViewBuilder private func readNewMessages(_ chat: Conversation) -> some View {
-        let ids = (model.readAloudUnread[chat.id] ?? []).filter { id in
-            chat.messages.first(where: { $0.id == id }).flatMap { ReadAloud.text($0) } != nil
-        }
-        let speaking = readAloud.currentChat == chat.id
-        if readAloud.requestingChat == chat.id, case .downloading(let progress) = readAloud.state {
-            ProgressView(value: progress) { Text(L10n.Voice.speechDownloading) }
-                .padding(.horizontal, 12)
-        } else if !ids.isEmpty || speaking {
-            HStack {
-                Spacer()
-                ProfileButton(title: speaking ? L10n.Voice.stopSpeaking : L10n.Voice.readNew, kind: .outline,
-                              identifier: "read-aloud-new") {
-                    if speaking { readAloud.stop() }
-                    else { model.speak(ids, in: chat.id) }
-                }
-            }
-            .padding(.horizontal, 12)
-        }
-    }
-
     private func messageControls(_ panel: MessageControlPanel, chat: Conversation, anchor: CGRect? = nil) -> some View {
         ChatMessageControlSheet(panel: panel, chat: chat, anchor: anchor, close: { controls = nil },
                                 show: { controls = $0 }, reply: { reply = $0 },
@@ -151,8 +132,6 @@ struct ChatScreen: View {
                         .zIndex(1)
                     if let selection {
                         selectionBar(chat, selection)
-                    } else if chat.request == nil {
-                        readNewMessages(chat)
                     }
                     pinBar(chat).blur(radius: focusedMessage == nil ? 0 : 7)
                     ChatMessageLog(conversation: chat, width: proxy.size.width,
@@ -161,8 +140,9 @@ struct ChatScreen: View {
                                    showActions: { message in if chat.request == nil { controls = .actions(message.id) } },
                                    showReaction: showReaction, expireMedia: expireMedia,
                                    selection: selection, focusedMessage: focusedMessage, onSelect: toggleSelected,
-                                   jumpId: jumpId, jumpCount: jumpCount, jump: jump,
+                                   jumpId: jumpId, jumpCount: jumpCount, jump: jump, firstUnread: firstUnread,
                                    openDisappearing: { disappearingOpen = true })
+                        .id(chat.id)
                         .onPinchClose(enabled: true, back)
                     if let reply {
                         HStack(spacing: 8) {
@@ -242,20 +222,20 @@ struct ChatScreen: View {
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }
         .background(theme.page)
-        .onAppear {
-            model.markChatRead(conversationId)
-            // A request chat (RequestChats.swift) is not on the server until it is accepted.
-            if !RequestChats.isRequestChat(conversationId) { model.setOpenLiveChat(conversationId) }
-            // The `message` moment for notification permission (docs/specs/notification-permission.md).
-            askOnOpen()
-        }
+        .onAppear(perform: openConversation)
         .onChange(of: conversationId) { previous, _ in
-            readAloud.leave(previous)
-            askOnOpen()
+            stopPlayback(in: previous)
+            openConversation()
         }
-        .onChange(of: scenePhase) { _, phase in if phase == .background { readAloud.leave(conversationId) } }
+        .onChange(of: model.guest.live?.openingReadThrough) { _, through in
+            guard let through, model.guest.live?.openChatId == conversationId,
+                  let chat = model.conversation(conversationId) else { return }
+            firstUnread = ChatUnread.first(in: chat.messages, count: openingUnreadCount, through: through)
+        }
+        .onChange(of: scenePhase) { _, phase in if phase == .background { stopPlayback(in: conversationId) } }
+        .onChange(of: infoOpen) { _, open in if open { stopPlayback(in: conversationId) } }
         .onDisappear {
-            readAloud.leave(conversationId)
+            stopPlayback(in: conversationId)
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
         }
         .postViewerPresentation(item: $viewer, onDismiss: closeViewer) { target in
@@ -266,6 +246,26 @@ struct ChatScreen: View {
         .disappearingTick()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-screen")
+    }
+
+    private func openConversation() {
+        firstUnread = nil
+        openingUnreadCount = 0
+        if let chat = model.conversation(conversationId) {
+            openingUnreadCount = chat.unread
+            if chat.previewOnly != true {
+                firstUnread = ChatUnread.first(in: chat.messages, count: openingUnreadCount)
+            }
+        }
+        model.markChatRead(conversationId)
+        if !RequestChats.isRequestChat(conversationId) { model.setOpenLiveChat(conversationId) }
+        askOnOpen()
+    }
+
+    private func stopPlayback(in id: String) {
+        readAloud.leave(id)
+        let voice = VoicePlaybackModel.shared
+        if let slot = voice.current, slot.chatId == id { voice.paused(slot) }
     }
 
     private var missing: some View {
@@ -673,6 +673,7 @@ struct ChatMessageLog: View {
     var jumpId: String? = nil
     var jumpCount = 0
     var jump: (String) -> Void = { _ in }
+    var firstUnread: String? = nil
     /// Disappearing messages: the line at the top of the history opens the picker.
     var openDisappearing: () -> Void = {}
     @State private var highlighted: String?
@@ -682,6 +683,26 @@ struct ChatMessageLog: View {
 
     private var sidePadding: CGFloat { (width * 0.08).rounded() }
     private var bubbleWidth: CGFloat { min(560, max(120, (width - sidePadding * 2) * 0.86)) }
+
+    private static let unreadDivider = "chat-unread-divider"
+
+    private var playingMessage: String? {
+        let readAloud = ReadAloudPlayer.shared
+        if readAloud.currentChat == conversation.id { return readAloud.currentMessage }
+        let voice = VoicePlaybackModel.shared.current
+        return voice?.chatId == conversation.id ? voice?.messageId : nil
+    }
+
+    private var unreadDivider: some View {
+        HStack(spacing: 10) {
+            Rectangle().fill(theme.line).frame(height: 1)
+            Text(L10n.Chats.actionUnread).font(.lexend(11.5)).foregroundStyle(theme.muted)
+            Rectangle().fill(theme.line).frame(height: 1)
+        }
+        .padding(.top, 7).padding(.bottom, 5)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(Self.unreadDivider)
+    }
 
     var body: some View {
         let senderColors = chatSenderColors(conversation)
@@ -755,6 +776,7 @@ struct ChatMessageLog: View {
                     }
                     ForEach(conversation.messages) { message in
                         if message.id == firstAfterNotice { voiceTranscriptionNote }
+                        if message.id == firstUnread { unreadDivider.id(Self.unreadDivider) }
                         if message.call != nil {
                             CallLineView(message: message, by: GroupChats.isGroup(conversation) ? model.person(message.authorId)?.name : nil)
                                 // The same spacing as message bubbles (Marco, 6 Dec 2026; web `.call-line` margin).
@@ -805,11 +827,12 @@ struct ChatMessageLog: View {
                     if highlighted == jumpId { withAnimation { highlighted = nil } }
                 }
             }
-            // The next voice message from the same sender started by itself: bring it into view
-            // (web ChatFiles `scrollIntoView`).
-            .onChange(of: VoicePlaybackModel.shared.current) { _, slot in
-                guard let slot, VoicePlaybackModel.shared.auto, slot.chatId == conversation.id else { return }
-                withAnimation(reduced ? nil : .easeInOut(duration: 0.25)) { reader.scrollTo(slot.messageId, anchor: .center) }
+            .onChange(of: firstUnread) { _, id in
+                if id != nil { reader.scrollTo(Self.unreadDivider, anchor: .top) }
+            }
+            .onChange(of: playingMessage) { _, id in
+                guard let id else { return }
+                withAnimation(reduced ? nil : .easeInOut(duration: 0.25)) { reader.scrollTo(id, anchor: .center) }
             }
             .scrollDisabled(focusedMessage != nil)
             .scrollDismissesKeyboard(.interactively)
@@ -818,7 +841,10 @@ struct ChatMessageLog: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
             .accessibilityIdentifier("chat-messages")
             .transformAnchorPreference(key: MessageBubbleBounds.self, value: .bounds) { $0[MessageBubbleBounds.log] = $1 }
-            .onAppear { reader.scrollTo(Self.bottomId, anchor: .bottom) }
+            .onAppear {
+                if firstUnread != nil { reader.scrollTo(Self.unreadDivider, anchor: .top) }
+                else { reader.scrollTo(Self.bottomId, anchor: .bottom) }
+            }
             // A new message keeps you at the newest only when you were there or sent it; reading
             // older messages is never interrupted (web ChatsPage `stick`).
             .onScrollGeometryChange(for: CGFloat.self) { g in
@@ -828,7 +854,7 @@ struct ChatMessageLog: View {
                 showLatest = distance > 24
             }
             .onChange(of: conversation.messages.count) { old, new in
-                guard new > old, nearBottom || conversation.messages.last?.authorId == "me" else { return }
+                guard playingMessage == nil, new > old, nearBottom || conversation.messages.last?.authorId == "me" else { return }
                 withAnimation(Motion.small(reduced: reduced)) { reader.scrollTo(Self.bottomId, anchor: .bottom) }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -963,13 +989,20 @@ struct ChatMessageLog: View {
         }
         .contentShape(Rectangle())
         .background(RoundedRectangle(cornerRadius: 8).fill(highlighted == message.id || selection?.contains(message.id) == true
-            ? theme.accentSoft : Color.clear))
+            ? theme.accentSoft : playingMessage == message.id ? theme.accent.opacity(0.12) : Color.clear))
+        .overlay {
+            if playingMessage == message.id {
+                RoundedRectangle(cornerRadius: 8).strokeBorder(theme.accent.opacity(0.32))
+                    .allowsHitTesting(false)
+            }
+        }
         .simultaneousGesture(TapGesture().onEnded { if selection != nil { onSelect(message.id) } })
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.44).onEnded { _ in
             if selection == nil { showActions(message) }
         }, including: selection == nil ? .all : .none)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-message-row-\(message.id)")
+        .accessibilityAddTraits(playingMessage == message.id ? .isSelected : [])
         .accessibilityAction(named: Text(L10n.Chats.messageActions)) {
             if selection == nil { showActions(message) }
         }
@@ -1093,6 +1126,12 @@ struct MessageBubble: View {
     /// A mentioned space or event opens its page (docs/specs/chat-mentions.md).
     var onMention: ((ChatMention) -> Void)? = nil
     private var canSpeak: Bool { chat?.request == nil && chat != nil && ReadAloud.text(message) != nil }
+    private var downloadingSpeech: Bool {
+        let player = ReadAloudPlayer.shared
+        guard case .downloading = player.state else { return false }
+        return player.requestingChat == chat?.id && player.requestingMessage == message.id
+    }
+
     private var speaking: Bool {
         ReadAloudPlayer.shared.currentChat == chat?.id && ReadAloudPlayer.shared.currentMessage == message.id
     }
@@ -1238,16 +1277,22 @@ struct MessageBubble: View {
                     Text(ChatMessages.editLabel(message))
                     if canSpeak, let chat {
                         Button {
-                            if speaking { ReadAloudPlayer.shared.stop() }
-                            else { model.speak([message.id], in: chat.id) }
+                            if speaking || downloadingSpeech { ReadAloudPlayer.shared.stop() }
+                            else { model.speak(startingAt: message.id, in: chat.id) }
                         } label: {
-                            Image(systemName: speaking ? "stop.fill" : "speaker.wave.2")
-                                .font(.system(size: 12, weight: .semibold))
-                                .frame(width: 30, height: 28)
-                                .background(theme.ink.opacity(0.08), in: Capsule())
+                            Group {
+                                if downloadingSpeech {
+                                    ProgressView().controlSize(.small).accessibilityLabel(L10n.Voice.speechDownloading)
+                                } else {
+                                    Image(systemName: speaking ? "stop.fill" : "speaker.wave.2")
+                                        .font(.system(size: 12, weight: .semibold))
+                                }
+                            }
+                            .frame(width: 30, height: 28)
+                            .background(theme.ink.opacity(0.08), in: Capsule())
                         }
                         .buttonStyle(.pressable)
-                        .accessibilityLabel(speaking ? L10n.Voice.stopSpeaking : L10n.Voice.speakMessage)
+                        .accessibilityLabel(speaking || downloadingSpeech ? L10n.Voice.stopSpeaking : L10n.Voice.speakMessage)
                         .accessibilityIdentifier("read-aloud-message")
                     }
                 }

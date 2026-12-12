@@ -12,7 +12,8 @@ const inView = async (page: Page, locator: Locator) => {
 };
 
 async function scrollPage(page: Page, y: number) {
-  await page.evaluate((top) => scrollTo(0, top), y);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(y / 2);
+  await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), y);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y / 2);
   return page.evaluate(() => scrollY);
 }

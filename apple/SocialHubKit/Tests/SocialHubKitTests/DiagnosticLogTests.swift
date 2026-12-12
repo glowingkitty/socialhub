@@ -38,4 +38,27 @@ final class DiagnosticLogTests: XCTestCase {
         XCTAssertTrue(disabled.isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
     }
+
+    func testWipingDeviceClearsStoredAndPendingDiagnostics() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "diagnostic-wipe-test-" + folder.lastPathComponent
+        let file = folder.appendingPathComponent("diagnostics.json")
+        defer {
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let log = DiagnosticLog(file: file, preferencesSuite: suite)
+        try await log.setRetention(.hour)
+        await log.record(.request, [3, 200, 47])
+        try await log.flush()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        await log.record(.request, [3, 500, 48])
+
+        try await log.reset()
+        let retention = await log.retention()
+        let afterWipe = await log.snapshot()
+        XCTAssertEqual(retention, .thirty)
+        XCTAssertTrue(afterWipe.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
 }

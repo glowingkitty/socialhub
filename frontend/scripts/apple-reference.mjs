@@ -216,6 +216,12 @@ export const STATES = [
   ...[["asked", "transcribeAsked"], ["active", "transcribeActive"], ["stopped", "transcribeStopped"]].map(([name, variant]) => ({
     id: `call-transcribe-${name}`, path: "/dev/preview/CallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-controls", ".call-transcribe", ".call-transcribe-prompt", ".call-transcribe-status"] })),
+  // "Leave a message" on an unanswered outgoing call (docs/specs/calls.md "Leave a message"):
+  // ringing for 5 seconds, declined, a busy video call. Apple: CallViews.swift
+  // (`call-leave-message`); UI test CallLeaveMessageUITests.
+  ...[["voice", "leaveVoice"], ["declined", "leaveDeclined"], ["video", "leaveVideo"]].map(([name, variant]) => ({
+    id: `call-leave-message-${name}`, path: "/dev/preview/CallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".call-leave-message", ".call-controls"] })),
   // Greyed-out toggle tapped (web: note with the app link; Apple: popover, model still downloading).
   { id: "call-transcribe-unavailable", path: "/dev/preview/CallScreen", query: { chrome: "0", variant: "active" }, devices: ["iphone", "ipad"],
     explicit: true, steps: [{ click: ".call-transcribe", waitFor: "#call-transcribe-note" }],
@@ -235,6 +241,11 @@ export const STATES = [
     id, path: `/dev/preview/${component}`, query: { chrome: "0", variant },
     devices: composerDevices, measure: [selector],
   })),
+  { id: "chat-first-unread", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "unreadPlayback" },
+    devices: composerDevices, explicit: true, measure: [".chat-unread-divider", ".messages"] },
+  { id: "chat-playing-voice", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "unreadPlayback" },
+    devices: composerDevices, explicit: true, steps: [{ click: '[data-message-id="first-unread-voice"] .cf-play',
+      waitFor: '[data-message-id="second-unread-voice"][data-playback-current]' }], measure: ["[data-playback-current]", ".cf-play"] },
   { id: "chats-voice-preview", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "voiceList" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".chat-item", ".excerpt"] },
   // A rough transcript from the web's in-browser model, marked (docs/specs/voice-transcription.md "Web").
@@ -988,6 +999,11 @@ STATES.push(
   { id: "privacy-delete", hash: "people", devices: guestSocialDevices, explicit: true,
     steps: [openSettings, settingsGroup("delete", ".privacy-dialog h2")],
     measure: [".privacy-dialog", ".privacy-list li", ".privacy-field input", ".privacy-actions .button"] },
+  { id: "privacy-delete-done", hash: "people", devices: guestSocialDevices, explicit: true, fresh: true,
+    steps: [openSettings, settingsGroup("delete", ".privacy-dialog h2"),
+      { fill: ".privacy-field input", value: "DELETE" },
+      { click: ".privacy-dialog button[type=submit]", waitFor: 'role=button[name="Start over"]' }],
+    measure: [".privacy-dialog", ".privacy-dialog h2", ".privacy-dialog p", ".privacy-actions .button"] },
   // Settings → Security (7 Dec 2026, docs/specs/account-security.md). Native: SecuritySettingsUITests.
   { id: "security-settings", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("security")],
     measure: [".security-settings h3", ".security-devices li", ".security-devices .this-device", ".security-settings .button"] },
@@ -1647,6 +1663,7 @@ STATES.push(
   { id: "detail-event-tabbar", hash: "events", fresh: true, click: ".gathering",
     measure: [".context-pane .back", ".nav-position", ".bottom-nav a"] },
   { id: "detail-profile-tabbar", hash: "people", fresh: true, click: lena,
+    devices: ["iphone", "ipad", "ipad-landscape", "mac"],
     measure: [".context-pane .back-wrap", ".nav-position", ".bottom-nav a"] },
 );
 // Sticker library (29 Nov 2026, docs/specs/stickers.md; native ChatsUITests/StickerPacksUITests,

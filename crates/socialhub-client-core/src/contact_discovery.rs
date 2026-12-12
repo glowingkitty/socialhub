@@ -8,7 +8,6 @@ use socialhub_crypto::{
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-/// One blinded input: its handle, the blinded element and the server's evaluation.
 type BlindedEvaluation = (BlindedHandle, Vec<u8>, Vec<u8>);
 
 impl<T: Transport> Client<T> {

@@ -146,9 +146,9 @@ struct AppLockOverlay: View {
     private func logOut() {
         if model.guest.live?.isSignedIn == true {
             model.signOutLive()
+            model.appLock.reset()
         } else {
-            model.wipeDevice()
+            Task { await model.wipeDevice() }
         }
-        model.appLock.reset()
     }
 }

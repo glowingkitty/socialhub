@@ -257,7 +257,10 @@ public final class LiveSession {
     @ObservationIgnored var lastReminderPull: Date = .distantPast
     public var banners = BannerQueue()
     /// The chat on screen: its messages do not raise banners.
-    public var openChatId: String?
+    public var openChatId: String? {
+        didSet { if oldValue != openChatId { openingReadThrough = nil } }
+    }
+    public internal(set) var openingReadThrough: Int?
     public private(set) var isAppActive = true
 
     /// The account's feed (web real.ts `refreshFeed`): posts this device could decrypt, newest

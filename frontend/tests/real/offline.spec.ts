@@ -82,7 +82,9 @@ test('offline after a restart: the whole chat history and the newest posts show,
     const restore = await cutApi(page.context());
     await page.goto('/#chats');
     await page.reload();
-    await opened(page);
+    // The test cuts the API before restart. Let the local static server finish loading
+    // WASM and confirm the account reopened from its journal before cutting all requests.
+    await signedIn(page, a);
     await page.context().setOffline(true);
     await page.getByRole('button', { name: new RegExp(`^Open conversation with ${friendName}`) }).click({ timeout: 45_000 });
     for (const text of ['Table at eight', 'Bring the bread', 'See you there']) await expect(log).toContainText(text, { timeout: 20_000 });

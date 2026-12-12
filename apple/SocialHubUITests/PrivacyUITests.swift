@@ -84,6 +84,7 @@ final class PrivacyUITests: SocialHubUITestCase {
         app.buttons["delete-continue"].tap()
         waitFor(any(app, "delete-done-title"), timeout: 10)
         XCTAssertEqual(any(app, "delete-done-title").label, "Your data was deleted")
+        snapshot(app, "\(device)-light-privacy-delete-done")
         app.buttons["delete-start-over"].tap()
         // The local profile is gone: the person glyph asks for a name and consent again.
         app.buttons["my-profile"].tap()

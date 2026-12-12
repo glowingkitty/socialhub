@@ -13,6 +13,9 @@ import SocialHubKit
 
 struct ChatCameraRequest: Identifiable {
     let id = UUID()
+    /// "Record a video message" after an unanswered video call (LeaveMessage.swift): the front
+    /// camera in video mode, at most this many seconds (nil: the normal camera).
+    var messageSeconds: Int?
 }
 
 enum ChatCameraAccess {
@@ -49,9 +52,10 @@ struct ChatCameraView: View {
     let onPhoto: (Data) -> Void
     let onVideo: (URL) -> Void
     let onClose: () -> Void
+    var messageSeconds: Int?
 
     var body: some View {
-        SystemPostCamera(onPhoto: onPhoto, onVideo: onVideo, onClose: onClose)
+        SystemPostCamera(onPhoto: onPhoto, onVideo: onVideo, onClose: onClose, videoMessageSeconds: messageSeconds)
             .ignoresSafeArea()
             .accessibilityIdentifier("chat-camera")
     }
@@ -142,6 +146,11 @@ private final class MacCameraSession: NSObject, ObservableObject, AVCapturePhoto
     }
 
     /// Sound is asked for only now; refused, the video is recorded without it and the camera says so.
+    /// A video message: at most this many seconds.
+    func limit(_ seconds: Int) {
+        movieOutput.maxRecordedDuration = CMTime(seconds: Double(seconds), preferredTimescale: 1)
+    }
+
     func startVideo(_ done: @escaping (URL) -> Void) async {
         guard ready, !recording, session.outputs.contains(movieOutput) else { return }
         if await AVCaptureDevice.requestAccess(for: .audio), let mic = AVCaptureDevice.default(for: .audio),
@@ -207,6 +216,8 @@ struct ChatCameraView: View {
     let onPhoto: (Data) -> Void
     let onVideo: (URL) -> Void
     let onClose: () -> Void
+    /// A video message (LeaveMessage.swift): Video mode, recording starts by itself, at most this long.
+    var messageSeconds: Int?
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -238,10 +249,16 @@ struct ChatCameraView: View {
                     Text(L10n.Chats.camNoSound).font(.lexend(13)).foregroundStyle(.white)
                         .padding(.horizontal, 12).padding(.vertical, 6).background(Capsule().fill(.black.opacity(0.55)))
                 }
-                HStack(spacing: 8) {
-                    mode("Photo", on: !video) { video = false }
-                    mode("Video", on: video) { video = true }
-                }.disabled(camera.recording)
+                if let messageSeconds {
+                    Text(L10n.Calls.videoMessageLimit(seconds: messageSeconds)).font(.lexend(13)).foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 6).background(Capsule().fill(.black.opacity(0.55)))
+                        .accessibilityIdentifier("chat-camera-message")
+                } else {
+                    HStack(spacing: 8) {
+                        mode("Photo", on: !video) { video = false }
+                        mode("Video", on: video) { video = true }
+                    }.disabled(camera.recording)
+                }
                 HStack {
                     Color.clear.frame(width: 44, height: 44)
                     Spacer()
@@ -255,7 +272,12 @@ struct ChatCameraView: View {
             }
             .padding(16)
         }
-        .task { await camera.start() }
+        .task {
+            if let messageSeconds { video = true; camera.limit(messageSeconds) }
+            await camera.start()
+            // A video message starts recording as soon as the camera shows.
+            if messageSeconds != nil, camera.ready { await camera.startVideo(onVideo) }
+        }
         .onDisappear { holdTask?.cancel(); camera.stop() }
         .onReceive(ticker) { _ in elapsed = camera.recording ? elapsed + 1 : 0 }
         .accessibilityIdentifier("chat-camera")

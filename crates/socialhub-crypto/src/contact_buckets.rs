@@ -132,30 +132,6 @@ pub fn read_bucket<'a>(input: &mut &'a [u8]) -> Result<impl Iterator<Item = Opaq
         .map(OpaqueEntry::from_bytes))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn requests_always_mix_two_distinct_decoys() {
-        for size in [2, 5] {
-            for real in 0..(1 << size) {
-                let indices = lookup_indices(real, size, &[12; 32]).unwrap();
-                let again = lookup_indices(real, size, &[12; 32]).unwrap();
-                assert_eq!(BTreeSet::from(indices), BTreeSet::from(again));
-                assert!(indices.contains(&real));
-                validate_indices(&indices, size).unwrap();
-            }
-        }
-        let plan = lookup_plan([1, 0, 1, 2, 3], 2, &[12; 32]).unwrap();
-        assert_eq!(
-            plan.iter().map(|(real, _)| *real).collect::<BTreeSet<_>>(),
-            BTreeSet::from([0, 1, 2, 3])
-        );
-        assert!(plan.iter().all(|(real, queries)| queries.contains(real)));
-        assert!(validate_indices(&[0, 0, 1], 2).is_err());
-    }
-}
-
 pub const PERMIT_EPOCH_SECONDS: u64 = 3_600;
 pub const PERMIT_BYTES: usize = 8 + 32 + 32;
 pub const REQUEST_BYTES: usize = PERMIT_BYTES + BUCKETS_PER_LOOKUP * 2;
@@ -206,5 +182,29 @@ impl LookupPermit {
             u16::from_be_bytes([request[at], request[at + 1]])
         });
         (permit, indices)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn requests_always_mix_two_distinct_decoys() {
+        for size in [2, 5] {
+            for real in 0..(1 << size) {
+                let indices = lookup_indices(real, size, &[12; 32]).unwrap();
+                let again = lookup_indices(real, size, &[12; 32]).unwrap();
+                assert_eq!(BTreeSet::from(indices), BTreeSet::from(again));
+                assert!(indices.contains(&real));
+                validate_indices(&indices, size).unwrap();
+            }
+        }
+        let plan = lookup_plan([1, 0, 1, 2, 3], 2, &[12; 32]).unwrap();
+        assert_eq!(
+            plan.iter().map(|(real, _)| *real).collect::<BTreeSet<_>>(),
+            BTreeSet::from([0, 1, 2, 3])
+        );
+        assert!(plan.iter().all(|(real, queries)| queries.contains(real)));
+        assert!(validate_indices(&[0, 0, 1], 2).is_err());
     }
 }

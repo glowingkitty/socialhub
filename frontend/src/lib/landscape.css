@@ -90,7 +90,7 @@ html:root .profile-view-section {
   }
   html:root .app-shell.context-open > .nav-position.sc-appshell,
   html:root .detail-open.sc-appshell > .nav-position {
-    inset-inline-start: calc(215px + var(--safe-left));
+    inset-inline-start: calc(var(--split-nav-center, 215px) + var(--safe-left));
   }
   html:root .app-shell.context-open > .add-fab.sc-appshell {
     inset-inline-start: calc(var(--safe-left) + 430px - 24px - 67px);

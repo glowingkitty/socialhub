@@ -527,7 +527,9 @@ export default function AppShell({
   useLayoutEffect(() => {
     if (!noPanel) return;
     const remember = () => { listScrollRef.current = window.scrollY; };
-    remember();
+    // A closing pane can leave the window at a clamped position until the list is laid out.
+    // Keep the captured position for the restoration effect below.
+    if (!prevPanelKeyRef.current) remember();
     window.addEventListener("scroll", remember, { passive: true });
     return () => window.removeEventListener("scroll", remember);
   }, [noPanel]);

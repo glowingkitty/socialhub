@@ -1,3 +1,4 @@
+import { openPostAttachmentChooser } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 import { settled } from '../settle';
 import { openSettings } from '../settings';
@@ -52,7 +53,7 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
   if (photo) {
     const chooser = page.waitForEvent('filechooser');
-    await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+    await openPostAttachmentChooser(composer);
     await (await chooser).setFiles({ name: 'stripes.png', mimeType: 'image/png', buffer: photo });
     await expect(composer.getByRole('list', { name: 'Attachments' }).getByRole('listitem')).toHaveCount(1);
     // Prepared on this device, then uploaded in the background before Post is pressed.
@@ -190,7 +191,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await tile.getByRole('button', { name: 'Remove this image' }).click();
     await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeEnabled();
     const chooser = page.waitForEvent('filechooser');
-    await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+    await openPostAttachmentChooser(composer);
     await (await chooser).setFiles({ name: 'stripes.png', mimeType: 'image/png', buffer: flaggedPhoto });
     await expect(composer.locator('.composer-media-preview[data-flagged]')).toHaveCount(1);
     await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();

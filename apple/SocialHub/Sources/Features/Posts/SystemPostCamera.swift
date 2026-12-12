@@ -16,6 +16,8 @@ struct SystemPostCamera: UIViewControllerRepresentable {
     let onPhoto: (Data) -> Void
     let onVideo: (URL) -> Void
     let onClose: () -> Void
+    /// A video message after an unanswered video call: front camera, video only, at most this long.
+    var videoMessageSeconds: Int?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -26,6 +28,12 @@ struct SystemPostCamera: UIViewControllerRepresentable {
         picker.cameraCaptureMode = .photo
         picker.videoQuality = .typeHigh
         picker.videoMaximumDuration = PostMediaLimits.maxVideoSeconds
+        if let seconds = videoMessageSeconds {
+            picker.mediaTypes = [UTType.movie.identifier]
+            picker.cameraCaptureMode = .video
+            picker.videoMaximumDuration = TimeInterval(seconds)
+            if UIImagePickerController.isCameraDeviceAvailable(.front) { picker.cameraDevice = .front }
+        }
         picker.delegate = context.coordinator
         picker.accessibilityLabel = L10n.Composer.a11yTakePhoto
         return picker

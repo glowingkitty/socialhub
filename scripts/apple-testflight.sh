@@ -324,17 +324,23 @@ prepare_onnxruntime() {
   run_logged packages 'error:|Resolved source packages' \
     xcodebuild -resolvePackageDependencies -project apple/SocialHub.xcodeproj \
     -scheme SocialHub_iOS "${package_args[@]}" || die "could not resolve iOS packages"
-  # The pinned 1.20.0 iOS binary targets iOS 13.0. Its framework plist omits that value,
-  # which App Store Connect requires even for the resource-only copy of a static framework.
-  # Fix the resolved copy before Xcode embeds and signs it.
-  local metadata
+  # Xcode links the pinned static library into the app and embeds a stub framework whose
+  # executable inherits the app's deployment target. Set that target in the copied plist
+  # before Xcode embeds and signs it; the static library's own minimum is lower.
+  local metadata runtime_version minimum
   metadata="$(find "$packages/artifacts" -path '*/onnxruntime.xcframework/ios-arm64/onnxruntime.framework/Info.plist' -print)"
   [[ -f "$metadata" ]] || die "expected one resolved iOS ONNX Runtime framework"
-  if ! /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$metadata" >/dev/null 2>&1; then
-    local runtime_version
-    runtime_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$metadata")"
-    [[ "$runtime_version" == 1.20.0 ]] || die "review the minimum OS for ONNX Runtime $runtime_version"
-    /usr/libexec/PlistBuddy -c 'Add :MinimumOSVersion string 13.0' "$metadata"
+  runtime_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$metadata")"
+  [[ "$runtime_version" == 1.20.0 ]] || die "review framework metadata for ONNX Runtime $runtime_version"
+  run_logged ios-build-settings 'error:' \
+    xcodebuild -showBuildSettings -project apple/SocialHub.xcodeproj -target SocialHub \
+    -configuration Release -sdk iphoneos "${package_args[@]}" || die "could not read iOS build settings"
+  minimum="$(awk '$1 == "IPHONEOS_DEPLOYMENT_TARGET" && $2 == "=" {print $3}' "$log")"
+  [[ "$minimum" =~ ^[0-9]+([.][0-9]+){1,2}$ ]] || die "expected one iOS deployment target"
+  if /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$metadata" >/dev/null 2>&1; then
+    /usr/libexec/PlistBuddy -c "Set :MinimumOSVersion $minimum" "$metadata"
+  else
+    /usr/libexec/PlistBuddy -c "Add :MinimumOSVersion string $minimum" "$metadata"
   fi
 }
 archive() { # $1 scheme, $2 destination, $3 archive name
@@ -393,7 +399,10 @@ if (( ios )); then
   if [[ -d "$onnx_framework" ]]; then
     minimum_os="$(plist "$onnx_framework/Info.plist" MinimumOSVersion)" \
       || die "embedded ONNX Runtime framework lacks MinimumOSVersion"
-    [[ -n "$minimum_os" ]] || die "embedded ONNX Runtime framework has an empty MinimumOSVersion"
+    framework_minimum="$(xcrun vtool -show-build "$onnx_framework/onnxruntime" | awk '$1 == "minos" {print $2}')" \
+      || die "could not read the embedded ONNX Runtime framework deployment target"
+    [[ -n "$minimum_os" && "$minimum_os" == "$framework_minimum" ]] \
+      || die "embedded ONNX Runtime framework plist minimum ($minimum_os) differs from its executable ($framework_minimum)"
     say "iOS: embedded ONNX Runtime minimum OS is $minimum_os"
   fi
   entitlements "$app" "$out/ios-entitlements.plist"

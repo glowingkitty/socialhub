@@ -1345,7 +1345,7 @@ async function readChat(id: string) {
 }
 
 interface WireReceipts {
-  known: boolean; read_receipts?: boolean;
+  known: boolean; read_receipts?: boolean; device_read_through?: number;
   setting?: { scope: "chat"; mine: boolean; chosen: boolean | null; default: boolean; peer: boolean | null } | { scope: "group"; on: boolean; can_change: boolean };
   others?: { id: string; delivered: number | null; read: number | null }[];
 }
@@ -1353,6 +1353,9 @@ interface WireReceipts {
 /** Delivered and read receipts (docs/specs/chat-receipts.md); the core opens the sealed records. */
 async function readReceipts(chat: Conversation) {
   const wire = await core<WireReceipts>("chat_receipts", { id: chat.id });
+  if (wire.device_read_through !== undefined && (chat.deviceReadThrough ?? -1) < wire.device_read_through) {
+    chat.deviceReadThrough = wire.device_read_through;
+  }
   if (!wire.known || !wire.setting) return;
   const setting = wire.setting.scope === "group"
     ? { scope: "group" as const, on: wire.setting.on, canChange: wire.setting.can_change }
@@ -2758,6 +2761,8 @@ const realBackend: Backend = {
     },
     async markRead(id, through) {
       await core("chat_mark_read", { id, through });
+      const chat = demo.conversations.find((entry) => entry.id === id);
+      if (chat) chat.deviceReadThrough = Math.max(chat.deviceReadThrough ?? 0, through);
     },
     async setReadReceipts(scope, id, on) {
       await core("read_receipts_set", { scope, id, on });

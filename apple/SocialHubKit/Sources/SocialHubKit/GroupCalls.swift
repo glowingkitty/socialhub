@@ -290,6 +290,7 @@ final class GroupPeer {
     let account: String
     let link: GroupCallLink
     var offerer: Bool
+    let createdAt = Date()
     var pending: [CallCandidate] = []
     var state: CallParticipant.State = .connecting
     var video: Bool
@@ -316,6 +317,7 @@ final class GroupSession {
     /// This device holds a video seat.
     var seat = false
     var peers: [String: GroupPeer] = [:]
+    var offering = Set<String>()
     /// The server's list from the last check-in, in its order.
     var listed: [(String, GroupListed)] = []
     var early: [String: [CallCandidate]] = [:]
@@ -468,13 +470,21 @@ extension CallEngine {
         }
         render(s)
     }
+    private func shouldOffer(_ peer: GroupPeer?) -> Bool {
+        // A hello following a join must leave the outstanding offer intact for its answer.
+        guard let peer else { return true }
+        return !peer.link.hasRemoteDescription && Date().timeIntervalSince(peer.createdAt) > GroupTiming.reconnect
+    }
     /// Offer to a device (this device has the smaller id).
     private func offerTo(_ s: GroupSession, _ participant: String, account: String) async {
-        closePeer(s, participant)
+        guard shouldOffer(s.peers[participant]), s.offering.insert(participant).inserted else { return }
+        defer { s.offering.remove(participant) }
         await key(s, participant)
+        guard group === s, s.view.phase != .ended, shouldOffer(s.peers[participant]) else { return }
+        closePeer(s, participant)
         guard let p = try? connection(s, id: participant, account: account) else { return }
         applyVideo(s, p)
-        guard let sdp = try? await p.link.offer() else { return }
+        guard let sdp = try? await p.link.offer(), s.peers[participant] === p else { return }
         await send(s, ["kind": "offer", "to": .string(participant), "sdp": .string(sdp)], to: account)
     }
     private func answerOffer(_ s: GroupSession, from: String, account: String, sdp: String) async {
@@ -585,7 +595,9 @@ extension CallEngine {
                     peer.video = listed.video
                     applyVideo(s, peer)
                 }
-            } else if Date().timeIntervalSince(max(listed.since, s.joinedAt)) > GroupTiming.reconnect {
+            }
+            let canRetry = s.me < id ? shouldOffer(s.peers[id]) : s.peers[id] == nil
+            if canRetry, Date().timeIntervalSince(max(listed.since, s.joinedAt)) > GroupTiming.reconnect {
                 var entry = listed
                 entry.since = Date()
                 s.setListed(id, entry)
@@ -821,7 +833,7 @@ extension CallEngine {
             else { await send(s, ["kind": "hello", "to": .string(from)], to: sender) }
             await checkIn(s)
         case "hello":
-            if s.me < from, !(s.peers[from]?.link.hasRemoteDescription ?? false) { await offerTo(s, from, account: sender) }
+            if s.me < from { await offerTo(s, from, account: sender) }
         case "offer":
             if let sdp = sig["sdp"].string { await answerOffer(s, from: from, account: sender, sdp: sdp) }
         case "answer":
@@ -1039,7 +1051,9 @@ final class DemoGroupCalls {
     func start(chatId: String, media: CallMediaKind) {
         guard let call = view(chatId, incoming: false, phase: .calling, media: media, starter: ("me", "You")) else { return }
         run += 1
-        enter(call, camera: media == .video, others: Array(members(chatId).prefix(4)), delay: Self.joinMs)
+        // `-SHCallAnswer never|decline|busy`: nobody joins (the "Leave a message" button).
+        let others = engine.answer == .answer ? Array(members(chatId).prefix(4)) : []
+        enter(call, camera: media == .video, others: others, delay: Self.joinMs)
     }
     func incoming(chatId: String, video: Bool) {
         let people = members(chatId)

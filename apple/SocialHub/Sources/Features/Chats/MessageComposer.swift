@@ -368,10 +368,12 @@ struct MessageComposer: View {
             attachment = url.lastPathComponent
             attachmentURL = url
         }
-        .coverPresentation(item: $cameraRequest) { _ in
+        .onChange(of: model.pendingVideoMessage, initial: true) { takeVideoMessage() }
+        .coverPresentation(item: $cameraRequest) { request in
             ChatCameraView(onPhoto: { data in add([.photo(data)]) },
                            onVideo: { url in add([.videoFile(url)]) },
-                           onClose: { cameraRequest = nil })
+                           onClose: { cameraRequest = nil },
+                           messageSeconds: request.messageSeconds)
         }
         .coverPresentation(isPresented: $sketch, onDismiss: {
             if let sketched {
@@ -517,6 +519,22 @@ struct MessageComposer: View {
         .accessibilityLabel(L10n.Chats.a11yTakePhotoVideo)
         .accessibilityHint(attachLockedReason ?? "")
         .accessibilityIdentifier("chat-camera-button")
+    }
+
+    /// "Record a video message" from an unanswered video call in this chat (AppModel.leaveMessage).
+    private func takeVideoMessage() {
+        guard let id = voiceChat?.id, model.pendingVideoMessage == id else { return }
+        model.pendingVideoMessage = nil
+        // UI tests: the simulator has no camera; a synthetic photo stands in (like openCamera).
+        if ProcessInfo.processInfo.arguments.contains("-SHTestChatCamera") || !ChatCameraAccess.available {
+            if ProcessInfo.processInfo.arguments.contains("-SHTestChatCamera") { add([.testPhoto]) }
+            return
+        }
+        if ChatCameraAccess.denied {
+            fileError = ChatCameraAccess.deniedText
+            return
+        }
+        cameraRequest = ChatCameraRequest(messageSeconds: LeaveMessage.videoSeconds)
     }
 
     private func openCamera() {

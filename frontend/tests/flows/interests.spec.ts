@@ -158,7 +158,7 @@ test('creating an event suggests shared tags that can filter events', async ({ p
   await form.getByRole('button', { name: 'Continue', exact: true }).click();
   await form.getByRole('button', { name: 'Create event', exact: true }).click();
   await expect(form).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Event details', exact: true }).locator('.interest-chip-row li')).toHaveText([/^Climbing/]);
+  await expect(page.getByRole('region', { name: 'Event details', exact: true }).locator('.interest-chip-row li')).toHaveText([/^Climbing/, 'Local events']);
 
   await page.goto('/#events');
   const panel = await openFilter(page, 'events');
@@ -169,7 +169,7 @@ test('creating an event suggests shared tags that can filter events', async ({ p
 
 test('the optional interests step after the demo signup', async ({ page }) => {
   await page.goto('/profile?view=public');
-  await page.getByRole('button', { name: 'Signup', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign up', exact: true }).click();
   const signup = page.getByRole('dialog', { name: 'Create a demo profile' });
   await signup.getByLabel('Name', { exact: true }).fill('Robin');
   await signup.getByLabel('Email', { exact: true }).fill('robin@example.test');

@@ -78,6 +78,14 @@ extension LiveSession {
         guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
         if openChatId == id, isAppActive,
            let through = chats[index].messages.compactMap({ $0.details?.sequence }).max(), through > 0 {
+            if openingReadThrough == nil {
+                let previous = try? await call("chat_receipts", ["id": .string(id)])
+                guard openChatId == id, isAppActive else { return }
+                if openingReadThrough == nil {
+                    guard let readThrough = previous?["device_read_through"].int else { return }
+                    openingReadThrough = readThrough
+                }
+            }
             _ = try? await call("chat_mark_read", ["id": .string(id), "through": .number(Double(through))])
         }
         guard let wire = try? await call("chat_receipts", ["id": .string(id)]),

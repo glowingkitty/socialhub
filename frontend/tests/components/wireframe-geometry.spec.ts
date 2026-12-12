@@ -89,10 +89,8 @@ test('profile page preserves header origin in bare preview and app route',async(
 for(const screen of [
  // Posts: the inline composer (a666093a) and the compact "Your latest post" row (fe012a23)
  // sit above the two-line group heading, so the first other person's card starts lower.
- // People and Posts: no map above, just the group heading (People: a one-line "Close friends &
- // people you met" heading, 6c2327f3; the 68px "Add your people" link above it is gone, owner
- // 11 Dec 2026, so the grid starts 68px higher). Events and Spaces:
- // the mini map (249px), then the heading.
+ // People: the import action moved into the Add contact menu in 9539946e, so the first
+ // card moves up 68px. Events and Communities still start below their mini map and heading.
  {route:'people',selector:'.people-grid .profile-card',box:{x:15,y:147.5,width:174,height:174}},
  {route:'posts',selector:'.post-card',box:{x:14,y:416.9,width:362}},
  {route:'events',selector:'.gathering',box:{x:14,y:351.4,width:362,height:130}},
@@ -101,12 +99,11 @@ for(const screen of [
 ])test(`${screen.route} phone retains its first-card reference position`,async({page},info)=>{
  test.skip(info.project.name!=='phone');await page.setViewportSize({width:390,height:812});await page.goto(`/${screen.route}`);
  // People: the demo's request cards sit above the grid (docs/specs/invite-links.md); the reference is the grid without them.
- if(screen.route==='people'){
-  // One stack (docs/specs/message-requests.md "One request stack"): the demo message request first, then the three "says you've met".
+ if(screen.route==='people'){for(const name of ['Amina','Sofia','Ellie']){await page.getByRole('button',{name:`Reject ${name}`,exact:true}).click();}await expect(page.getByTestId('request-card')).toHaveCount(0);
+  // …and the demo message request (docs/specs/message-requests.md).
   await page.getByRole('button',{name:'Decline message request from spokeandsteel.cc',exact:true}).click();
-  for(const name of ['Amina','Sofia','Ellie']){await page.getByRole('button',{name:`Reject ${name}`,exact:true}).click();}await expect(page.getByTestId('request-card')).toHaveCount(0);
-  // The last reject is stored once the card has left (its follow-up says so); reloading earlier raced it.
-  await expect(page.getByRole('group',{name:'Block or report Ellie'})).toBeVisible();await page.reload();await expect(page.getByTestId('request-card')).toHaveCount(0);await expect(page.getByTestId('message-request-card')).toHaveCount(0);}
+  // The decline is stored once the card has left (its status line says so); reloading earlier raced it.
+  await expect(page.getByText('Declined spokeandsteel.cc. You can undo this in Settings.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByTestId('request-card')).toHaveCount(0);await expect(page.getByTestId('message-request-card')).toHaveCount(0);}
  await geometry(page.locator(screen.selector).first(),screen.box);await healthy(page);await screenshot(page,`${screen.route}-phone-390x812`);
 });
 test('desktop profile route retains People master list and original right-panel geometry',async({page},info)=>{

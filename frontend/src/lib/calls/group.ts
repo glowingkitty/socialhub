@@ -24,8 +24,9 @@ import { t } from "#lib/i18n";
  * privacy preference.
  */
 import { calls, type CallEnd, type CallMedia, type CallParticipant, type CallView, GROUP_SEATS } from "./state";
-import { endTone, startTone, stopTone } from "./ringtone";
+import { connectTone, endTone, startTone, stopTone } from "./ringtone";
 import { GROUP_CAPTURE, GROUP_VIDEO_LEVELS, groupVideoLevel } from "./group-levels";
+import { selectedIcePair } from "./ice-stats";
 export { GROUP_CAPTURE, GROUP_VIDEO_LEVELS, groupVideoLevel };
 
 type Core = <T = unknown>(op: string, args?: object) => Promise<T>;
@@ -66,6 +67,7 @@ interface Peer {
   pc: RTCPeerConnection;
   /** This device created the offer (it has the smaller participant id). */
   offerer: boolean;
+  createdAt: number;
   senders: { audio: RTCRtpSender | null; camera: RTCRtpSender | null };
   /** Candidates that arrived before the remote description. */
   pending: RTCIceCandidateInit[];
@@ -92,6 +94,7 @@ interface Session {
   /** This device holds a video seat. */
   seat: boolean;
   peers: Map<string, Peer>;
+  offering: Set<string>;
   /** The server's list (participant id → record), from the last check-in. */
   listed: Map<string, GroupParticipantRecord & { since: number }>;
   /** Candidates from devices before their offer arrived. */
@@ -256,6 +259,11 @@ export function createGroupCalls(deps: GroupDeps) {
     await sender.setParameters(params).catch(() => {});
   }
 
+  function shouldOffer(peer: Peer | undefined) {
+    // Join and hello can arrive back-to-back. Keep the outstanding offer alive long
+    // enough for its answer; replace a stalled offer even if ICE never started.
+    return !peer || (!peer.pc.remoteDescription && Date.now() - peer.createdAt > RECONNECT_MS);
+  }
   function connection(s: Session, peer: { id: string; account: string }): Peer {
     const relay = calls.alwaysRelay || !s.direct.has(peer.account);
     const config: RTCConfiguration & { encodedInsertableStreams?: boolean } = {
@@ -269,11 +277,11 @@ export function createGroupCalls(deps: GroupDeps) {
     const pc = new RTCPeerConnection(config);
     const listed = s.listed.get(peer.id);
     const p: Peer = {
-      id: peer.id, account: peer.account, pc, offerer: s.me < peer.id, senders: { audio: null, camera: null }, pending: [], state: "connecting",
+      id: peer.id, account: peer.account, pc, offerer: s.me < peer.id, createdAt: Date.now(), senders: { audio: null, camera: null }, pending: [], state: "connecting",
       video: !!listed?.video, camera: false, muted: false, speaking: false, stream: null, audio: null, relayed: null, level: 0, cpuStrikes: 0,
     };
     pc.onicecandidate = (event) => {
-      if (!event.candidate || session !== s) return;
+      if (!event.candidate || session !== s || s.peers.get(p.id) !== p) return;
       void send(s, { kind: "candidate", to: p.id, candidate: event.candidate.toJSON() }, p.account).catch(() => {});
     };
     pc.ontrack = (event) => {
@@ -301,7 +309,7 @@ export function createGroupCalls(deps: GroupDeps) {
         s.hadOthers = true;
         s.aloneSince = null;
         if (s.view.phase !== "active") {
-          stopTone();
+          connectTone();
           if (s.ringTimer) clearTimeout(s.ringTimer);
           update(s, { phase: "active", startedAt: Date.now() });
           void recordStarted(s);
@@ -334,14 +342,23 @@ export function createGroupCalls(deps: GroupDeps) {
   }
   /** Offer to a device (this device has the smaller id). */
   async function offerTo(s: Session, participant: string, account: string) {
-    closePeer(s, participant);
-    await key(s, participant);
-    const p = connection(s, { id: participant, account });
-    const mic = s.mic?.getAudioTracks()[0] ?? null;
-    wire(s, p, [p.pc.addTransceiver(mic ?? "audio", { direction: "sendrecv" }), p.pc.addTransceiver("video", { direction: "sendrecv" })]);
-    await applyVideo(s, p);
-    await p.pc.setLocalDescription(await p.pc.createOffer());
-    await send(s, { kind: "offer", to: participant, sdp: p.pc.localDescription?.sdp }, account);
+    if (s.offering.has(participant) || !shouldOffer(s.peers.get(participant))) return;
+    s.offering.add(participant);
+    try {
+      await key(s, participant);
+      if (session !== s || s.view.phase === "ended" || !shouldOffer(s.peers.get(participant))) return;
+      closePeer(s, participant);
+      const p = connection(s, { id: participant, account });
+      const mic = s.mic?.getAudioTracks()[0] ?? null;
+      wire(s, p, [p.pc.addTransceiver(mic ?? "audio", { direction: "sendrecv" }), p.pc.addTransceiver("video", { direction: "sendrecv" })]);
+      await applyVideo(s, p);
+      await p.pc.setLocalDescription(await p.pc.createOffer());
+      if (s.peers.get(participant) === p) {
+        await send(s, { kind: "offer", to: participant, sdp: p.pc.localDescription?.sdp }, account);
+      }
+    } finally {
+      s.offering.delete(participant);
+    }
   }
   async function answerOffer(s: Session, from: string, account: string, sdp: string) {
     const existing = s.peers.get(from);
@@ -408,11 +425,9 @@ export function createGroupCalls(deps: GroupDeps) {
   }
   async function relayed(s: Session, p: Peer) {
     const report = await p.pc.getStats().catch(() => null);
-    let pairId: string | undefined;
-    report?.forEach((e) => { if (e.type === "transport" && e.selectedCandidatePairId) pairId = e.selectedCandidatePairId; });
-    let local: string | undefined;
-    report?.forEach((e) => { if (e.type === "candidate-pair" && e.id === pairId) local = e.localCandidateId; });
-    report?.forEach((e) => { if (e.id === local) p.relayed = e.candidateType === "relay"; });
+    if (!report || session !== s || s.peers.get(p.id) !== p) return;
+    const { type } = selectedIcePair(report);
+    if (type) p.relayed = type === "relay";
     render(s);
   }
   /** Every 2 s: who is speaking; every 4 s: the video level per connection. */
@@ -429,20 +444,24 @@ export function createGroupCalls(deps: GroupDeps) {
         let level = 0;
         let available: number | undefined;
         let cpu = false;
-        let pair: RTCIceCandidatePairStats | undefined;
         report.forEach((e) => {
           if (e.type === "inbound-rtp" && e.kind === "audio" && typeof e.audioLevel === "number") level = e.audioLevel;
-          if (e.type === "candidate-pair" && e.nominated) {
-            pair = e as RTCIceCandidatePairStats;
-            if (e.availableOutgoingBitrate) available = e.availableOutgoingBitrate;
-          }
+          if (e.type === "candidate-pair" && e.nominated && e.availableOutgoingBitrate) available = e.availableOutgoingBitrate;
           if (e.type === "outbound-rtp" && e.kind === "video" && e.qualityLimitationReason === "cpu") cpu = true;
         });
-        if (pair && tick % 2 === 0) recordRTC(pair, report.get(pair.localCandidateId)?.candidateType);
+        const { pair, type } = selectedIcePair(report);
+        if (pair && tick % 2 === 0) recordRTC(pair, type);
         const speaking = level > 0.04;
         if (speaking !== p.speaking) {
           p.speaking = speaking;
           changed = true;
+        }
+        // Connection state can arrive before ICE statistics have their selected pair.
+        if (p.state === "connected") {
+          if (type && p.relayed !== (type === "relay")) {
+            p.relayed = type === "relay";
+            changed = true;
+          }
         }
         if (tick % 2 === 0 && p.senders.camera?.track) {
           p.cpuStrikes = cpu ? p.cpuStrikes + 1 : 0;
@@ -481,7 +500,8 @@ export function createGroupCalls(deps: GroupDeps) {
           peer.video = listed.video;
           await applyVideo(s, peer);
         }
-      } else if (Date.now() - Math.max(listed.since, s.joinedAt) > RECONNECT_MS) {
+      }
+      if (Date.now() - Math.max(listed.since, s.joinedAt) > RECONNECT_MS && (s.me < id ? shouldOffer(peer) : !peer)) {
         listed.since = Date.now();
         if (s.me < id) void offerTo(s, id, listed.account_id).catch(() => {});
         else void send(s, { kind: "hello", to: id }, listed.account_id).catch(() => {});
@@ -563,7 +583,7 @@ export function createGroupCalls(deps: GroupDeps) {
   }
   function newSession(view: CallView, chatId: string, account: string, starter: boolean): Session {
     return {
-      view, chatId, id: view.id, epoch: "", me: "", account, starter, seat: false, peers: new Map(), listed: new Map(), early: new Map(),
+      view, chatId, id: view.id, epoch: "", me: "", account, starter, seat: false, peers: new Map(), offering: new Set(), listed: new Map(), early: new Map(),
       mic: null, camera: null, ice: [], direct: new Set(), cert: null, keys: new Set(), joinedAt: Date.now(), aloneSince: null,
       hadOthers: false, startedRecorded: false, codeFor: "",
     };
@@ -576,7 +596,7 @@ export function createGroupCalls(deps: GroupDeps) {
     if (s.ringTimer) clearTimeout(s.ringTimer);
     const wasActive = s.view.phase === "active";
     update(s, { phase: "ended", ended: reason, camera: false, streams: { local: null, camera: null, screen: null } });
-    endTone();
+    endTone(reason);
     for (const id of [...s.peers.keys()]) closePeer(s, id);
     s.mic?.getTracks().forEach((t) => t.stop());
     s.camera?.stop();
@@ -725,7 +745,7 @@ export function createGroupCalls(deps: GroupDeps) {
         void checkIn(s);
         break;
       case "hello":
-        if (s.me < sig.from && !s.peers.get(sig.from)?.pc.remoteDescription) await offerTo(s, sig.from, o.sender_id).catch(() => {});
+        if (s.me < sig.from) await offerTo(s, sig.from, o.sender_id).catch(() => {});
         break;
       case "offer":
         if (sig.sdp) await answerOffer(s, sig.from, o.sender_id, sig.sdp).catch(() => {});

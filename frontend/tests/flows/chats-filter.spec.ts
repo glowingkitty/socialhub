@@ -6,7 +6,8 @@ import { conversations, people } from '../../src/lib/fixtures';
 // "Filtered: … · Clear" hint; close-friend status is evaluated on the device only.
 
 const rows = (page: Page) => page.locator('.conversation-list [data-chat-id], .conversation-list .chat-swipe-row');
-const names = (page: Page) => page.locator('.conversation-list').getByRole('button', { name: /^Open conversation with / }).evaluateAll((nodes) =>
+const chatButtons = (page: Page) => page.locator('.conversation-list').getByRole('button', { name: /^Open conversation with / });
+const names = (page: Page) => chatButtons(page).evaluateAll((nodes) =>
   nodes.map((node) => node.getAttribute('aria-label')!.replace(/^Open conversation with /, '').split(',')[0]));
 const person = (id: string) => people.find((item) => item.id === id);
 const visible = conversations.filter((chat) => !chat.archived);
@@ -20,10 +21,10 @@ async function choose(page: Page, label: string) {
 
 test('no profile sections: all chats in one list by default', async ({ page }) => {
   await page.goto('/#chats');
+  await expect(chatButtons(page)).toHaveCount(visible.length);
   await expect(page.getByRole('tablist', { name: 'Conversation profile' })).toHaveCount(0);
   await expect(page.getByText('Sub Community X')).toHaveCount(0);
   await expect(page.getByText(/private profile|Public profile/)).toHaveCount(0);
-  expect((await names(page)).length).toBe(visible.length);
   await expect(page.locator('.filtered-hint')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Search and filter', exact: true })).not.toHaveAttribute('data-active', 'true');
 });

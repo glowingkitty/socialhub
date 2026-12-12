@@ -46,7 +46,6 @@
   "intelligenceOff": "Apple Intelligence is off",
   "intelligencePreparing": "Apple Intelligence is getting ready",
   "readAloud": "Read aloud",
-  "readNew": "Read new messages",
   "speakMessage": "Speak message",
   "stopSpeaking": "Stop speaking",
   "speechUnavailable": "The speech model is unavailable.",

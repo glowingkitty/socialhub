@@ -7,6 +7,10 @@ final class ReadAloudUITests: SocialHubUITestCase {
         let chat = app.buttons["chat-christopher"]
         waitFor(chat)
         chat.tap()
+        let divider = app.descendants(matching: .any)["chat-unread-divider"]
+        waitFor(divider)
+        snapshot(app, "\(device)-light-chat-first-unread")
+        XCTAssertFalse(app.buttons["read-aloud-new"].exists)
         let speak = app.buttons.matching(identifier: "read-aloud-message").firstMatch
         waitFor(speak)
         speak.tap()

@@ -506,6 +506,7 @@ export interface MessageParams {
   "calls.incomingKindVideoPq": undefined;
   "calls.incomingKindVoice": undefined;
   "calls.incomingKindVoicePq": undefined;
+  "calls.leaveVoiceMessage": undefined;
   "calls.lineVideoBusy": undefined;
   "calls.lineVideoCancelled": undefined;
   "calls.lineVideoCompleted": { "duration": string | number };
@@ -533,6 +534,7 @@ export interface MessageParams {
   "calls.recentsNote": undefined;
   "calls.recentsToggleIpad": undefined;
   "calls.recentsToggleIphone": undefined;
+  "calls.recordVideoMessage": undefined;
   "calls.relayGroup": undefined;
   "calls.relayNote": undefined;
   "calls.relayToggle": undefined;
@@ -576,6 +578,7 @@ export interface MessageParams {
   "calls.verifyCompare": { "name": string | number };
   "calls.verifyEncryption": undefined;
   "calls.videoCall": undefined;
+  "calls.videoMessageLimit": { "seconds": number };
   "calls.you": undefined;
   "chats.a11yActions": undefined;
   "chats.a11yActionsFor": { "name": string | number };
@@ -5378,7 +5381,6 @@ export interface MessageParams {
   "voice.prepareFailed": undefined;
   "voice.preview": { "time": string | number };
   "voice.readAloud": undefined;
-  "voice.readNew": undefined;
   "voice.readyToSend": { "name": string | number };
   "voice.recoverFailed": undefined;
   "voice.resumeRecording": undefined;

@@ -20,7 +20,6 @@ extension AppModel {
     /// Opens a conversation as a detail page. With a page already open (context pane on wide
     /// screens) the pane switches to this chat instead of stacking pages.
     func openChat(_ id: String) {
-        markChatRead(id)
         if topRoute != nil, section == .chats {
             show(.chat(id))
         } else {
@@ -35,8 +34,6 @@ extension AppModel {
     }
 
     func markChatRead(_ id: String) {
-        guard let chat = conversation(id), chat.unread > 0 else { return }
-        readAloudUnread[id] = ReadAloud.unreadIDs(chat)
         state.markRead(id)
     }
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import "./SignalImport.css";
-import { t } from "#lib/i18n";
+import { t, useLanguage } from "#lib/i18n";
 
 export interface ContactRecoveryProps {
   onRecover: (resetImported: boolean) => void;
@@ -8,6 +8,7 @@ export interface ContactRecoveryProps {
 }
 
 export default function ContactRecovery({ onRecover, onClose }: ContactRecoveryProps) {
+  useLanguage();
   const [confirm, setConfirm] = useState(false);
   const [status, setStatus] = useState("");
   function recover(reset: boolean) {

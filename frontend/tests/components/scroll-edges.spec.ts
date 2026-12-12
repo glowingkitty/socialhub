@@ -1,3 +1,4 @@
+import { beginScrollGesture, endScrollGesture } from '../scroll-gesture';
 import { expect, test } from '@playwright/test';
 
 test('scrollable content fades only toward available content and leaves controls interactive', async ({ page }, testInfo) => {
@@ -12,14 +13,12 @@ test('scrollable content fades only toward available content and leaves controls
   await expect(top).toHaveCSS('pointer-events', 'none');
   await expect(bottom).toHaveCSS('pointer-events', 'none');
   await expect(top).toHaveCSS('background-image', /linear-gradient/);
-  await page.mouse.move(width / 2, 420);
-  await page.mouse.wheel(0, 500);
+  await beginScrollGesture(page, 500);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
-  // Scrolling hid the bars and the fades leave with them; hidden bars return only at the top or
-  // by keyboard (0abee53e), so Tab brings them back while the content stays scrolled.
+  // Fades leave with the bars while scrolling, then return once the gesture settles.
   await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome-hidden', 'true');
   await expect(top).toHaveCSS('opacity', '0');
-  await page.keyboard.press('Tab');
+  await endScrollGesture(page);
   await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/);
   await expect(top).toHaveCSS('opacity', '1');
   await expect(page.locator('.app-header')).toHaveCSS('background-image', 'none');

@@ -39,8 +39,8 @@ test('creates a pack from a cut-out, a photo and a GIF, renames, reorders and de
   const stickers = dialog.getByRole('list', { name: 'Stickers in this pack' }).getByRole('listitem');
   await expect(stickers).toHaveCount(3);
   // Square 512 px stickers, transparency kept: the cut-out's corners stay transparent.
-  const corner = await page.evaluate(async () => {
-    const img = document.querySelector<HTMLImageElement>('[aria-label="Stickers in this pack"] li img')!;
+  const cutout = stickers.first().locator('img');
+  const corner = await cutout.evaluate(async (img: HTMLImageElement) => {
     await img.decode();
     const c = document.createElement('canvas');
     c.width = img.naturalWidth;

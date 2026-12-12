@@ -5,7 +5,7 @@ export type LogEntry = readonly [number, number, ...number[]];
 
 const preference = "socialhub-diagnostics-retention";
 const clearedAt = "socialhub-diagnostics-cleared";
-const database = "socialhub-diagnostics";
+export const DIAGNOSTICS_DB = "socialhub-diagnostics";
 const maxEntries = 16_000; // Even at maximum field widths, the wire representation stays below 2 MiB.
 const fieldCounts = [0, 4, 2, 1, 3, 1, 2, 4, 4, 3, 3, 2, 7, 3, 6, 3, 3, 4];
 const maxValue = 2 ** 48 - 1;
@@ -39,14 +39,22 @@ let pending: LogEntry[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
 let connection: Promise<IDBDatabase> | undefined;
 let writes = Promise.resolve();
+let recordingEnabled = true;
 
 function open() {
   return connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(database, 1);
+    const request = indexedDB.open(DIAGNOSTICS_DB, 1);
     request.onupgradeneeded = () => {
       request.result.createObjectStore("events", { autoIncrement: true }).createIndex("time", "time");
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => {
+        db.close();
+        connection = undefined;
+      };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
   });
 }
@@ -68,11 +76,13 @@ function recordEnvironment() {
 }
 
 function persist(clear = false) {
+  if (!recordingEnabled) return Promise.resolve();
   const keepAfter = cutoff();
   entries = entries.filter((entry) => entry[0] >= keepAfter);
   const batch = pending;
   pending = [];
   const operation = writes.then(async () => {
+    if (!recordingEnabled) return;
     const db = await open();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction("events", "readwrite");
@@ -105,7 +115,7 @@ function persist(clear = false) {
 }
 
 export function record(kind: number, ...values: number[]) {
-  if (retention() === 0) return;
+  if (!recordingEnabled || retention() === 0) return;
   const entry = redact([Date.now(), kind, ...values]);
   if (!entry) return;
   entries.push(entry);
@@ -113,6 +123,19 @@ export function record(kind: number, ...values: number[]) {
   if (entries.length > maxEntries) entries.splice(0, 128);
   if (pending.length > maxEntries) pending.splice(0, pending.length - maxEntries);
   if (timer === undefined) timer = setTimeout(() => { timer = undefined; void persist().catch(() => {}); }, 500);
+}
+
+/** Stop this page from writing diagnostics into a database being erased. */
+export async function stopDiagnosticsForDeviceWipe() {
+  recordingEnabled = false;
+  clearTimeout(timer);
+  timer = undefined;
+  entries = [];
+  pending = [];
+  await writes;
+  const db = await connection?.catch(() => undefined);
+  db?.close();
+  connection = undefined;
 }
 
 export async function deleteLogs() {
@@ -129,16 +152,17 @@ export async function setRetention(value: Retention) {
 }
 
 export async function logs(): Promise<LogEntry[]> {
-  if (!retention()) return [];
+  if (!recordingEnabled || !retention()) return [];
   try {
     await persist();
+    if (!recordingEnabled) return [];
     const db = await open();
     const saved = await new Promise<unknown[]>((resolve, reject) => {
       const request = db.transaction("events").objectStore("events").getAll();
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    if (!retention()) return [];
+    if (!recordingEnabled || !retention()) return [];
     const keepAfter = cutoff();
     return saved.map((row) => redact((row as { entry?: unknown } | null)?.entry)).filter((entry): entry is LogEntry => !!entry && entry[0] >= keepAfter);
   } catch {
@@ -214,7 +238,7 @@ export async function collectStorage() {
     (async () => {
       const databases = await indexedDB.databases?.() ?? [];
       for (const [index, info] of databases.entries()) {
-        if (!info.name || info.name === database) continue;
+        if (!info.name || info.name === DIAGNOSTICS_DB) continue;
         const db = await new Promise<IDBDatabase>((resolve, reject) => {
           const request = indexedDB.open(info.name!, info.version);
           request.onupgradeneeded = () => request.transaction?.abort();

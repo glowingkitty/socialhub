@@ -116,7 +116,15 @@ cmd_status() {
   systemctl --user is-active --quiet socialhub-testflight-batch.service 2>/dev/null && say "a release is running now (log: $dir/current.log)" || true
 }
 
-signing_error() { grep -qE "No profiles for|requires a provisioning profile|Cloud signing permission|doesn't include the .* (capability|entitlement)|Provisioning profile .* doesn't|No signing certificate|errSecInternalComponent|certificate .*expired|has expired" "$1"; }
+# Once the manual export starts, automatic signing errors are historical.
+terminal_log() {
+  awk '/automatic export failed; retrying with the release profiles/ { count=0; next }
+       { lines[++count]=$0 }
+       END { for (i=1; i<=count; i++) print lines[i] }' "$1"
+}
+
+signing_lines() { terminal_log "$1" | grep -E "No profiles for|requires a provisioning profile|Cloud signing permission|doesn't include the .* (capability|entitlement)|Provisioning profile .* doesn't|No signing certificate|errSecInternalComponent|certificate .*expired|has expired"; }
+signing_error() { signing_lines "$1" >/dev/null; }
 
 # Which pending request most likely broke the build: files named in the log, else the newest
 # Apple/core change since the last good build. Prints the request's chat id, or nothing.
@@ -221,13 +229,14 @@ cmd_run() {
     # Report once per main commit; a signing failure once per distinct error (main keeps moving
     # while Marco fixes the portal, and the owner should not be woken every hour).
     local fail_key="$main"
-    signing_error "$log" && fail_key="signing-$(grep -hE "No profiles for|provisioning profile|Cloud signing|doesn't include|has expired" "$log" | sed -E 's/[0-9]{6,}//g' | sort -u | md5sum | cut -c1-12)"
+    signing_error "$log" && fail_key="signing-$(signing_lines "$log" | sed -E 's/[0-9]{6,}//g' | sort -u | md5sum | cut -c1-12)"
     if [[ "$FAIL_REPORTED" != "$fail_key" ]]; then
       local owner reason
-      reason="$(grep -E 'FAILED|error:|hint' "$log" | tail -3 | tr '\n' ' ' | cut -c1-500)"
+      reason="$(terminal_log "$log" | grep -E 'error:|hint' | tail -3 | tr '\n' ' ' | cut -c1-500 || true)"
+      [[ -n "$reason" ]] || reason="$(tail -3 "$log" | tr '\n' ' ' | cut -c1-500)"
       owner="$(blame "$log" "$main")"
       if signing_error "$log"; then
-        reason="$(grep -hE "No profiles for|requires a provisioning profile|Cloud signing permission|doesn't include|No signing certificate|has expired" "$log" | sort -u | head -6 | tr '\n' ' ' | cut -c1-700)"
+        reason="$(signing_lines "$log" | sort -u | head -6 | tr '\n' ' ' | cut -c1-700)"
         [[ -n "$owner" ]] || owner="$(jq -r '[.[] | select(.status == "pending")][0].chat // empty' "$queue")"
         [[ -n "$owner" ]] && wake "$owner" "tf-batch-${owner:0:8}" "The batched TestFlight release from main ${main:0:12} failed at SIGNING (your target/capability change is the likely cause). This needs Marco in the Apple developer portal: send ONE ask push with the exact steps (App IDs, capabilities, profiles or the API key's cloud-signing access), then wait; the next hourly run retries. Log: $log. Errors: $reason" keep
       elif [[ -n "$owner" ]]; then

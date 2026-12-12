@@ -5,7 +5,7 @@ import * as fixtures from '../../src/lib/fixtures';
 async function shortcut(page: Page, section: string, query: string) {
   await expect(page.locator('#main-content')).toBeAttached();
   await page.keyboard.press('Control+f');
-  const field = page.getByRole('textbox', { name: `Search ${section}`, exact: true });
+  const field = page.getByRole('textbox', { name: `Search ${section === 'spaces' ? 'communities' : section}`, exact: true });
   await expect(field).toBeFocused();
   await field.fill(query);
   return field;
@@ -15,7 +15,7 @@ test('keyboard search filters People and Chats and escapes without capturing bro
   await page.goto('/#people');
   const lena = page.locator('.profile-card').filter({ has: page.locator('mark', { hasText: 'Lena' }) });
   await expect(page.locator('.profile-card').first()).toBeVisible();
-  await page.keyboard.press('/');
+  await page.getByRole('button', { name: 'Search and filter', exact: true }).press('/');
   const field = page.getByRole('textbox', { name: 'Search people' });
   await expect(field).toBeFocused();
   await field.fill('LÉNA');
@@ -87,6 +87,7 @@ for (const [section, query, expected, mapName] of [
   test(`${section} search highlights the matching card and filters its map pins`, async ({ page }) => {
     await mockPlaces(page);
     await page.goto(`/#${section}`);
+    await expect(page.locator('.gathering').first()).toBeVisible();
     await shortcut(page, section, query);
     const main = page.locator('#main-content');
     await expect(main.locator('.gathering mark').first()).toHaveText(expected);

@@ -2,6 +2,15 @@ import { expect, test } from '@playwright/test';
 import { preview } from '../helpers';
 
 test('bare composer has keyboard-operable icon controls and expands smoothly', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (_success, failure) => failure?.({
+      code: 1,
+      message: 'Permission denied',
+      PERMISSION_DENIED: 1,
+      POSITION_UNAVAILABLE: 2,
+      TIMEOUT: 3,
+    });
+  });
   await page.goto('/dev/preview/PostComposer?chrome=0');
   const form = page.getByRole('form', { name: 'Create a post' });
   const text = form.getByRole('textbox', { name: 'Your post' });
@@ -26,7 +35,8 @@ test('bare composer has keyboard-operable icon controls and expands smoothly', a
   await form.getByRole('button', { name: 'Close friends', exact: true }).press('Enter');
   await expect(form.getByRole('button', { name: 'Audience: Close friends' })).toBeVisible();
   await location.press('Enter');
-  await form.getByRole('button', { name: 'City · Berlin' }).press('Enter');
+  await expect(form.getByRole('textbox', { name: 'Where is this post from?' })).toBeFocused();
+  await form.getByRole('button', { name: 'Just the city · Berlin', exact: true }).press('Enter');
   await form.getByRole('button', { name: 'Remove location Berlin' }).press('Enter');
   await expect(form.getByRole('button', { name: 'Remove location Berlin' })).toHaveCount(0);
   await text.fill('   ');

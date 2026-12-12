@@ -110,6 +110,10 @@ final class AppModel: DemoStateHolder {
     var alwaysRelayCalls = false
     /// Settings → Privacy and security (iPhone and iPad): calls in the Phone app's Recents (off).
     var callsInRecents = false
+    /// "Leave a message" on unanswered calls (LeaveMessage.swift): when each call started ringing.
+    @ObservationIgnored let leaveMessages = LeaveMessage()
+    /// A chat whose composer opens the camera for a video message (MessageComposer).
+    var pendingVideoMessage: String?
 
     /// The visible bottom-bar section or full-screen route (add contact, own profile).
     private(set) var section: AppSection = .people
@@ -145,7 +149,6 @@ final class AppModel: DemoStateHolder {
     /// The Chats filter (who, unread only; web `chatFilter` in lib/chat-filter.ts): kept while
     /// the app runs, back to All on every launch. Evaluated on this device only.
     var chatFilter = ChatFilter()
-    var readAloudUnread: [String: [String]] = [:]
     /// People's relationship tab, the selected interests per section (People, Events, Spaces)
     /// and Going/Saved only (Events/Spaces): the filter panels' state, kept for the app session
     /// like the web page state; the filter button counts them (AppModel+Interests.swift).
@@ -370,9 +373,9 @@ final class AppModel: DemoStateHolder {
             return ChatActions.isMuted(chat, now: Date())
         }
         // Deleted on another device: clear this one too (Features/Privacy/AppModel+Privacy.swift).
-        live?.onAccountDeleted = { [weak self] in self?.wipeDeletedElsewhere() }
+        live?.onAccountDeleted = { [weak self] in Task { await self?.wipeDeletedElsewhere() } }
         // Signed out from another device (Settings → Security): clear this one too.
-        live?.onDeviceSignedOut = { [weak self] in self?.wipeSignedOutElsewhere() }
+        live?.onDeviceSignedOut = { [weak self] in Task { await self?.wipeSignedOutElsewhere() } }
         // Signed in to an existing account here: offer to bring the chat history.
         live?.onHistorySetupDue = { [weak self] in self?.markHistorySetupDue() }
         // Chats shows the list of the last visit at once, before the core opens (docs/specs/chat-list.md).
@@ -435,7 +438,7 @@ final class AppModel: DemoStateHolder {
                 try await live.signOut()
                 // Signing out clears this device completely (owner decision 28 Nov 2026, web
                 // real.ts signOut): keys, journal, contacts, local profile, files and settings.
-                wipeDevice()
+                await wipeDevice()
                 // The People directory and its cache belong to the account (AppModel+Directory.swift).
                 resetDirectory()
                 AppModel.clearDirectoryCache()

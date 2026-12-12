@@ -50,7 +50,7 @@ async function fill(form: Locator, email = 'someone@example.org') {
 
 test('the public removal request form works without an account', async ({ page }) => {
   await page.goto('/removal-request');
-  await expect(page).toHaveTitle('Request removal of content · SocialHub');
+  await expect(page).toHaveTitle('Request removal of content · MySocialHub demo');
   await expect(page.getByRole('heading', { name: 'Request removal of content', level: 1 })).toBeVisible();
   // No sign-in, no app shell.
   await expect(page.getByRole('button', { name: /Open (menu|settings)/ })).toHaveCount(0);

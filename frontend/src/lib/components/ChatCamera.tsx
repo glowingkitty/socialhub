@@ -61,9 +61,15 @@ interface Props {
   onClose: () => void;
   /** One captured photo or video. The camera closes itself afterwards. */
   onCapture: (file: File) => void;
+  /**
+   * "Record a video message" after an unanswered video call (lib/calls/leave-message.ts): Video
+   * mode on the front camera, recording starts by itself and stops after `maxSeconds`. The call's
+   * open camera and microphone (`stream`) are used when they are still live.
+   */
+  message?: { stream: MediaStream | null; maxSeconds: number };
 }
 
-export default function ChatCamera({ onClose, onCapture }: Props) {
+export default function ChatCamera({ onClose, onCapture, message }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const audio = useRef<MediaStream | null>(null);
@@ -72,9 +78,13 @@ export default function ChatCamera({ onClose, onCapture }: Props) {
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef(false);
   useLanguage();
-  const [facing, setFacing] = useState<"user" | "environment">("environment");
+  const [facing, setFacing] = useState<"user" | "environment">(message ? "user" : "environment");
   const [cameras, setCameras] = useState(1);
-  const [mode, setMode] = useState<"photo" | "video">("photo");
+  const [mode, setMode] = useState<"photo" | "video">(message ? "video" : "photo");
+  /** The call's camera and microphone, taken once (then the camera opens its own). */
+  const handed = useRef(message?.stream ?? null);
+  const autoStarted = useRef(false);
+  const maxSeconds = message?.maxSeconds ?? MAX_CAMERA_VIDEO_SECONDS;
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const [recording, setRecording] = useState(false);
@@ -88,7 +98,8 @@ export default function ChatCamera({ onClose, onCapture }: Props) {
     setReady(false);
     setProblem(undefined);
     try {
-      const feed = await navigator.mediaDevices.getUserMedia({
+      const call = handed.current?.getVideoTracks().filter((track) => track.readyState === "live") ?? [];
+      const feed = call.length ? new MediaStream(call) : await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: { ideal: side }, width: { ideal: 1920 }, height: { ideal: 1080 } },
       });
@@ -116,7 +127,15 @@ export default function ChatCamera({ onClose, onCapture }: Props) {
     recorder.current = null;
     stopAll(stream.current);
     stopAll(audio.current);
+    stopAll(handed.current);
   }, []);
+  // A video message starts recording as soon as the camera shows.
+  useEffect(() => {
+    if (!message || !ready || problem || recording || autoStarted.current) return;
+    autoStarted.current = true;
+    void startVideo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, problem, recording]);
 
   useEffect(() => {
     if (!recording) return;
@@ -124,7 +143,7 @@ export default function ChatCamera({ onClose, onCapture }: Props) {
     const timer = setInterval(() => {
       const seconds = Math.floor((performance.now() - started) / 1000);
       setElapsed(seconds);
-      if (seconds >= MAX_CAMERA_VIDEO_SECONDS) finishVideo();
+      if (seconds >= maxSeconds) finishVideo();
     }, 250);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -154,7 +173,9 @@ export default function ChatCamera({ onClose, onCapture }: Props) {
     // Sound is asked for only now. Refused: the video is silent, and the camera says so.
     let tracks: MediaStreamTrack[] = [...feed.getVideoTracks()];
     try {
-      audio.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
+      const callMic = handed.current?.getAudioTracks().filter((track) => track.readyState === "live") ?? [];
+      audio.current = callMic.length ? new MediaStream(callMic)
+        : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
       tracks = [...tracks, ...audio.current.getAudioTracks()];
       setSilent(false);
     } catch {
@@ -246,10 +267,14 @@ export default function ChatCamera({ onClose, onCapture }: Props) {
         </button> : null}
       </header>
       <footer>
-        <div className="chat-camera-modes" role="group" aria-label={t("chats.a11yCameraMode")}>
-          <button type="button" aria-pressed={mode === "photo"} disabled={recording} onClick={() => setMode("photo")}>{t("chats.camPhoto")}</button>
-          <button type="button" aria-pressed={mode === "video"} disabled={recording} onClick={() => setMode("video")}>{t("chats.camVideo")}</button>
-        </div>
+        {message ? (
+          <p className="chat-camera-modes chat-camera-message" role="status">{t("calls.videoMessageLimit", { seconds: maxSeconds })}</p>
+        ) : (
+          <div className="chat-camera-modes" role="group" aria-label={t("chats.a11yCameraMode")}>
+            <button type="button" aria-pressed={mode === "photo"} disabled={recording} onClick={() => setMode("photo")}>{t("chats.camPhoto")}</button>
+            <button type="button" aria-pressed={mode === "video"} disabled={recording} onClick={() => setMode("video")}>{t("chats.camVideo")}</button>
+          </div>
+        )}
         <div className="chat-camera-bar">
           <span className="chat-camera-side" />
           <button type="button" className="chat-camera-shutter" data-recording={recording || undefined} data-mode={mode}

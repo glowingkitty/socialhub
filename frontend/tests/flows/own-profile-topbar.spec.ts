@@ -78,16 +78,13 @@ test('event and space card titles use the regular name size and the People name 
   });
   for (const section of ['events', 'spaces']) {
     await page.goto(`/#${section}`);
-    const card = page.locator('.gathering').first();
+    const card = page.locator(`[data-component="SectionOverview"][data-section="${section}"] .gathering`).first();
     await expect(card).toBeVisible();
-    const title = await card.locator('strong').evaluate((element) => {
-      const style = getComputedStyle(element);
-      return { size: parseFloat(style.fontSize), weight: Number(style.fontWeight) };
-    });
-    // Titles keep the regular name size (16.8px). People grid cards show a large first name
-    // that scales with the card since 0abee53e (up to 32px), so only the weight is shared.
-    expect(title.size, `${section} title`).toBeCloseTo(16.8, 0);
-    expect(title.weight).toBe(name.weight);
-    expect(await card.locator('.metadata').evaluate((element) => parseFloat(getComputedStyle(element).fontSize))).toBe(16);
+    const title = card.locator('strong');
+    // People grid names scale with the card. Only the weight is shared.
+    await expect.poll(() => title.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)))
+      .toBeCloseTo(16.8, 0);
+    await expect(title).toHaveCSS('font-weight', String(name.weight));
+    await expect(card.locator('.metadata')).toHaveCSS('font-size', '16px');
   }
 });

@@ -51,7 +51,7 @@ test('in a profile’s Posts tab and its full-screen viewer the name opens that 
   await page.goto('/?panel=profile:marco#people');
   const marco = page.getByRole('region', { name: 'Profile details' });
   const list = marco.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: 'Show list', exact: true });
-  if (await list.count()) await list.click();
+  await list.click();
   const card = marco.locator('[data-post-id="craft-night"]');
   await card.locator('.author img.avatar').click();
   await profileOf(page, 'marco');

@@ -45,9 +45,9 @@ export function nextVoice(chat: Conversation, slot: VoiceSlot): VoiceSlot | null
   const later = voices(messages[at]).find(({ index }) => index > slot.index);
   if (later) return { chatId: slot.chatId, messageId: slot.messageId, index: later.index };
   const author = messages[at].authorId;
-  // System lines (joins, renames) and call history lines don’t interrupt; any other message does.
-  const next = messages.slice(at + 1).find((m) => !m.system && !m.call && !m.deleted);
-  if (!next || next.authorId !== author) return null;
+  const next = messages[at + 1];
+  if (!next || next.authorId !== author || next.system || next.call || next.deleted
+      || (next.expiry && next.expiry.status !== "opened")) return null;
   const first = voices(next)[0];
   return first ? { chatId: slot.chatId, messageId: next.id, index: first.index } : null;
 }

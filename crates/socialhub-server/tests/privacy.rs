@@ -119,6 +119,13 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("quota_usage", "account_id"),
     ("promo_grants", "account_id"),
     ("interest_checks", "account_id"),
+    // Questions, attestation and scheduled delivery all cascade when an identity is deleted.
+    ("profile_photo_questions", "subject_id"),
+    ("profile_photo_questions", "voter_id"),
+    ("private_photo_attest_keys", "account_id"),
+    ("private_photo_attest_challenges", "account_id"),
+    ("scheduled_messages", "sender_id"),
+    ("scheduled_post_creations", "author_id"),
 ];
 
 fn table_exists(s: &System, table: &str) -> bool {
@@ -224,6 +231,19 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
     let bob_id = id(&bob.account);
     let alice_email = email(&s, "alice");
     connect(&mut alice, &mut bob);
+
+    // Alice has a question both as the photo owner and as a voter on Bob's photo.
+    // The voter row must be removed even though Bob's image check remains.
+    let alice_check = uid();
+    let bob_check = uid();
+    s.sql(&format!(
+        "INSERT INTO image_checks(id,account_id,kind,sha256s,ok,result) VALUES
+           ('{alice_check}','{alice_id}','private',ARRAY[]::text[],true,'{{}}'),
+           ('{bob_check}','{bob_id}','private',ARRAY[]::text[],true,'{{}}');
+         INSERT INTO profile_photo_questions(check_id,subject_id,voter_id,due_at) VALUES
+           ('{alice_check}','{alice_id}','{bob_id}',now()),
+           ('{bob_check}','{bob_id}','{alice_id}',now());"
+    ));
 
     // Alice's data in every category.
     let mut edit = Edit::default();

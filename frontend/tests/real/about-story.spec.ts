@@ -1,3 +1,4 @@
+import { openPostAttachmentChooser } from '../post-composer';
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, openAccount, signedIn, signUp, type Account } from './backend';
@@ -55,9 +56,8 @@ async function publishPhoto(page: Page, text: string, audience: 'public' | 'met'
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
-  await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+  await openPostAttachmentChooser(composer);
   await (await chooser).setFiles({ name: 'story.png', mimeType: 'image/png', buffer: photo });
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 60_000 });
   await composer.getByRole('button', { name: /^Audience:/ }).click();
@@ -74,6 +74,7 @@ async function createProject(page: Page, who: Account, photo: Buffer) {
   const composer = page.getByRole('form', { name: 'Create project' });
   await composer.getByLabel('Project name').fill(PROJECT);
   await composer.getByLabel('Description').fill('Fixing lamps and bikes together on Sundays.');
+  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
   await composer.getByRole('button', { name: 'Add photos or videos' }).click();
   await (await chooser).setFiles({ name: 'project.png', mimeType: 'image/png', buffer: photo });

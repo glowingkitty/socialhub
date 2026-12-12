@@ -24,7 +24,6 @@ import {
   useMutableState,
   useMount,
   useUnmount,
-  tick,
   untrack,
 } from "./page-state";
 import "./ChatsPage.css";
@@ -61,6 +60,7 @@ import {
 import { askNotificationPermission, setChatReminder } from "#lib/chat-reminders";
 import { isUnanswered } from "#lib/reply-reminders";
 import type { Conversation } from "#lib/types";
+import { useVoicePlayback } from "#lib/voice-playback";
 import MessageBubble from "#lib/components/MessageBubble";
 import PictureQuote from "#lib/components/PictureQuote";
 import { clearPictureReplyDraft, draftLabel, pictureReplyDrafts, pictureReplyLabel } from "#lib/picture-reply";
@@ -364,19 +364,12 @@ export default function ChatsPage({
   function select(id: string) {
     state.chatInfo = false;
     if (inShell || panel) {
-      const chat = demo.conversations.find((c) => c.id === id);
-      if (chat) {
-        chat.unread = 0;
-        saveDemo();
-      }
       if (id) openPanel({ kind: "chat", id });
       else (onClose || closePanel)();
       return;
     }
     if (initialSelectedId !== undefined) state.selectionOverride = id;
     else demo.selectedChat = id;
-    const chat = demo.conversations.find((c) => c.id === id);
-    if (chat) chat.unread = 0;
     saveDemo();
   }
 
@@ -610,6 +603,34 @@ export default function ChatsPage({
   }, [panel]);
 
   const chatId = selected?.id;
+  const openingChat = useRef<string | undefined>(undefined);
+  const [unread, setUnread] = useState<{ chatId: string; first: string }>();
+  const firstUnread = unread?.chatId === chatId ? unread?.first : undefined;
+  const playback = useVoicePlayback();
+  const playingMessage = playback.current?.chatId === chatId ? playback.current?.messageId : undefined;
+
+  function captureUnread(chat: Conversation) {
+    if (openingChat.current === chat.id) return;
+    openingChat.current = chat.id;
+    const incoming = chat.messages.filter((message) =>
+      message.authorId !== "me" && !message.system && !message.call && !message.deleted);
+    const cursor = chat.deviceReadThrough;
+    const sequenced = cursor === undefined ? undefined
+      : incoming.find((message) => message.sequence !== undefined && message.sequence > cursor);
+    const first = sequenced ?? (chat.unread > 0 && incoming.length
+      ? incoming.at(-Math.min(chat.unread, incoming.length)) : undefined);
+    setUnread(first ? { chatId: chat.id, first: first.id } : undefined);
+    if (chat.unread) {
+      chat.unread = 0;
+      if (!window.location.pathname.startsWith("/dev/preview/")) saveDemo();
+    }
+  }
+  useLayoutEffect(() => {
+    openingChat.current = undefined;
+    if (!selected) return;
+    if (!remoteChats || selected.request) captureUnread(selected);
+  }, [chatId, remoteChats]);
+
   const lastChatId = useRef(chatId);
   useEffect(() => {
     if (lastChatId.current === chatId) return;
@@ -752,8 +773,10 @@ export default function ChatsPage({
           await remoteChats.read(chatId);
           // Open and on screen: read up to the newest message (a read receipt only while read
           // receipts are on for everyone in the chat; docs/specs/chat-receipts.md).
-          const shown = demo.conversations.find((c) => c.id === chatId)?.messages;
-          const through = Math.max(0, ...(shown ?? []).map((m) => m.sequence ?? 0));
+          const shown = demo.conversations.find((c) => c.id === chatId);
+          if (!active || !shown) return;
+          captureUnread(shown);
+          const through = Math.max(0, ...shown.messages.map((m) => m.sequence ?? 0));
           if (through && document.visibilityState === "visible") await remoteChats.markRead?.(chatId, through).catch(() => {});
         } else await remoteChats.refresh();
         // An accepted request hands over once its real chat has arrived.
@@ -812,7 +835,7 @@ export default function ChatsPage({
     void goto(url.pathname + url.search + url.hash, { replace: true, reset: false, shallow: true });
   }, [page.url.href]);
 
-  // Opening a chat shows the newest message; a new message keeps you at the newest only when
+  // Without an unread divider opening a chat shows the newest message; a new message keeps you there when
   // you were already there or sent it. Reading older messages is never interrupted by a jump
   // (a sync that adds or replaces messages while you scroll back).
   const stick = useRef({ id: "", count: 0, first: "", fromBottom: 0 });
@@ -842,21 +865,38 @@ export default function ChatsPage({
       list.removeEventListener("scroll", measure);
     };
   }, [selected?.id, selected?.messages.length, refs.messagesElement]);
-  useEffect(() => {
-    const id = selected?.id;
-    const count = selected?.messages.length;
-    if (!id || count === undefined) return;
+  const positionedUnread = useRef<typeof unread>(undefined);
+  useLayoutEffect(() => {
     const list = refs.messagesElement;
+    if (!list || !selected || state.chatInfo) return;
+    const { id, messages } = selected;
     const opened = stick.current.id !== id;
-    const nearBottom = !!list && list.scrollHeight - list.clientHeight - list.scrollTop < 120;
-    const mine = selected?.messages.at(-1)?.authorId === "me";
-    const grew = count > stick.current.count;
-    stick.current = { ...stick.current, id, count };
-    if (!opened && !(grew && (nearBottom || mine))) return;
-    tick().then(() => {
-      if (refs.messagesElement) refs.messagesElement.scrollTop = refs.messagesElement.scrollHeight;
-    });
-  }, [selected?.id, selected?.messages.length]);
+    const nearBottom = list.scrollHeight - list.clientHeight - list.scrollTop < 120;
+    const grew = messages.length > stick.current.count;
+    stick.current = { ...stick.current, id, count: messages.length };
+    if (firstUnread && positionedUnread.current !== unread) {
+      const divider = list.querySelector<HTMLElement>(".chat-unread-divider");
+      if (divider) {
+        list.scrollTop += divider.getBoundingClientRect().top - list.getBoundingClientRect().top - 12;
+        positionedUnread.current = unread;
+        return;
+      }
+    }
+    if (!playingMessage && (opened || (grew && (nearBottom || messages.at(-1)?.authorId === "me"))))
+      list.scrollTop = list.scrollHeight;
+  }, [chatId, selected?.messages.length, firstUnread, state.chatInfo]);
+
+  useLayoutEffect(() => {
+    if (!playingMessage || state.chatInfo) return;
+    const list = refs.messagesElement;
+    const row = list?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(playingMessage)}"]`);
+    if (!list || !row) return;
+    const frame = list.getBoundingClientRect();
+    const target = row.getBoundingClientRect();
+    if (target.top < frame.top || target.bottom > frame.bottom) {
+      list.scrollTo({ top: list.scrollTop + target.top - frame.top - 12, behavior: reducedMotion() ? "instant" : "smooth" });
+    }
+  }, [playingMessage, state.chatInfo]);
 
   return (
     <>
@@ -1351,7 +1391,9 @@ export default function ChatsPage({
                       <time className="sc-chatspage">{message.time}</time>
                     </p>
                   ) : (
-                    <ChatMessageActions key={message.id} message={message} checked={state.checked ? state.checked.includes(message.id) : undefined}
+                    <Fragment key={message.id}>
+                    {firstUnread === message.id && <div className="chat-unread-divider">{t("chats.actionUnread")}</div>}
+                    <ChatMessageActions message={message} playing={playingMessage === message.id} checked={state.checked ? state.checked.includes(message.id) : undefined}
                       onSelect={() => toggleSelected(message)}
                       onReply={() => { state.reply = message; refs.messagesElement?.parentElement?.querySelector<HTMLTextAreaElement>("textarea[data-composer-input]")?.focus(); }}
                       onCopy={() => void copyMessages([message])}
@@ -1413,6 +1455,7 @@ export default function ChatsPage({
                           else { message.expiry!.status = "expired"; message.media = undefined; message.text = ""; saveDemo(); }
                         }} />}
                     </ChatMessageActions>
+                    </Fragment>
                   ); })
                 ) : (
                   <>

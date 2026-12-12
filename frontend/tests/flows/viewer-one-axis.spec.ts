@@ -51,8 +51,16 @@ test("the viewer follows a rightward swipe and closes on release", async ({ page
   await expect(viewer).toHaveCount(0);
 });
 
-test("pulling down past the first media item closes the viewer", async ({ page }) => {
+test("pulling down past the first feed item closes the viewer", async ({ page }) => {
   const { viewer, stage } = await open(page);
+  // A text-only post can precede the first photo in the ordered feed.
+  const previous = viewer.getByRole("button", { name: "Previous media", exact: true });
+  const item = viewer.locator(".viewer-item");
+  while (await previous.isVisible()) {
+    const current = (await item.elementHandle())!;
+    await previous.click();
+    await expect.poll(() => current.evaluate(element => element.isConnected)).toBe(false);
+  }
   const box = (await stage.boundingBox())!;
   const x = box.x + box.width * 0.45;
   await drag(page, { x, y: box.y + box.height * 0.3 }, { x, y: box.y + box.height * 0.7 });

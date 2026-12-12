@@ -1,3 +1,4 @@
+import { openPostAttachmentChooser } from '../post-composer';
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
@@ -51,7 +52,7 @@ async function publishMet(page: Page, text: string, photo: Buffer) {
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
   const chooser = page.waitForEvent('filechooser');
-  await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+  await openPostAttachmentChooser(composer);
   await (await chooser).setFiles({ name: 'blocks.png', mimeType: 'image/png', buffer: photo });
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible();
   await composer.getByRole('button', { name: /^Audience:/ }).click();

@@ -30,7 +30,8 @@ export function animateReveal(from: number, to: number, set: (value: number) => 
   const start = performance.now();
   const step = (now: number) => {
     if (stopped) return;
-    const t = Math.min(1, (now - start) / duration);
+    // The first frame can carry a timestamp from before this animation was scheduled.
+    const t = Math.min(1, Math.max(0, (now - start) / duration));
     set(from + (to - from) * easeOutCubic(t));
     if (t < 1) frame = requestAnimationFrame(step);
     else done();

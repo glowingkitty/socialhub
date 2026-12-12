@@ -616,7 +616,8 @@ struct AppShell: View {
         let showFabs = !phoneDetail && model.section != .profile
         let collapsed = hidden || collapsedControls == model.section
         return ZStack(alignment: .bottom) {
-            BottomNav(active: model.section, widthLimit: paneOpen ? 242 : BottomNav.maxWidth, select: go)
+            BottomNav(active: model.section, widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth, select: go)
+                .offset(x: paneOpen ? -7 : 0)
                 .disabled(hidden)
                 .padding(.horizontal, 8)
                 .background(alignment: .bottom) {

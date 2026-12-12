@@ -1,3 +1,4 @@
+import { openPostAttachmentChooser } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, signUp } from './backend';
@@ -33,7 +34,7 @@ test('a public draft’s photo is checked for AI right after upload and posting 
   await composer.getByRole('textbox', { name: 'Your post' }).fill('Neon sky over the market.');
   // Met first: the photo is uploaded but never checked (end-to-end encrypted media stay private).
   const chooser = page.waitForEvent('filechooser');
-  await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+  await openPostAttachmentChooser(composer);
   await (await chooser).setFiles({ name: 'sky.png', mimeType: 'image/png', buffer: await png(page, '#00ffff') });
   const tile = composer.getByRole('list', { name: 'Attachments' }).getByRole('listitem').first();
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 60_000 });
@@ -83,7 +84,7 @@ test('a real photo gets no label, and a removed one is not checked', async ({ pa
   await composer.getByRole('button', { name: /^Audience:/ }).click();
   await composer.getByRole('button', { name: 'Everyone', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
-  await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+  await openPostAttachmentChooser(composer);
   await (await chooser).setFiles({ name: 'door.png', mimeType: 'image/png', buffer: await png(page, '#1e78c8') });
   const tile = composer.getByRole('list', { name: 'Attachments' }).getByRole('listitem').first();
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 60_000 });

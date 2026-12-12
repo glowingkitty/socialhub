@@ -36,6 +36,7 @@ type Dialog = "edit" | "forward" | "delete" | "clear" | "reaction";
 interface WrapperProps {
   message: Message;
   checked?: boolean;
+  playing?: boolean;
   onSelect: () => void;
   onReply: () => void;
   onCopy: () => void;
@@ -63,7 +64,7 @@ const icons = {
  * (owner feedback, 3 Dec 2026). There is no ••• button. Your own reaction chip removes your
  * reaction in one tap; other chips list who reacted.
  */
-export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy, onPin, onReact, onDialog, children }: WrapperProps) {
+export function ChatMessageActions({ message, checked, playing, onSelect, onReply, onCopy, onPin, onReact, onDialog, children }: WrapperProps) {
   useLanguage();
   const [menu, setMenu] = useState(false);
   const [picker, setPicker] = useState(false);
@@ -98,6 +99,7 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
     { id: "select", label: t("chats.actionSelect"), run: onSelect },
   ];
   return <div ref={row} className="chat-message-row" data-message-id={message.id} data-own={message.authorId === "me"} data-checked={checked}
+    data-playback-current={playing || undefined} aria-current={playing || undefined}
     data-menu-open={menu ? "" : undefined}
     tabIndex={menuable ? 0 : undefined} aria-haspopup={menuable ? "dialog" : undefined}
     // i18n-ignore: key names, not text

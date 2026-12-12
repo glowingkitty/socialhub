@@ -463,10 +463,20 @@ struct Post {
     payload: Value,
     scheduled_at: Option<chrono::DateTime<chrono::Utc>>,
 }
+type PublicPostRow = (
+    String,
+    String,
+    String,
+    Option<String>,
+    String,
+    Value,
+    Option<chrono::DateTime<chrono::Utc>>,
+);
+
 /// One of the author's own public root posts (never a met or close-friends post).
 async fn own_public_post(s: &AppState, id: &str, author: &str) -> Result<Post> {
     opaque_id(id)?;
-    let row: Option<(String, String, String, Option<String>, String, Value, Option<chrono::DateTime<chrono::Utc>>)> = sqlx::query_as(
+    let row: Option<PublicPostRow> = sqlx::query_as(
         "SELECT author_id, visibility, status, parent_id, kind, payload::jsonb, scheduled_at FROM posts WHERE id=$1",
     )
     .bind(id)

@@ -109,10 +109,16 @@ public actor DiagnosticLog {
     }
 
     public func delete() throws {
-        if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
         saveTask?.cancel()
         saveTask = nil
         entries = []
+        if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+    }
+
+    /// The device wipe clears both the recorded events and the old user's preference.
+    public func reset() throws {
+        defer { defaults.removeObject(forKey: key) }
+        try delete()
     }
 
     private func load() {

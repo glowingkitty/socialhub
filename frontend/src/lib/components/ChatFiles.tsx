@@ -47,7 +47,6 @@ export function Voice({ chat, message, index, item, summary }: {
   chat: Conversation; message: Message; index: number; item: ChatMedia; summary?: readonly string[];
 }) {
   const audio = useRef<HTMLAudioElement>(null);
-  const root = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [speed, setSpeed] = useState(1);
@@ -82,13 +81,29 @@ export function Voice({ chat, message, index, item, summary }: {
   const bars = fit ? fitBars(raw, fit) : raw;
   const share = duration ? Math.min(1, time / duration) : 0;
 
+  const current = sameSlot(playback.current, slot);
   useEffect(() => {
+    if (!current) {
+      audio.current?.pause();
+      setPlaying(false);
+      return;
+    }
+    if (tap || source?.state === "expired" || source?.state === "unavailable"
+        || source?.state === "requested" || source?.state === "failed") {
+      pausedNow(slot);
+      return;
+    }
+    if (!wanted) { setWanted(true); return; }
     const element = audio.current;
-    if (!element || !source?.url || !wanted) return;
-    element.playbackRate = speed;
-    if (playing) void element.play().catch(() => setPlaying(false));
-  }, [source?.url]);
-  useEffect(() => { if (audio.current) audio.current.playbackRate = speed; }, [speed]);
+    if (!element || !source?.url || !element.paused) return;
+    if (playback.auto) {
+      element.currentTime = 0;
+      setTime(0);
+    }
+    void element.play().catch(() => pausedNow(slot));
+  }, [current, playback.auto, tap, wanted, source?.url, source?.state]);
+  useEffect(() => () => pausedNow({ chatId: chat.id, messageId: message.id, index }), [chat.id, message.id, index]);
+  useEffect(() => { if (audio.current) audio.current.playbackRate = speed; }, [speed, source?.url]);
   // Smooth progress: the played part follows the audio every frame, not every timeupdate (~4/s).
   useEffect(() => {
     if (!playing) return;
@@ -101,26 +116,13 @@ export function Voice({ chat, message, index, item, summary }: {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [playing]);
-  // One voice message at a time; the next one from the same sender starts by itself (Telegram).
-  const current = sameSlot(playback.current, slot);
-  useEffect(() => {
-    if (!current && playing) audio.current?.pause();
-    if (current && playback.auto && !playing && !tap) {
-      root.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
-      start();
-    }
-  }, [current, playback.auto]);
-
-  function start() {
-    const element = audio.current;
-    if (!wanted || !element?.src) { setWanted(true); setPlaying(true); return; }
-    void element.play().catch(() => setPlaying(false));
-  }
   function toggle() {
-    const element = audio.current;
-    if (!wanted) { allowMedia(chat, message, index); setWanted(true); setPlaying(true); playingNow(slot); return; }
-    if (!element?.src) return;
-    if (element.paused) void element.play(); else element.pause();
+    if (current) { pausedNow(slot); return; }
+    allowMedia(chat, message, index);
+    setWanted(true);
+    playingNow(slot);
+    // Keep an already-loaded manual start inside the click's user activation.
+    if (audio.current?.src) void audio.current.play().catch(() => pausedNow(slot));
   }
   function seek(seconds: number) {
     const value = Math.max(0, Math.min(duration, seconds));
@@ -150,12 +152,12 @@ export function Voice({ chat, message, index, item, summary }: {
     </div>
   );
   return (
-    <div ref={root} className="cf-voice" data-playing={playing || undefined} data-component="ChatFiles">
-      <button type="button" className="cf-play" aria-label={tap ? (item.size ? t("chats.a11yDownloadVoiceSize", { size: formatBytes(item.size) }) : t("chats.a11yDownloadVoice")) : playing ? t("chats.a11yPauseVoice") : t("chats.a11yPlayVoice")}
+    <div className="cf-voice" data-playing={playing || undefined} data-component="ChatFiles">
+      <button type="button" className="cf-play" aria-label={tap ? (item.size ? t("chats.a11yDownloadVoiceSize", { size: formatBytes(item.size) }) : t("chats.a11yDownloadVoice")) : current ? t("chats.a11yPauseVoice") : t("chats.a11yPlayVoice")}
         onClick={toggle} data-tap={tap || undefined} data-component="ChatFiles">
         {wanted && source?.state === "loading" ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
           : tap ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          : playing ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>
+          : current ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>
           : <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z" /></svg>}
       </button>
       {/* Tap or drag to seek. The bright copy of the bars is clipped at the position, so the
@@ -173,9 +175,10 @@ export function Voice({ chat, message, index, item, summary }: {
       </button>
       {source?.url ? (
         <audio ref={audio} src={source.url} preload="auto"
-          onPlay={() => { setPlaying(true); playingNow(slot); }}
+          onPlay={({ currentTarget }) => { if (current) setPlaying(true); else currentTarget.pause(); }}
           onPause={({ currentTarget }) => { setPlaying(false); if (!currentTarget.ended) pausedNow(slot); }}
           onEnded={() => { setPlaying(false); setTime(0); ended(chat, slot); }}
+          onError={() => pausedNow(slot)}
           onTimeUpdate={({ currentTarget }) => setTime(currentTarget.currentTime)} data-component="ChatFiles" />
       ) : null}
       {transcript && summary?.length ? (

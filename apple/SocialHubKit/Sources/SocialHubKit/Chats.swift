@@ -215,6 +215,19 @@ public extension DemoState {
     }
 }
 
+/// The unread boundary is frozen when the chat opens, before the device advances its read position.
+public enum ChatUnread {
+    public static func first(in messages: [Message], count: Int, through: Int? = nil) -> String? {
+        let incoming = messages.filter {
+            $0.authorId != "me" && $0.system == nil && $0.call == nil && $0.details?.deleted != true
+        }
+        if let through, let first = incoming.first(where: { ($0.details?.sequence ?? 0) > through }) {
+            return first.id
+        }
+        return incoming.suffix(max(0, count)).first?.id
+    }
+}
+
 public enum EmojiLookup {
     public static let recentLimit = 24
 

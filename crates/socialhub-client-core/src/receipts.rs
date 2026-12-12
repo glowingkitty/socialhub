@@ -260,8 +260,10 @@ impl<T: Transport> Client<T> {
     /// What the apps show: per other member how far the chat was delivered and (while on) read,
     /// and the read-receipt setting with where it comes from.
     pub fn chat_receipts(&mut self, chat: &str) -> Result<Value> {
+        // This cursor is private to the device even when outgoing receipts are disabled.
+        let device_read_through = self.state["receipts_read"][chat].as_u64().unwrap_or(0);
         let Some(info) = self.receipts.get(chat).map(|c| c["info"].clone()) else {
-            return Ok(json!({"known":false}));
+            return Ok(json!({"known":false,"device_read_through":device_read_through}));
         };
         let me = self.account["id"].clone();
         let group = info["kind"] == "group";
@@ -296,7 +298,9 @@ impl<T: Transport> Client<T> {
             let (mine, chosen, default) = self.own_choice(chat);
             json!({"scope":"chat","mine":mine,"chosen":chosen,"default":default,"peer":self.peer_choice(chat)})
         };
-        Ok(json!({"known":true,"read_receipts":effective,"setting":setting,"others":others}))
+        Ok(
+            json!({"known":true,"read_receipts":effective,"setting":setting,"others":others,"device_read_through":device_read_through}),
+        )
     }
 
     /// Change a read-receipt setting. `scope`: "default" (every one-to-one chat without its own

@@ -188,6 +188,9 @@ export async function initI18n() {
   pseudo = requested && PSEUDO_LOCALES.includes(requested) ? requested : null;
   current = pseudo ? DEFAULT_LANGUAGE : requested ?? preference ?? browserLanguage();
   const first = [...CORE_NAMESPACES, ...sectionNamespaces(sectionFromUrl())];
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("signed-out") === "elsewhere") {
+    first.push("privacy");
+  }
   try {
     await Promise.all(first.map((ns) => loadNamespace(current, ns)));
   } catch {

@@ -1,5 +1,9 @@
 .chat-message-row { position: relative; border-radius: 0.8rem; }
 .chat-message-row[data-checked="true"] { background: color-mix(in srgb, currentColor 12%, transparent); }
+.chat-message-row[data-playback-current] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent);
+}
 .chat-message-row button { cursor: pointer; }
 .chat-message-check {
   position: absolute;

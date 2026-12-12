@@ -7,6 +7,7 @@ Update the text for every new version.
 
 <!-- what-to-test:start -->
 - Calls on iPhone/iPad (new): system call screen, also locked or closed. AirPods, CarPlay and Watch answer, end and mute. A phone call meanwhile: Hold & Accept, then Swap. Leaving a video call shows a floating window; your camera keeps going. Settings > Privacy: "Show calls in iPhone Recents" (off).
+- Calls (new): ringing tone while your call rings, a chime when it connects, tones for busy or declined. Nobody answers after 5 s (or declined/busy)? "Leave a voice message" or "Record a video message" (front camera, up to 60 s) sends it into the chat.
 - Hold Send or Post to schedule. Open Scheduled messages or Scheduled posts to edit or cancel.
 - Chat history stays on your devices. Settings > Backups: save an encrypted backup file or turn on cloud backup (photos and files optional, up to 1 GB). On a new device, choose Bring your chat history and approve on your other device if the codes match. Watch reads history from iPhone.
 - Chat media: Settings > Storage & data sets auto-download and a 10 GB starting cap. Oldest files leave first. Open downloaded files offline or request older files from another device. Unknown senders' media waits for Tap to download.
@@ -22,5 +23,4 @@ Update the text for every new version.
 - Camera in chats: a camera button between the emoji button and the microphone (hidden while you type). iPhone and iPad: the system camera (photo or video, front/back, flash), then caption and send. Mac: an in-app camera (click for a photo, hold or choose Video). Denied access says where to turn it on.
 - Mention spaces and events in chats: type @ and pick one (yours first: saved, going, been there); typing filters. The message shows a card; tap it to open the page. A private event you can't see says "not available". Watch: tap the chip.
 - Disappearing messages: chat info or the line at the top of a chat, Off to 4 weeks. New messages show a timer and vanish everywhere on time. Groups: admins only.
-- Clear chat is for everyone now (two accounts): "..." > Clear chat > Clear for everyone. Messages and files go on all devices of both of you, also one that was off; a line "... cleared the chat" stays. Deleted chats stay deleted.
 <!-- what-to-test:end -->

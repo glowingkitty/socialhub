@@ -215,6 +215,12 @@ App Store Connect manages the distribution territories. For French App Store dis
 upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
+- Unread chat positioning and continuous playback. `ReadAloudTests` checks the unread boundary,
+  the mixed queue and original voice selection. `VoicePlaybackTests` checks sender boundaries,
+  intervening messages and pause. `ReadAloudUITests` and `VoicePlaybackUITests` cover
+  `chat-first-unread` and `chat-playing-voice` against the matching web reference.
+  Starting mixed read-aloud from a text message and managing the speech model are native-only
+  by owner decision. Voice autoplay, its highlight and the unread divider have web counterparts.
 
 - Post audio clips. `PostAudioTests` checks the canonical PCM bytes, the restored draft and
   the core media descriptor. `PostComposerUITests.testAudioClipDraft` and
@@ -251,6 +257,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   announcement when the next card arrives, the web through a polite live region (platform
   convention).
 
+
+- Group-call kit coverage checks that a hello received before the SDP answer preserves the in-flight offer.
+- Scanner reveal kit coverage checks that an early frame preserves the starting position. Both tests remain unrun.
+
+- Leave a message and call sounds (12 Dec 2026, docs/specs/calls.md "Leave a message", "Call
+  sounds"). Kit: `CallTonesTests` (the tones, which sound for which call change, the 5-second
+  offer, unreached ends, group calls only while nobody joined); compiled on Linux (the Linux test
+  runner stops on the `@MainActor` test classes before running any test, same as before). UI:
+  `CallLeaveMessageUITests` (`-SHCallAnswer never|decline|busy`; screenshots
+  `call-leave-message-voice|declined|video`, web previews `CallScreen?variant=leaveVoice|leaveDeclined|leaveVideo`).
+  Parity differences (allowed): iPhone and iPad record the video message in the system camera
+  (front, Video mode, 60 s; you start it there); the recorder and the Mac camera open their own
+  microphone and camera right after the call's (WebRTC's can't be handed over); iPhone and iPad
+  ring incoming calls with the CallKit ringtone instead of the in-app chords.
 - CallKit, Recents and Picture in Picture (11 Dec 2026, docs/specs/calls.md "The system call
   screen"). Kit: `CallsTests.testVideoCallCameraScreenAndTheOtherSidesMedia` (PiP keeps the camera
   in the background, pauses it when PiP ends), `testTheSystemCallScreenHearsAboutInAppMute`,
@@ -264,12 +284,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   (CallKit/AVKit, allowed: OS-owned flows and platform conventions); the Mac keeps its in-app call
   window. No new web state, so no `apple-reference.mjs` entry.
 
+- The diagnostics wipe regression in `DiagnosticLogTests` checks the retention preference,
+  pending events and saved log. `PrivacyUITests` adds the `privacy-delete-done` reference.
+  Native clears its file and user defaults. Web closes its IndexedDB connection before deletion.
+
 - **Problem reports and diagnostics (11 Dec 2026).** `DiagnosticLogTests` covers the numeric
   filter, retention, disk persistence and deletion. `DiagnosticsUITests` adds report, review,
   receipt and privacy screenshots matching the named web references on iPhone, iPad and Mac.
   The Apple settings pages use the same flow and copy. Platform differences are the Photos picker,
   Core ML and device cache counters, iPhone/iPad shake and screenshot cues, and the optional
   consent for MetricKit crash summaries. MetricKit's real delivery requires a physical device.
+
+- `DetailNavigationUITests.testEventSpacePersonAndChatKeepTheTabBar` checks all five tab targets
+  on detail screens and uses the existing `detail-event-tabbar` and `detail-profile-tabbar`
+  screenshots. The split layout uses the same center, width and relative tab widths as the web.
 
 - Notification stack coverage in `GuestSocialUITests.testBannersDismissSwipeAutoDismissAndOpen`
   and the kit's `LocalProfileTests` and `LiveSessionTests`. The shared-core QR acceptance
@@ -3774,14 +3802,14 @@ display available transcripts and currently have no voice transcription engine.
 
 - Buffer, managed Discord/Telegram channels and Spotlight (11 Dec 2026). The web references and SwiftUI view review agree on the account rows, actions, defaults and public audience toggles. OS paste and keyboard behavior are allowed differences. The TestFlight invitation belongs to the browser landing screen and Core Spotlight belongs to iOS/iPadOS system search. Simulator evidence is still needed for the native screens and index lifecycle.
 
-- Voice summaries are an owner-approved native-only feature on iPhone, iPad and Mac. They appear
-  before the existing transcript on eligible Apple Intelligence devices. Web keeps its transcript
-  without the summary. At `64a3ebf389f6`, the targeted iPhone 17 and iPad simulator test passed
-  with a synthetic transcript and deterministic bullets. The `*-light-chat-voice-summary`
-  screenshots and recordings confirm the bullets sit above the collapsed transcript. Actual
-  Foundation Models output, Mac appearance and TestFlight remain unverified. The optional model
-  for devices without Apple Intelligence requires the
-  [offline evaluation](../docs/reports/voice-summary-models.md).
+- Voice summary generation is an owner-approved native-only feature on iPhone, iPad and Mac.
+  The web `ChatFiles` preview renders supplied fixture bullets and the matching AI sparkle above
+  the transcript. The live web chat supplies no summary bullets. At `64a3ebf389f6`, the targeted
+  iPhone 17 and iPad simulator test confirmed the native summary placement with fixture bullets.
+  The web captures at `9418f90d5517` show the sparkle and transcript interaction on phone and laptop.
+  The native sparkle at `662a9e5361b0` is queued for TestFlight. The
+  [offline evaluation](../docs/reports/voice-summary-models.md) records real model output and
+  remaining checks.
 
 - 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.
 - Allowed differences for this change are the native system date and media pickers, safe-area placement, and MapKit.

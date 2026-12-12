@@ -164,20 +164,23 @@ test('posts map: pins at the stored precision; tapping opens the post; same-spot
   await expect(dialog).toHaveCount(0);
   // Two posts at Berlin's centre never split apart: tapping them lists them together.
   await page.getByRole('button', { name: 'Hide map' }).click();
-  await page.evaluate(() => {
-    const key = 'socialhub-ui-demo-v1';
-    const state = JSON.parse(localStorage.getItem(key) ?? '{}');
-    const fixture = { authorId: 'marco', audience: 'public', time: 'Just now', likes: 0, liked: false, comments: [],
-      location: { precision: 'city', label: 'Berlin', latitude: 52.52, longitude: 13.405 } };
-    state.posts = [...state.posts ?? [], ...['one', 'two'].map((word) => ({
-      ...fixture, id: `crossing-${word}`, text: `Zebra crossing chat ${word}`,
-    }))];
-    localStorage.setItem(key, JSON.stringify(state));
+  await page.evaluate(async () => {
+    const modulePath = '/src/lib/demo.ts';
+    const { demo, saveDemo } = await import(modulePath) as typeof import('../../src/lib/demo');
+    for (const word of ['one', 'two']) {
+      demo.posts.push({
+        id: 'crossing-' + word, text: 'Zebra crossing chat ' + word,
+        authorId: 'marco', audience: 'public', time: 'Just now', likes: 0, liked: false, comments: [],
+        location: { precision: 'city', label: 'Berlin', latitude: 52.52, longitude: 13.405 },
+      });
+    }
+    saveDemo();
   });
   await page.reload();
   await page.getByRole('button', { name: 'Search and filter' }).click();
   await page.getByRole('textbox', { name: 'Search posts' }).fill('Zebra crossing');
   await page.getByRole('button', { name: 'Show results' }).click();
+  await expect(page.locator('.post-entry').filter({ hasText: 'Zebra crossing chat' })).toHaveCount(2);
   await page.getByRole('button', { name: 'Show map' }).click();
   await map.getByRole('button', { name: /2 posts here\. Zoom in/ }).dispatchEvent('click');
   const many = page.getByRole('dialog', { name: '2 posts from Berlin' });

@@ -1021,6 +1021,8 @@ extension L10n {
         public static var incomingKindVoice: String { L10n.string("calls.incomingKindVoice", "End-to-end encrypted voice call") }
         /// Post-quantum end-to-end encrypted voice call
         public static var incomingKindVoicePq: String { L10n.string("calls.incomingKindVoicePq", "Post-quantum end-to-end encrypted voice call") }
+        /// Leave a voice message
+        public static var leaveVoiceMessage: String { L10n.string("calls.leaveVoiceMessage", "Leave a voice message") }
         /// Video call · busy
         public static var lineVideoBusy: String { L10n.string("calls.lineVideoBusy", "Video call · busy") }
         /// Video call cancelled
@@ -1075,6 +1077,8 @@ extension L10n {
         public static var recentsToggleIpad: String { L10n.string("calls.recentsToggleIpad", "Show calls in iPad Recents") }
         /// Show calls in iPhone Recents
         public static var recentsToggleIphone: String { L10n.string("calls.recentsToggleIphone", "Show calls in iPhone Recents") }
+        /// Record a video message
+        public static var recordVideoMessage: String { L10n.string("calls.recordVideoMessage", "Record a video message") }
         /// Calls
         public static var relayGroup: String { L10n.string("calls.relayGroup", "Calls") }
         /// Calls with people you haven’t met in person always go through SocialHub’s relay, so neither of you learns the other’s IP address. Turn this on to relay every call. Relayed calls stay end-to-end encrypted; the relay only passes on scrambled audio.
@@ -1161,6 +1165,8 @@ extension L10n {
         public static var verifyEncryption: String { L10n.string("calls.verifyEncryption", "Verify encryption") }
         /// Video call
         public static var videoCall: String { L10n.string("calls.videoCall", "Video call") }
+        /// Video message · up to {seconds, number} seconds
+        public static func videoMessageLimit(seconds: Int) -> String { L10n.format("calls.videoMessageLimit", "Video message · up to %1$lld seconds", [L10n.Arg.int(seconds)]) }
         /// You
         public static var you: String { L10n.string("calls.you", "You") }
     }
@@ -10622,8 +10628,6 @@ extension L10n {
         public static func preview(time: String) -> String { L10n.format("voice.preview", "Voice message · %1$@", [L10n.Arg.string(time)]) }
         /// Read aloud
         public static var readAloud: String { L10n.string("voice.readAloud", "Read aloud") }
-        /// Read new messages
-        public static var readNew: String { L10n.string("voice.readNew", "Read new messages") }
         /// Your voice message for {name} is ready to send in the chat.
         public static func readyToSend(name: String) -> String { L10n.format("voice.readyToSend", "Your voice message for %1$@ is ready to send in the chat.", [L10n.Arg.string(name)]) }
         /// A voice message that was being recorded here couldn’t be recovered.

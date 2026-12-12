@@ -66,11 +66,11 @@ struct ReadAloudStorage: View {
 }
 
 extension AppModel {
-    func speak(_ ids: [String], in chat: String) {
+    func speak(startingAt id: String, in chat: String) {
+        guard let conversation = conversation(chat) else { return }
+        let ids = ReadAloud.messageIDs(in: conversation, startingAt: id)
         ReadAloudPlayer.shared.request(.init(chat: chat, ids: ids, message: { [weak self] id in
             self?.conversation(chat)?.messages.first { $0.id == id }
-        }, finished: { [weak self] id in
-            self?.readAloudUnread[chat]?.removeAll { $0 == id }
         }, failed: { [weak self] in
             self?.notify(L10n.Voice.speakMessageFailed)
         }))
