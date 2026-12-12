@@ -117,7 +117,9 @@ struct DownloadedModelsView: View {
             .disabled(removing)
             .accessibilityLabel(L10n.Settings.deleteModelNamed(model: name))
         }
-        .frame(minHeight: 40)
-        .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
+        .frame(minHeight: 48)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 12))
     }
 }

@@ -43,6 +43,7 @@
 .storage-chats .storage-name[data-component] { min-width: 9rem; }
 .storage-name strong[data-component], .storage-name small[data-component] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .storage-name strong[data-component] { font-weight: 600; }
+.storage-name[data-component="DownloadedModels"] strong[data-component] { white-space: normal; overflow-wrap: anywhere; }
 .storage-delete[data-component] {
   flex: none;
   padding: 7px 12px;
