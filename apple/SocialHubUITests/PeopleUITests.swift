@@ -142,8 +142,12 @@ final class PeopleUITests: SocialHubUITestCase {
         waitFor(search)
         search.tap()
         typeText(into: search, "Lena")
+        XCTAssertEqual(search.value as? String, "Lena")
         app.buttons["filter-apply"].tap()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        // The request cards above the results can fill a phone viewport. Reveal the lazy grid.
+        let list = app.scrollViews["people-list"]
+        for _ in 0..<4 where !card(app, "lena").isHittable { list.swipeUp() }
         waitFor(card(app, "lena"))
         XCTAssertTrue(card(app, "marco").waitForNonExistence(timeout: 5))
         let heading = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'People matching'")).firstMatch
