@@ -12,6 +12,14 @@ export function rememberPaneBehind(depth: number) {
   if (!pane) return;
   const node = pane.cloneNode(true) as HTMLElement;
   for (const element of [node, ...node.querySelectorAll<HTMLElement>("[id]")]) element.removeAttribute("id");
+  // A still picture: no second player that could load or play anything.
+  for (const audio of node.querySelectorAll("audio")) audio.remove();
+  for (const video of node.querySelectorAll("video")) {
+    video.removeAttribute("autoplay");
+    video.removeAttribute("src");
+    video.preload = "none";
+    for (const source of video.querySelectorAll("source")) source.remove();
+  }
   snapshots.set(depth, { node, scrollTop: pane.scrollTop });
 }
 
