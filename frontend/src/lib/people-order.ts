@@ -83,18 +83,23 @@ export function peopleDefaultGroups<T>(
   texts: OrderTexts,
 ): ListGroup<T>[] {
   const items = groups.flatMap((group) => group.items);
-  const seen = new Set<string>();
-  const met = [
+  const rank: Record<MetPlace, number> = { inTown: 0, local: 1, elsewhere: 2 };
+  // Each person once among the met sections, in their best place (a saved contact can have a
+  // card per city): close friends first, then the others, in the sections' order.
+  const best = new Map<string, { item: T; place: MetPlace }>();
+  for (const item of [
     ...items.filter((item) => relationOf(personOf(item)) === "close"),
     ...items.filter((item) => relationOf(personOf(item)) === "met"),
-  ].filter((item) => {
-    const id = personOf(item).id + "|" + (personOf(item).currentCity ?? "");
-    return !seen.has(id) && !!seen.add(id);
-  });
-  const placeOf = new Map(met.map((item) => [item, metPlaceOf(personOf(item), where)] as const));
-  const inTown = met.filter((item) => placeOf.get(item) === "inTown");
-  const local = met.filter((item) => placeOf.get(item) === "local");
-  const elsewhere = new Set(met.filter((item) => placeOf.get(item) === "elsewhere"));
+  ]) {
+    const id = personOf(item).id;
+    const place = metPlaceOf(personOf(item), where);
+    const known = best.get(id);
+    if (!known || rank[place] < rank[known.place]) best.set(id, { item, place });
+  }
+  const met = [...best.values()];
+  const inTown = met.filter(({ place }) => place === "inTown").map(({ item }) => item);
+  const local = met.filter(({ place }) => place === "local").map(({ item }) => item);
+  const elsewhere = new Set(met.filter(({ place }) => place === "elsewhere").map(({ item }) => item));
   const newPeople = groups.filter(({ items }) => items.length && relationOf(personOf(items[0])) === "other");
   const elsewhereGroups = groups
     .map((group) => ({ ...group, items: group.items.filter((item) => elsewhere.has(item)) }))
