@@ -1198,7 +1198,7 @@ STATES.push(...["uploading", "preparingVideo", "posting", "checking", "blockedTe
 // draft without either, a failed check showing nothing. PostComposerUITests take the same names.
 STATES.push(...["aiChecking", "aiLabelled", "aiDeclared", "aiPrivate", "aiFailed"].map((variant) => ({
   id: `post-composer-${variant}`, path: "/dev/preview/PostComposer", query: { chrome: "0", variant },
-  devices: guestSocialDevices, explicit: true,
+  devices: variant === "aiDeclared" ? composerDevices : guestSocialDevices, explicit: true,
   measure: [...composerStateMeasure, ".composer-tile-ai-checking", ".composer-tile-ai"],
 })));
 

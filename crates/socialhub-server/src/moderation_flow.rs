@@ -195,9 +195,8 @@ pub struct Collected {
     /// The guideline check's images per media item (for telling the author which one broke
     /// the guidelines).
     pub items: Vec<Vec<Image>>,
-    /// Items whose files carry the AI marker (IPTC Digital Source Type "trainedAlgorithmicMedia",
-    /// written by the author's device after an upload-time check said AI): labelled AI without
-    /// another provider call. Declaring AI only ever adds the label.
+    /// Items with a positive producer declaration or an older app's AI export marker.
+    /// Both can add a label without using the provider to score the item.
     pub declared: Vec<usize>,
 }
 
@@ -926,6 +925,14 @@ pub fn ai_fingerprint(m: &Value) -> String {
     let mut ids = vec![];
     manifest_ids(m, &mut ids);
     ids.sort();
+    if provenance_declared(m) {
+        // A retry scheduled before a declaration arrived may be in flight for the same objects.
+        // Fence the old result without changing fingerprints for already queued ordinary media.
+        ids.push(format!(
+            "provenance:{}",
+            m["ai_provenance"]["source"].as_str().unwrap_or_default()
+        ));
+    }
     ids.join(",")
 }
 
