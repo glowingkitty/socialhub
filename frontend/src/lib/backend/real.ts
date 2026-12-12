@@ -33,7 +33,7 @@ import { t } from "#lib/i18n";
 import type { PlainMessageKey } from "./errors";
 import { API_URL } from "./mode";
 import { homeFromPlace, sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
-import type { GroupBackend, GroupPhoto } from "./types";
+import type { CommunityBackend, CommunityView, GroupBackend, GroupPhoto, SpaceCommunity } from "./types";
 import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureReply, PictureVerification, PictureVisibility, ProfilePicture } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
@@ -1518,6 +1518,45 @@ async function refreshGroup(id: string) {
   await applyChat(await chatInfo(id));
   await readChat(id);
 }
+const realCommunities: CommunityBackend = {
+  async create(details, photo) {
+    const { args, bytes } = await photoArgs(photo);
+    const { id, channel_id } = await core<{ id: string; channel_id: string }>(
+      "community_create_with_general", { details, ...args }, bytes,
+    );
+    await refreshGroup(channel_id);
+    return { id, channelId: channel_id };
+  },
+  async atSpace(space) {
+    const result = await publicCatalog<{ communities: SpaceCommunity[] }>(`spaces/${encodeURIComponent(space)}/communities`);
+    return result.communities;
+  },
+  async manageSpace(space) {
+    return (await core<{ communities: SpaceCommunity[] }>("space_community_links", { space })).communities;
+  },
+  async approveLink(space, id) {
+    await core("space_community_approve", { space, id });
+  },
+  async removeLink(space, id) {
+    await core("community_space_link", { space, id, remove: true });
+  },
+  async get(id) {
+    if (session.phase === "signed_in") return core<CommunityView>("community_get", { id });
+    const response = await fetch(`${API_URL}/communities/${encodeURIComponent(id)}`);
+    if (!response.ok) throw new Error(t("errors.publicListingsUnavailable"));
+    return response.json() as Promise<CommunityView>;
+  },
+  async join(id, answers) { await core("community_join", { id, answers }); },
+  async setHidden(id, hidden) { await core("community_set_hidden", { id, hidden }); },
+  async settings(id, join_mode, questions, history_policy) {
+    await core("community_settings", { id, join_mode, questions, history_policy });
+  },
+  async createChannel(community_id, name) {
+    const { id } = await core<{ id: string }>("community_channel_create", { community_id, name });
+    await refreshGroup(id);
+    return id;
+  },
+};
 const realGroups: GroupBackend = {
   async checkName(name) {
     return (await core<{ name: string }>("group_name_check", { name })).name;
@@ -2153,6 +2192,7 @@ function refreshScheduledMessages(): Promise<void> {
 }
 
 const realBackend: Backend = {
+  communities: realCommunities,
   messageSchedules: (chat) => ({
     items: scheduledMessages.filter((item) => item.chat_id === chat),
     async save(args) {

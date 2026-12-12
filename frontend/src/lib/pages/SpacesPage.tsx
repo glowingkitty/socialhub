@@ -11,6 +11,7 @@ import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
 import InterestFilter from "#lib/components/InterestFilter";
 import InterestChips from "#lib/components/InterestChips";
+import SpaceCommunities from "#lib/components/SpaceCommunities";
 import CommunityListingSource from "#lib/components/CommunityListingSource";
 import { t, useLanguage } from "#lib/i18n";
 import { interestOptions, matchesInterests, ownMatchKeys } from "#lib/interests";
@@ -81,6 +82,7 @@ export default function SpacesPage({
     filter: "all",
     interests: [] as string[],
     websiteInfo: false,
+    detailTab: "about" as "about" | "events" | "communities",
   }));
   const refs = useRef({
     locationElement: undefined as HTMLDivElement | undefined,
@@ -121,6 +123,7 @@ export default function SpacesPage({
   const openId = panels.selected?.kind === "space" ? panels.selected.id : "";
 
   function select(id: string) {
+    state.detailTab = "about";
     if (inShell || panel) {
       if (id) openPanel({ kind: "space", id });
       else (onClose || closePanel)();
@@ -292,12 +295,11 @@ export default function SpacesPage({
                       {t("spaces.website")}
                     </button> : null}
                     <button
-                      onClick={() =>
-                        refs.locationElement?.scrollIntoView({
-                          block: "center",
-                          behavior: "smooth",
-                        })
-                      }
+                      onClick={async () => {
+                        state.detailTab = "about";
+                        await tick();
+                        refs.locationElement?.scrollIntoView({ block: "center", behavior: "smooth" });
+                      }}
                       className={["sc-spacespage", "round-action"]
                         .filter(Boolean)
                         .join(" ")}
@@ -338,6 +340,22 @@ export default function SpacesPage({
                     </>
                   ) : null}
                 </div>
+                <div className="sc-spacespage space-detail-tabs" role="group" aria-label={t("common.spaces")}>
+                  {([
+                    ["about", t("profile.tabAbout")],
+                    ["events", t("common.events")],
+                    ["communities", t("groups.communityTab")],
+                  ] as const).map(([id, label]) => <button key={id} type="button" className="button outline"
+                    aria-pressed={state.detailTab === id} onClick={() => (state.detailTab = id)}>{label}</button>)}
+                </div>
+                {state.detailTab === "communities" && <SpaceCommunities key={selected.id} space={selected} spaces={allItems}
+                  onCreated={({ channelId }) => openPanel({ kind: "chat", id: channelId })} />}
+                {state.detailTab === "events" && <div className="sc-spacespage space-linked-events">
+                  {demo.events.filter(event => event.spaceId === selected!.id).map(event =>
+                    <button className="button outline" type="button" key={event.id} onClick={() => openPanel({ kind: "event", id: event.id })}>{event.title}</button>)}
+                  {!demo.events.some(event => event.spaceId === selected!.id) && <p>{t("spaces.noLinkedEvents")}</p>}
+                </div>}
+                {state.detailTab === "about" &&
                 <div
                   className={["sc-spacespage", "information"]
                     .filter(Boolean)
@@ -455,7 +473,7 @@ export default function SpacesPage({
                       </>
                     )}
                   </div>
-                </div>
+                </div>}
               </div>
             </article>
           </>

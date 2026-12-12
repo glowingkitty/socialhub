@@ -611,6 +611,51 @@ export interface MessageRequestsBackend {
   restore(id: string): Promise<void>;
   declined(): Promise<import("../social").MessageRequest[]>;
 }
+export interface CommunityDraft {
+  id: string;
+  title: string;
+  description: string;
+  join_mode: "open" | "approval";
+  space_ids: string[];
+  space_id?: string;
+}
+
+export interface SpaceCommunity {
+  id: string;
+  title: string;
+  description: string;
+  official: boolean;
+  approved?: boolean;
+}
+
+export interface CommunityView {
+  id: string;
+  title: string;
+  description: string;
+  members: number;
+  capacity: number;
+  full: boolean;
+  join_mode: CommunityDraft["join_mode"];
+  questions: string[];
+  history_policy: "full" | "from_join" | "none";
+  membership?: { state: string; role: string; hidden: boolean };
+  request?: { state: string };
+  admin?: boolean;
+}
+
+export interface CommunityBackend {
+  create(draft: CommunityDraft, photo?: GroupPhoto): Promise<{ id: string; channelId: string }>;
+  atSpace(space: string): Promise<SpaceCommunity[]>;
+  manageSpace(space: string): Promise<SpaceCommunity[]>;
+  approveLink(space: string, id: string): Promise<void>;
+  removeLink(space: string, id: string): Promise<void>;
+  createChannel(id: string, name: string): Promise<string>;
+  get(id: string): Promise<CommunityView>;
+  join(id: string, answers: string[]): Promise<void>;
+  setHidden(id: string, hidden: boolean): Promise<void>;
+  settings(id: string, join_mode: CommunityView["join_mode"], questions: string[], history_policy: CommunityView["history_policy"]): Promise<void>;
+}
+
 export interface Backend {
   /** Reads the original on this device. The result is a positive-only media declaration. */
   readAiProvenance?(file: Blob, signal?: AbortSignal): Promise<import("./media-provenance").AiProvenance | undefined>;
@@ -641,6 +686,7 @@ export interface Backend {
   contacts: ContactsBackend;
   posts: PostsBackend;
   chats?: ChatBackend;
+  communities?: CommunityBackend;
   /** Where you are shown to people you've met (names only, end-to-end encrypted; own-location.ts). */
   location?: {
     set(location: SharedLocation | null): Promise<void>;

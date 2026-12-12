@@ -1,0 +1,124 @@
+import { useEffect, useId, useState, type FormEvent } from "react";
+import Modal from "#lib/Modal";
+import { backend } from "#lib/backend";
+import { friendlyError } from "#lib/backend/errors";
+import type { CommunityView } from "#lib/backend/types";
+import { notify } from "#lib/demo";
+import { canCreateGroups } from "#lib/group-chats";
+import { t, useLanguage } from "#lib/i18n";
+import { sectionHref } from "#lib/navigation";
+import type { Conversation } from "#lib/types";
+import Icon from "./Icon";
+import "./CommunityCreateSheet.css";
+
+interface Props {
+  id: string;
+  channels: Conversation[];
+  onChannel: (id: string) => void;
+  onClose: () => void;
+}
+
+export default function CommunityDetailSheet({ id, channels, onChannel, onClose }: Props) {
+  useLanguage();
+  const heading = useId();
+  const [detail, setDetail] = useState<CommunityView>();
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [channelName, setChannelName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const api = backend().communities;
+
+  useEffect(() => {
+    if (!api) return;
+    let active = true;
+    void api.get(id).then(view => { if (active) setDetail(view); }, () => {
+      if (active) setError(t("groups.communityListError"));
+    });
+    return () => { active = false; };
+  }, [api, id]);
+
+  async function change(action: () => Promise<void>) {
+    if (busy || !api) return;
+    setError("");
+    setBusy(true);
+    try {
+      await action();
+      setDetail(await api.get(id));
+    } catch (failure) {
+      setError((failure as Error).message.includes("community_full")
+        ? t("groups.communityFull") : friendlyError(failure, t("groups.communityListError")));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function add(event: FormEvent) {
+    event.preventDefault();
+    if (api && channelName.trim()) void change(async () => {
+      await api.createChannel(id, channelName);
+      setChannelName("");
+    });
+  }
+
+  const member = detail?.membership?.state === "active";
+  const pending = detail?.request?.state === "pending";
+  return (
+    <Modal className="community-create-sheet" aria-labelledby={heading} onClose={onClose}>
+      <header>
+        <h2 id={heading}>{detail?.title ?? channels[0]?.community?.title ?? t("groups.communityTab")}</h2>
+        <button type="button" className="utility-circle" aria-label={t("common.close")} onClick={onClose}>
+          <Icon name="close" width={18} height={18} />
+        </button>
+      </header>
+      {detail?.description && <p>{detail.description}</p>}
+      {error && <p role="alert">{error}</p>}
+      {detail?.full && !member && <p>{t("groups.communityFull")}</p>}
+      {pending && !member && <p>{t("groups.communityJoinPending")}</p>}
+      {api && detail && !member && !pending && !detail.full && canCreateGroups() &&
+        <form onSubmit={event => {
+          event.preventDefault();
+          void change(() => api.join(id, detail.questions.map((_, index) => answers[index] ?? "")));
+        }}>
+          {detail.join_mode === "approval" && detail.questions.map((question, index) =>
+            <label key={index}>{question}<textarea required maxLength={500} value={answers[index] ?? ""}
+              onChange={event => {
+                const value = event.target.value;
+                setAnswers(previous => ({ ...previous, [index]: value }));
+              }} /></label>)}
+          <button type="submit" className="button primary" disabled={busy}>
+            {t(detail.join_mode === "open" ? "groups.communityJoin" : "groups.communityRequestJoin")}
+          </button>
+        </form>}
+      {member && api && <>
+        <ul className="community-detail-channels">
+          {channels.map(channel => <li key={channel.id}>
+            <button type="button" className="button outline" onClick={() => onChannel(channel.id)}>{channel.title}</button>
+          </li>)}
+        </ul>
+        <button type="button" className="button outline" onClick={() => {
+          const link = new URL(sectionHref("chats", { url: location.origin, query: { community: id } }), location.origin).href;
+          void navigator.clipboard.writeText(link).then(() => notify(t("groups.communityInviteCopied")), () => setError(t("groups.communityListError")));
+        }}>{t("groups.communityInvite")}</button>
+        <p><label><input type="checkbox" checked={!detail.membership?.hidden} disabled={busy}
+          onChange={event => { const hidden = !event.target.checked; void change(() => api.setHidden(id, hidden)); }} /> {t("groups.communityMembershipVisible")}</label></p>
+        {detail.admin && <>
+          <form onSubmit={add}>
+            <label>{t("groups.communityChannelName")}<input required maxLength={60} value={channelName} onChange={event => setChannelName(event.target.value)} /></label>
+            <button type="submit" className="button outline" disabled={busy || !channelName.trim()}>{t("groups.communityAddChannel")}</button>
+          </form>
+          <label className="community-history-setting">{t("groups.communityHistory")}
+            <select value={detail.history_policy} disabled={busy} onChange={event => {
+              const policy = event.target.value as CommunityView["history_policy"];
+              void change(() => api.settings(id, detail.join_mode, detail.questions, policy));
+            }}>
+              <option value="full">{t("groups.communityHistoryFull")}</option>
+              <option value="from_join">{t("groups.communityHistoryFromJoin")}</option>
+              <option value="none">{t("groups.communityHistoryNone")}</option>
+            </select>
+          </label>
+          <p>{t("groups.communityHistoryHelp")}</p>
+        </>}
+      </>}
+    </Modal>
+  );
+}

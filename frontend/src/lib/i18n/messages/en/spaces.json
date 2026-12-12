@@ -36,5 +36,6 @@
   "addedToDemo": "Your space has been added to the demo.",
   "otherMeetingPlaces": "Other meeting places (optional)",
   "addressPerLine": "One address per line",
-  "alsoMeetsHere": "Also meets here"
+  "alsoMeetsHere": "Also meets here",
+  "noLinkedEvents": "No events are scheduled at this Space."
 }

@@ -47,6 +47,8 @@ import { demo, ui, notify, personById, saveDemo, startChat } from "#lib/demo";
 import type { Person } from "#lib/types";
 import ChatListItem from "#lib/components/ChatListItem";
 import CommunityChatRow from "#lib/components/CommunityChatRow";
+import CommunityDetailSheet from "#lib/components/CommunityDetailSheet";
+import CommunityCreateSheet from "#lib/components/CommunityCreateSheet";
 import ChatSwipeRow, { swipeRows } from "#lib/components/ChatSwipeRow";
 import ChatActionsMenu from "#lib/components/ChatActionsMenu";
 import {
@@ -160,6 +162,9 @@ export default function ChatsPage({
     chooserOpen: false,
     // Group chats: the "New group" dialog (from the chooser) and the open chat's group info.
     newGroup: false,
+    newCommunity: false,
+    directChooser: false,
+    communityId: inShell && !panel ? new URLSearchParams(location.search).get("community") : null,
     groupInfo: false,
     /** The full-screen chat info page ("…" in the header). */
     chatInfo: false,
@@ -366,6 +371,9 @@ export default function ChatsPage({
     return (
       <CommunityChatRow key={`community:${community.id}`} title={community.title}
         unread={channels.reduce((count, channel) => count + channel.unread, 0)}
+        onOpen={backend().communities ? () => { state.communityId = community.id; } : undefined}
+        photo={channels.find(channel => channel.title === "General")?.group?.photo}
+        lastActivity={chat.messages.at(-1)?.text}
         initialExpanded={channels.some((channel) => channel.id === selected?.id)}>
         {channels.map(row)}
       </CommunityChatRow>
@@ -385,13 +393,17 @@ export default function ChatsPage({
   }
 
   function choose(person: Person) {
-    if (remoteChats) {
+    const existing = demo.conversations.find(chat => !chat.group && chat.personIds.includes(person.id));
+    if (existing) {
+      select(existing.id);
+    } else if (remoteChats) {
       void remoteChats.create(person.id).then(select, (error: Error) => notify(error.message));
     } else {
       startChat(person);
       select(demo.selectedChat);
     }
     state.chooserOpen = false;
+    state.directChooser = false;
     state.peopleSearch = "";
   }
 
@@ -1589,7 +1601,7 @@ export default function ChatsPage({
       {state.chooserOpen ? (
         <Modal
           aria-labelledby={"new-chat-title"}
-          onClose={() => (state.chooserOpen = false)}
+          onClose={() => { state.chooserOpen = false; state.directChooser = false; }}
           className={["sc-chatspage"].filter(Boolean).join(" ")}
         >
           <div
@@ -1611,6 +1623,12 @@ export default function ChatsPage({
               {"×"}
             </button>
           </div>
+          {backend().communities && !state.directChooser && <button type="button" className="sc-chatspage new-group-entry"
+            onClick={() => (state.directChooser = true)}>
+            <span className="sc-chatspage new-group-icon" aria-hidden="true"><Icon name="chats" width={22} height={22} /></span>
+            <strong>{t("groups.communityNewChat")}</strong>
+          </button>}
+          {!state.directChooser && <>
           {canCreateGroups() ? (
             <button
               type="button"
@@ -1631,6 +1649,17 @@ export default function ChatsPage({
           ) : (
             <p className="sc-chatspage new-group-locked">{t("groups.newGroupLocked")}</p>
           )}
+          {backend().communities && canCreateGroups() && <button type="button" className="sc-chatspage new-group-entry"
+            onClick={() => {
+              state.chooserOpen = false;
+              state.newCommunity = true;
+              void backend().spaces?.refresh().catch(() => {});
+            }}>
+            <span className="sc-chatspage new-group-icon" aria-hidden="true"><Icon name="people" width={22} height={22} /></span>
+            <strong>{t("groups.newCommunity")}</strong>
+          </button>}
+          </>}
+          {(!backend().communities || state.directChooser) && <>
           <label
             className={["sc-chatspage", "people-search"]
               .filter(Boolean)
@@ -1701,8 +1730,28 @@ export default function ChatsPage({
               </>
             )}
           </div>
+          </>}
         </Modal>
       ) : null}
+      {state.newCommunity && backend().communities && <CommunityCreateSheet
+        spaces={demo.spaces.filter(space => space.live === true)}
+        onCreate={(draft, photo) => backend().communities!.create(draft, photo)}
+        onCreated={({ id }) => {
+          state.newCommunity = false;
+          state.communityId = id;
+        }}
+        onClose={() => (state.newCommunity = false)} />}
+      {state.communityId && backend().communities && <CommunityDetailSheet key={state.communityId} id={state.communityId}
+        channels={demo.conversations.filter(chat => chat.community?.id === state.communityId)}
+        onChannel={id => { state.communityId = null; select(id); }}
+        onClose={() => {
+          state.communityId = null;
+          const url = new URL(location.href);
+          if (url.searchParams.has("community")) {
+            url.searchParams.delete("community");
+            history.replaceState(history.state, "", url);
+          }
+        }} />}
       {state.newGroup ? (
         <NewGroupDialog
           people={groupCandidates("")}
