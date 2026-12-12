@@ -52,9 +52,11 @@ Q4 comparison measures the model artifact on the same inputs. Other weights used
 their own published normalization and input size.
 [OwensLab reference](https://huggingface.co/OwensLab/commfor-model-384) · [Upstream evaluation code](https://github.com/JeongsooP/Community-Forensics) · [ONNX artifacts](https://huggingface.co/onnx-community/CommunityForensics-DeepfakeDet-ViT-ONNX/tree/main/onnx)
 
-Sightengine staging reported `quota_exhausted` before testing. The run did not consume
-paid capacity or submit research images to the service. The same-image Sightengine
-baseline therefore remains missing. Published cross-corpus scores cannot fill that row.
+Sightengine staging reported `quota_exhausted` before testing. A later provider check
+at 12:33 UTC on 12 December confirmed the rolling 30-day usage limit was still exhausted.
+The run did not consume paid capacity or submit research images to the service. The
+same-image Sightengine baseline remains open. Published cross-corpus scores cannot fill
+that row.
 [Sightengine quota and pricing](https://sightengine.com/pricing)
 
 The AIGI-26 repository includes MAFDNet's architecture and points to a Quark share for
