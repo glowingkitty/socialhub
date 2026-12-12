@@ -19,6 +19,7 @@ interface Props {
 
 export default function SpaceComposer({ space, onClose, onSave, lookup = searchPlaces }: Props) {
   const heading = t(space ? "spaces.editSpace" : "shell.addSpace");
+  const [draftId] = useState(() => space ? undefined : crypto.randomUUID());
   const [title, setTitle] = useState(space?.title ?? "");
   const [address, setAddress] = useState(space?.address ?? "");
   const [city, setCity] = useState(space?.city ?? "");
@@ -58,6 +59,7 @@ export default function SpaceComposer({ space, onClose, onSave, lookup = searchP
     setError("");
     try {
       await onSave({
+        ...(draftId ? { id: draftId } : {}),
         title: title.trim(), address: address.trim(), city: city.trim(), description: description.trim(),
         category: category.trim(), hours: hours.trim(), interests: interests.map(({ key }) => key),
         ...(point ? { lat_e6: Math.round(point.latitude * 1e6), lon_e6: Math.round(point.longitude * 1e6) } : {}),
@@ -92,7 +94,7 @@ export default function SpaceComposer({ space, onClose, onSave, lookup = searchP
             {t(searching ? "events.searching" : "events.findOnMap")}
           </button>
           {found?.query === address.trim() && (found.places.length
-            ? <ul className="space-place-results">{found.places.map((place, index) => {
+            ? <ul className="space-place-results">{found.places.slice(0, 5).map((place, index) => {
               const label = [...new Set([place.name, place.address, place.city].filter(Boolean))].join(", ");
               return <li key={index}><button type="button" className="button outline" onClick={() => {
                 setAddress(label);

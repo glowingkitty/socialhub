@@ -97,6 +97,7 @@ export default function SpacesPage({
         (inShell ? "" : demo.selectedSpace)),
   );
 
+  const editingSpace = state.editingSpace;
   const fillerSelected = !!selected?.dummy;
   const query = ui.search;
   const mine = ownMatchKeys(demo.me);
@@ -139,9 +140,9 @@ export default function SpacesPage({
 
   return (
     <>
-      {state.editingSpace?.id === selected?.id && state.editingSpace && (
-        <SpaceComposer key={state.editingSpace.id} space={state.editingSpace} onClose={() => { state.editingSpace = null; }}
-          onSave={async (draft) => { if (selected) await backend().spaces!.update(selected.id, draft); }} />
+      {editingSpace && editingSpace.id === selected?.id && (
+        <SpaceComposer key={editingSpace.id} space={editingSpace} onClose={() => { state.editingSpace = null; }}
+          onSave={async (draft) => { await backend().spaces!.update(editingSpace.id, draft); }} />
       )}
       {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
       <div

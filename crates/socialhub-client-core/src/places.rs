@@ -55,11 +55,8 @@ impl<T: Transport> Client<T> {
         );
         if let Some(id) = id {
             ensure!(
-                !id.is_empty()
-                    && id
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
-                "invalid_id"
+                uuid::Uuid::parse_str(id).is_ok_and(|value| value.to_string() == id),
+                "invalid_opaque_id"
             );
             self.call(
                 "PATCH",
@@ -68,7 +65,9 @@ impl<T: Transport> Client<T> {
                 BTreeMap::new(),
             )
         } else {
-            fields["id"] = json!(uid());
+            if fields.get("id").is_none() {
+                fields["id"] = json!(uid());
+            }
             self.post_json("/spaces", fields)
         }
     }

@@ -14,6 +14,7 @@ struct SpaceComposer: View {
     @State private var description: String
     @State private var point: GeoPoint?
     @State private var interests: [OwnInterest]
+    @State private var draftID = UUID().uuidString.lowercased()
     @State private var otherPlaces = ""
     @State private var found: [MeetingPlace]?
     @State private var searching = false
@@ -120,6 +121,7 @@ struct SpaceComposer: View {
             draft["lon_e6"] = .number((point.longitude * 1e6).rounded())
         }
         if space == nil {
+            draft["id"] = .string(draftID)
             var seen = Set<String>()
             let places = otherPlaces.split(whereSeparator: \.isNewline).map { trimmed(String($0)) }
                 .filter { !$0.isEmpty && seen.insert($0).inserted }

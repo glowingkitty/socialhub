@@ -1027,13 +1027,15 @@ fn space_write_returns_owned_row_and_only_owner_can_edit() {
     let mut owner = s.user("space_writer", true);
     let mut other = s.user("space_guest", true);
     let mut guest = s.client();
+    let creation_id = uuid::Uuid::new_v4().to_string();
     let draft = json!({
-        "title":"Community workshop", "address":"Canal Road 10", "city":"Berlin",
+        "id":creation_id, "title":"Community workshop", "address":"Canal Road 10", "city":"Berlin",
         "interests":["repair"], "meeting_places":[{"address":"Market Street 2"}]
     });
 
     assert!(guest.write_space(None, draft.clone()).is_err());
-    let created = owner.write_space(None, draft).unwrap();
+    let created = owner.write_space(None, draft.clone()).unwrap();
+    assert_eq!(owner.write_space(None, draft).unwrap(), created);
     let id = created["id"].as_str().unwrap();
     let space = &created["space"];
     assert_eq!(space["id"], id);
