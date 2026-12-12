@@ -104,10 +104,11 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
       if (!entry.handle) {
         // Voice messages and files: a `chat_file` object (any type, up to 100 MB), no sizes.
         const marked = wantsMarker(entry);
+        const provenance = declaration(entry);
         const begun = await core<{ handle: string; chunks: number }>(
           !chat && item.kind === "audio" ? "post_audio_begin" : "media_begin",
           chat ? { chat, ...(plain(item) && "filename" in item ? { file: true, filename: item.filename, mime: item.mime } : {}) } : {
-            ai: marked, ai_provenance: declaration(entry),
+            ...(marked ? { ai: true } : {}), ...(provenance ? { ai_provenance: provenance } : {}),
           },
           await item.file.arrayBuffer());
         entry.handle = begun.handle;

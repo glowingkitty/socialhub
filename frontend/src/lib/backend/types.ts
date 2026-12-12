@@ -569,6 +569,8 @@ export interface MessageRequestsBackend {
   declined(): Promise<import("../social").MessageRequest[]>;
 }
 export interface Backend {
+  /** Reads the original on this device. The result is a positive-only media declaration. */
+  readAiProvenance?(file: Blob, signal?: AbortSignal): Promise<import("./media-provenance").AiProvenance | undefined>;
   messageSchedules?: (chat: string) => import("../scheduled-messages").MessageSchedules;
   mode: BackendMode;
   /** The public People directory (accounts; guests and visitors use the public endpoint). */

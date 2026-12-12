@@ -6081,6 +6081,7 @@ dependencies = [
 name = "socialhub-media-meta"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "c2pa",
  "flate2",
  "image 0.25.10",

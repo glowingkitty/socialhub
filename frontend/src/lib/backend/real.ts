@@ -2491,6 +2491,8 @@ const realBackend: Backend = {
     await refreshConnections();
   },
   ensureIdentity: ensureGuestIdentity,
+  readAiProvenance: (file, signal) =>
+    core<import("./media-provenance").AiProvenance | undefined>("media_provenance", { file }, undefined, { signal }),
   canAttachFiles: () => session.phase === "signed_in",
   canCreateGroups: () => session.phase === "signed_in",
   profileImages,

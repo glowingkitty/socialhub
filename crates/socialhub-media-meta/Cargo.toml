@@ -9,6 +9,7 @@ description = "Removes metadata from photos, videos and chat files (PDF, Office,
 flate2 = "1.1.11"
 
 [dev-dependencies]
+base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 
 [features]

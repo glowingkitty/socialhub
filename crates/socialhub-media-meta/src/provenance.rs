@@ -32,9 +32,6 @@ fn iptc_ai(packet: &str) -> bool {
     })
 }
 
-/// The C2PA conformance list is bundled so checking a file never makes a network request.
-/// Validate the active manifest and use its own action declarations. Ingredient claims alone
-/// can describe a source that is no longer present in the exported asset.
 #[cfg(not(target_arch = "wasm32"))]
 pub trait Original: Read + Seek + Send {}
 #[cfg(not(target_arch = "wasm32"))]
@@ -44,9 +41,14 @@ pub trait Original: Read + Seek {}
 #[cfg(target_arch = "wasm32")]
 impl<T: Read + Seek> Original for T {}
 
-fn c2pa_ai(stream: &mut impl Original, format: &str) -> Option<bool> {
+/// The C2PA conformance list is bundled so checking a file never makes a network request.
+/// Validate the active manifest and use its own action declarations. Ingredient claims alone
+/// can describe a source that is no longer present in the exported asset.
+const TRUST_ANCHORS: &str = include_str!("c2pa-trust-list.pem");
+
+fn c2pa_ai(stream: &mut impl Original, format: &str, trust_anchors: &str) -> Option<bool> {
     let settings = serde_json::json!({
-        "trust": {"trust_anchors": include_str!("c2pa-trust-list.pem")},
+        "trust": {"trust_anchors": trust_anchors},
         "verify": {"verify_trust": true, "remote_manifest_fetch": false, "ocsp_fetch": false}
     });
     let context = Context::new().with_settings(settings.to_string()).ok()?;
@@ -120,7 +122,7 @@ fn bmff_ai(stream: &mut impl Original, end: u64, depth: u8) -> Option<bool> {
 
 /// The only transported values. IPTC is a self-declaration even when the asset has a manifest.
 pub fn declared_ai(mut stream: impl Original, format: &str) -> Option<&'static str> {
-    if c2pa_ai(&mut stream, format) == Some(true) {
+    if c2pa_ai(&mut stream, format, TRUST_ANCHORS) == Some(true) {
         return Some("c2pa");
     }
     let size = stream.seek(SeekFrom::End(0)).ok()?;
@@ -145,6 +147,58 @@ pub fn declared_ai(mut stream: impl Original, format: &str) -> Option<&'static s
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn embedded_ai_claim_requires_a_trusted_signature_and_intact_asset() {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        use c2pa::{
+            assertions::{Action, Actions},
+            Builder, DigitalSourceType, EphemeralSigner, Signer,
+        };
+        use std::io::Cursor;
+
+        let mut original = Cursor::new(Vec::new());
+        image::RgbImage::from_pixel(16, 16, image::Rgb([48, 80, 120]))
+            .write_to(&mut original, image::ImageFormat::Png)
+            .unwrap();
+        let signer = EphemeralSigner::new("socialhub-test.local").unwrap();
+        let ca = signer.certs().unwrap().pop().unwrap();
+        let encoded = STANDARD.encode(ca);
+        let body = encoded
+            .as_bytes()
+            .chunks(64)
+            .map(|line| std::str::from_utf8(line).unwrap())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let anchors = format!("-----BEGIN CERTIFICATE-----\n{body}\n-----END CERTIFICATE-----\n");
+        let mut builder = Builder::from_context(Context::new()).with_definition(
+            r#"{"title":"Generated fixture","claim_generator_info":[{"name":"SocialHub test"}]}"#
+        ).unwrap();
+        let actions = Actions::new().add_action(
+            Action::new("c2pa.created").set_source_type(DigitalSourceType::TrainedAlgorithmicMedia),
+        );
+        builder.add_assertion("c2pa.actions", &actions).unwrap();
+        let mut signed = Cursor::new(Vec::new());
+        builder
+            .sign(&signer, "image/png", &mut original, &mut signed)
+            .unwrap();
+
+        assert_eq!(c2pa_ai(&mut signed, "image/png", &anchors), Some(true));
+        assert_eq!(
+            declared_ai(Cursor::new(signed.get_ref()), "image/png"),
+            None
+        );
+        let mut changed = signed.into_inner();
+        let mark = changed
+            .windows(4)
+            .position(|bytes| bytes == b"IDAT")
+            .unwrap();
+        changed[mark + 6] ^= 1;
+        assert_ne!(
+            c2pa_ai(&mut Cursor::new(changed), "image/png", &anchors),
+            Some(true)
+        );
+    }
 
     #[test]
     fn only_iptc_namespace_and_generative_codes_are_declarations() {
