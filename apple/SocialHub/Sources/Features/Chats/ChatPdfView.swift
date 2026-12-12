@@ -14,7 +14,7 @@ struct ChatPdfView {
 
     @MainActor
     func makeView(coordinator: Coordinator) -> PDFView {
-        let view = PDFView()
+        let view = FittedPDFView()
         view.backgroundColor = .black
         view.displayDirection = .horizontal
         view.displaysPageBreaks = false
@@ -80,7 +80,6 @@ struct ChatPdfView {
             } else if let selected = view.page(for: point, nearest: true) {
                 let location = view.convert(point, to: selected)
                 view.autoScales = false
-                view.maxScaleFactor = max(view.maxScaleFactor, fitted * 4)
                 view.scaleFactor = fitted * 2
                 let visible = view.convert(view.bounds, to: selected)
                 view.go(to: CGRect(x: location.x - visible.width / 2, y: location.y - visible.height / 2,
@@ -90,6 +89,32 @@ struct ChatPdfView {
     }
 
     @MainActor func makeCoordinator() -> Coordinator { Coordinator(page: $page) }
+}
+
+/// PDFKit can compute the fit scale after it lays out the current page and viewport.
+private final class FittedPDFView: PDFView {
+    private var fittedScale: CGFloat = 0
+
+    #if os(iOS)
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        updateZoomLimits()
+    }
+    #else
+    override func layout() {
+        super.layout()
+        updateZoomLimits()
+    }
+    #endif
+
+    private func updateZoomLimits() {
+        guard document != nil, bounds.width > 0, bounds.height > 0 else { return }
+        let fitted = scaleFactorForSizeToFit
+        guard fitted.isFinite, fitted > 0, abs(fitted - fittedScale) > 0.0001 else { return }
+        fittedScale = fitted
+        maxScaleFactor = fitted * 4
+        minScaleFactor = fitted
+    }
 }
 
 #if os(iOS)

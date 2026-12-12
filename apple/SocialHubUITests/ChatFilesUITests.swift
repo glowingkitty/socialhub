@@ -102,6 +102,8 @@ final class ChatFilesUITests: SocialHubUITestCase {
         viewer.doubleTap()
         snapshot(app, "chat-document-pdf-zoom")
         viewer.doubleTap()
+        viewer.pinch(withScale: 2, velocity: 1)
+        viewer.doubleTap()
         viewer.swipeLeft()
         expectation(for: NSPredicate(format: "label == %@", "Page 2 of 2"), evaluatedWith: position)
         waitForExpectations(timeout: 10)
