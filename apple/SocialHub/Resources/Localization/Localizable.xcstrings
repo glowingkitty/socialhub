@@ -30337,40 +30337,6 @@
         }
       }
     },
-    "events.addedDemoOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Added only to this browser demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wird nur zu dieser Browser-Demo hinzugefügt."
-          }
-        }
-      }
-    },
-    "events.addedToDemo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your event has been added to the demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Event wurde zur Demo hinzugefügt."
-          }
-        }
-      }
-    },
     "events.address": {
       "extractionState": "manual",
       "localizations": {
@@ -40291,6 +40257,23 @@
         }
       }
     },
+    "interests.a11ySuggested": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested interests"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorgeschlagene Interessen"
+          }
+        }
+      }
+    },
     "interests.a11yValuePrivate": {
       "extractionState": "manual",
       "localizations": {
@@ -49415,6 +49398,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suchen, z. B. Radfahren"
+          }
+        }
+      }
+    },
+    "interests.showAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle anzeigen"
           }
         }
       }
@@ -87036,23 +87036,6 @@
         }
       }
     },
-    "shell.addedDemoOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Added only to this browser demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wird nur zu dieser Browser-Demo hinzugefügt."
-          }
-        }
-      }
-    },
     "shell.appCouldNotOpen": {
       "extractionState": "manual",
       "localizations": {
@@ -87391,23 +87374,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Event hinzugefügt."
-          }
-        }
-      }
-    },
-    "shell.eventAddedDemo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your event has been added to the demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Event wurde zur Demo hinzugefügt."
           }
         }
       }
@@ -88019,23 +87985,6 @@
         }
       }
     },
-    "shell.newEventDescription": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A new invitation to get together. Created in this browser demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eine neue Einladung zum Treffen. Erstellt in dieser Browser-Demo."
-          }
-        }
-      }
-    },
     "shell.newEventTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -88083,23 +88032,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Neuer Space"
-          }
-        }
-      }
-    },
-    "shell.newSpaceDescription": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A new place for people to meet. Created in this browser demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein neuer Ort, an dem sich Leute treffen. Erstellt in dieser Browser-Demo."
           }
         }
       }
@@ -88752,23 +88684,6 @@
         }
       }
     },
-    "shell.spaceAddedDemo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your space has been added to the demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Space wurde zur Demo hinzugefügt."
-          }
-        }
-      }
-    },
     "shell.spaceName": {
       "extractionState": "manual",
       "localizations": {
@@ -89011,23 +88926,6 @@
         }
       }
     },
-    "shell.visibleSignedIn": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visible to signed-in users."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Für angemeldete Nutzer sichtbar."
-          }
-        }
-      }
-    },
     "shell.writePost": {
       "extractionState": "manual",
       "localizations": {
@@ -89147,23 +89045,6 @@
         }
       }
     },
-    "spaces.addedToDemo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your space has been added to the demo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Space wurde zur Demo hinzugefügt."
-          }
-        }
-      }
-    },
     "spaces.addressPerLine": {
       "extractionState": "manual",
       "localizations": {
@@ -89245,6 +89126,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spaces"
+          }
+        }
+      }
+    },
+    "spaces.editSpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space bearbeiten"
           }
         }
       }
@@ -89623,6 +89521,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Space aus deinen gespeicherten Spaces entfernt."
+          }
+        }
+      }
+    },
+    "spaces.spaceUpdated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space updated."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space aktualisiert."
           }
         }
       }

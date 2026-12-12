@@ -191,9 +191,7 @@ final class InterestsTests: XCTestCase {
         let games = Gatherings.filterSpaces(fixtures.spaces, search: "", savedOnly: false, interests: ["board_games"])
         XCTAssertEqual(games.map(\.title), ["Common Ground Café"])
         XCTAssertTrue(Gatherings.filterSpaces(fixtures.spaces, search: "board games", savedOnly: false).contains { $0.id == "cafe" })
-        let added = Gatherings.newEvent(from: fixtures.events[0], id: "n1", title: "Bouldering meetup", location: "Here",
-                                        date: Gatherings.defaultNewEventDate, time: "18:00", interests: ["climbing"])
-        XCTAssertEqual(added.interests, ["climbing"])
+
     }
 
     // MARK: Live core

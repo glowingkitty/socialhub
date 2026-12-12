@@ -298,6 +298,7 @@ struct ProfilePage: View {
                 FloatingAddButton(label: tab == .events ? L10n.Profile.a11yCreateEvent : L10n.Profile.a11yCreateProject,
                                   identifier: tab == .events ? "profile-new-event" : "profile-new-project") {
                     model.guest.require(.profile) {
+                        if tab == .events && !model.mayComposeGathering() { return }
                         model.itemSheet = tab == .events ? .event(nil) : .project(nil)
                     }
                 }

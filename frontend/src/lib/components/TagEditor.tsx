@@ -1,6 +1,6 @@
 import { t } from "#lib/i18n";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { curatedFor, customKey, interestLabel, matchKey, normalizeTag, tagProblem } from "#lib/interests";
+import { GATHERING_SUGGESTIONS, categoryInterests, interestCategories, searchInterests, curatedFor, customKey, interestLabel, matchKey, normalizeTag, tagProblem } from "#lib/interests";
 import { exactTagAlias, loadTagAliases, loadTagMatcher, TAG_LIMIT, type TagAliases } from "#lib/tag-suggestions";
 import "./TagEditor.css";
 
@@ -43,15 +43,23 @@ export function useTags(initial: string[], title: string, description: string, o
   };
 }
 
-export default function TagEditor({ tags, suggested, aliases, selection, add, remove }: ReturnType<typeof useTags>) {
+export default function TagEditor({ tags, suggested, aliases, selection, add, remove, gathering = false }: ReturnType<typeof useTags> & { gathering?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const [category, setCategory] = useState(() => interestCategories()[0]?.id ?? "");
+  const choices = !gathering ? [] : value.trim() ? searchInterests(value).map(({ id }) => id)
+    : expanded ? categoryInterests(category) : GATHERING_SUGGESTIONS;
   function addTag() {
     const name = normalizeTag(value);
     const problem = tagProblem(name);
     if (problem) return setError(problem);
     const key = curatedFor(name) ?? exactTagAlias(name, aliases) ?? customKey(name);
+    pick(key);
+  }
+
+  function pick(key: string) {
     if (tags.some((entry) => matchKey(entry) === matchKey(key))) return setError(t("interests.duplicateTag"));
     if (selection.added.length >= TAG_LIMIT) return setError(t("interests.tagLimit", { count: TAG_LIMIT }));
     input.current?.focus({ preventScroll: true });
@@ -77,10 +85,20 @@ export default function TagEditor({ tags, suggested, aliases, selection, add, re
       </ul> : null}
       {suggested.length ? <p>{t("interests.tagsSuggested")}</p> : null}
       <div className="tag-editor-input">
-        <input ref={input} aria-label={t("interests.tagPrompt")} type="text" value={value} maxLength={40} onKeyDown={handleKey}
+        <input ref={input} aria-label={t(gathering ? "interests.searchLabel" : "interests.tagPrompt")} type={gathering ? "search" : "text"} value={value} maxLength={40} onKeyDown={handleKey}
           onChange={(event) => { setValue(event.target.value); setError(""); }} />
         <button type="button" className="button outline" disabled={!value.trim()} onClick={addTag}>{t("interests.addTag")}</button>
       </div>
+      {gathering && expanded && !value.trim() && <div className="tag-suggestions">
+        {interestCategories().map((entry) => <button key={entry.id} type="button" className="button outline"
+          aria-pressed={category === entry.id} onClick={() => setCategory(entry.id)}>{entry.label}</button>)}
+      </div>}
+      {gathering && <div className="tag-suggestions" role="group" aria-label={t("interests.a11ySuggested")}>
+        {choices.filter((key) => !tags.includes(key)).map((key) => <button key={key} type="button" className="button outline"
+          onClick={() => pick(key)}>{interestLabel(key)}</button>)}
+      </div>}
+      {gathering && !value.trim() && <button type="button" className="button outline" aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}>{t(expanded ? "common.showLess" : "interests.showAll")}</button>}
       {error ? <p role="alert">{error}</p> : null}
     </fieldset>
   );

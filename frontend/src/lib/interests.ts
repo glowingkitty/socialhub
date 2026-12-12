@@ -270,3 +270,5 @@ export function demoTagCheck(tag: string): { ok: true } | { ok: false; reason: s
     if (pattern.test(tag)) return { ok: false, reason: t(why) };
   return { ok: true };
 }
+
+export const GATHERING_SUGGESTIONS = ["outdoors", "music", "design", "cycling", "gardening", "repair"];

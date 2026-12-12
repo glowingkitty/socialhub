@@ -1020,3 +1020,42 @@ fn a_conference_session_and_project_details_round_trip() {
     let view = host.item_get(&id(&project)).unwrap();
     assert_eq!(view["item"]["location"], "Workshop hall");
 }
+
+#[test]
+fn space_write_returns_owned_row_and_only_owner_can_edit() {
+    let s = system();
+    let mut owner = s.user("space_writer", true);
+    let mut other = s.user("space_guest", true);
+    let mut guest = s.client();
+    let creation_id = uuid::Uuid::new_v4().to_string();
+    let draft = json!({
+        "id":creation_id, "title":"Community workshop", "address":"Canal Road 10", "city":"Berlin",
+        "interests":["repair"], "meeting_places":[{"address":"Market Street 2"}]
+    });
+
+    assert!(guest.write_space(None, draft.clone()).is_err());
+    let created = owner.write_space(None, draft.clone()).unwrap();
+    assert_eq!(owner.write_space(None, draft).unwrap(), created);
+    let id = created["id"].as_str().unwrap();
+    let space = &created["space"];
+    assert_eq!(space["id"], id);
+    assert_eq!(space["own"], true);
+    assert_eq!(space["saved"], false);
+    assert_eq!(space["meeting_places"].as_array().unwrap().len(), 2);
+
+    let changes = json!({"title":"Evening workshop", "address":"Canal Road 10", "city":"Berlin", "interests":["repair"]});
+    assert!(other.write_space(Some(id), changes.clone()).is_err());
+    let edited = owner.write_space(Some(id), changes).unwrap();
+    assert_eq!(edited["space"]["title"], "Evening workshop");
+    assert_eq!(edited["space"]["meeting_places"], space["meeting_places"]);
+
+    let listed = other.spaces_near(None, 500).unwrap();
+    let row = listed["spaces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == id)
+        .unwrap();
+    assert_eq!(row["title"], "Evening workshop");
+    assert_eq!(row["own"], false);
+}

@@ -1,5 +1,5 @@
 // Events and spaces logic shared by the native screens: map positions, search/filter, list
-// grouping per sort, "familiar faces" sentences and the "Add event"/"Add space" records.
+// grouping per sort and "familiar faces" sentences.
 //
 // Web counterparts: frontend/src/lib/gathering-geo.ts, frontend/src/lib/pages/EventsPage.tsx,
 // SpacesPage.tsx (filters, groups, attendee text), frontend/src/lib/components/GatheringCard.tsx,
@@ -134,53 +134,4 @@ public enum Gatherings {
             : L10n.Spaces.visitorsMore(count: names.count - 1, name: name)
     }
 
-    // MARK: New records (the "Add event" / "Add space" dialog)
-
-    /// "Fri, Oct 30" for a calendar day (web Intl short weekday, short month, numeric day); other
-    /// languages use their own order and names.
-    public static func eventDateLabel(_ date: Date) -> String {
-        if L10n.language != "en" { return L10nFormat.date(date, template: "EEEMMMd") }
-        return SharedFormatters.string(date, .format("EEE, MMM d"), locale: Locale(identifier: "en_US_POSIX"),
-                                       calendar: Calendar(identifier: .gregorian))
-    }
-
-    /// The dialog's default day: 30 Oct 2026, noon.
-    public static var defaultNewEventDate: Date {
-        var parts = DateComponents(); parts.year = 2026; parts.month = 10; parts.day = 30; parts.hour = 12
-        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = .current
-        return calendar.date(from: parts)!
-    }
-    public static let defaultNewTime = "18:00–21:00"
-    public static let defaultNewLocation = "xHain Hack & Makespace" // i18n-ignore: demo fixture place name
-
-    /// A copy of `template` (the first event) as your new event: you are going, nobody else yet;
-    /// its curated interest tags from the form (at most five).
-    public static func newEvent(from template: EventItem, id: String, title: String, location: String, date: Date, time: String,
-                                interests: [String] = []) -> EventItem {
-        var event = template
-        event.interests = interests
-        event.id = id
-        event.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        event.venue = location
-        event.date = eventDateLabel(date)
-        event.time = time
-        event.attendees = []
-        event.going = true
-        event.description = "A new invitation to get together. Created in this browser demo." // i18n-ignore: demo fixture content (stands for what people write)
-        return event
-    }
-
-    /// A copy of `template` (the first space) as your new, saved space.
-    public static func newSpace(from template: SpaceItem, id: String, title: String, location: String,
-                                interests: [String] = []) -> SpaceItem {
-        var space = template
-        space.interests = interests
-        space.id = id
-        space.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        space.address = location
-        space.visitors = []
-        space.description = "A new place for people to meet. Created in this browser demo." // i18n-ignore: demo fixture content (stands for what people write)
-        space.saved = true
-        return space
-    }
 }

@@ -1,4 +1,6 @@
 {
+  "editSpace": "Space bearbeiten",
+  "spaceUpdated": "Space aktualisiert.",
   "nearby": "Spaces in der Nähe",
   "visitorsOne": "{name} war hier",
   "visitorsMore": "{count, plural, one {{name} und # weitere Person waren hier} other {{name} und # weitere waren hier}}",
@@ -33,7 +35,6 @@
   "signInToSave": "Melde dich an, um einen Space zu speichern.",
   "spaceSaved": "Space gespeichert.",
   "spaceUnsaved": "Space aus deinen gespeicherten Spaces entfernt.",
-  "addedToDemo": "Dein Space wurde zur Demo hinzugefügt.",
   "otherMeetingPlaces": "Weitere Treffpunkte (optional)",
   "addressPerLine": "Eine Adresse pro Zeile",
   "alsoMeetsHere": "Trifft sich auch hier"

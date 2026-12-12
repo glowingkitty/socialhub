@@ -1,13 +1,11 @@
-import BottomSheet from "./BottomSheet";
+import { GATHERING_FIXTURES } from "#lib/backend/mode";
+import SpaceComposer from "./SpaceComposer";
 import AddGlyph from "./AddGlyph";
 
 import { watchScrollActivity } from "#lib/scroll-activity";
-import { communityPlaceId } from "#lib/community-places";
 import { congressEvents } from "#lib/conference-schedule";
 import ConnectionScanSheet from "./ConnectionScanSheet";
 import { sectionHasItems } from "#lib/section-items";
-import InterestPicker from "./InterestPicker";
-import type { OwnInterest } from "#lib/interests";
 import LayoutMotion from '#lib/LayoutMotion';
 import { flushSync } from "react-dom";
 import {
@@ -18,7 +16,6 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type FormEvent,
 } from "react";
 import { useStore } from "#lib/store";
 import { useAction } from "#lib/react-utils";
@@ -189,22 +186,7 @@ export default function AppShell({
     moderationStatus: false,
     searchOpen: false,
     adding: false,
-    newTitle: "",
-    spaceAttempt: undefined as { payload: string; id: string } | undefined,
-    newDate: REAL_BACKEND ? "" : "2026-10-30",
-    newTime: REAL_BACKEND ? "" : "18:00–21:00",
-    newEndTime: "",
-    newDescription: "",
-    newExternalUrl: "",
-    /** The event composer (create); editing opens it from the event page. */
     composingEvent: false,
-    newCity: "",
-    newCategory: "",
-    newHours: "",
-    newInterests: [] as OwnInterest[],
-    savingNew: false,
-    newMeetingPlaces: "",
-    newLocation: REAL_BACKEND ? "" : "xHain Hack & Makespace",
     desktop: true,
     chromeHidden: false,
     sectionControlsCollapsed: false,
@@ -440,6 +422,7 @@ export default function AppShell({
   }
 
   const fabVisible = ["people", "posts", "events", "spaces", "chats"].includes(section) &&
+    (section !== "spaces" || REAL_BACKEND) && (section !== "events" || REAL_BACKEND || GATHERING_FIXTURES) &&
     !(section === "posts" && panel?.kind === "profile");
   const hasItems = !!guestAccount && (section === "people" || section === "posts" || section === "events" || section === "spaces")
     || sectionHasItems(section);
@@ -623,92 +606,7 @@ export default function AppShell({
     else if (section === "chats")
       goto(sectionHref("chats", { query: { new: "1" } }));
     else if (section === "events") state.composingEvent = true;
-    else state.adding = true;
-  }
-
-  function saveNew(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!state.newTitle.trim()) return;
-    const meetingPlaces = [...new Set(state.newMeetingPlaces.split("\n").map((address) => address.trim()).filter(Boolean))].slice(0, 9);
-    if (REAL_BACKEND) {
-      if (state.savingNew) return;
-      const data = backend();
-      const isEvent = section === "events";
-      const title = state.newTitle.trim();
-      const description = state.newDescription.trim();
-      const interests = state.newInterests.map((item) => item.key);
-      const space = { title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim(), interests, meeting_places: meetingPlaces.map((address) => ({ address })) };
-      if (!space.address) return;
-      const payload = JSON.stringify(space);
-      const attempt = state.spaceAttempt?.payload === payload ? state.spaceAttempt : { payload, id: crypto.randomUUID() };
-      state.spaceAttempt = attempt;
-      const create = async () => {
-        await data.spaces!.create({ ...space, id: attempt.id });
-        state.spaceAttempt = undefined;
-        state.adding = false;
-        state.newTitle = "";
-        state.newDescription = "";
-        state.newLocation = "";
-        state.newMeetingPlaces = "";
-        state.newExternalUrl = "";
-        state.newCity = "";
-        state.newCategory = "";
-        state.newHours = "";
-        state.newInterests = [];
-        notify(isEvent ? t("shell.eventAdded") : t("shell.spaceAdded"));
-      };
-      state.savingNew = true;
-      void create().catch((error: Error) => notify(error.message)).finally(() => { state.savingNew = false; });
-      return;
-    }
-    const id = crypto.randomUUID();
-    if (section === "events") {
-      demo.events.unshift({
-        ...demo.events[0],
-        id,
-        host: undefined,
-        hostId: demo.me.id,
-        title: state.newTitle.trim(),
-        venue: state.newLocation,
-        // Stored like the fixtures' dates ("Fri, Oct 30"), which list-groups.ts `eventDate` parses.
-        date: new Intl.DateTimeFormat("en", { // i18n-ignore: stored data format, not display text
-          weekday: "short",
-          month: "short",
-          day: "numeric",
-        }).format(new Date(state.newDate + "T12:00:00")),
-        time: state.newTime,
-        attendees: [],
-        going: true,
-        interests: state.newInterests.map((item) => item.key),
-        description: t("shell.newEventDescription"),
-      });
-    } else {
-      demo.spaces.unshift({
-        ...demo.spaces[0],
-        id,
-        host: undefined,
-        hostId: demo.me.id,
-        title: state.newTitle.trim(),
-        address: state.newLocation,
-        meetingPlaces: [...new Set([state.newLocation.trim(), ...meetingPlaces])].filter(Boolean).map((address) => ({
-          id: communityPlaceId(address, state.newCity.trim()), address, city: state.newCity.trim() || undefined,
-        })),
-        visitors: [],
-        interests: state.newInterests.map((item) => item.key),
-        description: t("shell.newSpaceDescription"),
-        saved: true,
-      });
-    }
-    saveDemo();
-    state.adding = false;
-    state.newTitle = "";
-    state.newInterests = [];
-    state.newMeetingPlaces = "";
-    notify(
-      section === "events"
-        ? t("shell.eventAddedDemo")
-        : t("shell.spaceAddedDemo"),
-    );
+    else if (section === "spaces" && backend().spaces) state.adding = true;
   }
 
   return (
@@ -1468,120 +1366,8 @@ export default function AppShell({
           onSaved={(id) => openPanel({ kind: "event", id })} />
       ) : null}
       {state.adding ? (
-        <>
-          <BottomSheet
-            aria-label={section === "events" ? t("shell.addEvent") : t("shell.addSpace")}
-            onClose={() => (state.adding = false)}
-            className={["sc-appshell", "modal"].filter(Boolean).join(" ")}
-          >
-            <button
-              aria-label={t("a11y.closeNewItem")}
-              onClick={() => (state.adding = false)}
-              className={["sc-appshell", "close"].filter(Boolean).join(" ")}
-            >
-              {"×"}
-            </button>
-            <h2 className={["sc-appshell"].filter(Boolean).join(" ")}>
-              {section === "events"
-                ? t("shell.newEventTitle")
-                : t("shell.newSpaceTitle")}
-            </h2>
-            <form
-              onSubmit={saveNew}
-              className={["sc-appshell", "form-grid"].filter(Boolean).join(" ")}
-            >
-              <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {section === "events" ? t("shell.eventName") : t("shell.spaceName")}
-                <input
-                  required
-                  maxLength={120}
-                  value={state.newTitle}
-                  onChange={(event) => {
-                    state.newTitle = event.currentTarget.value;
-                  }}
-                  className={["sc-appshell"].filter(Boolean).join(" ")}
-                />
-              </label>
-              {!REAL_BACKEND || section === "spaces" ? (
-              <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {t("shell.location")}
-                <input
-                  required
-                  maxLength={180}
-                  value={state.newLocation}
-                  onChange={(event) => {
-                    state.newLocation = event.currentTarget.value;
-                  }}
-                  className={["sc-appshell"].filter(Boolean).join(" ")}
-                />
-              </label>
-              ) : null}
-              {section === "spaces" && (
-                <label>{t("spaces.otherMeetingPlaces")}
-                  <textarea rows={2} placeholder={t("spaces.addressPerLine")} maxLength={2700} value={state.newMeetingPlaces}
-                    onChange={(event) => { state.newMeetingPlaces = event.currentTarget.value; }} />
-                </label>
-              )}
-              {section === "events" ? (
-                <>
-                  <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                    {t("shell.date")}
-                    <input
-                      type={"date"}
-                      required
-                      value={state.newDate}
-                      onChange={(event) => {
-                        state.newDate = event.currentTarget.value;
-                      }}
-                      className={["sc-appshell"].filter(Boolean).join(" ")}
-                    />
-                  </label>
-                  <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                    {REAL_BACKEND ? t("shell.startTime") : t("shell.time")}
-                    <input
-                      type={REAL_BACKEND ? "time" : "text"}
-                      required
-                      value={state.newTime}
-                      onChange={(event) => {
-                        state.newTime = event.currentTarget.value;
-                      }}
-                      className={["sc-appshell"].filter(Boolean).join(" ")}
-                    />
-                  </label>
-                </>
-              ) : null}
-              {REAL_BACKEND ? (
-                <>
-                  {section === "events" ? (
-                    <>
-                      <label>{t("shell.endTime")}<input type="time" value={state.newEndTime} required onChange={(e) => { state.newEndTime = e.currentTarget.value; }} /></label>
-                      <label>{t("shell.eventLinkOptional")}<input type="url" value={state.newExternalUrl} onChange={(e) => { state.newExternalUrl = e.currentTarget.value; }} /></label>
-                    </>
-                  ) : (
-                    <>
-                      <label>{t("shell.city")}<input maxLength={120} value={state.newCity} onChange={(e) => { state.newCity = e.currentTarget.value; }} /></label>
-                      <label>{t("shell.category")}<input maxLength={80} value={state.newCategory} onChange={(e) => { state.newCategory = e.currentTarget.value; }} /></label>
-                      <label>{t("shell.hours")}<input maxLength={200} value={state.newHours} onChange={(e) => { state.newHours = e.currentTarget.value; }} /></label>
-                    </>
-                  )}
-                  <label>{t("shell.description")}<textarea maxLength={4000} value={state.newDescription} onChange={(e) => { state.newDescription = e.currentTarget.value; }} /></label>
-                </>
-              ) : null}
-              <fieldset className="sc-appshell new-interests">
-                <legend>{t("shell.interestsOptional")}</legend>
-                <InterestPicker mode="gathering" value={state.newInterests} onChange={(next) => (state.newInterests = next)} />
-              </fieldset>
-              <button
-                disabled={state.savingNew}
-                className={["sc-appshell", "button primary"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {section === "events" ? t("shell.addEvent") : t("shell.addSpace")}
-              </button>
-            </form>
-          </BottomSheet>
-        </>
+        <SpaceComposer onClose={() => (state.adding = false)}
+          onSave={async (draft) => { await backend().spaces!.create(draft); }} />
       ) : null}
     </LayoutMotion>
     </ViewChromeContext.Provider>

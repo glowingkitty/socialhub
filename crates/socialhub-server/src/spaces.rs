@@ -14,7 +14,7 @@ use crate::{
 use axum::{
     extract::{Path, State},
     http::HeaderMap,
-    routing::{get, post},
+    routing::{get, patch, post},
     Json, Router,
 };
 use serde::Deserialize;
@@ -30,6 +30,7 @@ pub fn router() -> Router<AppState> {
         .route("/posts/{id}/like", post(like).delete(unlike))
         .route("/spaces", post(space_create).get(spaces))
         .route("/public/spaces", get(public_spaces))
+        .route("/spaces/{id}", patch(space_update))
         .route("/spaces/{id}/save", post(save).delete(unsave))
 }
 
@@ -137,6 +138,7 @@ async fn likes(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SpaceCreate {
+    #[serde(default)]
     id: String,
     title: String,
     #[serde(default)]
@@ -176,6 +178,49 @@ async fn space_create(
     let a = current(&s, &h).await?;
     paid(&s.settings, &a)?;
     opaque_id(&d.id)?;
+    validate_space(&d)?;
+    let mut tx = s.pool.begin().await?;
+    let created = sqlx::query("INSERT INTO spaces(id,owner_id,title,category,description,address,hours,city,lat_e6,lon_e6,interests)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)ON CONFLICT(id) DO NOTHING")
+        .bind(&d.id)
+        .bind(&a.id)
+        .bind(d.title.trim())
+        .bind(&d.category)
+        .bind(&d.description)
+        .bind(&d.address)
+        .bind(&d.hours)
+        .bind(&d.city)
+        .bind(d.lat_e6)
+        .bind(d.lon_e6)
+        .bind(&d.interests)
+        .execute(&mut *tx)
+        .await?;
+    if created.rows_affected() != 0 {
+        if d.save_to_account {
+            sqlx::query("INSERT INTO space_saves(space_id,account_id) VALUES($1,$2)")
+                .bind(&d.id)
+                .bind(&a.id)
+                .execute(&mut *tx)
+                .await?;
+        }
+        for place in &d.meeting_places {
+            let city = place.city.as_ref().or(d.city.as_ref());
+            sqlx::query(
+                "INSERT INTO community_meeting_places(community_id,place_key,address,city)
+                         VALUES($1,community_place_key($2,$3),$2,$3) ON CONFLICT DO NOTHING",
+            )
+            .bind(&d.id)
+            .bind(place.address.trim())
+            .bind(city)
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
+    let space = owned_space(&mut tx, &a.id, &d.id).await?;
+    tx.commit().await?;
+    Ok(Json(json!({"id":d.id,"space":space})))
+}
+
+fn validate_space(d: &SpaceCreate) -> Result<()> {
     let coords_ok = match (d.lat_e6, d.lon_e6) {
         (None, None) => true,
         (Some(la), Some(lo)) => {
@@ -200,9 +245,24 @@ async fn space_create(
     {
         return Err(ApiError::invalid("invalid_request"));
     }
-    crate::interests::valid_place_ids(&d.interests)?;
+    crate::interests::valid_place_ids(&d.interests)
+}
+
+async fn space_update(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    ApiJson(mut d): ApiJson<SpaceCreate>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&id)?;
+    if !d.id.is_empty() || !d.meeting_places.is_empty() {
+        return Err(ApiError::invalid("invalid_request"));
+    }
+    validate_space(&d)?;
+    d.id = id;
     let mut tx = s.pool.begin().await?;
-    let created = sqlx::query("INSERT INTO spaces(id,owner_id,title,category,description,address,hours,city,lat_e6,lon_e6,interests)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)ON CONFLICT(id) DO NOTHING")
+    let updated = sqlx::query("UPDATE spaces SET title=$3,category=$4,description=$5,address=$6,hours=$7,city=$8,lat_e6=$9,lon_e6=$10,interests=$11 WHERE id=$1 AND owner_id=$2")
         .bind(&d.id)
         .bind(&a.id)
         .bind(d.title.trim())
@@ -216,29 +276,12 @@ async fn space_create(
         .bind(&d.interests)
         .execute(&mut *tx)
         .await?;
-    if created.rows_affected() != 0 {
-        if d.save_to_account {
-            sqlx::query("INSERT INTO space_saves(space_id,account_id) VALUES($1,$2)")
-                .bind(&d.id)
-                .bind(&a.id)
-                .execute(&mut *tx)
-                .await?;
-        }
-        for place in d.meeting_places {
-            let city = place.city.as_ref().or(d.city.as_ref());
-            sqlx::query(
-                "INSERT INTO community_meeting_places(community_id,place_key,address,city)
-                         VALUES($1,community_place_key($2,$3),$2,$3) ON CONFLICT DO NOTHING",
-            )
-            .bind(&d.id)
-            .bind(place.address.trim())
-            .bind(city)
-            .execute(&mut *tx)
-            .await?;
-        }
+    if updated.rows_affected() == 0 {
+        return Err(ApiError::unavailable());
     }
+    let space = owned_space(&mut tx, &a.id, &d.id).await?;
     tx.commit().await?;
-    Ok(Json(json!({"id":d.id})))
+    Ok(Json(json!({"id":d.id,"space":space})))
 }
 
 #[derive(Deserialize)]
@@ -288,17 +331,13 @@ async fn list_spaces(s: AppState, account_id: Option<&str>, q: SpaceQuery) -> Re
     };
     // Equirectangular distance is enough to order places around a city; without a point the
     // newest first, as before.
-    let rows = sqlx::query("SELECT s.*,
-        (SELECT count(*) FROM space_saves v WHERE v.space_id=s.id) AS saves,
-        EXISTS(SELECT 1 FROM space_saves v WHERE v.space_id=s.id AND v.account_id=$1) AS saved,
-        COALESCE((SELECT jsonb_agg(jsonb_build_object('id',p.place_key,'address',p.address,'city',p.city,
-                 'latitude',p.lat_e6/1e6,'longitude',p.lon_e6/1e6) ORDER BY p.is_primary DESC,p.place_key)
-                 FROM community_meeting_places p WHERE p.community_id=s.id), '[]'::jsonb) AS meeting_places
-        FROM spaces s WHERE ($2::text IS NULL OR lower(s.city)=lower($2) OR EXISTS(
+    let query = format!("{SPACE_SELECT}
+        WHERE ($2::text IS NULL OR lower(s.city)=lower($2) OR EXISTS(
              SELECT 1 FROM community_meeting_places p WHERE p.community_id=s.id AND lower(p.city)=lower($2)))
-        ORDER BY saved DESC, CASE WHEN $4::float8 IS NULL THEN NULL ELSE
+        ORDER BY own DESC, CASE WHEN $4::float8 IS NULL THEN NULL ELSE
             (SELECT min(power(p.lat_e6/1e6-$4, 2) + power((p.lon_e6/1e6-$5)*cos(radians($4)), 2))
-             FROM community_meeting_places p WHERE p.community_id=s.id) END NULLS LAST, s.created_at DESC, s.id LIMIT $3")
+             FROM community_meeting_places p WHERE p.community_id=s.id) END NULLS LAST, s.created_at DESC, s.id LIMIT $3");
+    let rows = sqlx::query(&query)
         .bind(account_id)
         .bind(&q.city)
         .bind(q.limit)
@@ -306,8 +345,34 @@ async fn list_spaces(s: AppState, account_id: Option<&str>, q: SpaceQuery) -> Re
         .bind(near.map(|p| p.1))
         .fetch_all(&s.pool)
         .await?;
+    Ok(Json(
+        json!({"spaces": rows.iter().map(space_view).collect::<Vec<_>>()}),
+    ))
+}
+
+const SPACE_SELECT: &str = "SELECT s.*, COALESCE(s.owner_id=$1, false) AS own,
+        (SELECT count(*) FROM space_saves v WHERE v.space_id=s.id) AS saves,
+        EXISTS(SELECT 1 FROM space_saves v WHERE v.space_id=s.id AND v.account_id=$1) AS saved,
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('id',p.place_key,'address',p.address,'city',p.city,
+                 'latitude',p.lat_e6/1e6,'longitude',p.lon_e6/1e6) ORDER BY p.is_primary DESC,p.place_key)
+                 FROM community_meeting_places p WHERE p.community_id=s.id), '[]'::jsonb) AS meeting_places
+FROM spaces s";
+
+async fn owned_space(db: &mut sqlx::PgConnection, account: &str, id: &str) -> Result<Value> {
+    let query = format!("{SPACE_SELECT} WHERE s.id=$2 AND s.owner_id=$1");
+    let row = sqlx::query(&query)
+        .bind(account)
+        .bind(id)
+        .fetch_optional(db)
+        .await?
+        .ok_or_else(ApiError::unavailable)?;
+    Ok(space_view(&row))
+}
+
+fn space_view(r: &sqlx::postgres::PgRow) -> Value {
     let e6 = |v: Option<i64>| v.map(|x| x as f64 / 1e6);
-    Ok(Json(json!({"spaces": rows.iter().map(|r| json!({
+    json!({
+        "own": r.get::<bool,_>("own"),
         "id": r.get::<String,_>("id"),
         "title": r.get::<String,_>("title"),
         "category": r.get::<String,_>("category"),
@@ -334,7 +399,7 @@ async fn list_spaces(s: AppState, account_id: Option<&str>, q: SpaceQuery) -> Re
         "meeting_places": r.get::<Value,_>("meeting_places"),
         "website": r.get::<Option<String>,_>("website"),
         "country": r.get::<Option<String>,_>("country"),
-    })).collect::<Vec<_>>()})))
+    })
 }
 
 async fn save(

@@ -7,6 +7,9 @@ struct TagEditor: View {
     @Binding var draft: TagDraft
     let title: String
     let description: String
+    var gathering = false
+    @State private var expanded = false
+    @State private var category = Interests.categories().first?.id ?? ""
     @State private var input = ""
     @State private var error = ""
 
@@ -31,11 +34,12 @@ struct TagEditor: View {
             }
             if !suggested.isEmpty { ItemHint(text: L10n.Interests.tagsSuggested) }
             HStack(alignment: .bottom, spacing: 8) {
-                ItemTextField(label: L10n.Interests.tagPrompt, identifier: "tag-input", text: $input, limit: 40)
+                ItemTextField(label: gathering ? L10n.Interests.searchLabel : L10n.Interests.tagPrompt, identifier: "tag-input", text: $input, limit: 40)
                     .onSubmit { add(tags) }
                 ItemButton(title: L10n.Interests.addTag, identifier: "tag-add") { add(tags) }
                     .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            if gathering { interestChoices(tags) }
             if !error.isEmpty { ItemError(text: error) }
         }
         .task {
@@ -44,11 +48,43 @@ struct TagEditor: View {
         }
     }
 
+    private func interestChoices(_ tags: [String]) -> some View {
+        let query = Interests.normalizeTag(input)
+        let choices = !query.isEmpty ? Interests.search(query).map(\.id)
+            : expanded ? Interests.categoryInterests(category) : Interests.gatheringSuggestions
+        return VStack(alignment: .leading, spacing: 8) {
+            if expanded && query.isEmpty {
+                FlowLayout(spacing: 6) {
+                    ForEach(Interests.categories().map(\.id), id: \.self) { key in
+                        ItemButton(title: Interests.categoryLabel(key), identifier: "tag-category-\(key)") { category = key }
+                            .accessibilityAddTraits(category == key ? .isSelected : [])
+                    }
+                }
+            }
+            FlowLayout(spacing: 6) {
+                ForEach(choices.filter { !tags.contains($0) }, id: \.self) { key in
+                    ItemButton(title: Interests.label(key), identifier: "tag-suggestion-\(key)") { pick(key, tags: tags) }
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(L10n.Interests.a11ySuggested)
+            if query.isEmpty {
+                ItemButton(title: expanded ? L10n.Common.showLess : L10n.Interests.showAll, identifier: "tag-browse") {
+                    expanded.toggle()
+                }
+            }
+        }
+    }
+
     private func add(_ tags: [String]) {
         let trimmed = Interests.normalizeTag(input)
         let problem = Interests.tagProblem(trimmed)
         guard problem.isEmpty else { error = problem; return }
         let key = Interests.curatedFor(trimmed) ?? draft.matcher?.exactAlias(trimmed) ?? Interests.customKey(trimmed)
+        pick(key, tags: tags)
+    }
+
+    private func pick(_ key: String, tags: [String]) {
         guard !tags.contains(where: { Interests.matchKey($0) == Interests.matchKey(key) }) else {
             error = L10n.Interests.duplicateTag
             return

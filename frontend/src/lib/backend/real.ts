@@ -982,12 +982,12 @@ function registerItemMedia(view: CoreItemView) {
 type SpaceRow = {
   id: string; title: string; category: string; description: string; address: string | null;
   hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
-  listing_source?: ListingSource | null; website?: string | null;
+  listing_source?: ListingSource | null; website?: string | null; own?: boolean;
   meeting_places?: { id: string; address: string; city: string | null; latitude: number | null; longitude: number | null }[];
 };
 function toSpace(space: SpaceRow): SpaceItem {
   return {
-    id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved, live: true,
+    id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved, live: true, own: space.own,
     address: space.address ?? "", hours: space.hours ?? "", city: space.city ?? undefined,
     latitude: space.latitude ?? undefined, longitude: space.longitude ?? undefined,
     distance: space.city ?? "", rating: `${space.saves} saved`, image: "", visitors: [], x: 0, y: 0,
@@ -998,6 +998,17 @@ function toSpace(space: SpaceRow): SpaceItem {
       id, address, city: city ?? undefined, latitude: latitude ?? undefined, longitude: longitude ?? undefined,
     })),
   };
+}
+
+let spaceCatalogVersion = 0;
+
+function rememberSpace(row: SpaceRow): SpaceItem {
+  const space = toSpace(row);
+  ++spaceCatalogVersion;
+  spaceRows = [row, ...spaceRows.filter((item) => item.id !== row.id)];
+  demo.spaces = [space, ...demo.spaces.filter((item) => item.id !== space.id)];
+  saveFeedSoon();
+  return space;
 }
 
 function toEvent(view: CoreItemView): EventItem | null {
@@ -2498,7 +2509,18 @@ const realBackend: Backend = {
     },
     async save(save, progress) {
       const result = await saveItem("event", save, progress);
-      if (result.status !== "blocked") await realBackend.events!.refresh().catch(() => {});
+      if (result.status !== "blocked") {
+        await realBackend.events!.refresh().catch(() => {});
+        if (!demo.events.some((event) => event.id === result.id)) {
+          const view = await core<CoreItemView>("event_get", { id: result.id }).catch(() => null);
+          const event = view && toEvent(view);
+          if (view && event) {
+            eventRows = [view, ...eventRows.filter((item) => item.id !== result.id)];
+            demo.events = [event, ...demo.events.filter((item) => item.id !== result.id)];
+            saveFeedSoon();
+          }
+        }
+      }
       return result;
     },
     async remove(id) {
@@ -2566,6 +2588,8 @@ const realBackend: Backend = {
   },
   spaces: {
     async refresh() {
+      const version = spaceCatalogVersion;
+      const phase = session.phase;
       type Spaces = { spaces: SpaceRow[] };
       // Open directories list thousands of places: the 500 nearest to the reader's city.
       const point = await cityPoint(circleContext(demo.me).city).catch(() => undefined);
@@ -2573,6 +2597,7 @@ const realBackend: Backend = {
       const { spaces } = session.phase === "signed_in"
         ? await core<Spaces>("spaces", { ...near, limit: 500 })
         : await publicCatalog<Spaces>(`spaces?limit=500${near ? `&lat=${near.lat.toFixed(5)}&lon=${near.lon.toFixed(5)}` : ""}`);
+      if (version !== spaceCatalogVersion || phase !== session.phase) return;
       demo.spaces = spaces.map(toSpace);
       if (session.phase === "signed_in") {
         spaceRows = spaces;
@@ -2580,8 +2605,12 @@ const realBackend: Backend = {
       }
     },
     async create(space) {
-      await core("space_create", { ...space, save_to_account: true });
-      void realBackend.spaces!.refresh().catch(() => {});
+      const saved = await core<{ space: SpaceRow }>("space_create", { ...space, save_to_account: true });
+      return rememberSpace(saved.space);
+    },
+    async update(id, space) {
+      const saved = await core<{ space: SpaceRow }>("space_update", { id, space });
+      return rememberSpace(saved.space);
     },
     async save(id, saved) {
       await core("space_save", { id, saved });

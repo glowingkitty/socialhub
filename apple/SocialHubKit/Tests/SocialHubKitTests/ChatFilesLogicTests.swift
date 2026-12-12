@@ -228,8 +228,9 @@ extension LiveSessionTests {
     func testCreatingSpaceRequestsAnAtomicSaveForTheSignedInAccount() async throws {
         let session = makeSession(profile: "ari")
         try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
-        try await session.createSpace("Workshop", address: "19 Workshop Lane", interests: ["repair"],
-                                      meetingPlaces: ["21 Workshop Lane"], id: "client-retry-id")
+        let space = try await session.writeSpace(["id": "client-retry-id", "title": "Workshop",
+                                                 "address": "19 Workshop Lane", "interests": ["repair"]])
+        XCTAssertTrue(space.saved)
         let create = try XCTUnwrap(bridge.args(of: "space_create"))
         XCTAssertEqual(create["id"], "client-retry-id")
         XCTAssertEqual(create["save_to_account"], true)

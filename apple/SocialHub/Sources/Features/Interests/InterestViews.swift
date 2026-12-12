@@ -171,6 +171,7 @@ struct InterestPickerView: View {
     var initialQuery = ""
     var audience: InterestVisibility?
 
+    @State private var expanded = false
     @State private var query = ""
     @State private var category = ""
     @State private var busy = ""
@@ -197,8 +198,7 @@ struct InterestPickerView: View {
                 .font(.lexend(12.8)).foregroundStyle(theme.muted)
                 .accessibilityIdentifier("interest-count")
             if value.isEmpty {
-                Text(gathering ? L10n.Interests.emptyGathering : L10n.Interests.emptyProfile)
-                    .font(.lexend(12.8)).foregroundStyle(theme.muted)
+                if !gathering { Text(L10n.Interests.emptyProfile).font(.lexend(12.8)).foregroundStyle(theme.muted) }
             } else {
                 FlowLayout(spacing: 8) {
                     ForEach(value, id: \.self) { item in selectedChip(item) }
@@ -223,7 +223,20 @@ struct InterestPickerView: View {
                 .accessibilityLabel(message?.text ?? "")
                 .accessibilityAddTraits(message?.alert == true ? .isStaticText : [])
                 .accessibilityIdentifier(message?.alert == true ? "interest-alert" : "interest-status")
-            if trimmed.isEmpty { browse } else { matches }
+            if trimmed.isEmpty {
+                if gathering && !expanded {
+                    FlowLayout(spacing: 8) {
+                        ForEach(Interests.gatheringSuggestions, id: \.self) { option($0, via: nil) }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(L10n.Interests.a11ySuggested)
+                } else { browse }
+                if gathering {
+                    ItemButton(title: expanded ? L10n.Common.showLess : L10n.Interests.showAll, identifier: "interest-browse") {
+                        expanded.toggle()
+                    }
+                }
+            } else { matches }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear {

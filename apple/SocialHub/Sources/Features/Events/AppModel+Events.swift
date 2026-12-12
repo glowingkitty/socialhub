@@ -38,13 +38,16 @@ extension AppModel {
     func refreshSpaces() {
         guard guest.isLive else { return }
         restoreFeedCache()
+        let revision = spaceCatalogRevision
         Task {
             // The 500 nearest to the current city (web real.ts spaces.refresh).
             let near = hereCenter
             if let live = guest.live, live.isSignedIn, let spaces = try? await live.catalogSpaces(near: near), live.isSignedIn {
+                guard revision == spaceCatalogRevision else { return }
                 liveSpaces = spaces
                 scheduleFeedCacheSave()
             } else if guest.active, let value = try? await publicCatalog(SpaceViews.publicPath(near: near)) {
+                guard guest.active, revision == spaceCatalogRevision else { return }
                 liveSpaces = (value["spaces"].array ?? []).compactMap(SpaceViews.item)
             }
         }
@@ -143,35 +146,31 @@ extension AppModel {
         notify(state.spaces[index].saved ? L10n.Spaces.spaceSaved : L10n.Spaces.spaceUnsaved)
     }
 
-    /// Publishing and saving are one server transaction. A failed request keeps the form open.
-    func addSpace(id: String, title: String, location: String, interests: [String], otherPlaces: [String],
-                  city: String, category: String, hours: String, description: String) async throws {
-        if let live = guest.live {
-            guard live.isSignedIn else { throw CoreError.accountRequired }
-            try await live.createSpace(title, address: location, interests: interests, meetingPlaces: otherPlaces, id: id,
-                                       city: city, category: category, hours: hours, description: description)
-            refreshSpaces()
-            notify(L10n.Shell.spaceAdded)
-            return
-        }
+    var gatheringFixtures: Bool {
         #if DEBUG
-        guard DataMode.fixturesRequested, let template = state.spaces.first ?? fixtures.spaces.first else {
-            throw CoreError("offline")
-        }
-        var space = Gatherings.newSpace(from: template, id: id, title: title, location: location, interests: interests)
-        space.host = nil
-        space.hostId = state.me.id
-        let addresses = [location] + otherPlaces
-        var seen = Set<String>()
-        space.meetingPlaces = addresses.compactMap { address in
-            let place = CommunityPlace(address: address)
-            return !address.isEmpty && seen.insert(place.id).inserted ? place : nil
-        }
-        state.spaces.insert(space, at: 0)
-        notify(L10n.Shell.spaceAdded)
+        return !guest.isLive && DataMode.fixturesRequested && !guest.active
         #else
-        throw CoreError("offline")
+        return false
         #endif
+    }
+
+    /// Sends signed-out visitors to the shared Log in / Create profile sheet.
+    func mayComposeGathering() -> Bool {
+        if liveItems != nil || gatheringFixtures { return true }
+        guest.signupOpen = true
+        return false
+    }
+
+    @discardableResult
+    func writeSpace(_ draft: JSONValue, editing id: String?) async throws -> SpaceItem {
+        guard let live = liveItems else { throw CoreError.accountRequired }
+        let space = try await live.writeSpace(draft, editing: id)
+        guard live.isSignedIn else { throw CoreError.accountRequired }
+        spaceCatalogRevision += 1
+        liveSpaces.removeAll { $0.id == space.id }
+        liveSpaces.insert(space, at: 0)
+        scheduleFeedCacheSave()
+        return space
     }
 
     /// The event's venue: switch to Spaces and open the space there (web `venue()`).
