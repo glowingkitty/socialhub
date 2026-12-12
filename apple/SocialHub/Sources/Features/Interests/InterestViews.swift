@@ -470,7 +470,9 @@ struct InterestPickerView: View {
                 return
             }
         }
-        value = value.map { $0.key == item.key ? OwnInterest(key: $0.key, visibility: visibility) : $0 }
+        let updated = OwnInterest(key: item.key, visibility: visibility)
+        value.removeAll { $0 == item }
+        if !value.contains(updated) { value.append(updated) }
         message = (visibility == .public ? L10n.Interests.nowPublic(label: Interests.label(item.key)) : L10n.Interests.nowPrivate(label: Interests.label(item.key)), false)
     }
 }
