@@ -6,12 +6,14 @@ import { publicPhotoUrl, publicPostView, registerPublicPostMedia, type PublicPos
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { backend } from "#lib/backend";
 import PostComposer, { focusPostComposer } from "#lib/components/PostComposer";
+import BottomSheet from "#lib/components/BottomSheet";
 import PostsOverview from "#lib/components/PostsOverview";
 import { DEMO_TODAY, groupByNewest, groupByPlace, postDate, type ListGroup } from "#lib/list-groups";
 import { groupByCircles } from "#lib/circle-order";
 import { FILLER_MIXED, fillerGroups, fillerPeople, fillerPosts } from "#lib/demo-filler";
 import FilterPanel from "#lib/components/FilterPanel";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { hasPostMedia } from "#lib/components/PostGrid";
 import { LATEST_OWN_GRID_MAX } from "#lib/components/LatestOwnPost";
 import { useStore } from "#lib/store";
@@ -47,7 +49,16 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
   useStore();
   const page = usePage();
   const composer = useRef<HTMLDivElement>(null);
+  const sheetComposer = useRef<HTMLDivElement>(null);
+  const [composerHost] = useState(() => document.createElement("div"));
+  const [composerInSheet, setComposerInSheet] = useState(false);
   const signedOut = !!guestPreview;
+  useLayoutEffect(() => {
+    // Keep the portal destination stable so moving the form preserves local state and uploads.
+    const slot = composerInSheet ? sheetComposer.current : composer.current;
+    slot?.append(composerHost);
+    return () => composerHost.remove();
+  }, [composerHost, composerInSheet, signedOut]);
   const guestPosts = guestPreview?.posts;
   useEffect(() => { guestPosts?.forEach(registerPublicPostMedia); }, [guestPosts]);
   useEffect(() => {
@@ -139,7 +150,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
 
   useEffect(() => {
     if (page.url.searchParams.get("compose")) {
-      focusComposer();
+      if (!signedOut) setComposerInSheet(true);
       const url = new URL(page.url.href);
       url.searchParams.delete("compose");
       void goto(url.pathname + url.search + url.hash, {
@@ -148,7 +159,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
         shallow: true,
       });
     }
-  }, [page.url.href]);
+  }, [page.url.href, signedOut]);
 
   useEffect(() => {
     if (!guestPreview) void backend().posts.refresh?.().catch((error: Error) => notify(error.message));
@@ -246,7 +257,21 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
         </PostSheet>
       ) : null}
       <h1 className="sc-postspage sr-only">{t("posts.heading")}</h1>
-      {!guestPreview ? <div ref={composer} className="posts-composer-slot"><PostComposer /></div> : null}
+      {!signedOut && <>
+        <div ref={composer} className="posts-composer-slot" hidden={composerInSheet} />
+        {composerInSheet && <BottomSheet aria-label={t("a11y.createPost")} className="post-create-sheet"
+          onClose={() => setComposerInSheet(false)}>
+          <div className="post-create-heading">
+            <h2>{t("a11y.createPost")}</h2>
+            <button type="button" className="close" aria-label={t("a11y.closeNewItem")}
+              onClick={() => setComposerInSheet(false)}>×</button>
+          </div>
+          <div ref={sheetComposer} />
+        </BottomSheet>}
+        {createPortal(<PostComposer onPublished={(_, scheduled) => {
+          if (!scheduled) setComposerInSheet(false);
+        }} />, composerHost)}
+      </>}
       <PostsOverview query={ui.search} publicAuthors={publicAuthors}
         top={<SharedVisitPost where="feed" />}
         pinned={pinned}

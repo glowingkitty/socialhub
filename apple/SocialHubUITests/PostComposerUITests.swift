@@ -523,16 +523,15 @@ final class PostComposerUITests: SocialHubUITestCase {
 
     // MARK: Composer basics (web tests/components/post-composer-basics.spec.ts)
 
-    /// Post is the clear main action (48pt high, at least 96pt wide), and disabled looks different.
+    /// Post appears as the main action (48pt high, at least 96pt wide) as soon as the draft has content.
     func testPostIsTheClearMainAction() {
         let app = preview("basics")
         let post = app.buttons["share-post"]
-        waitFor(post)
-        XCTAssertFalse(post.isEnabled)
-        snapshot(app, "\(device)-light-post-composer-basics-disabled")
+        XCTAssertFalse(post.exists)
+        snapshot(app, "\(device)-light-post-composer-basics-empty")
         let field = element(app, "post-text-input")
-        field.tap()
-        field.typeText("Hello")
+        typeText(into: field, "Hello")
+        waitFor(post)
         XCTAssertTrue(post.isEnabled)
         XCTAssertEqual(post.label, "Post")
         XCTAssertGreaterThanOrEqual(post.frame.height, 48)
@@ -646,9 +645,37 @@ final class PostComposerUITests: SocialHubUITestCase {
         }
     }
 
+    func testCreatePostSheetSharesTheInlineDraftAndAttachment() {
+        let app = launch(section: "posts", extra: ["-SHTestPostDocument"])
+        let input = element(app, "post-text-input")
+        waitFor(input)
+        typeText(into: input, "Workshop plans")
+        let addMedia = app.buttons["post-add-media"]
+        waitFor(addMedia)
+        addMedia.tap()
+        let create = app.buttons["add-fab"]
+        waitFor(create)
+        create.tap()
+
+        let sheet = element(app, "post-create-sheet")
+        waitFor(sheet)
+        let sheetInput = sheet.descendants(matching: .any).matching(identifier: "post-text-input").firstMatch
+        XCTAssertEqual(sheetInput.value as? String, "Workshop plans")
+        waitFor(element(app, "post-media-preview"))
+        snapshot(app, "\(device)-light-post-create-sheet")
+
+        sheet.buttons["post-create-close"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(input.value as? String, "Workshop plans")
+        waitFor(element(app, "post-media-preview"))
+    }
+
     func testDocumentPostShowsPreviewAndDownload() {
         let app = launch(section: "posts", extra: ["-SHTestPostDocument"])
-        if app.buttons["Create post"].exists { app.buttons["Create post"].tap() }
+        let create = app.buttons["add-fab"]
+        waitFor(create)
+        create.tap()
+        waitFor(element(app, "post-create-sheet"))
         let add = app.buttons["post-add-media"]
         waitFor(add)
         add.tap()

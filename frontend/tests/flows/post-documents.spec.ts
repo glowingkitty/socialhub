@@ -3,6 +3,32 @@ import { readFile } from "node:fs/promises";
 import { documentFiles } from "../fixtures/document-attachments.mjs";
 import { openLatestOwnPost } from "../latest-own-post";
 
+test("the Posts plus moves the same draft and attachment into a blurred sheet and back", async ({ page }) => {
+  await page.goto("/#posts");
+  const composer = page.getByRole("form", { name: "Create a post" });
+  const field = composer.getByRole("textbox", { name: "Your post" });
+  await field.fill("Workshop plans");
+  const formNode = (await composer.elementHandle())!;
+  await composer.locator("input[type=file][multiple]").setInputFiles(documentFiles[0]);
+
+  const create = page.getByRole("button", { name: "Create post", exact: true });
+  await create.click();
+  const sheet = page.getByRole("dialog", { name: "Create post", exact: true });
+  await expect(sheet.getByRole("form", { name: "Create a post" })).toBeVisible();
+  await expect(sheet).toHaveAttribute("data-bottom-sheet", "");
+  expect(await sheet.evaluate((dialog) => getComputedStyle(dialog, "::backdrop").backdropFilter)).toContain("blur(");
+  expect(await formNode.evaluate((form) => form.closest("dialog")?.matches(":modal"))).toBe(true);
+  await expect(field).toHaveValue("Workshop plans");
+  await expect(composer.getByAltText("Photo preview")).toBeVisible();
+  await field.fill("Updated workshop plans");
+
+  await sheet.getByRole("button", { name: "Close new item" }).click();
+  await expect(sheet).toHaveCount(0);
+  expect(await formNode.evaluate((form) => form.closest(".posts-composer-slot") !== null)).toBe(true);
+  await expect(field).toHaveValue("Updated workshop plans");
+  await expect(composer.getByAltText("Photo preview")).toBeVisible();
+});
+
 test("post document opens a raster preview and downloads the named original", async ({ page }) => {
   await page.goto("/#posts");
   const composer = page.getByRole("form", { name: "Create a post" });

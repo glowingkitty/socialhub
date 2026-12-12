@@ -1,3 +1,22 @@
+.post-create-sheet {
+  padding: 1rem 1rem max(1rem, env(safe-area-inset-bottom));
+}
+.post-create-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: .75rem;
+}
+.post-create-heading h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.post-create-heading .close {
+  position: static;
+  flex: none;
+}
+
 .distance.sc-postspage {
   font-size: 0.75rem;
   color: var(--muted);

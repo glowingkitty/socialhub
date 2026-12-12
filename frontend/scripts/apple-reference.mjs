@@ -322,6 +322,12 @@ export const STATES = [
     steps: [{ click: 'role=button[name="Open photo fullscreen"]', waitFor: viewerStage }, { click: 'button.viewer-like[aria-pressed="false"]' }],
     measure: [...viewerMeasure, ".viewer-like"] },
   { id: "post-composer-focused", hash: "posts", fresh: true, steps: [composerFocusDraft], measure: composerMeasure, devices: composerDevices },
+  { id: "post-create-sheet", hash: "posts", fresh: true, explicit: true, devices: composerDevices,
+    steps: [
+      { fill: '#main-content .post-composer textarea', value: 'Workshop plans' },
+      { upload: '[data-post-composer] input[type=file][multiple]', postDocument: true, waitFor: '[data-post-composer] img[alt="Photo preview"]' },
+      { click: 'role=button[name="Create post"s]', waitFor: '.post-create-sheet [data-post-composer]' },
+    ], measure: [".post-create-sheet", ...composerMeasure] },
   { id: "post-composer-collapsed", hash: "posts", fresh: true,
     steps: [composerFocusDraft, { click: "#main-content article.post-card p" }], measure: composerMeasure, devices: composerDevices },
   { id: "post-composer-scrolled", hash: "posts", fresh: true, devices: composerDevices,
@@ -1278,7 +1284,7 @@ STATES.push({ id: "post-composer-quota-demo", hash: "posts", devices: composerDe
 // PostComposerUITests take the same names (light only).
 const composerPreview = { path: "/dev/preview/PostComposer", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true };
 STATES.push(
-  { id: "post-composer-basics-disabled", ...composerPreview, measure: composerStateMeasure },
+  { id: "post-composer-basics-empty", ...composerPreview, measure: composerStateMeasure },
   { id: "post-composer-basics", ...composerPreview, steps: [{ fill: ".post-composer textarea", value: "Hello" }],
     measure: composerStateMeasure },
   { id: "post-composer-text-limit", ...composerPreview,
