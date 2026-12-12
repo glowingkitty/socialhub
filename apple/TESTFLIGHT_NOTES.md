@@ -6,9 +6,6 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
-- People (new order): "In town now" first (people you've met visiting your city, or everyone you've met in the city you're visiting), then new people nearby, then people you've met who live here. At the top, "Shown around <city>": tap it or pull the list down to see the area on a map, use your location, pick another city or go back home. Only people you've met see the city or area name, end-to-end encrypted.
-- Calls on iPhone/iPad (new): system call screen, also locked or closed. AirPods, CarPlay and Watch answer, end and mute. A phone call meanwhile: Hold & Accept, then Swap. Leaving a video call shows a floating window; your camera keeps going. Settings > Privacy: "Show calls in iPhone Recents" (off).
-- Calls (new): ringing tone while your call rings, a chime when it connects, tones for busy or declined. Nobody answers after 5 s (or declined/busy)? "Leave a voice message" or "Record a video message" (front camera, up to 60 s) sends it into the chat.
 - Hold Send or Post to schedule. Open Scheduled messages or Scheduled posts to edit or cancel.
 - Chat history stays on your devices. Settings > Backups: save an encrypted backup file or turn on cloud backup (photos and files optional, up to 1 GB). On a new device, choose Bring your chat history and approve on your other device if the codes match. Watch reads history from iPhone.
 - Chat media: Settings > Storage & data sets auto-download and a 10 GB starting cap. Oldest files leave first. Open downloaded files offline or request older files from another device. Unknown senders' media waits for Tap to download.
@@ -27,4 +24,6 @@ Update the text for every new version.
 - Sketch editor: draw several shapes in one sketch. Try a triangle, tilted rectangle, oval, straight line and an arrow.
 - Read aloud: press play on a text message. Approve the 401 MB download, then tap the progress ring for details. The selected message starts when the model is ready.
 - The place catalog tab is called Spaces.
+- People: "In town now" first (people you've met visiting, or in the city you visit), then new people, then people you've met who live here. Tap "Shown around <city>" or pull down: map, your location or another city. Only people you've met see the city name (encrypted).
+- Posts (fixed): scrolling the feed no longer leaves empty space, repeats a post or jumps back to the top.
 <!-- what-to-test:end -->

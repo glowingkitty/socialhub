@@ -86,7 +86,7 @@ struct PeopleScreen: View {
                              onPull: showsIntro ? nil : { locationOpen = true }) {
             VStack(alignment: .leading, spacing: 0) {
                 // Where you are shown: the very top, above requests and captions (people-location.md).
-                if !showsIntro && (model.searches[.people] ?? "").isEmpty && filter != .discover {
+                if !showsIntro && (model.searches[.people] ?? "").isEmpty && model.peopleFilter != .discover {
                     PeopleLocationView(open: $locationOpen, pull: pull)
                 }
                 // One request stack (docs/specs/message-requests.md "One request stack"): "Wants to
