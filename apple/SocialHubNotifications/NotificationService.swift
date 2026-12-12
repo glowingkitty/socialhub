@@ -95,12 +95,12 @@ final class NotificationService: UNNotificationServiceExtension {
             NotificationAvatarCache(directory: $0, notificationKey: key).read(sender: message.sender)
         }
         let image = cached.map { INImage(imageData: $0) } ?? initialsImage(message.initials)
-        let sender = INPerson(personHandle: INPersonHandle(value: message.sender.uuidString, type: .unknown),
+        let sender = INPerson(personHandle: INPersonHandle(value: message.sender.uuidString.lowercased(), type: .unknown),
                               nameComponents: nil, displayName: message.name, image: image,
                               contactIdentifier: nil, customIdentifier: nil)
         return INSendMessageIntent(recipients: nil, outgoingMessageType: .outgoingMessageText,
                                    content: nil, speakableGroupName: message.groupName.map { INSpeakableString(spokenPhrase: $0) },
-                                   conversationIdentifier: message.conversation.uuidString, serviceName: nil,
+                                   conversationIdentifier: message.conversation.uuidString.lowercased(), serviceName: nil,
                                    sender: sender, attachments: nil)
     }
 

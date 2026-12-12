@@ -55,7 +55,7 @@ final class ContentNotificationsTests: XCTestCase {
         XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "message", sealed: "x"), open: right), NotificationText(title: "Anna", body: "Hi"))
     }
 
-    func testCommunicationPresentationRequiresAnOpenedMessageAndOpaqueIDs() throws {
+    func testCommunicationPresentationRequiresAnOpenedMessageAndOpaqueIDs() async throws {
         let sender = UUID()
         let chat = UUID()
         let preview = NotificationPreview(from: "  Anna Müller ", text: "Hello")

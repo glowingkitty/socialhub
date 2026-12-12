@@ -149,7 +149,6 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   direct message from a sender with a cached photo, a group message, and a message from a sender
   without a photo. Tap one banner to verify routing. Keep captures private.
 
-
 ### Unified chat and post composers
 
 - `ChatComposerToolbarUITests.testChatActionsSwapInPlaceAndSendReplacesCameraAndMic` and
@@ -3465,7 +3464,8 @@ kept end to end (docs/specs/push-notifications.md "Content notifications"). Appl
   `$(AppIdentifierPrefix)dev.socialhub.shared`, shared by the app and the extension
   (`Core/NotificationKeychain.swift`; Info.plist key `SocialHubKeychainGroup`). After each sign-in
   `AlertPushes.sync` registers the public key (op `notification_key_register`); sign-out and
-  account deletion delete it (`wipeDevice`). No App Group (not registered in the portal).
+  account deletion delete it (`wipeDevice`). The iOS app and extension also share the
+  `group.dev.socialhub.app.notifications` container for encrypted sender thumbnails.
 - Notification Service Extension `SocialHubNotifications` (iOS/iPadOS) and
   `SocialHubNotifications_macOS`, both `dev.socialhub.app.notifications`, embedded in the apps,
   entitlement `keychain-access-groups` (the apps list their own group first, then the shared one,
