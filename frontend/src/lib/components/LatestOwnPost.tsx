@@ -18,7 +18,7 @@ import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
 import { locationText } from "#lib/post-location";
 import PostGrid, { gridImageSrc, hasPostMedia } from "./PostGrid";
 import PostAudioPlayer from "./PostAudioPlayer";
-import { postAudio, postMedia } from "#lib/demo-post-store";
+import { mediaUnavailable, pendingMediaCount, postAudio, postMedia } from "#lib/demo-post-store";
 import "./SectionList.css";
 import "./LatestOwnPost.css";
 import { t } from "#lib/i18n";
@@ -41,6 +41,8 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed, covered }: { p
   const created = postCreatedAt(post);
   const author = personById(post.authorId);
   const media = hasPostMedia(post);
+  // Could not be loaded (Marco, 12 Dec 2026): a clear mark, not an empty thumb (Apple LatestOwnPost).
+  const unavailable = pendingMediaCount(post) > 0 && mediaUnavailable(post);
   const first = postMedia(post)[0];
   const clip = postAudio(post.id);
   const video = first?.kind === "video" || !!post.video;
@@ -70,7 +72,12 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed, covered }: { p
           </span>
           {media ? (
             <span className="latest-own-thumb" data-latest-thumb data-component="LatestOwnPost">
-              <img src={gridImageSrc(post)} alt="" width={47} height={47} loading="lazy" decoding="async" />
+              {unavailable ? (
+                <svg className="latest-own-unavailable" role="img" aria-label={t("posts.mediaUnavailable")} width="14" height="14" viewBox="0 0 16 16">
+                  <path fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" d="M8 1.8 15 14H1z" />
+                  <path stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" d="M8 6.2v3.6M8 11.9v.1" />
+                </svg>
+              ) : <img src={gridImageSrc(post)} alt="" width={47} height={47} loading="lazy" decoding="async" />}
               {video ? <svg className="latest-own-play" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M5 2.5v11l8-5.5z" /></svg> : null}
             </span>
           ) : null}

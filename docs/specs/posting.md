@@ -621,8 +621,22 @@ A single post can be shared by link (owner decision, 28 Nov 2026):
 - The public fixture demo keeps its dummy posts; real builds show fixture posts only in the
   guest preview (labelled "Dummy"), never mixed into a signed-in feed.
 
+- Post media that can't be loaded (12 Dec 2026): a failed thumb download or decrypt is tried
+  again after 2 s and 8 s; after that the card says "Photo or video not available" with Try
+  again, and grid tiles say "Not available". Media the server no longer has (404/410, expired,
+  unknown, failed integrity) says so at once. A refreshed feed tries again. Never a silent
+  placeholder. Apple also waits while the device is locked (decrypted media is written with
+  complete file protection) and tries again after unlocking or coming to the foreground. Web:
+  `demo-post-store.ts` (`mediaUnavailable`, `retryRemoteMedia`); Apple: `LiveMediaRetry`,
+  `AppModel.liveMediaUnavailable`.
+
 ## Tests
 
+- `crates/socialhub-server/tests/apple_post_images.rs`: photos posted the iOS way (preview,
+  feed and full sizes) decrypt through the Apple core for the author, a connection and both
+  after reopening from the journal; also run with build 0018's core against the staging server.
+- `frontend/tests/unit/post-media-unavailable.spec.ts`, `frontend/tests/real/post-image-unavailable.spec.ts`:
+  retries, "not available" and Try again (real backend with failing chunk downloads).
 - `crates/socialhub-server/tests/posting.rs`: two and three users (met and close-friends
   audiences, server cannot see close friends, equal packet sizes, demotion, removal and
   rotation, newcomer after rotation, history chain for a promoted friend, author pages,

@@ -105,6 +105,12 @@
   height: 100%;
   object-fit: cover;
 }
+.latest-own-unavailable {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  color: var(--muted);
+}
 .latest-own-play {
   position: absolute;
   inset: 0;
