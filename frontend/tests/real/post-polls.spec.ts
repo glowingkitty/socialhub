@@ -21,7 +21,6 @@ test("publish and pin a naming poll, then vote and read results from its public 
     await page.goto("/#posts");
     await page.getByRole("button", { name: "Create post", exact: true }).click();
     const composer = page.getByRole("form", { name: "Create a post" });
-    await composer.getByRole("textbox", { name: "Your post" }).fill("Help name our neighbourhood garden.");
     await composer.getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("menuitem", { name: "Add poll" }).click();
     await composer.getByRole("button", { name: /^Audience:/ }).click();
@@ -34,7 +33,7 @@ test("publish and pin a naming poll, then vote and read results from its public 
     captions.endStep("The author adds two options and chooses Everyone for the naming poll.");
     await composer.getByRole("button", { name: "Post", exact: true }).click();
     const latest = page.locator("#main-content [data-pinned-post]");
-    await expect(latest).toContainText("Help name our neighbourhood garden.");
+    await expect(latest).toContainText("What should we call the neighbourhood garden?");
     const id = (await latest.getAttribute("data-post-id"))!;
     const own = await ownPostOnProfile(page, id);
     await own.getByRole("button", { name: "Post options" }).click();

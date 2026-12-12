@@ -46,8 +46,8 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed, covered }: { p
   const video = first?.kind === "video" || !!post.video;
   const time = created === undefined ? post.time : formatPostTime(created, now);
   const meta = [time, post.location ? locationText(post.location) : ""].filter(Boolean).join(" · ");
-  const visibleText = postGatherings(post.text).text;
-  const text = visibleText.trim() || (video ? t("posts.latestVideo") : media ? t("posts.latestPhoto") : clip ? t("composer.postAudio") : "");
+  const visibleText = postGatherings(post.text).text.trim() || post.poll?.questions[0]?.prompt || "";
+  const text = visibleText || (video ? t("posts.latestVideo") : media ? t("posts.latestPhoto") : clip ? t("composer.postAudio") : "");
   return (
     <section className="latest-own-post" aria-labelledby={id} data-latest-own="list" data-component="LatestOwnPost">
       <Heading id={id} />
