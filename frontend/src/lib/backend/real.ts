@@ -198,6 +198,12 @@ export async function refreshConnections() {
   const following = new Set(people.map(rememberPerson));
   const connections = new Map(rows.map(({ peer, close }) => [rememberPerson(peer), close]));
   const connectedAt = new Map(rows.map(({ peer, connected_at }) => [personId(peer.id), connected_at ?? undefined]));
+  for (const peer of [...people, ...rows.map(({ peer }) => peer)]) {
+    const person = demo.people.find(({ id }) => id === personId(peer.id));
+    if (person && JSON.stringify(person.filterProfile) !== JSON.stringify(peer.filter_profile ?? undefined)) {
+      person.filterProfile = peer.filter_profile ?? undefined;
+    }
+  }
   for (const person of demo.people) {
     if (!person.id.startsWith(AUTHOR_PREFIX)) continue;
     person.following = following.has(person.id);
@@ -249,6 +255,8 @@ async function refreshPeerInterests() {
     peerInterestsAt.set(person.id, now);
     try {
       const { shared } = await core<{ shared: SharedProfile }>("private_profile_refresh", { peer_id: person.id.slice(AUTHOR_PREFIX.length) });
+      if (JSON.stringify(person.privateFilterProfile) !== JSON.stringify(shared.filter_profile ?? undefined))
+        person.privateFilterProfile = shared.filter_profile ?? undefined;
       const keys = fromWire(shared.interests);
       if (keys.join("\n") !== (person.privateInterests ?? []).join("\n")) person.privateInterests = keys;
       // Their "about me" and home city for people they've met (About me).
@@ -271,6 +279,7 @@ async function refreshOwnInterests(account?: { interests?: CorePerson["interests
   try {
     const { shared } = await core<{ shared?: SharedProfile }>("profile");
     demo.me.privateInterests = fromWire(shared?.interests);
+    demo.me.privateFilterProfile = shared?.filter_profile ?? undefined;
     // About me: the text and home city for people you've met (end-to-end encrypted).
     demo.me.privateAbout = shared?.note?.trim() || undefined;
     demo.me.privateHomeCity = shared?.home_city?.name?.trim() || undefined;
@@ -2484,6 +2493,11 @@ const realBackend: Backend = {
     async set(shared) {
       await ensureGuestIdentity("share");
       return (await core<{ shared?: SharedProfile }>("profile_shared_set", { shared })).shared ?? {};
+    },
+    async setFilterProfile(field, value) {
+      await ensureGuestIdentity("share");
+      const { shared } = await core<{ shared?: SharedProfile }>("profile_private_filter_set", { field, value });
+      demo.me.privateFilterProfile = shared?.filter_profile ?? undefined;
     },
     async setName(name) {
       await ensureGuestIdentity("share");

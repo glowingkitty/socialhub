@@ -8,13 +8,14 @@ interface Props {
   onChange: (selected: string[]) => void;
   /** Your own interests: options you share are marked. */
   mine: Set<string>;
+  onEdit?: () => void;
 }
 
 /**
  * The Interests group inside an existing filter menu (People, Events, Spaces). Matches any
  * selected interest; everything is compared on this device.
  */
-export default function InterestFilter({ options, selected, onChange, mine }: Props) {
+export default function InterestFilter({ options, selected, onChange, mine, onEdit }: Props) {
   useLanguage();
   if (!options.length) return null;
   const on = new Set(selected.map(matchKey));
@@ -34,6 +35,7 @@ export default function InterestFilter({ options, selected, onChange, mine }: Pr
           );
         })}
       </div>
+      {onEdit ? <button className="button outline" type="button" onClick={onEdit}>{t("people.setupEdit")}</button> : null}
       <p className="filter-hint">{t("interests.filterHint")}</p>
     </fieldset>
   );

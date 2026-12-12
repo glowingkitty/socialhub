@@ -4774,6 +4774,8 @@ extension L10n {
         public static var nameDigitalDetox: String { L10n.string("interests.nameDigitalDetox", "Digital detox") }
         /// Digital rights
         public static var nameDigitalRights: String { L10n.string("interests.nameDigitalRights", "Digital rights") }
+        /// Disability community
+        public static var nameDisabilityCommunity: String { L10n.string("interests.nameDisabilityCommunity", "Disability community") }
         /// Disability rights
         public static var nameDisabilityRights: String { L10n.string("interests.nameDisabilityRights", "Disability rights") }
         /// DJing
@@ -4814,6 +4816,8 @@ extension L10n {
         public static var nameEventOrganising: String { L10n.string("interests.nameEventOrganising", "Organising events") }
         /// Fair trade
         public static var nameFairTrade: String { L10n.string("interests.nameFairTrade", "Fair trade") }
+        /// Faith communities
+        public static var nameFaithCommunities: String { L10n.string("interests.nameFaithCommunities", "Faith communities") }
         /// Family history
         public static var nameFamilyHistory: String { L10n.string("interests.nameFamilyHistory", "Family history") }
         /// Family outings
@@ -4998,6 +5002,8 @@ extension L10n {
         public static var nameLatinDance: String { L10n.string("interests.nameLatinDance", "Latin dance") }
         /// Leatherwork
         public static var nameLeatherwork: String { L10n.string("interests.nameLeatherwork", "Leatherwork") }
+        /// LGBTQ+
+        public static var nameLgbtq: String { L10n.string("interests.nameLgbtq", "LGBTQ+") }
         /// LGBTQ+ rights
         public static var nameLgbtqRights: String { L10n.string("interests.nameLgbtqRights", "LGBTQ+ rights") }
         /// Libraries
@@ -6661,16 +6667,48 @@ extension L10n {
         public static var dummyLabel: String { L10n.string("people.dummyLabel", "Dummy") }
         /// Edit contact
         public static var editContact: String { L10n.string("people.editContact", "Edit contact") }
+        /// Age range
+        public static var filterAge: String { L10n.string("people.filterAge", "Age range") }
+        /// Any
+        public static var filterAny: String { L10n.string("people.filterAny", "Any") }
         /// Close friends
         public static var filterClose: String { L10n.string("people.filterClose", "Close friends") }
+        /// Shared communities
+        public static var filterCommunities: String { L10n.string("people.filterCommunities", "Shared communities") }
+        /// Connected
+        public static var filterConnected: String { L10n.string("people.filterConnected", "Connected") }
+        /// Connections
+        public static var filterConnections: String { L10n.string("people.filterConnections", "Connections") }
         /// Discover
         public static var filterDiscover: String { L10n.string("people.filterDiscover", "Discover") }
+        /// Distance
+        public static var filterDistance: String { L10n.string("people.filterDistance", "Distance") }
+        /// Shared events
+        public static var filterEvents: String { L10n.string("people.filterEvents", "Shared events") }
         /// Following
         public static var filterFollowing: String { L10n.string("people.filterFollowing", "Following") }
+        /// Gender
+        public static var filterGender: String { L10n.string("people.filterGender", "Gender") }
+        /// Met in person
+        public static var filterInPerson: String { L10n.string("people.filterInPerson", "Met in person") }
+        /// Within {distance} km
+        public static func filterKm(distance: String) -> String { L10n.format("people.filterKm", "Within %1$@ km", [L10n.Arg.string(distance)]) }
+        /// Languages
+        public static var filterLanguages: String { L10n.string("people.filterLanguages", "Languages") }
+        /// Maximum age
+        public static var filterMaxAge: String { L10n.string("people.filterMaxAge", "Maximum age") }
+        /// How you met
+        public static var filterMeeting: String { L10n.string("people.filterMeeting", "How you met") }
         /// Connected people
         public static var filterMet: String { L10n.string("people.filterMet", "Connected people") }
+        /// Minimum age
+        public static var filterMinAge: String { L10n.string("people.filterMinAge", "Minimum age") }
         /// Nearby
         public static var filterNearby: String { L10n.string("people.filterNearby", "Nearby") }
+        /// Met online
+        public static var filterOnline: String { L10n.string("people.filterOnline", "Met online") }
+        /// Shared communities or events
+        public static var filterShared: String { L10n.string("people.filterShared", "Shared communities or events") }
         /// Close friends & people you met
         public static var groupConnections: String { L10n.string("people.groupConnections", "Close friends & people you met") }
         /// SocialHub account
@@ -6761,6 +6799,62 @@ extension L10n {
         public static var savedOnlyDevice: String { L10n.string("people.savedOnlyDevice", "Saved only on this device.") }
         /// Searching…
         public static var searching: String { L10n.string("people.searching", "Searching…") }
+        /// Choose an approximate city. Your street address is never needed.
+        public static var setupApproximate: String { L10n.string("people.setupApproximate", "Choose an approximate city. Your street address is never needed.") }
+        /// Add your birth year first to filter by age
+        public static var setupBirthYear: String { L10n.string("people.setupBirthYear", "Add your birth year first to filter by age") }
+        /// Birth year
+        public static var setupBirthYearLabel: String { L10n.string("people.setupBirthYearLabel", "Birth year") }
+        /// Add your approximate location first to filter by distance
+        public static var setupCity: String { L10n.string("people.setupCity", "Add your approximate location first to filter by distance") }
+        /// City
+        public static var setupCityLabel: String { L10n.string("people.setupCityLabel", "City") }
+        /// Copy from public
+        public static var setupCopy: String { L10n.string("people.setupCopy", "Copy from public") }
+        /// Edit profile details
+        public static var setupEdit: String { L10n.string("people.setupEdit", "Edit profile details") }
+        /// Add your gender first to filter by gender
+        public static var setupGender: String { L10n.string("people.setupGender", "Add your gender first to filter by gender") }
+        /// Describe your gender
+        public static var setupGenderDescription: String { L10n.string("people.setupGenderDescription", "Describe your gender") }
+        /// Add your interests first to filter by interests
+        public static var setupInterests: String { L10n.string("people.setupInterests", "Add your interests first to filter by interests") }
+        /// Check the value and try again.
+        public static var setupInvalid: String { L10n.string("people.setupInvalid", "Check the value and try again.") }
+        /// Add your languages first to filter by languages
+        public static var setupLanguages: String { L10n.string("people.setupLanguages", "Add your languages first to filter by languages") }
+        /// Languages (separate with commas)
+        public static var setupLanguagesLabel: String { L10n.string("people.setupLanguagesLabel", "Languages (separate with commas)") }
+        /// Man
+        public static var setupMan: String { L10n.string("people.setupMan", "Man") }
+        /// Non-binary
+        public static var setupNonBinary: String { L10n.string("people.setupNonBinary", "Non-binary") }
+        /// Leave blank to remove this field.
+        public static var setupNone: String { L10n.string("people.setupNone", "Leave blank to remove this field.") }
+        /// Your birth year is used for age filtering. Age is estimated from the year.
+        public static var setupOnlyFiltering: String { L10n.string("people.setupOnlyFiltering", "Your birth year is used for age filtering. Age is estimated from the year.") }
+        /// Prefer not to say
+        public static var setupPreferNotToSay: String { L10n.string("people.setupPreferNotToSay", "Prefer not to say") }
+        /// Private
+        public static var setupPrivate: String { L10n.string("people.setupPrivate", "Private") }
+        /// Encrypted and shared only with people you've met in person.
+        public static var setupPrivateHint: String { L10n.string("people.setupPrivateHint", "Encrypted and shared only with people you've met in person.") }
+        /// Public
+        public static var setupPublic: String { L10n.string("people.setupPublic", "Public") }
+        /// Sign in to add details to your public profile.
+        public static var setupPublicAccount: String { L10n.string("people.setupPublicAccount", "Sign in to add details to your public profile.") }
+        /// Shown on your public profile.
+        public static var setupPublicHint: String { L10n.string("people.setupPublicHint", "Shown on your public profile.") }
+        /// Save
+        public static var setupSave: String { L10n.string("people.setupSave", "Save") }
+        /// Self-describe
+        public static var setupSelfDescribe: String { L10n.string("people.setupSelfDescribe", "Self-describe") }
+        /// What you share
+        public static var setupTitle: String { L10n.string("people.setupTitle", "What you share") }
+        /// Choose a recognized city.
+        public static var setupUnknownCity: String { L10n.string("people.setupUnknownCity", "Choose a recognized city.") }
+        /// Woman
+        public static var setupWoman: String { L10n.string("people.setupWoman", "Woman") }
         /// Street and number
         public static var streetPlaceholder: String { L10n.string("people.streetPlaceholder", "Street and number") }
         /// People

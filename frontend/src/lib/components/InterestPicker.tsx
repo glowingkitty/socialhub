@@ -24,6 +24,8 @@ interface Props {
   /** Start with this search (previews). */
   initialQuery?: string;
   initialCategory?: string;
+  /** People profile setup edits one audience at a time. */
+  audience?: OwnInterest["visibility"];
 }
 
 /**
@@ -31,7 +33,7 @@ interface Props {
  * browse by category, choose public or private for each one, and add up to five of your own
  * tags, each checked against the community guidelines before it is added.
  */
-export default function InterestPicker({ value, onChange, mode = "profile", allowPublic = true, checkTag, initialQuery = "", initialCategory }: Props) {
+export default function InterestPicker({ value, onChange, mode = "profile", allowPublic = true, checkTag, initialQuery = "", initialCategory, audience }: Props) {
   useLanguage();
   const id = useId();
   const gathering = mode === "gathering";
@@ -44,7 +46,7 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
   const customCount = value.length - curatedCount;
   const limit = gathering ? MAX_GATHERING_INTERESTS : MAX_INTERESTS;
   const selected = new Set(value.map((item) => matchKey(item.key)));
-  const defaultVisibility: OwnInterest["visibility"] = gathering || allowPublic ? "public" : "private";
+  const defaultVisibility: OwnInterest["visibility"] = audience ?? (gathering || allowPublic ? "public" : "private");
 
   const trimmed = normalizeTag(query);
   const results = searchInterests(trimmed);
@@ -75,7 +77,7 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
     if (problem) return setMessage({ text: problem, alert: true });
     if (customCount >= MAX_CUSTOM_TAGS) return setMessage({ text: t("interests.tooManyCustomTags", { count: MAX_CUSTOM_TAGS }), alert: true });
     // Your own tags start private: only people you've met see them until you make one public.
-    const visibility: OwnInterest["visibility"] = "private";
+    const visibility: OwnInterest["visibility"] = audience ?? "private";
     setBusy(trimmed);
     setMessage({ text: t("interests.checkingTag"), alert: false });
     try {
@@ -138,7 +140,7 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
             return (
               <li key={item.key} className="ip-item" data-interest={item.key} data-visibility={gathering ? undefined : item.visibility} data-component="InterestPicker">
                 <span className="ip-item-label">{label}{isCustom(item.key) ? <small> {t("interests.yourTagMarker")}</small> : null}</span>
-                {gathering ? null : (
+                {gathering || audience ? null : (
                   <button type="button" className="ip-visibility" disabled={!!busy || (!isPublic && !allowPublic)}
                     aria-label={t(isPublic ? "interests.a11yMakePrivate" : "interests.a11yMakePublic", { label })}
                     title={!allowPublic ? t("interests.publicNeedsAccount") : undefined}
@@ -157,7 +159,7 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
       ) : (
         <p className="ip-empty" data-component="InterestPicker">{gathering ? t("interests.emptyGathering") : t("interests.emptyProfile")}</p>
       )}
-      {gathering ? null : (
+      {gathering || audience ? null : (
         <p className="ip-legend" data-component="InterestPicker">
           <span><GlobeGlyph /> {t("interests.legendPublic")}</span>
           <span><LockGlyph /> {t("interests.legendPrivate")}</span>

@@ -538,5 +538,8 @@
   "removeTag": "Remove tag {label}",
   "tagsSuggested": "Suggested from what you wrote",
   "tagPrompt": "Add a tag",
-  "addTag": "Add tag"
+  "addTag": "Add tag",
+  "nameLgbtq": "LGBTQ+",
+  "nameDisabilityCommunity": "Disability community",
+  "nameFaithCommunities": "Faith communities"
 }

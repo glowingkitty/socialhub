@@ -73,6 +73,7 @@ import EventsPage from "./EventsPage";
 import HomeAddressInput from "#lib/components/HomeAddressInput";
 import ProfileCards from "#lib/components/ProfileCards";
 import PrivateMessengers from "#lib/components/PrivateMessengers";
+import { allowedProfile, genderLabel } from "#lib/people-filters";
 import OwnAbout from "#lib/components/OwnAbout";
 import StoryView from "#lib/components/StoryView";
 import { mergeStory } from "#lib/about-story";
@@ -236,6 +237,7 @@ export default function ProfilePage({
   ) : null;
   /** You share a group with them right now (it vouches for a one-to-one chat with a guest). */
   const sharesGroup = demo.conversations.some((chat) => !!chat.group && chat.personIds.includes(person.id));
+  const filterProfile = allowedProfile(person, connectedView && person.meetingKind !== "online");
   const aboutText = (connectedView ? person.privateAbout || person.publicAbout || person.about : aboutPerson.publicAbout || (person.publicDirectory || own ? "" : person.about)) ?? "";
   const aboutCity = (connectedView ? person.privateHomeCity || person.homeCity || person.location : own && publicProfile ? ownPublic.city ?? "" : person.homeCity || person.location) ?? "";
   // Your own public view: what everyone sees (public text and links).
@@ -742,11 +744,15 @@ export default function ProfilePage({
                       mine={ownMatchKeys(demo.me)}
                       own={own}
                     />
-                    {aboutCity ? (
+                    {filterProfile.gender && filterProfile.gender.kind !== "preferNotToSay" ? (
+                      <p className="sc-profilepage">{filterProfile.gender.description || genderLabel(filterProfile.gender.kind)}</p>
+                    ) : null}
+                    {filterProfile.languages?.length ? <p className="sc-profilepage">{filterProfile.languages.join(", ")}</p> : null}
+                    {filterProfile.city || aboutCity ? (
                       <>
                         <div className="sc-profilepage divider"></div>
                         <p className="sc-profilepage muted about-city">
-                          {person.country && !aboutCity.includes(",") ? t("story.fromCityCountry", { city: aboutCity, country: person.country }) : t("story.fromCity", { city: aboutCity })}
+                          {filterProfile.city ? t("story.fromCity", { city: filterProfile.city }) : person.country && !aboutCity.includes(",") ? t("story.fromCityCountry", { city: aboutCity, country: person.country }) : t("story.fromCity", { city: aboutCity })}
                         </p>
                       </>
                     ) : null}
