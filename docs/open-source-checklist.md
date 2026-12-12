@@ -4,7 +4,19 @@ Status: **not public, not scheduled.** Marco decides when SocialHub goes public.
 do not change the repo's visibility, publish a copy, or add a LICENSE file. Decisions from
 23 Nov 2026: AGPL-3.0 (not Apache-2.0) and no third-party, licensed or AI-generated media.
 
-Work through this list right before going public. Each item names its proof.
+Use this checklist to prepare the publication candidate. Keep audit reports, backup mirrors
+and rescue bundles in private storage outside Git.
+
+## Completed on private main
+
+- [x] Rewrote private `main` at `aa2c7450` to remove the original set of demo media, proof frames
+      and recordings from reachable history. The one authorized force-push completed.
+- [x] Reduced the private remote to `main` only. Private mirrors and verified rescue bundles
+      preserve the old history and unmerged work.
+- [x] Removed 12 private Watch wireframes and three internal PDFs from the current tree at
+      `07100062`, and replaced hard-coded dev-host locations in affected docs.
+- [x] Passed the tree preflight (`scripts/prepare-public.sh --apply`) on private `main` at
+      `aea0f012`. This check covered the files in that revision's tree.
 
 ## 1. Licence
 - [ ] Marco picks `AGPL-3.0-only` or `AGPL-3.0-or-later` ([licence report](reports/licence-agpl.md)).
@@ -22,25 +34,29 @@ Work through this list right before going public. Each item names its proof.
 - [ ] Review [the media inventory](reports/media-inventory.md). Every row is either
       original-by-Marco or generated-by-project-code, or it is listed for removal.
 - [ ] `scripts/prepare-public.sh` (dry run) lists what it would remove. Check the list.
-- [ ] `scripts/prepare-public.sh --apply` removes all non-original media, switches the demo to
-      media-off mode and checks the tree. It must exit 0.
+- [ ] Run `scripts/prepare-public.sh --apply` on the publication candidate. Confirm the
+      listed removals and a zero exit status.
 - [ ] After applying the removal manifest, regenerate the Apple fixture export with
       `node frontend/scripts/export-apple-fixtures.mjs` using the remaining assets.
 - [ ] In E2B, web tests and screenshot baselines pass in media-off mode
-      (`scripts/e2b.sh playwright`, `scripts/e2b.sh frontend`).
-- [ ] On the Mac, Apple UI tests pass in media-off mode
-      (`apple/scripts/mac-check.sh --media none`) and the Apple asset catalog carries only original assets.
+      (`scripts/e2b.sh --media none playwright`, `scripts/e2b.sh --media none frontend`).
+- [ ] Confirm the Apple asset catalog carries only original assets. Once the public repo is
+      enabled, verify Apple UI tests in media-off mode through the GitHub Apple queue.
 
-## 3. Git history
-The removed media, any secrets and the dev-server details are still in the existing history.
-Deleting them in a new commit is not enough.
-- [ ] Preferred: publish a **fresh public repo** with one squashed initial commit made from the
-      cleaned tree. The private repo stays private as the archive.
-- [ ] Alternative, only if Marco approves rewriting history: `git filter-repo` to drop the media
-      paths and secrets from every commit. Then re-check with the scans below.
-- [ ] Scan the tree and the history that will be published: `gitleaks detect` (or equivalent) for
-      secrets, and the private patterns in `scripts/prepare-public.sh` (webhook URLs, dev-server
-      paths and hostnames, tunnel names, private repo/account names, personal emails).
+## 3. Remaining history exposure
+
+The 12 Watch wireframes and three internal PDFs removed from the current tree are still
+reachable in private `main` history. The audit also found old dev-host references in historical
+changes to 10 paths. Resolve these findings before publishing any history.
+
+- [ ] Prepare a publication history that excludes the 15 assets and old dev-host references.
+      Keep a fresh, squashed publication candidate as the preferred option. Keep the existing
+      repository private while reviewing the candidate. A further remote history rewrite
+      requires a separate owner decision.
+- [ ] From a fresh clone of the exact publication candidate, confirm the flagged assets and
+      dev-host references are absent. Scan the tree and all reachable history with Gitleaks or
+      an equivalent tool. Check for webhook URLs, hostnames, tunnel names, private account and
+      repo names, personal emails and other credentials. Keep scan output private.
 
 ## 4. Secrets and dev-server details
 - [ ] No `.env`, `.local/`, `.tools/`, `test-results/` or proof captures are tracked.
@@ -57,10 +73,14 @@ Deleting them in a new commit is not enough.
 - [ ] Remove the development-only credentials in `compose.yaml`, `.env.example` and
       `infra/garage.toml`, or keep them clearly marked as local-only.
 
-## 5. CI for the public repo
-- [ ] Decide whether the public repo uses GitHub Actions (free for public repos). If yes, Marco
-      lifts the rule in AGENTS.md "Testing and CI", restores triggers, sets `SOCIALHUB_ACTIONS`
-      and decides separately about macOS runners. Until then, tests run in E2B and on the Mac only.
+## 5. CI and Apple verification
+
+- [ ] While SocialHub is private, use web and E2B checks. Skip simulator and macOS app checks.
+- [ ] After Marco approves public visibility and enables GitHub Actions for the public repo,
+      restore the approved triggers and set `SOCIALHUB_ACTIONS`. Submit Apple simulator and macOS
+      app checks through the shared GitHub Apple queue and record the result for the tested revision.
+- [ ] Use the build Mac for queued TestFlight or App Store releases and expressly requested
+      checks on connected physical devices.
 
 ## 6. Boundary check
 - [ ] The OpenMates repo contains nothing about SocialHub (`git grep -i socialhub` there is
