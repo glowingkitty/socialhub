@@ -22,7 +22,9 @@ extension View {
     func interactivePop(enabled: Bool, changed: @escaping (CGFloat) -> Void,
                         ended: @escaping (CGFloat, CGFloat) -> Void) -> some View {
 #if os(iOS)
-        highPriorityGesture(EdgePan(enabled: enabled, changed: changed, ended: ended))
+        // A UIKit recognizer attaches with gesture(_:) (highPriorityGesture takes only SwiftUI
+        // gestures); its delegate below gives it priority over scroll views and row swipes.
+        gesture(EdgePan(enabled: enabled, changed: changed, ended: ended))
 #else
         gesture(DragGesture(minimumDistance: 12)
             .onChanged { value in
