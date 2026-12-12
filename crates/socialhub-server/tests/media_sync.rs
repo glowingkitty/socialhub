@@ -380,6 +380,9 @@ fn policy_op_matches_the_defaults() {
             .unwrap()
             .to_owned()
     };
+    assert_eq!(p(&mut core, "pdf_preview", 0, "cellular", true), "auto");
+    assert_eq!(p(&mut core, "pdf_preview", 0, "wifi", false), "tap");
+    assert_eq!(p(&mut core, "pdf_preview", 0, "offline", true), "tap");
     assert_eq!(p(&mut core, "image", 1000, "cellular", true), "auto");
     assert_eq!(p(&mut core, "video", 1000, "cellular", true), "tap");
     assert_eq!(p(&mut core, "video", 1000, "wifi", true), "auto");

@@ -144,10 +144,12 @@ extension AppModel {
     }
 
     /// Publishing and saving are one server transaction. A failed request keeps the form open.
-    func addSpace(id: String, title: String, location: String, interests: [String], otherPlaces: [String]) async throws {
+    func addSpace(id: String, title: String, location: String, interests: [String], otherPlaces: [String],
+                  city: String, category: String, hours: String, description: String) async throws {
         if let live = guest.live {
             guard live.isSignedIn else { throw CoreError.accountRequired }
-            try await live.createSpace(title, address: location, interests: interests, meetingPlaces: otherPlaces, id: id)
+            try await live.createSpace(title, address: location, interests: interests, meetingPlaces: otherPlaces, id: id,
+                                       city: city, category: category, hours: hours, description: description)
             refreshSpaces()
             notify(L10n.Shell.spaceAdded)
             return

@@ -63,6 +63,9 @@ pub fn media_policy(
     if !known || network == "offline" || size > BIG_FILE {
         return "tap";
     }
+    if kind == "pdf_preview" {
+        return "auto";
+    }
     let kind = setting_type(kind);
     let network = if network == "wifi" {
         "wifi"
@@ -459,6 +462,18 @@ impl<T: Transport> Client<T> {
         let mut wanted = vec![];
         let mut items = serde_json::Map::new();
         for item in self.media_items(None)?.as_array().into_iter().flatten() {
+            // The chat downloads the lightweight preview. The original is requested when opened.
+            if item["kind"] == "file"
+                && (item["mime"]
+                    .as_str()
+                    .is_some_and(|mime| mime.eq_ignore_ascii_case("application/pdf"))
+                    || item["filename"]
+                        .as_str()
+                        .and_then(|name| name.rsplit_once('.'))
+                        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("pdf")))
+            {
+                continue;
+            }
             let (chat, message, index) = (
                 text(&item["chat"])?,
                 text(&item["message"])?,

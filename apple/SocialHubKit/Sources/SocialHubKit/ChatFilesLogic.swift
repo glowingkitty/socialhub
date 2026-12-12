@@ -146,7 +146,11 @@ public enum ChatFilesLogic {
         return .file
     }
     public static func isPdf(_ item: ChatMedia) -> Bool {
-        item.kind == .file && (ext(item.filename ?? "") == "pdf" || item.mime == "application/pdf")
+        item.kind == .file && isPdf(filename: item.filename, mime: item.mime)
+    }
+
+    public static func isPdf(filename: String?, mime: String?) -> Bool {
+        ext(filename ?? "") == "pdf" || mime?.lowercased() == "application/pdf"
     }
 
     private static let mimes: [String: String] = ["pdf": "application/pdf", "zip": "application/zip", "txt": "text/plain", "csv": "text/csv",

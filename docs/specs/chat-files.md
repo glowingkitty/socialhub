@@ -115,13 +115,14 @@ Owner request: Marco, 30 Nov 2026. Web (`frontend/src/lib/voice-session.ts`,
   the filename, file size, page count and download or share action below. Older messages keep
   their original preview resolution. Short, readable PDFs can also get an optional summary
   when a local model is already available. Summary text travels in the encrypted chat body
-  and appears with the card without opening the original. On web, DOCX and PPTX previews paint document text and XLSX/CSV previews
-  paint worksheet cells in a static snapshot. On Apple, Quick Look Thumbnailing renders supported
-  documents. A clean file card with the name, size and type icon covers unsupported, larger than
-  damaged and locked files. The original size limit is 10 MiB for documents and 100 MiB
+  and appears with the card without opening the original. On web, DOCX and PPTX previews paint
+  document text and XLSX/CSV previews paint worksheet cells in a static snapshot. On Apple, Quick
+  Look Thumbnailing renders supported non-PDF documents. The file card shows a type icon when a
+  file is unsupported, damaged or locked. The original size limit is 10 MiB for documents and 100 MiB
   for other chat files.
 - Chat thumbnails are uploaded as their own encrypted media object and referenced inside the
-  encrypted message. The receiver can fetch the thumbnail before requesting the full document.
+  encrypted message. Devices fetch PDF thumbnails automatically for known senders. They fetch
+  the original on opening or downloading it.
   The title shown is the chosen filename. Embedded title and author fields are never copied to
   the message. Audio and legacy file messages keep working without a thumbnail.
 - SVG attachments go through a static drawing allowlist. Scripts, event handlers, external

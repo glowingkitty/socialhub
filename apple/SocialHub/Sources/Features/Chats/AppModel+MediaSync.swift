@@ -177,7 +177,11 @@ extension AppModel {
                 continue
             }
             // A chat not on screen yet counts as unknown: it waits for the next pass (or a tap).
-            let known = state.conversations.first { $0.id == item.chat }.map(mediaKnown) ?? false
+            let known = item.mine || state.conversations.first { $0.id == item.chat }.map(mediaKnown) == true
+            if item.isPdf {
+                if known, item.thumbnail, !store.has(item.chat, item.message, item.index, .thumb) { queue.append(item) }
+                continue
+            }
             let decision = "\(item.kind.rawValue)|\(item.size > MediaSyncLogic.bigFile)|\(known)"
             let auto: Bool
             if let cached = decisions[decision] {
@@ -195,36 +199,41 @@ extension AppModel {
         await withTaskGroup(of: Void.self) { group in
             for _ in 0..<Self.mediaConcurrency {
                 guard let item = next.next() else { break }
-                group.addTask { await self.downloadMediaItem(item) }
+                group.addTask { await self.downloadMediaItem(item, automatic: true) }
             }
             while await group.next() != nil {
                 guard MediaNetworkMonitor.shared.network != .offline, let item = next.next() else { continue }
-                group.addTask { await self.downloadMediaItem(item) }
+                group.addTask { await self.downloadMediaItem(item, automatic: true) }
             }
         }
     }
 
-    /// Every needed size of one item into the store, then the acknowledgement.
+    /// Store the requested sizes. A PDF preview alone never acknowledges the original.
     @discardableResult
-    func downloadMediaItem(_ item: MediaSyncItem) async -> Bool {
+    func downloadMediaItem(_ item: MediaSyncItem, automatic: Bool = false) async -> Bool {
         guard let live = guest.live else { return false }
         let store = mediaStore
         let at = item.at ?? state.conversations.first { $0.id == item.chat }?.messages.first { $0.id == item.message }?.sentAt ?? Date()
-        for part in MediaSyncLogic.neededParts(item.kind, thumbnail: item.thumbnail) where !store.has(item.chat, item.message, item.index, part) {
+        let required = MediaSyncLogic.neededParts(item.kind, thumbnail: item.thumbnail)
+        let parts = automatic ? item.automaticParts : required
+        for part in parts where !store.has(item.chat, item.message, item.index, part) {
             do {
                 let data = try await live.chatMedia(item.chat, message: item.message, index: item.index, part: part)
                 try await Task.detached(priority: .utility) {
                     try store.write(data, chat: item.chat, message: item.message, index: item.index, part: part, kind: item.kind, at: at)
                 }.value
             } catch {
-                mediaSync.skipped.insert(item.key)
-                if MediaSyncLogic.isGone(error) { ChatMediaCache.shared.unavailable.insert(item.key) }
+                let gone = MediaSyncLogic.isGone(error)
+                if !automatic || !item.isPdf || gone { mediaSync.skipped.insert(item.key) }
+                if gone { ChatMediaCache.shared.unavailable.insert(item.key) }
                 mediaSyncLog.error("media download failed: \((error as? CoreError)?.code ?? "error", privacy: .public)") // i18n-ignore: OSLog diagnostic
                 return false
             }
         }
         mediaSync.storeRevision += 1
-        await acknowledge(item.chat, item.message, item.index)
+        if store.isComplete(item.chat, item.message, item.index, kind: item.kind, thumbnail: item.thumbnail), !store.isAcked(item.key) {
+            await acknowledge(item.chat, item.message, item.index)
+        }
         ChatMediaCache.shared.arrive(item.key)
         return true
     }

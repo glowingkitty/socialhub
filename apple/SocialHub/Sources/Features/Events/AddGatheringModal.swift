@@ -10,6 +10,10 @@ struct AddGatheringModal: View {
     @State private var title = ""
     @State private var location = ""
     @State private var otherPlaces = ""
+    @State private var city = ""
+    @State private var category = ""
+    @State private var hours = ""
+    @State private var description = ""
     @State private var saving = false
     @State private var error: String?
     @State private var requestId = UUID().uuidString.lowercased()
@@ -56,6 +60,12 @@ struct AddGatheringModal: View {
                 ItemTextField(label: L10n.Spaces.otherMeetingPlaces, identifier: "community-other-places",
                               text: $otherPlaces, limit: 2700, multiline: true)
                 ItemHint(text: L10n.Spaces.addressPerLine)
+                if model.guest.isLive {
+                    ItemTextField(label: L10n.Shell.city, identifier: "add-space-city", text: $city, limit: 120)
+                    ItemTextField(label: L10n.Shell.category, identifier: "add-space-category", text: $category, limit: 80)
+                    ItemTextField(label: L10n.Shell.hours, identifier: "add-space-hours", text: $hours, limit: 200)
+                    ItemTextField(label: L10n.Shell.description, identifier: "add-space-description", text: $description, limit: 4000, multiline: true)
+                }
                 VStack(alignment: .leading, spacing: 10) {
                     Text(L10n.Events.interestsOptional).font(.lexend(14.4)).foregroundStyle(theme.ink)
                         .accessibilityAddTraits(.isHeader)
@@ -75,9 +85,6 @@ struct AddGatheringModal: View {
                 .accessibilityIdentifier("add-gathering-submit")
                 .disabled(saving || !valid)
                 .opacity(saving || !valid ? 0.6 : 1)
-                if model.guest.isLive {
-                    ItemHint(text: L10n.Shell.visibleSignedIn)
-                }
                 if let error {
                     Text(error).font(.lexend(12.8)).foregroundStyle(theme.ink)
                         .accessibilityIdentifier("add-gathering-error")
@@ -89,6 +96,7 @@ struct AddGatheringModal: View {
         .onChange(of: location) { _, _ in resetRequest() }
         .onChange(of: otherPlaces) { _, _ in resetRequest() }
         .onChange(of: interests) { _, _ in resetRequest() }
+        .onChange(of: [city, category, hours, description]) { _, _ in resetRequest() }
         .padding(30)
         .background(RoundedRectangle(cornerRadius: 25, style: .continuous).fill(theme.page))
         .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
@@ -153,7 +161,9 @@ struct AddGatheringModal: View {
         Task { @MainActor in
             defer { saving = false }
             do {
-                try await model.addSpace(id: id, title: name, location: address, interests: tags, otherPlaces: Array(places.prefix(9)))
+                try await model.addSpace(id: id, title: name, location: address, interests: tags,
+                                         otherPlaces: Array(places.prefix(9)), city: city, category: category,
+                                         hours: hours, description: description)
                 close()
             } catch {
                 self.error = CoreErrors.message(error)

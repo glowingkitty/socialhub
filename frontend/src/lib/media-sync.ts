@@ -12,6 +12,7 @@ import { backend } from "./backend";
 import { REAL_BACKEND } from "./backend/mode";
 import { demo } from "./demo";
 import { t } from "#lib/i18n";
+import { isPdf } from "./chat-files";
 import { isGroup } from "./group-chats";
 import { changed, observable } from "./store";
 import type { AutoDownloadSettings, AutoDownloadType } from "./backend/types";
@@ -178,6 +179,7 @@ const asking = new Set<string>();
  */
 function demoPolicy(kind: string, size: number, network: string, settings: AutoDownloadSettings, known: boolean): "auto" | "tap" {
   if (!known || network === "offline" || size > BIG_FILE_BYTES) return "tap";
+  if (kind === "pdf_preview") return "auto";
   const type: AutoDownloadType = kind === "audio" ? "voice" : kind === "image" ? "photo" : kind === "video" ? "video" : "file";
   return settings[type][network === "wifi" ? "wifi" : "cellular"] ? "auto" : "tap";
 }
@@ -193,7 +195,7 @@ export function mediaPolicy(chat: Conversation, message: Message, index: number,
   const known = chatKnown(chat);
   const network = currentNetwork();
   const settings = effectiveSettings();
-  const kind = documentPreview ? "image" : item.kind;
+  const kind = !documentPreview ? item.kind : isPdf(item.filename, item.mime) ? "pdf_preview" : "image";
   const size = documentPreview ? 0 : item.size ?? 0;
   const sync = backend().chats?.mediaSync;
   if (!sync) return demoPolicy(kind, size, network, settings, known);
