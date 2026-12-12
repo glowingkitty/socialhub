@@ -136,7 +136,7 @@ On the 16-core dev host cargo runs 16 parallel rustc jobs, so the peaks there ar
 
 ## Gap found at 18:20 UTC: the main checkout's hooks are stale
 
-Chats that start in the main checkout (`/home/superdev/projects/socialhub`, still at `c80e85b3` with
+Chats that start in the main checkout (`<socialhub-worktree>`, still at `c80e85b3` with
 other chats' staged changes) ran the old Bash guard. One of them started a local staging image build
 with an old `.local/staging/deploy-*.sh` script (left to finish, since it held the lock). The main
 checkout's `.claude/hooks/test-guard.sh` was replaced in the working tree with origin/main's copy, and

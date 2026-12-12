@@ -44,7 +44,7 @@ Deleting them in a new commit is not enough.
 
 ## 4. Secrets and dev-server details
 - [ ] No `.env`, `.local/`, `.tools/`, `test-results/` or proof captures are tracked.
-- [ ] Remove or neutralise dev-server specifics: `/home/superdev` paths, the zellij/Remote Control
+- [ ] Remove or neutralise dev-server specifics: `<dev-home>` paths, the zellij/Remote Control
       setup (`scripts/claude-remote.sh`), the lifecycle-marker bridge in `scripts/discord-notify.sh`
       (and the Discord fallback to a sibling checkout), and the E2B runner wrapper's default paths
       (`scripts/e2b.sh`). Also strip the agent instructions that only make sense on the dev server

@@ -19,6 +19,8 @@ while IFS= read -r path; do
   case "$path" in
     frontend/static/images/*|frontend/static/media/*|frontend/static/stickers/*|frontend/static/proof/*|\
     frontend/src/lib/demo-media-files.ts|apple/SocialHub/Resources/Media/*|\
+    docs/design/watch-wireframes/*.png|docs/reports/misuse-threat-assessment-summary.pdf|\
+    docs/reports/naming-round-4.pdf|docs/reports/naming-round-5.pdf|\
     apple/SocialHub/Resources/Assets.xcassets/Photos/*.imageset/*|\
     apple/SocialHub/Resources/Assets.xcassets/Stickers/*.imageset/*) ;;
     *) printf 'Invalid manifest path: %s\n' "$path" >&2; exit 2 ;;
@@ -49,13 +51,23 @@ if [[ -n "$sensitive_files" ]]; then
 fi
 
 # Report paths only. A dedicated history scan is also required before public release.
-scan_patterns='https?://((canary|ptb)\.)?discord(app)?\.com/api/webhooks/[0-9]+/|-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-[A-Za-z0-9_-]{30,}|/home/superdev|/tmp/claude-[0-9]+|/home/user/socialhub'
-if git grep --cached -IliE -e "$scan_patterns" -- . ':!scripts/prepare-public.sh'; then
+scan_patterns='https?://((canary|ptb)\.)?discord(app)?\.com/api/webhooks/[0-9]+/|-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|(^|[^[:alnum:]_-])sk-[A-Za-z0-9_-]{30,}|/home/superdev|/tmp/claude-[0-9]+|/home/user/socialhub'
+# Strip only the exact synthetic URL in each reviewed fixture. A different
+# endpoint or a credential elsewhere on the same line still fails the scan.
+scan_results="$(
+  { git grep --cached -IniE -e "$scan_patterns" -- . ':!scripts/prepare-public.sh' || [[ $? -eq 1 ]]; } |
+    sed -E '
+      /^crates\/socialhub-server\/src\/crosspost\/direct\.rs:[0-9]+:/s@https://discord\.com/api/webhooks/12345/synthetic_webhook_token"@"@
+      /^frontend\/scripts\/proof-steps\/direct-channels\.mjs:[0-9]+:/s@https://discord\.com/api/webhooks/123456789/synthetic-webhook"@"@
+      /^frontend\/tests\/components\/crosspost\.spec\.ts:[0-9]+:/s@https://discord\.com/api/webhooks/1234567890/synthetic-webhook-secret([^[:alnum:]_-]|$)@\1@
+    ' |
+    { rg -i -e "$scan_patterns" || [[ $? -eq 1 ]]; } |
+    sed -E 's/:[0-9]+:.*$//' | sort -u
+)"
+if [[ -n "$scan_results" ]]; then
+  printf '%s\n' "$scan_results"
   printf 'Review the paths above for secrets, webhook URLs or dev-server details.\n'
   scan_status=1
-else
-  grep_status=$?
-  (( grep_status == 1 )) || exit "$grep_status"
 fi
 
 printf '\nReview unresolved media origins and follow docs/open-source-checklist.md.\n'

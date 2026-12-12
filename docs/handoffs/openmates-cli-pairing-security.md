@@ -2,7 +2,7 @@
 
 **Historical handoff; do not execute as a current fix instruction.** This document records findings against the 2026-09-27 v1 implementation. A 2026-10-11 read-only check of the local OpenMates tree found a new v2 PAKE pairing flow in `frontend/packages/pairing-crypto/src/index.ts` and `backend/core/api/app/routes/auth_routes/auth_pair_v2.py`; the old `auth_pair.py` rejects v1 with HTTP 426. The v2 source says the relay does not receive the PIN or clear account key. This is a source correction, not a deployed-system or security-audit result. Any new OpenMates review should inspect and test v2 afresh, including whether all clients/deployments have retired v1.
 
-Copy the instruction below into a separate chat working in `/home/superdev/projects/OpenMates`. This is a security handoff from SocialHub architecture research, not a request to change OpenMates in the SocialHub chat.
+Copy the instruction below into a separate chat working in `<reference-checkout>`. This is a security handoff from SocialHub architecture research, not a request to change OpenMates in the SocialHub chat.
 
 ## Task for the OpenMates chat
 

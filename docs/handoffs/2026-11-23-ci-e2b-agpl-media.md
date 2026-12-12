@@ -52,11 +52,11 @@ Marco's seven decisions, summarised below. Read AGENTS.md first: its rules now e
 - `E2B web-core passed 98335acedf80 4m52s` (8 real-backend specs)
 - `E2B playwright passed` shards 2/4 (130), 3/4 (105), 4/4 (120); `E2B motion passed 98335acedf80 3m16s` (47)
 - Still running when the chat stopped, result unknown: `rust-test`. Logs are in
-  `/tmp/claude-1001/-home-superdev-projects-socialhub/c2c9b0c2-ea95-4b7a-a7ed-0900d1ee3774/scratchpad/e2b-*.log`.
+  `<temporary-session-dir>/-home-superdev-projects-socialhub/c2c9b0c2-ea95-4b7a-a7ed-0900d1ee3774/scratchpad/e2b-*.log`.
   **Run on the new main commit**: `scripts/e2b.sh rust-test` (first full run; it got as far as
   starting the services), then `scripts/e2b.sh bench` (never run).
 - After that, delete the temporary worktree:
-  `git worktree remove /tmp/claude-1001/-home-superdev-projects-socialhub/c2c9b0c2-ea95-4b7a-a7ed-0900d1ee3774/scratchpad/e2bwt && git branch -D tmp/e2b-suites`.
+  `git worktree remove <temporary-session-dir>/-home-superdev-projects-socialhub/c2c9b0c2-ea95-4b7a-a7ed-0900d1ee3774/scratchpad/e2bwt && git branch -D tmp/e2b-suites`.
 
 ## Open: exact next steps
 1. **E2B runs** above. Fix any failures in `scripts/e2b/*.sh` (not the tests) when they are
@@ -80,7 +80,7 @@ Marco's seven decisions, summarised below. Read AGENTS.md first: its rules now e
    Also not in the repo but worth knowing: the lifecycle supervisor in OpenMates' tests used a
    "socialhub" zellij session name. Check that the generic version still sees the `socialhub` session.
 3. **Media (decision 6): web part partly done, uncommitted.** Worktree
-   `/home/superdev/projects/socialhub/.claude/worktrees/agent-a517254457c52fc15` (branch
+   `<socialhub-worktree>/.claude/worktrees/agent-a517254457c52fc15` (branch
    `worktree-agent-a517254457c52fc15`, based on 6112af2) has uncommitted edits across
    `frontend/src/lib/components/*`, `fixtures.ts`, `stickers.ts`, pages and tests for a media-off mode.
    Planned design: env `VITE_SOCIALHUB_MEDIA=none` plus the runtime override `?media=none|full`.

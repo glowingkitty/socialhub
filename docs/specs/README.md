@@ -70,7 +70,7 @@ The [23 November account-free decision](account-free.md) supersedes earlier writ
 - Stored private files use ciphertext, opaque names and device decryption. Chats are not automatically scanned. Public-post media requires Sightengine safety/moderation and AI detection; private-post media requires AI detection/labels. Selected chat media may be scanned on explicit user request within limits still to be finalized.
 - Reuse suitable OpenMates architecture/reliability lessons; its fixes remain outside this chat. Optional independent-secret recovery remains under consideration alongside default credential recovery.
 - The first technical validation compares OpenMLS and `mls-rs` in one neutral harness against the same cross-client and persistence requirements. This selects neither library in advance.
-- Use these eight specification files; review `/home/superdev/projects/OpenMates` for inspiration without assuming equivalent security requirements.
+- Use these eight specification files; review `<reference-checkout>` for inspiration without assuming equivalent security requirements.
 
 The selected application stack is Rust API/workers/CLI and shared client core, static browser-rendered React/TypeScript/Vite, and native SwiftUI on iOS/iPadOS/macOS/watchOS. No SSR, production Node application server or Python in the target application/tooling. Axum/SQLx now implement the prototype backend. PostgreSQL, S3-compatible storage and rebuildable Dragonfly roles remain; exact deployment and production chat-library selection are open.
 

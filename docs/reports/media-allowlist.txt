@@ -347,3 +347,14 @@ frontend/static/figma/spaces-imgGroup.svg
 frontend/static/figma/spaces-imgGroup1.svg
 frontend/static/figma/spaces-imgRectangle39.png
 frontend/static/figma/spaces-imgRectangle40.svg
+
+# Project-generated PWA icon variants and synthetic stickers from scripts/stickers/make-fixtures.sh.
+frontend/static/pwa/icon-192.png
+frontend/static/pwa/icon-512.png
+frontend/tests/fixtures/stickers/animated-thumb.webp
+frontend/tests/fixtures/stickers/animated.gif
+frontend/tests/fixtures/stickers/cutout.png
+frontend/tests/fixtures/stickers/photo.jpg
+frontend/tests/fixtures/stickers/static-thumb.webp
+frontend/tests/fixtures/stickers/static.webp
+frontend/tests/fixtures/stickers/video-thumb.webp

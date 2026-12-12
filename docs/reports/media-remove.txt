@@ -561,3 +561,20 @@ frontend/static/media/demo-posts/shadow-count.mp4
 frontend/static/media/demo-posts/soup-tally.mp4
 frontend/static/media/demo-posts/steam-lines.mp4
 frontend/static/media/demo-posts/tile-rhythm.mp4
+
+# Private Watch wireframes and internal report attachments.
+docs/design/watch-wireframes/01.png
+docs/design/watch-wireframes/02.png
+docs/design/watch-wireframes/03.png
+docs/design/watch-wireframes/04.png
+docs/design/watch-wireframes/05.png
+docs/design/watch-wireframes/06.png
+docs/design/watch-wireframes/07.png
+docs/design/watch-wireframes/08.png
+docs/design/watch-wireframes/09.png
+docs/design/watch-wireframes/10.png
+docs/design/watch-wireframes/11.png
+docs/design/watch-wireframes/12.png
+docs/reports/misuse-threat-assessment-summary.pdf
+docs/reports/naming-round-4.pdf
+docs/reports/naming-round-5.pdf

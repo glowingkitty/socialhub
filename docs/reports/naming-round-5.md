@@ -6,7 +6,7 @@
 
 Stayyso.com returned no registry record. The double y is inaudible, and Stayso already has hospitality use documented by the UK IPO. [UK IPO decision](https://www.ipo.gov.uk/t-challenge-decision-results/o045925.pdf)
 
-The [round 4 report](naming-round-4.md) and [round 4 PDF](naming-round-4.pdf) retain the original 100 names and rankings. This round adds 50. No domains or handles were reserved.
+The [round 4 report](naming-round-4.md) retains the original 100 names and rankings. This round adds 50. No domains or handles were reserved.
 
 ## Round 4 finalists
 

@@ -4,7 +4,7 @@ Captured on 2026-09-27. The notes below preserve the user's initial product draf
 
 Additional initial direction: CLI, web, and Apple clients; FastAPI suggested for the backend, Dragonfly for memory, and PostgreSQL raised as a database candidate. UI is at wireframe stage. Clarify architecture, then build and test the backend and CLI before implementing the same capabilities in the web app.
 
-Question 1 follow-up: inspect `/home/superdev/projects/OpenMates` for architecture inspiration, especially its client-side encryption. Do not assume that design supplies SocialHub's required end-to-end encryption for chats and private social posts.
+Question 1 follow-up: inspect `<reference-checkout>` for architecture inspiration, especially its client-side encryption. Do not assume that design supplies SocialHub's required end-to-end encryption for chats and private social posts.
 
 ## Architecture clarification, 2026-10-24
 

@@ -4,7 +4,7 @@
 
 Checked 2026-10-11, first around 08:23 UTC and refreshed with OpenMates CLI around 08:50, 09:01 and 09:14 UTC, EUR pricing with German tax context. This is a read-only availability snapshot, not a reservation or purchase recommendation.
 
-The initial `openmates apps hosting search_domains` CLI attempts returned HTTP 502, and the dev `/health` endpoint also returned HTTP 502. A later CLI retry succeeded. Its exact-name checks are the primary source for the rows marked **CLI** below. Earlier rows marked **Gandi direct** used Gandi's anonymous exact-name lookup as a fallback, following [OpenMates' Gandi research](/home/superdev/projects/OpenMates/docs/apis/gandi.md). The shop endpoint is undocumented; all statuses and quotes must be rechecked at checkout. The CLI's broad `socialhub` query also generated many irrelevant suggestions, so the shortlist uses exact-name checks.
+The initial `openmates apps hosting search_domains` CLI attempts returned HTTP 502, and the dev `/health` endpoint also returned HTTP 502. A later CLI retry succeeded. Its exact-name checks are the primary source for the rows marked **CLI** below. Earlier rows marked **Gandi direct** used Gandi's anonymous exact-name lookup as a fallback, following OpenMates' Gandi research (`OpenMates/docs/apis/gandi.md`). The shop endpoint is undocumented; all statuses and quotes must be rechecked at checkout. The CLI's broad `socialhub` query also generated many irrelevant suggestions, so the shortlist uses exact-name checks.
 
 | Domain | Source | Lookup status | First registration year, incl. DE tax | First renewal year, incl. DE tax |
 | --- | --- | --- | ---: | ---: |

@@ -1,8 +1,7 @@
 # Apple Watch rebuild: design source
 
-The 12 images in [`docs/design/watch-wireframes/`](../design/watch-wireframes/) are Marco's own
-Figma wireframes and the **source of truth** for the Apple Watch rebuild. View every image before
-building.
+Marco's private Figma wireframes are the design source for the Apple Watch rebuild.
+The images are archived outside this checkout. The screen list below records their order.
 
 | File | Screen |
 | --- | --- |

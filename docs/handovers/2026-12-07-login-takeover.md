@@ -1,6 +1,6 @@
 # Login rework handover
 
-Continue in `/home/superdev/projects/socialhub-auth2fa`, on `auth-2fa`. The main checkout has unrelated work. The original implementation and handover from the Claude chat are in this same worktree. The original local note is `.local/handover-auth-2fa.md`. The continuation, commands, and logs are under `.local/login-takeover/`.
+Continue in `<socialhub-worktree>`, on `auth-2fa`. The main checkout has unrelated work. The original implementation and handover from the Claude chat are in this same worktree. The original local note is `.local/handover-auth-2fa.md`. The continuation, commands, and logs are under `.local/login-takeover/`.
 
 ## Delivered
 
