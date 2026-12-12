@@ -136,8 +136,12 @@ export const STATES = [
     measure: [".detail h1", ".detail .venue", ".conference-back"] },
 
   { id: "people-combined", hash: "people", fresh: true, devices: composerDevices,
-    steps: [{ scroll: '[data-group="connections"] .group-title' }],
-    measure: ['[data-group="connections"] .group-title', '.people-grid', '.profile-card'] },
+    steps: [{ scroll: '[data-group="in-town"] .group-title' }],
+    measure: ['[data-group="in-town"] .group-title', '.people-grid', '.profile-card'] },
+  // "Shown around …" (docs/specs/people-location.md; PeopleLocationUITests).
+  { id: "people-location", hash: "people", fresh: true, devices: composerDevices,
+    click: '[data-testid="people-location-line"]',
+    measure: ['[data-testid="people-location-line"]', '[data-testid="people-location-panel"]', '[data-testid="map-area"]'] },
   { id: "people-combined-map", hash: "people", fresh: true, devices: composerDevices, click: ".map-fab",
     measure: [".people-map", ".people-map-legend", "[data-badge=current]"] },
   { id: "people-current-city-hidden", hash: "people", fresh: true, devices: composerDevices,

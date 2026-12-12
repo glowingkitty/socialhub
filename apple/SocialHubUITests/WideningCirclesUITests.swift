@@ -38,9 +38,9 @@ final class WideningCirclesUITests: SocialHubUITestCase {
 
     func testPeopleListFollowsTheWideningCirclesWithFillerLast() {
         let app = launch()
-        waitFor(text(app, containing: "Close friends nearby"))
+        waitFor(text(app, containing: "In town now"))
         let list = app.scrollViews["people-list"]
-        let other = text(app, containing: "Other people")
+        let other = text(app, containing: "New people")
         for _ in 0..<20 where !other.exists { list.swipeUp() }
         waitFor(other)
         // The old tier wording is gone.

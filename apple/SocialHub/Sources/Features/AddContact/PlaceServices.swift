@@ -38,10 +38,11 @@ final class LocationFetcher: NSObject, CLLocationManagerDelegate {
     private var continuation: CheckedContinuation<CLLocation, Error>?
     private var waitingForAuthorization = false
 
-    override init() {
+    /// `coarse`: reduced accuracy (about 3 km), enough to know the city (people-location.md).
+    init(coarse: Bool = false) {
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.desiredAccuracy = coarse ? kCLLocationAccuracyReduced : kCLLocationAccuracyHundredMeters
     }
 
     /// Location is already allowed (and not switched off for UI tests): a lookup never prompts.
@@ -233,6 +234,39 @@ enum PlaceLookup {
                                postcode: mark.postalCode, city: mark.locality, country: mark.country,
                                latitude: mark.coordinate.latitude, longitude: mark.coordinate.longitude, source: "search")
         }
+    }
+
+    /// City, area ("Mitte") and country of an already coarsened position (people-location.md;
+    /// web `reverseArea`). The system geocoder runs on Apple's services, never ours.
+    static func area(at point: GeoPoint) async -> (city: String, area: String?, country: String?)? {
+        if testing { return testPlaces ? ("Berlin", "Mitte", "Germany") : nil } // i18n-ignore: test fixture or place name format
+        let location = CLLocation(latitude: point.latitude, longitude: point.longitude)
+        guard let mark = try? await CLGeocoder().reverseGeocodeLocation(location).first, let city = mark.locality else { return nil }
+        let area = mark.subLocality.flatMap { $0 == city ? nil : $0 }
+        return (city, area, mark.country)
+    }
+
+    /// A city or a city area for "where you are shown" (web `searchShownPlaces`).
+    static func shownPlaces(_ text: String) async throws -> [(city: String, area: String?, country: String?, point: GeoPoint)] {
+        if testing {
+            guard text.lowercased().hasPrefix("hamb") else { return [] }
+            return [("Hamburg", nil, "Germany", GeoPoint(latitude: 53.5511, longitude: 9.9937)), // i18n-ignore: test fixture or place name format
+                    ("Hamburg", "St. Pauli", "Germany", GeoPoint(latitude: 53.55, longitude: 9.96))] // i18n-ignore: test fixture or place name format
+        }
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = text
+        request.resultTypes = [.address]
+        let response = try await MKLocalSearch(request: request).start()
+        var seen = Set<String>()
+        var options: [(city: String, area: String?, country: String?, point: GeoPoint)] = []
+        for item in response.mapItems {
+            let mark = item.placemark
+            guard let city = mark.locality else { continue }
+            let area = mark.subLocality.flatMap { $0 == city ? nil : $0 }
+            guard seen.insert("\(city)|\(area ?? "")").inserted else { continue }
+            options.append((city, area, mark.country, GeoPoint(latitude: mark.coordinate.latitude, longitude: mark.coordinate.longitude)))
+        }
+        return Array(options.prefix(6))
     }
 
     /// "City, Country" of a position (web `cityAt`).

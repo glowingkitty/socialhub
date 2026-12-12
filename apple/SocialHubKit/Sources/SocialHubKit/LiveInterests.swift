@@ -127,6 +127,12 @@ extension LiveSession {
                 people[index].privateHomeCity = city
                 changed = true
             }
+            // Where they are now, if they share it with people they've met (people-location.md).
+            let now = OwnLocation.Shown.from(wire: result["shared"]["location"])?.city
+            if let index = people.firstIndex(where: { $0.coreId == person.coreId }), people[index].sharedCity != now {
+                people[index].sharedCity = now
+                changed = true
+            }
             // Their About me story's private items (AboutStory.swift).
             let story = StoryItem.list(result["shared"]["story"], visibility: .met)
             if let index = people.firstIndex(where: { $0.coreId == person.coreId }), people[index].privateStory != story {

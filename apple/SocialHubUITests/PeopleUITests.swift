@@ -66,12 +66,18 @@ final class PeopleUITests: SocialHubUITestCase {
 
     func testCombinedPeopleSectionAndCurrentCityLayer() {
         let app = launch()
-        let heading = app.staticTexts["Close friends & people you met"]
+        // Default order (people-location.md): In town now first, people you've met who live here later.
+        // Headings combine kicker and title ("Visiting Berlin, In town now").
+        let inTown = NSPredicate(format: "label CONTAINS %@", "In town now")
+        let heading = app.staticTexts.matching(inTown).firstMatch
         let list = app.scrollViews["people-list"]
         for _ in 0..<4 where !heading.isHittable { list.swipeUp(velocity: .slow) }
         waitFor(heading)
-        XCTAssertEqual(app.staticTexts.matching(identifier: "Close friends & people you met").count, 1)
+        XCTAssertEqual(app.staticTexts.matching(inTown).count, 1)
         XCTAssertFalse(app.staticTexts["Close friends nearby"].exists)
+        let local = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "People you've met who live here")).firstMatch
+        for _ in 0..<20 where !local.exists { list.swipeUp() }
+        waitFor(local)
         snapshot(app, "\(device)-light-people-combined")
 
         app.buttons["toggle-map"].tap()
