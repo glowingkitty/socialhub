@@ -16,6 +16,9 @@ export default async function steps(page, { caption, checkpoint, armWebAudio }) 
   const openLena = async () => {
     await page.getByRole("button", { name: /^Open conversation with Lena(,|$)/ }).first().click();
     await page.getByRole("log", { name: "Messages" }).waitFor();
+    // The "Get notified when Lena replies" card covers the header at first.
+    const notNow = page.getByRole("button", { name: "Not now", exact: true }).first();
+    if (await notNow.isVisible({ timeout: 1500 }).catch(() => false)) await notNow.click();
   };
   await openLena();
   caption("Calling Lena: you hear the ringing tone right away");
