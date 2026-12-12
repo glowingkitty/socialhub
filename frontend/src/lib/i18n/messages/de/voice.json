@@ -46,6 +46,8 @@
   "intelligenceOff": "Apple Intelligence ist ausgeschaltet",
   "intelligencePreparing": "Apple Intelligence wird vorbereitet",
   "readAloud": "Vorlesen",
+  "readAloudAppNote": "Die Vorlesefunktion gibt es in der SocialHub-App für iPhone, iPad und Mac.",
+  "readAloudGetApp": "App holen",
   "speakMessage": "Nachricht vorlesen",
   "stopSpeaking": "Vorlesen stoppen",
   "speechUnavailable": "Das Sprachmodell ist nicht verfügbar.",

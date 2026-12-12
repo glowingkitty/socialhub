@@ -9,7 +9,7 @@ body{margin:0}button,input,textarea,select{font:inherit}button,a,input,textarea,
 .button.primary{background:var(--accent);color:var(--inverse)}.button{background:var(--surface-strong)}.pill{background:var(--accent-soft);color:var(--accent)}.tabs button[aria-selected=true]{background:var(--accent);color:var(--inverse)}.panel{border:1px solid var(--line)}
 
 .modal-backdrop{position:fixed;inset:0;background:#17231f66;backdrop-filter:blur(4px);display:flex;justify-content:center;align-items:center;padding:18px;z-index:100}.modal{position:relative;width:min(100%,520px);max-height:calc(100dvh - 36px);overflow-y:auto;background:var(--page);border:1px solid var(--line);border-radius:25px;padding:30px;box-shadow:0 25px 80px #0003;display:grid;gap:20px}.close{position:absolute;inset-inline-end:13px;top:10px;border-radius:50%;background:var(--surface-soft);width:34px;height:34px;font-size:1.3rem}.modal h2{padding-inline-end:25px}.modal>p{font-size:.9rem;color:var(--muted)}
-dialog.modal{display:grid;margin:auto;border:1px solid var(--line);color:var(--ink);z-index:100}dialog.modal::backdrop{background:#17231f66;backdrop-filter:blur(4px)}
+dialog.modal{display:grid;margin:auto;border:1px solid var(--line);color:var(--ink);z-index:100}dialog.modal::backdrop{background:#17231f66}
 /* All button surfaces share elevation and feedback without changing layout. */
 
 :root :is(button,[role=button],a.button,.bottom-nav a,.my-profile,.switcher a,a.menu-item){

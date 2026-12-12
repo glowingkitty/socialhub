@@ -1440,6 +1440,7 @@ export default function ChatsPage({
                         message={message}
                         animateSend={animatedSends.has(message.id) ? () => animatedSends.delete(message.id) : undefined}
                         own={message.authorId === "me"}
+                        request={!!selected.request}
                         quote={message.pictureReply ? (
                           <PictureQuote reply={message.pictureReply}
                             label={pictureReplyLabel(message.pictureReply, personById(message.pictureReply.owner).name.split(" ")[0], message.authorId === "me", message.pictureReply.owner === "me")} />

@@ -5508,6 +5508,8 @@ export interface MessageParams {
   "voice.prepareFailed": undefined;
   "voice.preview": { "time": string | number };
   "voice.readAloud": undefined;
+  "voice.readAloudAppNote": undefined;
+  "voice.readAloudGetApp": undefined;
   "voice.readyToSend": { "name": string | number };
   "voice.recoverFailed": undefined;
   "voice.resumeRecording": undefined;

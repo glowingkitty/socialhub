@@ -8,6 +8,7 @@ import { messageTime, messageTextParts } from "#lib/message-presentation";
 import { standaloneChatLink } from "#lib/link-preview";
 import "./MessageBubble.css";
 import type { Message } from "#lib/types";
+import ReadAloudApp from "./ReadAloudApp";
 import StickerMessage from "./StickerMessage";
 import ChatLinkCard from "./ChatLinkCard";
 import MentionCard from "./MentionCard";
@@ -30,6 +31,7 @@ interface Props {
   /** Photos and videos (ChatMediaGrid), above the caption. */
   media?: ReactNode;
   quote?: ReactNode;
+  request?: boolean;
   /** Tapping a mentioned space or event opens its page. */
   onMention?: (mention: MessageMention) => void;
   /** Tapping a shared post opens it full screen; events, spaces and projects open their page. */
@@ -56,6 +58,9 @@ export default function MessageBubble(props: Props) {
   // A shared post, event, space or project shows as its card instead of the link
   // (docs/specs/chat-shared-items.md).
   const shared = media ? undefined : messageShared(message);
+  const readAloud = !own && !props.request && !message.deleted && !message.expiry && !message.sticker
+    && !message.callTranscript && !message.callSummary && !!message.text.trim()
+    && !message.media?.some(({ kind }) => kind === "audio");
   return (
       <div
         className={["message-row", own ? "own" : "", avatar ? "has-author" : ""].filter(Boolean).join(" ")}
@@ -123,6 +128,7 @@ export default function MessageBubble(props: Props) {
                 <path d="M12 9v4.4l2.8 1.6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
             ) : null}{time}{edit || message.edited ? <>{" · "}{t("chats.edited")}</> : null}</time>
+          {readAloud && <ReadAloudApp />}
           </div>
         </div>
       </div>

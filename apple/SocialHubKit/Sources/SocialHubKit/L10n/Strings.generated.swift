@@ -10885,6 +10885,10 @@ extension L10n {
         public static func preview(time: String) -> String { L10n.format("voice.preview", "Voice message · %1$@", [L10n.Arg.string(time)]) }
         /// Read aloud
         public static var readAloud: String { L10n.string("voice.readAloud", "Read aloud") }
+        /// Read-aloud is available in the SocialHub app for iPhone, iPad and Mac.
+        public static var readAloudAppNote: String { L10n.string("voice.readAloudAppNote", "Read-aloud is available in the SocialHub app for iPhone, iPad and Mac.") }
+        /// Get the app
+        public static var readAloudGetApp: String { L10n.string("voice.readAloudGetApp", "Get the app") }
         /// Your voice message for {name} is ready to send in the chat.
         public static func readyToSend(name: String) -> String { L10n.format("voice.readyToSend", "Your voice message for %1$@ is ready to send in the chat.", [L10n.Arg.string(name)]) }
         /// A voice message that was being recorded here couldn’t be recovered.

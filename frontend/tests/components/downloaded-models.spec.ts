@@ -18,5 +18,5 @@ test("Storage lists and deletes a downloaded model across reloads", async ({ pag
   await expect(models.getByText("Whistle transcription")).toHaveCount(0);
   await page.reload();
   await expect(models.getByText("Whistle transcription")).toHaveCount(0);
-  await expect(models.getByRole("button", { name: "Download speech model" })).toBeVisible();
+  await expect(models.getByRole("button", { name: "Download speech model" })).toHaveCount(0);
 });

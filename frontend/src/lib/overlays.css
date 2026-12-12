@@ -21,3 +21,12 @@ html[data-modal-open] {
 html[data-modal-open][data-modal-gutter] {
   scrollbar-gutter: stable;
 }
+
+/* A sheet blurs the app behind it. Individual dialogs can supply their own tint and blur radius. */
+dialog:modal::backdrop,
+[popover]:popover-open::backdrop,
+.ag-dialog,
+.settings-backdrop {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}

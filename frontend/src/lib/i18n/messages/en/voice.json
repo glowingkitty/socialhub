@@ -46,6 +46,8 @@
   "intelligenceOff": "Apple Intelligence is off",
   "intelligencePreparing": "Apple Intelligence is getting ready",
   "readAloud": "Read aloud",
+  "readAloudAppNote": "Read-aloud is available in the SocialHub app for iPhone, iPad and Mac.",
+  "readAloudGetApp": "Get the app",
   "speakMessage": "Speak message",
   "stopSpeaking": "Stop speaking",
   "speechUnavailable": "The speech model is unavailable.",

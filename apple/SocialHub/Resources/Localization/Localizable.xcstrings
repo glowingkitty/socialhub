@@ -95797,6 +95797,40 @@
         }
       }
     },
+    "voice.readAloudAppNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read-aloud is available in the SocialHub app for iPhone, iPad and Mac."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Vorlesefunktion gibt es in der SocialHub-App für iPhone, iPad und Mac."
+          }
+        }
+      }
+    },
+    "voice.readAloudGetApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get the app"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App holen"
+          }
+        }
+      }
+    },
     "voice.readyToSend": {
       "extractionState": "manual",
       "localizations": {

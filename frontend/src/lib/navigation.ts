@@ -5,6 +5,8 @@ import type {Section} from './types';
 export const sections:readonly Section[]=['people','posts','events','spaces','chats','add_contact','profile'];
 const isSection=(value:string):value is Section=>sections.includes(value as Section);
 /** Product fragments select a section; unknown fragments safely show People. */
+export const testFlightInvite = "https://testflight.apple.com/join/fhNxjpA7";
+
 export function currentSection(hash:string):Section {
  let value=hash.replace(/^#/,'');
  try{value=decodeURIComponent(value);}catch{return 'people';}

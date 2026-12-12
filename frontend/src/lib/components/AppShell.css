@@ -55,6 +55,7 @@
   margin-inline-end: -5px;
   margin-top: 13px;
 }
+.settings-backdrop { position: fixed; inset: 0; z-index: 59; pointer-events: none; }
 .menu.sc-appshell {
   max-height: calc(100dvh - 90px);
   overflow-y: auto;

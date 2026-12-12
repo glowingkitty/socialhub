@@ -35,7 +35,7 @@ import "./bars-offset.css";
 import { captureLayoutMotion } from "#lib/layout-motion";
 import { scrollEdges } from "#lib/scrollEdges";
 import { FILTER_SECTIONS, MAP_SECTIONS, filterPanelId, floating, setMapView } from "#lib/floating";
-import { sectionHref } from "#lib/navigation";
+import { sectionHref, testFlightInvite } from "#lib/navigation";
 import CompactNav from "./CompactNav";
 import type { Section } from "#lib/types";
 import { usePage } from "#lib/router";
@@ -787,7 +787,7 @@ export default function AppShell({
             </div>
           </div>
           {!panel && section === "people" ? (
-            <a className="sc-appshell beta-link" href="https://testflight.apple.com/join/fhNxjpA7">
+            <a className="sc-appshell beta-link" href={testFlightInvite}>
               <strong>{t("shell.betaBrand")}</strong><span>{t("shell.tryIphoneBeta")}</span>
             </a>
           ) : null}
@@ -844,6 +844,7 @@ export default function AppShell({
         </header>
         {state.menuOpen ? (
           <>
+            <div className="settings-backdrop" aria-hidden="true" />
             <SettingsMenu
               key={`settings-${settingsRequest}`}
               className="sc-appshell menu"

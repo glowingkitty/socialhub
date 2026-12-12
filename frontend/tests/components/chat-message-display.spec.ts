@@ -18,3 +18,9 @@ test("message and list timestamps use the device locale after 24 hours", async (
   await expect(stamp).toHaveText("23.10.2026, 11:30");
   await expect(page.getByText("Lena")).toBeVisible();
 });
+
+test("outgoing messages never offer read-aloud", async ({ page }) => {
+  await page.goto("/dev/preview/MessageBubble?chrome=0&variant=outgoing");
+  await expect(page.getByText("Hey there, how are you?")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Read aloud|Vorlesen/ })).toHaveCount(0);
+});
