@@ -56,9 +56,15 @@ lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN creden
 - **A running call while you do other things** (owner, 30 Nov 2026): no floating window inside the
   app. Leaving the app during a video call on iPhone or iPad shrinks it to the system's Picture in
   Picture window (owner, 11 Dec 2026; "The system call screen" below).
-  - In the call's chat, minimised: the header's call buttons become a compact control with a
-    pulsing dot and the running time (tap: back to the full-screen call) and a red end button.
-    Messages and files can be sent as usual during the call.
+  - In the call's chat, minimised (owner, 13 Dec 2026): the call button becomes one round green
+    button in the same place and size, with a subtle pulsing ring and the running time just below
+    it (tap: back to the full-screen call). No end button in the header: the call screen ends the
+    call (and CallKit, the lock screen and Picture in Picture). The same in group chats and
+    communities. Messages and files can be sent as usual during the call.
+  - The keyboard never shows over the call screen: showing it (returning from the chat), starting
+    a call and answering one end any text editing first (web: the focused field lets go).
+  - A video call without the other side's picture shows their photo in the free space above the
+    controls, as large as fits (at most 160 pt), never behind the controls or the line under them.
   - Anywhere else: an animated pill centred at the top, between ••• and the share and profile
     buttons, with a pulsing dot, the running time and the person; tapping it opens the chat.
     Hidden while that chat is on screen. When a voice message is being recorded too, the call pill

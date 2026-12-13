@@ -4,7 +4,7 @@
 // ended history lines; video with camera off/on and flip; the incoming video sheet
 // (`-SHIncomingCall`, `-SHIncomingVideo`, `-SHIncomingScreen`) with the shared screen and zoom;
 // the relay setting. Named screenshots call-active / call-video / call-remote-screen /
-// call-incoming / call-header-control / call-pill in light and dark (web previews
+// call-incoming / call-header-control / call-pill in light and dark, call-video-no-remote-camera (web previews
 // CallScreen?variant=active|video|remoteScreen|incomingVideo).
 //
 // Web counterparts: frontend/tests/flows/calls.spec.ts, frontend/src/lib/components/CallScreen.preview.ts
@@ -52,6 +52,18 @@ final class CallsUITests: SocialHubUITestCase {
             let control = app.descendants(matching: .any)["call-header-control"]
             waitFor(control)
             XCTAssertFalse(app.descendants(matching: .any)["call-pill"].exists, "no pill while the chat is open")
+            // Owner, 13 Dec 2026: one round green button in the call button's place and size (44 pt),
+            // the running time below it, no end button in the header; "…" keeps its place.
+            let back = app.buttons["call-header-time"]
+            XCTAssertEqual(back.frame.width, 44, accuracy: 1)
+            XCTAssertEqual(back.frame.height, 44, accuracy: 1)
+            XCTAssertFalse(app.buttons["call-header-end"].exists, "no end button in the header")
+            let timer = app.staticTexts["call-header-timer"]
+            if timer.exists { XCTAssertGreaterThanOrEqual(timer.frame.minY, back.frame.maxY - 1, "the time is below the button") }
+            let more = app.buttons["chat-info-open"]
+            if more.exists {
+                XCTAssertLessThanOrEqual(more.frame.maxX, back.frame.minX + 0.5, "… and the button don't overlap")
+            }
             snapshot(app, "call-header-control-\(appearance)")
             // Elsewhere: the pill at the top and the chat list's indicator.
             app.buttons["‹ Chats"].firstMatch.tap()
@@ -61,8 +73,19 @@ final class CallsUITests: SocialHubUITestCase {
             snapshot(app, "call-pill-\(appearance)")
             pill.tap()
             waitFor(app.buttons["call-header-time"])
+            // Typing in the chat, then back to the call: the keyboard goes away (owner, 13 Dec 2026).
+            let field = app.textFields["message-field"].exists ? app.textFields["message-field"] : app.textViews["message-field"]
+            if field.exists {
+                field.tap()
+                #if os(iOS)
+                XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+                #endif
+            }
             app.buttons["call-header-time"].tap()
             waitFor(app.buttons["call-end"])
+            #if os(iOS)
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "no keyboard over the call")
+            #endif
             app.buttons["call-end"].tap()
             waitFor(app.staticTexts["Call ended"])
             // One card for the call (Marco, 13 Dec 2026): kind, start time and length; no started line.
@@ -122,6 +145,15 @@ final class CallsUITests: SocialHubUITestCase {
         XCTAssertFalse(app.descendants(matching: .any)["call-preview"].exists)
         app.buttons["call-camera"].tap()
         waitFor(app.descendants(matching: .any)["call-preview"])
+        // Without Christopher's camera his photo sits above the controls, never behind them or the
+        // line under them (owner, 13 Dec 2026).
+        let photo = app.descendants(matching: .any)["call-centre-avatar"]
+        if photo.exists, !app.descendants(matching: .any)["call-remote-camera"].exists {
+            let controlsTop = ["call-mute", "call-camera", "call-end"].map { app.buttons[$0].frame.minY }.min()!
+            XCTAssertLessThanOrEqual(photo.frame.maxY, controlsTop + 0.5)
+            XCTAssertGreaterThan(photo.frame.height, 40)
+            snapshot(app, "call-video-no-remote-camera-light")
+        }
     }
 
     func testIncomingVideoWithSharedScreenAndZoom() {

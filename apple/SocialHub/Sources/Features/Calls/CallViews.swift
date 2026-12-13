@@ -9,6 +9,11 @@
 // frontend/src/lib/pages/ChatsPage.tsx (.chat-calls), ChatListItem.tsx (.row-call)
 import SwiftUI
 import SocialHubKit
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 import LiveKitWebRTC
 
 private let declineRed = Color(red: 0.851, green: 0.212, blue: 0.212)
@@ -221,6 +226,10 @@ struct CallScreenView: View {
             }
         }
         .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+        // The keyboard never shows over the call (owner, 13 Dec 2026): it stayed open over the
+        // controls when returning from the chat. Shown, started or answered: it goes away.
+        .onAppear { dismissKeyboardForCall() }
+        .onChange(of: call.phase) { _, _ in dismissKeyboardForCall() }
     }
 
     private func accept(video: Bool) {
@@ -729,38 +738,51 @@ struct LockedChatCallButton: View {
 }
 
 /// In the call's chat while it is minimised: the running time (tap: back to the call) and end call.
+/// In the call's chat header while minimised (owner, 13 Dec 2026; web `CallHeaderControl`): one
+/// round green button in the call button's place and size (44 pt), a subtle pulsing ring, the
+/// running time just below it; it returns to the full-screen call. No end button here: the call
+/// screen, CallKit, the lock screen and Picture in Picture end the call. Group chats too.
 struct CallHeaderControl: View {
     let call: CallView
     let calls: any CallSurface
+    @Environment(\.reducedMotion) private var reduced
+    @State private var pulse = false
+    private let green = Color(red: 0.12, green: 0.62, blue: 0.28)
+    private let ring = Color(red: 0.19, green: 0.82, blue: 0.35)
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let status = CallText.status(call, now: context.date)
-            HStack(spacing: 4) {
+            ZStack {
                 Button { calls.restore() } label: {
-                    HStack(spacing: 6) {
-                        PulsingDot(color: Color(red: 0.19, green: 0.82, blue: 0.35))
-                        Text(status).font(.lexend(13.6, .semibold)).monospacedDigit()
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .frame(height: 36)
-                }
-                .buttonStyle(.pressableFlat)
-                .accessibilityLabel(calls.transcribing ? L10n.Calls.a11yReturnTranscribed(status: status) : L10n.Calls.a11yReturn(status: status))
-                .accessibilityIdentifier("call-header-time")
-                Button { Task { await calls.hangUp() } } label: {
-                    Image(systemName: "phone.down.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-                        .frame(width: 36, height: 36).background(Circle().fill(declineRed))
+                    Image(systemName: call.media == .video ? "video.fill" : "phone.fill").font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(green))
+                        .background(
+                            Circle().strokeBorder(calls.transcribing ? Color.accentColor : ring, lineWidth: 2)
+                                .scaleEffect(pulse ? 1.45 : 1).opacity(pulse ? 0 : 0.7)
+                        )
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel(L10n.Calls.endCall)
-                .accessibilityIdentifier("call-header-end")
+                .accessibilityLabel(calls.transcribing ? L10n.Calls.a11yReturnTranscribed(status: status) : L10n.Calls.a11yReturn(status: status))
+                .accessibilityIdentifier("call-header-time")
             }
-            .padding(3)
-            .background(Capsule().fill(pillDark))
+            // Below the button, outside its 44 pt, so the header keeps its height and the name its room.
+            .overlay(alignment: .bottom) {
+                Text(status).font(.lexend(11, .bold)).monospacedDigit().foregroundStyle(green)
+                    .fixedSize()
+                    .offset(y: 14)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .accessibilityIdentifier("call-header-timer")
+            }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(L10n.Calls.a11yCallWith(name: call.title))
             .accessibilityIdentifier("call-header-control")
+        }
+        .onAppear {
+            guard !reduced else { return }
+            withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { pulse = true }
         }
     }
 }
@@ -939,3 +961,13 @@ struct CallRecentsSettingView: View {
     }
 }
 #endif
+
+/// Ends any text editing in the app, so the keyboard does not cover the call screen (web
+/// `CallScreen` blurs the focused text field the same way).
+@MainActor func dismissKeyboardForCall() {
+    #if os(iOS)
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    #elseif os(macOS)
+    NSApp.keyWindow?.makeFirstResponder(nil)
+    #endif
+}
