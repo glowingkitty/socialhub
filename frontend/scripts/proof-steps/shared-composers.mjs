@@ -18,12 +18,11 @@ export default async function (page, { checkpoint, caption }) {
   await schedule.scrollIntoViewIfNeeded();
   await expect(close).toBeInViewport();
   await schedule.click();
-  await expect(page.getByRole("region", { name: isPost ? "Scheduled posts" : "Scheduled messages" })).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  caption("Scheduled items open inside the composer.");
+  const sheet = page.getByRole("dialog", { name: isPost ? "Scheduled posts" : "Scheduled messages" });
+  await expect(sheet).toHaveAttribute("data-detent", "medium");
+  caption("Scheduled items open in the shared bottom sheet.");
   await checkpoint("schedule");
-  await page.getByRole("region", { name: isPost ? "Scheduled posts" : "Scheduled messages" })
-    .getByRole("button", { name: "Close", exact: true }).click();
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
   await field.fill(isPost ? "A draft for the garden" : "Meet in the garden?");
   await expect(section.getByRole("button", { name: isPost ? "Post" : "Send", exact: true })).toBeVisible();
   caption("The accent button appears when the draft has content.");
