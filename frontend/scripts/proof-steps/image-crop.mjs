@@ -1,6 +1,31 @@
 import assert from "node:assert/strict";
 
 export default async function imageCrop(page, { device, caption, checkpoint }) {
+  const app = !page.url().includes("/dev/preview/");
+  if (app) {
+    const composer = page.locator("#main-content [data-post-composer]");
+    const encoded = await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 900, height: 600 });
+      const draw = canvas.getContext("2d");
+      draw.fillStyle = "#7fb4d8";
+      draw.fillRect(0, 0, 900, 600);
+      draw.fillStyle = "#4f7d4a";
+      draw.fillRect(0, 345, 900, 255);
+      draw.fillStyle = "#f2c14e";
+      draw.beginPath();
+      draw.arc(650, 145, 85, 0, Math.PI * 2);
+      draw.fill();
+      draw.fillStyle = "#c45a3c";
+      draw.fillRect(140, 285, 210, 170);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await composer.locator("input[type=file][multiple]").setInputFiles({
+      name: "crop-proof.png", mimeType: "image/png", buffer: Buffer.from(encoded, "base64"),
+    });
+    await composer.getByRole("button", { name: "Open photo preview" }).click();
+    await page.getByRole("dialog", { name: "Attachment preview" }).getByRole("button", { name: "Edit" }).click();
+  }
+
   const crop = page.getByRole("group", { name: /Crop area/ });
   await crop.waitFor();
   await checkpoint("ready");
@@ -30,6 +55,7 @@ export default async function imageCrop(page, { device, caption, checkpoint }) {
   }
   assert.ok(Number(await zoom()) > 1.5);
   await checkpoint("zoomed");
+  await page.waitForTimeout(1400);
 
   caption("Drag to move the photo beneath the fixed frame.");
   const oldX = Number(await crop.getAttribute("data-x"));
@@ -49,10 +75,21 @@ export default async function imageCrop(page, { device, caption, checkpoint }) {
   assert.ok(Number(await crop.getAttribute("data-x")) > oldX);
   assert.deepEqual(await crop.boundingBox(), box);
   await checkpoint("panned");
+  await page.waitForTimeout(1400);
 
   caption("Change the crop shape. The photo recenters.");
   await page.getByRole("button", { name: "Square", exact: true }).click();
   assert.equal(await zoom(), "1");
   const square = await crop.boundingBox();
   assert.ok(Math.abs(square.width - square.height) < 1);
+  await page.waitForTimeout(1600);
+  if (app) {
+    caption("Done applies the square crop to the attachment.");
+    await page.getByRole("dialog", { name: "Edit photo" }).getByRole("button", { name: "Done" }).click();
+    await page.waitForFunction(() => {
+      const image = document.querySelector("dialog .stage img");
+      return image?.complete && image.naturalWidth > 0 && image.naturalWidth === image.naturalHeight;
+    });
+    await page.waitForTimeout(1200);
+  }
 }

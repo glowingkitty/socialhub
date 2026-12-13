@@ -49,3 +49,46 @@ test('wheel and control-wheel zoom around the cursor without scrolling the page'
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(await crop.boundingBox()).toEqual(bounds);
 });
+
+for (const [label, url] of [
+  ['a new group', '/dev/preview/NewGroupDialog?chrome=0'],
+  ['a community linked to a space', '/dev/preview/CommunityCreateSheet?variant=fromSpace&chrome=0'],
+] as const) {
+  test(`saving the selected crop for ${label}`, async ({ page }) => {
+    await page.goto(url);
+    const png = await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 800, height: 600 });
+      const draw = canvas.getContext('2d')!;
+      draw.fillStyle = '#388270';
+      draw.fillRect(0, 0, 400, 600);
+      draw.fillStyle = '#edbe68';
+      draw.fillRect(400, 0, 400, 600);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    await page.getByLabel('Choose a group photo').setInputFiles({
+      name: 'crop.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+    });
+    const dialog = page.getByRole('dialog', { name: 'Crop photo' });
+    const stage = dialog.getByRole('group', { name: 'Crop group photo' });
+    await expect(stage.locator('img')).toBeVisible();
+    const frame = stage.locator('[data-overlay="square"]');
+    const before = await frame.getAttribute('d');
+    await stage.dblclick();
+    await expect(stage).toHaveAttribute('data-zoom', '2');
+    const box = (await stage.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.up();
+    expect(Number(await stage.getAttribute('data-x'))).toBeGreaterThan(0.5);
+    await expect(frame).toHaveAttribute('d', before!);
+    await dialog.getByRole('button', { name: 'Use this photo' }).click();
+    await expect(dialog).toHaveCount(0);
+    const avatar = page.getByAltText('Group photo', { exact: true });
+    await expect(avatar).toBeVisible();
+    expect(await avatar.evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    })).toEqual([300, 300]);
+  });
+}
