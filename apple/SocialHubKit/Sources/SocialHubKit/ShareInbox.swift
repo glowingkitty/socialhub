@@ -1,0 +1,132 @@
+// The hand-over between the Share Extension and the app (docs/specs/share-extension.md
+// "Hand-over"). The extension can't run the shared Rust core (memory, the MLS state lives in the
+// app), so it stores the share in the App Group container and opens the app, which encrypts and
+// sends it like any message, post or event. Manifests (text, links, the chosen chat, the message)
+// and the chat list the extension shows are sealed with AES-GCM under a key from the share key in
+// the shared Keychain group; files are copied with complete-until-first-unlock file protection,
+// excluded from backups and deleted when the app finished the share (or after a day).
+import Foundation
+#if canImport(CryptoKit)
+import CryptoKit
+
+public struct ShareInbox {
+    public let directory: URL
+    private let key: SymmetricKey
+
+    public init(directory: URL, shareKey: Data) {
+        self.directory = directory
+        key = HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: shareKey),
+                                     info: Data("socialhub-share-inbox-v1".utf8), outputByteCount: 32)
+    }
+
+    private static let manifest = "request.sealed"
+    private static let targets = "targets.sealed"
+
+    /// The folder of one share (its manifest and its files).
+    public func folder(_ id: UUID) -> URL {
+        directory.appendingPathComponent(id.uuidString.lowercased(), isDirectory: true)
+    }
+
+    /// Absolute location of a share's file.
+    public func url(of file: IncomingShareFile, in id: UUID) -> URL? {
+        // Relative paths only, inside the share's folder.
+        guard !file.path.isEmpty, !file.path.hasPrefix("/"), !file.path.split(separator: "/").contains("..") else { return nil }
+        return folder(id).appendingPathComponent(file.path)
+    }
+
+    /// Creates the share's folder (before the extension copies files into it).
+    @discardableResult
+    public func prepare(_ id: UUID) throws -> URL {
+        try ensure(directory)
+        let folder = folder(id)
+        try ensure(folder)
+        return folder
+    }
+
+    public func write(_ request: ShareRequest) throws {
+        try prepare(request.id)
+        try seal(JSONEncoder().encode(request), to: folder(request.id).appendingPathComponent(Self.manifest),
+                 context: request.id.uuidString.lowercased())
+    }
+
+    public func read(_ id: UUID) -> ShareRequest? {
+        guard let plain = open(folder(id).appendingPathComponent(Self.manifest), context: id.uuidString.lowercased()),
+              let request = try? JSONDecoder().decode(ShareRequest.self, from: plain), request.id == id else { return nil }
+        return request
+    }
+
+    /// Finished shares waiting for the app, oldest first.
+    public func pending() -> [ShareRequest] {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        return folders.compactMap { UUID(uuidString: $0.lastPathComponent).flatMap(read) }
+            .sorted { $0.createdAt < $1.createdAt }
+    }
+
+    public func remove(_ id: UUID) {
+        try? FileManager.default.removeItem(at: folder(id))
+    }
+
+    /// Drops expired shares and folders without a readable manifest that are older than a day
+    /// (an extension that was closed mid-copy). Returns the removed ids.
+    @discardableResult
+    public func purge(now: Date = Date()) -> [UUID] {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        var removed: [UUID] = []
+        for folder in folders {
+            guard let id = UUID(uuidString: folder.lastPathComponent) else { continue }
+            if let request = read(id) {
+                guard request.expired(at: now) else { continue }
+            } else {
+                let created = (try? folder.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast
+                guard now.timeIntervalSince(created) > ShareRequest.lifetime else { continue }
+            }
+            remove(id)
+            removed.append(id)
+        }
+        return removed
+    }
+
+    /// Everything, on sign-out.
+    public func clear() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    // MARK: Chats for the extension
+
+    public func writeTargets(_ targets: [ShareTarget]) throws {
+        try ensure(directory)
+        try seal(JSONEncoder().encode(targets), to: directory.appendingPathComponent(Self.targets), context: "targets")
+    }
+
+    public func readTargets() -> [ShareTarget] {
+        guard let plain = open(directory.appendingPathComponent(Self.targets), context: "targets") else { return [] }
+        return (try? JSONDecoder().decode([ShareTarget].self, from: plain)) ?? []
+    }
+
+    // MARK: Files
+
+    private func ensure(_ folder: URL) throws {
+        guard !FileManager.default.fileExists(atPath: folder.path) else { return }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var resources = URLResourceValues()
+        resources.isExcludedFromBackup = true
+        var copy = folder
+        try copy.setResourceValues(resources)
+    }
+
+    private func seal(_ plain: Data, to file: URL, context: String) throws {
+        let box = try AES.GCM.seal(plain, using: key, authenticating: Data(context.utf8))
+        guard let encrypted = box.combined else { throw CocoaError(.fileWriteUnknown) }
+        #if os(iOS)
+        try encrypted.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+        try encrypted.write(to: file, options: .atomic)
+        #endif
+    }
+
+    private func open(_ file: URL, context: String) -> Data? {
+        guard let data = try? Data(contentsOf: file), let box = try? AES.GCM.SealedBox(combined: data) else { return nil }
+        return try? AES.GCM.open(box, using: key, authenticating: Data(context.utf8))
+    }
+}
+#endif

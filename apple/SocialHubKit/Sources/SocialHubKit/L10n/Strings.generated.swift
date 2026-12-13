@@ -10020,6 +10020,93 @@ extension L10n {
         public static var wrongPin: String { L10n.string("settings.wrongPin", "Wrong PIN. Try again.") }
     }
 
+    public enum ShareIn {
+        /// {title}, {kind}
+        public static func a11yChat(title: String, kind: String) -> String { L10n.format("shareIn.a11yChat", "%1$@, %2$@", [L10n.Arg.string(title), L10n.Arg.string(kind)]) }
+        /// Where to share
+        public static var a11yDestinations: String { L10n.string("shareIn.a11yDestinations", "Where to share") }
+        /// Creates an event with this link. Check the title, date and place before saving.
+        public static var eventHint: String { L10n.string("shareIn.eventHint", "Creates an event with this link. Check the title, date and place before saving.") }
+        /// Events need a link.
+        public static var eventOnlyLinks: String { L10n.string("shareIn.eventOnlyLinks", "Events need a link.") }
+        /// Looks like an event page
+        public static var eventPage: String { L10n.string("shareIn.eventPage", "Looks like an event page") }
+        /// This share expired. Share it again.
+        public static var expired: String { L10n.string("shareIn.expired", "This share expired. Share it again.") }
+        /// Tap to finish sharing in SocialHub.
+        public static var finishInApp: String { L10n.string("shareIn.finishInApp", "Tap to finish sharing in SocialHub.") }
+        /// File
+        public static var itemFile: String { L10n.string("shareIn.itemFile", "File") }
+        /// Link
+        public static var itemLink: String { L10n.string("shareIn.itemLink", "Link") }
+        /// PDF
+        public static var itemPdf: String { L10n.string("shareIn.itemPdf", "PDF") }
+        /// Photo
+        public static var itemPhoto: String { L10n.string("shareIn.itemPhoto", "Photo") }
+        /// Text
+        public static var itemText: String { L10n.string("shareIn.itemText", "Text") }
+        /// Video
+        public static var itemVideo: String { L10n.string("shareIn.itemVideo", "Video") }
+        /// {count, plural, one {# item} other {# items}}
+        public static func items(count: Int) -> String { L10n.plural("shareIn.items", count: count, english: L10n.Forms(one: "%1$lld item", other: "%1$lld items"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Community channel
+        public static var kindChannel: String { L10n.string("shareIn.kindChannel", "Community channel") }
+        /// Chat
+        public static var kindDirect: String { L10n.string("shareIn.kindDirect", "Chat") }
+        /// Group
+        public static var kindGroup: String { L10n.string("shareIn.kindGroup", "Group") }
+        /// Reading the event page on this device…
+        public static var lookingUp: String { L10n.string("shareIn.lookingUp", "Reading the event page on this device…") }
+        /// Title, date and place come from the page, read on this device. Check them before saving.
+        public static var lookupDone: String { L10n.string("shareIn.lookupDone", "Title, date and place come from the page, read on this device. Check them before saving.") }
+        /// Couldn’t read details from this page. Fill them in yourself.
+        public static var lookupFailed: String { L10n.string("shareIn.lookupFailed", "Couldn’t read details from this page. Fill them in yourself.") }
+        /// Add a message (optional)
+        public static var message: String { L10n.string("shareIn.message", "Add a message (optional)") }
+        /// No chats yet.
+        public static var noChats: String { L10n.string("shareIn.noChats", "No chats yet.") }
+        /// No chats match “{query}”.
+        public static func noResults(query: String) -> String { L10n.format("shareIn.noResults", "No chats match “%1$@”.", [L10n.Arg.string(query)]) }
+        /// Open SocialHub
+        public static var openApp: String { L10n.string("shareIn.openApp", "Open SocialHub") }
+        /// Continue
+        public static var openComposer: String { L10n.string("shareIn.openComposer", "Continue") }
+        /// Opening SocialHub…
+        public static var opening: String { L10n.string("shareIn.opening", "Opening SocialHub…") }
+        /// Opens the post composer with what you shared. Choose who sees it there.
+        public static var postHint: String { L10n.string("shareIn.postHint", "Opens the post composer with what you shared. Choose who sees it there.") }
+        /// Couldn’t read what you shared. Try again.
+        public static var readFailed: String { L10n.string("shareIn.readFailed", "Couldn’t read what you shared. Try again.") }
+        /// Recent chats
+        public static var recent: String { L10n.string("shareIn.recent", "Recent chats") }
+        /// Search chats, groups and channels
+        public static var search: String { L10n.string("shareIn.search", "Search chats, groups and channels") }
+        /// Couldn’t send to {name}. Try again.
+        public static func sendFailed(name: String) -> String { L10n.format("shareIn.sendFailed", "Couldn’t send to %1$@. Try again.", [L10n.Arg.string(name)]) }
+        /// Sending…
+        public static var sending: String { L10n.string("shareIn.sending", "Sending…") }
+        /// Sent to {name}.
+        public static func sentTo(name: String) -> String { L10n.format("shareIn.sentTo", "Sent to %1$@.", [L10n.Arg.string(name)]) }
+        /// Shared to SocialHub
+        public static var sharedFromApp: String { L10n.string("shareIn.sharedFromApp", "Shared to SocialHub") }
+        /// Open SocialHub and sign in to share.
+        public static var signedOut: String { L10n.string("shareIn.signedOut", "Open SocialHub and sign in to share.") }
+        /// Suggested
+        public static var suggested: String { L10n.string("shareIn.suggested", "Suggested") }
+        /// Share to SocialHub
+        public static var title: String { L10n.string("shareIn.title", "Share to SocialHub") }
+        /// Chat
+        public static var toChat: String { L10n.string("shareIn.toChat", "Chat") }
+        /// New event
+        public static var toEvent: String { L10n.string("shareIn.toEvent", "New event") }
+        /// New post
+        public static var toPost: String { L10n.string("shareIn.toPost", "New post") }
+        /// {name} is too large to share.
+        public static func tooLarge(name: String) -> String { L10n.format("shareIn.tooLarge", "%1$@ is too large to share.", [L10n.Arg.string(name)]) }
+        /// SocialHub can’t share this item.
+        public static var unsupported: String { L10n.string("shareIn.unsupported", "SocialHub can’t share this item.") }
+    }
+
     public enum Sharing {
         /// {count, plural, one {# more photo or video} other {# more photos or videos}}
         public static func a11yMoreMedia(count: Int) -> String { L10n.plural("sharing.a11yMoreMedia", count: count, english: L10n.Forms(one: "%1$lld more photo or video", other: "%1$lld more photos or videos"), [L10n.Arg.int(count)], countIndex: 0) }

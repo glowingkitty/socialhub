@@ -1,0 +1,314 @@
+// Sharing into SocialHub from other apps (docs/specs/share-extension.md): what the system share
+// sheet hands over, classified into a link, text, photos, videos, PDFs and other files; where it
+// may go (a chat, a new post, a new event for links); and the chats the share sheet offers.
+// Used by the Share Extension (SocialHubShare) and by the app, which finishes every share.
+// Web counterpart: frontend/src/lib/share-intake.ts (the PWA share target).
+import Foundation
+
+/// One shared item's kind.
+public enum SharedItemKind: String, Codable, Sendable, CaseIterable {
+    case link, text, image, video, pdf, file
+}
+
+/// A file the extension copied next to the share's manifest (`path` is relative to the share's
+/// folder, never absolute: the app and the extension see the App Group at different paths).
+public struct IncomingShareFile: Codable, Equatable, Sendable {
+    public var name: String
+    public var kind: SharedItemKind
+    public var mimeType: String
+    public var byteCount: Int
+    public var path: String
+
+    public init(name: String, kind: SharedItemKind, mimeType: String, byteCount: Int, path: String) {
+        self.name = name
+        self.kind = kind
+        self.mimeType = mimeType
+        self.byteCount = byteCount
+        self.path = path
+    }
+}
+
+/// Everything one share carries, after parsing.
+public struct IncomingShare: Codable, Equatable, Sendable {
+    public var title: String?
+    public var text: String?
+    public var url: URL?
+    public var files: [IncomingShareFile]
+
+    public init(title: String? = nil, text: String? = nil, url: URL? = nil, files: [IncomingShareFile] = []) {
+        self.title = title
+        self.text = text
+        self.url = url
+        self.files = files
+    }
+
+    public var isEmpty: Bool { url == nil && (text ?? "").isEmpty && files.isEmpty }
+
+    /// The kinds in display order: link, text, then each file's kind once.
+    public var kinds: [SharedItemKind] {
+        var kinds: [SharedItemKind] = []
+        if url != nil { kinds.append(.link) }
+        if let text, !text.isEmpty { kinds.append(.text) }
+        for file in files where !kinds.contains(file.kind) { kinds.append(file.kind) }
+        return kinds
+    }
+
+    /// Item count shown in the sheet's header (the link and the text count once each).
+    public var itemCount: Int { (url == nil ? 0 : 1) + ((text ?? "").isEmpty ? 0 : 1) + files.count }
+
+    /// Events are made from links only.
+    public var allowsEvent: Bool { url != nil }
+
+    /// The link looks like a page on a known event platform (the event choice is offered first).
+    public var isEventPage: Bool { url.map(EventLinks.isEventPage) ?? false }
+
+    /// The text a new post or chat message starts with: the text, then the link (once).
+    public var composedText: String {
+        var parts: [String] = []
+        if let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty { parts.append(text) }
+        if let url, !parts.contains(where: { $0.contains(url.absoluteString) }) { parts.append(url.absoluteString) }
+        return parts.joined(separator: "\n")
+    }
+}
+
+/// Where the person sends a share.
+public enum ShareDestination: Codable, Equatable, Sendable {
+    /// A chat (1:1, group or community channel), with an optional message.
+    case chat(id: String, message: String?)
+    /// The post composer, prefilled; the audience is chosen there.
+    case post
+    /// The event composer, prefilled from the link (title, date and place read on this device).
+    case event
+}
+
+/// A finished choice in the extension, handed to the app.
+public struct ShareRequest: Codable, Equatable, Sendable, Identifiable {
+    public let id: UUID
+    public let createdAt: Date
+    public var share: IncomingShare
+    public var destination: ShareDestination
+
+    public init(id: UUID = UUID(), createdAt: Date = Date(), share: IncomingShare, destination: ShareDestination) {
+        self.id = id
+        self.createdAt = createdAt
+        self.share = share
+        self.destination = destination
+    }
+
+    /// Shares older than a day are dropped instead of sent by surprise.
+    public static let lifetime: TimeInterval = 24 * 60 * 60
+
+    public func expired(at now: Date = Date()) -> Bool { now.timeIntervalSince(createdAt) > Self.lifetime }
+
+    /// `socialhub://share/<id>`: opens the app on this share.
+    public var appURL: URL { URL(string: "socialhub://share/\(id.uuidString.lowercased())")! }
+
+    /// The share id in `socialhub://share/<id>`, else nil.
+    public static func id(from url: URL) -> UUID? {
+        guard url.scheme == "socialhub", url.host == "share" else { return nil }
+        let parts = url.pathComponents.filter { $0 != "/" }
+        guard parts.count == 1 else { return nil }
+        return UUID(uuidString: parts[0])
+    }
+}
+
+/// What a share provider offered for one attachment, before it is read.
+public enum RawSharedItem: Equatable, Sendable {
+    /// A web (or other non-file) URL.
+    case url(URL)
+    /// Plain text.
+    case text(String)
+    /// A file: its name, the type identifiers it was offered as, size and where it was copied.
+    case file(name: String, typeIdentifiers: [String], byteCount: Int, path: String)
+}
+
+public enum ShareIntake {
+    /// At most this many files per share (the share sheet's activation rule says the same).
+    public static let maxFiles = 10
+    /// Larger files are refused in the extension (the app's upload queue sends the rest).
+    public static let maxFileBytes = 2 * 1024 * 1024 * 1024
+
+    /// The kind of a file from the type identifiers it was offered as, else its extension.
+    public static func kind(typeIdentifiers: [String], name: String) -> SharedItemKind {
+        let ids = typeIdentifiers.map { $0.lowercased() }
+        if ids.contains("com.adobe.pdf") { return .pdf }
+        if ids.contains(where: imageTypes.contains) { return .image }
+        if ids.contains(where: videoTypes.contains) { return .video }
+        let ext = (name as NSString).pathExtension.lowercased()
+        if ext == "pdf" { return .pdf }
+        if imageExtensions.contains(ext) { return .image }
+        if videoExtensions.contains(ext) { return .video }
+        return .file
+    }
+
+    /// The MIME type for a file of this kind and name.
+    public static func mimeType(name: String, kind: SharedItemKind) -> String {
+        let ext = (name as NSString).pathExtension.lowercased()
+        if let known = mimeTypes[ext] { return known }
+        switch kind {
+        case .image: return "image/jpeg"
+        case .video: return "video/mp4"
+        case .pdf: return "application/pdf"
+        default: return "application/octet-stream"
+        }
+    }
+
+    /// Builds the share from the provider items. `title` is the host's title for the content
+    /// (Safari: the page title). A text that is only a web link becomes the link; the first web
+    /// link wins and later ones stay in the text; text equal to the title is dropped.
+    public static func parse(_ items: [RawSharedItem], title: String? = nil) -> IncomingShare {
+        var share = IncomingShare()
+        var texts: [String] = []
+        for item in items {
+            switch item {
+            case .url(let url):
+                if url.isFileURL { continue }
+                if share.url == nil, webLink(url) != nil { share.url = url } else { texts.append(url.absoluteString) }
+            case .text(let raw):
+                let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { continue }
+                if let only = singleLink(text) {
+                    if share.url == nil { share.url = only } else if only != share.url { texts.append(text) }
+                } else {
+                    texts.append(text)
+                }
+            case let .file(name, typeIdentifiers, byteCount, path):
+                guard share.files.count < maxFiles else { continue }
+                let kind = kind(typeIdentifiers: typeIdentifiers, name: name)
+                share.files.append(IncomingShareFile(name: name.isEmpty ? "file" : name, kind: kind,
+                                                     mimeType: mimeType(name: name, kind: kind),
+                                                     byteCount: byteCount, path: path))
+            }
+        }
+        if share.url == nil, let text = texts.first, let found = firstLink(in: text) { share.url = found }
+        let cleanTitle = title?.trimmingCharacters(in: .whitespacesAndNewlines)
+        share.title = (cleanTitle?.isEmpty ?? true) ? nil : cleanTitle
+        let joined = texts.filter { $0 != share.title && $0 != share.url?.absoluteString }
+        share.text = joined.isEmpty ? nil : joined.joined(separator: "\n")
+        return share
+    }
+
+    /// The URL if it is an http(s) link with a host.
+    public static func webLink(_ url: URL) -> URL? {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              let host = url.host, !host.isEmpty else { return nil }
+        return url
+    }
+
+    /// The text is exactly one web link (spaces around allowed).
+    public static func singleLink(_ text: String) -> URL? {
+        guard !text.contains(where: \.isWhitespace), let url = URL(string: text) else { return nil }
+        return webLink(url)
+    }
+
+    /// The first http(s) link inside a text.
+    public static func firstLink(in text: String) -> URL? {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
+        let range = NSRange(text.startIndex..., in: text)
+        for match in detector.matches(in: text, range: range) {
+            if let url = match.url, webLink(url) != nil { return url }
+        }
+        return nil
+    }
+
+    private static let imageTypes: Set<String> = [
+        "public.image", "public.jpeg", "public.png", "public.heic", "public.heif", "com.compuserve.gif",
+        "org.webmproject.webp", "public.tiff", "com.microsoft.bmp",
+    ]
+    private static let videoTypes: Set<String> = [
+        "public.movie", "public.video", "public.mpeg-4", "com.apple.quicktime-movie", "public.avi",
+        "public.3gpp", "com.apple.m4v-video",
+    ]
+    private static let imageExtensions: Set<String> = ["jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "tif", "tiff", "bmp"]
+    private static let videoExtensions: Set<String> = ["mov", "mp4", "m4v", "avi", "3gp", "webm"]
+    private static let mimeTypes: [String: String] = [
+        "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "heic": "image/heic", "heif": "image/heif",
+        "gif": "image/gif", "webp": "image/webp", "tif": "image/tiff", "tiff": "image/tiff", "bmp": "image/bmp",
+        "mov": "video/quicktime", "mp4": "video/mp4", "m4v": "video/x-m4v", "webm": "video/webm", "3gp": "video/3gpp",
+        "avi": "video/x-msvideo", "pdf": "application/pdf", "txt": "text/plain", "zip": "application/zip",
+        "doc": "application/msword", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "key": "application/vnd.apple.keynote", "pages": "application/vnd.apple.pages", "csv": "text/csv",
+        "ics": "text/calendar", "vcf": "text/vcard", "mp3": "audio/mpeg", "m4a": "audio/mp4",
+    ]
+}
+
+/// Known event platforms: a shared link to one of them offers "New event" first.
+public enum EventLinks {
+    public static func isEventPage(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased() else { return false }
+        let bare = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        let path = url.path.lowercased()
+        switch bare {
+        case "lu.ma", "luma.com": return path.count > 1
+        case "meetup.com": return path.contains("/events/")
+        case "ra.co", "residentadvisor.net": return path.hasPrefix("/events/")
+        default:
+            // eventbrite.com, eventbrite.de, eventbrite.co.uk, …
+            let labels = bare.split(separator: ".")
+            return labels.first == "eventbrite" && path.hasPrefix("/e/")
+        }
+    }
+}
+
+// MARK: Chats in the share sheet
+
+/// A chat the share sheet can send to. The app writes these (sealed, ShareInbox) for the
+/// extension; names stay on this device.
+public struct ShareTarget: Codable, Equatable, Sendable, Identifiable {
+    public enum Kind: String, Codable, Sendable { case direct, group, channel }
+    public var id: String
+    public var title: String
+    public var kind: Kind
+    /// Community name for a channel (searchable, shown under the title).
+    public var subtitle: String?
+    /// The person in a 1:1 chat (generated avatar seed).
+    public var personId: String?
+
+    public init(id: String, title: String, kind: Kind, subtitle: String? = nil, personId: String? = nil) {
+        self.id = id
+        self.title = title
+        self.kind = kind
+        self.subtitle = subtitle
+        self.personId = personId
+    }
+
+    /// The chats in the app's list order (most recent first): only chats this device can send
+    /// to (not enrolling, not pending groups, not requests, not archived).
+    public static func from(_ chats: [Conversation]) -> [ShareTarget] {
+        chats.compactMap { chat in
+            guard chat.enrolling != true, chat.group?.pending != true, chat.request == nil,
+                  chat.archived != true, !chat.personIds.isEmpty || chat.community != nil else { return nil }
+            let kind: Kind = chat.community != nil ? .channel : GroupChats.isGroup(chat) ? .group : .direct
+            return ShareTarget(id: chat.id, title: chat.title, kind: kind,
+                               subtitle: chat.community?.title,
+                               personId: kind == .direct ? chat.personIds.first : nil)
+        }
+    }
+}
+
+/// The sheet's chat list: suggested on top (the chat the system suggested, then the most recent
+/// few), the rest as recent; a search covers every chat.
+public enum ShareTargetList {
+    public static let suggestedCount = 4
+
+    public struct Sections: Equatable, Sendable {
+        public var suggested: [ShareTarget]
+        public var recent: [ShareTarget]
+    }
+
+    public static func sections(_ targets: [ShareTarget], suggestedChat: String? = nil, query: String = "") -> Sections {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !query.isEmpty {
+            return Sections(suggested: [], recent: targets.filter { SearchText.matches(query, $0.title, $0.subtitle) })
+        }
+        var suggested: [ShareTarget] = []
+        if let suggestedChat, let first = targets.first(where: { $0.id == suggestedChat }) { suggested.append(first) }
+        for target in targets where suggested.count < suggestedCount && !suggested.contains(where: { $0.id == target.id }) {
+            suggested.append(target)
+        }
+        let shown = Set(suggested.map(\.id))
+        return Sections(suggested: suggested, recent: targets.filter { !shown.contains($0.id) })
+    }
+}
