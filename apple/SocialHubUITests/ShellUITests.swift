@@ -85,6 +85,15 @@ final class ShellUITests: SocialHubUITestCase {
         continueAfterFailure = false
     }
 
+    func testColdLaunchReachesTheAppShell() {
+        let app = launch()
+        waitFor(app.buttons["tab-people"])
+        app.terminate()
+        app.launch()
+        waitFor(app.buttons["tab-people"])
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     func testLaunchShowsPeopleWithHeadingsAndTabs() {
         let app = launch()
         for tab in ["people", "posts", "events", "spaces", "chats"] {

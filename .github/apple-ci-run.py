@@ -89,6 +89,13 @@ def main():
         if device.get("project"):
             common.extend(("-project", device["project"]))
         settings = device.get("settings", ["CODE_SIGNING_ALLOWED=NO"])
+        if mode == "apple-ui" and name == "iphone" and target:
+            # The startup stack overflow reproduced in TestFlight's optimized app.
+            if run([*common, "-configuration", "Release", "-derivedDataPath", str(output / "iphone-release"),
+                    "test", f"-only-testing:{target}/ShellUITests/testColdLaunchReachesTheAppShell",
+                    "-resultBundlePath", str(output / "iphone-release-launch.xcresult"),
+                    "-parallel-testing-enabled", "NO", *settings]):
+                failures.append("iphone: Release cold launch")
         if key not in builds:
             derived = str(output / f"{name}-products")
             if run([*common, "-derivedDataPath", derived, "build-for-testing", *settings]):

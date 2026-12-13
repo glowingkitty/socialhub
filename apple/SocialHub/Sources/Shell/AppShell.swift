@@ -178,7 +178,8 @@ struct AppShell: View {
                                       navShown: navShown, keyboardOpen: keyboardOccupiesBottom, keyboardTop: keyboardTop)
             // Web: bottom = max(10px, safe-area inset); this view already sits inside the safe area.
             let navBottom = max(0, (wide ? 14 : 10) - proxy.safeAreaInsets.bottom)
-            ZStack(alignment: .topLeading) {
+            // Bound the concrete layout value carried through the long chain of shell modifiers.
+            AnyView(ZStack(alignment: .topLeading) {
                 theme.page.ignoresSafeArea()
 
                 if let schedule = model.schedulePanel {
@@ -315,182 +316,11 @@ struct AppShell: View {
                         .zIndex(3)
                 }
 
-                if let scope = activeSearch {
-                    SectionSearch(scope: scope, query: model.searchBinding(scope), close: closeSearch)
-                        .id(scope)
-                        .zIndex(9)
-                }
-
-                if model.overlay == .menu {
-                    DemoMenu(close: { toggle(.none) })
-                        .zIndex(10)
-                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
-                }
-                if model.section == .people && model.overlay == .filter {
-                    PeopleFilterPanel()
-                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
-                        .zIndex(11)
-                }
-                InAppBannerStack()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .zIndex(25)
-                // Wide screens: the recording pill floats in the free middle of the top edge.
-                if wide {
-                    VoiceRecordingPill()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .zIndex(26)
-                }
-                // The current call: full screen, the incoming sheet or the floating tile (Features/Calls).
-                CallLayer()
-                    .zIndex(model.calls?.current != nil && model.calls?.minimized == false ? 40 : 24)
-                // Message on a profile opened through its link, without an identity on this device:
-                // the name sheet slides up over the blurred profile (docs/specs/profile-links.md).
-                if let personId = model.profileLinkSheet {
-                    ProfileLinkSheet(personId: personId, close: { withAnimation(Motion.fade) { model.profileLinkSheet = nil } })
-                        .zIndex(28)
-                }
-                // A contact invite opened in the app (docs/specs/invite-links.md).
-                if let link = model.inviteLink {
-                    InviteSheet(link: link, close: { withAnimation(Motion.fade) { model.inviteLink = nil } })
-                        .zIndex(28)
-                }
-                // A group invite link opened in the app (docs/specs/group-invite-links.md).
-                if let variant = model.groupJoinPreview {
-                    GroupJoinPreviewState(variant: variant).zIndex(28)
-                }
-                if let invite = model.groupInvite {
-                    GroupJoinSheet(invite: invite, close: { withAnimation(Motion.fade) { model.groupInvite = nil } })
-                        .id(invite)
-                        .zIndex(28)
-                }
-                if let media = model.contactMedia {
-                    ContactMediaViewer(selection: media, close: { model.contactMedia = nil })
-                        .id(media.contactId + media.kind.rawValue)
-                        .zIndex(29)
-                }
-                if let media = model.visibleProfileMedia {
-                    ReadOnlyProfileMediaViewer(selection: media) { model.visibleProfileMedia = nil }
-                        .id(media.path).zIndex(29)
-                }
-                if let kind = model.guest.profileMediaSheet, let live = model.guest.live, live.isSignedIn {
-                    ProfileMediaSheet(kind: kind, live: live, origin: model.profilePictureOrigin,
-                                      close: {
-                                          model.guest.profileMediaSheet = nil
-                                          model.profilePictureOrigin = nil
-                                      })
-                        .id(kind)
-                        .zIndex(29)
-                }
-                if let live = model.guest.live, let step = live.signupPhotoStep, !model.guest.signupOpen {
-                    SignupPhotosSheet(live: live, step: step)
-                        .zIndex(31)
-                }
-                // After the photo steps: the optional backgrounds.
-                if let live = model.guest.live, live.signupBackgroundStep, live.signupPhotoStep == nil, !model.guest.signupOpen {
-                    SignupBackgroundSheet(live: live)
-                        .zIndex(31)
-                }
-                // After the backgrounds: optional interests and local contacts.
-                if let live = model.guest.live, live.signupInterestsStep, live.signupPhotoStep == nil, !live.signupBackgroundStep, !model.guest.signupOpen {
-                    SignupInterestsSheet(step: SignupSteps.progress(.interests), close: { withAnimation(Motion.fade) { live.signupInterestsStep = false; live.signupPeopleStep = true } })
-                        .zIndex(31)
-                }
-                if model.signupInterestsOpen {
-                    SignupInterestsSheet(close: { withAnimation(Motion.fade) { model.signupInterestsOpen = false; model.signupImportOpen = true } })
-                        .zIndex(31)
-                }
-                if model.signupImportOpen || model.guest.live?.signupPeopleStep == true {
-                    SignalImportView(onboarding: true) {
-                        model.signupImportOpen = false
-                        model.guest.live?.signupPeopleStep = false
-                    }
-                    .zIndex(32)
-                }
-                if let variant = ProfileMediaSheetPreview.launch {
-                    ProfileMediaSheetPreviewLayer(variant: variant)
-                        .zIndex(35)
-                }
-                if let preview = ProfileBackgroundPreviews.launch {
-                    ProfileBackgroundPreviewLayer(component: preview.component, variant: preview.variant)
-                        .zIndex(35)
-                }
-                if let preview = ProfileImagePreviews.launch {
-                    ProfileImagePreviewLayer(component: preview.component, variant: preview.variant)
-                        .zIndex(35)
-                }
-                if let variant = PhotoConfirmationPreview.launch {
-                    PhotoConfirmationPreview.view(variant).zIndex(35)
-                }
-                if let variant = ProfileNamesPreviews.launch {
-                    ProfileNamesPreviewLayer(variant: variant)
-                        .zIndex(35)
-                }
-                if let scan = model.connectionScan {
-                    ConnectionScanSheet(code: scan)
-                        .id(scan.token)
-                        .zIndex(29)
-                }
-                if let prompt = model.guest.prompt {
-                    LocalProfileSheet(prompt: prompt, keyboardTop: keyboardTop)
-                        .id(prompt)
-                        .zIndex(33)
-                }
-                if let dialog = model.postDialog, model.postActionCovers == 0 {
-                    PostDialogLayer(dialog: dialog)
-                        .id(dialog.id)
-                        .transition(.opacity)
-                        .zIndex(19)
-                }
-                // Event and project composers and their report dialog (Features/Events).
-                if let sheet = model.itemSheet {
-                    ItemSheetLayer(sheet: sheet)
-                        .id(sheet.id)
-                        .transition(.opacity)
-                        .zIndex(19)
-                }
-                if let sheet = model.guest.privacySheet {
-                    Group {
-                        switch sheet {
-                        case .export(let auto):
-                            ExportSheet(auto: auto, close: { withAnimation(Motion.fade) { model.guest.privacySheet = nil } })
-                        case .delete:
-                            DeleteAccountSheet(close: { withAnimation(Motion.fade) { model.guest.privacySheet = nil } },
-                                               exportFirst: { model.guest.privacySheet = .export(auto: true) })
-                        }
-                    }
-                    .zIndex(35)
-                }
-                // Settings → Security dialogs, over the open settings menu (Features/Security).
-                if let sheet = model.securitySheet {
-                    SecuritySheetLayer(sheet: sheet)
-                        .id(sheet.id)
-                        .zIndex(35)
-                }
-                if let doc = model.guest.legalDoc, model.postActionCovers == 0 {
-                    LegalDocumentView(doc: doc, section: model.guest.legalSection, open: { model.guest.openLegal($0) }, close: {
-                        animate(reduced, Motion.small(reduced:)) { model.guest.closeLegal() }
-                    })
-                    .id(doc)
-                    .zIndex(40)
-                }
-                if let toast = model.toast {
-                    ToastView(text: toast, actionTitle: model.toastAction?.title, runAction: model.runToastAction)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, 105)
-                        .zIndex(20)
-                        .transition(.opacity)
-                }
-                // Asking for notification permission in context (NotificationAskCard.swift): at
-                // the top like the web's card, clear of toasts at the bottom.
-                NotificationAskLayer()
-                    .padding(.top, 8)
-                    .zIndex(21)
-                // "Protect your account" (Features/Security/AccountProtectionViews.swift): same place,
-                // only while no notification card is up.
-                ProtectAccountLayer()
-                    .padding(.top, 8)
-                    .zIndex(21)
-            }
+                ShellLinkLayers(wide: wide, activeSearch: activeSearch, closeSearch: closeSearch,
+                                closeMenu: { toggle(.none) })
+                ShellProfileLayers()
+                ShellDialogLayers(keyboardTop: keyboardTop)
+            })
             .environment(\.postViewportHeight, proxy.size.height)
             .environment(\.screenLayout, screen)
             .environment(\.scrollChrome, chrome)
@@ -920,4 +750,214 @@ struct ToastView: View {
 private struct RouteKey: Hashable {
     let index: Int
     let route: Route
+}
+
+// Independent view bodies keep the GeometryReader's Release stack frame small. Groups
+// keep each layer in the enclosing ZStack so its existing stacking order still applies.
+private struct ShellLinkLayers: View {
+    @Environment(AppModel.self) private var model
+    var wide: Bool
+    var activeSearch: AppModel.SearchScope?
+    var closeSearch: () -> Void
+    var closeMenu: () -> Void
+
+    var body: some View {
+        Group {
+            if let scope = activeSearch {
+                SectionSearch(scope: scope, query: model.searchBinding(scope), close: closeSearch)
+                    .id(scope)
+                    .zIndex(9)
+            }
+
+            if model.overlay == .menu {
+                DemoMenu(close: closeMenu)
+                    .zIndex(10)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
+            }
+            if model.section == .people && model.overlay == .filter {
+                PeopleFilterPanel()
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
+                    .zIndex(11)
+            }
+            InAppBannerStack()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .zIndex(25)
+            // Wide screens: the recording pill floats in the free middle of the top edge.
+            if wide {
+                VoiceRecordingPill()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .zIndex(26)
+            }
+            // The current call: full screen, the incoming sheet or the floating tile (Features/Calls).
+            CallLayer()
+                .zIndex(model.calls?.current != nil && model.calls?.minimized == false ? 40 : 24)
+            // Message on a profile opened through its link, without an identity on this device:
+            // the name sheet slides up over the blurred profile (docs/specs/profile-links.md).
+            if let personId = model.profileLinkSheet {
+                ProfileLinkSheet(personId: personId, close: { withAnimation(Motion.fade) { model.profileLinkSheet = nil } })
+                    .zIndex(28)
+            }
+            // A contact invite opened in the app (docs/specs/invite-links.md).
+            if let link = model.inviteLink {
+                InviteSheet(link: link, close: { withAnimation(Motion.fade) { model.inviteLink = nil } })
+                    .zIndex(28)
+            }
+            // A group invite link opened in the app (docs/specs/group-invite-links.md).
+            if let variant = model.groupJoinPreview {
+                GroupJoinPreviewState(variant: variant).zIndex(28)
+            }
+            if let invite = model.groupInvite {
+                GroupJoinSheet(invite: invite, close: { withAnimation(Motion.fade) { model.groupInvite = nil } })
+                    .id(invite)
+                    .zIndex(28)
+            }
+        }
+    }
+}
+
+private struct ShellProfileLayers: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Group {
+            if let media = model.contactMedia {
+                ContactMediaViewer(selection: media, close: { model.contactMedia = nil })
+                    .id(media.contactId + media.kind.rawValue)
+                    .zIndex(29)
+            }
+            if let media = model.visibleProfileMedia {
+                ReadOnlyProfileMediaViewer(selection: media) { model.visibleProfileMedia = nil }
+                    .id(media.path).zIndex(29)
+            }
+            if let kind = model.guest.profileMediaSheet, let live = model.guest.live, live.isSignedIn {
+                ProfileMediaSheet(kind: kind, live: live, origin: model.profilePictureOrigin,
+                                  close: {
+                                      model.guest.profileMediaSheet = nil
+                                      model.profilePictureOrigin = nil
+                                  })
+                    .id(kind)
+                    .zIndex(29)
+            }
+            if let live = model.guest.live, let step = live.signupPhotoStep, !model.guest.signupOpen {
+                SignupPhotosSheet(live: live, step: step)
+                    .zIndex(31)
+            }
+            // After the photo steps: the optional backgrounds.
+            if let live = model.guest.live, live.signupBackgroundStep, live.signupPhotoStep == nil, !model.guest.signupOpen {
+                SignupBackgroundSheet(live: live)
+                    .zIndex(31)
+            }
+            // After the backgrounds: optional interests and local contacts.
+            if let live = model.guest.live, live.signupInterestsStep, live.signupPhotoStep == nil, !live.signupBackgroundStep, !model.guest.signupOpen {
+                SignupInterestsSheet(step: SignupSteps.progress(.interests), close: { withAnimation(Motion.fade) { live.signupInterestsStep = false; live.signupPeopleStep = true } })
+                    .zIndex(31)
+            }
+            if model.signupInterestsOpen {
+                SignupInterestsSheet(close: { withAnimation(Motion.fade) { model.signupInterestsOpen = false; model.signupImportOpen = true } })
+                    .zIndex(31)
+            }
+            if model.signupImportOpen || model.guest.live?.signupPeopleStep == true {
+                SignalImportView(onboarding: true) {
+                    model.signupImportOpen = false
+                    model.guest.live?.signupPeopleStep = false
+                }
+                .zIndex(32)
+            }
+            if let variant = ProfileMediaSheetPreview.launch {
+                ProfileMediaSheetPreviewLayer(variant: variant)
+                    .zIndex(35)
+            }
+            if let preview = ProfileBackgroundPreviews.launch {
+                ProfileBackgroundPreviewLayer(component: preview.component, variant: preview.variant)
+                    .zIndex(35)
+            }
+            if let preview = ProfileImagePreviews.launch {
+                ProfileImagePreviewLayer(component: preview.component, variant: preview.variant)
+                    .zIndex(35)
+            }
+            if let variant = PhotoConfirmationPreview.launch {
+                PhotoConfirmationPreview.view(variant).zIndex(35)
+            }
+            if let variant = ProfileNamesPreviews.launch {
+                ProfileNamesPreviewLayer(variant: variant)
+                    .zIndex(35)
+            }
+        }
+    }
+}
+
+private struct ShellDialogLayers: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.reducedMotion) private var reduced
+    var keyboardTop: CGFloat?
+
+    var body: some View {
+        Group {
+            if let scan = model.connectionScan {
+                ConnectionScanSheet(code: scan)
+                    .id(scan.token)
+                    .zIndex(29)
+            }
+            if let prompt = model.guest.prompt {
+                LocalProfileSheet(prompt: prompt, keyboardTop: keyboardTop)
+                    .id(prompt)
+                    .zIndex(33)
+            }
+            if let dialog = model.postDialog, model.postActionCovers == 0 {
+                PostDialogLayer(dialog: dialog)
+                    .id(dialog.id)
+                    .transition(.opacity)
+                    .zIndex(19)
+            }
+            // Event and project composers and their report dialog (Features/Events).
+            if let sheet = model.itemSheet {
+                ItemSheetLayer(sheet: sheet)
+                    .id(sheet.id)
+                    .transition(.opacity)
+                    .zIndex(19)
+            }
+            if let sheet = model.guest.privacySheet {
+                Group {
+                    switch sheet {
+                    case .export(let auto):
+                        ExportSheet(auto: auto, close: { withAnimation(Motion.fade) { model.guest.privacySheet = nil } })
+                    case .delete:
+                        DeleteAccountSheet(close: { withAnimation(Motion.fade) { model.guest.privacySheet = nil } },
+                                           exportFirst: { model.guest.privacySheet = .export(auto: true) })
+                    }
+                }
+                .zIndex(35)
+            }
+            // Settings → Security dialogs, over the open settings menu (Features/Security).
+            if let sheet = model.securitySheet {
+                SecuritySheetLayer(sheet: sheet)
+                    .id(sheet.id)
+                    .zIndex(35)
+            }
+            if let doc = model.guest.legalDoc, model.postActionCovers == 0 {
+                LegalDocumentView(doc: doc, section: model.guest.legalSection, open: { model.guest.openLegal($0) }, close: {
+                    animate(reduced, Motion.small(reduced:)) { model.guest.closeLegal() }
+                })
+                .id(doc)
+                .zIndex(40)
+            }
+            if let toast = model.toast {
+                ToastView(text: toast, actionTitle: model.toastAction?.title, runAction: model.runToastAction)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 105)
+                    .zIndex(20)
+                    .transition(.opacity)
+            }
+            // Asking for notification permission in context (NotificationAskCard.swift): at
+            // the top like the web's card, clear of toasts at the bottom.
+            NotificationAskLayer()
+                .padding(.top, 8)
+                .zIndex(21)
+            // "Protect your account" (Features/Security/AccountProtectionViews.swift): same place,
+            // only while no notification card is up.
+            ProtectAccountLayer()
+                .padding(.top, 8)
+                .zIndex(21)
+        }
+    }
 }
