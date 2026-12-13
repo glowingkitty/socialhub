@@ -109,9 +109,13 @@ final class CallSpeechTapeTests: XCTestCase {
         XCTAssertEqual(voiceMessage.map(\.text), expected.map(\.text))
         XCTAssertEqual(call.map(\.text), voiceMessage.map(\.text))
         XCTAssertTrue(call.allSatisfy { $0.speaker == "lena" })
+        // The stream starts when its first chunk arrived (up to 20 ms of jitter); from there on every
+        // word is timed by samples, so all words share that one offset (no drift across pieces).
+        let offset = (call.first?.start ?? 0) - (voiceMessage.first?.start ?? 0)
+        XCTAssertLessThanOrEqual(abs(offset), 0.021)
         for (heard, word) in zip(call, voiceMessage) {
-            XCTAssertEqual(heard.start, word.start, accuracy: 0.011)
-            XCTAssertEqual(heard.end, word.end, accuracy: 0.011)
+            XCTAssertEqual(heard.start - offset, word.start, accuracy: 0.001)
+            XCTAssertEqual(heard.end - offset, word.end, accuracy: 0.001)
         }
         // Every piece file was deleted after transcribing.
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["voice-message.wav"])
