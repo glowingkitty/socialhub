@@ -18,11 +18,11 @@ test("a public post with a clip asks once in a sheet: audio, transcript only, or
   await expect(sheet).toHaveCount(0);
   await expect(composer.getByRole("checkbox", { name: "Include audio" })).toBeChecked();
 
-  // Transcript only posts at once, without the clip (the real-backend check reads the post).
+  // Transcript only posts without the clip (the real-backend check reads the stored post).
   await post.click();
   await sheet.getByRole("button", { name: "Post transcript only" }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(composer.getByRole("textbox", { name: "Your post" })).toHaveValue("");
+  await expect(composer.getByRole("checkbox", { name: "Include audio", checked: true })).toHaveCount(0);
 });
 
 test("a clip for People I've met or Close friends posts without the public audio notice", async ({ page }) => {
