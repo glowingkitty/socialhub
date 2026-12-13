@@ -106,7 +106,7 @@ struct AppShell: View {
     @State private var collapsedControls: AppSection?
     @State private var chromeHidden = false
     @State private var keyboardOpen = false
-    @State private var keyboardDocked = false
+    @State private var dockedKeyboardTop: CGFloat?
     @State private var activeSearch: AppModel.SearchScope?
     @State private var pointerAtEdge = false
     @State private var hoveredControls: Set<String> = []
@@ -162,9 +162,11 @@ struct AppShell: View {
             #if os(iOS)
             let phoneKeyboard = keyboardOpen && UIDevice.current.userInterfaceIdiom == .phone
             let keyboardInset = keyboardWindow.map { proxy.safeAreaInsets.bottom > $0.safeAreaInsets.bottom + 1 } ?? false
-            let keyboardOccupiesBottom = phoneKeyboard || keyboardDocked || keyboardInset
+            let keyboardOccupiesBottom = phoneKeyboard || dockedKeyboardTop != nil || keyboardInset
+            let profileKeyboardTop = dockedKeyboardTop
             #else
             let keyboardOccupiesBottom = false
+            let profileKeyboardTop: CGFloat? = nil
             #endif
             let hideNavForKeyboard = chatOwnsTop && keyboardOccupiesBottom
             let navShown = !wide && !shareFull && !hideNavForKeyboard
@@ -429,7 +431,7 @@ struct AppShell: View {
                         .zIndex(29)
                 }
                 if let prompt = model.guest.prompt {
-                    LocalProfileSheet(prompt: prompt)
+                    LocalProfileSheet(prompt: prompt, keyboardTop: profileKeyboardTop)
                         .id(prompt)
                         .zIndex(33)
                 }
@@ -632,7 +634,7 @@ struct AppShell: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification), perform: updateKeyboardDock)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardOpen = false
-            keyboardDocked = false
+            dockedKeyboardTop = nil
         }
         #endif
     }
@@ -653,8 +655,9 @@ struct AppShell: View {
         let keyboard = window.convert(frame, from: source.coordinateSpace)
         // Floating keyboards leave the window's bottom safe area available.
         let overlap = window.bounds.intersection(keyboard)
-        keyboardDocked = !overlap.isNull && overlap.height > 0
+        let docked = !overlap.isNull && overlap.height > 0
             && overlap.maxY >= window.bounds.maxY - 1 && overlap.width >= window.bounds.width - 1
+        dockedKeyboardTop = docked ? overlap.minY : nil
     }
     #endif
 

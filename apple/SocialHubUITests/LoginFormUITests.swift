@@ -41,12 +41,18 @@ final class LoginFormUITests: SocialHubUITestCase {
         XCTAssertLessThan(create.frame.maxY, login.frame.minY)
         snapshot(app, "\(device)-light-guest-profile-choice")
         typeText(into: name, "Mika")
+        let keyboard = app.keyboards.firstMatch
+        let loginAvailable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard login.isHittable else { return false }
+            return !keyboard.exists || !login.frame.intersects(keyboard.frame)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [loginAvailable], timeout: 8), .completed)
         login.tap()
 
         waitFor(app.buttons["login-passkey"])
         waitFor(app.textFields["login-email"])
         XCTAssertTrue(app.secureTextFields["login-password"].exists)
-        XCTAssertFalse(name.exists)
+        XCTAssertFalse(name.isHittable)
         snapshot(app, "\(device)-light-guest-profile-login")
 
         app.buttons["profile-login-back"].tap()

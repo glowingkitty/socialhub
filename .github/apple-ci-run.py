@@ -18,7 +18,10 @@ EARLY_UI_TESTS = {
         "AddContactUITests/testPeopleAddButtonOpensTheScannerWithTheNoCameraState",
         "ChatMediaUITests/testMessageActionsReplyPinAndScreenshot",
     ],
-    "SocialHubMacUITests": ["ProfileSheetLoginUITests/testProfileImageOpensLoginAndBackKeepsDraft"],
+    "SocialHubMacUITests": [
+        "ProfileSheetLoginUITests/testProfileImageOpensLoginAndBackKeepsDraft",
+        "AddContactUITests/testPeoplePlusOpensTheContactSheetDirectly",
+    ],
 }
 
 
