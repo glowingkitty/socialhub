@@ -80,9 +80,10 @@ final class ChatsUITests: SocialHubUITestCase {
             let gap = keyboard.frame.minY - composer.frame.maxY
             return (-2...10).contains(gap)
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [docked], timeout: 3), .completed,
-                       "Keyboard gap: \(keyboard.frame.minY - composer.frame.maxY) pt")
+        let result = XCTWaiter.wait(for: [docked], timeout: 3)
         snapshot(app, "\(device)-light-chat-keyboard-docked")
+        XCTAssertEqual(result, .completed,
+                       "Keyboard gap: \(keyboard.frame.minY - composer.frame.maxY) pt. Composer \(composer.frame), keyboard \(keyboard.frame).")
     }
     #endif
 
