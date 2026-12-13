@@ -18,7 +18,6 @@ import UniformTypeIdentifiers
 struct MessageComposer: View {
     @Environment(AppModel.self) private var model
     @AppStorage("socialhub.schedule-hint-seen") private var scheduleHintSeen = false
-    @State private var scheduleHint = false
     @State private var holdScheduled = false
 
     @Environment(\.theme) private var theme
@@ -201,6 +200,7 @@ struct MessageComposer: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 4).padding(.bottom, 6)
                     .transition(.opacity)
+                    .allowsHitTesting(false)
                     .accessibilityIdentifier("attach-hint")
             }
             if micHint {
@@ -219,6 +219,9 @@ struct MessageComposer: View {
                     .allowsHitTesting(false)
                     .accessibilityIdentifier("voice-hold-hint")
             }
+            if canSchedule && !scheduleHintSeen && !toolsOpen && secondaryPanel == nil {
+                scheduleTip
+            }
             ComposerActionRow(open: toolsBinding, identifier: "chat-add", actions: chatActions,
                               disabled: live != nil || voice != nil, normal: normalTools)
             .onReceive(meter) { _ in
@@ -236,7 +239,7 @@ struct MessageComposer: View {
         .padding(.bottom, panelOpen ? 0 : 4.8)
         // Clipped like before, except above and to the left while held, where the lock and the
         // enlarged microphone float (the shape stays, so the gesture survives).
-        .mask(Rectangle().padding(.top, holding || scheduleHint ? -200 : 0).padding(.leading, holding ? -300 : 0))
+        .mask(Rectangle().padding(.top, holding ? -200 : 0).padding(.leading, holding ? -300 : 0))
         .frame(maxWidth: CollectionLayout.postsListMaxWidth)
         .frame(maxWidth: .infinity)
         .onChange(of: pressing) { _, now in
@@ -935,13 +938,12 @@ struct MessageComposer: View {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let mentions = draftMentions
         let preview = richLink?.url == draftLink ? richLink?.preview : nil
-        if picker { scheduleHintSeen = true }
-        scheduleHint = false
         focused = false
         let create: (@MainActor (Date) async throws -> Void)?
         if canSchedule, let onSchedule {
             create = { @MainActor (date: Date) async throws -> Void in
                 try await onSchedule(body, date, preview, mentions)
+                scheduleHintSeen = true
                 if draft.trimmingCharacters(in: .whitespacesAndNewlines) == body {
                     draft = ""
                     chosenMentions = []
@@ -986,30 +988,32 @@ struct MessageComposer: View {
         .frame(width: hasContent ? 64 : 0, alignment: .trailing)
         .padding(.leading, hasContent ? 0 : -7.2)
         .animation(reduced ? nil : Self.slot, value: hasContent)
-        .overlay(alignment: .topTrailing) {
-            if canSchedule && scheduleHint && secondaryPanel != .schedule {
-                Button { scheduleHint = false } label: {
-                    Text(L10n.Schedule.holdHint)
-                        .font(.lexend(13))
-                        .multilineTextAlignment(.leading)
-                        .padding(9)
-                        .frame(width: 208, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(theme.surface))
-                        .shadow(color: theme.shadow, radius: 5, x: 0, y: 3)
-                }
-                .buttonStyle(.pressableFlat)
-                .alignmentGuide(.top) { $0[.bottom] + 4 }
-                .accessibilityIdentifier("schedule-hold-hint")
-            }
-        }
-        .task(id: canSchedule) {
-            guard canSchedule, !scheduleHintSeen else { return }
-            do { try await Task.sleep(for: .seconds(Double.random(in: 8...38))) } catch { return }
-            guard !Task.isCancelled, secondaryPanel != .schedule else { return }
-            scheduleHintSeen = true
-            scheduleHint = true
-        }
+    }
 
+    private var scheduleTip: some View {
+        HStack(spacing: 8) {
+            Text(L10n.Schedule.holdHint)
+                .font(.lexend(13))
+                .foregroundStyle(theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("schedule-hold-hint")
+            Button { scheduleHintSeen = true } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(theme.ink)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(theme.surface))
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(L10n.Common.close)
+            .accessibilityIdentifier("schedule-hold-hint-close")
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 4)
+        .padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: 12).fill(theme.surfaceStrong))
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.bottom, 6)
     }
 
     private var sendTransition: AnyTransition {

@@ -5,6 +5,43 @@ import UIKit
 #endif
 
 final class ComposerSurfaceUITests: XCTestCase {
+    func testSendRemainsTappableWithSchedulingTipVisible() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                               "-SHSection", "chats", "-SHAppearance", "light", "-SHResetScheduleTip"]
+        app.launch()
+        defer { app.terminate() }
+        let chat = app.buttons["chat-christopher"]
+        XCTAssertTrue(chat.waitForExistence(timeout: 10))
+        activate(chat)
+        let field = app.descendants(matching: .any)["message-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        activate(field)
+        let message = "I can bring the spare lamp."
+        field.typeText(message)
+        let tip = app.staticTexts["schedule-hold-hint"]
+        let send = app.buttons["send-message"]
+        XCTAssertTrue(tip.waitForExistence(timeout: 5))
+        XCTAssertEqual(tip.label, "Tip: press and hold Send to schedule.")
+        XCTAssertTrue(send.isHittable)
+        XCTAssertLessThanOrEqual(tip.frame.maxY, send.frame.minY)
+        snapshot(app, "\(device)-light-schedule-hold-hint")
+        activate(send)
+        let sent = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", message)).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 10))
+        XCTAssertTrue(tip.waitForNonExistence(timeout: 5))
+
+        activate(field)
+        field.typeText("And an extension cord.")
+        let close = app.buttons["schedule-hold-hint-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        activate(close)
+        XCTAssertFalse(tip.exists)
+        XCTAssertTrue(send.isHittable)
+    }
+
     func testChatLocationOpensAndSharesFromTheBottomSheet() {
         continueAfterFailure = false
         let app = XCUIApplication()
