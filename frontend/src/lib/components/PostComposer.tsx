@@ -23,6 +23,7 @@ import { backend } from "#lib/backend";
 import { askAt } from "#lib/notification-ask-flow";
 import { mediaProvenance } from "#lib/backend/media-provenance";
 import { REAL_BACKEND } from "#lib/backend/mode";
+import { session } from "#lib/backend/real";
 import { useGuestAccount } from "#lib/backend/guest";
 import type { MediaAiCheck, MediaUploadState, ModerationStanding, PostModeration, PublishAudience, PublishProgress, PublishResult } from "#lib/backend/types";
 import { AiLabel } from "./MediaBadges";
@@ -113,6 +114,20 @@ interface Props {
   onPublished?: (hasAttachments: boolean, scheduled: boolean) => void;
   preview?: ComposerPreview;
   shareReference?: string;
+}
+
+const audiencePreference = "post_composer_audience";
+
+function rememberedAudience(value: unknown): PublishAudience {
+  return value === "public" || value === "close" ? value : "met";
+}
+
+function localAudience(key: string) {
+  try { return rememberedAudience(localStorage.getItem(key)); } catch { return "met" as const; }
+}
+
+function cacheAudience(key: string, value: PublishAudience) {
+  try { localStorage.setItem(key, value); } catch { /* Optional local fallback. */ }
 }
 
 export function focusPostComposer(root: ParentNode | null = document) {
@@ -354,6 +369,10 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const guestAccount = useGuestAccount();
   const live = REAL_BACKEND && !preview;
+  const account = live && session.phase === "signed_in" ? session.status?.account?.id : undefined;
+  const audienceKey = `socialhub.post-composer-audience.${account ?? "local"}`;
+  const audienceWrite = useRef<Promise<void>>(Promise.resolve());
+  const audienceChange = useRef(0);
   const uploads = live ? backend().posts.uploads : testMediaUploads();
   // Several drafts (docs/specs/posting.md "Drafts"): an account's are end-to-end encrypted and
   // synced through the core; the demo and guests keep theirs in this browser.
@@ -366,7 +385,9 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     text: preview?.text ?? shareReference ?? "",
     textEngaged: false,
     draftLoaded: false,
-    audience: (preview?.audience ?? "met") as PublishAudience,
+    audience: preview ? (preview.audience ?? "met") : localAudience(audienceKey),
+    defaultAudience: localAudience(audienceKey),
+    usesDefaultAudience: !preview,
     publishing: !!preview?.posting,
     posting: (preview?.posting ?? null) as PostingStage | null,
     media: preview?.media ?? [] as PreparedPostMedia[],
@@ -409,6 +430,41 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     draftsOpen: false,
   }));
   useStore();
+  useEffect(() => {
+    if (preview) return;
+    let active = true;
+    const change = audienceChange.current;
+    const apply = (value: PublishAudience) => {
+      state.defaultAudience = value;
+      if (state.usesDefaultAudience) state.audience = value;
+    };
+    apply(localAudience(audienceKey));
+    if (account) {
+      void backend().preferences?.get().then((settings) => {
+        const value = settings?.[audiencePreference];
+        if (!active || change !== audienceChange.current || value === undefined) return;
+        const audience = rememberedAudience(value);
+        cacheAudience(audienceKey, audience);
+        apply(audience);
+      }).catch(() => {});
+    }
+    return () => { active = false; };
+  }, [account, audienceKey, preview]);
+
+  function chooseAudience(value: PublishAudience) {
+    state.audience = value;
+    if (preview) return;
+    audienceChange.current += 1;
+    state.defaultAudience = value;
+    state.usesDefaultAudience = false;
+    cacheAudience(audienceKey, value);
+    if (!account) return;
+    const preferences = backend().preferences;
+    audienceWrite.current = audienceWrite.current.then(async () => {
+      if (session.status?.account?.id === account) await preferences?.set(audiencePreference, value);
+    }).catch(() => {});
+  }
+
   // "Also post to…" through Buffer (docs/specs/crossposting.md): accounts with Buffer connected.
   const crossApi = preview?.crosspost?.api ?? (live && !guestAccount ? backend().crosspost : undefined);
   const buffer = preview?.crosspost?.view ?? bufferState.view;
@@ -605,6 +661,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   function applyDraft(draft: DraftContent, draftId?: string, revision?: number) {
     state.text = draft.text;
     state.audience = draft.audience;
+    state.usesDefaultAudience = false;
     if (draft.location !== undefined) {
       state.location = draft.location;
       state.place = draft.place ?? null;
@@ -766,6 +823,10 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   function reset() {
     state.draftId = undefined;
     state.draftRevision = 0;
+    if (!preview) {
+      state.usesDefaultAudience = true;
+      state.audience = state.defaultAudience;
+    }
     setProject(null);
     setPickedMentions([]);
     setCaret(null);
@@ -1517,7 +1578,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         <div className="composer-audience-options">
           {audiences.map(([value, label]) => <button type="button" key={value} aria-pressed={state.audience === value}
             disabled={value === "public" && paused} aria-describedby={value === "public" && paused ? id + "-audience-paused" : undefined}
-            onClick={() => { state.audience = value; if (value !== "public" || !crossOn) state.picker = ""; }}>
+            onClick={() => { chooseAudience(value); if (value !== "public" || !crossOn) state.picker = ""; }}>
             <AudienceIcon kind={value} />{t(label)}
           </button>)}
         </div>

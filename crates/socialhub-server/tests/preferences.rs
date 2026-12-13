@@ -44,6 +44,17 @@ fn a_private_setting_syncs_to_the_accounts_other_device_and_the_server_cannot_re
         phone.set_preference("blocked_people", json!(["x".repeat(81)])),
         "invalid_preference",
     );
+    phone
+        .set_preference("post_composer_audience", json!("close"))
+        .unwrap();
+    assert_eq!(
+        laptop.preferences().unwrap()["post_composer_audience"],
+        json!("close")
+    );
+    fail(
+        phone.set_preference("post_composer_audience", json!("all")),
+        "invalid_preference",
+    );
     // Only known settings, small values; guests have none.
     fail(
         phone.set_preference("anything", json!(true)),
