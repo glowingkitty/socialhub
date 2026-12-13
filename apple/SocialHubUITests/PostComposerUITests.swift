@@ -192,7 +192,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         typeText(into: text, "A draft")
         XCTAssertTrue(post.isEnabled)
         XCTAssertFalse(camera.exists)
-        XCTAssertFalse(microphone.exists)
+        XCTAssertTrue(microphone.exists, "like the web, the microphone stays beside Post once there is a draft")
     }
 
     /// Several drafts (docs/specs/posting.md "Drafts"; web tests/flows/post-drafts.spec.ts): the
