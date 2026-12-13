@@ -1,11 +1,12 @@
 title: Community and group chat media moderation
-status: proposed_for_marco_decision
+status: owner_direction_recorded
+owner_decision_date: 2026-12-12
 type: planning_only
 report: report.md
 audit:
   branch: origin/main
   revision: 0e56f8f2abfdda2a46b79a063ee0639ecfc4915f
-  scope: Committed source audit. Live deployment, provider credentials and model runtime were outside scope.
+  scope: Original committed source audit. The owner update changes the proposal. Live deployment, provider credentials and model runtime were outside scope.
   findings:
     - protection: Desert Ant Moderator
       where: Receiver after local decryption, web and Apple. Separately on the uploader's device for profile and group artwork.
@@ -65,11 +66,34 @@ audit:
         - crates/socialhub-server/src/reports.rs:558
         - crates/socialhub-server/src/reports.rs:667
         - crates/socialhub-server/src/reports.rs:764
+community_tiers:
+  selected_by: Community admin with permission to manage moderation. The owner authorizes paid billing.
+  default: on_device_only
+  "off":
+    label: "Off"
+    discouraged: true
+    warning: Automatic community checks are off. Members may see harmful media without a warning.
+    behavior: Disable community automatic screening. Keep user-controlled protection, reporting, universal duplicate suppression and anti-abuse limits available.
+  on_device_only:
+    label: On-device only
+    price_usd: 0
+    behavior: Recipient blur, capped video and audio sampling, 24-hour new-member media wait or early admin approval, encrypted moderator reports, and local signed community repost checks.
+  cloud_review:
+    label: Cloud review
+    billing: Optional paid add-on for the community owner. Free limited beta.
+    scopes:
+      images_only: Submit eligible still-image pixels to the configured cloud reviewer. Exclude captions, text, video, audio, generated frames and generic files.
+      images_and_text_posts: Include images and the body of eligible text posts in community channels. Exclude other chats, history, audio transcripts, files and reviewer evidence.
+    baseline: Keep the on-device protections and media limits. Only opted-in community content within the disclosed scope is eligible for cloud review.
+    privacy_label: Cloud review is on. This community is no longer fully end-to-end private. In-scope content is readable by the review service.
 privacy:
-  - Keep MLS messages and attachment keys E2E. Make automatic decisions on the recipient device and send no automatic score, label, content hash, image or evidence.
+  - Off and On-device only preserve MLS end-to-end privacy for ordinary delivery. In On-device only, automatic checks stay on the device and emit no score, label, content hash, image or evidence.
+  - Cloud review adds a separate service-readable submission for eligible content under an explicitly accepted policy. The ordinary MLS relay stays encrypted. Cloud policy cannot cover one-to-one chats or ordinary group chats.
+
   - The earlier text spec permits automated evidence and enforcement. Revise that policy before wiring shared moderation so a local model result never authorizes disclosure or punishment.
-  - Disclose evidence only when a member explicitly reports after seeing who may receive it. Reviewers send authenticated human decisions independently of local inference.
-  - Keep inference independent of network access once weights are installed. Pin and verify model and runtime artifacts. Keep inference isolated from licence and download requests and audit zero content-derived egress.
+  - In the user-report path, disclose evidence only when a member explicitly reports after seeing who may receive it. Reviewers send authenticated human decisions independently of local inference.
+  - Treat consent to send under the displayed community policy as a product gate. Confirm legal bases separately, including handling of third-party people depicted or mentioned in submissions.
+  - Keep local inference independent of network access once weights are installed. Pin and verify model and runtime artifacts. Keep inference isolated from licence and download requests and audit zero content-derived egress.
   - Auto-fetch weights up to 30 MB on demand. A larger native model requires one download decision per model family, with size and removal controls. Browser never fetches a model over 30 MB for moderation. Budget aggregate download, runtime and memory separately.
 threats:
   - scenario: Modified sender bypasses checks or pairs a clean poster with harmful media.
@@ -89,6 +113,12 @@ threats:
   - scenario: Hateful symbols appear in news, reclaimed imagery, satire or an educational context.
     response: Use user reports and review in context. Keep automatic hate labels disabled pending category-specific evidence.
 design:
+  duplicate_messages:
+    ownership: Separate implementation chat. This document records the agreed behavior and dependency.
+    scope: All one-to-one chats, groups and communities, regardless of moderation tier.
+    display: Show one instance of identical messages from the same sender within a time window. Show no repeat counter. Senders can still see their own copies.
+    receiver: Group by a content hash computed from decrypted content and scoped to authenticated sender and conversation. The owning task defines canonicalization, windows and history behavior.
+    server: Server cannot compare encrypted content. Use existing burst limits by default. If needed, separately assess an opaque client-supplied dedupe ID scoped to sender, chat and a short window, with explicit linkability review. Treat it as advisory and assume modified clients can rotate IDs. Keep this optional equality signal out of the default on-device privacy contract.
   receiving_device:
     default_scope: All inbound visual media in moderated community channels, including posts by connected users. Offer the same control in ordinary groups and retain existing stranger-photo protection outside the pilot.
     states:
@@ -133,6 +163,7 @@ design:
     policy: Local match before rendering. Near match defaults to covered with reveal and appeal. Confirmed exact repost can be hidden by community policy. Calibrate Hamming thresholds and use restrictive handling for ambiguous or low-quality hashes.
     limits: Matching can miss cropped or meaningfully changed media and ordinary member devices can read hashes in their scope. Treat them as sensitive. No global pool or lookup service. Keep suspected child-safety material out of ordinary evidence and blocklist distribution, subject to the reviewed safeguarding path.
   limits:
+    baseline: Retain the existing default of 20 accepted application messages per member per rolling minute. Media caps are additional and apply across tiers.
     proposed_community_defaults:
       media_wait_hours: 24
       early_release: Explicit admin approval. Approval-only mode is available.
@@ -147,18 +178,31 @@ design:
     outcomes: Approve restores shared visibility subject to personal blur. Confirmed remove creates a tombstone. Ban is a separate human decision with audit and appeal. Pending or contradictory votes escalate after 24 hours and never auto-punish. Use short evidence retention with controlled legal holds, forward-only key revocation, and explicit review access limits.
     ordinary_groups: Start with local hide and report to explicitly assigned group admins. Where no review role exists, offer local hide or block and an independently named safety contact flow after policy review. No silent community ban semantics.
   admin_settings:
+    - Moderation tier, cloud scope and versioned plain-language rules, usage meter and billing-owner authorization.
     - Community media wait and approval mode, item rate, per-format byte and duration limits, and controlled role exemptions.
     - Reviewer eligibility, case expiry, remove/restore controls, hash expiry and revocation, and audit history with aggregate counts.
     - Member preferences for local cover and explicit reveal. Community decisions apply separately from personal warnings.
   cloud:
-    recommendation: Reject for E2E chats. An admin setting cannot substitute for participants' expectations or authorize disclosure to a new recipient.
-    cost_usd_per_image: 0.001
-    example: About USD 100 per 100000 stills, or USD 600 at six analyzed frames per attachment, before volume discounts and ancillary charges.
-    custom_adapter_example_usd_per_image: 0.0012
-    legal: EU counsel would need to assess lawful basis, potentially sensitive data, transparency, DPIA, processor terms, retention, transfers, procedural safeguards and reporting duties. Admin-set rules still need human review and a clear account of their purpose. Keep public or explicitly non-E2E products outside this decision.
-    pricing: https://aws.amazon.com/rekognition/pricing/
+    enrollment: Show the mode, provider or operator, exact scope and plaintext processing before join, during onboarding and in a persistent in-community indicator. Existing members must re-acknowledge before sending under cloud review or any expansion or material provider change. Give them a clear leave option. Apply changes prospectively and keep pre-change history outside the connector.
+    submission: Proposed sender submits only the eligible item to an authenticated review service before releasing the corresponding MLS item. Require a service-signed decision token tied to account, community, immutable submission, scope and policy version. Use a fresh salted content commitment and have recipient clients verify the exact decrypted item against the approved submission. The relay can require the token but cannot inspect MLS plaintext. Test modified-client bypass and payload substitution before beta. Keep conversation and archive keys with members. Exclude neighboring messages and identity metadata from provider inputs unless strictly necessary and explicitly approved.
+    decisions: Version plain-language rules, preview them on examples and evaluate their precedence under the baseline community policy. Return typed allow, hold or recommend removal with a reason and rule ID. Hold low-confidence cases for human review with an appeal. Keep bans and consequential actions human-authorized. Treat member content as untrusted input and give the model no tools.
+    provider_adapter: Use a common request, policy-version and structured decision contract with provider-specific limits, redaction, metrics, circuit breakers and test fixtures. Admins choose scope and rules. SocialHub approves providers and discloses any material change. Start with a vetted processor if approved. Evaluate a self-hosted EU deployment in weeks or months, subject to quality, capacity and cost. EU hosting still gives the service plaintext access.
+    cap_behavior: Reserve both units and estimated worst-case spend atomically per community and billing month before calling the provider. Count retries that actually incur cost and dedupe network retries by submission ID. At cap or outage, hold in-scope submissions for retry or a disclosed human process, and show the reason. No hidden fallback, overage, extra provider or scope change.
+    beta: Free limited beta. Proposed 250 combined checks per community per month, with a service-wide spend ceiling. Start with images-only and enable text only once scope gates pass. Measure volume, token use, false holds, appeals and actual cost before setting retail terms.
+    legal: EU counsel reviews lawful basis, potentially sensitive data, DPIA, retention, processors, transfers, reporting duties and human review. Obtain processor terms, permitted region and retention settings before enabling a provider. Require prospectively scoped disclosure and member acknowledgment in-product.
+    costing:
+      basis: Illustrative Claude Haiku 4.5 benchmark, not a provider choice. USD 1 per million input tokens and USD 5 per million output tokens. Assume 600 prompt/text and 100 output tokens, plus about 1300 image tokens for a 1000 by 1000 image. Excludes ancillary charges.
+      unit_cost_usd: {text_post: 0.0011, image: 0.0024}
+      package_assumptions: Combined image and text checks. Model-only full-cap estimates below assume 70 percent images or 100 percent images. Paid prices are provisional examples for the community owner, not commitments.
+      packages:
+        - {members: 50, monthly_check_cap: 1000, model_mixed_usd: 2.01, model_all_images_usd: 2.40, illustrative_monthly_price_usd: 9}
+        - {members: 200, monthly_check_cap: 4000, model_mixed_usd: 8.04, model_all_images_usd: 9.60, illustrative_monthly_price_usd: 29}
+        - {members: 500, monthly_check_cap: 10000, model_mixed_usd: 20.10, model_all_images_usd: 24.00, illustrative_monthly_price_usd: 69}
+      sources:
+        - https://platform.claude.com/docs/en/about-claude/pricing
+        - https://platform.claude.com/docs/en/build-with-claude/vision
 models:
-  recommendation: Pilot existing Moderator v1.1.0 weights for high-precision nudity on web and Apple if Marco extends the approved licence scope. Keep a reproducible NudeNet 320n candidate for ONNX and Core ML comparison. Use reports and blocklist for gore, violence and hate at launch.
+  recommendation: Pilot existing Moderator v1.1.0 weights for high-precision nudity on web and Apple if Marco extends the approved licence scope. Keep a reproducible NudeNet 320n candidate for ONNX and Core ML comparison. Train or validate a small gore detector before enabling gore labels broadly. Supported Apple system versions can be evaluated for gore and violence. Use reports and blocklist where a detector is unavailable or unvalidated. Local visual models cannot reliably judge propaganda, hate symbols in context, harassment or misinformation.
   candidates:
     - name: Desert Ant Moderator v1.1.0
       formats: Core ML INT8 on Apple and LiteRT/TFLite INT8 in browser. No upstream ONNX artifact identified.
@@ -201,13 +245,17 @@ models:
     - Compare model versions, platforms, crop and alpha behavior, quantified peak RAM, thermal impact, runtime bytes and failure behavior before selecting a runner.
 rollout:
   - phase: 0
-    scope: Decisions and licence review. Benchmark with consented or licensed evaluation data outside Git. Verify data egress and shared client interfaces.
+    scope: Licence and privacy review. Benchmark with consented or licensed evaluation data outside Git. Verify data egress and shared client interfaces.
   - phase: 1
     scope: Small parity pilot on web, iPhone, iPad and Mac. Extend local still-image guard and cover unverified animation and files. Add community join and media caps with guarded legacy behavior.
   - phase: 2
     scope: Add authenticated human report assignments, reviewer-encrypted evidence, tombstones, appeal and encrypted revocable PDQ. Pilot moderators-only first.
   - phase: 3
-    scope: Add bounded GIF, sticker and video sampling. Expand validated categories and optional member quorum only after category, abuse and privacy gates pass.
+    scope: Add bounded GIF, sticker and video sampling and capped audio transcript checks as devices and models qualify. Expand categories and optional member quorum only after category, abuse and privacy gates pass.
+  - phase: 4
+    scope: Run the small free cloud beta after legal, adapter, disclosure, approval, billing cap and fail-closed checks. Add the broader images-and-text scope after separate validation.
+  - phase: 5
+    scope: Set paid owner packages from observed beta usage and costs. Evaluate an EU self-hosted model on the same adapter contract and shared benchmark before migration.
 test_plan:
   - Verify real MLS send/relay/decrypt across web and Apple. Confirm no clear pixel appears through previews, grid, viewer, autoplay, search, restore, export or notification before allowed disclosure.
   - Test modified sender, clean poster with later harmful frame, spoofed MIME, cropped or recompressed repost, transparent image, decompression bomb, long clip, offline cache, failed model, and old client.
@@ -216,24 +264,13 @@ test_plan:
   - Check speech threats, spam, late audio, A/V mismatch, falsified transcripts, multilingual slang, quotation, speech in noise, background music and non-speech nuisance. Measure label precision on the full ASR-to-text chain.
   - Test rate enforcement for concurrent devices and channels, albums, cached stickers, scheduled sends, retries, rejoins and expired or forged authorization.
   - Test report key isolation, forged evidence, replay, revoked devices, no reviewer available, coordinated reporting, 24-hour escalation, appeals, tombstone sync and backup restore.
-  - Capture packet traces offline and during model download and reporting. Ensure provider traffic contains no content or derived data. Validate signed model updates, offline rollback, and least-privilege storage.
+  - Capture packet traces for each tier. Verify zero private content or derived data egress during on-device inference, reviewer-only report payloads, and minimal accepted scope in the cloud connector. Exercise old clients, scope changes, opt-in and cloud quota exhaustion.
+  - Test concurrent reservations, actual billable retries, cap boundaries, expiry, provider swaps, replay, out-of-scope payloads, prompt injection, rule-version conflicts, and appeals.
+  - Verify integration with the separately owned duplicate-message behavior across chat types and all tiers.
+  - Validate signed model updates, offline rollback, and least-privilege storage.
   - Use E2B for real-stack web and Rust checks and the project-authorized Apple verification path for native parity. Record reviewed private proof when the feature is built.
-decisions_for_marco:
-  - id: pilot
-    question: Start with still-image nudity protection and media caps, then add richer media and categories after validation?
-    recommendation: Yes. Use existing Desert Ant weights if licence scope is approved and the precision gate passes.
-  - id: budget_and_audio
-    question: Approve capped lazy video and audio checks with explicit playback when compute or coverage is insufficient?
-    recommendation: Yes. Use 8 visual frames and 10 audio seconds as trial ceilings. Keep larger audio/text models native and opt-in.
-  - id: reviewer_scope
-    question: Who sees reported media and when should everyone else stop seeing it?
-    recommendation: Opted-in moderators first. Hide for reporter immediately and require independent human authorization for a shared hold.
-  - id: join_and_rate
-    question: Which defaults should communities start with and should attachment presence be visible to the server for enforcement?
-    recommendation: 24 hours or approved early, 5 items per minute and 30 per day, with disclosed minimal attachment metadata.
-  - id: repost_policy
-    question: Should confirmed exact reposts be hidden or only covered?
-    recommendation: Hide exact matches under signed policy. Cover near matches with reveal and appeal.
-  - id: cloud
-    question: Keep cloud image checks out of E2E channels?
-    recommendation: Yes.
+remaining_design_questions:
+  - Confirm thresholds and native/browser coverage with on-device benchmarks and the private-photo licence scope.
+  - Confirm media cap defaults and whether moderator-authorized near matches remain revealable under stricter communities.
+  - Select the first vetted cloud processor, beta scope expansion criteria, human escalation procedure and commercial package prices after measuring real usage.
+  - Coordinate duplicate-message display and any optional server hint with the separate implementation owner.

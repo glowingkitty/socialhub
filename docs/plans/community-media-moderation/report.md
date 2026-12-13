@@ -1,10 +1,16 @@
 # Community and group chat media moderation
 
-**Recommendation.** Pilot receiver-side nudity blur for all inbound stills in moderated community channels, with a 24-hour media wait or early admin approval. Add moderator-only encrypted reports and community repost matching next. Cover unverified videos, GIFs and animations until opened deliberately. Treat gore, violence and hateful imagery as report categories at launch. Keep cloud scanning out of encrypted chats.
+**Marco’s decision.** Community admins can choose Off, free On-device only, or opt-in Cloud review. On-device only is the default. Cloud review is free with a small cap in beta and becomes a paid add-on for the community owner. This is a planning update.
+
+| Tier | What members get |
+| --- | --- |
+| **Off** | Strongly discouraged. Warn that harmful media may appear without a warning. Keep manual reporting, personal safety controls, message and media limits, and duplicate suppression. |
+| **On-device only** | Free for everyone. Local blur and explicit reveal, capped video and audio checks, a 24-hour wait for new members or earlier admin approval, and encrypted reports to moderators. Local labels require high certainty. |
+| **Cloud review** | A decision-making vision and language model applies plain-language rules written by the admin. Choose **images only** or **images and text posts** in community channels. Show before joining and inside the community that **it is no longer fully end-to-end private**. Existing members must acknowledge activation, scope expansion or a material provider change before sending under that policy. |
 
 ## What main protects today
 
-This audit is pinned to GitHub `main` at `0e56f8f2abfdda2a46b79a063ee0639ecfc4915f`. The local branch and working tree diverge. Findings describe committed paths, without asserting a deployed version or a configured Shield account.
+The original source audit is pinned to GitHub `main` at `0e56f8f2abfdda2a46b79a063ee0639ecfc4915f`. The local branch and working tree diverge. Findings describe committed paths. They do not establish which revision is deployed or whether Shield is configured.
 
 | Surface | Protection and where it runs |
 | --- | --- |
@@ -40,11 +46,29 @@ Native voice already has sender dictation and an automatic receiver fallback for
 
 **Cost estimates.** At 2 W incremental power on a 12 Wh phone, a 0.25–0.6 s still costs roughly 0.5–1.2 J, a 0.5–2 s video sample or audio scan costs 1–4 J, and the 3 s combined A/V cap corresponds to 6 J (about 0.014% battery). Budget up to 0.6, 2 and 3 CPU-seconds respectively for still, a single track, and combined A/V. These are warm planning envelopes. The existing Whistle desktop test used about 0.9 s for 10 s of audio and 3.9 s on a 4× throttled proxy. The latter would time out before text moderation. Measure CPU, elapsed time, memory, energy above idle, and thermal throttling on actual devices, including cold load and repeated near-cap traffic. [Whistle measurements](../../reports/speech-to-text-models.md#whistle-for-the-web-app-measured-11-dec-2026)
 
-## Decisions for Marco
+## Admission, reports and repeated messages
 
-1. **Pilot scope.** Start with still-image nudity on receiver devices using the existing sub-30 MB model if licensing and calibration pass. Hold unverified animation behind explicit open. Use human review for gore, violence and hate.
-2. **Media admission.** Start with 24 hours or early admin approval and 5 items per minute / 30 per day. Approve minimal attachment-presence and byte-count metadata for server enforcement. MLS hides arbitrary inline payload contents, so official receivers also need to enforce the policy.
-3. **Reviewer access.** Begin with opted-in moderators. A report immediately hides the item for the reporter. Shared holds require independent human authorization. Re-encrypt a selected item and minimal context for current reviewer devices. Member reviewers can be an explicit community choice once the quorum is wired. The existing text spec's automated disclosure and enforcement would need revision to follow the no-auto-report constraint.
-4. **Reposts.** Use a community-scoped encrypted PDQ list, signed by moderators. Hide exact confirmed reposts under policy, cover near matches with reveal and appeal, and scope restricted-channel entries to eligible members.
-5. **Video and audio budgets.** Start with eight visual samples and ten seconds of audio per item. Approve explicit playback when the item exceeds the compute budget or coverage is incomplete. Keep deeper checks limited to a consenting reviewer.
-6. **Cloud.** Reject an admin-enabled cloud check for E2E conversations. It would disclose pixels to a provider. At AWS’s standard example price, 100,000 stills cost about $100, or $600 at six analyzed frames per attachment before volume discounts and ancillary charges. The custom adapter example begins at $0.0012 per image. Any separate non-E2E proposal would require counsel to evaluate legal basis, sensitive data, notice, assessment, vendor terms and transfers under applicable law. [AWS pricing](https://aws.amazon.com/rekognition/pricing/) · [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng/) · [Digital Services Act](https://eur-lex.europa.eu/eli/reg/2022/2065/oj/eng/)
+- Add media-specific send caps on top of the existing default of 20 application messages per member per rolling minute. Proposed pilot defaults are **5 media items per minute and 30 per day**, plus byte and duration limits. Count across channels and devices. A media album uses one message slot and one media slot per item.
+- Start with opted-in moderators. An explicit report hides the item for the reporter and encrypts the selected evidence to authorized reviewer devices. A shared hold needs independent human authorization. Use a scoped encrypted PDQ list for confirmed removals.
+- **Every chat** shows repeated identical messages from the same sender only once within a time window, with no repeat counter. The sender may still see their own copies. A separate implementation chat owns the receiver-side content hash, window and any optional opaque server hint for rate-limiting repeat bursts. The server cannot compare end-to-end encrypted content.
+
+On-device models can catch nudity and can catch gore on supported devices with a validated gore model. The first cross-platform model covers nudity. Sampled video can miss brief frames, and transcription can mishear speech. These local checks cannot reliably judge propaganda, hate symbols in context, harassment or misinformation. Use human reports for those cases. Cloud decisions also require accuracy checks and a human review path.
+
+## Cloud privacy and operation
+
+The proposed flow submits only eligible new content to a review service before release. In-scope pixels or text are readable by that service and any configured processor. MLS still protects ordinary message delivery. Images-only excludes captions and text. Both scopes exclude other chats, existing history, video and audio, files, transcripts and moderator evidence. Show the provider and exact scope before joining and in a persistent in-community indicator. At the hard cap or during an outage, hold affected submissions with a clear status. Give reviewers a structured decision and a rule reference. Keep ambiguous and consequential outcomes open to human review and appeal.
+
+Use a swappable provider adapter with versioned rules, bounded requests and a common decision format. A later self-hosted model on an EU server is a target for weeks or months, subject to quality and operational readiness. The service would still read the selected content. Before any beta, obtain counsel review of lawful basis, potentially sensitive data, notice, assessment, processor terms, retention, transfers and applicable reporting duties. [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng/) · [Digital Services Act](https://eur-lex.europa.eu/eli/reg/2022/2065/oj/eng/)
+
+## Cloud package estimates
+
+Illustrative model cost using Claude Haiku 4.5 list rates of **$1 per million input tokens and $5 per million output tokens**. At 600 text/input tokens and 100 output tokens, one text check is **$0.0011**. A 1000 × 1000 image adds about 1,300 tokens, making one image check **$0.0024**. This assumes one call per item, a bounded rule prompt and structured output. It excludes retries, human review, hosting, storage, taxes and payment fees. The prices below are provisional owner-facing examples. [Provider pricing](https://platform.claude.com/docs/en/about-claude/pricing) · [Image token calculation](https://platform.claude.com/docs/en/build-with-claude/vision)
+
+| Owner package | Hard monthly check cap | Model cost at cap (70% images / all images) | Illustrative owner price per month |
+| --- | ---: | ---: | ---: |
+| Free beta | 250 | $0.50 / $0.60 | $0 |
+| Up to 50 members | 1,000 | $2.01 / $2.40 | $9 |
+| Up to 200 members | 4,000 | $8.04 / $9.60 | $29 |
+| Up to 500 members | 10,000 | $20.10 / $24.00 | $69 |
+
+Use both a hard check cap and spending reservations. In beta, measure usage, actual billed costs and reviewer workload before setting package prices. Use the same evaluation and usage measurements to decide when EU self-hosting is viable.
