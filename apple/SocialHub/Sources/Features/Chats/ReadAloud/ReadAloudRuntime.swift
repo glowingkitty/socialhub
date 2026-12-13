@@ -7,10 +7,10 @@ import SocialHubKit
 actor ReadAloudRuntime {
     private var environment: ORTEnv?
     private var engine: ST3TextToSpeech?
-    private var style: ST3Style?
+    private var styles: [ReadAloud.Voice: ST3Style] = [:]
     private var directory: URL?
 
-    func synthesize(_ text: String, from folder: URL) throws -> Data {
+    func synthesize(_ text: String, voice: ReadAloud.Voice, from folder: URL) throws -> Data {
         try Task.checkCancellation()
         if directory != folder || engine == nil {
             let start = Date()
@@ -18,14 +18,21 @@ actor ReadAloudRuntime {
             let bytes = Diagnostics.fileTotals(folder).1
             let env = try ORTEnv(loggingLevel: .error)
             let newEngine = try ST3loadTextToSpeech(folder.appendingPathComponent("onnx").path, false, env)
-            let newStyle = try ST3loadVoiceStyle([folder.appendingPathComponent("voice_styles/F1.json").path], verbose: false)
             environment = env
             engine = newEngine
-            style = newStyle
+            styles.removeAll()
             directory = folder
             Diagnostics.modelLoaded(id: 7, version: 3, bytes: bytes, backend: 4, start: start, residentBefore: before)
         }
-        guard let engine, let style else { throw ReadAloudModel.ModelError.unavailable }
+        guard let engine else { throw ReadAloudModel.ModelError.unavailable }
+        let style: ST3Style
+        if let cached = styles[voice] {
+            style = cached
+        } else {
+            let path = folder.appendingPathComponent("voice_styles/\(voice.rawValue).json").path
+            style = try ST3loadVoiceStyle([path], verbose: false)
+            styles[voice] = style
+        }
         let language = NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue ?? "na"
         let (samples, _) = try engine.call(text, ST3isValidLang(language) ? language : "na", style, 5)
         try Task.checkCancellation()
@@ -33,7 +40,7 @@ actor ReadAloudRuntime {
     }
 
     func unload() {
-        style = nil
+        styles.removeAll()
         engine = nil
         environment = nil
         directory = nil

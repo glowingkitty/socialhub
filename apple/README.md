@@ -398,18 +398,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ### Background read-aloud
 
-- Apple read-aloud advances through received messages and uses the original audio
-  when it reaches a voice message. Web and Apple both play recorded voice messages.
-  Mixed read-aloud and the Supertonic download are Apple-only by owner request.
+- Apple read-aloud starts on a received message and plays the conversation,
+  including outgoing messages, with distinct Supertonic voices as available.
+  Recorded voice messages use their original audio. Web uses its local browser
+  voice. Mixed conversation playback and Supertonic voice selection are
+  Apple-only by owner request.
 - iOS/iPadOS use native background audio, including when locked. The system media
   controls show the current sender and offer transport controls. See
   [Background read-aloud](../docs/specs/read-aloud.md).
-- Written but unrun. `ReadAloudTests` checks that outgoing text and voice are excluded.
-  `ReadAloudUITests` checks the outgoing bubble and the incoming control. The outgoing
-  screenshot reference is `chat-outgoing-message`. Its counterpart on web also shows no
-  read-aloud button. The received-message control opens a download-free TestFlight sheet
-  on web and starts read-aloud on Apple. Speech model settings are Apple-only. Shared
-  dialogs and sheets use a blurred backdrop on web and native material on Apple.
+- `ReadAloudTests` checks mixed queue order, voice selection, overflow, and
+  interruptions. `ReadAloudUITests` checks both sides of the conversation, the
+  received-message Stop control, continuation in the background, and the
+  outgoing bubble with no Play button. The new native screenshot state is
+  `chat-read-aloud-own-progress`. Native UI tests are written and await an
+  Apple run. The web and Apple outgoing bubbles both omit Play.
 - `DetailNavigationUITests` checks equal tab sizes and keeps the existing event/profile
   screenshots. The full-width and split tab bars use five equal tabs on web and Apple.
   The web People header links to TestFlight as an installation entry point.

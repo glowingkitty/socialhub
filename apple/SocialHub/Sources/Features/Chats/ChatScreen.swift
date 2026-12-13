@@ -1158,9 +1158,9 @@ struct MessageBubble: View {
     /// A shared post opens in the full-screen post view (docs/specs/chat-shared-items.md).
     var onSharedPost: ((String) -> Void)? = nil
     private var canSpeak: Bool {
-        guard chat?.request == nil, chat != nil, let content = ReadAloud.content(message) else { return false }
+        guard chat?.request == nil, chat != nil, ReadAloud.canStart(message), let content = ReadAloud.content(message) else { return false }
         if case .speech = content { return true }
-        return firstUnread || speaking
+        return firstUnread || controlsPlayback
     }
     private var speechDownload: ReadAloudPlayer.Download? {
         let player = ReadAloudPlayer.shared
@@ -1170,6 +1170,11 @@ struct MessageBubble: View {
 
     private var speaking: Bool {
         ReadAloudPlayer.shared.currentChat == chat?.id && ReadAloudPlayer.shared.currentMessage == message.id
+    }
+
+    private var controlsPlayback: Bool {
+        let player = ReadAloudPlayer.shared
+        return player.currentChat == chat?.id && player.controlMessage == message.id
     }
 
     private var spokenOffset: Int? {
@@ -1336,10 +1341,10 @@ struct MessageBubble: View {
                     }
                     if canSpeak, let chat {
                         let player = ReadAloudPlayer.shared
-                        ReadAloudMessageButton(speaking: speaking && !player.isPaused, progress: speechDownload, blocked: player.blocked,
+                        ReadAloudMessageButton(speaking: controlsPlayback && !player.isPaused, progress: speechDownload, blocked: player.blocked,
                                                error: player.errorFor(chat: chat.id, message: message.id)) {
                             if speechDownload != nil { player.showDownloadDetails() }
-                            else if speaking {
+                            else if controlsPlayback {
                                 if player.isPaused { player.resume() } else { player.stop() }
                             }
                             else { model.speak(startingAt: message.id, in: chat.id) }

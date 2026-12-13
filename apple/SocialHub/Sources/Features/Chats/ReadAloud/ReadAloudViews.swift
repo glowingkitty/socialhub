@@ -163,6 +163,14 @@ extension AppModel {
         }, sender: { [weak self] message in
             if !GroupChats.isGroup(conversation), message.authorId != "me" { return conversation.title }
             return self?.person(message.authorId)?.name ?? L10n.Chats.someone
+        }, voices: { [weak self] in
+            let current = self?.conversation(chat) ?? conversation
+            let participants = Set(current.personIds).union(current.messages.map(\.authorId))
+            return ReadAloud.Voice.assign(chatID: chat, participants: participants) { id in
+                guard let self, let person = self.person(id) else { return nil }
+                // Use the displayable public profile. The private filter profile is never consulted.
+                return self.withPublicDetails(person).filterProfile?.gender?.kind
+            }
         }, voiceData: { [weak self] message, index in
             guard let self, let current = self.conversation(chat) else { throw URLError(.resourceUnavailable) }
             return try await self.chatMediaData(current, message, index: index, part: .full)

@@ -2,7 +2,7 @@ import XCTest
 @testable import SocialHubKit
 
 final class ReadAloudTests: XCTestCase {
-    func testASequenceCanStartWithTextOrOriginalVoice() {
+    func testAReceivedStartingPointIncludesOwnTextAndOriginalVoiceInOrder() {
         let start = Message(id: "start", authorId: "a", text: "Start here", time: "")
         let voice = Message(id: "voice", authorId: "b", text: "A voice transcript must not be spoken", time: "",
                             media: [ChatMedia(kind: .audio, width: 1, height: 1)])
@@ -12,12 +12,16 @@ final class ReadAloudTests: XCTestCase {
         let end = Message(id: "end", authorId: "a", text: "See you soon", time: "")
         let chat = Conversation(id: "chat", personIds: ["a", "b"], title: "Chat", unread: 2,
                                 messages: [start, own, voice, ownVoice, end])
-        XCTAssertEqual(ReadAloud.messageIDs(in: chat, startingAt: "start"), ["start", "voice", "end"])
-        XCTAssertEqual(ReadAloud.messageIDs(in: chat, startingAt: "voice"), ["voice", "end"])
+        XCTAssertEqual(ReadAloud.messageIDs(in: chat, startingAt: "start"), ["start", "own", "voice", "own-voice", "end"])
+        XCTAssertEqual(ReadAloud.messageIDs(in: chat, startingAt: "voice"), ["voice", "own-voice", "end"])
         XCTAssertTrue(ReadAloud.messageIDs(in: chat, startingAt: "own").isEmpty)
         XCTAssertTrue(ReadAloud.messageIDs(in: chat, startingAt: "own-voice").isEmpty)
-        XCTAssertNil(ReadAloud.content(own))
-        XCTAssertTrue(ReadAloud.clips(for: ownVoice).isEmpty)
+        let clips = chat.messages.flatMap(ReadAloud.clips)
+        XCTAssertEqual(clips.map(\.messageID), ["start", "own", "voice", "own-voice", "end"])
+        XCTAssertEqual(clips.map(\.source), [.speech("Start here"), .speech("I’ll be there"), .voice(0), .voice(0), .speech("See you soon")])
+        XCTAssertEqual(clips.map { $0.controlMessage(startingAt: "start") }, ["start", "start", "voice", "start", "end"])
+        XCTAssertFalse(ReadAloud.canStart(own))
+        XCTAssertFalse(ReadAloud.canStart(ownVoice))
         XCTAssertEqual(ReadAloud.content(voice), .voice([0]))
         XCTAssertNil(ReadAloud.text(voice))
         XCTAssertEqual(ReadAloud.content(end), .speech("See you soon"))
@@ -82,5 +86,32 @@ final class ReadAloudTests: XCTestCase {
         transport.interruptionBegan()
         XCTAssertFalse(transport.interruptionEnded(shouldResume: false))
         XCTAssertTrue(transport.paused)
+    }
+    func testStableVoiceAssignmentUsesVisibleGenderAndKeepsTheOwnVoiceFixed() {
+        let genders: [String: PeopleGender] = [
+            "woman-a": .woman, "woman-b": .woman, "woman-c": .woman,
+            "man-a": .man, "man-b": .man, "non-binary": .nonBinary,
+            "self-described": .selfDescribe, "prefer-not": .preferNotToSay, "me": .man,
+        ]
+        let ids = genders.keys.sorted() + ["private", "missing"]
+        func assign(_ participants: [String]) -> [String: ReadAloud.Voice] {
+            ReadAloud.Voice.assign(chatID: "workshop", participants: Set(participants)) { genders[$0] }
+        }
+        let voices = assign(ids)
+        XCTAssertEqual(voices, assign(Array(ids.reversed())))
+        XCTAssertEqual(voices["me"], .own)
+        XCTAssertEqual(Set(["woman-a", "woman-b", "woman-c"].compactMap { voices[$0] }), [.f2, .f3, .f4])
+        XCTAssertTrue(voices["man-a"]?.rawValue.hasPrefix("M") == true)
+        XCTAssertTrue(voices["man-b"]?.rawValue.hasPrefix("M") == true)
+        XCTAssertNotEqual(voices["man-a"], voices["man-b"])
+        for id in ["private", "missing", "non-binary", "self-described", "prefer-not"] {
+            XCTAssertEqual(voices[id], .fallback)
+        }
+    }
+
+    func testVoicePoolUsesAllAvailableStylesBeforeRepeating() {
+        let participants = Set((1...12).map { "man-\($0)" })
+        let voices = ReadAloud.Voice.assign(chatID: "crowded-chat", participants: participants) { _ in .man }
+        XCTAssertEqual(Set(participants.compactMap { voices[$0] }), [.m1, .m2, .m3, .m4, .m5])
     }
 }

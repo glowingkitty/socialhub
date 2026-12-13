@@ -112,6 +112,27 @@ final class ReadAloudUITests: SocialHubUITestCase {
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 4))
         XCTAssertTrue(buttons.firstMatch.isEnabled, "Read-aloud buttons should be enabled after cancellation")
     }
+    func testReadAloudContinuesToTheOwnMessageWithTheReceivedControl() {
+        let app = launch(section: "chats", extra: ["-SHTestReadAloudPlayback"])
+        let chat = app.buttons["chat-christopher"]
+        waitFor(chat)
+        chat.tap()
+        let first = app.descendants(matching: .any)["chat-message-row-m1"]
+        let own = app.descendants(matching: .any)["chat-message-row-m2"]
+        let next = app.descendants(matching: .any)["chat-message-row-m3"]
+        let start = first.buttons["read-aloud-message"]
+        waitFor(start)
+        start.tap()
+        XCTAssertTrue(start.wait(for: \.label, toEqual: "Stop speaking", timeout: 4))
+        XCTAssertFalse(own.buttons["read-aloud-message"].exists)
+        // The first and own clips each take four seconds in the fixture. The
+        // next incoming control appears only after both clips finish.
+        XCTAssertFalse(next.buttons["read-aloud-message"].wait(for: \.label, toEqual: "Stop speaking", timeout: 5))
+        XCTAssertEqual(start.label, "Stop speaking")
+        snapshot(app, "\(device)-light-chat-read-aloud-own-progress")
+        XCTAssertTrue(next.buttons["read-aloud-message"].wait(for: \.label, toEqual: "Stop speaking", timeout: 6))
+    }
+
     #if os(iOS)
     func testReadAloudAdvancesAcrossMessagesWhileHomeIsVisible() {
         let app = launch(section: "chats", extra: ["-SHTestReadAloudPlayback"])
@@ -127,11 +148,11 @@ final class ReadAloudUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-read-aloud-background-playing")
 
         XCUIDevice.shared.press(.home)
-        // Four seconds per fixture clip. The Stop control must move off the first
-        // message while the app is backgrounded.
+        // Four seconds per fixture clip. The third clip starts after the own
+        // message has finished in the background.
         let elapsed = expectation(description: "The next clip can start with the app backgrounded")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { elapsed.fulfill() }
-        wait(for: [elapsed], timeout: 7)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 9) { elapsed.fulfill() }
+        wait(for: [elapsed], timeout: 11)
         app.activate()
         waitFor(stopping)
         XCTAssertEqual(first.label, "Speak message")

@@ -1,8 +1,16 @@
 # Background read-aloud
 
-In the Apple app, read-aloud starts with a message from someone else and continues through incoming messages in chat order. Voice messages use their original audio. Text is synthesized on device with the downloaded speech model. The player checks that each message is still available before playing it. The system media controls receive the current sender’s display name. Message text, transcripts and generated audio stay on the device and are never sent to diagnostics. Voice attachments still follow the existing encrypted media download and local availability rules.
+In the Apple app, read-aloud starts with a message from someone else and continues through the conversation in chat order, including your own messages. Play is available on received messages. The received message that started the chain keeps its Stop control while your own message plays. Voice messages use their original audio. Text is synthesized on device with the downloaded speech model. The player checks that each message is still available before playing it. The system media controls receive the current sender’s display name. Message text, transcripts and generated audio stay on the device and are never sent to diagnostics. Voice attachments still follow the existing encrypted media download and local availability rules.
 
 ## Apple
+
+Supertonic assigns voices on this device. Your own text always uses one fixed
+voice. Each chat uses its participant IDs and visible public profile gender to
+choose repeatable voices. Matching voices are used once before they repeat.
+People without a visible woman or man profile value share the calm default.
+Private profile values, names and voice recordings are never used to infer gender.
+Assignments are recomputed when a new chain begins, so changes to the chat
+roster or visible profile can change a participant’s voice.
 
 On iPhone and iPad, the playback audio session and background audio mode keep
 the chain running across app switches and lock. The app prepares one clip

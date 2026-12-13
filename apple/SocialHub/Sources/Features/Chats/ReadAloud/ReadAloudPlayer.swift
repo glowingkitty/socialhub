@@ -1,4 +1,4 @@
-// Web counterpart: read-aloud/player.ts.
+// Native Supertonic read-aloud. Web uses its local browser speech capability.
 import AVFoundation
 import MediaPlayer
 #if os(iOS)
@@ -14,6 +14,7 @@ final class ReadAloudPlayer {
         let ids: [String]
         let messages: () -> [Message]
         let sender: (Message) -> String
+        let voices: () -> [String: ReadAloud.Voice]
         let voiceData: (Message, Int) async throws -> Data
         let failed: () -> Void
 
@@ -51,6 +52,7 @@ final class ReadAloudPlayer {
     private var prepared: Task<Data?, Error>?
     private var request: Request?
     private var clips: [ReadAloud.Clip] = []
+    private var voices: [String: ReadAloud.Voice] = [:]
     private var index = 0
     private var transport = ReadAloud.Transport()
     private var resumeTask: Task<Void, Never>?
@@ -80,6 +82,7 @@ final class ReadAloudPlayer {
     private(set) var details = false
     private(set) var currentChat: String?
     private(set) var currentMessage: String?
+    private(set) var controlMessage: String?
     private(set) var confirmation = false
     private(set) var state: ModelState
     private(set) var error: String?
@@ -253,9 +256,11 @@ final class ReadAloudPlayer {
         }
         request = nil
         clips.removeAll()
+        voices.removeAll()
         transport = .init()
         currentChat = nil
         currentMessage = nil
+        controlMessage = nil
         if download == nil { queued = nil }
     }
 
@@ -284,6 +289,7 @@ final class ReadAloudPlayer {
         clips = request.messages().filter { requestedIDs.contains($0.id) }.flatMap { ReadAloud.clips(for: $0) }
         guard !clips.isEmpty else { return }
         self.request = request
+        voices = request.voices()
         progressChat = request.chat
         spoken.removeAll()
         voiceTimes.removeAll()
@@ -297,7 +303,8 @@ final class ReadAloudPlayer {
     }
 
     private func prepare(_ clip: ReadAloud.Clip, directory: URL, request: Request) -> Task<Data?, Error> {
-        Task {
+        let voice = voices[clip.authorID] ?? .fallback
+        return Task {
             try Task.checkCancellation()
             guard let message = request.message(clip.messageID), clip.matches(message) else { return nil }
             switch clip.source {
@@ -305,7 +312,7 @@ final class ReadAloudPlayer {
                 #if DEBUG
                 if Self.testPlayback { return try ReadAloudRuntime.testClip() }
                 #endif
-                return try await runtime.synthesize(text, from: directory)
+                return try await runtime.synthesize(text, voice: voice, from: directory)
             case .voice(let attachment):
                 // The existing loader enforces media consent, expiry and availability.
                 return try? await request.voiceData(message, attachment)
@@ -318,6 +325,7 @@ final class ReadAloudPlayer {
         cancelPlayback()
         index = start
         currentMessage = clips[start].messageID
+        controlMessage = request.ids.first.map { clips[start].controlMessage(startingAt: $0) }
         updateNowPlaying()
         let id = generation
         beginPreparation()
@@ -330,6 +338,7 @@ final class ReadAloudPlayer {
                     index = position
                     let clip = clips[position]
                     currentMessage = clip.messageID
+                    controlMessage = request.ids.first.map { clip.controlMessage(startingAt: $0) }
                     if position == start || clips[position - 1].messageID != clip.messageID {
                         switch clip.content {
                         case .speech(let text):
