@@ -7,6 +7,8 @@ final class WatchNavigationTests: XCTestCase {
         XCTAssertEqual(WatchTab.people.actions, [.filter, .cards, .add])
         XCTAssertEqual(WatchTab.posts.actions, [.filter, .add])
         XCTAssertEqual(WatchTab.chats.actions, [.filter, .add])
+        XCTAssertEqual(WatchTab.events.actions, [.filter])
+        XCTAssertEqual(WatchTab.spaces.actions, [.filter])
         XCTAssertEqual(WatchTab.search.actions, [])
         XCTAssertEqual(WatchAction.add.label(for: .people), "Add contact")
         XCTAssertEqual(WatchTab.peopleTitle(city: "Berlin"), "People nearby in Berlin")

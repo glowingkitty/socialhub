@@ -163,11 +163,11 @@ final class PostComposerUITests: SocialHubUITestCase {
         input.tap()
         input.typeText("First idea for the weekend")
         let openDrafts = {
-            element(app, "post-more").tap()
-            let drafts = element(app, "post-drafts")
+            self.element(app, "post-more").tap()
+            let drafts = self.element(app, "post-drafts")
             self.waitFor(drafts)
             drafts.tap()
-            self.waitFor(element(app, "post-drafts-sheet"))
+            self.waitFor(self.element(app, "post-drafts-sheet"))
         }
         openDrafts()
         XCTAssertEqual(element(app, "post-drafts-note").label, "Kept on this device only.")

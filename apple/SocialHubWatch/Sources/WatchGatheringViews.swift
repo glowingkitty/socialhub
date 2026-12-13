@@ -212,29 +212,3 @@ struct SpaceDetailScreen: View {
         }
     }
 }
-
-/// + on Events or Spaces: a new event or space (kept on this watch, like the iOS guest demo).
-struct GatheringComposer: View {
-    @Environment(WatchModel.self) private var model
-    let kind: WatchTab
-    @State private var title = ""
-    @State private var place = ""
-    @State private var time = "18:00–20:00"
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                TextField(kind == .events ? L10n.Watch.eventTitle : L10n.Watch.spaceName, text: $title)
-                TextField(L10n.Watch.wherePlaceholder, text: $place)
-                if kind == .events { TextField(L10n.Watch.timePlaceholder, text: $time) }
-                PrimaryButton(title: L10n.Watch.create, identifier: "watch-create-gathering") {
-                    if kind == .events { model.addEvent(title: title, place: place, time: time) }
-                    else { model.addSpace(title: title, place: place) }
-                    model.path.removeAll()
-                }
-                .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-        }
-        .backHeader(kind.title)
-    }
-}

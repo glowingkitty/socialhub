@@ -619,7 +619,7 @@ struct ComposeScreen: View {
     var body: some View {
         switch tab {
         case .posts: PostComposer()
-        case .events, .spaces: GatheringComposer(kind: tab)
+        case .events, .spaces: EmptyView()
         case .chats: NewChatScreen()
         default: AddContactScreen()
         }

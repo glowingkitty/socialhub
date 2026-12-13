@@ -869,9 +869,11 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     func isFiller(event: EventItem) -> Bool { live != nil && event.live != true && fixtures.events.contains { $0.id == event.id } }
 
     var allEvents: [EventItem] {
-        guard live != nil, !signedIn else { return state.events }
+        guard live != nil else { return state.events }
+        let events = state.events.filter { !$0.id.hasPrefix("watch-") }
+        guard !signedIn else { return events }
         let sampleIDs = Set(fixtures.events.map(\.id))
-        return publicEvents + state.events.filter { $0.live != true && !sampleIDs.contains($0.id) }
+        return publicEvents + events.filter { $0.live != true && !sampleIDs.contains($0.id) }
     }
 
     var events: [EventItem] {
@@ -884,13 +886,13 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         return groups.flatMap(\.items)
     }
 
-    /// Live: only the real catalog (and spaces you added on this watch); fixtures: the samples.
+    /// Live: only the real catalog (and saved spaces cached on this watch); fixtures: the samples.
     var allSpaces: [SpaceItem] {
         guard live != nil else { return state.spaces }
         let catalog = spaces ?? []
         let ids = Set(catalog.map(\.id))
         let samples = Set(fixtures.spaces.map(\.id))
-        let own = state.spaces.filter { !ids.contains($0.id) && !samples.contains($0.id) }
+        let own = state.spaces.filter { !$0.id.hasPrefix("watch-") && !ids.contains($0.id) && !samples.contains($0.id) }
         return own + catalog
     }
 
@@ -921,18 +923,6 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         guard let live, spaces?.contains(where: { $0.id == id }) == true else { return }
         let saved = state.spaces.first { $0.id == id }?.saved ?? false
         Task { try? await live.saveSpace(id, saved: saved) }
-    }
-
-    func addEvent(title: String, place: String, time: String) {
-        guard let template = fixtures.events.first else { return }
-        let event = Gatherings.newEvent(from: template, id: "watch-\(UUID().uuidString)", title: title, location: place,
-                                        date: Date(), time: time)
-        state.events.insert(event, at: 0)
-    }
-
-    func addSpace(title: String, place: String) {
-        guard let template = fixtures.spaces.first else { return }
-        state.spaces.insert(Gatherings.newSpace(from: template, id: "watch-\(UUID().uuidString)", title: title, location: place), at: 0)
     }
 
     func names(_ ids: [String]) -> [String] { ids.compactMap { person($0)?.name } }

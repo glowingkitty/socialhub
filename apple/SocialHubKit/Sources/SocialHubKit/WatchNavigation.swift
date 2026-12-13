@@ -24,7 +24,8 @@ public enum WatchTab: String, CaseIterable, Identifiable, Sendable, Codable {
     public var actions: [WatchAction] {
         switch self {
         case .people: [.filter, .cards, .add]
-        case .posts, .events, .spaces, .chats: [.filter, .add]
+        case .posts, .chats: [.filter, .add]
+        case .events, .spaces: [.filter]
         case .search: []
         }
     }
