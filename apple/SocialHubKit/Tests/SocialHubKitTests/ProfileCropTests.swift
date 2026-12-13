@@ -12,6 +12,40 @@ final class ProfileCropTests: XCTestCase {
         XCTAssertEqual(rounded(ProfileCrop.rect(width: 1000, height: 1500, aspect: 1, point: CropPoint(x: 0.5, y: 0, zoom: 1))), [0, 0, 1000, 1000])
     }
 
+    func testPinchKeepsTheSameSourcePointUnderTheMovingMidpoint() {
+        let from = CGPoint(x: 0.35, y: 0.4)
+        let to = CGPoint(x: 0.35, y: 0.5)
+        let result = CropViewportMath.transform(.full, from: from, to: to, scale: 2)
+        XCTAssertEqual(result.crop.x, 0.175, accuracy: 1e-9)
+        XCTAssertEqual(result.crop.y, 0.15, accuracy: 1e-9)
+        XCTAssertEqual(result.crop.width, 0.5)
+        XCTAssertNil(result.stretch)
+
+        let panned = CropViewportMath.transform(result.crop, from: to, to: CGPoint(x: 0.45, y: 0.5), scale: 1)
+        XCTAssertEqual(panned.crop.x, 0.125, accuracy: 1e-9)
+        XCTAssertEqual(panned.crop.y, result.crop.y)
+    }
+
+    func testEdgeStretchAlwaysCoversTheFrameAndReversalMovesImmediately() throws {
+        let crop = PhotoCrop(x: 0.2, y: 0.25, width: 0.5, height: 0.5)
+        let center = CGPoint(x: 0.5, y: 0.5)
+        let edge = CropViewportMath.transform(crop, from: center, to: CGPoint(x: 1.5, y: 0.5), scale: 1)
+        XCTAssertEqual(edge.crop.x, 0)
+        let stretched = try XCTUnwrap(edge.stretch)
+        XCTAssertGreaterThan(stretched.width, 0.47)
+        XCTAssertLessThan(stretched.width, edge.crop.width)
+        XCTAssertGreaterThanOrEqual(stretched.x, 0)
+        XCTAssertLessThanOrEqual(stretched.x + stretched.width, 1)
+        let reverse = CropViewportMath.transform(edge.crop, from: center, to: CGPoint(x: 0.45, y: 0.5), scale: 1)
+        XCTAssertEqual(reverse.crop.x, 0.025, accuracy: 1e-9)
+        XCTAssertNil(reverse.stretch)
+
+        let zoomedOut = CropViewportMath.transform(crop, from: center, to: center, scale: 0.1)
+        XCTAssertEqual(zoomedOut.crop, .full)
+        let zoomedIn = CropViewportMath.transform(crop, from: center, to: center, scale: 20)
+        XCTAssertEqual(zoomedIn.crop.width, 0.25)
+    }
+
     func testNormalizedFaceBoundsDetermineTheSquareCrop() {
         let face = CropRect(x: 0.75, y: 0.43, width: 0.1, height: 0.24)
         let point = ProfileCrop.aroundFace(width: 2000, height: 1000, normalized: face)

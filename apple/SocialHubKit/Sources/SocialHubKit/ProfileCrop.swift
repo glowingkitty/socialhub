@@ -50,12 +50,24 @@ public enum ProfileCrop {
     /// The part of a `width`×`height` picture a frame of `aspect` shows at `point`: the largest
     /// rectangle of that aspect ("cover"), divided by the zoom, at `x`, `y` of the remaining room.
     public static func rect(width: Double, height: Double, aspect: Double, point: CropPoint) -> CropRect {
-        let p = point.cleaned
+        let p = CropPoint(x: min(1, max(0, point.x)), y: min(1, max(0, point.y)),
+                          zoom: min(CropPoint.maxZoom, max(1, point.zoom)))
         let coverWidth = min(width, height * aspect)
         let coverHeight = coverWidth / aspect
         let w = coverWidth / p.zoom
         let h = coverHeight / p.zoom
         return CropRect(x: (width - w) * p.x, y: (height - h) * p.y, width: w, height: h)
+    }
+
+    public static func viewport(width: Double, height: Double, aspect: Double, point: CropPoint) -> PhotoCrop {
+        let r = rect(width: width, height: height, aspect: aspect, point: point)
+        return PhotoCrop(x: r.x / width, y: r.y / height, width: r.width / width, height: r.height / height)
+    }
+
+    public static func point(for crop: PhotoCrop, previous: CropPoint) -> CropPoint {
+        let x = 1 - crop.width > 1e-8 ? min(1, max(0, crop.x / (1 - crop.width))) : previous.x
+        let y = 1 - crop.height > 1e-8 ? min(1, max(0, crop.y / (1 - crop.height))) : previous.y
+        return CropPoint(x: x, y: y, zoom: 1 / max(crop.width, crop.height))
     }
 
     /// The same single-face framing as the browser editor. The detector box is normalized.

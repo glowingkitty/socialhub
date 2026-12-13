@@ -31,8 +31,6 @@ struct ProfileCropEditor: View {
     @State private var drawing = false
     @State private var tools = DrawingToolsState()
     private var drawingEnabled: Bool { drawing && annotation != nil && !disabled }
-    @State private var dragStart: CropPoint?
-    @State private var pinchStart: CropPoint?
 
     private var image: CGImage? { BackgroundImageCache.image(path) }
 
@@ -56,7 +54,7 @@ struct ProfileCropEditor: View {
             if drawingEnabled, let image {
                 DrawingToolbar(tools: $tools, strokes: projected(image))
             } else {
-                ZoomSlider(value: Binding(get: { point.zoom }, set: { point = CropPoint(x: point.x, y: point.y, zoom: $0).cleaned }),
+                ZoomSlider(value: Binding(get: { point.zoom }, set: { point = CropPoint(x: point.x, y: point.y, zoom: $0) }),
                        label: zoomLabel, disabled: disabled, identifier: "profile-crop-zoom-\(shape.rawValue)")
             }
         }
@@ -74,41 +72,48 @@ struct ProfileCropEditor: View {
                 GeometryReader { proxy in
                     let stageSize = (width: Double(proxy.size.width), height: Double(proxy.size.height))
                     let frame = ProfileCrop.frame(in: stageSize, aspect: shape.aspect)
-                    ZStack(alignment: .topLeading) {
-                        if let image {
-                            let natural = (width: Double(image.width), height: Double(image.height))
-                            let layout = ProfileCrop.layout(natural: natural, frame: (frame.width, frame.height), point: point)
-                            Image(decorative: image, scale: 1)
-                                .resizable()
-                                .frame(width: layout.image.width, height: layout.image.height)
-                                .offset(x: frame.x + layout.image.x, y: frame.y + layout.image.y)
-                            if annotation != nil {
-                                let strokes = projected(image)
-                                Group {
+                    let box = CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height)
+                    if let image, frame.width > 0 {
+                        let width = Double(image.width), height = Double(image.height)
+                        let crop = Binding {
+                            ProfileCrop.viewport(width: width, height: height, aspect: shape.aspect, point: point)
+                        } set: { next in
+                            point = ProfileCrop.point(for: next, previous: point)
+                        }
+                        CropViewport(crop: crop, frame: box, enabled: !disabled && !drawingEnabled) { visual in
+                            ZStack(alignment: .topLeading) {
+                                CropViewportImage(image: image, crop: visual, frame: box)
+                                if annotation != nil {
                                     if drawingEnabled {
-                                        DrawingCanvas(strokes: strokes, tools: $tools, zoomable: true) {
-                                            Image(decorative: image, scale: 1).resizable()
-                                                .frame(width: layout.image.width, height: layout.image.height)
-                                                .position(x: layout.image.x + layout.image.width / 2,
-                                                          y: layout.image.y + layout.image.height / 2)
+                                        DrawingCanvas(strokes: projected(image), tools: $tools, zoomable: true) {
+                                            CropViewportImage(image: image, crop: visual, frame: CGRect(origin: .zero, size: box.size))
+                                                .frame(width: box.width, height: box.height, alignment: .topLeading)
                                         }
+                                        .frame(width: box.width, height: box.height)
+                                        .clipped()
+                                        .offset(x: box.minX, y: box.minY)
                                     } else {
+                                        let rect = CropRect(x: visual.x * width, y: visual.y * height,
+                                                            width: visual.width * width, height: visual.height * height)
                                         Canvas { context, size in
-                                            context.withCGContext { DrawingRendering.paint($0, strokes: strokes.wrappedValue, size: size) }
-                                        }.allowsHitTesting(false)
+                                            let strokes = (annotation?.wrappedValue ?? []).map {
+                                                $0.projected(width: width, height: height, crop: rect)
+                                            }
+                                            context.withCGContext { DrawingRendering.paint($0, strokes: strokes, size: size) }
+                                        }
+                                        .frame(width: box.width, height: box.height)
+                                        .clipped()
+                                        .offset(x: box.minX, y: box.minY)
+                                        .allowsHitTesting(false)
                                     }
                                 }
-                                .frame(width: frame.width, height: frame.height)
-                                .clipped()
-                                .offset(x: frame.x, y: frame.y)
+                                overlay(frame: frame)
                             }
+                            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                         }
+                    } else {
                         overlay(frame: frame)
                     }
-                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-                    .contentShape(Rectangle())
-                    .gesture(drag(frame: frame), including: disabled ? .none : drawingEnabled ? .subviews : .all)
-                    .simultaneousGesture(pinch, including: disabled ? .none : drawingEnabled ? .subviews : .all)
                 }
             }
             .background(cropShade)
@@ -191,27 +196,7 @@ struct ProfileCropEditor: View {
         return Path(ellipseIn: ProfileHeaderCircle.editorEllipse(in: box.size).offsetBy(dx: box.minX, dy: box.minY))
     }
 
-    private func drag(frame: CropRect) -> some Gesture {
-        DragGesture(minimumDistance: 1)
-            .onChanged { value in
-                guard let image else { return }
-                let start = dragStart ?? point
-                if dragStart == nil { dragStart = point }
-                point = ProfileCrop.moved(start, dx: value.translation.width, dy: value.translation.height,
-                                          natural: (Double(image.width), Double(image.height)), frame: (frame.width, frame.height))
-            }
-            .onEnded { _ in dragStart = nil }
-    }
 
-    private var pinch: some Gesture {
-        MagnifyGesture()
-            .onChanged { value in
-                let start = pinchStart ?? point
-                if pinchStart == nil { pinchStart = point }
-                point = CropPoint(x: start.x, y: start.y, zoom: start.zoom * value.magnification).cleaned
-            }
-            .onEnded { _ in pinchStart = nil }
-    }
 }
 
 // MARK: Full screen

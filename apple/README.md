@@ -4832,3 +4832,9 @@ on-device checks share the starter still threshold and the eight-frame ceiling.
 Media the current classifier cannot assess is covered until explicit interaction.
 The [implementation report](../docs/plans/community-media-moderation/report.md)
 tracks the remaining coverage and enforcement work for both clients.
+
+## Fixed image crop frame
+
+Photo and profile crops share the same source-coordinate pan and zoom rules as the web. The frame stays centered while the image moves, and the same original-pixel crop is used for on-device output. The photo editor keeps its Free, Square, 4:5 and 16:9 icons, and avatar editors keep the circle guide. Both implementations omit the optional Free corner handles. Crop presets, pinch anchors, double-tap zoom, edge resistance, and the return from a pinch to a drag use the same geometry. Desktop pointer input uses AppKit events on Mac and browser events on web.
+
+The named `photo-editor-zoomed` screenshot matches the web reference. `ImageCropGestureUITests` checks frame stability, zoom, drag and the profile-sheet pinch on iPhone/iPad. The Mac target runs the photo gesture test using mouse clicks and drag. `ProfileCropTests` checks midpoint anchoring and edge clamping. Apple runtime and physical-device verification remain pending.

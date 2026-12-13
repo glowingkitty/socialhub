@@ -575,6 +575,7 @@ targets:
       - path: SocialHubUITests/LiveCallPairUITests.swift
       - path: SocialHubUITests/CommunityReviewUITests.swift
       - path: SocialHubUITests/ComposerSurfaceUITests.swift
+      - path: SocialHubUITests/ImageCropGestureUITests.swift
     dependencies:
       - target: SocialHub_macOS
     settings:

@@ -4,8 +4,8 @@
 // (Brightness, Contrast, Saturation, Warmth) and Filters (Vivid, Warm, Cool, Faded, Mono,
 // Vintage, each with a strength). Every edit starts from the ORIGINAL photo; the live preview is
 // drawn on this device with Core Image from a copy at most 1200 px long (PhotoEditRenderer), the
-// result from the original at full size. The crop frame moves by dragging inside it and resizes
-// by its corners (44pt targets); a preset keeps its aspect. Math: SocialHubKit/PhotoEdit.swift.
+// result from the original. The crop frame is fixed while gestures move the photo beneath it.
+// Crop coordinates and gesture math live in SocialHubKit.
 //
 // Web counterparts: frontend/src/lib/components/PhotoEditor.tsx, PhotoEditor.css,
 // PhotoEditor.preview.ts
@@ -63,7 +63,7 @@ struct PhotoEditorView: View {
     @State private var preview: CGImage?
     @State private var swatches: [String: CGImage] = [:]
     @State private var error = ""
-    @State private var dragStart: PhotoCrop?
+    @State private var originalSize = CGSize(width: 4, height: 3)
 
     private static let stage = Color.hex(0x101010)
     private static let ink = Color.hex(0x101010)
@@ -96,11 +96,10 @@ struct PhotoEditorView: View {
         }
     }
     private var frame: (width: Double, height: Double) {
-        guard let photo else { return (4, 3) }
-        return PhotoEdit.frameSize(width: photo.width, height: photo.height, turns: edit.turns)
+        PhotoEdit.frameSize(width: originalSize.width, height: originalSize.height, turns: edit.turns)
     }
     private var shownRatio: Double {
-        tool == .crop ? frame.width / frame.height : (edit.crop.width * frame.width) / max(0.0001, edit.crop.height * frame.height)
+        (edit.crop.width * frame.width) / max(0.0001, edit.crop.height * frame.height)
     }
 
     var body: some View {
@@ -184,49 +183,53 @@ struct PhotoEditorView: View {
             if !error.isEmpty {
                 Text(error).font(.lexend(14)).multilineTextAlignment(.center)
                     .accessibilityIdentifier("photo-editor-error")
-            } else {
-                ZStack(alignment: .topLeading) {
-                    if let preview, tool == .draw {
-                        DrawingCanvas(strokes: drawingStrokes, tools: $drawingTools, zoomable: true) {
-                            Image(decorative: preview, scale: 1).resizable().interpolation(.high)
-                        }
-                        .frame(width: width, height: height)
-                    } else if let preview {
-                        Image(decorative: preview, scale: 1)
-                            .resizable()
-                            .interpolation(.high)
-                            .frame(width: width, height: height)
+            } else if let preview, tool == .crop {
+                let frame = ProfileCrop.frame(in: (size.width, size.height), aspect: shownRatio)
+                let box = CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height)
+                CropViewport(crop: $edit.crop, frame: box) { visual in
+                    ZStack(alignment: .topLeading) {
+                        CropViewportImage(image: preview, crop: visual, frame: box)
                             .accessibilityElement()
                             .accessibilityAddTraits(.isImage)
                             .accessibilityLabel(L10n.Composer.photoPreview)
                             .accessibilityIdentifier("photo-editor-preview")
-                    } else {
-                        Color.white.opacity(0.06).frame(width: width, height: height)
+                        cropOverlay(box, in: size)
                     }
-                    if tool == .crop, photo != nil {
-                        cropOverlay(CGSize(width: width, height: height))
-                    }
+                    .frame(width: size.width, height: size.height, alignment: .topLeading)
+                }
+                .clipped()
+            } else if let preview, tool == .draw {
+                DrawingCanvas(strokes: drawingStrokes, tools: $drawingTools, zoomable: true) {
+                    Image(decorative: preview, scale: 1).resizable().interpolation(.high)
                 }
                 .frame(width: width, height: height)
                 .clipped()
+            } else if let preview {
+                Image(decorative: preview, scale: 1)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: width, height: height)
+                    .accessibilityElement()
+                    .accessibilityAddTraits(.isImage)
+                    .accessibilityLabel(L10n.Composer.photoPreview)
+                    .accessibilityIdentifier("photo-editor-preview")
+            } else {
+                Color.white.opacity(0.06).frame(width: width, height: height)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func cropOverlay(_ area: CGSize) -> some View {
-        let crop = edit.crop
-        let rect = CGRect(x: crop.x * area.width, y: crop.y * area.height, width: crop.width * area.width, height: crop.height * area.height)
-        let pixels = photo.map { edit.cropPixels(width: $0.width, height: $0.height) } ?? (0, 0)
+    private func cropOverlay(_ rect: CGRect, in area: CGSize) -> some View {
+        let pixels = edit.cropPixels(width: originalSize.width, height: originalSize.height)
         return ZStack(alignment: .topLeading) {
-            // The dimmed photo outside the crop.
             Path { path in
                 path.addRect(CGRect(origin: .zero, size: area))
                 path.addRect(rect)
             }
             .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
             .allowsHitTesting(false)
-            // The crop: border, thirds, dragged to move.
+            .accessibilityHidden(true)
             ZStack {
                 Rectangle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1)
                 Path { path in
@@ -240,67 +243,37 @@ struct PhotoEditorView: View {
                 .stroke(Color.white.opacity(0.35), lineWidth: 1)
             }
             .frame(width: rect.width, height: rect.height)
-            .contentShape(Rectangle())
-            .gesture(cropDrag(corner: nil, area: area))
             .offset(x: rect.minX, y: rect.minY)
             .accessibilityElement()
             .accessibilityLabel(L10n.Composer.photoCropArea)
+            .accessibilityHint(L10n.Composer.photoCropAreaKeys)
             .accessibilityValue(L10n.Composer.photoPixels(width: String(pixels.0), height: String(pixels.1)))
-            .accessibilityAction(named: Text(L10n.Composer.photoMoveLeft)) { nudge(dx: -0.02, dy: 0) }
-            .accessibilityAction(named: Text(L10n.Composer.photoMoveRight)) { nudge(dx: 0.02, dy: 0) }
-            .accessibilityAction(named: Text(L10n.Composer.photoMoveUp)) { nudge(dx: 0, dy: -0.02) }
-            .accessibilityAction(named: Text(L10n.Composer.photoMoveDown)) { nudge(dx: 0, dy: 0.02) }
-            .accessibilityAction(named: Text(L10n.Composer.photoSmaller)) { nudge(dx: -0.02, dy: -0.02, resize: true) }
-            .accessibilityAction(named: Text(L10n.Composer.photoLarger)) { nudge(dx: 0.02, dy: 0.02, resize: true) }
+            .accessibilityAction(named: Text(L10n.Composer.photoMoveLeft)) { nudge(dx: -0.02) }
+            .accessibilityAction(named: Text(L10n.Composer.photoMoveRight)) { nudge(dx: 0.02) }
+            .accessibilityAction(named: Text(L10n.Composer.photoMoveUp)) { nudge(dy: -0.02) }
+            .accessibilityAction(named: Text(L10n.Composer.photoMoveDown)) { nudge(dy: 0.02) }
+            .accessibilityAction(named: Text(L10n.Composer.photoSmaller)) { nudge(scale: 1 / 1.1) }
+            .accessibilityAction(named: Text(L10n.Composer.photoLarger)) { nudge(scale: 1.1) }
             .accessibilityIdentifier("photo-editor-crop")
-            ForEach(PhotoCorner.allCases, id: \.self) { corner in
-                handle(corner)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-                    .gesture(cropDrag(corner: corner, area: area))
-                    .offset(x: (corner == .nw || corner == .sw ? rect.minX : rect.maxX) - 22,
-                            y: (corner == .nw || corner == .ne ? rect.minY : rect.maxY) - 22)
-                    .accessibilityHidden(true)
+            .focusable()
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, "+", "=", "-", "_"]) { press in
+                switch press.key {
+                case .leftArrow: nudge(dx: -0.02)
+                case .rightArrow: nudge(dx: 0.02)
+                case .upArrow: nudge(dy: -0.02)
+                case .downArrow: nudge(dy: 0.02)
+                case "+", "=": nudge(scale: 1.1)
+                default: nudge(scale: 1 / 1.1)
+                }
+                return .handled
             }
         }
         .frame(width: area.width, height: area.height, alignment: .topLeading)
     }
 
-    /// A small L inside each 44pt corner target (web `.photo-editor-handle::after`).
-    private func handle(_ corner: PhotoCorner) -> some View {
-        let west = corner == .nw || corner == .sw
-        let north = corner == .nw || corner == .ne
-        return Path { path in
-            let x: CGFloat = west ? 19 : 25, y: CGFloat = north ? 19 : 25
-            let dx: CGFloat = west ? 16 : -16, dy: CGFloat = north ? 16 : -16
-            path.move(to: CGPoint(x: x + dx, y: y))
-            path.addLine(to: CGPoint(x: x, y: y))
-            path.addLine(to: CGPoint(x: x, y: y + dy))
-        }
-        .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .square))
-    }
-
-    private func cropDrag(corner: PhotoCorner?, area: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { value in
-                let start = dragStart ?? edit.crop
-                if dragStart == nil { dragStart = start }
-                let dx = value.translation.width / max(1, area.width)
-                let dy = value.translation.height / max(1, area.height)
-                if let corner {
-                    edit.crop = PhotoEdit.resizeCrop(start, corner: corner, dx: dx, dy: dy, frameWidth: frame.width,
-                                                     frameHeight: frame.height, ratio: edit.aspect.ratio)
-                } else {
-                    edit.crop = PhotoEdit.moveCrop(start, dx: dx, dy: dy)
-                }
-            }
-            .onEnded { _ in dragStart = nil }
-    }
-
-    private func nudge(dx: Double, dy: Double, resize: Bool = false) {
-        edit.crop = resize
-            ? PhotoEdit.resizeCrop(edit.crop, corner: .se, dx: dx, dy: dy, frameWidth: frame.width, frameHeight: frame.height, ratio: edit.aspect.ratio)
-            : PhotoEdit.moveCrop(edit.crop, dx: dx, dy: dy)
+    private func nudge(dx: Double = 0, dy: Double = 0, scale: Double = 1) {
+        edit.crop = CropViewportMath.transform(edit.crop, from: CGPoint(x: 0.5, y: 0.5),
+                                                to: CGPoint(x: 0.5 + dx, y: 0.5 + dy), scale: scale).crop
     }
 
     // MARK: Controls
@@ -360,14 +333,14 @@ struct PhotoEditorView: View {
                 ForEach(PhotoAspect.allCases, id: \.self) { aspect in
                     pill(aspect.label, help: aspect == .free ? L10n.Composer.photoFreeCrop : L10n.Composer.photoCropTo(shape: aspect.label), selected: edit.aspect == aspect,
                          identifier: "photo-editor-aspect-\(aspect.label)") {
-                        if let photo { edit = edit.withAspect(aspect, width: photo.width, height: photo.height) }
+                        if photo != nil { edit = edit.withAspect(aspect, width: originalSize.width, height: originalSize.height) }
                     } content: {
                         AspectIcon(aspect: aspect)
                     }
                     .disabled(photo == nil)
                 }
-                pill("Rotate 90°", help: "Rotate 90°", selected: false, identifier: "photo-editor-rotate") {
-                    if let photo { edit = edit.turnedClockwise(width: photo.width, height: photo.height) }
+                pill(L10n.Composer.photoRotate, help: L10n.Composer.photoRotate, selected: false, identifier: "photo-editor-rotate") {
+                    if photo != nil { edit = edit.turnedClockwise(width: originalSize.width, height: originalSize.height) }
                 } content: {
                     Image(systemName: "rotate.right").font(.system(size: 18, weight: .semibold))
                 }
@@ -462,7 +435,7 @@ struct PhotoEditorView: View {
     /// Opens the original (orientation applied), a 1200 px copy for the preview and the filter swatches.
     private func load() async {
         let data = source
-        let result = await Task.detached(priority: .userInitiated) { () -> Result<(OpenPhoto, [String: CGImage]), Error> in
+        let result = await Task.detached(priority: .userInitiated) { () -> Result<(OpenPhoto, CGSize, [String: CGImage]), Error> in
             Result {
                 let full = try PhotoEditRenderer.open(data)
                 let small = PhotoEditRenderer.downscale(full, maxEdge: PhotoEdit.previewEdge)
@@ -472,11 +445,12 @@ struct PhotoEditorView: View {
                     let edit = PhotoEdit(filter: filter, filterStrength: 1)
                     swatches[filter?.rawValue ?? "none"] = try? PhotoEditRenderer.render(tiny, edit: edit, maxEdge: PhotoEdit.swatchEdge)
                 }
-                return (small, swatches)
+                return (small, CGSize(width: full.width, height: full.height), swatches)
             }
         }.value
         switch result {
-        case .success(let (small, made)):
+        case .success(let (small, size, made)):
+            originalSize = size
             photo = small
             swatches = made
         case .failure(let failure):
