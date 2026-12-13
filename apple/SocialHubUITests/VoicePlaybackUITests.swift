@@ -65,6 +65,26 @@ final class VoicePlaybackUITests: SocialHubUITestCase {
         shot.lifetime = .keepAlways
         add(shot)
     }
+    func testLongPauseIsShortenedAndOriginalCanBeRestored() {
+        let app = launch(section: "chats", extra: ["-SHTestVoice", "-SHTestVoicePauses"])
+        app.buttons["chat-christopher"].tap()
+        waitFor(app.buttons["voice-record"])
+        let count = app.buttons.matching(identifier: "voice-play").count
+        sendVoice(app)
+        let play = app.buttons.matching(identifier: "voice-play").element(boundBy: count)
+        play.tap()
+        let pauses = app.buttons["voice-skip-pauses"]
+        waitFor(pauses)
+        XCTAssertEqual(pauses.value as? String, "Pauses skipped")
+        let waveform = app.descendants(matching: .any).matching(identifier: "voice-waveform").element(boundBy: count)
+        XCTAssertTrue((waveform.value as? String)?.hasSuffix("of 0:05") == true)
+        snapshot(app, "\(device)-light-chat-voice-pauses-skipped")
+        pauses.tap()
+        XCTAssertEqual(pauses.value as? String, "Original pauses")
+        XCTAssertTrue((waveform.value as? String)?.hasSuffix("of 0:10") == true)
+        snapshot(app, "\(device)-light-chat-voice-original-pauses")
+    }
+
     #if os(iOS)
     func testVoicePlaybackAdvancesToTheNextRecordingWhileBackgrounded() {
         let app = launch(section: "chats", extra: ["-SHTestVoice"])

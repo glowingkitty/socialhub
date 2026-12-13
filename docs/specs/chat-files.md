@@ -52,6 +52,14 @@ Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
     summary with a sparkle and “Show full message”. “Show summary” returns to the summary.
     Without a transcript the web offers “Transcribe here” under received voice messages
     (voice-transcription.md “Web”).
+- **Skip long pauses.** Opening a voice message for playback analyses the decrypted recording on this
+  device. Pauses longer than 1.5 seconds are reduced to 0.5 seconds. The shortened duration and
+  waveform appear in the player. Select **Pauses skipped** to switch to **Original pauses** from the
+  same point in the recording. The player pauses when switching. The original attachment is used for
+  sharing and transcription. Playback progress maps to original word times for highlighting.
+  The encrypted local cache contains only versioned cut ranges. Expiring and view-once messages
+  use an in-memory map. Audio stays on the device for analysis and playback.
+
 - **Guests**: voice messages count as files; guests receive and play them but can't send any
   (the microphone shows "Create an account to send files", like the attach button; the core and
   the server refuse a guest's upload).

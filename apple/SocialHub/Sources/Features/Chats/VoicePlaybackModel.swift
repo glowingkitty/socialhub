@@ -18,7 +18,7 @@ final class VoicePlaybackModel {
     private var finish: VoicePlayerFinish?
     private var starting: Task<Void, Never>?
     private struct Prepared: Sendable {
-        let data: Data
+        let audio: VoicePausePlayback.Audio
         let attachment: ChatMedia
     }
     private var preparing: Task<Prepared, Error>?
@@ -49,9 +49,11 @@ final class VoicePlaybackModel {
 
     func player(for slot: VoiceSlot) -> AVAudioPlayer? { current == slot ? player : nil }
     func failure(for slot: VoiceSlot) -> String? { errors[slot] }
+    func rate(for slot: VoiceSlot) -> Float { rates[slot] ?? 1 }
     func setRate(_ rate: Float, for slot: VoiceSlot) {
         rates[slot] = rate
         player(for: slot)?.rate = rate
+        ReadAloudPlayer.shared.setVoiceRate(rate, for: slot)
         publish()
     }
     func seek(_ time: Double, in slot: VoiceSlot) {
@@ -72,6 +74,8 @@ final class VoicePlaybackModel {
     }
 
     func paused(_ slot: VoiceSlot) { if current == slot { stop() } }
+
+    func stopAll() { stop() }
 
     private func stop() {
         generation += 1
@@ -111,7 +115,8 @@ final class VoicePlaybackModel {
             throw URLError(.resourceUnavailable)
         }
         let data = try await model.chatMediaData(latest, message, index: slot.index, part: .full)
-        return Prepared(data: data, attachment: attachment)
+        let audio = try await VoicePausePlayback.shared.prepare(data, slot: slot, keep: message.details?.expiry == nil)
+        return Prepared(audio: audio, attachment: attachment)
     }
 
     private func start(_ slot: VoiceSlot, in chat: Conversation, model: AppModel, at time: Double, automatic: Bool) {
@@ -141,7 +146,9 @@ final class VoicePlaybackModel {
                 }
                 try Task.checkCancellation()
                 guard self.generation == id, self.current == slot else { return }
-                let ready = try AVAudioPlayer(data: audio.data)
+                let skip = VoicePausePlayback.shared.skips(slot)
+                let map = skip ? audio.audio.info?.map ?? VoiceSilence() : VoiceSilence()
+                let ready = try AVAudioPlayer(data: audio.audio.source(skip: skip))
                 let delegate = VoicePlayerFinish()
                 delegate.done = { [weak self, weak model] succeeded in
                     guard let self, self.generation == id, self.current == slot else { return }
@@ -157,7 +164,7 @@ final class VoicePlaybackModel {
                 ready.delegate = delegate
                 ready.enableRate = true
                 ready.rate = self.rates[slot] ?? 1
-                ready.currentTime = min(time, ready.duration)
+                ready.currentTime = min(map.compactTime(time), ready.duration)
                 if !self.requestedSession {
                     self.requestedSession = true
                     try await AudioSessionGate.activate(.voice)
@@ -176,7 +183,7 @@ final class VoicePlaybackModel {
                     self.preparing = Task { try await self.load(next, chat: chat, model: model, automatic: true) }
                 }
                 self.monitor(ready, slot: slot, attachment: audio.attachment, model: model)
-                await self.prepareTiming(audio.data, message: message, index: slot.index)
+                await TranscriptStore.shared.prepareTiming(message, slot.index, audio: audio.audio.original)
             } catch {
                 guard !Task.isCancelled, self.generation == id, self.current == slot else { return }
                 self.stop()
@@ -201,13 +208,6 @@ final class VoicePlaybackModel {
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
-    }
-
-    private func prepareTiming(_ data: Data, message: Message, index: Int) async {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("voice-timing-\(UUID().uuidString).m4a")
-        guard (try? data.write(to: url)) != nil else { return }
-        defer { try? FileManager.default.removeItem(at: url) }
-        await TranscriptStore.shared.prepareTiming(message, index, audio: url)
     }
 
     private func publish() {

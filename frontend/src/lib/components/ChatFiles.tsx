@@ -169,7 +169,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
   }
   function switchPauses() {
     if (audio.current) {
-      position.current = originalVoiceTime(audio.current.currentTime, cuts);
+      position.current = audio.current.ended ? 0 : originalVoiceTime(audio.current.currentTime, cuts);
       audio.current.pause();
     }
     pausedNow(slot);

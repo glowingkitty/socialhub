@@ -6,6 +6,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Voice messages shorten long pauses during playback. Tap Pauses skipped to hear the full recording. Try an old message at 1.5× or with the screen locked.
 - Calls that can't connect (fixed): if the other phone answers but no connection comes through, the call now says why in plain words and stays until you close it.
 - Drafts (new): + → Drafts in the post composer; encrypted, synced to your devices and the web.
 - Private background and group photos: checked for nudity on your device only, uploaded encrypted, no AI label. Saving them or a private picture should work.

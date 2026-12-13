@@ -65,6 +65,7 @@ final class ChatMediaCache {
                            attachments: [ChatFileUpload], localAttachments: [ChatMedia], expiry: ChatMediaPolicy?, replyTo: String?, submitted: Bool)] = [:]
     var uploadTasks: [String: Task<Void, Never>] = [:]
     func forget(_ chat: String, _ message: String) {
+        VoicePausePlayback.shared.forget(chat: chat, message: message)
         let prefix = "\(chat)/\(message)/"
         data = data.filter { !$0.key.hasPrefix(prefix) }
         expired = expired.filter { !$0.hasPrefix(prefix) }

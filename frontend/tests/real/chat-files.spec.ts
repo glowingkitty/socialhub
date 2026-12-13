@@ -105,6 +105,60 @@ test('a paused voice message resumes and plays for the recipient', async ({ page
   }
 });
 
+test('a recipient shortens long voice pauses after local decryption', async ({ page, browser }) => {
+  const sender = account('voicelongpause');
+  const recipient = account('voiceskips');
+  const other = await browser.newContext();
+  try {
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const context = new AudioContext();
+        const stream = context.createMediaStreamDestination();
+        const start = context.currentTime;
+        for (const [from, to, frequency] of [[0, 1, 200], [7, 8, 320], [9, 10, 440]]) {
+          const tone = context.createOscillator();
+          const gain = context.createGain();
+          tone.frequency.value = frequency;
+          gain.gain.value = 0.2;
+          tone.connect(gain).connect(stream);
+          tone.start(start + from);
+          tone.stop(start + to);
+        }
+        await context.resume();
+        return stream.stream;
+      };
+    });
+    const peer = await other.newPage();
+    await signUp(page, sender);
+    await signUp(peer, recipient);
+    for (const user of [sender, recipient]) {
+      const cli = cliDevice();
+      await cli.login(user.email);
+      cli.run(['development-entitlement']);
+    }
+    await connect(page, peer, sender, recipient);
+    await page.goto('/#chats');
+    await page.getByRole('button', { name: 'Start a new chat' }).click();
+    await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(recipient.username) }).click();
+    await messages(page).waitFor();
+    await record(page, 10);
+
+    await peer.goto('/#chats');
+    await opened(peer);
+    await peer.getByRole('button', { name: new RegExp(`^Open conversation with ${sender.username}`) }).first().click();
+    const voice = messages(peer).locator('.cf-voice').last();
+    await voice.getByRole('button', { name: 'Play voice message' }).click({ timeout: 60_000 });
+    const setting = voice.getByRole('button', { name: 'Skip pauses' });
+    const duration = () => voice.locator('audio').evaluate((audio: HTMLAudioElement) => audio.duration);
+    await expect(setting).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(duration).toBeLessThan(5.5);
+    await setting.click();
+    await expect.poll(duration).toBeGreaterThan(9.5);
+  } finally {
+    await other.close();
+  }
+});
+
 test('voice messages and 50 / 100 MB files between two accounts, one-to-one and in a group', async ({ page, browser }, info) => {
   test.setTimeout(600_000);
   const alice = account('cfalice');

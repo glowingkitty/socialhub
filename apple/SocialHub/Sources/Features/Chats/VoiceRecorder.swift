@@ -191,7 +191,8 @@ final class SyntheticVoiceSource: VoiceSource {
     func pause() { isPaused = true; clock.pause(at: Date()) }
     func resume() async throws { isPaused = false; clock.resume(at: Date()) }
     func playback() async throws -> ChatFileUpload {
-        let duration = max(0.5, elapsed)
+        let fixtureHasPauses = ProcessInfo.processInfo.arguments.contains("-SHTestVoicePauses")
+        let duration = fixtureHasPauses ? 10 : max(0.5, elapsed)
         let sampleRate = 8_000
         let frames = Int(duration * Double(sampleRate))
         var audio = Data("RIFF".utf8)
@@ -208,10 +209,14 @@ final class SyntheticVoiceSource: VoiceSource {
         audio.append(contentsOf: "data".utf8)
         append(UInt32(frames * 2))
         for frame in 0..<frames {
-            append(Int16(4000 * sin(Double(frame) * 2 * .pi * 220 / Double(sampleRate))))
+            let second = frame / sampleRate
+            let quiet = fixtureHasPauses && ((1..<7).contains(second) || second == 8)
+            append(quiet ? Int16(0) : Int16(4000 * sin(Double(frame) * 2 * .pi * 220 / Double(sampleRate))))
         }
         return ChatFileUpload(kind: .audio, data: audio, filename: "Voice message.wav", mime: "audio/wav", // i18n-ignore: file name
-                              duration: duration, waveform: (0..<64).map { ($0 * 37) % 256 })
+                              duration: duration, waveform: fixtureHasPauses
+                                ? [160, 0, 0, 0, 0, 0, 0, 180, 0, 200]
+                                : (0..<64).map { ($0 * 37) % 256 })
     }
     func stop() async throws -> ChatFileUpload { try await playback() }
     func cancel() {}

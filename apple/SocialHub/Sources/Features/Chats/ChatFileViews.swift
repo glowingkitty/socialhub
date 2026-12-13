@@ -102,7 +102,7 @@ struct VoiceMessageView: View {
     private var playing: Bool { playback.current == slot || playingInConversation }
     private var conversationTime: Double? {
         guard playingInConversation, let elapsed = ReadAloudPlayer.shared.voiceTimes[slot], elapsed.isFinite else { return nil }
-        return elapsed
+        return map.compactTime(elapsed)
     }
     @State private var time: TimeInterval = 0
     @State private var transcriptTime: TimeInterval?
@@ -117,8 +117,17 @@ struct VoiceMessageView: View {
     private var playback: VoicePlaybackModel { VoicePlaybackModel.shared }
     private var slot: VoiceSlot { VoiceSlot(chatId: chat.id, messageId: message.id, index: index) }
 
-    private var duration: Double { max(item.duration ?? player?.duration ?? 0, 0.1) }
-    private var bars: [Int] { (item.waveform?.isEmpty == false ? item.waveform : nil) ?? Array(repeating: 40, count: 48) }
+    private var pauses: VoicePausePlayback { .shared }
+    private var skipPauses: Bool { pauses.skips(slot) }
+    private var info: VoicePausePlayback.Info? { pauses.info(for: slot) }
+    private var map: VoiceSilence { skipPauses ? info?.map ?? VoiceSilence() : VoiceSilence() }
+    private var originalDuration: Double { info?.duration ?? item.duration ?? 0 }
+    private var duration: Double { max(map.compactTime(originalDuration), 0.1) }
+    private var displayTime: Double { map.compactTime(time) }
+    private var bars: [Int] {
+        if skipPauses, let info, !info.bars.isEmpty { return info.bars }
+        return (item.waveform?.isEmpty == false ? item.waveform : nil) ?? Array(repeating: 40, count: 48)
+    }
     private var received: Bool { message.authorId != "me" }
     private var store: TranscriptStore { TranscriptStore.shared }
     private var itemKey: String { MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index) }
@@ -156,7 +165,7 @@ struct VoiceMessageView: View {
                     .accessibilityLabel(requireOpen ? L10n.Groups.communityReviewContinue : needsTap ? L10n.Chats.a11yDownloadVoice : playingInConversation ? L10n.Voice.stopSpeaking : playing ? L10n.Chats.a11yPauseVoice : L10n.Chats.a11yPlayVoice)
                     .accessibilityIdentifier(needsTap ? "voice-download" : "voice-play")
                     waveform
-                    Text(ChatMediaLogic.clock(conversationTime ?? (playing || time > 0 ? time : duration)))
+                    Text(ChatMediaLogic.clock(conversationTime ?? (playing || displayTime > 0 ? displayTime : duration)))
                         .font(.lexend(11.2)).monospacedDigit().foregroundStyle(theme.muted)
                         .accessibilityIdentifier("voice-time")
                     Button {
@@ -171,6 +180,20 @@ struct VoiceMessageView: View {
                     .accessibilityLabel(L10n.Chats.a11yPlaybackSpeed(speed: L10nFormat.number(Double(speed))))
                     .accessibilityIdentifier("voice-speed")
                 }
+                if let info, !info.map.cuts.isEmpty {
+                    Button(action: switchPauses) {
+                        Text(skipPauses ? L10n.Chats.voicePausesSkipped : L10n.Chats.voiceOriginalPauses)
+                            .font(.lexend(11.2))
+                            .foregroundStyle(skipPauses ? theme.accent : theme.ink)
+                            .padding(.horizontal, 8)
+                            .frame(minHeight: 26)
+                            .background(Capsule().fill(theme.ink.opacity(0.09)))
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityLabel(L10n.Chats.skipVoicePauses)
+                    .accessibilityValue(skipPauses ? L10n.Chats.voicePausesSkipped : L10n.Chats.voiceOriginalPauses)
+                    .accessibilityIdentifier("voice-skip-pauses")
+                }
                 if !requireOpen { transcript }
             }
         }
@@ -182,7 +205,7 @@ struct VoiceMessageView: View {
         // the player's delegate: AVAudioPlayer puts currentTime back to 0 when it finishes.
         .onReceive(tick) { _ in
             guard let player, playing, player.isPlaying else { return }
-            time = player.currentTime
+            time = map.originalTime(player.currentTime)
             transcriptTime = time
         }
         .onChange(of: playback.lastFinished) { _, finished in
@@ -202,7 +225,7 @@ struct VoiceMessageView: View {
         GeometryReader { proxy in
             let shown = ChatFilesLogic.fit(bars, count: max(8, Int((proxy.size.width + 2) / 5)))
             TimelineView(.animation(paused: !playing)) { _ in
-                let now = conversationTime ?? (playing && !loading ? (player?.currentTime ?? time) : time)
+                let now = conversationTime ?? (playing && !loading ? (player?.currentTime ?? displayTime) : displayTime)
                 let share = min(1, max(0, now / duration))
                 Canvas { context, size in
                     guard !shown.isEmpty else { return }
@@ -228,9 +251,9 @@ struct VoiceMessageView: View {
         .frame(height: 30)
         .accessibilityElement()
         .accessibilityLabel(L10n.Chats.a11yVoicePosition)
-        .accessibilityValue(L10n.Chats.voicePositionValue(time: ChatMediaLogic.clock(time), duration: ChatMediaLogic.clock(duration)))
+        .accessibilityValue(L10n.Chats.voicePositionValue(time: ChatMediaLogic.clock(displayTime), duration: ChatMediaLogic.clock(duration)))
         .accessibilityAdjustableAction { direction in
-            seek(time + (direction == .increment ? 5 : -5))
+            seek(displayTime + (direction == .increment ? 5 : -5))
         }
         .accessibilityIdentifier("voice-waveform")
     }
@@ -253,13 +276,13 @@ struct VoiceMessageView: View {
                     let count = SpokenWord.completedCount(words, at: current)
                     return count == 0 ? 0 : ends[count - 1]
                 }
-                return SpokenWord.estimatedOffset(ends, at: current, duration: duration)
+                return SpokenWord.estimatedOffset(ends, at: current, duration: originalDuration)
             }
             Group {
                 if textSelection == message.id {
                     transcriptText(trimmed, spoken: nil, rough: found.isRough, selecting: true)
                 } else {
-                    VoiceSummaryView(text: trimmed, duration: duration, followingPlayback: follows) {
+                    VoiceSummaryView(text: trimmed, duration: originalDuration, followingPlayback: follows) {
                         transcriptText(trimmed, spoken: spoken, rough: found.isRough, selecting: false)
                     }
                 }
@@ -296,17 +319,32 @@ struct VoiceMessageView: View {
         if playingInConversation {
             ReadAloudPlayer.shared.stop()
         } else if playback.current == slot {
-            time = player?.currentTime ?? time
+            if let player { time = map.originalTime(player.currentTime) }
+            transcriptTime = time
             playback.paused(slot)
         } else {
             playback.play(slot, in: chat, model: model, at: time, rate: speed)
         }
     }
 
-    private func seek(_ seconds: Double) {
-        time = max(0, min(duration, seconds))
+    private func switchPauses() {
+        if playingInConversation {
+            if let original = ReadAloudPlayer.shared.voiceTimes[slot], original.isFinite { time = original }
+            ReadAloudPlayer.shared.stop()
+            ReadAloudPlayer.shared.forgetVoiceTime(slot)
+        } else if playback.current == slot {
+            if let player { time = map.originalTime(player.currentTime) }
+            playback.paused(slot)
+        }
         transcriptTime = time
-        playback.seek(time, in: slot)
+        pauses.toggle(slot)
+    }
+
+    private func seek(_ seconds: Double) {
+        let compact = max(0, min(duration, seconds))
+        time = map.originalTime(compact)
+        transcriptTime = time
+        playback.seek(compact, in: slot)
     }
 
 }

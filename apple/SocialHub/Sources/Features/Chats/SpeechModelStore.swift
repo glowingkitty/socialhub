@@ -367,13 +367,24 @@ final class TranscriptStore {
     }
 
     /// The audio is already open for playback. Existing transcripts may only have plain text.
-    func prepareTiming(_ message: Message, _ index: Int, audio: URL) async {
+    func prepareTiming(_ message: Message, _ index: Int, audio: Data) async {
         let key = Self.key(message.id, index)
         guard localWords[key] == nil, !busy.contains(key),
               transcript(message, index) != nil, let speech = SpeechModelStore.shared.speech else { return }
         busy.insert(key)
-        defer { busy.remove(key) }
-        if let result = try? await speech.transcribe(audio: audio) { localWords[key] = result.words }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("voice-timing-\(UUID().uuidString).m4a")
+        defer {
+            busy.remove(key)
+            try? FileManager.default.removeItem(at: url)
+        }
+        var options: Data.WritingOptions = [.atomic]
+        #if os(iOS)
+        options.insert(.completeFileProtectionUntilFirstUserAuthentication)
+        #endif
+        guard (try? audio.write(to: url, options: options)) != nil else { return }
+        if let result = try? await speech.transcribe(audio: url), !Task.isCancelled {
+            localWords[key] = result.words
+        }
     }
 
     /// This account's saved transcripts of a chat (once per chat and launch).

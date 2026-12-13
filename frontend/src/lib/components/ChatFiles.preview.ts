@@ -50,6 +50,8 @@ export const variants = {
   },
   pauses: { chat, message: message("v-pauses", [voice(10, { text: "One. Two. Three.", lang: "en" },
     [160, 0, 0, 0, 0, 0, 0, 180, 0, 200])]), onOpen },
+  pausesUntranscribed: { chat, message: message("v-pauses-untranscribed", [voice(10, undefined,
+    [160, 0, 0, 0, 0, 0, 0, 180, 0, 200])]), onOpen },
   summary: {
     chat, message: message("v-summary", [voice(12, long)]), onOpen,
     voiceSummaries: { 0: ["Friday’s workshop moves to the big room.", "Bring the lamp and soldering station.", "Setup starts at five."] },

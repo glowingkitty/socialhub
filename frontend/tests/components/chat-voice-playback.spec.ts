@@ -163,3 +163,32 @@ test('shortens a long pause, preserves the short one and can replay the original
   await expect(audio).toHaveJSProperty('playbackRate', 1.5);
   await expect(audio).toHaveJSProperty('paused', false);
 });
+
+test('word highlighting follows original word times after the long pause is skipped', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__socialhubRoughTranscript = async () => ({
+      text: 'One Two Three',
+      words: [
+        { word: 'One', start: 0, end: 0.9 },
+        { word: 'Two', start: 7, end: 7.9 },
+        { word: 'Three', start: 9, end: 9.9 },
+      ],
+    });
+  });
+  await preview(page, 'ChatFiles', 'pausesUntranscribed');
+  await page.getByRole('button', { name: 'Transcribe here' }).click();
+  const transcript = page.getByLabel('Transcript');
+  await expect(transcript).toHaveText('One Two Three');
+  const second = transcript.getByText('Two', { exact: true });
+  const third = transcript.getByText('Three', { exact: true });
+  const ink = await second.evaluate((word) => getComputedStyle(word).color);
+  await page.getByRole('button', { name: 'Play voice message' }).click();
+  await expect(page.getByRole('button', { name: 'Skip pauses' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(second).not.toHaveCSS('color', ink);
+  const waveform = page.getByRole('slider', { name: 'Voice message position' });
+  const box = (await waveform.boundingBox())!;
+  // Two ends at 7.9 on the original timeline, 2.4 on the shortened one.
+  await page.mouse.click(box.x + box.width * (2.6 / 4.5), box.y + box.height / 2);
+  await expect(second).toHaveCSS('color', ink);
+  await expect(third).not.toHaveCSS('color', ink);
+});

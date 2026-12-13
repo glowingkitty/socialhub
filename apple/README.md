@@ -4887,3 +4887,18 @@ Web Photon and Overpass results retain the OSM identity. On iOS/iPadOS the
 Google Maps button checks for the installed app first. macOS checks for a
 registered handler and browsers use the Google Maps universal link. The second
 button is Apple Maps on Apple platforms and OpenStreetMap in other browsers.
+
+
+### Voice messages with long pauses
+
+Web reference states `chat-voice-pauses-skipped` and `chat-voice-original-pauses` use the same
+synthetic 10-second recording as the Apple flow. Both keep half a second of the six-second gap,
+keep the one-second gap, show the shortened waveform and duration, and pause at the same source
+position when switching. Apple applies the same source and original-time transcript mapping to
+voice clips in the native read-aloud queue. Browser text read-aloud still plays a single text
+message, an existing parity defect independent of the pause map.
+
+Written but unrun on Apple devices: `VoiceSilenceTests` and
+`VoicePlaybackUITests.testLongPauseIsShortenedAndOriginalCanBeRestored` (named screenshots for
+both player states). Pending web changes: compare the running Apple screens with the matching web
+reference captures and verify lock-screen playback and the read-aloud transition with a long gap.

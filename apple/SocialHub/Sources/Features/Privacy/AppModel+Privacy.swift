@@ -84,6 +84,9 @@ extension AppModel {
         SpotlightSearch.shared.update(.init(account: nil))
         #endif
         voice.discardAll()
+        VoicePlaybackModel.shared.stopAll()
+        ReadAloudPlayer.shared.stop()
+        await VoicePausePlayback.shared.clear()
         TranscriptStore.shared.clearNotices()
         clearChatListCache()
         guest.live?.clearOwnPhotoCache()
