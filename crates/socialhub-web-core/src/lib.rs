@@ -1278,7 +1278,8 @@ impl<T: Transport + Clone> Session<T> {
                     // A shared post, event, space or project (docs/specs/chat-shared-items.md).
                     message["shared"] = socialhub_client_core::shared_items::attached(&message["body"]["shared"])
                         .unwrap_or(Value::Null);
-                    message["place"] = json!(socialhub_client_core::chat_place::ChatPlace::from_wire(&message["body"]["place"]));
+                    message["place"] = socialhub_client_core::chat_place::ChatPlace::from_body(&message["body"]["place"])
+                        .map(|place| place.to_wire()).unwrap_or(Value::Null);
                     message["reply_to"] = message["body"]["reply_to"].clone();
                     // A reply to a profile picture: its reference only (docs/specs/profile-picture-history.md).
                     let picture = &message["body"]["picture_reply"];

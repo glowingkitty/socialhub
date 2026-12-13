@@ -32,7 +32,14 @@ fn shared_place_is_inside_the_encrypted_body() {
     bob.sync_chat(&chat).unwrap();
     let history = bob.history(&chat).unwrap();
     let body = &history.as_array().unwrap().last().unwrap()["body"];
-    assert_eq!(body["place"], place);
+    assert_eq!(body["place"]["lat_e7"], 525321000);
+    assert_eq!(body["place"]["lon_e7"], 133849000);
+    assert_eq!(
+        socialhub_client_core::chat_place::ChatPlace::from_body(&body["place"])
+            .unwrap()
+            .to_wire(),
+        place
+    );
     assert_eq!(
         body["text"],
         "Canal Repair Café\nhttps://www.openstreetmap.org/?mlat=52.5321&mlon=13.3849"
