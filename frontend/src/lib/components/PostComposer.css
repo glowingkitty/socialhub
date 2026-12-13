@@ -109,6 +109,9 @@
 }
 @container composer-tools (max-width: 258px) {
   .composer-tools .composer-submit { min-width: 54px; padding-inline: 8px; }
+  /* The microphone stays beside photos (docs/specs/posting.md): tighter gaps keep every 44 px
+     button and Post in one row on a 320 px phone. */
+  .composer-tools .composer-action-row, .composer-tools .composer-action-normal { gap: 4px; }
 }
 .composer-media-preview { position: relative; width: 104px; height: 104px; }
 .composer-media-preview img { width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }
