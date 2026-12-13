@@ -1,0 +1,132 @@
+{
+  "comment": "One call card per call (Marco, 13 Dec 2026). Shared by frontend/tests/unit/call-card.spec.ts and apple/SocialHubKit/Tests/SocialHubKitTests/CallCardsTests.swift. Times are ms since epoch; `at` is the message's sentAt. `expect` lists the chat's entries in order: a message by id, or a card with the ids folded into it, its body at `now`, its start and length, and its header for the start time `time`.",
+  "time": "10:41",
+  "cases": [
+    {
+      "name": "connected call with transcript and summary: one card with the summary",
+      "now": 1797155000000,
+      "messages": [
+        { "id": "hello", "at": 1797154000000, "text": "Hi" },
+        { "id": "started", "at": 1797154060000, "call": { "media": "audio", "outcome": "started", "seconds": 0, "outgoing": true } },
+        { "id": "ended", "at": 1797154072000, "call": { "media": "audio", "outcome": "completed", "seconds": 12, "outgoing": true } },
+        { "id": "transcript", "at": 1797154075000, "transcript": { "media": "audio", "call": "c1", "lines": ["Hello?", "Hi Lena"] } },
+        { "id": "summary", "at": 1797154080000, "summary": { "call": "c1" } },
+        { "id": "after", "at": 1797154090000, "text": "See you" }
+      ],
+      "expect": [
+        { "message": "hello" },
+        { "card": "started", "started": "started", "ended": "ended", "transcript": "transcript", "summary": "summary", "body": "summary", "startedAt": 1797154060000, "seconds": 12, "outgoing": true, "header": "Voice call · 10:41 · 12 s" },
+        { "message": "after" }
+      ]
+    },
+    {
+      "name": "summary still being made: Summarising… for two minutes after the transcript",
+      "now": 1797154330000,
+      "messages": [
+        { "id": "started", "at": 1797154060000, "call": { "media": "video", "outcome": "started", "seconds": 0, "outgoing": false } },
+        { "id": "ended", "at": 1797154312000, "call": { "media": "video", "outcome": "completed", "seconds": 252, "outgoing": false } },
+        { "id": "transcript", "at": 1797154315000, "transcript": { "media": "video", "call": "c2", "lines": ["One", "Two", "Three"] } }
+      ],
+      "expect": [
+        { "card": "started", "started": "started", "ended": "ended", "transcript": "transcript", "body": "summarising", "startedAt": 1797154060000, "seconds": 252, "outgoing": false, "header": "Video call · 10:41 · 4 min 12 s" }
+      ]
+    },
+    {
+      "name": "no summary came in time: preview of the transcript",
+      "now": 1797154400000,
+      "messages": [
+        { "id": "started", "at": 1797154060000, "call": { "media": "audio", "outcome": "started", "seconds": 0, "outgoing": true } },
+        { "id": "ended", "at": 1797154120000, "call": { "media": "audio", "outcome": "completed", "seconds": 60, "outgoing": true } },
+        { "id": "transcript", "at": 1797154123000, "transcript": { "media": "audio", "call": "c3", "lines": ["One", "Two", "Three"] } }
+      ],
+      "expect": [
+        { "card": "started", "started": "started", "ended": "ended", "transcript": "transcript", "body": "preview", "startedAt": 1797154060000, "seconds": 60, "outgoing": true, "header": "Voice call · 10:41 · 1 min" }
+      ]
+    },
+    {
+      "name": "made in a browser: no summary will come, preview at once",
+      "now": 1797154124000,
+      "messages": [
+        { "id": "started", "at": 1797154060000, "call": { "media": "audio", "outcome": "started", "seconds": 0, "outgoing": true } },
+        { "id": "ended", "at": 1797154120000, "call": { "media": "audio", "outcome": "completed", "seconds": 60, "outgoing": true } },
+        { "id": "transcript", "at": 1797154123000, "transcript": { "media": "audio", "call": "c4", "rough": true, "lines": ["One", "Two"] } }
+      ],
+      "expect": [
+        { "card": "started", "started": "started", "ended": "ended", "transcript": "transcript", "body": "preview", "startedAt": 1797154060000, "seconds": 60, "outgoing": true, "header": "Voice call · 10:41 · 1 min" }
+      ]
+    },
+    {
+      "name": "no transcript: just the call details; no separate started entry",
+      "now": 1797155000000,
+      "messages": [
+        { "id": "started", "at": 1797154060000, "call": { "media": "audio", "outcome": "started", "seconds": 0, "outgoing": false } },
+        { "id": "between", "at": 1797154065000, "text": "typed during the call" },
+        { "id": "ended", "at": 1797154072000, "call": { "media": "audio", "outcome": "completed", "seconds": 12, "outgoing": false } }
+      ],
+      "expect": [
+        { "card": "started", "started": "started", "ended": "ended", "body": "details", "startedAt": 1797154060000, "seconds": 12, "outgoing": false, "header": "Voice call · 10:41 · 12 s" },
+        { "message": "between" }
+      ]
+    },
+    {
+      "name": "only the line with the length (older history): the start is end minus length",
+      "now": 1797155000000,
+      "messages": [
+        { "id": "ended", "at": 1797154072000, "call": { "media": "audio", "outcome": "completed", "seconds": 12, "outgoing": true } }
+      ],
+      "expect": [
+        { "card": "ended", "ended": "ended", "body": "details", "startedAt": 1797154060000, "seconds": 12, "outgoing": true, "header": "Voice call · 10:41 · 12 s" }
+      ]
+    },
+    {
+      "name": "a call still running: a card without a length",
+      "now": 1797154070000,
+      "messages": [
+        { "id": "started", "at": 1797154060000, "call": { "media": "audio", "outcome": "started", "seconds": 0, "outgoing": true } }
+      ],
+      "expect": [
+        { "card": "started", "started": "started", "body": "details", "startedAt": 1797154060000, "seconds": null, "outgoing": true, "header": "Voice call · 10:41" }
+      ]
+    },
+    {
+      "name": "missed, cancelled and declined calls keep their own line",
+      "now": 1797155000000,
+      "messages": [
+        { "id": "missed", "at": 1797154000000, "call": { "media": "audio", "outcome": "missed", "seconds": 0, "outgoing": false } },
+        { "id": "cancelled", "at": 1797154010000, "call": { "media": "video", "outcome": "cancelled", "seconds": 0, "outgoing": true } },
+        { "id": "declined", "at": 1797154020000, "call": { "media": "audio", "outcome": "declined", "seconds": 0, "outgoing": true } }
+      ],
+      "expect": [{ "message": "missed" }, { "message": "cancelled" }, { "message": "declined" }]
+    },
+    {
+      "name": "two calls in a row: each transcript and summary goes to its own call",
+      "now": 1797159000000,
+      "messages": [
+        { "id": "s1", "at": 1797154060000, "call": { "media": "audio", "outcome": "started", "seconds": 0, "outgoing": true } },
+        { "id": "e1", "at": 1797154072000, "call": { "media": "audio", "outcome": "completed", "seconds": 12, "outgoing": true } },
+        { "id": "t1", "at": 1797154073000, "transcript": { "media": "audio", "call": "a", "lines": ["first call"] } },
+        { "id": "s2", "at": 1797154660000, "call": { "media": "audio", "outcome": "started", "seconds": 0, "outgoing": false } },
+        { "id": "e2", "at": 1797154760000, "call": { "media": "audio", "outcome": "completed", "seconds": 100, "outgoing": false } },
+        { "id": "t2", "at": 1797154761000, "transcript": { "media": "audio", "call": "b", "lines": ["second call"] } },
+        { "id": "u1", "at": 1797154770000, "summary": { "call": "a" } },
+        { "id": "u2", "at": 1797154771000, "summary": { "call": "b" } },
+        { "id": "u2again", "at": 1797154772000, "summary": { "call": "b" } }
+      ],
+      "expect": [
+        { "card": "s1", "started": "s1", "ended": "e1", "transcript": "t1", "summary": "u1", "body": "summary", "startedAt": 1797154060000, "seconds": 12, "outgoing": true, "header": "Voice call · 10:41 · 12 s" },
+        { "card": "s2", "started": "s2", "ended": "e2", "transcript": "t2", "summary": "u2", "body": "summary", "startedAt": 1797154660000, "seconds": 100, "outgoing": false, "header": "Voice call · 10:41 · 1 min 40 s" }
+      ]
+    },
+    {
+      "name": "group call: one card with the group title",
+      "now": 1797155000000,
+      "messages": [
+        { "id": "started", "at": 1797154060000, "call": { "media": "video", "outcome": "started", "seconds": 0, "outgoing": false, "group": true } },
+        { "id": "ended", "at": 1797154780000, "call": { "media": "video", "outcome": "completed", "seconds": 720, "outgoing": false, "group": true } }
+      ],
+      "expect": [
+        { "card": "started", "started": "started", "ended": "ended", "body": "details", "startedAt": 1797154060000, "seconds": 720, "outgoing": false, "header": "Group video call · 10:41 · 12 min" }
+      ]
+    }
+  ]
+}

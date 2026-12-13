@@ -74,23 +74,6 @@ test('a browser may turn it on when an app in the call can, and transcribes roug
   await expect(screen(page).locator('.call-transcribe-status')).toHaveText('Transcribing on your device · rough browser transcript, AI summary added later');
 });
 
-test('the summary item: the AI sparkle, bullets and where it was made; a rough transcript waits for its summary', async ({ page }) => {
-  await preview(page, 'CallSummary', 'apple');
-  const summary = page.locator('.call-summary');
-  await expect(summary.getByRole('heading', { name: 'AI summary of the call' })).toBeVisible();
-  await expect(summary.locator('.call-summary-sparkle')).toBeVisible();
-  await expect(summary.locator('li')).toHaveCount(3);
-  await expect(summary).toContainText('Made on device with Apple Intelligence');
-  await preview(page, 'CallSummary', 'offline');
-  await expect(page.locator('.call-summary')).toContainText('Made on device with an offline model');
-  await preview(page, 'CallTranscript', 'roughPending');
-  const item = page.locator('.call-transcript');
-  await expect(item).toContainText('Rough transcript · made in a browser');
-  await expect(item.locator('.call-transcript-pending')).toContainText('The AI summary is added once a device that can make one opens this chat.');
-  await preview(page, 'CallTranscript', 'twoSections');
-  await expect(page.locator('.call-transcript-pending')).toHaveCount(0);
-});
-
 test('stopped and declined keep a short note', async ({ page }) => {
   await preview(page, 'CallScreen', 'transcribeStopped');
   await expect(screen(page).locator('.call-transcribe-status')).toHaveText('You stopped transcription · what was transcribed is kept');
@@ -98,37 +81,77 @@ test('stopped and declined keep a short note', async ({ page }) => {
   await expect(screen(page).locator('.call-transcribe-status')).toHaveText('You declined transcription');
 });
 
-test('the transcript item: one list with time, picture and name; collapsed, then expanded with a download', async ({ page }) => {
-  await preview(page, 'CallTranscript', 'long');
-  const item = page.locator('.call-transcript');
-  await expect(item.locator('.call-transcript-head')).toHaveText('Call transcript');
-  await expect(item.locator('details')).toHaveCount(0);
+// One card per call (Marco, 13 Dec 2026): header, then summary / Summarising… / preview / nothing.
+const card = (page: Page) => page.locator('[data-component="CallCard"]');
+const TIME = String.raw`\d{1,2}:\d{2}(?:\s?[AP]M)?`;
+
+test('the call card with a summary: header with start and length, the summary by default, the full transcript on demand with Download', async ({ page }) => {
+  await preview(page, 'CallCard', 'summary');
+  const item = card(page);
+  await expect(item).toHaveCount(1);
+  await expect(item.locator('.call-card-head')).toHaveText(new RegExp(`^Voice call · ${TIME} · 16 min 57 s$`));
+  await expect(item.locator('.call-card-head .call-icon')).toBeVisible();
+  const summary = item.locator('.call-card-summary');
+  await expect(summary).toContainText('AI summary of the call');
+  await expect(summary.locator('.call-summary-sparkle')).toBeVisible();
+  await expect(summary.locator('li')).toHaveCount(2);
+  await expect(summary).toContainText('Made on device with Apple Intelligence');
+  // No transcript lines and no Download until it is opened.
   const lines = item.locator('.call-transcript-lines li');
-  // Collapsed: the first three lines, no download yet.
-  await expect(lines).toHaveCount(3);
+  await expect(lines).toHaveCount(0);
   await expect(item.getByRole('button', { name: 'Download' })).toHaveCount(0);
+  const toggle = item.getByRole('button', { name: 'Show full transcript' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  // Open: one continuous list with time, picture and name; no sections; Download only now.
+  await expect(item.locator('details')).toHaveCount(0);
+  await expect(lines).toHaveCount(7);
   await expect(lines.first().locator('.call-transcript-who')).toHaveText('Lena0:00');
   await expect(lines.first().locator('.call-transcript-avatar')).toBeVisible();
   await expect(lines.nth(1).locator('.call-transcript-who')).toHaveText('You0:03');
-  const toggle = item.getByRole('button', { name: 'Show full transcript · 9 lines' });
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await toggle.click();
-  // Expanded: every line in time order across the old sections (3:01 is the second stretch).
-  await expect(lines).toHaveCount(9);
-  await expect(lines.nth(3).locator('.call-transcript-who')).toHaveText('You3:01');
-  await expect(lines.nth(8)).toContainText('Great, see you then!');
+  await expect(lines.nth(3).locator('.call-transcript-who')).toHaveText('You2:59');
+  await expect(summary).toBeVisible();
   const download = page.waitForEvent('download');
   await item.getByRole('button', { name: 'Download' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^SocialHub call transcript \d{4}-\d{2}-\d{2} \d{2}-\d{2}\.txt$/);
   const text = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
   expect(text).toMatch(/^Call transcript · .+\n\n\[0:00\] Lena: So, are we still on for Saturday morning\?\n\[0:03\] You: Yes/);
-  expect(text.trim().split('\n')).toHaveLength(11);
+  expect(text.trim().split('\n')).toHaveLength(9);
   await item.getByRole('button', { name: 'Show less' }).click();
-  await expect(lines).toHaveCount(3);
-  await preview(page, 'CallTranscript', 'empty');
-  await expect(page.locator('.call-transcript')).toContainText('Nothing was said while transcribing.');
-  await expect(page.locator('.call-transcript button')).toHaveCount(0);
-  await preview(page, 'CallTranscript', 'truncated');
-  await expect(page.locator('.call-transcript')).toContainText('The end of this transcript was too long to sync.');
+  await expect(lines).toHaveCount(0);
+  await expect(item.getByRole('button', { name: 'Download' })).toHaveCount(0);
+});
+
+test('the call card while the summary is made, without a summary, without a transcript, running, video and group', async ({ page }) => {
+  await preview(page, 'CallCard', 'summarising');
+  await expect(card(page).locator('.call-card-summarising')).toHaveText('Summarising…');
+  await expect(card(page).locator('.call-card-summarising .call-summary-sparkle')).toBeVisible();
+  await expect(card(page).locator('.call-transcript-lines li')).toHaveCount(0);
+  await expect(card(page).getByRole('button', { name: 'Show full transcript' })).toBeVisible();
+  // No summary will come (made in a browser): the first two lines as a preview.
+  await preview(page, 'CallCard', 'preview');
+  await expect(card(page).locator('.call-card-summarising, .call-card-summary')).toHaveCount(0);
+  await expect(card(page).locator('.call-transcript-lines li')).toHaveCount(2);
+  await expect(card(page)).toContainText('Rough transcript · made in a browser');
+  await expect(card(page).getByRole('button', { name: 'Download' })).toHaveCount(0);
+  await card(page).getByRole('button', { name: 'Show full transcript' }).click();
+  await expect(card(page).locator('.call-transcript-lines li')).toHaveCount(7);
+  await expect(card(page).getByRole('button', { name: 'Download' })).toBeVisible();
+  // An app transcript whose summary didn't come within two minutes: the preview too.
+  await preview(page, 'CallCard', 'late');
+  await expect(card(page).locator('.call-transcript-lines li')).toHaveCount(2);
+  // No transcript: just the call details, seconds only under a minute.
+  await preview(page, 'CallCard', 'details');
+  await expect(card(page).locator('.call-card-head')).toHaveText(new RegExp(`^Voice call · ${TIME} · 12 s$`));
+  await expect(card(page).locator('button')).toHaveCount(0);
+  await preview(page, 'CallCard', 'ongoing');
+  await expect(card(page).locator('.call-card-head')).toHaveText(new RegExp(`^Voice call · ${TIME}$`));
+  await preview(page, 'CallCard', 'video');
+  await expect(card(page).locator('.call-card-head')).toHaveText(new RegExp(`^Video call · ${TIME} · 16 min 57 s$`));
+  await preview(page, 'CallCard', 'group');
+  await expect(card(page).locator('.call-card-head')).toHaveText(new RegExp(`^Group voice call · ${TIME} · 12 min$`));
+  await preview(page, 'CallCard', 'truncated');
+  await card(page).getByRole('button', { name: 'Show full transcript' }).click();
+  await expect(card(page)).toContainText('The end of this transcript was too long to sync.');
 });

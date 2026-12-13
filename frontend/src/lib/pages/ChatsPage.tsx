@@ -33,8 +33,8 @@ import "./ChatsPage.css";
 import Icon from "#lib/components/Icon";
 import CallIcon from "#lib/components/CallIcons";
 import CallLine from "#lib/components/CallLine";
-import CallTranscript from "#lib/components/CallTranscript";
-import CallSummary from "#lib/components/CallSummary";
+import CallCard from "#lib/components/CallCard";
+import { chatEntries } from "#lib/calls/call-card";
 
 import { callInChat, callRunningIn, calls, joinCall, joinableCall, startCall } from "#lib/calls/state";
 import { callLockedReason } from "#lib/calls/met";
@@ -1451,7 +1451,11 @@ export default function ChatsPage({
                   )
                 ) : null}
                 {selected.messages.length ? (
-                  selected.messages.map((message) => {
+                  chatEntries(selected.messages).map((entry) => {
+                    if (entry.kind === "call") {
+                      return <CallCard key={entry.card.id} card={entry.card} otherName={groupChat ? undefined : selected.title} otherAvatar={groupChat ? undefined : chatAvatar(selected)} />;
+                    }
+                    const message = entry.message;
                     const hasAuthor = groupChat && message.authorId !== "me";
                     const person = hasAuthor ? personById(message.authorId) : undefined;
                     const author = person?.id === message.authorId ? person : undefined;
@@ -1483,12 +1487,7 @@ export default function ChatsPage({
                           <PictureQuote reply={message.pictureReply}
                             label={pictureReplyLabel(message.pictureReply, personById(message.pictureReply.owner).name.split(" ")[0], message.authorId === "me", message.pictureReply.owner === "me")} />
                         ) : message.replyTo && <Quote message={selected.messages.find(({ id }) => id === message.replyTo)} onClick={() => jump(message.replyTo!)} />}
-                        media={message.callTranscript ? (
-                          <CallTranscript message={message} otherName={groupChat ? undefined : selected.title} otherAvatar={groupChat ? undefined : chatAvatar(selected)}
-                            summaryPending={!!message.callTranscript.call && !selected.messages.some((m) => m.callSummary?.call === message.callTranscript!.call)} />
-                        ) : message.callSummary ? (
-                          <CallSummary message={message} />
-                        ) : message.expiry && message.expiry.status !== "opened" && !message.upload ? (
+                        media={message.expiry && message.expiry.status !== "opened" && !message.upload ? (
                           <MediaExpiryTile message={message} onOpen={() => openMedia(message, 0)} />
                         ) : message.media?.length ? (
                           <>

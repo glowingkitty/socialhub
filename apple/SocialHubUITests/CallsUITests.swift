@@ -1,6 +1,6 @@
 // Calls UI tests (docs/specs/calls.md), demo mode: the voice and video buttons in a chat's
 // header, calling → ringing → the running call with its security code, mute, minimise to the
-// header's compact control and the top pill, the chat list's indicator, hang up and the started /
+// header's compact control and the top pill, the chat list's indicator, hang up and the call card /
 // ended history lines; video with camera off/on and flip; the incoming video sheet
 // (`-SHIncomingCall`, `-SHIncomingVideo`, `-SHIncomingScreen`) with the shared screen and zoom;
 // the relay setting. Named screenshots call-active / call-video / call-remote-screen /
@@ -65,12 +65,13 @@ final class CallsUITests: SocialHubUITestCase {
             waitFor(app.buttons["call-end"])
             app.buttons["call-end"].tap()
             waitFor(app.staticTexts["Call ended"])
-            // System lines in the history, not buttons: started, then ended with its length.
-            let lines = app.descendants(matching: .any).matching(identifier: "call-line")
-            waitFor(lines.element(boundBy: 1), timeout: 6)
-            XCTAssertTrue(lines.element(boundBy: 0).label.hasPrefix("Voice call started"))
-            XCTAssertTrue(lines.element(boundBy: 1).label.hasPrefix("Voice call · Outgoing · "))
-            XCTAssertFalse(app.buttons["call-line"].exists)
+            // One card for the call (Marco, 13 Dec 2026): kind, start time and length; no started line.
+            let header = app.descendants(matching: .any).matching(identifier: "call-card-header").firstMatch
+            waitFor(header, timeout: 6)
+            XCTAssertTrue(header.label.hasPrefix("Voice call · "))
+            XCTAssertTrue(header.label.hasSuffix(" s") || header.label.contains("min"))
+            XCTAssertFalse(app.descendants(matching: .any)["call-line"].exists)
+            XCTAssertFalse(app.staticTexts["Voice call started"].exists)
             app.terminate()
         }
     }
@@ -108,9 +109,9 @@ final class CallsUITests: SocialHubUITestCase {
             XCTAssertFalse(app.descendants(matching: .any)["call-preview"].exists)
             XCTAssertFalse(app.buttons["call-flip"].exists)
             app.buttons["call-end"].tap()
-            let lines = app.descendants(matching: .any).matching(identifier: "call-line")
-            waitFor(lines.element(boundBy: 0), timeout: 6)
-            XCTAssertTrue(lines.element(boundBy: 0).label.hasPrefix("Video call started"))
+            let header = app.descendants(matching: .any).matching(identifier: "call-card-header").firstMatch
+            waitFor(header, timeout: 6)
+            XCTAssertTrue(header.label.hasPrefix("Video call · "))
             app.terminate()
         }
         // A voice call turns into video with the camera button.

@@ -425,6 +425,10 @@ export interface MessageParams {
   "calls.camera": undefined;
   "calls.cameraNeeded": undefined;
   "calls.cameraNeededApple": undefined;
+  "calls.cardShowTranscript": undefined;
+  "calls.cardSummarising": undefined;
+  "calls.cardVideo": undefined;
+  "calls.cardVoice": undefined;
   "calls.decline": undefined;
   "calls.detailIncoming": { "time": string | number };
   "calls.detailOutgoing": { "time": string | number };
@@ -553,7 +557,6 @@ export interface MessageParams {
   "calls.stopSharing": undefined;
   "calls.summaryNoteApple": undefined;
   "calls.summaryNoteOffline": undefined;
-  "calls.summaryPending": undefined;
   "calls.summaryTitle": undefined;
   "calls.summaryWorking": undefined;
   "calls.transcribe": undefined;
@@ -580,7 +583,6 @@ export interface MessageParams {
   "calls.transcriptCollapse": undefined;
   "calls.transcriptDownload": undefined;
   "calls.transcriptEmpty": undefined;
-  "calls.transcriptExpand": { "count": number };
   "calls.transcriptFileHeader": { "date": string | number };
   "calls.transcriptHeading": undefined;
   "calls.transcriptNoteVideo": undefined;

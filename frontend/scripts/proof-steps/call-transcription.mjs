@@ -52,22 +52,16 @@ export default async function steps(page, { caption, checkpoint }) {
   if (!(await log.isVisible().catch(() => false))) {
     await page.getByRole("button", { name: /^Open conversation with Lena(,|$)/ }).first().click();
   }
-  const item = log.locator(".call-transcript:not(.call-summary)").last();
+  const item = log.locator('[data-component="CallCard"]').last();
   await item.waitFor();
+  await item.locator(".call-card-summary").waitFor();
   await item.scrollIntoViewIfNeeded();
-  caption("After the call: one transcript with times, pictures and names, end-to-end encrypted");
-  await pause(page, 600);
-  await pause(page, 1200);
-  await checkpoint?.("transcript-collapsed");
+  caption("After the call: one card with the start time, the length and the AI summary made on device");
+  await pause(page, 1800);
+  await checkpoint?.("card");
   await item.locator(".call-transcript-toggle").click();
-  caption("Expanded: the whole transcript, and Download makes a text file on this device");
+  caption("Show full transcript: times, pictures and names; Download appears only now");
   await pause(page, 900);
   await item.scrollIntoViewIfNeeded();
   await checkpoint?.("transcript");
-  const summary = log.locator(".call-summary").last();
-  await summary.waitFor();
-  await summary.scrollIntoViewIfNeeded();
-  caption("Lena’s device made the AI summary on device: it arrives encrypted, with the sparkle");
-  await pause(page, 1800);
-  await checkpoint?.("summary");
 }

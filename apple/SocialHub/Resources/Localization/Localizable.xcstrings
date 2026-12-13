@@ -7477,6 +7477,74 @@
         }
       }
     },
+    "calls.cardShowTranscript": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show full transcript"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganzes Transkript anzeigen"
+          }
+        }
+      }
+    },
+    "calls.cardSummarising": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarising…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird zusammengefasst…"
+          }
+        }
+      }
+    },
+    "calls.cardVideo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videoanruf"
+          }
+        }
+      }
+    },
+    "calls.cardVoice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachanruf"
+          }
+        }
+      }
+    },
     "calls.decline": {
       "extractionState": "manual",
       "localizations": {
@@ -9739,23 +9807,6 @@
         }
       }
     },
-    "calls.summaryPending": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The AI summary is added once a device that can make one opens this chat."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die KI-Zusammenfassung kommt dazu, sobald ein Gerät, das sie erstellen kann, diesen Chat öffnet."
-          }
-        }
-      }
-    },
     "calls.summaryTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -10196,47 +10247,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Während der Transkription wurde nichts gesagt."
-          }
-        }
-      }
-    },
-    "calls.transcriptExpand": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Show full transcript · %1$lld line"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Show full transcript · %1$lld lines"
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Ganzes Transkript anzeigen · %1$lld Zeile"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Ganzes Transkript anzeigen · %1$lld Zeilen"
-                }
-              }
-            }
           }
         }
       }

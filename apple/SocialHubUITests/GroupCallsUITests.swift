@@ -54,10 +54,11 @@ final class GroupCallsUITests: SocialHubUITestCase {
             app.buttons["call-header-time"].tap()
             app.buttons["call-end"].tap()
             waitFor(app.staticTexts["Call ended"])
-            let lines = app.descendants(matching: .any).matching(identifier: "call-line")
-            waitFor(lines.element(boundBy: 1))
-            XCTAssertTrue(lines.element(boundBy: 0).label.contains("Group voice call started"))
-            XCTAssertTrue(lines.element(boundBy: 1).label.contains("Group voice call · Outgoing"))
+            // One card for the group call (Marco, 13 Dec 2026).
+            let header = app.descendants(matching: .any).matching(identifier: "call-card-header").firstMatch
+            waitFor(header)
+            XCTAssertTrue(header.label.hasPrefix("Group voice call · "))
+            XCTAssertFalse(app.descendants(matching: .any)["call-line"].exists)
             app.terminate()
         }
     }

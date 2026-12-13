@@ -198,6 +198,32 @@ his decision of 12 Dec 2026 adds the elected device, group calls and AI summarie
   Intelligence that opens the chat (a speaker in that transcript) writes it then. Two devices
   racing write two; the chat shows the first.
 
+### The call card (Marco, 13 Dec 2026)
+
+- One call used to leave several chat entries ("Voice call started", the line with its length,
+  "Call transcript", "AI summary of the call"). The chat now shows **one card per connected call**.
+  The messages on the wire are unchanged (still separate, end-to-end encrypted); the card is
+  presentation only: web `frontend/src/lib/calls/call-card.ts` + `CallCard.tsx`, Apple
+  `CallCards` (SocialHubKit) + `CallCardView`, the same rules checked against the shared vectors
+  in `frontend/tests/unit/call-card.vectors.json`.
+- Grouping: a "started" line and the next line with a length of the same kind (voice or video,
+  one-to-one or group) are one call; a transcript goes to the latest call of its kind without one;
+  a summary goes to the card whose transcript names its call (a second summary of the same call
+  is not shown). The card sits where the call's first message is, on the caller's side.
+- Header: call icon, "Voice call" / "Video call" / "Group voice call" / "Group video call", the
+  start time, and the length ("12 s" under a minute, "4 min 12 s", "1 h 2 min"); a call still
+  running has no length yet.
+- Under it, one of:
+  - the AI summary with the sparkle (shown by default), then "Show full transcript";
+  - "Summarising…" with the sparkle while a summary is expected: an app transcript for up to two
+    minutes after it arrived (summaries normally follow within seconds);
+  - when no summary will come (a browser transcript, or none arrived within two minutes): the
+    first two lines of the transcript as a preview, then "Show full transcript";
+  - with no transcript: nothing (just the call details).
+- "Show full transcript" opens the continuous transcript (time, small picture and name per line,
+  no sections) and only then shows Download; "Show less" closes it again.
+- Missed, cancelled, declined, busy and failed calls keep their own compact line.
+
 ## Status and implementation decisions (5 Dec 2026)
 
 Implemented in the Apple app (iOS, iPadOS, macOS; written, built only on the Mac for TestFlight,

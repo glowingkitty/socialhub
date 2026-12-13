@@ -60,29 +60,29 @@ test('Lena asks, this browser allows: her app transcribes; stopping keeps the se
   await screen(page).getByRole('button', { name: 'End call' }).click();
   await screen(page).getByRole('button', { name: 'Close' }).click();
 
-  // After the call (Lena's chat is still open): one transcript item, collapsed, both stretches of
-  // transcription in one list with the time and who said it.
-  const item = log(page).locator('[data-component="CallTranscript"].call-transcript').last();
-  await expect(item.locator('.call-transcript-head')).toHaveText('Call transcript');
-  await expect(item).toContainText('transcribed on device');
-  await expect(item.locator('details')).toHaveCount(0);
-  const lines = item.locator('.call-transcript-lines li');
-  // Each line: name, the time into the transcript, then what was said.
-  await expect(lines.first()).toHaveText(/^Lena\d+:\d{2}So, are we still on for Saturday morning\?$/);
-  await expect(lines.nth(1)).toContainText('You');
-  await expect(lines.nth(1)).toContainText('Yes, nine o’clock');
-  await item.locator('.call-transcript-toggle').click();
-  await expect(item.getByRole('button', { name: 'Download' })).toBeVisible();
-  // The title isn't repeated as text under the item, and its summary is there (no pending note).
-  await expect(item.locator('xpath=..').locator('p[data-component="MessageBubble"]')).toHaveCount(0);
-  await expect(item.locator('.call-transcript-pending')).toHaveCount(0);
-
-  // The summary Lena's app made on device: its own message with the AI sparkle.
-  const summary = log(page).locator('.call-summary').last();
-  await expect(summary.getByRole('heading', { name: 'AI summary of the call' })).toBeVisible();
+  // After the call (Lena's chat is still open): ONE card for the call (Marco, 13 Dec 2026): the
+  // header with start and length, the summary Lena's app made on device, and the transcript on demand.
+  const cards = log(page).locator('[data-component="CallCard"]');
+  await expect(cards).toHaveCount(1);
+  const item = cards.last();
+  await expect(item.locator('.call-card-head')).toHaveText(/^Voice call · \d{1,2}:\d{2}(?:\s?[AP]M)? · \d+ s$/);
+  // No separate "started", transcript or summary entries.
+  await expect(log(page).getByText('Voice call started')).toHaveCount(0);
+  await expect(log(page).locator('[data-component="CallLine"]')).toHaveCount(0);
+  const summary = item.locator('.call-card-summary');
+  await expect(summary).toContainText('AI summary of the call');
   await expect(summary.locator('.call-summary-sparkle')).toBeVisible();
   await expect(summary.locator('li').first()).toContainText('Saturday at nine at the market');
   await expect(summary).toContainText('Made on device with Apple Intelligence');
+  await expect(item.getByRole('button', { name: 'Download' })).toHaveCount(0);
+  await item.getByRole('button', { name: 'Show full transcript' }).click();
+  // Both stretches of transcription in one list with the time and who said it; no sections.
+  await expect(item.locator('details')).toHaveCount(0);
+  const lines = item.locator('.call-transcript-lines li');
+  await expect(lines.first()).toHaveText(/^Lena\d+:\d{2}So, are we still on for Saturday morning\?$/);
+  await expect(lines.nth(1)).toContainText('You');
+  await expect(lines.nth(1)).toContainText('Yes, nine o’clock');
+  await expect(item.getByRole('button', { name: 'Download' })).toBeVisible();
 });
 
 test('this browser turns it on, Lena allows: her app transcribes', async ({ page }) => {

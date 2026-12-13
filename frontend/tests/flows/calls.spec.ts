@@ -85,9 +85,9 @@ test('voice call from the header: code, mute, minimise to the header control and
   await expect(screen(page).getByRole('status')).toHaveText('Call ended');
   await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
   await openLena(page);
-  // Two system lines: started, then ended with its length; not buttons.
-  await expect(callLines(page).nth(-2)).toContainText('Voice call started');
-  await expect(callLines(page).last()).toContainText(/^(Voice|Video) call · (Outgoing|Incoming) · \d+ s/);
+  // One call card (Marco, 13 Dec 2026): kind, start time and length; no separate "started" line.
+  await expect(log(page).getByText('Voice call started')).toHaveCount(0);
+  await expect(callLines(page).last().locator('.call-card-head')).toHaveText(/^Voice call · \d{1,2}:\d{2}(?:\s?[AP]M)? · \d+ s$/);
   await expect(log(page).getByRole('button', { name: /call/i })).toHaveCount(0);
 });
 
@@ -136,8 +136,8 @@ test('video call: preview, camera off and on, flip, share screen button, history
   await screen(page).getByRole('button', { name: 'End call' }).click();
   await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
   await openLena(page);
-  await expect(callLines(page).nth(-2)).toContainText('Video call started');
-  await expect(callLines(page).last()).toContainText(/^(Voice|Video) call · (Outgoing|Incoming) · /);
+  await expect(log(page).getByText('Video call started')).toHaveCount(0);
+  await expect(callLines(page).last().locator('.call-card-head')).toHaveText(/^Video call · \d{1,2}:\d{2}(?:\s?[AP]M)? · /);
 });
 
 test('a voice call becomes a video call with the camera button', async ({ page }) => {
@@ -214,25 +214,26 @@ test('call bubbles are chronological and align by call direction', async ({ page
   await openLena(page);
 
   const lines = callLines(page);
-  await expect(lines).toHaveCount(4);
-  await expect(lines.nth(0)).toContainText('Voice call started');
-  await expect(lines.nth(1)).toContainText(/^Voice call · Outgoing · \d+ s/);
-  await expect(lines.nth(1)).toHaveAttribute('data-media', 'audio');
-  await expect(lines.nth(2)).toContainText('Voice call cancelled');
-  await expect(lines.nth(3)).toContainText('Declined voice call');
+  // The connected call is one card; cancelled and declined keep their own compact lines.
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(0).locator('.call-card-head')).toHaveText(/^Voice call · \d{1,2}:\d{2}(?:\s?[AP]M)? · \d+ s$/);
+  await expect(lines.nth(0)).toHaveAttribute('data-media', 'audio');
+  await expect(lines.nth(0)).toHaveAttribute('data-component', 'CallCard');
+  await expect(lines.nth(1)).toContainText('Voice call cancelled');
+  await expect(lines.nth(2)).toContainText('Declined voice call');
   // Chronological, between the messages.
   const order = await log(page).locator('[data-system="call"], [data-component="MessageBubble"].message-row').evaluateAll((nodes) =>
     nodes.map((n) => (n.getAttribute('data-system') === 'call' ? 'call' : n.textContent?.includes('Before the calls') ? 'before' : n.textContent?.includes('Between the calls') ? 'between' : 'other')).filter((k) => k !== 'other'));
-  expect(order).toEqual(['before', 'call', 'call', 'call', 'between', 'call']);
+  expect(order).toEqual(['before', 'call', 'call', 'between', 'call']);
   // Outgoing bubbles share the right edge, while the incoming bubble is on the left.
   const boxes = await lines.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom, left: r.left, right: r.right })));
   for (let i = 1; i < boxes.length; i++) expect(boxes[i].top).toBeGreaterThanOrEqual(boxes[i - 1].bottom - 1);
   await expect(lines.nth(0)).toHaveAttribute('data-direction', 'outgoing');
-  await expect(lines.nth(3)).toHaveAttribute('data-direction', 'incoming');
+  await expect(lines.nth(2)).toHaveAttribute('data-direction', 'incoming');
   expect(Math.abs(boxes[0].right - boxes[1].right)).toBeLessThan(2);
-  expect(boxes[3].left).toBeLessThan(boxes[0].left);
+  expect(boxes[2].left).toBeLessThan(boxes[0].left);
   // Not interactive: no button or link role, nothing happens on a tap.
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 3; i++) {
     expect(await lines.nth(i).evaluate((n) => n.closest('button, a, [role="button"]'))).toBeNull();
   }
   await lines.nth(0).click();

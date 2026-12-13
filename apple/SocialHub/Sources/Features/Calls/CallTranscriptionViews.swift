@@ -153,7 +153,7 @@ struct CallTranscribeArea: View {
     }
 }
 
-/// The AI sparkle (web `Sparkle` in CallSummary.tsx): the same original four-point shapes.
+/// The AI sparkle (web `Sparkle` in CallCard.tsx): the same original four-point shapes.
 struct CallSummarySparkle: View {
     var size: CGFloat = 15
     var body: some View {
@@ -174,13 +174,103 @@ struct CallSummarySparkle: View {
     }
 }
 
-/// A call's AI summary in its message bubble (web `CallSummary`): the sparkle, "AI summary of the
-/// call", the bullets made on a participant's device, and which on-device model made them.
-struct CallSummaryView: View {
+/// One card per connected call (Marco, 13 Dec 2026; web `CallCard`; grouping in
+/// SocialHubKit `CallCards`). Header: voice or video, start time and length. Then the AI summary
+/// with the sparkle, "Summarising…" while it is being made, a two-line preview of the transcript
+/// when no summary will come, or nothing without a transcript. "Show full transcript" opens one
+/// continuous transcript (time, small picture and name per line, no sections) and, only while it
+/// is open, Download: a text file made on this device, handed to the share sheet (iPhone, iPad)
+/// or the save panel (Mac). Transcripts and summaries are read only on the device.
+struct CallCardView: View {
     @Environment(\.theme) private var theme
-    let summary: CallSummaryRecord
+    let card: CallCard
+    /// In a one-to-one chat: the other person's name for their lines.
+    let otherName: String?
+    let name: (String) -> String
+    /// The speaker's person (picture); nil shows the initials placeholder.
+    var person: (String) -> Person? = { _ in nil }
+    @State private var open = false
+    #if os(macOS)
+    @State private var saving = false
+    #endif
 
     var body: some View {
+        // Re-evaluated every minute, so "Summarising…" turns into the preview when no summary came.
+        TimelineView(.everyMinute) { context in
+            content(now: context.date)
+        }
+        .frame(maxWidth: 360, alignment: .leading)
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 14).fill(card.outgoing ? theme.accent.opacity(0.18) : theme.surfaceStrong))
+        .frame(maxWidth: .infinity, alignment: card.outgoing ? .trailing : .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("call-card")
+    }
+
+    @ViewBuilder private func content(now: Date) -> some View {
+        let body = card.body(now: now)
+        let transcript = card.transcript?.callTranscript
+        let entries = transcript?.entries ?? []
+        let shown = open ? entries : body == .preview ? Array(entries.prefix(CallCard.previewLines)) : []
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 9) {
+                Image(systemName: card.media == "video" ? "video.fill" : "phone.fill")
+                    .font(.system(size: 16)).foregroundStyle(theme.ink)
+                    .accessibilityHidden(true)
+                Text(card.header(time: card.startedAt.map { ChatMessages.sentTime(Message(id: "", authorId: "", text: "", time: "", sentAt: $0), now: now) }))
+                    .font(.lexend(14, .semibold)).foregroundStyle(theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("call-card-header")
+            if let summary = card.summary?.callSummary {
+                Divider().overlay(theme.line).padding(.top, 4)
+                summaryView(summary)
+            } else if body == .summarising {
+                Divider().overlay(theme.line).padding(.top, 4)
+                HStack(spacing: 6) {
+                    CallSummarySparkle(size: 13)
+                    Text(L10n.Calls.cardSummarising).font(.lexend(13))
+                }
+                .foregroundStyle(theme.muted)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("call-card-summarising")
+            }
+            if !shown.isEmpty {
+                if transcript?.rough == true {
+                    Text(L10n.Calls.transcriptRough).font(.lexend(12)).foregroundStyle(theme.muted)
+                        .accessibilityIdentifier("call-transcript-rough")
+                }
+                Divider().overlay(theme.line).padding(.top, 4)
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(shown.enumerated()), id: \.offset) { _, entry in line(entry) }
+                }
+                .padding(.top, 4)
+            }
+            if !entries.isEmpty {
+                HStack(spacing: 8) {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.2)) { open.toggle() }
+                    } label: {
+                        Text(open ? L10n.Calls.transcriptCollapse : L10n.Calls.cardShowTranscript)
+                            .font(.lexend(14, .semibold)).foregroundStyle(theme.accent)
+                            .frame(minHeight: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityIdentifier("call-transcript-toggle")
+                    Spacer(minLength: 0)
+                    if open, let transcript { download(transcript, entries) }
+                }
+            }
+            if open, transcript?.truncated == true {
+                Text(L10n.Calls.transcriptTruncated).font(.lexend(12)).foregroundStyle(theme.muted)
+            }
+        }
+    }
+
+    private func summaryView(_ summary: CallSummaryRecord) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 CallSummarySparkle()
@@ -188,7 +278,6 @@ struct CallSummaryView: View {
             }
             .foregroundStyle(theme.ink)
             .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
             ForEach(Array(summary.bullets.enumerated()), id: \.offset) { _, bullet in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("•").font(.lexend(14.5)) // i18n-ignore: bullet glyph
@@ -200,86 +289,9 @@ struct CallSummaryView: View {
             }
             Text(summary.note).font(.lexend(12)).foregroundStyle(theme.muted)
         }
-        .frame(minWidth: 220, alignment: .leading)
+        .padding(.top, 4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("call-summary")
-    }
-}
-
-/// A call's transcript in its message bubble (web `CallTranscript`): one continuous transcript
-/// (no sections), each line with its time, the speaker's small picture and name ("You" or the
-/// person's name). Collapsed to the first lines by default; expanding shows everything and a
-/// Download button that makes a text file with times and names on this device and hands it to the
-/// share sheet (iPhone, iPad) or the save panel (Mac). A rough one (made in a browser) says so; its
-/// AI summary is its own message, and until there is one a note says it comes once a device that
-/// can make one opens the chat (`summaryPending`).
-struct CallTranscriptView: View {
-    static let collapsedLines = 3
-    @Environment(\.theme) private var theme
-    let transcript: CallTranscriptRecord
-    /// In a one-to-one chat: the other person's name for their lines.
-    let otherName: String?
-    let name: (String) -> String
-    /// The speaker's person (picture); nil shows the initials placeholder.
-    var person: (String) -> Person? = { _ in nil }
-    var summaryPending = false
-    @State private var open = false
-    #if os(macOS)
-    @State private var saving = false
-    #endif
-
-    var body: some View {
-        let entries = transcript.entries
-        VStack(alignment: .leading, spacing: 4) {
-            Label { Text(transcript.title).font(.lexend(15, .bold)) } icon: { Image(systemName: "text.bubble") }
-                .foregroundStyle(theme.ink)
-                .accessibilityIdentifier("call-transcript-title")
-            Text(transcript.note).font(.lexend(12)).foregroundStyle(theme.muted)
-            if transcript.rough {
-                Text(L10n.Calls.transcriptRough).font(.lexend(12)).foregroundStyle(theme.muted)
-                    .accessibilityIdentifier("call-transcript-rough")
-            }
-            if entries.isEmpty {
-                Text(L10n.Calls.transcriptEmpty).font(.lexend(13)).foregroundStyle(theme.muted)
-            } else {
-                Divider().overlay(theme.line).padding(.top, 4)
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(Array((open ? entries : Array(entries.prefix(Self.collapsedLines))).enumerated()), id: \.offset) { _, entry in
-                        line(entry)
-                    }
-                }
-                .padding(.top, 4)
-                HStack(spacing: 8) {
-                    Button {
-                        withAnimation(.easeOut(duration: 0.2)) { open.toggle() }
-                    } label: {
-                        Text(open ? L10n.Calls.transcriptCollapse : L10n.Calls.transcriptExpand(count: entries.count))
-                            .font(.lexend(14, .semibold)).foregroundStyle(theme.accent)
-                            .frame(minHeight: 36)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.pressableFlat)
-                    .accessibilityIdentifier("call-transcript-toggle")
-                    Spacer(minLength: 0)
-                    if open { download(entries) }
-                }
-            }
-            if transcript.truncated {
-                Text(L10n.Calls.transcriptTruncated).font(.lexend(12)).foregroundStyle(theme.muted)
-            }
-            if summaryPending {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    CallSummarySparkle(size: 12)
-                    Text(L10n.Calls.summaryPending).font(.lexend(12)).fixedSize(horizontal: false, vertical: true)
-                }
-                .foregroundStyle(theme.muted)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("call-transcript-summary-pending")
-            }
-        }
-        .frame(minWidth: 220, alignment: .leading)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("call-transcript")
     }
 
     private func line(_ entry: CallTranscriptEntry) -> some View {
@@ -302,13 +314,13 @@ struct CallTranscriptView: View {
         .accessibilityIdentifier("call-transcript-line")
     }
 
-    private func fileText(_ entries: [CallTranscriptEntry]) -> String {
+    private func fileText(_ transcript: CallTranscriptRecord, _ entries: [CallTranscriptEntry]) -> String {
         let date = Date(timeIntervalSince1970: transcript.startedAt / 1000)
             .formatted(date: .abbreviated, time: .shortened)
         return CallTranscriptFile.text(header: L10n.Calls.transcriptFileHeader(date: date), entries: entries) { speaker($0) }
     }
 
-    @ViewBuilder private func download(_ entries: [CallTranscriptEntry]) -> some View {
+    @ViewBuilder private func download(_ transcript: CallTranscriptRecord, _ entries: [CallTranscriptEntry]) -> some View {
         let label = Label(L10n.Calls.transcriptDownload, systemImage: "arrow.down.to.line")
             .font(.lexend(14, .semibold)).foregroundStyle(theme.accent)
             .padding(.horizontal, 12).frame(minHeight: 36)
@@ -318,10 +330,10 @@ struct CallTranscriptView: View {
             .buttonStyle(.pressableFlat)
             .accessibilityHint(L10n.Calls.a11yTranscriptDownloadHint)
             .accessibilityIdentifier("call-transcript-download")
-            .fileExporter(isPresented: $saving, document: CallTranscriptTextDocument(text: fileText(entries)), contentType: .plainText,
+            .fileExporter(isPresented: $saving, document: CallTranscriptTextDocument(text: fileText(transcript, entries)), contentType: .plainText,
                           defaultFilename: CallTranscriptFile.name(startedAt: transcript.startedAt)) { _ in }
         #else
-        let file = CallTranscriptTextFile(name: CallTranscriptFile.name(startedAt: transcript.startedAt), text: fileText(entries))
+        let file = CallTranscriptTextFile(name: CallTranscriptFile.name(startedAt: transcript.startedAt), text: fileText(transcript, entries))
         ShareLink(item: file, preview: SharePreview(file.name)) { label }
             .buttonStyle(.pressableFlat)
             .accessibilityHint(L10n.Calls.a11yTranscriptDownloadHint)

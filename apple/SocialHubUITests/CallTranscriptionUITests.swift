@@ -5,7 +5,7 @@
 // other side asks (`-SHTranscribeCall`) and this device declines or allows; after the call the
 // transcript item and the AI summary (sparkle, bullets, model note) in the chat. Nobody able
 // (`-SHPeerTranscribeCap 0` with `-SHTranscriberNotReady`): the greyed-out toggle. Named
-// screenshots call-transcribe-asked / -active / -stopped, call-transcript and call-summary in light
+// screenshots call-transcribe-asked / -active / -stopped, call-card-summary and call-card-expanded in light
 // and dark (web previews CallScreen?variant=transcribeAsked|transcribeActive|transcribeStopped,
 // CallTranscript?variant=twoSections, CallSummary?variant=apple).
 //
@@ -63,29 +63,32 @@ final class CallTranscriptionUITests: SocialHubUITestCase {
             snapshot(app, "call-transcribe-stopped-\(appearance)")
             app.buttons["call-end"].tap()
             app.buttons["Close"].firstMatch.tap()
-            // The transcript item: one continuous list (no sections), collapsed, each line with
-            // picture, name and time; expanding shows the Download button.
-            let transcript = app.descendants(matching: .any)["call-transcript"]
-            waitFor(transcript, timeout: 6)
-            XCTAssertTrue(app.staticTexts["Call transcript"].exists)
-            XCTAssertFalse(app.buttons["call-transcript-section"].exists)
-            let line = app.descendants(matching: .any).matching(identifier: "call-transcript-line").firstMatch
-            waitFor(line)
-            XCTAssertTrue(line.label.hasPrefix("Christopher") || line.label.hasPrefix("You"))
-            XCTAssertTrue(line.label.contains("0:0"))
-            XCTAssertFalse(app.buttons["call-transcript-download"].exists)
-            snapshot(app, "call-transcript-collapsed-\(appearance)")
-            app.buttons["call-transcript-toggle"].tap()
-            waitFor(app.buttons["call-transcript-download"])
-            snapshot(app, "call-transcript-\(appearance)")
-            // The AI summary, made on Christopher's device, as its own message with the sparkle.
+            // ONE card for the call (Marco, 13 Dec 2026): header with start and length, the AI
+            // summary Christopher's device made, and the transcript only on demand.
+            let card = app.descendants(matching: .any)["call-card"]
+            waitFor(card, timeout: 6)
+            XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "call-card").count, 1)
+            XCTAssertFalse(app.descendants(matching: .any)["call-line"].exists, "no separate started line")
+            let header = app.descendants(matching: .any)["call-card-header"]
+            XCTAssertTrue(header.label.hasPrefix("Voice call · "))
             let summary = app.descendants(matching: .any)["call-summary"]
             waitFor(summary, timeout: 6)
             XCTAssertTrue(app.staticTexts["AI summary of the call"].exists)
             XCTAssertTrue(app.staticTexts["Made on device with Apple Intelligence"].exists)
             XCTAssertGreaterThan(app.descendants(matching: .any).matching(identifier: "call-summary-bullet").count, 0)
-            XCTAssertFalse(app.descendants(matching: .any)["call-transcript-summary-pending"].exists)
-            snapshot(app, "call-summary-\(appearance)")
+            XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "call-transcript-line").firstMatch.exists)
+            XCTAssertFalse(app.buttons["call-transcript-download"].exists)
+            snapshot(app, "call-card-summary-\(appearance)")
+            // Show full transcript: one continuous list (no sections), each line with picture,
+            // name and time; Download only now.
+            app.buttons["call-transcript-toggle"].tap()
+            let line = app.descendants(matching: .any).matching(identifier: "call-transcript-line").firstMatch
+            waitFor(line)
+            XCTAssertTrue(line.label.hasPrefix("Christopher") || line.label.hasPrefix("You"))
+            XCTAssertTrue(line.label.contains("0:0"))
+            XCTAssertFalse(app.buttons["call-transcript-section"].exists)
+            waitFor(app.buttons["call-transcript-download"])
+            snapshot(app, "call-card-expanded-\(appearance)")
             app.terminate()
         }
     }

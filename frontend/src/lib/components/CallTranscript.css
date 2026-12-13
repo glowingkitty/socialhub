@@ -37,3 +37,25 @@
 .call-summary-bullets li { line-height: 1.4; overflow-wrap: anywhere; }
 .call-transcript-pending { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; color: var(--muted); font-size: 0.8125rem; }
 .call-transcript-pending .call-summary-sparkle { color: var(--muted); margin-top: 2px; }
+/* One card per call (CallCard): on the caller's side, like the call line. */
+.call-card[data-component="CallCard"] {
+  align-self: flex-start;
+  display: grid;
+  gap: 4px;
+  width: min(360px, 90%);
+  margin: 0.4rem 0;
+  padding: 0.6rem 0.8rem 0.5rem;
+  border-radius: 0.85rem 0.85rem 0.85rem 0.28rem;
+  background: var(--surface-strong);
+}
+.call-card[data-component="CallCard"][data-direction="outgoing"] {
+  margin-inline-start: auto;
+  border-radius: 0.85rem 0.85rem 0.28rem 0.85rem;
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+.call-card-head { display: flex; align-items: center; gap: 0.6rem; margin: 0; }
+.call-card-head .call-icon { flex: none; }
+.call-card-head strong { font-weight: 600; overflow-wrap: anywhere; }
+.call-card-summary { display: grid; gap: 2px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.call-card-summarising { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.875rem; }
+.call-card-summary + .call-transcript-lines, .call-card-summary + .call-transcript-note { margin-top: 2px; }

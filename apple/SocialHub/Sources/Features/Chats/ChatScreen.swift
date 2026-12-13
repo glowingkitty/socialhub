@@ -808,7 +808,15 @@ struct ChatMessageLog: View {
                     let firstAfterNotice = notice.flatMap { date in
                         conversation.messages.first(where: { ($0.sentAt ?? .distantPast) >= date })?.id
                     }
-                    ForEach(conversation.messages) { message in
+                    // One card per connected call (Marco, 13 Dec 2026; SocialHubKit `CallCards`).
+                    ForEach(CallCards.entries(conversation.messages)) { entry in
+                      switch entry {
+                      case .call(let card):
+                        CallCardView(card: card, otherName: GroupChats.isGroup(conversation) ? nil : conversation.title,
+                                     name: { model.person($0)?.name ?? L10n.Chats.someone }, person: { model.person($0) })
+                            .padding(.vertical, 3.2)
+                            .blur(radius: focusedMessage == nil ? 0 : 7)
+                      case .message(let message):
                         if message.id == firstAfterNotice { voiceTranscriptionNote }
                         if message.id == firstUnread { unreadDivider.id(Self.unreadDivider) }
                         if message.call != nil {
@@ -841,6 +849,7 @@ struct ChatMessageLog: View {
                                 .accessibilityHidden(focusedMessage != nil && focusedMessage != message.id)
                                 .transition(message.authorId == "me" ? .identity : reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         }
+                      }
                     }
                     if notice != nil && firstAfterNotice == nil { voiceTranscriptionNote }
                     Color.clear.frame(height: 1).id(Self.bottomId)
@@ -1308,25 +1317,6 @@ struct MessageBubble: View {
             }
             if let expiry = message.details?.expiry, expiry.status == .opened, expiry.policy.kind == .timed {
                 GridRow { ChatExpiryIndicator(message: message, expire: expire) }
-            }
-            // A call's transcript (CallTranscriptionViews.swift): one continuous list instead of the text.
-            if let transcript = message.callTranscript {
-                GridRow {
-                    CallTranscriptView(transcript: transcript, otherName: chat.flatMap { GroupChats.isGroup($0) ? nil : $0.title },
-                                       name: { model.person($0)?.name ?? L10n.Chats.someone },
-                                       person: { model.person($0) },
-                                       summaryPending: transcript.call.map { call in !(chat?.messages.contains { $0.callSummary?.call == call } ?? false) } ?? false)
-                        .frame(maxWidth: min(300, maxWidth * 0.82), alignment: .leading)
-                        .padding(.bottom, 2)
-                }
-            }
-            // A call's AI summary (CallTranscriptionViews.swift), with the sparkle, instead of the text.
-            if let summary = message.callSummary {
-                GridRow {
-                    CallSummaryView(summary: summary)
-                        .frame(maxWidth: min(300, maxWidth * 0.82), alignment: .leading)
-                        .padding(.bottom, 2)
-                }
             }
             if message.details?.deleted == true {
                 GridRow {

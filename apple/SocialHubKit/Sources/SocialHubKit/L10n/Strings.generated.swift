@@ -859,6 +859,14 @@ extension L10n {
         public static var cameraNeeded: String { L10n.string("calls.cameraNeeded", "SocialHub needs your camera for video. Allow it in your browser’s settings.") }
         /// SocialHub needs your camera for video. Allow it in Settings.
         public static var cameraNeededApple: String { L10n.string("calls.cameraNeededApple", "SocialHub needs your camera for video. Allow it in Settings.") }
+        /// Show full transcript
+        public static var cardShowTranscript: String { L10n.string("calls.cardShowTranscript", "Show full transcript") }
+        /// Summarising…
+        public static var cardSummarising: String { L10n.string("calls.cardSummarising", "Summarising…") }
+        /// Video call
+        public static var cardVideo: String { L10n.string("calls.cardVideo", "Video call") }
+        /// Voice call
+        public static var cardVoice: String { L10n.string("calls.cardVoice", "Voice call") }
         /// Decline
         public static var decline: String { L10n.string("calls.decline", "Decline") }
         /// Incoming · {time}
@@ -1115,8 +1123,6 @@ extension L10n {
         public static var summaryNoteApple: String { L10n.string("calls.summaryNoteApple", "Made on device with Apple Intelligence") }
         /// Made on device with an offline model
         public static var summaryNoteOffline: String { L10n.string("calls.summaryNoteOffline", "Made on device with an offline model") }
-        /// The AI summary is added once a device that can make one opens this chat.
-        public static var summaryPending: String { L10n.string("calls.summaryPending", "The AI summary is added once a device that can make one opens this chat.") }
         /// AI summary of the call
         public static var summaryTitle: String { L10n.string("calls.summaryTitle", "AI summary of the call") }
         /// Summarizing the call on this device…
@@ -1169,8 +1175,6 @@ extension L10n {
         public static var transcriptDownload: String { L10n.string("calls.transcriptDownload", "Download") }
         /// Nothing was said while transcribing.
         public static var transcriptEmpty: String { L10n.string("calls.transcriptEmpty", "Nothing was said while transcribing.") }
-        /// {count, plural, one {Show full transcript · # line} other {Show full transcript · # lines}}
-        public static func transcriptExpand(count: Int) -> String { L10n.plural("calls.transcriptExpand", count: count, english: L10n.Forms(one: "Show full transcript · %1$lld line", other: "Show full transcript · %1$lld lines"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Call transcript · {date}
         public static func transcriptFileHeader(date: String) -> String { L10n.format("calls.transcriptFileHeader", "Call transcript · %1$@", [L10n.Arg.string(date)]) }
         /// Call transcript

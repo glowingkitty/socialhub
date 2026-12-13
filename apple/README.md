@@ -149,6 +149,15 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- One call card per call (Marco, 13 Dec 2026): `CallCardsTests` (shared vectors with the web:
+  grouping, Summarising…, preview, details, header), `CallTranscriptionUITests` (one card with the
+  summary, the full transcript on demand, Download only when open; screenshots
+  `call-card-summary-*`, `call-card-expanded-*`), `CallsUITests` and `GroupCallsUITests` (the card
+  header instead of the started line). Parity differences, all allowed: the Mac saves the
+  transcript with the save panel, iPhone and iPad with the share sheet; the web shares on phones
+  and downloads on computers. The Apple card re-checks "Summarising…" once a minute, the web at
+  the exact two-minute mark.
+
 - Space and Event creation uses the same Rust operations as the web. Space owners can edit
   the Space from its detail page. The create forms start with a blank location and a compact
   interest picker. `LiveSessionTests.testSpaceWritesUseLiveCoreAndReturnOwnedRecord` checks the

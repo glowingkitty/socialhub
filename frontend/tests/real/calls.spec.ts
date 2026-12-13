@@ -202,10 +202,12 @@ test('remote connections: ring on two devices, answered elsewhere, relay only, e
     await pip.getByRole('button', { name: /^Return to the call, / }).click();
     await callScreen(caller).getByRole('button', { name: 'End call' }).click();
     await expect(callScreen(callee).getByRole('status')).toHaveText('Call ended', LONG);
-    await expect(messages(callee).locator('[data-system="call"]').filter({ hasText: 'Voice call started' })).toBeVisible(LONG);
-    await expect(messages(callee).locator('[data-system="call"]').filter({ hasText: /^(Voice|Video) call · (Outgoing|Incoming) · \d+ s/ })).toBeVisible(LONG);
+    // One card per call (Marco, 13 Dec 2026): kind, start time and length; no "started" line.
+    const ended = /^Voice call · \d{1,2}:\d{2}(?:\s?[AP]M)? · \d+ (?:s|min)/;
+    await expect(messages(callee).locator('[data-component="CallCard"] .call-card-head').filter({ hasText: ended })).toBeVisible(LONG);
+    await expect(messages(callee).getByText('Voice call started')).toHaveCount(0);
     await openChat(caller, bob.username);
-    await expect(messages(caller).locator('[data-system="call"]').filter({ hasText: /^(Voice|Video) call · (Outgoing|Incoming) · \d+ s/ })).toBeVisible(LONG);
+    await expect(messages(caller).locator('[data-component="CallCard"] .call-card-head').filter({ hasText: ended })).toBeVisible(LONG);
     // A system line in the history, not a button (owner correction, 30 Nov 2026).
     await expect(messages(caller).getByRole('button', { name: /voice call/i })).toHaveCount(0);
     captions.endStep('Hang up: both chats show “Voice call” with its length.');
@@ -467,10 +469,10 @@ test('video: encrypted camera and screen frames, camera off and on, a shared scr
       console.log(`${name} records ${JSON.stringify(await page.evaluate(() => (window as unknown as { __socialhubCalls: { records: unknown } }).__socialhubCalls.records))} lines ${JSON.stringify(lines)} url ${page.url()}`);
     }
     for (const page of [callee, caller]) {
-      await expect(messages(page).locator('[data-system="call"]').filter({ hasText: 'Video call started' })).toBeVisible(LONG);
-      await expect(messages(page).locator('[data-system="call"]').filter({ hasText: /^(Voice|Video) call · (Outgoing|Incoming) · \d+ s/ })).toBeVisible(LONG);
+      await expect(messages(page).locator('[data-component="CallCard"] .call-card-head').filter({ hasText: /^Video call · \d{1,2}:\d{2}(?:\s?[AP]M)? · \d+ (?:s|min)/ })).toBeVisible(LONG);
+      await expect(messages(page).getByText('Video call started')).toHaveCount(0);
     }
-    captions.endStep('The history: “Video call started” and “Call ended” with its length.');
+    captions.endStep('The history: one card per call with its start time and length.');
   } finally {
     await Promise.all(contexts.map((c) => c.close()));
     await browser.close();
