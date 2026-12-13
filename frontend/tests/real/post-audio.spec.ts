@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import QRCode from "qrcode";
 import { account, cliDevice, signUp } from "./backend";
 import { API_URL } from "../../playwright.real.config";
 import { proofCaptions } from "./proof";
@@ -56,6 +57,11 @@ test("recorded post audio survives reload and is published through the encrypted
   await page.goto("/#posts");
   captions.begin();
   const composer = page.locator("[data-post-composer]");
+  await composer.locator("input[data-post-attachment]").setInputFiles({
+    name: "garden.png", mimeType: "image/png", buffer: await QRCode.toBuffer("garden", { width: 320 }),
+  });
+  await expect(composer.locator(".composer-media-preview").first()).toBeVisible();
+  captions.endStep("Attach a photo while leaving the microphone available.");
   await composer.getByRole("button", { name: "Record audio clip" }).click();
   const recorder = page.getByRole("region", { name: "Record audio clip" });
   await expect(recorder).toContainText(speech ? "0:05" : "0:02");
@@ -63,6 +69,7 @@ test("recorded post audio survives reload and is published through the encrypted
   const transcript = composer.getByRole("textbox", { name: "Transcript" });
   await expect(transcript).toHaveValue(speech ? /\S/ : "The seedlings are ready.", { timeout: 90_000 });
   const spoken = await transcript.inputValue();
+  await expect(composer.getByRole("slider", { name: "Voice message position" })).toBeVisible();
   captions.endStep("Record a clip and review its editable transcript.");
   await expect(composer.getByRole("checkbox", { name: "Include audio" })).toBeChecked();
   await expect.poll(() => page.evaluate(async () => new Promise<boolean>((resolve) => {
@@ -96,7 +103,7 @@ test("recorded post audio survives reload and is published through the encrypted
   });
   await postButton.hover();
   await page.mouse.down();
-  const schedule = page.getByRole("region", { name: "Schedule post" });
+  const schedule = page.getByRole("dialog", { name: "Schedule post", exact: true });
   await expect(schedule).toBeVisible();
   await page.mouse.up();
   const request = page.waitForResponse((response) =>
@@ -122,6 +129,7 @@ test("recorded post audio survives reload and is published through the encrypted
   const player = page.locator(".post-audio").filter({ hasText: spoken }).first();
   await expect(player.getByRole("button", { name: "Play audio clip" })).toBeVisible({ timeout: 30_000 });
   await expect(player.locator("audio")).toHaveJSProperty("paused", true);
+  await expect(player.getByRole("slider", { name: "Voice message position" })).toBeVisible();
   const audio = player.locator("audio");
   if (speech) {
     await audio.evaluate((element: HTMLAudioElement & {

@@ -264,6 +264,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   dismissal or successful scheduling. Web and Apple keep Send interactive while it shows.
   The Apple regression captures the `schedule-hold-hint` reference state.
 
+- A post can carry a photo or video together with text and a recorded clip. The mic remains
+  available beside Post. The preview and published card use the chat waveform above the
+  body. Apple uses its native recording and audio session. Browser and Apple post composers
+  restore the last audience from encrypted account preferences, with a device fallback;
+  Buffer destinations use their existing encrypted account settings.
+
 
 - Tab detail restoration. `TabPaneSelectionTests` checks narrow switching and which tab owns a
   borrowed wide pane. `ChatsUITests.testTabSwitchRestoresOpenChatScrollAndDraft` checks
