@@ -69,3 +69,23 @@ test("touch selects only the chosen text, and message checkboxes stay left of bo
   await second.tap();
   await expect(second).toHaveAttribute("aria-checked", "true");
 });
+
+
+test("the voice transcript matches message text size and can be selected independently", async ({ page }) => {
+  await page.goto("/dev/preview/pages/ChatsPage?chrome=0&variant=voiceList");
+  await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
+  const voice = page.locator('[data-message-id="voice-list-christopher"]');
+  const menu = page.getByRole("dialog", { name: "Message actions" });
+  const transcript = voice.getByLabel("Transcript");
+  const regularText = page.locator('[data-message-id="m3"] [data-message-selectable]');
+  await expect(transcript).toBeVisible();
+  expect(await transcript.evaluate((element) => getComputedStyle(element).fontSize))
+    .toBe(await regularText.evaluate((element) => getComputedStyle(element).fontSize));
+  await voice.press("Shift+F10");
+  await menu.getByRole("button", { name: "Select text", exact: true }).click();
+  await expect(voice).toHaveAttribute("data-selecting-text", "true");
+  await expect(transcript).toHaveCSS("user-select", "text");
+  await expect(regularText).toHaveCSS("user-select", "none");
+  await page.keyboard.press("Escape");
+  await expect(voice).not.toHaveAttribute("data-selecting-text", "true");
+});

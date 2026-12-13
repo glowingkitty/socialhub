@@ -104,10 +104,12 @@ struct ChatMessageControlSheet: View {
     let panel: MessageControlPanel
     let chat: Conversation
     var anchor: CGRect?
+    var hasVoiceTranscript = false
     let close: () -> Void
     let show: (MessageControlPanel) -> Void
     let reply: (Message) -> Void
     let select: (Message) -> Void
+    let selectText: (Message) -> Void
     let submit: (ChatMessageAction) async throws -> Void
     let forward: ([Message], Set<String>) async throws -> Void
     @State private var menuHeight: CGFloat = 340
@@ -128,9 +130,10 @@ struct ChatMessageControlSheet: View {
                 GeometryReader { proxy in
                     let size = proxy.size
                     let width = min(278, max(1, size.width - 16))
-                    let height = min(menuHeight, max(1, size.height - 16))
                     let below = anchor.maxY + 6
-                    let above = anchor.minY - height - 6
+                    let above = anchor.minY - 6
+                    let roomBelow = size.height - 8 - below
+                    let roomAbove = above - 8
                     let own: Bool = { if case let .actions(id) = panel { return message(id)?.authorId == "me" }; return false }()
                     let hasMedia: Bool = {
                         if case let .actions(id) = panel { return message(id)?.media?.contains(where: ChatMediaLogic.isVisual) == true }
@@ -138,21 +141,24 @@ struct ChatMessageControlSheet: View {
                     }()
                     let side = own ? anchor.minX - width + 10 : anchor.maxX - 10
                     let beside = hasMedia && side >= 8 && side + width <= size.width - 8
+                    let toLowerSide = menuHeight <= roomBelow || (menuHeight > roomAbove && roomBelow >= roomAbove)
+                    let room = toLowerSide ? roomBelow : roomAbove
+                    let limit = max(1, beside || room < 96 ? size.height - 16 : room)
+                    let height = min(menuHeight, limit)
                     let left = min(max(8, beside ? side : own ? anchor.maxX - width : anchor.minX),
                                    max(8, size.width - width - 8))
-                    let top = beside ? min(max(8, anchor.minY), max(8, size.height - height - 8))
-                        : below + height <= size.height - 8 ? below
-                        : (above >= 8 ? above : max(8, size.height - height - 8))
+                    let proposedTop = beside ? anchor.minY : room < 96 ? size.height - 8 - height
+                        : (toLowerSide ? below : above - height)
+                    let top = min(max(8, proposedTop), max(8, size.height - height - 8))
                     OverlayBackdrop(tint: Color.black.opacity(0.15), focusedRect: anchor) {
                         if !busy { close() }
                     }
                     ViewThatFits(in: .vertical) {
-                        card
-                        ScrollView { card }.scrollBounceBehavior(.basedOnSize)
+                        measuredCard
+                        ScrollView { measuredCard }.scrollBounceBehavior(.basedOnSize)
                     }
                     .frame(width: width)
-                    .frame(maxHeight: max(1, size.height - 16))
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { menuHeight = $0 }
+                    .frame(maxHeight: limit)
                     .padding(.leading, left)
                     .padding(.top, top)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -179,6 +185,10 @@ struct ChatMessageControlSheet: View {
         RoundedRectangle(cornerRadius: 16).fill(theme.surface)
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.line))
             .shadow(color: theme.buttonShadow, radius: 5, y: 2)
+    }
+
+    private var measuredCard: some View {
+        card.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { menuHeight = $0 }
     }
 
     private var card: some View {
@@ -310,7 +320,11 @@ struct ChatMessageControlSheet: View {
             if message.mayForward { actionRow(L10n.Chats.forward, icon: .forward) { show(.forward([message.id])) } }
             actionRow(L10n.Common.delete, icon: .delete, danger: true) { show(.delete([message.id])) }
             if !message.isUnsent {
-                actionRow(L10n.Chats.actionSelect, icon: .select) { select(message); close() }
+                let hasBody = message.sticker == nil && message.callTranscript == nil && message.callSummary == nil
+                    && !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                actionRow(L10n.Chats.actionSelectText, icon: .selectText) { selectText(message); close() }
+                    .disabled(!visible || (!hasBody && !hasVoiceTranscript))
+                actionRow(L10n.Chats.actionSelectMessages, icon: .select) { select(message); close() }
             }
         }
         .padding(4)
@@ -356,8 +370,9 @@ struct MessageSecondaryClick: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             if let token { NSEvent.removeMonitor(token); self.token = nil }
             guard window != nil else { return }
-            token = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] event in
-                guard let self, event.window === self.window else { return event }
+            token = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { [weak self] event in
+                guard event.type == .rightMouseDown || event.modifierFlags.contains(.control),
+                      let self, event.window === self.window else { return event }
                 let point = self.convert(event.locationInWindow, from: nil)
                 guard self.bounds.contains(point), self.action?(point) == true else { return event }
                 return nil

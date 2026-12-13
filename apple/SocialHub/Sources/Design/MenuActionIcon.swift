@@ -4,6 +4,7 @@ import SwiftUI
 enum MenuActionIcon: String {
     case history, edit, paid, audience, pin, unlink, download, report, block, delete, chat, group
     case reply, copy, unpin, forward, select
+    case selectText = "select-text"
 
     var path: String {
         switch self {
@@ -22,6 +23,7 @@ enum MenuActionIcon: String {
         case .unpin: ChatActionStyle.pin + "M3 3l18 18"
         case .forward: "M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6v1"
         case .select: "M3.5 12a8.5 8.5 0 1 0 17 0 8.5 8.5 0 1 0-17 0m5 0 2.5 2.5 4.5-5"
+        case .selectText: "M5 5h14M5 5v3m14-3v3M5 19h14M5 19v-3m14 3v-3M8 9h8m-4 0v6"
         case .chat: "M20 17H9l-5 3V5h16zM8 9h8m-8 4h5"
         case .group: "M6 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0M3 20v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3M16 5a3 3 0 0 1 0 6m5 9v-3a4 4 0 0 0-3-4"
         }
