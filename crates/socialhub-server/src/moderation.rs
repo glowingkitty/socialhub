@@ -1021,7 +1021,7 @@ pub(crate) async fn community_decision(
         body["assets"] = json!({"community-image":{"type":"image","format":"jpg","data_base64":STANDARD.encode(asset)}});
         request = request.header("TypeSafe-Danger-Zone-Images", "true");
     }
-    let response = request
+    let mut response = request
         .json(&body)
         .send()
         .await
@@ -1029,11 +1029,8 @@ pub(crate) async fn community_decision(
         .error_for_status()
         .ok()?;
     drop(body);
-    let mut stream = response.bytes_stream();
     let mut bytes = Vec::new();
-    use futures_util::StreamExt;
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.ok()?;
+    while let Some(chunk) = response.chunk().await.ok()? {
         if bytes.len() + chunk.len() > 64 * 1024 {
             return None;
         }

@@ -934,7 +934,7 @@ async fn chat_get(
     .bind(&a.id)
     .fetch_optional(&mut *conn)
     .await?;
-    let mut v = serde_json::to_value(c).expect("conversation JSON");
+    let mut v = serde_json::to_value(&c).expect("conversation JSON");
     if let Some(id) = &c.community_id {
         v["community_moderation"] =
             crate::community_review::policy_view(&mut conn, &s, id, Some(&a.id)).await?;
