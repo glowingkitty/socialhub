@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { usePostClock } from "#lib/post-time";
 import { reducedMotion } from "#lib/motion";
 import { disappearsIn } from "#lib/disappearing";
@@ -9,6 +9,8 @@ import { standaloneChatLink } from "#lib/link-preview";
 import "./MessageBubble.css";
 import type { Message } from "#lib/types";
 import ReadAloudApp from "./ReadAloudApp";
+import SpokenText from "./SpokenText";
+import { speakChatText, stopChatSpeech, useChatSpeech } from "#lib/chat-speech";
 import MessageSummary from "./MessageSummary";
 import StickerMessage from "./StickerMessage";
 import ChatLinkCard from "./ChatLinkCard";
@@ -64,18 +66,29 @@ export default function MessageBubble(props: Props) {
   const readAloud = !own && !props.request && !message.deleted && !message.expiry && !message.sticker
     && !message.callTranscript && !message.callSummary && !!message.text.trim()
     && !message.media?.some(({ kind }) => kind === "audio");
+  const speechOwner = useRef(Symbol("chat speech")).current;
+  const playback = useChatSpeech(speechOwner);
+  useEffect(() => () => stopChatSpeech(speechOwner), [speechOwner, chatId, message.id, message.text]);
+
   function messageBody() {
+    let offset = 0;
+    function speechText(text: string) {
+      const start = offset;
+      offset += text.length;
+      return <Fragment key={start}><SpokenText text={text} through={playback === undefined ? undefined : playback.offset - start} /></Fragment>;
+    }
     return (
-      <p data-component="MessageBubble">{mentionParts(message.text, mentions).map((run, runIndex) => run.mention ? (
+      <p data-component="MessageBubble" className={playback ? "speech-progress" : undefined}>{mentionParts(message.text, mentions).map((run, runIndex) => run.mention ? (
         props.onMention ? <button key={`m${runIndex}`} type="button" className="mention-inline" data-component="MessageBubble"
           aria-label={t(run.mention.kind === "space" ? "chats.a11yOpenSpace" : "chats.a11yOpenEvent", { name: run.mention.name })}
-          onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{run.text}</button>
-          : <strong key={`m${runIndex}`} className="mention-inline" data-component="MessageBubble">{run.text}</strong>
+          onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{readAloud ? speechText(run.text) : run.text}</button>
+          : <strong key={`m${runIndex}`} className="mention-inline" data-component="MessageBubble">{readAloud ? speechText(run.text) : run.text}</strong>
       ) : messageTextParts(run.text).map((part, index) => {
-        if (!part.href) return part.text;
+        const text = readAloud ? speechText(part.text) : part.text;
+        if (!part.href) return text;
         const external = new URL(part.href).origin !== location.origin;
         return <a key={`${runIndex}-${index}`} href={part.href} target={external ? "_blank" : undefined}
-          rel={external ? "noopener noreferrer" : undefined}>{part.text}</a>;
+          rel={external ? "noopener noreferrer" : undefined}>{text}</a>;
       }))}</p>
     );
   }
@@ -119,7 +132,7 @@ export default function MessageBubble(props: Props) {
             <ChatLinkCard text={message.text} preview={message.linkPreview} />
           ) : (
             chatId && !message.callTranscript && !message.callSummary && !message.expiry ? (
-              <MessageSummary key={message.text} text={message.text} suppliedSummary={props.suppliedSummary}>
+              <MessageSummary key={message.text} text={message.text} suppliedSummary={props.suppliedSummary} followingPlayback={playback?.playing}>
                 {messageBody()}
               </MessageSummary>
             ) : messageBody()
@@ -140,7 +153,8 @@ export default function MessageBubble(props: Props) {
                 <path d="M12 9v4.4l2.8 1.6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
             ) : null}{time}{edit || message.edited ? <>{" · "}{t("chats.edited")}</> : null}</time>
-          {readAloud && <ReadAloudApp />}
+          {readAloud && <ReadAloudApp onRead={(unavailable) => speakChatText(speechOwner, message.text, unavailable)}
+            onStop={playback?.playing ? () => stopChatSpeech(speechOwner) : undefined} />}
           </div>
         </div>
       </div>

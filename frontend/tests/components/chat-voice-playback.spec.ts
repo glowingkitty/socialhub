@@ -87,20 +87,23 @@ test('a local transcript highlights words at their actual playback times', async
   await page.getByRole('button', { name: 'Transcribe here' }).click();
   const transcript = page.getByLabel('Transcript');
   await expect(transcript).toHaveText('First second');
-  const current = transcript.locator('.spoken-text');
-  await expect(current).toHaveCount(0);
+  const first = transcript.getByText('First', { exact: true });
+  const second = transcript.getByText('second', { exact: true });
+  const ink = await first.evaluate((word) => getComputedStyle(word).color);
   await page.getByRole('button', { name: 'Play voice message' }).click();
-  await expect(current).toHaveText('');
-  await expect(transcript).toHaveCSS('color', 'rgb(182, 185, 195)');
+  await expect(first).not.toHaveCSS('color', ink);
+  const muted = await first.evaluate((word) => getComputedStyle(word).color);
+  await expect(second).toHaveCSS('color', muted);
+  await expect(transcript).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const waveform = page.getByRole('slider', { name: 'Voice message position' });
   const box = (await waveform.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(current).toHaveText('First');
-  await expect(current).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(first).toHaveCSS('color', ink);
+  await expect(second).toHaveCSS('color', muted);
   await page.getByRole('button', { name: 'Pause voice message' }).click();
-  await expect(current).toHaveText('First');
+  await expect(first).toHaveCSS('color', ink);
   await waveform.press('End');
-  await expect(current).toHaveText('First second');
+  await expect(second).toHaveCSS('color', ink);
 });
 
 test('a build without the transcriber says to open the app; a rough transcript is marked', async ({ page }) => {

@@ -3,6 +3,7 @@ import { preview } from "../helpers";
 import { openSettings } from "../settings";
 
 test("web chat plays recorded voice without requesting the native speech model", async ({ page }) => {
+  await page.addInitScript(() => { window.speechSynthesis.getVoices = () => []; });
   const requests: string[] = [];
   page.context().on("request", (request) => {
     if (/supertonic/i.test(request.url())) requests.push(request.url());

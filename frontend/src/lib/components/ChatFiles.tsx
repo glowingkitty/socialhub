@@ -1,4 +1,5 @@
-import "./SpokenProgress.css";
+import SpokenText from "./SpokenText";
+import { stopChatSpeech } from "#lib/chat-speech";
 import { estimatedSpokenOffset, spokenWordCount } from "#lib/spoken-progress";
 /**
  * Voice messages and files in a chat bubble (docs/specs/chat-files.md).
@@ -123,6 +124,7 @@ export function Voice({ chat, message, index, item, summary }: {
   function toggle() {
     if (requireOpen) setAcceptedUnchecked(true);
     if (current) { pausedNow(slot); return; }
+    stopChatSpeech();
     allowMedia(chat, message, index);
     setWanted(true);
     playingNow(slot);
@@ -270,7 +272,7 @@ export function Transcript({ text, lang, rough, timings, time, duration, followi
   return (
     <div className="cf-transcript" data-open={expanded || undefined} data-component="ChatFiles">
       <p ref={body} lang={lang} aria-label={t("chats.a11yTranscript")} data-component="ChatFiles" className={progressive ? "speech-progress" : undefined}>
-        {progressive ? <><span className="spoken-text">{clean.slice(0, spokenEnd)}</span>{clean.slice(spokenEnd)}</>
+        {duration !== undefined ? <SpokenText text={clean} through={progressive ? spokenEnd : undefined} />
           : active < 0 ? clean : <>{segments.slice(0, active * 2).join("")}<mark>{segments[active * 2]}</mark>{segments.slice(active * 2 + 1).join("")}</>}
       </p>
       {!full && !following && (long || open) ? (

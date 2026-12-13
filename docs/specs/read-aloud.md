@@ -15,4 +15,8 @@ The same message transport is available through macOS Now Playing.
 
 ## Web and installed PWA
 
-Received text messages have a read-aloud button. It opens a blurred sheet with a TestFlight link for iPhone, iPad and Mac. Voice messages use their recorded audio player. Text-to-speech and its model download are Apple-only. Web models are capped at 30 MB.
+Received text messages have a read-aloud button. The browser uses a device voice when one is available and follows the voice's word-boundary events. If it cannot start local speech, the button opens the TestFlight link for iPhone, iPad and Mac. Voice messages use their recorded audio player. The app does not download the Apple speech model on web. Web models are capped at 30 MB.
+
+## Playback text
+
+At the start of playback, the text uses the theme's muted color. Completed words fade to the primary text color over 140 ms, or change immediately with Reduce Motion. The chat row and bubble retain their usual backgrounds. Recorded voice transcripts use local word timings when available and estimate progress from the audio position otherwise. Apple synthesized audio uses the current clip's position to estimate word boundaries. At completion the full text returns to its usual color.
