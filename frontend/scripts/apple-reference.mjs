@@ -291,6 +291,11 @@ export const STATES = [
   // A rough transcript from the web's in-browser model, marked (docs/specs/voice-transcription.md "Web").
   { id: "post-spoken-subtitles", path: "/dev/preview/PostMediaViewer", query: { chrome: "0", variant: "video" },
     explicit: true, devices: ["iphone", "ipad"], measure: [".viewer-audio-captions", ".viewer-playback"] },
+  { id: "chat-read-aloud-progress", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "older" },
+    devices: composerDevices, explicit: true, steps: [{ click: ".read-aloud-app-play", waitFor: ".speech-progress [data-spoken]" }],
+    measure: [".bubble", ".speech-progress [data-spoken]"] },
+  { id: "chat-read-aloud-complete", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "older" },
+    devices: composerDevices, explicit: true, measure: [".bubble", ".bubble p"] },
   { id: "chat-voice-progress", path: "/dev/preview/ChatFiles", query: { chrome: "0" },
     devices: composerDevices, explicit: true, steps: [{ click: ".cf-play", waitFor: "[data-spoken]" }],
     measure: [".cf-transcript", "[data-spoken]"] },
@@ -1584,6 +1589,16 @@ async function main() {
             else localStorage.clear();
           } catch {}
         }, SEED);
+        if (only?.includes("chat-read-aloud-progress")) {
+          await context.addInitScript(() => {
+            if (!window.speechSynthesis) return;
+            Object.defineProperty(SpeechSynthesisUtterance.prototype, "voice", { writable: true, configurable: true });
+            window.speechSynthesis.getVoices = () => [{ localService: true, lang: "en-US" }];
+            window.speechSynthesis.speak = (utterance) => {
+              utterance.onboundary?.({ charIndex: "Bring the little lamp".length });
+            };
+          });
+        }
         if (only?.some((id) => voiceStates.includes(id))) {
           await context.addInitScript(() => {
             navigator.mediaDevices.getUserMedia = async () => {
