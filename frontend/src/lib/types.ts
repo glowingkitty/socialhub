@@ -225,7 +225,7 @@ export interface Conversation {
   /** Group chats only. */
   group?: GroupMeta;
   /** Private group channel linked to a community listing. */
-  community?: { id: string; title: string };
+  community?: { id: string; title: string; moderation?: import("./backend/types").CommunityReviewPolicy };
   /**
    * Accounts, direct chats: this device (newly signed in) isn't in the chat's encrypted group
    * yet, so it can read but not send until the other person or another of your devices opens

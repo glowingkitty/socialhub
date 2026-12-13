@@ -629,6 +629,19 @@ export interface SpaceCommunity {
   approved?: boolean;
 }
 
+export type CommunityReviewTier = "off" | "on_device_only" | "cloud_review";
+export type CommunityReviewScope = "images" | "images_and_text";
+export interface CommunityReviewPolicy {
+  tier: CommunityReviewTier;
+  scope: CommunityReviewScope | null;
+  rules: string;
+  version: number;
+  acknowledged: boolean;
+  cloud_available: boolean;
+}
+
+export type CommunityReviewUpdate = Pick<CommunityReviewPolicy, "tier" | "scope" | "rules" | "version">;
+
 export interface CommunityView {
   id: string;
   title: string;
@@ -642,6 +655,7 @@ export interface CommunityView {
   membership?: { state: string; role: string; hidden: boolean };
   request?: { state: string };
   admin?: boolean;
+  moderation?: CommunityReviewPolicy;
 }
 
 export interface CommunityRequest {
@@ -661,7 +675,9 @@ export interface CommunityBackend {
   mine(): Promise<{ id: string; title: string }[]>;
   requests(id: string): Promise<CommunityRequest[]>;
   decide(id: string, request: string, approve: boolean): Promise<void>;
-  join(id: string, answers: string[]): Promise<void>;
+  join(id: string, answers: string[], cloudReviewVersion?: number): Promise<void>;
+  setModeration(id: string, policy: CommunityReviewUpdate): Promise<void>;
+  acknowledgeModeration(id: string, version: number): Promise<void>;
   setHidden(id: string, hidden: boolean): Promise<void>;
   settings(id: string, join_mode: CommunityView["join_mode"], questions: string[], history_policy: CommunityView["history_policy"]): Promise<void>;
 }

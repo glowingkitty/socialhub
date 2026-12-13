@@ -36221,6 +36221,329 @@
         }
       }
     },
+    "groups.communityReviewAccept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I understand and accept cloud review"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich verstehe und akzeptiere die Cloud-Prüfung"
+          }
+        }
+      }
+    },
+    "groups.communityReviewBlocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud review did not clear this message."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Cloud-Prüfung hat diese Nachricht nicht freigegeben."
+          }
+        }
+      }
+    },
+    "groups.communityReviewCloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud review"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud-Prüfung"
+          }
+        }
+      }
+    },
+    "groups.communityReviewCloudLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This community has reached its cloud review limit. Try again later."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Community hat ihr Limit für die Cloud-Prüfung erreicht. Versuche es später erneut."
+          }
+        }
+      }
+    },
+    "groups.communityReviewCloudWarning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This community is no longer fully end-to-end private. TypeSafe Jev can read the selected content in the United States."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Community ist nicht mehr vollständig Ende-zu-Ende-privat. TypeSafe Jev kann die ausgewählten Inhalte in den USA lesen."
+          }
+        }
+      }
+    },
+    "groups.communityReviewContinue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open anyway"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trotzdem öffnen"
+          }
+        }
+      }
+    },
+    "groups.communityReviewImages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images only"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Bilder"
+          }
+        }
+      }
+    },
+    "groups.communityReviewImagesText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images and text posts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilder und Textbeiträge"
+          }
+        }
+      }
+    },
+    "groups.communityReviewLocal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On-device only"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur auf dem Gerät"
+          }
+        }
+      }
+    },
+    "groups.communityReviewLocalHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This community checks supported media on your device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Community prüft unterstützte Medien auf deinem Gerät."
+          }
+        }
+      }
+    },
+    "groups.communityReviewManage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View community moderation"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community-Moderation ansehen"
+          }
+        }
+      }
+    },
+    "groups.communityReviewMediaLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ve reached the community’s media limit. Try again later."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast das Medienlimit der Community erreicht. Versuche es später erneut."
+          }
+        }
+      }
+    },
+    "groups.communityReviewOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus"
+          }
+        }
+      }
+    },
+    "groups.communityReviewOffWarning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic community checks are off. Harmful media may appear without a warning."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatische Prüfungen sind aus. Schädliche Medien können ohne Warnung erscheinen."
+          }
+        }
+      }
+    },
+    "groups.communityReviewRules": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rules for cloud review"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regeln für die Cloud-Prüfung"
+          }
+        }
+      }
+    },
+    "groups.communityReviewTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Content moderation"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inhaltsmoderation"
+          }
+        }
+      }
+    },
+    "groups.communityReviewUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud review is unavailable."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Cloud-Prüfung ist nicht verfügbar."
+          }
+        }
+      }
+    },
+    "groups.communityReviewUnchecked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This media has not been fully checked."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Medien wurden nicht vollständig geprüft."
+          }
+        }
+      }
+    },
+    "groups.communityReviewWait": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New members can send media after 24 hours."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Mitglieder können Medien nach 24 Stunden senden."
+          }
+        }
+      }
+    },
     "groups.communitySpaces": {
       "extractionState": "manual",
       "localizations": {

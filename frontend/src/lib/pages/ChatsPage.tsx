@@ -50,6 +50,7 @@ import ChatListItem from "#lib/components/ChatListItem";
 import ActionIcon from "#lib/components/ActionIcon";
 import CommunityChatRow from "#lib/components/CommunityChatRow";
 import CommunityDetailSheet from "#lib/components/CommunityDetailSheet";
+import { CommunityReviewNotice } from "#lib/components/CommunityReviewSettings";
 import CommunityCreateSheet from "#lib/components/CommunityCreateSheet";
 import ChatSwipeRow, { swipeRows } from "#lib/components/ChatSwipeRow";
 import ChatActionsMenu from "#lib/components/ChatActionsMenu";
@@ -1373,6 +1374,12 @@ export default function ChatsPage({
                 <span><strong>{t("chats.pinnedMessage")}</strong><small id={pinDescriptionId}>{pin.text || t("chats.media")}</small></span>
                 {pins.length > 1 && <span className="chat-pin-position">{state.pinnedIndex % pins.length + 1}/{pins.length}</span>}
               </button>}
+              {selected.community?.moderation?.tier === "cloud_review" && <div className="community-review-banner">
+                <CommunityReviewNotice policy={selected.community.moderation} />
+                <button type="button" className="button outline" onClick={() => { state.communityId = selected.community!.id; }}>
+                  {t("groups.communityReviewManage")}
+                </button>
+              </div>}
               {connectivity.offline && <OfflineBanner text={offlineChatNotice(chatReadAt.get(selected.id))} />}
               <div className="chat-log">
               <div

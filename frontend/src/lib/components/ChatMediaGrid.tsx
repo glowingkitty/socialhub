@@ -18,7 +18,7 @@ import { formatBytes } from "#lib/chat-files";
 import { allowMedia, availabilityLine, daysLeft, showsAvailability } from "#lib/media-sync";
 import type { Conversation, Message } from "#lib/types";
 import { t, tRich, useLanguage } from "#lib/i18n";
-import { ChatPhotoProtectionNotice, useChatPhotoProtection } from "./ChatPhotoProtection";
+import { ChatPhotoProtectionNotice, communityMediaProtected, useChatPhotoProtection } from "./ChatPhotoProtection";
 import "./ChatMediaGrid.css";
 
 interface Props {
@@ -89,7 +89,9 @@ function Tile({ chat, message, index, position, total, onOpen, more, playInline 
   const full = item.kind === "image" ? chatMediaUrl(chat, message, index, "full", true) : undefined;
   const feed = retina && !full?.url ? chatMediaUrl(chat, message, index, "feed") : undefined;
   const sharp = full?.url ?? feed?.url ?? thumb.url;
-  const protection = useChatPhotoProtection(chat.id, message, index, sharp);
+  const community = communityMediaProtected(chat, message);
+  const [tile, setTile] = useState<HTMLDivElement | null>(null);
+  const protection = useChatPhotoProtection(chat.id, message, index, sharp, community, false, tile);
   useEffect(() => {
     const node = image.current;
     if (!node) return;
@@ -146,7 +148,7 @@ function Tile({ chat, message, index, position, total, onOpen, more, playInline 
     );
   }
   if (protection.status && sharp) {
-    return <div className="cm-tile chat-photo-covered" data-component="ChatMediaGrid" aria-label={label}>
+    return <div ref={setTile} className="cm-tile chat-photo-covered" data-component="ChatMediaGrid" aria-label={label}>
       <img ref={image} src={sharp} alt="" draggable={false} data-component="ChatMediaGrid" />
       <ChatPhotoProtectionNotice status={protection.status} reveal={protection.reveal} />
     </div>;
@@ -162,7 +164,7 @@ function Tile({ chat, message, index, position, total, onOpen, more, playInline 
       ) : null}
       {item.kind === "video" ? (
         <>
-          {playInline && !message.expiry && !message.upload && thumb.state !== "failed" ? <InlineVideo chat={chat} message={message} index={index} /> : null}
+          {playInline && !community && !message.expiry && !message.upload && thumb.state !== "failed" ? <InlineVideo chat={chat} message={message} index={index} /> : null}
           <span className="cm-play" aria-hidden="true" data-component="ChatMediaGrid">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
           </span>

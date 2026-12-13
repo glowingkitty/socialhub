@@ -1,7 +1,7 @@
 import { watchSmallModels } from "../on-device-models";
 import { events, record } from "#lib/diagnostics/log";
 export type FaceBox = { x0: number; y0: number; x1: number; y1: number };
-export type PhotoAction = "profile" | "face" | "moderate";
+export type PhotoAction = "profile" | "face" | "moderate" | "community" | "community_frame";
 type PhotoReply = { id: number; result: "passed" | "image_no_face" | "image_explicit" | "image_check_unavailable"; box?: FaceBox };
 
 let worker: Worker | undefined;
@@ -63,5 +63,12 @@ export async function locateProfileFace(photo: Blob): Promise<FaceBox | undefine
 
 export async function moderateChatPhoto(photo: Blob): Promise<"clear" | "sensitive" | "unavailable"> {
   const { result } = await analyze(photo, "moderate");
+  return result === "passed" ? "clear" : result === "image_explicit" ? "sensitive" : "unavailable";
+}
+
+/** Uncalibrated middle scores stay covered without a sensitive-content label. */
+export async function moderateCommunityPhoto(photo: Blob, frame = false): Promise<"clear" | "sensitive" | "unavailable"> {
+  if (photo.size > 8_000_000) return "unavailable";
+  const { result } = await analyze(photo, frame ? "community_frame" : "community", frame ? 500 : 900);
   return result === "passed" ? "clear" : result === "image_explicit" ? "sensitive" : "unavailable";
 }

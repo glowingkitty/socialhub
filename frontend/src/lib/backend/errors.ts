@@ -10,6 +10,15 @@ export type PlainMessageKey = { [K in MessageKey]: MessageParams[K] extends unde
 
 const FRIENDLY: Record<string, PlainMessageKey> = {
   // Group chats (docs/specs/group-chats.md); before the generic "rate_limited".
+  community_cloud_acknowledgment_required: "groups.communityReviewCloudWarning",
+  community_cloud_unavailable: "groups.communityReviewUnavailable",
+  community_cloud_daily_cap: "groups.communityReviewCloudLimit",
+  community_cloud_monthly_cap: "groups.communityReviewCloudLimit",
+  community_cloud_rate_limited: "groups.communityReviewCloudLimit",
+  community_cloud_blocked: "groups.communityReviewBlocked",
+  community_cloud_not_cleared: "groups.communityReviewBlocked",
+  community_media_wait: "groups.communityReviewWait",
+  community_media_limit: "groups.communityReviewMediaLimit",
   group_name_not_allowed: "errors.groupNameNotAllowed",
   group_name_check_unavailable: "errors.groupNameCheckUnavailable",
   invalid_group_name: "errors.invalidGroupName",

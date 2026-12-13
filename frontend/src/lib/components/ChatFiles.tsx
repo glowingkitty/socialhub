@@ -26,6 +26,7 @@ import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ChatMedia, Conversation, Message } from "#lib/types";
 import { t, useLanguage } from "#lib/i18n";
 import { formatNumber } from "#lib/i18n/format";
+import { communityMediaProtected } from "./ChatPhotoProtection";
 import "./ChatFiles.css";
 
 interface Props {
@@ -56,6 +57,8 @@ export function Voice({ chat, message, index, item, summary }: {
   const slot: VoiceSlot = { chatId: chat.id, messageId: message.id, index };
   const playback = useVoicePlayback();
   const mine = message.authorId === "me";
+  const [acceptedUnchecked, setAcceptedUnchecked] = useState(false);
+  const requireOpen = communityMediaProtected(chat, message) && !acceptedUnchecked;
   const transcript = useVoiceTranscript(chat, message, index, item);
   const timings = useVoiceTimings(chat.id, message.id, index, transcript);
   // The audio is decrypted when you first press play (the waveform is already in the message).
@@ -89,7 +92,7 @@ export function Voice({ chat, message, index, item, summary }: {
       setPlaying(false);
       return;
     }
-    if (tap || source?.state === "expired" || source?.state === "unavailable"
+    if (requireOpen || tap || source?.state === "expired" || source?.state === "unavailable"
         || source?.state === "requested" || source?.state === "failed") {
       pausedNow(slot);
       return;
@@ -102,7 +105,7 @@ export function Voice({ chat, message, index, item, summary }: {
       setTime(0);
     }
     void element.play().catch(() => pausedNow(slot));
-  }, [current, playback.auto, tap, wanted, source?.url, source?.state]);
+  }, [current, playback.auto, requireOpen, tap, wanted, source?.url, source?.state]);
   useEffect(() => () => pausedNow({ chatId: chat.id, messageId: message.id, index }), [chat.id, message.id, index]);
   useEffect(() => { if (audio.current) audio.current.playbackRate = speed; }, [speed, source?.url]);
   // Smooth progress: the played part follows the audio every frame, not every timeupdate (~4/s).
@@ -118,6 +121,7 @@ export function Voice({ chat, message, index, item, summary }: {
     return () => cancelAnimationFrame(frame);
   }, [playing]);
   function toggle() {
+    if (requireOpen) { setAcceptedUnchecked(true); return; }
     if (current) { pausedNow(slot); return; }
     allowMedia(chat, message, index);
     setWanted(true);
@@ -155,6 +159,7 @@ export function Voice({ chat, message, index, item, summary }: {
   );
   return (
     <div className="cf-voice" data-playing={playing || undefined} data-component="ChatFiles">
+      {requireOpen && <span className="cf-time">{t("groups.communityReviewUnchecked")}</span>}
       <button type="button" className="cf-play" aria-label={tap ? (item.size ? t("chats.a11yDownloadVoiceSize", { size: formatBytes(item.size) }) : t("chats.a11yDownloadVoice")) : current ? t("chats.a11yPauseVoice") : t("chats.a11yPlayVoice")}
         onClick={toggle} data-tap={tap || undefined} data-component="ChatFiles">
         {wanted && source?.state === "loading" ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />

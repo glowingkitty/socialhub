@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import BottomSheet from "./BottomSheet";
+import CommunityReviewSettings, { CommunityReviewNotice } from "./CommunityReviewSettings";
 import { backend } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
 import type { CommunityRequest, CommunityView } from "#lib/backend/types";
@@ -28,6 +29,7 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose,
   const [requests, setRequests] = useState<CommunityRequest[]>([]);
   const [admission, setAdmission] = useState<CommunityView["join_mode"]>("open");
   const [questionDraft, setQuestionDraft] = useState("");
+  const [acceptedCloudVersion, setAcceptedCloudVersion] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const api = backend().communities;
@@ -77,6 +79,8 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose,
 
   const member = detail?.membership?.state === "active";
   const pending = detail?.request?.state === "pending";
+  const moderation = detail?.moderation;
+  const cloud = moderation?.tier === "cloud_review" ? moderation : undefined;
   return (
     <BottomSheet className="community-create-sheet" aria-labelledby={heading} onClose={onClose}>
       <header>
@@ -86,6 +90,7 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose,
         </button>
       </header>
       {detail?.description && <p>{detail.description}</p>}
+      {moderation && <CommunityReviewNotice policy={moderation} />}
       {error && <p role="alert">{error}</p>}
       {detail?.full && !member && <p>{t("groups.communityFull")}</p>}
       {pending && !member && <p>{t("groups.communityJoinPending")}</p>}
@@ -93,7 +98,7 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose,
         <form onSubmit={event => {
           event.preventDefault();
           void change(async () => {
-            await api.join(id, detail.questions.map((_, index) => answers[index] ?? ""));
+            await api.join(id, detail.questions.map((_, index) => answers[index] ?? ""), cloud?.version);
             onJoined?.();
           });
         }}>
@@ -103,11 +108,15 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose,
                 const value = event.target.value;
                 setAnswers(previous => ({ ...previous, [index]: value }));
               }} /></label>)}
-          <button type="submit" className="button primary" disabled={busy}>
+          {cloud && <label><input type="checkbox" checked={acceptedCloudVersion === cloud.version}
+            onChange={event => setAcceptedCloudVersion(event.target.checked ? cloud.version : undefined)} />{t("groups.communityReviewAccept")}</label>}
+          <button type="submit" className="button primary" disabled={busy || (cloud !== undefined && acceptedCloudVersion !== cloud.version)}>
             {t(detail.join_mode === "open" ? "groups.communityJoin" : "groups.communityRequestJoin")}
           </button>
         </form>}
       {member && api && <>
+        {cloud && !cloud.acknowledged && <button type="button" className="button outline" disabled={busy}
+          onClick={() => void change(() => api.acknowledgeModeration(id, cloud.version))}>{t("groups.communityReviewAccept")}</button>}
         <ul className="community-detail-channels">
           {channels.map(channel => <li key={channel.id}>
             <button type="button" className="button outline" onClick={() => onChannel(channel.id)}>{channel.title}</button>
@@ -120,6 +129,8 @@ export default function CommunityDetailSheet({ id, channels, onChannel, onClose,
         <p><label className="community-membership-setting"><input type="checkbox" checked={!detail.membership?.hidden} disabled={busy}
           onChange={event => { const hidden = !event.target.checked; void change(() => api.setHidden(id, hidden)); }} /> {t("groups.communityMembershipVisible")}</label></p>
         {detail.admin && <>
+          {moderation && <CommunityReviewSettings key={moderation.version} policy={moderation} busy={busy}
+            onSave={policy => void change(() => api.setModeration(id, policy))} />}
           <form onSubmit={add}>
             <label>{t("groups.communityChannelName")}<input required maxLength={60} value={channelName} onChange={event => setChannelName(event.target.value)} /></label>
             <button type="submit" className="button outline" disabled={busy || !channelName.trim()}>{t("groups.communityAddChannel")}</button>

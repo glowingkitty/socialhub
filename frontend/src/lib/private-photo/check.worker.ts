@@ -86,7 +86,18 @@ worker.addEventListener("message", async ({ data }: MessageEvent<{ id: number; p
     bitmap = await createImageBitmap(photo);
     if (action !== "face") {
       const loaded = await (moderator ??= models.moderator().catch((error) => { moderator = undefined; throw error; }));
-      const moderation = await loaded.analyze(bitmap, { quality: "accurate", policy: "standard" });
+      const community = action === "community" || action === "community_frame";
+      if (community && bitmap.width * bitmap.height > 16_000_000) {
+        worker.postMessage({ id, result: "image_check_unavailable" });
+        return;
+      }
+      const moderation = await loaded.analyze(bitmap, { quality: action === "community_frame" ? "fast" : "accurate", policy: "standard" });
+      if (community) {
+        const result = moderation.score >= .95 ? "image_explicit"
+          : moderation.score < .5 ? "passed" : "image_check_unavailable";
+        worker.postMessage({ id, result });
+        return;
+      }
       if (moderation.isNSFW || action === "moderate") {
         worker.postMessage({ id, result: moderation.isNSFW ? "image_explicit" : "passed" });
         return;

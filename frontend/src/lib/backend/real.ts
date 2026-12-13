@@ -1087,7 +1087,7 @@ export async function refreshFeed() {
 /** `group_info` from the core: one-to-one chats have `kind: direct` and no name. */
 type ChatRecord = {
   id: string; kind?: "direct" | "group"; members: CorePerson[]; name?: string | null; photo?: boolean; photo_ai?: boolean;
-  community_id?: string | null; community_title?: string | null;
+  community_id?: string | null; community_title?: string | null; community_moderation?: CommunityView["moderation"];
   version?: number | null; admins?: string[]; owner_id?: string; live_state?: string;
   /** Profile link chats (docs/specs/profile-links.md). */
   link?: "received" | "sent" | null;
@@ -1190,10 +1190,10 @@ async function applyChat(chat: ChatRecord, photo?: string | null) {
   const title = group?.name || peers.map(peerName).join(", ") || "Group";
   const link = chat.kind !== "group" && (chat.link === "received" || chat.link === "sent") ? chat.link : undefined;
   const met = chat.kind !== "group" && typeof chat.met === "boolean" ? chat.met : undefined;
-  const community = chat.community_id && chat.community_title ? { id: chat.community_id, title: chat.community_title } : undefined;
+  const community = chat.community_id && chat.community_title ? { id: chat.community_id, title: chat.community_title, moderation: chat.community_moderation } : undefined;
   const existing = demo.conversations.find((entry) => entry.id === chat.id);
   if (existing) {
-    if (existing.community?.id !== community?.id || existing.community?.title !== community?.title) existing.community = community;
+    if (JSON.stringify(existing.community) !== JSON.stringify(community)) existing.community = community;
     if (existing.link !== link) existing.link = link;
     if (existing.met !== met) existing.met = met;
     if (existing.personIds.join() !== personIds.join()) existing.personIds = personIds;
@@ -1570,7 +1570,17 @@ const realCommunities: CommunityBackend = {
   async decide(id, request, approve) {
     await core(approve ? "community_approve" : "community_decline", { id, request });
   },
-  async join(id, answers) { await core("community_join", { id, answers }); },
+  async join(id, answers, cloud_review_version) {
+    await core("community_join", { id, answers, cloud_review_version });
+  },
+  async setModeration(id, policy) {
+    await core("community_review_policy", { id, policy });
+    await refreshChats();
+  },
+  async acknowledgeModeration(id, version) {
+    await core("community_review_acknowledge", { id, version });
+    await refreshChats();
+  },
   async setHidden(id, hidden) { await core("community_set_hidden", { id, hidden }); },
   async settings(id, join_mode, questions, history_policy) {
     await core("community_settings", { id, join_mode, questions, history_policy });

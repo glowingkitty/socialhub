@@ -1,7 +1,7 @@
 import { t } from "#lib/i18n";
 import { useEffect, useSyncExternalStore } from "react";
 import { demo } from "#lib/demo";
-import type { Message } from "#lib/types";
+import type { Conversation, Message } from "#lib/types";
 import "./ChatPhotoProtection.css";
 
 const setting = "socialhub-block-stranger-nudes";
@@ -13,6 +13,25 @@ type Verdict = "clear" | "sensitive" | "unavailable";
 type ProtectionStatus = "checking" | Exclude<Verdict, "clear">;
 const verdicts = new Map<string, Verdict>();
 const pending = new Set<string>();
+const senderStarts = new Map<string, number[]>();
+let communityJob = false;
+
+export function communityMediaProtected(chat: Conversation, message: Message) {
+  return !!chat.community && chat.community.moderation?.tier !== "off" && message.authorId !== "me";
+}
+
+function reserveCommunityJob(sender: string) {
+  const now = performance.now();
+  if (communityJob || document.hidden) return false;
+  const recent = (senderStarts.get(sender) ?? []).filter(time => now - time < 60_000);
+  if (recent.length >= 2) return false;
+  for (const [id, times] of senderStarts) {
+    if (times.every(time => now - time >= 60_000)) senderStarts.delete(id);
+  }
+  senderStarts.set(sender, [...recent, now]);
+  communityJob = true;
+  return true;
+}
 let revision = 0;
 
 function changed() {
@@ -50,11 +69,13 @@ export function ChatPhotoProtectionSetting() {
   </div>;
 }
 
-export function useChatPhotoProtection(chatId: string, message: Message, index: number, source?: string) {
+export function useChatPhotoProtection(chatId: string, message: Message, index: number, source?: string,
+  community = false, clip = false, presentation?: HTMLElement | null) {
   const key = `${chatId}/${message.id}/${index}`;
-  const block = useStrangerPhotoSetting() && isStrangerPhoto(message, index) && !revealed.has(key);
+  const strangers = useStrangerPhotoSetting();
+  const block = (community || (strangers && isStrangerPhoto(message, index))) && !revealed.has(key);
   // A clear thumbnail never authorizes a different rendition.
-  const scanKey = source ? `${key}/${source}` : undefined;
+  const scanKey = source ? `${key}/${community ? "community" : "stranger"}/${clip ? "clip" : "still"}/${source}` : undefined;
   const verdict = scanKey ? verdicts.get(scanKey) : undefined;
   useEffect(() => {
     if (!block || !source || !scanKey || verdicts.has(scanKey) || pending.has(scanKey)) return;
@@ -62,6 +83,43 @@ export function useChatPhotoProtection(chatId: string, message: Message, index: 
       verdicts.set(scanKey, "unavailable");
       changed();
       return;
+    }
+    if (community) {
+      const controller = new AbortController();
+      const start = () => {
+        if (controller.signal.aborted || pending.has(scanKey) || verdicts.has(scanKey)) return;
+        if (!reserveCommunityJob(message.authorId)) {
+          verdicts.set(scanKey, "unavailable");
+          changed();
+          return;
+        }
+        pending.add(scanKey);
+        const job = clip
+          ? import("#lib/community-video-review").then(({ reviewCommunityVideo }) => reviewCommunityVideo(source, controller.signal))
+          : Promise.all([fetch(source, { signal: controller.signal }).then(response => response.blob()), import("#lib/private-photo/check")])
+            .then(([photo, { moderateCommunityPhoto }]) => moderateCommunityPhoto(photo));
+        void job.catch(() => "unavailable" as const).then(result => {
+          communityJob = false;
+          pending.delete(scanKey);
+          if (!controller.signal.aborted) {
+            if (verdicts.size >= 300) verdicts.delete(verdicts.keys().next().value!);
+            verdicts.set(scanKey, result);
+            changed();
+          }
+        });
+      };
+      if (!presentation) {
+        if (clip) start();
+        return () => controller.abort();
+      }
+      const observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          observer.disconnect();
+          start();
+        }
+      });
+      observer.observe(presentation);
+      return () => { observer.disconnect(); controller.abort(); };
     }
     pending.add(scanKey);
     void Promise.all([fetch(source).then((response) => response.blob()), import("#lib/private-photo/check")])
@@ -72,7 +130,7 @@ export function useChatPhotoProtection(chatId: string, message: Message, index: 
         pending.delete(scanKey);
         changed();
       });
-  }, [block, scanKey, source]);
+  }, [block, scanKey, source, community, clip, presentation, message.authorId]);
   const status: ProtectionStatus | undefined = block && source && verdict !== "clear" ? verdict ?? "checking" : undefined;
   return { status, covered: block && verdict !== "clear", reveal: () => { revealed.add(key); changed(); } };
 }

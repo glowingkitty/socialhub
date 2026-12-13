@@ -4116,6 +4116,44 @@ extension L10n {
         public static var communityRemoveLink: String { L10n.string("groups.communityRemoveLink", "Remove link") }
         /// Request to join
         public static var communityRequestJoin: String { L10n.string("groups.communityRequestJoin", "Request to join") }
+        /// I understand and accept cloud review
+        public static var communityReviewAccept: String { L10n.string("groups.communityReviewAccept", "I understand and accept cloud review") }
+        /// Cloud review did not clear this message.
+        public static var communityReviewBlocked: String { L10n.string("groups.communityReviewBlocked", "Cloud review did not clear this message.") }
+        /// Cloud review
+        public static var communityReviewCloud: String { L10n.string("groups.communityReviewCloud", "Cloud review") }
+        /// This community has reached its cloud review limit. Try again later.
+        public static var communityReviewCloudLimit: String { L10n.string("groups.communityReviewCloudLimit", "This community has reached its cloud review limit. Try again later.") }
+        /// This community is no longer fully end-to-end private. TypeSafe Jev can read the selected content in the United States.
+        public static var communityReviewCloudWarning: String { L10n.string("groups.communityReviewCloudWarning", "This community is no longer fully end-to-end private. TypeSafe Jev can read the selected content in the United States.") }
+        /// Open anyway
+        public static var communityReviewContinue: String { L10n.string("groups.communityReviewContinue", "Open anyway") }
+        /// Images only
+        public static var communityReviewImages: String { L10n.string("groups.communityReviewImages", "Images only") }
+        /// Images and text posts
+        public static var communityReviewImagesText: String { L10n.string("groups.communityReviewImagesText", "Images and text posts") }
+        /// On-device only
+        public static var communityReviewLocal: String { L10n.string("groups.communityReviewLocal", "On-device only") }
+        /// This community checks supported media on your device.
+        public static var communityReviewLocalHelp: String { L10n.string("groups.communityReviewLocalHelp", "This community checks supported media on your device.") }
+        /// View community moderation
+        public static var communityReviewManage: String { L10n.string("groups.communityReviewManage", "View community moderation") }
+        /// You’ve reached the community’s media limit. Try again later.
+        public static var communityReviewMediaLimit: String { L10n.string("groups.communityReviewMediaLimit", "You’ve reached the community’s media limit. Try again later.") }
+        /// Off
+        public static var communityReviewOff: String { L10n.string("groups.communityReviewOff", "Off") }
+        /// Automatic community checks are off. Harmful media may appear without a warning.
+        public static var communityReviewOffWarning: String { L10n.string("groups.communityReviewOffWarning", "Automatic community checks are off. Harmful media may appear without a warning.") }
+        /// Rules for cloud review
+        public static var communityReviewRules: String { L10n.string("groups.communityReviewRules", "Rules for cloud review") }
+        /// Content moderation
+        public static var communityReviewTitle: String { L10n.string("groups.communityReviewTitle", "Content moderation") }
+        /// Cloud review is unavailable.
+        public static var communityReviewUnavailable: String { L10n.string("groups.communityReviewUnavailable", "Cloud review is unavailable.") }
+        /// This media has not been fully checked.
+        public static var communityReviewUnchecked: String { L10n.string("groups.communityReviewUnchecked", "This media has not been fully checked.") }
+        /// New members can send media after 24 hours.
+        public static var communityReviewWait: String { L10n.string("groups.communityReviewWait", "New members can send media after 24 hours.") }
         /// Linked Spaces
         public static var communitySpaces: String { L10n.string("groups.communitySpaces", "Linked Spaces") }
         /// Communities
