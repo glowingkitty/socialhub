@@ -18933,6 +18933,23 @@
         }
       }
     },
+    "chats.skipVoicePauses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip pauses"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausen überspringen"
+          }
+        }
+      }
+    },
     "chats.slideToCancel": {
       "extractionState": "manual",
       "localizations": {
@@ -19883,6 +19900,23 @@
         }
       }
     },
+    "chats.voiceOriginalPauses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original pauses"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originalpausen"
+          }
+        }
+      }
+    },
     "chats.voicePaused": {
       "extractionState": "manual",
       "localizations": {
@@ -19914,6 +19948,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pausiert: Mikrofon unterbrochen"
+          }
+        }
+      }
+    },
+    "chats.voicePausesSkipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pauses skipped"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausen übersprungen"
           }
         }
       }

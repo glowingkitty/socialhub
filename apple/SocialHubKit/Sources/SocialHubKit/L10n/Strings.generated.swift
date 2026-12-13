@@ -2148,6 +2148,8 @@ extension L10n {
         public static var sharePlace: String { L10n.string("chats.sharePlace", "Share a place") }
         /// Sign up
         public static var signUp: String { L10n.string("chats.signUp", "Sign up") }
+        /// Skip pauses
+        public static var skipVoicePauses: String { L10n.string("chats.skipVoicePauses", "Skip pauses") }
         /// Slide to cancel
         public static var slideToCancel: String { L10n.string("chats.slideToCancel", "Slide to cancel") }
         /// Someone
@@ -2256,10 +2258,14 @@ extension L10n {
         public static var voiceExpired: String { L10n.string("chats.voiceExpired", "This voice message has expired.") }
         /// Voice message not available on this device · Open on your phone
         public static var voiceNotHere: String { L10n.string("chats.voiceNotHere", "Voice message not available on this device · Open on your phone") }
+        /// Original pauses
+        public static var voiceOriginalPauses: String { L10n.string("chats.voiceOriginalPauses", "Original pauses") }
         /// Paused
         public static var voicePaused: String { L10n.string("chats.voicePaused", "Paused") }
         /// Paused: microphone interrupted
         public static var voicePausedInterrupted: String { L10n.string("chats.voicePausedInterrupted", "Paused: microphone interrupted") }
+        /// Pauses skipped
+        public static var voicePausesSkipped: String { L10n.string("chats.voicePausesSkipped", "Pauses skipped") }
         /// {time} of {duration}
         public static func voicePositionValue(time: String, duration: String) -> String { L10n.format("chats.voicePositionValue", "%1$@ of %2$@", [L10n.Arg.string(time), L10n.Arg.string(duration)]) }
         /// Recovered

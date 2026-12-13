@@ -26,7 +26,7 @@ import { changed } from "./store";
 import type { ChatMedia, Conversation, Message } from "./types";
 import { isSvgFile } from "./svg-attachments";
 import { isPdf, type PreparedChatFile } from "./chat-files";
-import { getMedia, putMedia, type StoredPart } from "./media-store";
+import { deleteVoiceSilenceMaps, getMedia, putMedia, type StoredPart } from "./media-store";
 import { mediaPolicy, mediaSync } from "./media-sync";
 import { REAL_BACKEND } from "./backend/mode";
 import { demoMediaFetch } from "./demo-media-sync";
@@ -248,6 +248,7 @@ export function forgetStoredMedia(chat: string, message?: string) {
   changed();
 }
 export function forgetChatMedia(chat: string, message: string) {
+  void deleteVoiceSilenceMaps(chat, message);
   const prefix = `${chat}/${message}/`;
   for (const [key, entry] of cache) {
     if (!key.startsWith(prefix)) continue;

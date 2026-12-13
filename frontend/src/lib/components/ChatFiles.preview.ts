@@ -19,9 +19,9 @@ function tone(seconds: number, bars: number[]) {
   return `data:audio/wav;base64,${btoa(binary)}`;
 }
 const bars = Array.from({ length: 64 }, (_, i) => Math.round(60 + 160 * Math.abs(Math.sin(i * 0.37)) * (i % 7 === 0 ? 0.4 : 1)));
-const voice = (seconds: number, transcript?: VoiceTranscript): ChatMedia => {
-  const full = tone(seconds, bars);
-  return { kind: "audio", width: 1, height: 1, duration: seconds, waveform: bars, mime: "audio/wav", filename: "Voice message.wav", local: { full }, ...(transcript ? { transcript } : {}) };
+const voice = (seconds: number, transcript?: VoiceTranscript, waveform = bars): ChatMedia => {
+  const full = tone(seconds, waveform);
+  return { kind: "audio", width: 1, height: 1, duration: seconds, waveform, mime: "audio/wav", filename: "Voice message.wav", local: { full }, ...(transcript ? { transcript } : {}) };
 };
 const chat: Conversation = { id: "preview-voice", personIds: ["lena"], title: "Lena", unread: 0, messages: [] };
 const message = (id: string, media: ChatMedia[], extra: Partial<Message> = {}): Message => ({ id, authorId: "lena", text: "", time: "14:05", media, ...extra });
@@ -48,6 +48,8 @@ export const variants = {
     chat, message: message("pdf", [{ kind: "file", width: 1, height: 1, ...sample, thumbnail: true,
       local: { full: pdfPreview.url, thumb: firstPage }, summary: ["The workshop starts at 10:00 on Saturday."] }]), onOpen,
   },
+  pauses: { chat, message: message("v-pauses", [voice(10, { text: "One. Two. Three.", lang: "en" },
+    [160, 0, 0, 0, 0, 0, 0, 180, 0, 200])]), onOpen },
   summary: {
     chat, message: message("v-summary", [voice(12, long)]), onOpen,
     voiceSummaries: { 0: ["Friday’s workshop moves to the big room.", "Bring the lamp and soldering station.", "Setup starts at five."] },

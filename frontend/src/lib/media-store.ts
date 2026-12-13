@@ -14,6 +14,9 @@
  * Every IndexedDB access is wrapped: without IndexedDB (private windows, blocked storage, an
  * evicted database) the app works as before, loading from the server each time.
  */
+import type { VoiceSlot } from "./voice-playback";
+import type { SilenceCut } from "./voice-silence";
+
 export type StoredPart = "thumb" | "feed" | "full";
 
 /** What the store knows about one kept part, without decrypting it. */
@@ -58,6 +61,7 @@ export interface MediaUsage {
 const DB = "socialhub-media-v1";
 const PARTS = "parts";
 const KEYS = "keys";
+const VOICE_MAPS = "voice-maps";
 export const partKey = (chat: string, message: string, index: number, part: string) => `${chat}/${message}/${index}/${part}`;
 const itemPrefix = (chat: string, message: string, index: number) => `${chat}/${message}/${index}/`;
 
@@ -65,11 +69,14 @@ let opened: Promise<IDBDatabase> | null = null;
 function db(): Promise<IDBDatabase> {
   opened ??= new Promise<IDBDatabase>((resolve, reject) => {
     try {
-      const request = indexedDB.open(DB, 1);
-      request.onupgradeneeded = () => {
-        const store = request.result.createObjectStore(PARTS, { keyPath: "key" });
-        store.createIndex("chat", "chat");
-        request.result.createObjectStore(KEYS);
+      const request = indexedDB.open(DB, 2);
+      request.onupgradeneeded = ({ oldVersion }) => {
+        if (oldVersion < 1) {
+          const store = request.result.createObjectStore(PARTS, { keyPath: "key" });
+          store.createIndex("chat", "chat");
+          request.result.createObjectStore(KEYS);
+        }
+        request.result.createObjectStore(VOICE_MAPS);
       };
       request.onsuccess = () => {
         // Deleting the database (sign out, Delete account) must not wait for this tab.
@@ -146,6 +153,49 @@ export async function getMedia(chat: string, message: string, index: number, par
   }
 }
 
+// These derived timings follow the media vault lifecycle, without counting as downloaded audio.
+type VoiceMapRow = Pick<Row, "iv" | "sealed">;
+const voiceMapId = (slot: VoiceSlot) => partKey(slot.chatId, slot.messageId, slot.index, "silence-v1");
+const mapContext = (slot: VoiceSlot, digest: string) => new TextEncoder().encode(`${voiceMapId(slot)}:${digest}`);
+
+export async function getVoiceSilenceMap(slot: VoiceSlot, digest: string): Promise<SilenceCut[] | undefined> {
+  if (!mediaStoreAvailable()) return;
+  try {
+    const row = await run<VoiceMapRow | undefined>([VOICE_MAPS], "readonly", (t) => t.objectStore(VOICE_MAPS).get(voiceMapId(slot)));
+    if (!row) return;
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: row.iv, additionalData: mapContext(slot, digest) }, await key(), row.sealed);
+    return JSON.parse(new TextDecoder().decode(plain));
+  } catch {
+    return undefined;
+  }
+}
+
+export async function putVoiceSilenceMap(slot: VoiceSlot, digest: string, cuts: SilenceCut[]) {
+  if (!mediaStoreAvailable()) return;
+  try {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: mapContext(slot, digest) },
+      await key(), new TextEncoder().encode(JSON.stringify(cuts)));
+    await run([VOICE_MAPS], "readwrite", (t) => { t.objectStore(VOICE_MAPS).put({ iv, sealed }, voiceMapId(slot)); });
+  } catch {
+    // When storage is unavailable, analysis can still be used by the current player.
+  }
+}
+
+export async function deleteVoiceSilenceMaps(chat: string, message?: string) {
+  if (!mediaStoreAvailable()) return;
+  const prefix = message ? `${chat}/${message}/` : `${chat}/`;
+  await run([VOICE_MAPS], "readwrite", (t) => {
+    const request = t.objectStore(VOICE_MAPS).openKeyCursor(IDBKeyRange.bound(prefix, `${prefix}\uffff`));
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      t.objectStore(VOICE_MAPS).delete(cursor.key);
+      cursor.continue();
+    };
+  }).catch(() => {});
+}
+
 async function metas(chat?: string): Promise<StoredMeta[]> {
   if (!mediaStoreAvailable()) return [];
   try {
@@ -199,6 +249,7 @@ export async function deleteStoredItem(chat: string, message: string, index: num
 
 /** Delete every kept photo of one chat from this browser only. */
 export async function deleteStoredChat(chat: string) {
+  await deleteVoiceSilenceMaps(chat);
   await remove((await metas(chat)).map(({ key }) => key));
 }
 
@@ -206,7 +257,11 @@ export async function deleteStoredChat(chat: string) {
 export async function clearMediaStore() {
   if (!mediaStoreAvailable()) return;
   try {
-    await run([PARTS, KEYS], "readwrite", (t) => { t.objectStore(PARTS).clear(); t.objectStore(KEYS).clear(); });
+    await run([PARTS, KEYS, VOICE_MAPS], "readwrite", (t) => {
+      t.objectStore(PARTS).clear();
+      t.objectStore(KEYS).clear();
+      t.objectStore(VOICE_MAPS).clear();
+    });
   } catch {
     // Nothing kept.
   }

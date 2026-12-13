@@ -80,6 +80,19 @@
   background: color-mix(in srgb, var(--ink) 9%, transparent);
   color: var(--ink);
 }
+.cf-silence[data-component="ChatFiles"] {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 1.6rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--ink);
+}
+.cf-silence[data-component="ChatFiles"][aria-pressed="true"] {
+  color: var(--accent);
+}
 .cf-voice-message[data-component="ChatFiles"] {
   grid-column: 1 / -1;
   min-width: 0;

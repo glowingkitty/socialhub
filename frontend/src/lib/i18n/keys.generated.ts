@@ -1068,6 +1068,7 @@ export interface MessageParams {
   "chats.setReminder": undefined;
   "chats.sharePlace": undefined;
   "chats.signUp": undefined;
+  "chats.skipVoicePauses": undefined;
   "chats.slideToCancel": undefined;
   "chats.someone": undefined;
   "chats.soundOff": undefined;
@@ -1122,8 +1123,10 @@ export interface MessageParams {
   "chats.viewProfile": undefined;
   "chats.voiceExpired": undefined;
   "chats.voiceNotHere": undefined;
+  "chats.voiceOriginalPauses": undefined;
   "chats.voicePaused": undefined;
   "chats.voicePausedInterrupted": undefined;
+  "chats.voicePausesSkipped": undefined;
   "chats.voicePositionValue": { "time": string | number; "duration": string | number };
   "chats.voiceRecovered": undefined;
   "chats.voiceRequested": undefined;

@@ -138,3 +138,28 @@ test('the sparkle summary toggles to the full transcript and back with the keybo
   await expect(label).toBeVisible();
   await expect(transcript).toHaveCount(0);
 });
+
+test('shortens a long pause, preserves the short one and can replay the original', async ({ page }) => {
+  await preview(page, 'ChatFiles', 'pauses');
+  const audio = page.locator('.cf-voice audio');
+  const pauseSetting = page.getByRole('button', { name: 'Skip pauses' });
+  const position = page.getByRole('slider', { name: 'Voice message position' });
+  const duration = () => audio.evaluate((element: HTMLAudioElement) => element.duration);
+
+  await page.getByRole('button', { name: 'Play voice message' }).click();
+  await expect(pauseSetting).toHaveAttribute('aria-pressed', 'true');
+  await expect(audio).toHaveJSProperty('paused', false);
+  await expect.poll(duration).toBeCloseTo(4.5, 1);
+  await expect(position).toHaveAttribute('aria-valuemax', '5');
+  await page.getByRole('button', { name: 'Playback speed 1×' }).click();
+  await expect(audio).toHaveJSProperty('playbackRate', 1.5);
+
+  await pauseSetting.press('Enter');
+  await expect(pauseSetting).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(duration).toBeCloseTo(10, 2);
+  await expect(position).toHaveAttribute('aria-valuemax', '10');
+  await position.press('Home');
+  await page.getByRole('button', { name: 'Play voice message' }).click();
+  await expect(audio).toHaveJSProperty('playbackRate', 1.5);
+  await expect(audio).toHaveJSProperty('paused', false);
+});
