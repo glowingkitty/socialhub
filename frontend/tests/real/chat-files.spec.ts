@@ -272,19 +272,19 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     await a.locator(".composer-action-toggle").click();
     await expect(a.getByRole('button', { name: 'File' })).toHaveAttribute('aria-disabled', 'true');
 
-    // Ben's Chats: where he met Ana, in the list and the header; search finds it; Ana never sees it.
+    // Ben's Chats show where he met Ana in the list and search. The headers show only the names.
     await b.goto('/#chats');
     await opened(b);
     const benRow = b.getByRole('button', { name: new RegExp(`^Open conversation with ${ana}`) }).first();
     await expect(benRow.locator('.met')).toHaveText('· Zebra Loft Testplace', { timeout: 60_000 });
     await benRow.click();
-    await expect(b.locator('.chat-header').last().locator('.partner small')).toContainText('Met at Zebra Loft Testplace');
+    await expect(b.locator('.chat-header').last().locator('.partner')).toHaveText(ana);
     await b.goto('/#chats');
     await opened(b);
     await b.keyboard.press('Control+f');
     await b.getByRole('textbox', { name: 'Search chats', exact: true }).fill('Zebra Loft');
     await expect(b.locator('.chat-item').filter({ hasText: ana })).toBeVisible();
-    await expect(a.locator('.chat-header').last().locator('.partner small')).toContainText('Met at Zebra Loft Testplace');
+    await expect(a.locator('.chat-header').last().locator('.partner')).toHaveText(ben);
     expect(benRequests.filter((r) => /Zebra Loft|Zebra%20Loft|Zebra\+Loft/.test(r))).toEqual([]);
   } finally {
     for (const c of contexts) await c.close();

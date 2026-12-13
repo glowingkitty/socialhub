@@ -1,7 +1,6 @@
 /**
  * Where you met someone, shown in Chats to help remember who they are (Marco, 30 Nov 2026;
- * docs/specs/chat-where-met.md): the chat list ("Dave · X-Sign") and the open chat's header
- * ("Met at X-Sign · View profile"), and Chats search matches it.
+ * docs/specs/chat-where-met.md): the chat list ("Dave · X-Sign") and Chats search.
  *
  * It is your own private note about the contact: read on this device only, from the private record
  * linked to their profile (the end-to-end encrypted contact from the connect flow, or edited later)

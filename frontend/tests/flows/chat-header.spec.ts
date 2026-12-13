@@ -14,12 +14,22 @@ for (const chat of [/^Open conversation with Christopher/, /^Open conversation w
     const name = await box('.partner strong');
     const centre = (b: { y: number; height: number }) => b.y + b.height / 2;
     expect(Math.abs(centre(back) - centre(avatar))).toBeLessThanOrEqual(2);
-    // The name block is centred with the avatar (the name may have a second line under it).
-    expect(name.y).toBeGreaterThanOrEqual(avatar.y - 1);
+    expect(Math.abs(centre(name) - centre(avatar))).toBeLessThanOrEqual(2);
+    const partner = header.locator('.partner');
+    const group = chat.source.includes('Friday');
+    await expect(partner).toHaveText(group ? 'Friday Makers' : 'Christopher');
+    await expect(header.getByRole('button', { name: 'Chat info' })).toBeVisible();
+    await expect(header.locator('.chat-call:not(.chat-more)')).toBeVisible();
     // Left-aligned: the avatar starts right after the back link, not towards the middle.
     expect(avatar.x - (back.x + back.width)).toBeGreaterThan(0);
     expect(avatar.x - (back.x + back.width)).toBeLessThanOrEqual(24);
     // Voice and video call buttons, when there are any, on the same line.
     for (const call of await header.locator('.chat-call').all())
       expect(Math.abs(centre((await call.boundingBox())!) - centre(avatar))).toBeLessThanOrEqual(2);
+    if (!group) {
+      await expect(partner).toHaveAccessibleName('Christopher');
+      await partner.locator('img').click();
+      const profile = page.getByRole('region', { name: 'Profile details' });
+      await expect(profile.getByRole('button', { name: /You met at xHain Hack & Makespace/ })).toBeVisible();
+    }
   });

@@ -1312,27 +1312,7 @@ export default function ChatsPage({
                     alt={""}
                     className={["sc-chatspage"].filter(Boolean).join(" ")}
                   />
-                  <span className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                    <strong
-                      className={["sc-chatspage"].filter(Boolean).join(" ")}
-                    >
-                      {selected.title}
-                    </strong>
-                    <small
-                      className={["sc-chatspage"].filter(Boolean).join(" ")}
-                    >
-                      {isGroup(selected) ? (
-                        t("groups.headerMembers", { count: selected.personIds.length + 1 })
-                      ) : selected.request?.state === "pending" ? (
-                        <span className="sc-chatspage request-status" data-testid="request-chat-status">{t("chats.requestPending", { name: selected.title.trim().split(/\s+/)[0] })}</span>
-                      ) : chatMetAt(selected) ? (
-                        <>
-                          <span className="sc-chatspage met">{t("chats.metAt", { place: chatMetAt(selected)! })}</span>
-                          <span className="sc-chatspage view-profile"> · {t("chats.viewProfile")}</span>
-                        </>
-                      ) : t("chats.viewProfile")}
-                    </small>
-                  </span>
+                  <strong className="sc-chatspage">{selected.title}</strong>
                 </a>
                 {/* Top right (owner, 5 Dec 2026, like Telegram): "…" opens the chat info page,
                     then the one call button, rightmost (tap: voice, hold: video). */}

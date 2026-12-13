@@ -122,7 +122,6 @@ test('People lists public profiles by city distance; message requests: guest blo
   await composer.fill(text);
   await se.page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(se.page.getByTestId('request-chat-waiting')).toHaveText(`Request sent · waiting for Ro. You can write more once they accept.`, { timeout: 30_000 });
-  await expect(se.page.getByTestId('request-chat-status')).toHaveText('Request sent · waiting for Ro');
   await expect(se.page.locator('[data-component=MessageBubble]').filter({ hasText: text }).first()).toBeVisible();
   await expect(composer).toHaveCount(0);
   await se.page.screenshot({ path: test.info().outputPath('sender-chat-waiting.png') });

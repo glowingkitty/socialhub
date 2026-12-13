@@ -1,12 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Marco, 30 Nov 2026 (docs/specs/chat-where-met.md): Chats show where you met someone,
-// your private note about the contact, to help remember who they are. The chat list: a muted
-// "· place" after the name; the open chat's header: "Met at … · View profile"; only when saved,
-// never for groups; search finds chats by it; it never travels anywhere.
+// The chat list and search use the private meeting note (docs/specs/chat-where-met.md).
 const row = (page: Page, name: RegExp) => page.getByRole('button', { name }).first();
 
-test('the chat list and header show where you met; nothing for others or groups; search finds it', async ({ page }) => {
+test('only the chat list and search show where you met', async ({ page }) => {
   const bodies: string[] = [];
   page.on('request', (request) => bodies.push(request.url() + ' ' + (request.postData() ?? '')));
   await page.goto('/#chats');
@@ -23,11 +20,7 @@ test('the chat list and header show where you met; nothing for others or groups;
 
   await christopher.click();
   const header = page.locator('.chat-header').last();
-  await expect(header.locator('.partner small')).toContainText('Met at xHain Hack & Makespace');
-  // Phones keep "View profile" after it; wide screens show where you met alone (as before, no
-  // "View profile" line there).
-  if (page.viewportSize()!.width < 900) await expect(header.getByText('· View profile')).toBeVisible();
-  else await expect(header.getByText('· View profile')).toBeHidden();
+  await expect(header.locator('.partner')).toHaveText('Christopher');
 
   // Search matches the place: "Garden" finds Lena, not Christopher.
   await page.goto('/#chats');
@@ -54,9 +47,8 @@ test('on narrow screens the place truncates to one line and the name stays whole
       nameWhole: name.scrollWidth <= name.clientWidth, rowFits: el.scrollWidth <= el.clientWidth + 1 };
   });
   expect(look).toEqual({ truncated: true, oneLine: true, nameWhole: true, rowFits: true });
-  // The header line truncates "Met at …" and keeps "View profile".
   await lena.click();
-  const small = page.locator('.chat-header').last().locator('.partner small');
-  await expect(small).toContainText('View profile');
-  expect(await small.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  const header = page.locator('.chat-header').last();
+  await expect(header.getByRole('link', { name: 'Lena', exact: true })).toBeVisible();
+  expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });
