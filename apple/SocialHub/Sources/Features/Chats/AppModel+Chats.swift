@@ -16,7 +16,8 @@ struct NotificationChatPresentation {
 
 extension AppModel {
     func conversation(_ id: String) -> Conversation? {
-        state.conversations.first { $0.id == id }
+        guard let chat = state.conversations.first(where: { $0.id == id }) else { return nil }
+        return guest.live?.applyingPendingReactions(to: chat) ?? chat
     }
 
     /// The first other person of a conversation (chat header and profile link).

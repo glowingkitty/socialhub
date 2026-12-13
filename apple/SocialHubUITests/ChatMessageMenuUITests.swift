@@ -1,0 +1,199 @@
+// The same menu flow runs on iPhone, iPad and the native Mac app.
+import XCTest
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
+
+final class ChatMessageMenuUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    func testHeartTogglesAndTheMenuCanBeDismissedRepeatedly() {
+        let app = launchChat()
+        defer { app.terminate() }
+        let menu = dialog(app)
+        let message = row(app, "m3")
+        openMenu(message, app)
+        let heart = app.buttons["Heart"]
+        activate(heart)
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+        let chip = message.buttons["chat-reaction-❤️"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 5))
+        XCTAssertTrue(chip.label.contains("Remove your"))
+        snapshot(app, "chat-reaction-added")
+
+        openMenu(message, app)
+        XCTAssertTrue(heart.isSelected)
+        activate(heart)
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(chip.waitForNonExistence(timeout: 5))
+
+        for _ in 0..<3 {
+            openMenu(message, app)
+            dismissOutside(app)
+            XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+            XCTAssertEqual(app.state, .runningForeground)
+        }
+
+        openMenu(message, app)
+        #if os(macOS)
+        app.typeKey(.escape, modifierFlags: [])
+        #else
+        let start = outsidePoint(app)
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 100)))
+        #endif
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+        openMenu(message, app)
+        activate(app.buttons["Choose another emoji"])
+        XCTAssertTrue(app.textFields["Search emoji"].waitForExistence(timeout: 5))
+        dismissOutside(app)
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    func testMessageMenuActionsAndSelection() {
+        let app = launchChat()
+        defer { app.terminate() }
+        let menu = dialog(app)
+        let message = row(app, "m3")
+
+        func action(_ id: String) {
+            openMenu(message, app)
+            activate(app.buttons["message-action-\(id)"])
+        }
+
+        action("reply")
+        let reply = app.buttons["chat-reply-preview"]
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        activate(app.buttons["Dismiss reply"])
+        action("copy")
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+        #if os(macOS)
+        let clipboard = NSPasteboard.general.string(forType: .string)
+        #else
+        let clipboard = UIPasteboard.general.string
+        #endif
+        XCTAssertTrue(clipboard?.contains("I’ll save you a seat") == true)
+
+        action("pin")
+        let pin = app.buttons["chat-message-pin"]
+        XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        action("unpin")
+        XCTAssertTrue(pin.waitForNonExistence(timeout: 5))
+
+        action("select-text")
+        let selected = app.descendants(matching: .any)["selected-message-text"].firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        dismissOutside(app)
+        XCTAssertTrue(selected.waitForNonExistence(timeout: 5))
+
+        action("select")
+        let incoming = message.buttons["chat-message-check"]
+        let outgoing = row(app, "m2").buttons["chat-message-check"]
+        XCTAssertTrue(incoming.waitForExistence(timeout: 5))
+        XCTAssertTrue(incoming.isSelected)
+        XCTAssertEqual(incoming.frame.minX, outgoing.frame.minX, accuracy: 1)
+        activate(outgoing)
+        XCTAssertTrue(outgoing.isSelected)
+        activate(app.buttons["Cancel"])
+
+        action("forward")
+        XCTAssertTrue(app.textFields["Search chats"].waitForExistence(timeout: 5))
+        activate(app.buttons["Lena"].firstMatch)
+        activate(app.buttons["Forward"])
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+
+        action("delete")
+        activate(app.buttons["Delete for me"])
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(message.waitForNonExistence(timeout: 5))
+
+        let field = app.descendants(matching: .any)["message-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        activate(field)
+        field.typeText("Check the editable message")
+        activate(app.buttons["send-message"])
+        let text = app.descendants(matching: .any).matching(identifier: "message-text")
+            .matching(NSPredicate(format: "label CONTAINS %@", "Check the editable message")).firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        openMenu(text, app, ownText: true)
+        activate(app.buttons["message-action-edit"])
+        let edit = app.descendants(matching: .any)["chat-message-edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        activate(edit)
+        edit.typeText(" updated")
+        activate(app.buttons["Save edit"])
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+        let updated = app.descendants(matching: .any).matching(identifier: "message-text")
+            .matching(NSPredicate(format: "label CONTAINS %@", "updated")).firstMatch
+        XCTAssertTrue(updated.waitForExistence(timeout: 5))
+        openMenu(updated, app, ownText: true)
+        activate(app.buttons["message-action-delete"])
+        activate(app.buttons["Delete for everyone"])
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["deleted-message"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    private func launchChat() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                               "-SHAppearance", "light", "-SHSection", "chats", "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        let chat = app.buttons["chat-christopher"]
+        XCTAssertTrue(chat.waitForExistence(timeout: 10))
+        activate(chat)
+        let prompt = app.buttons["notification-ask-not-now"]
+        if prompt.exists { activate(prompt) }
+        return app
+    }
+
+    private func row(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any)["chat-message-row-\(id)"].firstMatch
+    }
+
+    private func dialog(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["chat-message-dialog"].firstMatch
+    }
+
+    private func openMenu(_ row: XCUIElement, _ app: XCUIApplication, ownText: Bool = false) {
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        let point = ownText ? row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            : row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 32, dy: 0))
+        #if os(macOS)
+        point.rightClick()
+        #else
+        point.press(forDuration: 0.62)
+        #endif
+        XCTAssertTrue(dialog(app).waitForExistence(timeout: 5))
+    }
+
+    private func outsidePoint(_ app: XCUIApplication) -> XCUICoordinate {
+        let screen = app.descendants(matching: .any)["chat-screen"].firstMatch
+        return screen.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.12))
+    }
+
+    private func dismissOutside(_ app: XCUIApplication) {
+        #if os(macOS)
+        outsidePoint(app).click()
+        #else
+        outsidePoint(app).tap()
+        #endif
+    }
+
+    private func activate(_ element: XCUIElement) {
+        #if os(macOS)
+        element.click()
+        #else
+        element.tap()
+        #endif
+    }
+
+    private func snapshot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

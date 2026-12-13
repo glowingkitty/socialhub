@@ -8,7 +8,7 @@ struct OverlayBackdrop: View {
     let close: () -> Void
 
     var body: some View {
-        Group {
+        ZStack {
             if let focusedRect {
                 material.mask {
                     GeometryReader { proxy in
@@ -19,12 +19,14 @@ struct OverlayBackdrop: View {
                         .fill(style: FillStyle(eoFill: true))
                     }
                 }
+                .allowsHitTesting(false)
             } else {
-                material.ignoresSafeArea()
+                material.ignoresSafeArea().allowsHitTesting(false)
             }
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture(perform: close)
         }
-        .contentShape(Rectangle())
-        .onTapGesture(perform: close)
         .accessibilityHidden(true)
     }
 

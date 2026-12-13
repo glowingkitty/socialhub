@@ -580,6 +580,7 @@ targets:
       # The two-device call check runs on the Mac app too (apple/scripts/device-call-pair.sh).
       - path: SocialHubUITests/LiveCallPairUITests.swift
       - path: SocialHubUITests/CommunityReviewUITests.swift
+      - path: SocialHubUITests/ChatMessageMenuUITests.swift
       - path: SocialHubUITests/ComposerSurfaceUITests.swift
       - path: SocialHubUITests/ImageCropGestureUITests.swift
     dependencies:

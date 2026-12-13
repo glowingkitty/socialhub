@@ -11,6 +11,8 @@ EARLY_UI_TESTS = {
         "PostComposerUITests/testOpeningPostsFromChatsRendersTheComposerToolbar",
         "ChatsUITests/testNotificationTapOpensExactChatOnColdLaunch",
         "ChatsUITests/testNotificationTapOpensExactChatWhenAppIsAlreadyRunning",
+        "ChatMessageMenuUITests/testHeartTogglesAndTheMenuCanBeDismissedRepeatedly",
+        "ChatMessageMenuUITests/testMessageMenuActionsAndSelection",
         "ComposerSurfaceUITests/testChatAndPostFieldSurfacesInLightAndDark",
         "ComposerSurfaceUITests/testChatLocationOpensAndSharesFromTheBottomSheet",
         "ComposerSurfaceUITests/testSendRemainsTappableWithSchedulingTipVisible",
@@ -33,6 +35,8 @@ EARLY_UI_TESTS = {
     ],
     "SocialHubMacUITests": [
         "ChatPDFUITests/testPDFPreviewOpensAndPages",
+        "ChatMessageMenuUITests/testHeartTogglesAndTheMenuCanBeDismissedRepeatedly",
+        "ChatMessageMenuUITests/testMessageMenuActionsAndSelection",
         "ComposerSurfaceUITests/testChatAndPostFieldSurfacesInLightAndDark",
         "ComposerSurfaceUITests/testChatLocationOpensAndSharesFromTheBottomSheet",
         "ComposerSurfaceUITests/testSendRemainsTappableWithSchedulingTipVisible",
@@ -106,10 +110,11 @@ def main():
             common.extend(("-project", device["project"]))
         settings = device.get("settings", ["CODE_SIGNING_ALLOWED=NO"])
         if mode == "apple-ui" and name == "iphone" and target:
-            # Check both TestFlight stack-overflow paths in the optimized app.
+            # Check the reported launch, Posts, and message-menu paths in the optimized app.
             release_launch = [*common, "-configuration", "Release", "-derivedDataPath", str(output / "iphone-release"),
                               "test", f"-only-testing:{target}/ShellUITests/testColdLaunchReachesTheAppShell",
                               f"-only-testing:{target}/PostComposerUITests/testOpeningPostsFromChatsRendersTheComposerToolbar",
+                              f"-only-testing:{target}/ChatMessageMenuUITests/testHeartTogglesAndTheMenuCanBeDismissedRepeatedly",
                               "-resultBundlePath", str(output / "iphone-release-launch.xcresult"),
                               "-parallel-testing-enabled", "NO", *settings]
         if key not in builds:
@@ -132,7 +137,7 @@ def main():
                 selection.extend(f"-skip-testing:{case}" for case in early)
             suites.append((name, common, derived, target, selection, settings))
     if release_launch and run(release_launch):
-        failures.append("iphone: Release cold launch and Posts")
+        failures.append("iphone: Release launch, Posts and message menu")
     for name, common, derived, target, selection, settings in suites:
         if run_tests(common, derived, selection, output / f"{name}.xcresult", settings):
             failures.append(f"{name}: {target}")

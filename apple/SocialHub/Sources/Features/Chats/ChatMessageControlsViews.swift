@@ -110,6 +110,7 @@ struct ChatMessageControlSheet: View {
     let reply: (Message) -> Void
     let select: (Message) -> Void
     let selectText: (Message) -> Void
+    let react: (Message, String, Bool) -> Void
     let submit: (ChatMessageAction) async throws -> Void
     let forward: ([Message], Set<String>) async throws -> Void
     @State private var menuHeight: CGFloat = 340
@@ -119,6 +120,9 @@ struct ChatMessageControlSheet: View {
     @State private var destinations: Set<String> = []
     @State private var busy = false
     @State private var error: String?
+    #if os(macOS)
+    @FocusState private var menuFocused: Bool
+    #endif
 
     private let quick = [("❤️", L10n.Chats.reactionHeart), ("👍", L10n.Chats.reactionThumbsUp), ("😂", L10n.Chats.reactionLaugh), ("😮", L10n.Chats.reactionWow), ("😢", L10n.Chats.reactionSad)]
     private func message(_ id: String) -> Message? { chat.messages.first { $0.id == id } }
@@ -150,21 +154,17 @@ struct ChatMessageControlSheet: View {
                     let proposedTop = beside ? anchor.minY : room < 96 ? size.height - 8 - height
                         : (toLowerSide ? below : above - height)
                     let top = min(max(8, proposedTop), max(8, size.height - height - 8))
-                    OverlayBackdrop(tint: Color.black.opacity(0.15), focusedRect: anchor) {
-                        if !busy { close() }
-                    }
+                    OverlayBackdrop(tint: Color.black.opacity(0.15), focusedRect: anchor, close: close)
                     ViewThatFits(in: .vertical) {
                         measuredCard
                         ScrollView { measuredCard }.scrollBounceBehavior(.basedOnSize)
                     }
-                    .frame(width: width)
-                    .frame(maxHeight: limit)
-                    .padding(.leading, left)
-                    .padding(.top, top)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(width: width, height: height)
+                    .contentShape(Rectangle())
+                    .position(x: left + width / 2, y: top + height / 2)
                 }
             } else {
-                OverlayBackdrop(tint: Color.black.opacity(0.35)) { if !busy { close() } }
+                OverlayBackdrop(tint: Color.black.opacity(0.35), close: close)
                 ViewThatFits(in: .vertical) {
                     card
                     ScrollView { card }.scrollBounceBehavior(.basedOnSize)
@@ -177,7 +177,19 @@ struct ChatMessageControlSheet: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-message-dialog")
         .onAppear { if case let .edit(id) = panel { edited = message(id)?.text ?? "" } }
-        .onKeyPress(.escape) { if !busy { close() }; return .handled }
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+            let down = value.translation.height
+            if isActions && down > 48 && down > abs(value.translation.width) * 1.35 { close() }
+        })
+        .accessibilityAction(.escape, close)
+        #if os(macOS)
+        .focusable(isActions)
+        .focusEffectDisabled()
+        .focused($menuFocused)
+        .onAppear { if isActions { menuFocused = true } }
+        .onExitCommand(perform: close)
+        #endif
+        .onKeyPress(.escape) { close(); return .handled }
     }
 
     private var isActions: Bool { if case .actions = panel { return true }; return false }
@@ -255,13 +267,16 @@ struct ChatMessageControlSheet: View {
             }.disabled(busy)
         case let .reaction(id, emoji):
             title("Reactions")
-            if let reaction = message(id)?.details?.reactions?.first(where: { $0.id == emoji }) {
+            if let message = message(id), let reaction = message.details?.reactions?.first(where: { $0.id == emoji }) {
                 ForEach(reaction.people) { person in
                     Text("\(emoji) \(person.id == "me" ? "You" : model.person(person.id)?.name ?? person.name)")
                         .font(.lexend(14))
                 }
                 if reaction.mine {
-                    ChatControlButton(title: L10n.Chats.removeMyReaction) { perform { try await submit(.react(id, emoji, false)) } }
+                    ChatControlButton(title: L10n.Chats.removeMyReaction) {
+                        close()
+                        react(message, emoji, false)
+                    }
                 }
             }
         }
@@ -273,7 +288,7 @@ struct ChatMessageControlSheet: View {
                 ForEach(quick.indices, id: \.self) { index in
                     let (emoji, name) = quick[index]
                     let active = message.details?.reactions?.contains { $0.emoji == emoji && $0.mine } ?? false
-                    Button { react(message, emoji) } label: {
+                    Button { toggleReaction(message, emoji) } label: {
                         Text(emoji).font(.system(size: 22))
                             .frame(width: 38, height: 38)
                             .background(Circle().fill(active ? theme.surfaceStrong : Color.clear))
@@ -294,7 +309,7 @@ struct ChatMessageControlSheet: View {
                     ScrollView {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 36))]) {
                             ForEach(Array(EmojiLookup.search(query, in: model.fixtures.emojiCategories).prefix(100)), id: \.char) { item in
-                                ChatControlButton(title: item.char) { react(message, item.char) }.accessibilityLabel(item.name)
+                                ChatControlButton(title: item.char) { toggleReaction(message, item.char) }.accessibilityLabel(item.name)
                             }
                         }
                     }
@@ -350,9 +365,10 @@ struct ChatMessageControlSheet: View {
         .accessibilityIdentifier("message-action-\(icon.rawValue)")
     }
 
-    private func react(_ message: Message, _ emoji: String) {
+    private func toggleReaction(_ message: Message, _ emoji: String) {
         let own = message.details?.reactions?.contains { $0.emoji == emoji && $0.mine } ?? false
-        perform { try await submit(.react(message.id, emoji, !own)) }
+        close()
+        react(message, emoji, !own)
     }
 }
 

@@ -241,13 +241,37 @@ test('encrypted message actions and media lifetimes across three browser context
     await expect(page.getByRole('button', { name: 'Jump to pinned message' })).toContainText('Meet by the red gate');
     await page.getByRole('button', { name: 'Jump to pinned message' }).click();
     await expect(row(page, 'Meet by the red gate')).toBeInViewport();
-    await action(row(bobPage, 'Meet by the red gate'), 'Heart');
-    await expect(row(bobPage, 'Meet by the red gate').getByRole('button', { name: 'Remove your ❤️ reaction (1)' })).toBeVisible();
+    const sendReaction = /\/chats\/[^/]+\/messages(?:\?.*)?$/;
+    let sent!: () => void;
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { sent = resolve; });
+    const reply = new Promise<void>((resolve) => { release = resolve; });
+    const mine = row(bobPage, 'Meet by the red gate').getByRole('button', { name: 'Remove your ❤️ reaction (1)' });
+    const bobMenu = bobPage.getByRole('dialog', { name: 'Message actions' });
+    await bobPage.context().route(sendReaction, async (route) => {
+      if (route.request().method() === 'POST') { sent(); await reply; }
+      await route.continue();
+    });
+    try {
+      await action(row(bobPage, 'Meet by the red gate'), 'Heart');
+      await pending;
+      await expect(mine).toBeVisible();
+      await expect(bobMenu).toHaveCount(0);
+      await expect(row(page, 'Meet by the red gate').getByRole('button', { name: /1 reactions/ })).toHaveCount(0);
+      await row(bobPage, 'Meet by the red gate').click({ button: 'right' });
+      await expect(bobMenu.getByRole('button', { name: 'Heart' })).toHaveAttribute('aria-pressed', 'true');
+      await bobPage.keyboard.press('Escape');
+      await expect(bobMenu).toHaveCount(0);
+    } finally {
+      release();
+      await bobPage.context().unroute(sendReaction);
+    }
     const heart = row(page, 'Meet by the red gate').getByRole('button', { name: /1 reactions/ });
     await heart.click();
     await expect(page.getByRole('dialog', { name: 'Reactions' })).toContainText(bob.username);
     await page.getByRole('dialog', { name: 'Reactions' }).getByRole('button', { name: 'Close' }).click();
-    await row(bobPage, 'Meet by the red gate').getByRole('button', { name: 'Remove your ❤️ reaction (1)' }).click();
+    await action(row(bobPage, 'Meet by the red gate'), 'Heart');
+    await expect(mine).toHaveCount(0);
     await expect(heart).toHaveCount(0);
     captions.endStep('A reply jumps to the original. The other account sees an edit, a pin, and a reaction.');
 
@@ -269,12 +293,12 @@ test('encrypted message actions and media lifetimes across three browser context
     await expect(row(carolPage, 'Meet by the red gate').getByText('Forwarded')).toBeVisible();
     await text(page, 'Copy bulk one');
     await text(page, 'Copy bulk two');
-    await action(row(page, 'Copy bulk one'), 'Select');
+    await action(row(page, 'Copy bulk one'), 'Select messages');
     await row(page, 'Copy bulk two').getByRole('checkbox', { name: 'Select message' }).click();
     await page.bringToFront();
     await selection.getByRole('button', { name: 'Copy' }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('Copy bulk one\nCopy bulk two');
-    await action(row(page, 'Copy bulk one'), 'Select');
+    await action(row(page, 'Copy bulk one'), 'Select messages');
     await row(page, 'Copy bulk two').getByRole('checkbox', { name: 'Select message' }).click();
     await selection.getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('button', { name: 'Delete for me' }).click();

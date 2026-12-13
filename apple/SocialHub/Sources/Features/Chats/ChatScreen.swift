@@ -36,7 +36,16 @@ struct ChatScreen: View {
     /// The full-screen viewer of a chat photo or video (ChatMediaViews.swift).
     @State private var viewer: ChatMediaViewerTarget?
     @State private var privateViewer: String?
-    @State private var controls: MessageControlPanel?
+    private struct PresentedControls {
+        var id = UUID()
+        let panel: MessageControlPanel
+    }
+    @State private var activeControls: PresentedControls?
+    private var controls: MessageControlPanel? { activeControls?.panel }
+
+    private func showControls(_ panel: MessageControlPanel?) {
+        activeControls = panel.map { PresentedControls(panel: $0) }
+    }
     @State private var reply: Message?
     @State private var selection: Set<String>?
     @State private var textSelection: String?
@@ -76,7 +85,7 @@ struct ChatScreen: View {
                                       let message = chat.messages.first(where: { message in
                                     anchors[message.id].map { proxy[$0].contains(point) } == true
                                 }) else { return false }
-                                controls = .actions(message.id)
+                                showControls(.actions(message.id))
                                 return true
                             }
                         }
@@ -97,13 +106,13 @@ struct ChatScreen: View {
                             }
                             messageControls(controls, chat: chat, anchor: target,
                                             hasVoiceTranscript: anchors[MessageBubbleBounds.transcript(id)] != nil)
-                                .id(controls)
+                                .id(activeControls?.id)
                         }
                     }
                 }
             if let controls, focusedMessage == nil, let chat = model.conversation(conversationId) {
                 messageControls(controls, chat: chat)
-                    .id(controls)
+                    .id(activeControls?.id)
                     .transition(.opacity.combined(with: .scale(scale: reduced ? 1 : 0.96)))
                     .zIndex(3)
             }
@@ -124,9 +133,12 @@ struct ChatScreen: View {
 
     private func messageControls(_ panel: MessageControlPanel, chat: Conversation, anchor: CGRect? = nil,
                                  hasVoiceTranscript: Bool = false) -> some View {
-        ChatMessageControlSheet(panel: panel, chat: chat, anchor: anchor, hasVoiceTranscript: hasVoiceTranscript, close: { controls = nil },
-                                show: { controls = $0 }, reply: { reply = $0 },
-                                select: { toggleSelected($0.id) }, selectText: { textSelection = $0.id }, submit: { action in
+        let presentation = activeControls?.id
+        return ChatMessageControlSheet(panel: panel, chat: chat, anchor: anchor, hasVoiceTranscript: hasVoiceTranscript,
+                                close: { if activeControls?.id == presentation { showControls(nil) } },
+                                show: { if activeControls?.id == presentation { showControls($0) } },
+                                reply: { reply = $0 }, select: { toggleSelected($0.id) }, selectText: { textSelection = $0.id },
+                                react: sendReaction, submit: { action in
             try await model.runMessageAction(action, in: conversationId)
             if case .hide = action { selection = nil }
             // Cleared from chat info: back to the (now empty) chat.
@@ -150,7 +162,7 @@ struct ChatScreen: View {
             VStack(spacing: 0) {
                 if infoOpen, let chat = model.conversation(conversationId) {
                     ChatInfoView(chat: chat, back: closeInfo, openProfile: viewProfile, openMedia: openMedia,
-                                 clear: { controls = .clear }, disappearing: { disappearingOpen = true })
+                                 clear: { showControls(.clear) }, disappearing: { disappearingOpen = true })
                         .transition(.opacity)
                 } else if let chat = model.conversation(conversationId) {
                     ChatHeader(conversation: chat, partner: model.chatPartner(chat), backTitle: model.breadcrumbTitle,
@@ -176,7 +188,7 @@ struct ChatScreen: View {
                     ChatMessageLog(conversation: chat, width: proxy.size.width,
                                    playInlineVideo: viewer == nil, openMedia: openMedia,
                                    // A request chat is not on the server: nothing to reply to, edit or react.
-                                   showActions: { message in if chat.request == nil { controls = .actions(message.id) } },
+                                   showActions: { message in if chat.request == nil { showControls(.actions(message.id)) } },
                                    showReaction: showReaction, expireMedia: expireMedia,
                                    selection: selection, focusedMessage: focusedMessage, onSelect: toggleSelected,
                                    jumpId: jumpId, jumpCount: jumpCount, jump: jump, firstUnread: firstUnread,
@@ -281,6 +293,7 @@ struct ChatScreen: View {
         // (docs/specs/voice-transcription.md "Summaries"; web: the first capable app that opens it).
         .task(id: model.conversation(conversationId)?.messages.count) { await model.summarizeMissingCalls(conversationId) }
         .onChange(of: conversationId) { previous, _ in
+            showControls(nil)
             textSelection = nil
             stopPlayback(in: previous)
             openConversation()
@@ -301,6 +314,7 @@ struct ChatScreen: View {
         }
         .onChange(of: infoOpen) { _, open in if open { stopPlayback(in: conversationId) } }
         .onDisappear {
+            showControls(nil)
             textSelection = nil
             if scenePhase == .active { stopPlayback(in: conversationId) }
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
@@ -381,7 +395,7 @@ struct ChatScreen: View {
     // MARK: Actions
 
     private func openInfo() {
-        controls = nil
+        showControls(nil)
         selection = nil
         textSelection = nil
         animate(reduced, Motion.small(reduced:)) { infoOpen = true }
@@ -418,12 +432,12 @@ struct ChatScreen: View {
         return HStack(spacing: 5) {
             ChatControlButton(title: L10n.Common.cancel) { selection = nil }
             Text(L10n.Chats.selectedCount(count: messages.count)).font(.lexend(12, .bold)).lineLimit(1)
-            ChatControlButton(title: L10n.Chats.forward) { controls = .forward(messages.map(\.id)) }
+            ChatControlButton(title: L10n.Chats.forward) { showControls(.forward(messages.map(\.id))) }
                 .disabled(messages.isEmpty || !messages.allSatisfy(\.mayForward))
             ChatControlButton(title: L10n.Common.copy) {
                 if Pasteboard.copy(texts.joined(separator: "\n")) { selection = nil; model.notify("Copied") }
             }.disabled(texts.isEmpty)
-            ChatControlButton(title: L10n.Common.delete) { controls = .delete(messages.map(\.id)) }.disabled(messages.isEmpty)
+            ChatControlButton(title: L10n.Common.delete) { showControls(.delete(messages.map(\.id))) }.disabled(messages.isEmpty)
         }
         .padding(6).accessibilityIdentifier("chat-message-selection")
     }
@@ -483,12 +497,18 @@ struct ChatScreen: View {
 
     private func showReaction(_ message: Message, _ reaction: ChatReaction) {
         if reaction.mine {
-            Task { @MainActor in
-                do { try await model.runMessageAction(.react(message.id, reaction.emoji, false), in: conversationId) }
-                catch { model.notify(CoreErrors.message(error, fallback: L10n.Chats.reactionRemoveFailed)) }
-            }
+            sendReaction(message, reaction.emoji, false)
         } else {
-            controls = .reaction(message.id, reaction.emoji)
+            showControls(.reaction(message.id, reaction.emoji))
+        }
+    }
+
+    private func sendReaction(_ message: Message, _ emoji: String, _ active: Bool) {
+        Task { @MainActor in
+            do { try await model.runMessageAction(.react(message.id, emoji, active), in: conversationId) }
+            catch {
+                model.notify(CoreErrors.message(error, fallback: active ? L10n.Chats.messagesUpdateError : L10n.Chats.reactionRemoveFailed))
+            }
         }
     }
 
@@ -1099,6 +1119,7 @@ struct ChatMessageLog: View {
                         ChatControlButton(title: reaction.emoji + " " + L10nFormat.number(reaction.people.count)) { showReaction(message, reaction) }
                             .accessibilityLabel(reaction.mine ? L10n.Chats.a11yRemoveYourReaction(emoji: reaction.emoji, count: L10nFormat.number(reaction.people.count))
                                                               : L10n.Chats.reactionCount(count: reaction.people.count, emoji: reaction.emoji))
+                            .accessibilityIdentifier("chat-reaction-\(reaction.emoji)")
                     }
                 }
                 .padding(.leading, groupSender ? 40 : 0)

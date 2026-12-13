@@ -163,4 +163,13 @@ test("lifting a finger after a long press leaves the message menu open", async (
   await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ id: 2, x: 4, y: 4 }] });
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(menu).toHaveCount(0);
+  await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+  await expect(menu).toBeVisible();
+  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  const panel = (await menu.locator(".chat-message-menu").boundingBox())!;
+  const swipe = { id: 3, x: panel.x + panel.width / 2, y: panel.y + 14 };
+  await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [swipe] });
+  await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...swipe, y: swipe.y + 74 }] });
+  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(menu).toHaveCount(0);
 });

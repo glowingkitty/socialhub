@@ -244,6 +244,29 @@ public final class LiveSession {
     public private(set) var mutuals: [String: [String]]?
     public internal(set) var people: [LivePerson] = []
     public internal(set) var chats: [LiveChat] = []
+    private struct ReactionIntent {
+        let id = UUID()
+        let message: String
+        let emoji: String
+        let active: Bool
+    }
+    private var pendingReactions: [String: [ReactionIntent]] = [:]
+    @ObservationIgnored private var reactionWrites: [String: (id: UUID, task: Task<Void, Error>)] = [:]
+
+    /// Overlay pending reactions for display without persisting an unacknowledged reaction.
+    public func applyingPendingReactions(to source: Conversation) -> Conversation {
+        guard let pending = pendingReactions[source.id] else { return source }
+        var chat = source
+        for intent in pending {
+            guard let index = chat.messages.firstIndex(where: { $0.id == intent.message }),
+                  chat.messages[index].details?.deleted != true else { continue }
+            var detail = chat.messages[index].details ?? ChatMessageDetails()
+            detail.reactions = ChatReaction.applying(intent.emoji, active: intent.active, to: detail.reactions)
+            chat.messages[index].details = detail
+        }
+        return chat
+    }
+
     /// A chat list from the server was applied since this session started (docs/specs/chat-list.md):
     /// until then "no chats" is never shown, only cached rows or skeleton rows.
     public internal(set) var chatsSynced = false
@@ -614,6 +637,9 @@ public final class LiveSession {
         pendingSends = []
         for task in sendTasks.values { task.cancel() }
         sendTasks = [:]
+        for write in reactionWrites.values { write.task.cancel() }
+        reactionWrites = [:]
+        pendingReactions = [:]
         lastEnrolPass = .distantPast
         lastJoinPass = [:]
         joinRequests = [:]
@@ -1955,6 +1981,10 @@ public final class LiveSession {
     }
 
     public func messageAction(_ action: ChatMessageAction, in chatId: String) async throws {
+        if case let .react(message, emoji, active) = action {
+            try await sendReaction(ReactionIntent(message: message, emoji: emoji, active: active), in: chatId)
+            return
+        }
         if case .clear = action {
             // "Clear chat" is for everyone in the chat, on all their devices (core op
             // `chat_clear`, docs/specs/chat-clear.md; web real.ts `chats.clear`).
@@ -1966,6 +1996,30 @@ public final class LiveSession {
         _ = try await call("chat_message_action", ["id": .string(chatId), "action": action.wire])
         try await readChat(chatId)
         onChange?()
+    }
+
+    private func sendReaction(_ intent: ReactionIntent, in chatId: String) async throws {
+        guard let account = status?.accountId else { throw CoreError.accountRequired }
+        pendingReactions[chatId, default: []].append(intent)
+        let previous = reactionWrites[chatId]?.task
+        let task = Task { @MainActor in
+            if let previous { _ = try? await previous.value }
+            defer {
+                pendingReactions[chatId]?.removeAll { $0.id == intent.id }
+                if pendingReactions[chatId]?.isEmpty == true { pendingReactions[chatId] = nil }
+                if reactionWrites[chatId]?.id == intent.id { reactionWrites[chatId] = nil }
+                onChange?()
+            }
+            try Task.checkCancellation()
+            guard status?.accountId == account else { throw CoreError.accountRequired }
+            let action = ChatMessageAction.react(intent.message, intent.emoji, intent.active)
+            _ = try await call("chat_message_action", ["id": .string(chatId), "action": action.wire])
+            try Task.checkCancellation()
+            if status?.accountId == account { try await readChat(chatId) }
+        }
+        reactionWrites[chatId] = (intent.id, task)
+        onChange?()
+        try await task.value
     }
 
     public func forwardMessage(_ id: String, from source: String, to destination: String) async throws {
@@ -2085,6 +2139,9 @@ public final class LiveSession {
         pendingSends = []
         for task in sendTasks.values { task.cancel() }
         sendTasks = [:]
+        for write in reactionWrites.values { write.task.cancel() }
+        reactionWrites = [:]
+        pendingReactions = [:]
         lastEnrolPass = .distantPast
         people = []
         chats = []
