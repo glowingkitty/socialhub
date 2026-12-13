@@ -521,19 +521,6 @@ pub async fn moderate_post_nudged(
         text_owned.push_str(transcript);
     }
     let text = text_owned.as_str();
-    // What the public clip actually says, transcribed on this server (audio_moderation.rs): the
-    // post waits for that verdict, since a modified client could send any transcript.
-    let audio_verdict = if visibility == "public" {
-        match crate::audio_moderation::verdict_for(state, id, &payload["media"]).await? {
-            crate::audio_moderation::AudioCheck::None => None,
-            crate::audio_moderation::AudioCheck::Pending => {
-                return still_pending(state, id, "audio_check_pending").await
-            }
-            crate::audio_moderation::AudioCheck::Done(index, v) => Some((index, v)),
-        }
-    } else {
-        None
-    };
     let collected = collect(state, &payload["media"]).await;
     if collected.as_ref().is_some_and(|c| c.mismatch) {
         // A malicious client: a clean variant over a different picture. Not published, gone.
@@ -729,6 +716,20 @@ pub async fn moderate_post_nudged(
         Outcome::Allow => 0,
         Outcome::Review => 1,
         Outcome::Block => 2,
+    };
+    // What the public clip actually says, transcribed on this server (audio_moderation.rs): unless
+    // the rest already blocks the post, it waits for that verdict, since a modified client could
+    // send any transcript.
+    let audio_verdict = if visibility == "public" && v.outcome != Outcome::Block {
+        match crate::audio_moderation::verdict_for(state, id, &payload["media"]).await? {
+            crate::audio_moderation::AudioCheck::None => None,
+            crate::audio_moderation::AudioCheck::Pending => {
+                return still_pending(state, id, "audio_check_pending").await
+            }
+            crate::audio_moderation::AudioCheck::Done(index, verdict) => Some((index, verdict)),
+        }
+    } else {
+        None
     };
     let (v, audio_flagged) = match audio_verdict {
         Some((index, a)) if severity(a.outcome) > severity(v.outcome) => {
