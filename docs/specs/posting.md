@@ -48,11 +48,34 @@ route or Loud mode. A browser without an available headphone sink falls back to 
 until Loud mode is chosen.
 
 Audio never goes to an outside service (owner decision, 11 Dec 2026). Sightengine checks photos
-and video frames only and never receives audio, and no other provider gets the recording. A post
-for Everyone carries at most the transcript, which goes through the normal text check (Jev) as
-post text: with Include audio on, the composer asks to turn it off before posting to Everyone,
-and the public media validator, the upload-time AI check and the shared core refuse an audio
-clip as public media (tests: `audio_is_never_public_media`, `audio_is_never_sent_to_the_image_check`).
+and video frames only and never receives audio, and no other provider gets the recording
+(tests: `one_public_clip_beside_photos_never_as_an_image`, `audio_is_never_sent_to_the_image_check`).
+
+A post for Everyone may carry its clip (owner decision, 13 Dec 2026):
+
+- The first time an account posts a clip to Everyone, a bottom sheet says "Anyone can hear and
+  download this audio, and voices can be copied by AI." with Post with audio, Post transcript
+  only (the clip is dropped and its transcript joins the post text) and Cancel. The choice is kept
+  per account in the encrypted preferences (`public_post_audio`, synced to the account's devices,
+  with a device copy) and is applied without asking again. Settings → Privacy shows it and "Ask me
+  again" resets it. People I've met and Close friends never see the notice.
+- Before posting, public or private, the author sees and can edit the on-device transcript
+  (Apple speech natively, Whistle on the web). The edited transcript is what the post shows, and
+  for a public post it is checked as post text (Jev).
+- A modified client could send any transcript, so the server checks what a public clip actually
+  says (`audio_moderation.rs`): it transcribes the clip itself with the web's small Whistle model
+  (~17 MB, Apache-2.0, pinned and hash-checked, shipped in the server image) and runs the normal
+  text check on that. The post stays pending until the verdict; the most severe of the post's and
+  the clip's outcomes wins, and a blocked clip is named as the flagged item. Only the verdict and
+  the job's resource use are stored; the text is dropped as soon as the verdict exists and the
+  clip's manifest is cleared from the queue. A clip that cannot be transcribed goes to a person.
+- The work is bounded so it never takes the server over: a queue (`audio_moderation`), one job at
+  a time per worker, a child process at the lowest CPU priority with one thread, a 1 GiB memory
+  limit (`SOCIALHUB_AUDIO_MEMORY_MB`) and a timeout, for clips of at most three minutes.
+  `socialhub-server audio-moderation-usage` prints the measured CPU, wall time and peak memory per
+  minute of audio; `scripts/e2b/bench-audio-moderation.sh` measures them in E2B.
+- Buffer gets the text and the photos or video only, never the clip; the composer says the audio
+  stays on SocialHub when cross-post accounts are selected.
 
 The clip is part of the post: it plays inside the post card after its photos or video, in the
 feed, on the profile, in "Your latest post" and in the full-screen viewer.

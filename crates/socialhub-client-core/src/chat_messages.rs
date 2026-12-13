@@ -375,7 +375,12 @@ impl<T: Transport> Client<T> {
         self.send_chat_body(chat, json!({"text":body,"reply_to":reply}))
     }
 
-    pub fn send_chat_place(&mut self, chat: &str, place: &Value, reply: Option<&str>) -> Result<Value> {
+    pub fn send_chat_place(
+        &mut self,
+        chat: &str,
+        place: &Value,
+        reply: Option<&str>,
+    ) -> Result<Value> {
         let place = crate::chat_place::ChatPlace::from_wire(place).context("invalid_chat_place")?;
         let mut body = json!({"text": place.fallback_text(), "place": place});
         if let Some(reply) = reply {
