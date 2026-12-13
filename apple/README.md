@@ -1810,8 +1810,9 @@ Differences to iOS (allowed: native platform limits; defects have follow-ups):
   (`ChatsScreen.swift`) and `AppModel.chatMet`. Kit compiled (`swift build --build-tests`); app files `swiftc -parse`.
 - Chat header parity (13 Dec 2026): the avatar and name open the one-to-one profile, where the
   meeting place is shown. Call and info controls keep their existing behavior. Group and community
-  titles sit on one line. `ChatsUITests.testChatHeaderIsOneLeftAlignedLine` and the Mac `WideShellControlsUITests.testChatHeaderOpensTheProfile` capture
-  `chat-profile-header` and `chat-header-profile`, matched in the web screenshot reference.
+  titles sit on one line. `ChatsUITests.testChatHeaderIsOneLeftAlignedLine` and
+  `WideShellControlsUITests.testChatHeaderOpensTheProfile` capture `chat-profile-header` and
+  `chat-header-profile` against the web screenshot reference.
 - Chat UI fixes (30 Nov 2026, mirrors web; Marco): the guest's locked attach hint is a tooltip (3 s
   after a tap, shown while a pointer hovers; `MessageComposer.swift`); the attach button dims only
   its icon (fading the whole label let the press style's shadow show through as a second circle);

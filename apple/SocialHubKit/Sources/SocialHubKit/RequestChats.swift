@@ -116,8 +116,6 @@ extension MessageRequestCopy {
     public static func requestHint(_ name: String) -> String {
         L10n.Chats.requestHint(name: ProfileInfo.firstName(name), max: MessageRequestText.maxChars)
     }
-    /// The chat header's line while the request waits.
-    public static func requestStatus(_ name: String) -> String { L10n.Chats.requestPending(name: ProfileInfo.firstName(name)) }
     /// In place of the composer while the request waits.
     public static func requestWaiting(_ name: String) -> String { L10n.Chats.requestWaiting(name: ProfileInfo.firstName(name)) }
     /// The locked attach button of a request chat.

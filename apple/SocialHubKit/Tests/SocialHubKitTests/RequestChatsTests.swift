@@ -81,7 +81,6 @@ final class RequestChatsTests: XCTestCase {
     func testCopy() {
         XCTAssertEqual(MessageRequestCopy.requestHint("Jonas Richter"),
                        "Jonas hasn’t met you yet: your first message goes as a request (text only, up to 500 characters).")
-        XCTAssertEqual(MessageRequestCopy.requestStatus("Jonas Richter"), "Request sent · waiting for Jonas")
         XCTAssertEqual(MessageRequestCopy.requestWaiting("Jonas Richter"),
                        "Request sent · waiting for Jonas. You can write more once they accept.")
         XCTAssertEqual(MessageRequestCopy.textOnly, "Message requests are text only")
