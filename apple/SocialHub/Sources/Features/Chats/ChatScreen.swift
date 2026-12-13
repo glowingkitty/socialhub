@@ -1156,7 +1156,8 @@ struct ChatMessageLog: View {
             highlighted == message.id || selection?.contains(message.id) == true ? theme.accentSoft : Color.clear
         ))
         #if os(iOS)
-        .gesture(ChatTouchHold(enabled: menuEnabled, open: { showActions(message) }))
+        // Simultaneous, as before the selection rework: inner swipe and tap gestures must not swallow the hold.
+        .simultaneousGesture(ChatTouchHold(enabled: menuEnabled, open: { showActions(message) }))
         #elseif os(macOS)
         .modifier(ChatMessageHoverMenu(enabled: menuEnabled, own: own, open: { showActions(message) }))
         #endif
