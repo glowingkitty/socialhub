@@ -402,7 +402,7 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 ### Background read-aloud
 
 - Apple read-aloud starts on a received message and plays the conversation,
-  including outgoing messages, with distinct Supertonic voices as available.
+  including outgoing messages, with distinct Supertonic voices as available. An original voice message starts only the consecutive run from its sender.
   Recorded voice messages use their original audio. Web uses its local browser
   voice. Mixed conversation playback and Supertonic voice selection are
   Apple-only by owner request.
@@ -412,7 +412,7 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - `ReadAloudTests` checks mixed queue order, voice selection, overflow, and
   interruptions. `ReadAloudUITests` checks both sides of the conversation, the
   received-message Stop control, continuation in the background, and the
-  outgoing bubble with no Play button. The new native screenshot state is
+  outgoing bubble with no Play button. `VoicePlaybackUITests` adds a test that lets the first recording finish and checks the next recording advanced on the Home screen. The new native screenshot state is
   `chat-read-aloud-own-progress`. Native UI tests are written and await an
   Apple run. The web and Apple outgoing bubbles both omit Play.
 - `DetailNavigationUITests` checks equal tab sizes and keeps the existing event/profile

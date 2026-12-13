@@ -1,6 +1,6 @@
 # Background read-aloud
 
-In the Apple app, read-aloud starts with a message from someone else and continues through the conversation in chat order, including your own messages. Play is available on received messages. The received message that started the chain keeps its Stop control while your own message plays. Voice messages use their original audio. Text is synthesized on device with the downloaded speech model. The player checks that each message is still available before playing it. The system media controls receive the current sender’s display name. Message text, transcripts and generated audio stay on the device and are never sent to diagnostics. Voice attachments still follow the existing encrypted media download and local availability rules.
+In the Apple app, read-aloud starts with a message from someone else and continues through the conversation in chat order, including your own messages. The read-aloud button appears on received text. The audio button on a recorded voice message starts only the consecutive run of that sender’s voice messages, stopping at text, another sender, or the end of the chat. The received message that started the chain keeps its Stop control while your own message plays. Voice messages use their original audio. Text is synthesized on device with the downloaded speech model. The player checks that each message is still available before playing it. The system media controls receive the current sender’s display name. Message text, transcripts and generated audio stay on the device and are never sent to diagnostics. Voice attachments still follow the existing encrypted media download and local availability rules.
 
 ## Apple
 
@@ -13,12 +13,11 @@ Assignments are recomputed when a new chain begins, so changes to the chat
 roster or visible profile can change a participant’s voice.
 
 On iPhone and iPad, the playback audio session and background audio mode keep
-the chain running across app switches and lock. The app prepares one clip
-ahead, using a short system background assertion around clip transitions.
+both queues running across app switches and lock. The players prepare one clip ahead and move forward from the audio completion delegate, with a short system background assertion around each transition.
 Control Center and the lock screen show the sender’s name with play/pause,
 next and previous. An interruption pauses the current clip. It resumes only
 when iOS recommends resuming and the user has not paused in the meantime.
-Disconnecting a wired or wireless output pauses until the user presses Play.
+Stop in the chat, Pause in system controls, or disconnecting a wired or wireless output ends the queue. Press Play again in the chat to start a new one.
 The same message transport is available through macOS Now Playing.
 
 ## Web and installed PWA

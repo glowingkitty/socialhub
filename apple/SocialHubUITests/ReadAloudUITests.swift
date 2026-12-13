@@ -159,7 +159,8 @@ final class ReadAloudUITests: SocialHubUITestCase {
         DispatchQueue.main.asyncAfter(deadline: .now() + 9) { elapsed.fulfill() }
         wait(for: [elapsed], timeout: 11)
         app.activate()
-        waitFor(stopping)
+        let third = app.descendants(matching: .any)["chat-message-row-m3"].buttons["read-aloud-message"]
+        XCTAssertEqual(third.label, "Stop speaking")
         XCTAssertEqual(first.label, "Speak message")
         stopping.tap()
         XCTAssertTrue(stopping.waitForNonExistence(timeout: 3))

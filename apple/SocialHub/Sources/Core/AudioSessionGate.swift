@@ -26,7 +26,7 @@ final class RecorderHandle: @unchecked Sendable {
 }
 
 enum AudioSessionGate {
-    enum Use: Equatable, Sendable { case voice, recording, video }
+    enum Use: Equatable, Sendable { case voice, readAloud, recording, video, chatVideo }
     enum RecordAccess: Sendable { case granted, denied, undetermined }
 
     struct RecorderSample: Sendable {
@@ -54,9 +54,9 @@ enum AudioSessionGate {
         let session = AVAudioSession.sharedInstance()
         let category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions
         switch use {
-        case .voice: (category, mode, options) = (.playback, .spokenAudio, [])
+        case .voice, .readAloud: (category, mode, options) = (.playback, .spokenAudio, [])
         case .recording: (category, mode, options) = (.playAndRecord, .spokenAudio, [.defaultToSpeaker, .allowBluetooth])
-        case .video: (category, mode, options) = (.playback, .moviePlayback, [])
+        case .video, .chatVideo: (category, mode, options) = (.playback, .moviePlayback, [])
         }
         guard session.category != category || session.mode != mode || session.categoryOptions != options else { return }
         try session.setCategory(category, mode: mode, options: options)

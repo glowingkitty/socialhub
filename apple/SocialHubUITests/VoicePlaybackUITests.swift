@@ -14,10 +14,10 @@ final class VoicePlaybackUITests: SocialHubUITestCase {
         continueAfterFailure = false
     }
 
-    private func sendVoice(_ app: XCUIApplication) {
+    private func sendVoice(_ app: XCUIApplication, duration: TimeInterval = 1.6) {
         let before = app.buttons.matching(identifier: "voice-play").count
         let mic = app.buttons["voice-record"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        mic.press(forDuration: 1.6, thenDragTo: mic)
+        mic.press(forDuration: duration, thenDragTo: mic)
         waitFor(app.buttons.matching(identifier: "voice-play").element(boundBy: before), timeout: 30)
     }
 
@@ -65,4 +65,31 @@ final class VoicePlaybackUITests: SocialHubUITestCase {
         shot.lifetime = .keepAlways
         add(shot)
     }
+    #if os(iOS)
+    func testVoicePlaybackAdvancesToTheNextRecordingWhileBackgrounded() {
+        let app = launch(section: "chats", extra: ["-SHTestVoice"])
+        app.buttons["chat-christopher"].tap()
+        waitFor(app.buttons["voice-record"])
+        let count = app.buttons.matching(identifier: "voice-play").count
+        sendVoice(app, duration: 3)
+        sendVoice(app, duration: 10)
+        let first = app.buttons.matching(identifier: "voice-play").element(boundBy: count)
+        let second = app.buttons.matching(identifier: "voice-play").element(boundBy: count + 1)
+        first.tap()
+        XCTAssertTrue(first.wait(for: \.label, toEqual: "Pause voice message", timeout: 5))
+        XCUIDevice.shared.press(.home)
+        let elapsed = expectation(description: "The next recording starts on the Home screen")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { elapsed.fulfill() }
+        wait(for: [elapsed], timeout: 8)
+        app.activate()
+        XCTAssertEqual(first.label, "Play voice message")
+        XCTAssertEqual(second.label, "Pause voice message")
+        let time = app.staticTexts.matching(identifier: "voice-time").element(boundBy: count + 1)
+        let seconds = time.label.split(separator: ":").last.flatMap { Int($0) } ?? 0
+        XCTAssertGreaterThanOrEqual(seconds, 1)
+        snapshot(app, "\(device)-light-chat-playing-voice")
+        second.tap()
+        XCTAssertEqual(second.label, "Play voice message")
+    }
+    #endif
 }

@@ -15,21 +15,18 @@ public struct VoiceSlot: Hashable, Sendable {
 
 public enum VoicePlaybackRule {
     /// The voice message after `slot`, if the next message is one from the same sender.
-    public static func next(in messages: [Message], after slot: VoiceSlot) -> VoiceSlot? {
-        guard let at = messages.firstIndex(where: { $0.id == slot.messageId }) else { return nil }
-        func voices(_ m: Message) -> [Int] {
-            (m.media ?? []).enumerated().filter { $0.element.kind == .audio }.map(\.offset)
-        }
-        // A second voice message in the same message comes first.
-        if let later = voices(messages[at]).first(where: { $0 > slot.index }) {
+    public static func next(in messages: [Message], after slot: VoiceSlot, now: Date = Date()) -> VoiceSlot? {
+        guard let at = messages.firstIndex(where: { $0.id == slot.messageId }),
+              case .voice(let indices) = ReadAloud.content(messages[at], now: now),
+              indices.contains(slot.index) else { return nil }
+        if let later = indices.first(where: { $0 > slot.index }) {
             return VoiceSlot(chatId: slot.chatId, messageId: slot.messageId, index: later)
         }
         let author = messages[at].authorId
         guard messages.indices.contains(at + 1) else { return nil }
         let next = messages[at + 1]
-        guard next.authorId == author, next.system == nil, next.call == nil, next.details?.deleted != true,
-              next.details?.expiry.map({ $0.status == .opened }) ?? true,
-              let first = voices(next).first else { return nil }
+        guard next.authorId == author, case .voice(let attachments) = ReadAloud.content(next, now: now),
+              let first = attachments.first else { return nil }
         return VoiceSlot(chatId: slot.chatId, messageId: next.id, index: first)
     }
 }

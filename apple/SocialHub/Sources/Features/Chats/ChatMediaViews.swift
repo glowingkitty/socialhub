@@ -466,7 +466,7 @@ struct ChatMediaViewer: View {
         }
         // Closed after a video: give the audio back to other apps (off the main thread).
         .onDisappear {
-            if all.contains(where: { $0.message.media?[safe: $0.index]?.kind == .video }) { AudioSessionGate.release(.video) }
+            if all.contains(where: { $0.message.media?[safe: $0.index]?.kind == .video }) { AudioSessionGate.release(.chatVideo) }
         }
         .onChange(of: privateMessage?.details?.expiry?.status) { _, value in
             if value == .expired { close() }
@@ -756,6 +756,7 @@ private struct ChatMediaPage: View {
     @State private var player: AVQueuePlayer?
     @State private var looper: AVPlayerLooper?
     @State private var videoLayer = AVPlayerLayer()
+    @State private var videoControls = PlaybackSystemControls()
     @State private var reviewedVideo: Bool?
     @State private var reviewFinished = false
     @State private var acceptedVideo = false
@@ -770,6 +771,16 @@ private struct ChatMediaPage: View {
     @GestureState private var drag: CGSize = .zero
 
     private var item: ChatMedia? { message.media?[safe: index] }
+
+    private func setVideoPlaying(_ player: AVQueuePlayer, _ playing: Bool) {
+        if playing { player.play() } else { player.pause() }
+        publishVideo(player)
+    }
+
+    private func publishVideo(_ player: AVQueuePlayer) {
+        videoControls.publish(title: L10n.Chats.a11yChatVideo, rate: Double(player.rate),
+                              elapsed: player.currentTime().seconds, duration: player.currentItem?.duration.seconds)
+    }
 
     var body: some View {
         ZStack {
@@ -815,7 +826,7 @@ private struct ChatMediaPage: View {
                 }
                 .foregroundStyle(.white)
             } else if item?.kind == .video, let player {
-                let playing = current && scenePhase == .active
+                let playing = current && (!muted || scenePhase == .active)
                 let sound = playing && !muted
                 ZStack {
                     if let image = PlatformImage.image(preview) {
@@ -828,6 +839,8 @@ private struct ChatMediaPage: View {
                     .onDisappear {
                         player.pause()
                         playerChanged(player, false)
+                        if videoControls.ownsTransport { AudioSessionGate.release(.chatVideo) }
+                        videoControls.clear()
                     }
                     .task(id: playing) {
                         if playing {
@@ -840,16 +853,30 @@ private struct ChatMediaPage: View {
                         playerChanged(player, playing)
                     }
                     .task(id: sound) {
+                        #if os(iOS)
+                        player.audiovisualBackgroundPlaybackPolicy = sound ? .continuesIfPossible : .pauses
+                        #endif
                         guard sound else {
+                            videoControls.clear()
                             let wasAudible = !player.isMuted
                             player.isMuted = true
-                            if wasAudible { AudioSessionGate.release(.video) }
+                            if wasAudible { AudioSessionGate.release(.chatVideo) }
                             return
                         }
-                        await AudioSessionGate.prepare(.video)
+                        await AudioSessionGate.prepare(.chatVideo)
                         guard !Task.isCancelled else { return }
                         player.isMuted = false
+                        videoControls.claim(play: { setVideoPlaying(player, true) },
+                                            pause: { setVideoPlaying(player, false) },
+                                            toggle: { setVideoPlaying(player, player.rate == 0) },
+                                            onReplaced: {
+                                                player.pause()
+                                                player.isMuted = true
+                                                AudioSessionGate.release(.chatVideo)
+                                            })
+                        publishVideo(player)
                     }
+                    .onReceive(player.publisher(for: \.rate)) { _ in publishVideo(player) }
                     .id(ObjectIdentifier(player))
             } else if let image = PlatformImage.image(full ?? preview) {
                 GeometryReader { proxy in

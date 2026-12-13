@@ -2,7 +2,7 @@ import XCTest
 @testable import SocialHubKit
 
 final class ReadAloudTests: XCTestCase {
-    func testAReceivedStartingPointIncludesOwnTextAndOriginalVoiceInOrder() {
+    func testReceivedTextStartsTheFullConversationIncludingOriginalVoice() {
         let start = Message(id: "start", authorId: "a", text: "Start here", time: "")
         let voice = Message(id: "voice", authorId: "b", text: "A voice transcript must not be spoken", time: "",
                             media: [ChatMedia(kind: .audio, width: 1, height: 1)])
@@ -13,7 +13,7 @@ final class ReadAloudTests: XCTestCase {
         let chat = Conversation(id: "chat", personIds: ["a", "b"], title: "Chat", unread: 2,
                                 messages: [start, own, voice, ownVoice, end])
         XCTAssertEqual(ReadAloud.messageIDs(in: chat, startingAt: "start"), ["start", "own", "voice", "own-voice", "end"])
-        XCTAssertEqual(ReadAloud.messageIDs(in: chat, startingAt: "voice"), ["voice", "own-voice", "end"])
+        XCTAssertTrue(ReadAloud.messageIDs(in: chat, startingAt: "voice").isEmpty)
         XCTAssertTrue(ReadAloud.messageIDs(in: chat, startingAt: "own").isEmpty)
         XCTAssertTrue(ReadAloud.messageIDs(in: chat, startingAt: "own-voice").isEmpty)
         let clips = chat.messages.flatMap(ReadAloud.clips)
@@ -28,6 +28,22 @@ final class ReadAloudTests: XCTestCase {
         var expired = start
         expired.expiresAt = Date(timeIntervalSince1970: 100)
         XCTAssertNil(ReadAloud.content(expired, now: Date(timeIntervalSince1970: 101)))
+    }
+
+    func testOriginalVoiceStartsOnlyTheConsecutiveRunFromItsSender() {
+        let audio = ChatMedia(kind: .audio, width: 1, height: 1)
+        let first = Message(id: "first", authorId: "a", text: "", time: "", media: [audio])
+        let second = Message(id: "second", authorId: "a", text: "Transcript", time: "", media: [audio])
+        let text = Message(id: "text", authorId: "a", text: "Text stops the voice run", time: "")
+        let other = Message(id: "other", authorId: "b", text: "", time: "", media: [audio])
+        let start = VoiceSlot(chatId: "chat", messageId: "first", index: 0)
+        let next = VoiceSlot(chatId: "chat", messageId: "second", index: 0)
+        XCTAssertEqual(VoicePlaybackRule.next(in: [first, second, text, other], after: start), next)
+        XCTAssertNil(VoicePlaybackRule.next(in: [first, second, text, other], after: next))
+        XCTAssertNil(VoicePlaybackRule.next(in: [first, second, other], after: next))
+        var expired = second
+        expired.expiresAt = Date(timeIntervalSince1970: 100)
+        XCTAssertNil(VoicePlaybackRule.next(in: [first, expired], after: start, now: Date(timeIntervalSince1970: 101)))
     }
 
     func testUnreadPositionIncludesVoiceAndExcludesOwnMessages() {

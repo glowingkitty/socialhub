@@ -1,6 +1,5 @@
 // Native Supertonic read-aloud. Web uses its local browser speech capability.
 import AVFoundation
-import MediaPlayer
 #if os(iOS)
 import UIKit
 #endif
@@ -57,8 +56,9 @@ final class ReadAloudPlayer {
     private var transport = ReadAloud.Transport()
     private var resumeTask: Task<Void, Never>?
     private var sessionRequested = false
-    private var remoteSession: UUID?
-    private var remoteTargets: [(MPRemoteCommand, Any)] = []
+    private let controls = PlaybackSystemControls()
+    private var clipCompletion: CheckedContinuation<Bool?, Never>?
+    private var progressTask: Task<Void, Never>?
     #if os(iOS)
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     #endif
@@ -241,18 +241,10 @@ final class ReadAloudPlayer {
 
     func stop() {
         cancelPlayback()
-        if request != nil {
-            remoteSession = nil
-            for (command, target) in remoteTargets { command.removeTarget(target) }
-            remoteTargets.removeAll()
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-            #if os(macOS)
-            MPNowPlayingInfoCenter.default().playbackState = .stopped
-            #endif
-        }
+        controls.clear()
         if sessionRequested {
             sessionRequested = false
-            AudioSessionGate.release(.voice)
+            AudioSessionGate.release(.readAloud)
         }
         request = nil
         clips.removeAll()
@@ -274,6 +266,9 @@ final class ReadAloudPlayer {
         prepared = nil
         finish?.done = nil
         finish = nil
+        progressTask?.cancel()
+        progressTask = nil
+        resolveClip(nil)
         player?.stop()
         player = nil
         endPreparation()
@@ -359,30 +354,15 @@ final class ReadAloudPlayer {
                     guard let data, available(clip) else { continue }
                     let ready = try AVAudioPlayer(data: data)
                     let completion = VoicePlayerFinish()
-                    var completed: Bool?
-                    completion.done = { completed = $0 }
                     ready.delegate = completion
                     finish = completion
                     player = ready
-                    if !transport.paused {
-                        try await startAudio(ready, clip: clip)
-                        try Task.checkCancellation()
-                    }
-                    endPreparation()
-                    updateNowPlaying()
-                    // Prepare one clip ahead while real audio is playing. Playback owns the only
-                    // decoded copies, and switching messages cancels the prepared clip.
                     if position + 1 < clips.count {
                         prepared = prepare(clips[position + 1], directory: directory, request: request)
                     }
-                    report(ready.currentTime, ready.duration)
-                    while completed == nil && available(clip) {
-                        report(ready.currentTime, ready.duration)
-                        if ready.isPlaying, ready.duration - ready.currentTime < 0.3 {
-                            beginPreparation()
-                        }
-                        try await Task.sleep(for: .milliseconds(50))
-                    }
+                    // Register completion before starting the player even for very short recordings.
+                    let completed = try await playClip(ready, clip: clip, completion: completion, report: report)
+                    try Task.checkCancellation()
                     if completed == true { report(.infinity, ready.duration) }
                     if completed == false { throw ReadAloudModel.ModelError.unavailable }
                     beginPreparation()
@@ -395,6 +375,59 @@ final class ReadAloudPlayer {
                 if !Task.isCancelled { request.failed() }
             }
         }
+    }
+
+    private func resolveClip(_ result: Bool?) {
+        let pending = clipCompletion
+        clipCompletion = nil
+        pending?.resume(returning: result)
+    }
+
+    private func playClip(_ ready: AVAudioPlayer, clip: ReadAloud.Clip, completion: VoicePlayerFinish,
+                          report: @escaping (Double, Double) -> Void) async throws -> Bool? {
+        let id = generation
+        var failure: Error?
+        let result = await withCheckedContinuation { continuation in
+            clipCompletion = continuation
+            completion.done = { [weak self] succeeded in
+                guard let self, self.generation == id else { return }
+                self.beginPreparation()
+                self.resolveClip(succeeded)
+            }
+            progressTask = Task { [weak self] in
+                guard let self else { return }
+                do {
+                    if !self.transport.paused { try await self.startAudio(ready, clip: clip) }
+                    try Task.checkCancellation()
+                    guard self.generation == id else { return }
+                    self.endPreparation()
+                    self.updateNowPlaying()
+                    // Progress and expiry checks do not advance the playback queue.
+                    while !Task.isCancelled {
+                        guard self.available(clip) else {
+                            self.beginPreparation()
+                            ready.stop()
+                            self.resolveClip(nil)
+                            return
+                        }
+                        report(ready.currentTime, ready.duration)
+                        if ready.isPlaying, ready.duration - ready.currentTime < 1 { self.beginPreparation() }
+                        try await Task.sleep(for: .milliseconds(50))
+                    }
+                } catch {
+                    guard !Task.isCancelled, self.generation == id else { return }
+                    failure = error
+                    self.resolveClip(false)
+                }
+            }
+        }
+        // A superseded clip must not cancel the next clip's progress task.
+        if generation == id {
+            progressTask?.cancel()
+            progressTask = nil
+        }
+        if let failure { throw failure }
+        return result
     }
 
     private func progressReporter(for clip: ReadAloud.Clip, chat: String) -> (Double, Double) -> Void {
@@ -426,7 +459,7 @@ final class ReadAloudPlayer {
         if !sessionRequested {
             sessionRequested = true
             let id = generation
-            do { try await AudioSessionGate.activate(.voice) }
+            do { try await AudioSessionGate.activate(.readAloud) }
             catch {
                 if generation == id { sessionRequested = false }
                 throw error
@@ -473,47 +506,22 @@ final class ReadAloudPlayer {
     }
 
     private func attachRemoteCommands() {
-        let center = MPRemoteCommandCenter.shared()
-        let session = UUID()
-        remoteSession = session
-        let bindings: [(MPRemoteCommand, @MainActor @Sendable (ReadAloudPlayer) -> Void)] = [
-            (center.playCommand, { $0.resume() }),
-            (center.pauseCommand, { $0.pause() }),
-            (center.togglePlayPauseCommand, { if $0.transport.paused { $0.resume() } else { $0.pause() } }),
-            (center.nextTrackCommand, { $0.skip(true) }),
-            (center.previousTrackCommand, { $0.skip(false) }),
-        ]
-        for (command, action) in bindings {
-            let target = command.addTarget { [weak self] _ in
-                Task { @MainActor in
-                    if let self, self.remoteSession == session { action(self) }
-                }
-                return .success
-            }
-            remoteTargets.append((command, target))
-        }
+        controls.claim(play: { [weak self] in self?.resume() },
+                       pause: { [weak self] in self?.stop() },
+                       toggle: { [weak self] in
+                           guard let self else { return }
+                           if self.transport.paused { self.resume() } else { self.stop() }
+                       },
+                       next: { [weak self] in self?.skip(true) },
+                       previous: { [weak self] in self?.skip(false) },
+                       onReplaced: { [weak self] in self?.stop() })
     }
 
     private func updateNowPlaying() {
         guard let request, let currentMessage, let message = request.message(currentMessage) else { return }
-        let center = MPRemoteCommandCenter.shared()
-        center.playCommand.isEnabled = true
-        center.pauseCommand.isEnabled = true
-        center.togglePlayPauseCommand.isEnabled = true
-        center.nextTrackCommand.isEnabled = adjacent(true) != nil
-        center.previousTrackCommand.isEnabled = adjacent(false) != nil
-        var info: [String: Any] = [
-            MPMediaItemPropertyTitle: request.sender(message),
-            MPNowPlayingInfoPropertyPlaybackRate: player?.isPlaying == true ? 1.0 : 0.0,
-        ]
-        if let player {
-            info[MPMediaItemPropertyPlaybackDuration] = player.duration
-            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = player.currentTime
-        }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
-        #if os(macOS)
-        MPNowPlayingInfoCenter.default().playbackState = player?.isPlaying == true ? .playing : .paused
-        #endif
+        controls.publish(title: request.sender(message), rate: player?.isPlaying == true ? 1 : 0,
+                         elapsed: player?.currentTime, duration: player?.duration,
+                         next: adjacent(true) != nil, previous: adjacent(false) != nil)
     }
 
     private func beginPreparation() {
@@ -557,7 +565,7 @@ final class ReadAloudPlayer {
         _ = center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
             let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             guard reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
-            MainActor.assumeIsolated { self?.pause() }
+            MainActor.assumeIsolated { self?.stop() }
         }
     }
     #endif

@@ -19,9 +19,9 @@ import UIKit
 #endif
 
 struct ChatScreen: View {
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.inContextPane) private var inPane
     @Environment(\.scrollChrome) private var chrome
@@ -253,10 +253,9 @@ struct ChatScreen: View {
                   let chat = model.conversation(conversationId) else { return }
             firstUnread = ChatUnread.first(in: chat.messages, count: openingUnreadCount, through: through)
         }
-        .onChange(of: scenePhase) { _, phase in if phase == .background { stopVoicePlayback(in: conversationId) } }
         .onChange(of: infoOpen) { _, open in if open { stopPlayback(in: conversationId) } }
         .onDisappear {
-            stopPlayback(in: conversationId)
+            if scenePhase == .active { stopPlayback(in: conversationId) }
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
         }
         .postViewerPresentation(item: $viewer, onDismiss: closeViewer) { target in
@@ -959,7 +958,7 @@ struct ChatMessageLog: View {
                 if own { selectionCheck(message) }
                 MessageBubble(message: message, own: own, authorName: groupSender ? chatSenderName(author) : nil,
                               authorColorSlot: authorColor, maxWidth: bubbleWidth,
-                              chat: conversation, firstUnread: message.id == firstUnread, playInlineVideo: playInlineVideo, openMedia: { openMedia(message, $0) }, quote: quote,
+                              chat: conversation, playInlineVideo: playInlineVideo, openMedia: { openMedia(message, $0) }, quote: quote,
                               jump: { if let id = message.details?.replyTo { jump(id) } },
                               expire: { expireMedia(message.id) },
                               onAuthor: groupSender ? { openAuthor(message.authorId) } : nil,
@@ -1145,7 +1144,6 @@ struct MessageBubble: View {
     let maxWidth: CGFloat
     /// Photos and videos (ChatMediaGridView) above the caption.
     var chat: Conversation? = nil
-    var firstUnread = false
     var playInlineVideo = true
     var openMedia: (Int) -> Void = { _ in }
     var quote: Message? = nil
@@ -1158,9 +1156,7 @@ struct MessageBubble: View {
     /// A shared post opens in the full-screen post view (docs/specs/chat-shared-items.md).
     var onSharedPost: ((String) -> Void)? = nil
     private var canSpeak: Bool {
-        guard chat?.request == nil, chat != nil, ReadAloud.canStart(message), let content = ReadAloud.content(message) else { return false }
-        if case .speech = content { return true }
-        return firstUnread || controlsPlayback
+        chat?.request == nil && chat != nil && ReadAloud.canStart(message)
     }
     private var speechDownload: ReadAloudPlayer.Download? {
         let player = ReadAloudPlayer.shared

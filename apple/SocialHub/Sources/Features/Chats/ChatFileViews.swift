@@ -86,30 +86,6 @@ private struct ChatFilesUploadRow: View {
 
 // MARK: - Voice
 
-/// The kit's `VoicePlayback` (one voice message at a time, autoplay of the next one) as an
-/// observable for the bubbles and the chat's scroll position.
-@MainActor @Observable final class VoicePlaybackModel {
-    static let shared = VoicePlaybackModel()
-    private(set) var current: VoiceSlot?
-    private(set) var auto = false
-    private let rule = VoicePlayback.shared
-
-    private init() {
-        rule.onChange = { [weak self] in
-            guard let self else { return }
-            self.current = self.rule.current; self.auto = self.rule.auto
-        }
-    }
-
-    func playing(_ slot: VoiceSlot) { rule.playing(slot) }
-
-    func paused(_ slot: VoiceSlot) { rule.paused(slot) }
-
-    func ended(_ slot: VoiceSlot, messages: [Message]) {
-        rule.ended(slot, messages: messages)
-    }
-}
-
 struct VoiceMessageView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
@@ -120,18 +96,17 @@ struct VoiceMessageView: View {
 
     @State private var acceptedUnchecked = false
     private var requireOpen: Bool { CommunityReviewPolicy.protects(chat, message) && !acceptedUnchecked }
-    @State private var player: AVAudioPlayer?
-    @State private var audioURL: URL?
-    @State private var playing = false
+    private var player: AVAudioPlayer? { playback.player(for: slot) }
+    private var playing: Bool { playback.current == slot }
     @State private var time: TimeInterval = 0
     @State private var transcriptTime: TimeInterval?
     @State private var speed: Float = 1
-    @State private var loading = false
-    @State private var starting: Task<Void, Never>?
-    @State private var expired = false
-    /// Media sync: "unavailable" or "requested".
-    @State private var syncState: String?
-    @State private var finish = VoicePlayerFinish()
+    private var loading: Bool { playing && player == nil }
+    private var expired: Bool { playback.failure(for: slot) == "expired" }
+    private var syncState: String? {
+        let state = playback.failure(for: slot)
+        return state == "requested" || state == "unavailable" ? state : nil
+    }
     private let tick = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
     private var playback: VoicePlaybackModel { VoicePlaybackModel.shared }
     private var slot: VoiceSlot { VoiceSlot(chatId: chat.id, messageId: message.id, index: index) }
@@ -180,7 +155,7 @@ struct VoiceMessageView: View {
                         .accessibilityIdentifier("voice-time")
                     Button {
                         speed = speed == 1 ? 1.5 : speed == 1.5 ? 2 : 1
-                        player?.rate = speed
+                        playback.setRate(speed, for: slot)
                     } label: {
                         Text(speed == 1.5 ? "1.5×" : "\(Int(speed))×").font(.lexend(11.2, .bold)).foregroundStyle(theme.ink)
                             .padding(.horizontal, 7).padding(.vertical, 3)
@@ -204,27 +179,10 @@ struct VoiceMessageView: View {
             time = player.currentTime
             transcriptTime = time
         }
-        // One at a time: another voice message started, so this one pauses; or this one is next
-        // after the previous one ended, so it starts by itself.
-        .onChange(of: playback.current, initial: true) { _, current in
-            if current != slot {
-                stopLocally()
-            } else if playback.auto, !playing {
-                guard !requireOpen, !needsTap, !expired, syncState == nil else { playback.paused(slot); return }
-                time = 0
-                start()
-            }
-        }
-        .onDisappear { stopLocally(); playback.paused(slot) }
-    }
-
-    /// "Not available" / "Requested" from what is known about this item (no download).
-    private func refreshSyncState() async {
-        if model.mediaStore.isComplete(chat.id, message.id, index, kind: .audio) { syncState = nil; return }
-        if model.mediaStore.isRemoved(itemKey) || ChatMediaCache.shared.unavailable.contains(itemKey) {
-            syncState = await model.mediaRequested(chat.id, message.id, index) ? "requested" : "unavailable"
-        } else {
-            syncState = nil
+        .onChange(of: playback.lastFinished) { _, finished in
+            guard finished == slot else { return }
+            time = 0
+            transcriptTime = .infinity
         }
     }
 
@@ -312,85 +270,19 @@ struct VoiceMessageView: View {
         }
     }
 
-    private func audio() async throws -> URL {
-        if let audioURL { return audioURL }
-        let data = try await model.chatMediaData(chat, message, index: index, part: .full)
-        try Task.checkCancellation()
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(message.id)-\(index).m4a")
-        try data.write(to: url)
-        audioURL = url
-        return url
-    }
-
-    private func stopLocally() {
-        starting?.cancel()
-        starting = nil
-        player?.pause()
-        playing = false
-        loading = false
-    }
-
     private func toggle() {
         if playback.current == slot {
-            stopLocally()
+            time = player?.currentTime ?? time
             playback.paused(slot)
-            return
-        }
-        ReadAloudPlayer.shared.interruptForVoice(slot)
-        playback.playing(slot)
-        start()
-    }
-
-    private func start() {
-        finish.done = { [slot, model, chat] succeeded in
-            guard playback.current == slot, playing else { return }
-            playing = false
-            time = 0
-            if succeeded {
-                transcriptTime = .infinity
-                let messages = model.conversation(chat.id)?.messages ?? chat.messages
-                playback.ended(slot, messages: messages)
-            } else {
-                playback.paused(slot)
-            }
-        }
-        playing = true
-        loading = player == nil
-        starting = Task { @MainActor in
-            do {
-                async let session: Void = AudioSessionGate.prepare(.voice)
-                let url = try await audio()
-                await session
-                try Task.checkCancellation()
-                guard playback.current == slot else { return }
-                let ready = try player ?? AVAudioPlayer(contentsOf: url)
-                ready.enableRate = true
-                ready.rate = speed
-                ready.currentTime = time
-                ready.delegate = finish
-                ready.prepareToPlay()
-                player = ready
-                loading = false
-                guard ready.play() else { throw URLError(.cannotDecodeContentData) }
-                transcriptTime = time
-                await store.prepareTiming(message, index, audio: url)
-            } catch {
-                guard !Task.isCancelled, playback.current == slot else { return }
-                starting = nil
-                stopLocally()
-                playback.paused(slot)
-                let next = await ChatMediaTile.state(for: error, chat: chat, message: message, index: index, model: model)
-                if next == "expired" { expired = true }
-                else if next == "unavailable" || next == "requested" { syncState = next }
-                else if next != "tap" { model.notify(L10n.Voice.playbackFailedDevice) }
-            }
+        } else {
+            playback.play(slot, in: chat, model: model, at: time, rate: speed)
         }
     }
 
     private func seek(_ seconds: Double) {
         time = max(0, min(duration, seconds))
         transcriptTime = time
-        player?.currentTime = time
+        playback.seek(time, in: slot)
     }
 
 }

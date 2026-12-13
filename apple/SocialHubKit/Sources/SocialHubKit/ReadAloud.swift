@@ -24,7 +24,7 @@ public enum ReadAloud {
     }
 
     public static func canStart(_ message: Message, now: Date = Date()) -> Bool {
-        message.authorId != "me" && content(message, now: now) != nil
+        message.authorId != "me" && text(message, now: now) != nil
     }
 
     public static func messageIDs(in chat: Conversation, startingAt id: String) -> [String] {

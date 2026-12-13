@@ -19,6 +19,7 @@ import AppKit
 @Observable
 final class PostVideoPlayback {
     private let player = AVPlayer()
+    private let controls = PlaybackSystemControls()
     let layer = AVPlayerLayer()
     private var pip: AVPictureInPictureController?
     private var observers: [NSKeyValueObservation] = []
@@ -36,6 +37,7 @@ final class PostVideoPlayback {
     private var started = false
     private var audioTask: Task<Void, Never>?
     private var muted = true
+    private var requestedAudioSession = false
     var active = false
     var playing = false
     var ready = false
@@ -114,6 +116,9 @@ final class PostVideoPlayback {
         player.replaceCurrentItem(with: item)
         self.muted = muted
         player.isMuted = true
+        #if os(iOS)
+        player.audiovisualBackgroundPlaybackPolicy = muted ? .pauses : .continuesIfPossible
+        #endif
         layer.player = player
         layer.videoGravity = .resizeAspect
         active = true
@@ -149,6 +154,8 @@ final class PostVideoPlayback {
                 guard self?.player.currentItem === item else { return }
                 self?.wantsPlay = false
                 self?.playing = false
+                self?.releaseAudioSession()
+                self?.publishNowPlaying()
             }
         }
         if AVPictureInPictureController.isPictureInPictureSupported(),
@@ -177,6 +184,7 @@ final class PostVideoPlayback {
         audioTask?.cancel()
         sessionReady = false
         let silent = muted
+        if !silent { requestedAudioSession = true }
         let id = loadID
         audioTask = Task { [weak self] in
             if silent { await AudioSessionGate.prepareMutedPlayback() }
@@ -185,6 +193,7 @@ final class PostVideoPlayback {
             self.player.isMuted = silent
             self.sessionReady = true
             self.startIfReady()
+            if !silent { self.installNowPlaying() }
         }
     }
 
@@ -214,6 +223,8 @@ final class PostVideoPlayback {
         timeObserver = nil
         endObserver = nil
         player.pause()
+        releaseAudioSession()
+        controls.clear()
         layer.player = nil
         player.replaceCurrentItem(with: nil)
         active = false
@@ -245,9 +256,10 @@ final class PostVideoPlayback {
             wantsPlay = false
             audioTask?.cancel()
             player.pause()
-            if !muted { AudioSessionGate.release(.video) }
+            releaseAudioSession()
             started = false
             playing = false
+            publishNowPlaying()
         } else {
             if duration > 0, time >= duration - 0.1 { seek(0) }
             wantsPlay = true
@@ -268,6 +280,7 @@ final class PostVideoPlayback {
                 guard let self, self.seekID == id else { return }
                 self.seeking = false
                 self.updateTime(self.player.currentTime().seconds)
+                self.publishNowPlaying()
             }
         }
     }
@@ -275,11 +288,35 @@ final class PostVideoPlayback {
     func mute(_ muted: Bool) {
         guard self.muted != muted else { return }
         self.muted = muted
+        #if os(iOS)
+        player.audiovisualBackgroundPlaybackPolicy = muted ? .pauses : .continuesIfPossible
+        #endif
         if muted {
+            controls.clear()
             player.isMuted = true
-            AudioSessionGate.release(.video)
+            releaseAudioSession()
         }
         if wantsPlay { prepareAudio() }
+    }
+
+    private func releaseAudioSession() {
+        guard requestedAudioSession else { return }
+        requestedAudioSession = false
+        AudioSessionGate.release(.video)
+    }
+
+    private func installNowPlaying() {
+        controls.claim(play: { [weak self] in if let self, !self.wantsPlay { self.toggle() } },
+                       pause: { [weak self] in if let self, self.wantsPlay { self.toggle() } },
+                       toggle: { [weak self] in self?.toggle() }, onReplaced: { [weak self] in
+                           if let self, self.wantsPlay { self.toggle() }
+                       })
+        publishNowPlaying()
+    }
+
+    private func publishNowPlaying() {
+        controls.publish(title: L10n.Posts.altPostVideo, rate: player.timeControlStatus == .playing ? 1 : 0,
+                         elapsed: currentTime, duration: duration)
     }
 
     func togglePiP() {
@@ -299,6 +336,7 @@ final class PostVideoPlayback {
         startIfReady()
         // Until `play()` is issued the state is the intent (optimistic); then the player's own.
         playing = started ? player.timeControlStatus != .paused : wantsPlay
+        publishNowPlaying()
         ready = layer.isReadyForDisplay
         failed = item.status == .failed
         let size = item.presentationSize
