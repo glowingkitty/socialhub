@@ -6,9 +6,13 @@ import subprocess
 import sys
 
 
-PROFILE_LOGIN_TESTS = {
-    "SocialHubUITests": "LoginFormUITests",
-    "SocialHubMacUITests": "ProfileSheetLoginUITests",
+EARLY_UI_TESTS = {
+    "SocialHubUITests": [
+        "LoginFormUITests/testProfileImageOpensLoginAndBackKeepsDraft",
+        "ChatFilesUITests/testDocumentPreviewsAndRasterizedSVG",
+        "EventsUITests/testAddSpaceLocationAndInterestsStartEmptyAndCompact",
+    ],
+    "SocialHubMacUITests": ["ProfileSheetLoginUITests/testProfileImageOpensLoginAndBackKeepsDraft"],
 }
 
 
@@ -78,14 +82,14 @@ def main():
         derived = builds[key]
         if target and derived and mode != "apple-build":
             selection = [f"-only-testing:{target}"]
-            profile_login = PROFILE_LOGIN_TESTS.get(target) if mode == "apple-ui" else None
-            if profile_login:
-                # Report the cross-device login check before any destination's full suite.
-                case = f"{target}/{profile_login}/testProfileImageOpensLoginAndBackKeepsDraft"
-                print(f"{name}: running {case}", flush=True)
-                if run_tests(common, derived, [f"-only-testing:{case}"], output / f"{name}-profile-login.xcresult", settings):
-                    failures.append(f"{name}: {case}")
-                selection.append(f"-skip-testing:{case}")
+            early = [f"{target}/{case}" for case in EARLY_UI_TESTS.get(target, [])] if mode == "apple-ui" else []
+            if early:
+                # Report the targeted checks on each device before running the full suites.
+                print(f"{name}: running {', '.join(early)}", flush=True)
+                if run_tests(common, derived, [f"-only-testing:{case}" for case in early],
+                             output / f"{name}-early-ui.xcresult", settings):
+                    failures.append(f"{name}: early UI checks")
+                selection.extend(f"-skip-testing:{case}" for case in early)
             suites.append((name, common, derived, target, selection, settings))
     for name, common, derived, target, selection, settings in suites:
         if run_tests(common, derived, selection, output / f"{name}.xcresult", settings):
