@@ -74,8 +74,11 @@ explain() { # plain-language hints for known failures in a log
     && say "hint: the signing keychain is locked or not in the search list: check SOCIALHUB_BUILD_KEYCHAIN and its password file"
   grep -qiE "No signing certificate|No certificate for team|doesn't have a .*certificate" "$f" \
     && say "hint: no usable signing certificate: the API key needs the Admin role (or Xcode Cloud-managed certificate access) to create one, or sign in to Xcode once"
-  grep -qiE "error:.*(No profiles for|provisioning profile|doesn't (include|support) the .* capability|Automatic signing is (unable|disabled))" "$f" \
-    && say "hint: provisioning/capability problem: register App ID dev.socialhub.app (iOS + macOS) in the developer portal, enable NFC Tag Reading, and rerun (automatic signing regenerates profiles)"
+  if grep -qiE "error:.*(provisioning profile|entitlements).*com\.apple\.security\.application-groups" "$f"; then
+    say "hint: assign group.dev.socialhub.app.notifications to dev.socialhub.app and dev.socialhub.app.notifications in Apple Developer, then regenerate both iOS provisioning profiles"
+  elif grep -qiE "error:.*(No profiles for|provisioning profile|doesn't (include|support) the .* capability|Automatic signing is (unable|disabled))" "$f"; then
+    say "hint: provisioning/capability problem: check the affected App ID and capability in Apple Developer, then regenerate its provisioning profile"
+  fi
   grep -qiE "No Accounts|No account for team|not signed in|Unable to authenticate|invalid authentication|NOT_AUTHORIZED|status code 401|Authentication failed" "$f" \
     && say "hint: Apple account or API key rejected: check ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_PATH (key active, role App Manager or Admin) or sign in to Xcode > Settings > Accounts"
   grep -qiE "No suitable application records|Cannot determine the Apple ID|app record|Could not find (the )?app" "$f" \
