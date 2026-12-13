@@ -55,19 +55,19 @@ final class ChatFilesUITests: SocialHubUITestCase {
         waitFor(app.alerts["Open this file?"])
         app.alerts["Open this file?"].buttons["Cancel"].tap()
     }
-    func testDocumentPreviewsAndRasterizedSVG() {
-        let app = launch(section: "chats", extra: ["-SHTestDocumentAttachments"])
+    func testPDFCardAndViewer() {
+        let app = launch(section: "chats", extra: ["-SHTestPDF"])
         app.buttons["chat-christopher"].tap()
         attachFile(in: app)
+        waitFor(app.descendants(matching: .any)["composer-file-1"])
+        app.buttons["send-message"].tap()
 
-        let composer = app.descendants(matching: .any)["chat-media-composer"]
-        waitFor(composer, timeout: 30)
-        composer.buttons["Send"].tap()
         let pdf = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open Workshop plan.pdf")).firstMatch
         waitFor(pdf, timeout: 30)
-        let preview = app.buttons["Preview of Workshop plan.pdf"]
+        let preview = app.buttons["chat-pdf-preview-0"]
         waitFor(preview)
-        waitFor(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "2 pages")).firstMatch)
+        XCTAssertEqual(preview.label, "Preview of Workshop plan.pdf")
+        XCTAssertTrue((pdf.value as? String)?.contains("2 pages") == true)
         XCTAssertLessThan(preview.frame.maxY, pdf.frame.minY + 1)
         XCTAssertGreaterThan(preview.frame.width, pdf.frame.width)
         snapshot(app, "chat-document-card")
@@ -104,6 +104,15 @@ final class ChatFilesUITests: SocialHubUITestCase {
         snapshot(app, "chat-document-pdf-zoom")
         #endif
         app.buttons["Close fullscreen media"].tap()
+    }
+
+    func testDocumentPreviewsAndRasterizedSVG() {
+        let app = launch(section: "chats", extra: ["-SHTestDocumentAttachments"])
+        app.buttons["chat-christopher"].tap()
+        attachFile(in: app)
+        let composer = app.descendants(matching: .any)["chat-media-composer"]
+        waitFor(composer, timeout: 30)
+        composer.buttons["Send"].tap()
 
         for (name, state) in [("Workshop agenda.docx", "chat-document-word"), ("Workshop supplies.xlsx", "chat-document-sheet")] {
             app.buttons["Open \(name)"].tap()

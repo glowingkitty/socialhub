@@ -18,6 +18,7 @@ struct ScrollChrome {
     /// and Edit profile).
     var navShown = false
     var keyboardOpen = false
+    var keyboardTop: CGFloat?
 
     /// One shared offset for the floating buttons (owner request, 29 Nov 2026; web
     /// `--bars-drop`, components/bars-offset.css): above the tab bar while the bars show, at the

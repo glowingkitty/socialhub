@@ -202,8 +202,13 @@ struct MessageComposer: View {
                         }
                     }
                     choice("File", id: "attach-other-file") {
-                        // UI tests: a small PDF and a script (the system file picker can't be driven).
-                        if ProcessInfo.processInfo.arguments.contains("-SHTestDocumentAttachments") {
+                        // The system importer cannot choose a fixture in XCUITest.
+                        if ProcessInfo.processInfo.arguments.contains("-SHTestPDF"), let pdf = DocumentAttachmentFixtures.files.first {
+                            attachChoices = false
+                            Task { @MainActor in
+                                fileItems.append(await DocumentAttachment.prepare(pdf))
+                            }
+                        } else if ProcessInfo.processInfo.arguments.contains("-SHTestDocumentAttachments") {
                             attachChoices = false
                             Task { @MainActor in
                                 for item in DocumentAttachmentFixtures.files {

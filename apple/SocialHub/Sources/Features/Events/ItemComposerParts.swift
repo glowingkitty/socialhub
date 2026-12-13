@@ -72,7 +72,7 @@ struct ItemComposerCard<Content: View>: View {
         .accessibilityIdentifier("item-composer-scroll")
         .defaultScrollAnchor(bottomSheet ? .bottom : .top, for: .alignment)
         .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.interactively)
+        .scrollDismissesKeyboard(.immediately)
     }
 }
 

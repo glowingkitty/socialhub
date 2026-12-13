@@ -163,10 +163,10 @@ struct AppShell: View {
             let phoneKeyboard = keyboardOpen && UIDevice.current.userInterfaceIdiom == .phone
             let keyboardInset = keyboardWindow.map { proxy.safeAreaInsets.bottom > $0.safeAreaInsets.bottom + 1 } ?? false
             let keyboardOccupiesBottom = phoneKeyboard || dockedKeyboardTop != nil || keyboardInset
-            let profileKeyboardTop = dockedKeyboardTop
+            let keyboardTop = dockedKeyboardTop
             #else
             let keyboardOccupiesBottom = false
-            let profileKeyboardTop: CGFloat? = nil
+            let keyboardTop: CGFloat? = nil
             #endif
             let hideNavForKeyboard = chatOwnsTop && keyboardOccupiesBottom
             let navShown = !wide && !shareFull && !hideNavForKeyboard
@@ -175,7 +175,7 @@ struct AppShell: View {
                                           if !desktopInteracting { chromeHidden = true }
                                       } : nil,
                                       restore: revealControls, backAtTop: backAtTop, chatOwnsTop: chatOwnsTop,
-                                      navShown: navShown, keyboardOpen: keyboardOccupiesBottom)
+                                      navShown: navShown, keyboardOpen: keyboardOccupiesBottom, keyboardTop: keyboardTop)
             // Web: bottom = max(10px, safe-area inset); this view already sits inside the safe area.
             let navBottom = max(0, (wide ? 14 : 10) - proxy.safeAreaInsets.bottom)
             ZStack(alignment: .topLeading) {
@@ -284,9 +284,9 @@ struct AppShell: View {
                 // keeps it (web `.chat-pane-open .nav-position`).
                 // Every detail screen keeps the tab bar (owner request, 29 Nov 2026; web
                 // `.detail-pane-open .nav-position`).
-                if !shareFull && !hideNavForKeyboard {
+                if !shareFull {
                     bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: navBottom,
-                                 safeBottom: proxy.safeAreaInsets.bottom, hidden: hidden || callScreenOpen)
+                                 safeBottom: proxy.safeAreaInsets.bottom, hidden: hidden || callScreenOpen || hideNavForKeyboard)
                         .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         // The bar stays at the bottom when the keyboard opens (screens that type,
@@ -431,7 +431,7 @@ struct AppShell: View {
                         .zIndex(29)
                 }
                 if let prompt = model.guest.prompt {
-                    LocalProfileSheet(prompt: prompt, keyboardTop: profileKeyboardTop)
+                    LocalProfileSheet(prompt: prompt, keyboardTop: keyboardTop)
                         .id(prompt)
                         .zIndex(33)
                 }
@@ -655,8 +655,9 @@ struct AppShell: View {
         let keyboard = window.convert(frame, from: source.coordinateSpace)
         // Floating keyboards leave the window's bottom safe area available.
         let overlap = window.bounds.intersection(keyboard)
-        let docked = !overlap.isNull && overlap.height > 0
-            && overlap.maxY >= window.bounds.maxY - 1 && overlap.width >= window.bounds.width - 1
+        let coversBottom = UIDevice.current.userInterfaceIdiom == .phone || overlap.maxY >= window.bounds.maxY - 1
+        let docked = !overlap.isNull && overlap.height > 0 && coversBottom
+            && overlap.width >= window.bounds.width - 1
         dockedKeyboardTop = docked ? overlap.minY : nil
     }
     #endif
@@ -709,13 +710,15 @@ struct AppShell: View {
                 .allowsHitTesting(!hidden)
                 .accessibilityHidden(hidden)
                 .padding(.bottom, wide ? 4 : 0)
-            FloatingButtons(section: section, visible: showFabs, collapsed: collapsed,
-                            wide: wide, split: paneOpen,
-                            expand: revealControls, addVisible: model.section != .posts || model.topRoute?.hasProfileControls != true,
-                            onAdd: add)
-                .accessibilityHidden(model.section == .addContact || model.communitySheet != nil)
-                .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12)
-                .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
+            if showFabs {
+                FloatingButtons(section: section, visible: true, collapsed: collapsed,
+                                wide: wide, split: paneOpen,
+                                expand: revealControls, addVisible: model.section != .posts || model.topRoute?.hasProfileControls != true,
+                                onAdd: add)
+                    .accessibilityHidden(model.sectionModalOpen || model.section == .addContact || model.communitySheet != nil)
+                    .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12)
+                    .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
+            }
         }
         .environment(\.shellControlInteraction, controlInteraction)
         .padding(.bottom, navBottom - (wide ? 4 : 0))
