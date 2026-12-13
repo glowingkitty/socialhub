@@ -147,15 +147,18 @@ final class ChatMediaUITests: SocialHubUITestCase {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "chats")
             app.buttons["chat-christopher"].tap()
-            let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'chat-message-row-'"))
-            waitFor(rows.firstMatch)
-            let last = rows.element(boundBy: rows.count - 1)
-            waitFor(last)
-            // While the menu is up, the other rows leave the accessibility tree.
-            let action = app.descendants(matching: .any)[last.identifier]
+            let action = app.descendants(matching: .any)["chat-message-row-m3"]
+            // The incoming bubble is leading-aligned within a full-width message row.
+            func openMessageActions() {
+                waitFor(action)
+                action.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+                    .withOffset(CGVector(dx: 32, dy: 0))
+                    .press(forDuration: 0.6)
+                waitFor(app.descendants(matching: .any)["chat-message-dialog"])
+            }
+            waitFor(action)
             let originalFrame = action.frame
-            action.press(forDuration: 0.6)
-            waitFor(app.descendants(matching: .any)["chat-message-dialog"])
+            openMessageActions()
             XCTAssertEqual(action.frame, originalFrame)
             XCTAssertFalse(app.descendants(matching: .any)["chat-focused-message"].exists)
             for (id, label) in [("reply", "Reply"), ("copy", "Copy"), ("pin", "Pin"), ("forward", "Forward"),
@@ -169,17 +172,17 @@ final class ChatMediaUITests: SocialHubUITestCase {
             waitFor(app.buttons["chat-reply-preview"])
             snapshot(app, "\(device)-\(appearance)-chat-reply-draft")
             app.buttons["Dismiss reply"].tap()
-            action.press(forDuration: 0.6)
+            openMessageActions()
             app.buttons["message-action-pin"].tap()
             waitFor(app.buttons["chat-message-pin"])
             snapshot(app, "\(device)-\(appearance)-chat-message-pin")
             app.buttons["chat-message-pin"].tap()
-            action.press(forDuration: 0.6)
+            openMessageActions()
             app.buttons["message-action-forward"].tap()
             waitFor(app.textFields["Search chats"])
             snapshot(app, "\(device)-\(appearance)-chat-forward-picker")
             app.buttons["Close"].tap()
-            action.press(forDuration: 0.6)
+            openMessageActions()
             app.buttons["message-action-select"].tap()
             waitFor(app.descendants(matching: .any)["chat-message-selection"])
             snapshot(app, "\(device)-\(appearance)-chat-message-selection")
