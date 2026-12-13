@@ -10,7 +10,9 @@ EARLY_UI_TESTS = {
     "SocialHubUITests": [
         "LoginFormUITests/testProfileImageOpensLoginAndBackKeepsDraft",
         "ChatFilesUITests/testDocumentPreviewsAndRasterizedSVG",
+        "EventsUITests/testAddEvent",
         "EventsUITests/testAddSpaceLocationAndInterestsStartEmptyAndCompact",
+        "EventsUITests/testSignedOutCreationShowsAccountPrompt",
     ],
     "SocialHubMacUITests": ["ProfileSheetLoginUITests/testProfileImageOpensLoginAndBackKeepsDraft"],
 }

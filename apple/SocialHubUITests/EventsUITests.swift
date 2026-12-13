@@ -128,6 +128,19 @@ final class EventsUITests: SocialHubUITestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "space-composer").firstMatch.waitForNonExistence(timeout: 5))
     }
 
+    func testSignedOutCreationShowsAccountPrompt() {
+        for section in ["spaces", "events"] {
+            let app = launch(section: section, extra: ["-SHGuestPreview"])
+            let add = app.buttons["add-fab"]
+            waitFor(add)
+            add.tap()
+            waitFor(app.buttons["Log in"])
+            XCTAssertFalse(app.textFields["space-title"].exists)
+            XCTAssertFalse(app.textFields["event-title"].exists)
+            app.terminate()
+        }
+    }
+
     func testEventsScreenshots() {
         for appearance in ["light", "dark"] {
             var app = launch(appearance: appearance, section: "events")
