@@ -160,7 +160,11 @@ impl<T: Transport> Client<T> {
             policy["cloud_available"] == true,
             "503: community_cloud_unavailable"
         );
-        let text = if policy["scope"] == "images_and_text"
+        let text_context = body["media"]
+            .as_array()
+            .is_none_or(|media| media.iter().all(|item| item["kind"] == "image"));
+        let text = if text_context
+            && policy["scope"] == "images_and_text"
             && [
                 "sticker",
                 "system",

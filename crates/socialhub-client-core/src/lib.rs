@@ -1759,6 +1759,11 @@ impl<T: Transport> Client<T> {
                 Err(e) => {
                     let refused = [
                         "429: message_rate_limited",
+                        "429: community_message_limit",
+                        "429: community_media_limit",
+                        "403: community_media_wait",
+                        "409: community_cloud_acknowledgment_required",
+                        "409: community_cloud_receipt_required",
                         "413: message_too_large",
                         "403: blocked",
                     ]

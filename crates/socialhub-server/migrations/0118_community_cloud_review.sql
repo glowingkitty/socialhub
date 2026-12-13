@@ -3,6 +3,10 @@ ALTER TABLE community_moderation_policies
     ADD COLUMN cloud_rules TEXT NOT NULL DEFAULT '' CHECK (length(cloud_rules) <= 2000),
     ADD COLUMN review_version BIGINT NOT NULL DEFAULT 0;
 
+-- Give every community a lockable default row before an admin can turn on cloud review.
+INSERT INTO community_moderation_policies(community_id) SELECT id FROM communities
+ON CONFLICT(community_id) DO NOTHING;
+
 ALTER TABLE community_members ADD COLUMN cloud_review_version BIGINT;
 
 -- Minute counts are rate-limit state only. The day and month ceilings are checked under

@@ -118,3 +118,39 @@ fn cloud_reviews_only_consented_content_and_persists_aggregates() {
         "community_cloud_monthly_cap",
     );
 }
+
+#[test]
+fn community_media_limits_leave_text_and_the_outbox_usable() {
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
+    let mut owner = s.user_adapter("mediaowner", false, "mls-rs");
+    owner.publish_device().unwrap();
+    let mut member = s.user_adapter("mediamember", false, "mls-rs");
+    member.publish_device().unwrap();
+    let community = owner.community_create("Media budget", None).unwrap();
+    let channel = owner
+        .create_community_channel(&community, "General", &[])
+        .unwrap();
+    member.community_join(&community, &[]).unwrap();
+    owner.maintain_group(&channel).unwrap();
+    member.sync_chat(&channel).unwrap();
+    fail(
+        member.send_chat_sticker(&channel, "flowers/tulip", "Tulip"),
+        "community_media_wait",
+    );
+    member
+        .send_chat(&channel, "Text is available immediately")
+        .unwrap();
+    for _ in 0..5 {
+        owner
+            .send_chat_sticker(&channel, "flowers/tulip", "Tulip")
+            .unwrap();
+    }
+    fail(
+        owner.send_chat_sticker(&channel, "flowers/tulip", "Tulip"),
+        "community_media_limit",
+    );
+    owner.send_chat(&channel, "Text still works").unwrap();
+}

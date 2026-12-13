@@ -649,6 +649,10 @@ async fn create(
     .bind(join_mode)
     .execute(&mut *tx)
     .await?;
+    sqlx::query("INSERT INTO community_moderation_policies(community_id) VALUES ($1)")
+        .bind(&d.id)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query(
         "INSERT INTO community_members (community_id,account_id,state,role) VALUES ($1,$2,'active','owner')",
     )
