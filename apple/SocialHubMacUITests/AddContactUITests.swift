@@ -1,6 +1,31 @@
 import XCTest
 
 final class AddContactUITests: XCTestCase {
+    func testPeoplePlusOpensTheContactSheetDirectly() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion",
+                               "-SHAppearance", "light", "-SHSection", "people", "-SHNoLocation"]
+        app.launch()
+
+        let add = app.buttons["add-fab"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.click()
+        XCTAssertTrue(app.descendants(matching: .any)["add-contact-scanner-title"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["people-add-scan"].exists)
+        XCTAssertFalse(app.buttons["tab-people"].exists)
+        let importInstead = app.buttons["signal-open"]
+        XCTAssertTrue(importInstead.exists)
+
+        let screenshot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        screenshot.name = "mac-light-people-add-contact-sheet"
+        screenshot.lifetime = .keepAlways
+        self.add(screenshot)
+
+        importInstead.click()
+        XCTAssertTrue(app.staticTexts["Add your people"].waitForExistence(timeout: 10))
+    }
+
     func testLinkedInProfileLinkInTheScanner() {
         checkProfileLink("https://www.linkedin.com/in/socialhub-example/?fromQR=1", name: "LinkedIn",
                          label: "socialhub-example", screenshot: "contact-form-linkedin")
