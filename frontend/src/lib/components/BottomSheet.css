@@ -26,6 +26,7 @@ dialog.bottom-sheet[data-sheet-heading]:modal {
   padding: 0;
   overflow: hidden;
 }
+dialog.bottom-sheet[data-detent]:modal { transition: height 180ms ease-out; }
 dialog.bottom-sheet[data-detent="medium"]:modal { height: min(55dvh, 32rem); }
 dialog.bottom-sheet[data-detent="large"]:modal { height: min(90dvh, calc(100dvh - env(safe-area-inset-top))); }
 .bottom-sheet-header {
@@ -73,4 +74,5 @@ dialog.bottom-sheet[data-detent="large"]:modal { height: min(90dvh, calc(100dvh 
 }
 @media (prefers-reduced-motion: reduce) {
   dialog.bottom-sheet:modal { animation: none; }
+  dialog.bottom-sheet[data-detent]:modal { transition: none; }
 }

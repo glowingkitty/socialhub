@@ -152,7 +152,7 @@ struct PostComposer: View {
         return QuotaCopy.note(composer.quota, audience: composer.audience)
     }
     private var expanded: Bool {
-        textFocused || picker == .scheduled || composer.audio != nil || composer.poll != nil || !composer.media.isEmpty || !composer.preparing.isEmpty
+        textFocused || composer.audio != nil || composer.poll != nil || !composer.media.isEmpty || !composer.preparing.isEmpty
             || composer.blocked != nil || composer.publishing || composer.paidQuestion != nil
     }
     private var audienceLabel: String {
