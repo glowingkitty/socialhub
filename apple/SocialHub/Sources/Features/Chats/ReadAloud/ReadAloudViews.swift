@@ -1,4 +1,4 @@
-// Web counterparts: ReadAloudButton.tsx and ReadAloudStorage.tsx.
+// Web counterpart for the text bubble control: ReadAloudApp.tsx.
 import SocialHubKit
 import SwiftUI
 
@@ -22,7 +22,10 @@ struct ReadAloudMessageButton: View {
     let progress: ReadAloudPlayer.Download?
     let blocked: Bool
     let error: String?
+    var compact = false
     let action: () -> Void
+
+    static let minimumTapSize: CGFloat = 44
 
     private var label: String {
         if let progress { return L10n.Voice.speechDownloadProgress(percent: Int((progress.fraction * 100).rounded())) }
@@ -33,9 +36,9 @@ struct ReadAloudMessageButton: View {
         HStack(spacing: 5) {
             Button(action: action) {
                 Image(systemName: speaking ? "stop.fill" : "play.fill")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: compact ? 11 : 12, weight: .semibold))
                     .foregroundStyle(theme.ink)
-                    .frame(width: 32, height: 32)
+                    .frame(width: compact ? 28 : 32, height: compact ? 28 : 32)
                     .background(theme.surfaceStrong, in: Circle())
                     .overlay {
                         if let progress {
@@ -47,6 +50,8 @@ struct ReadAloudMessageButton: View {
                         }
                     }
                     .shadow(color: theme.ink.opacity(0.12), radius: 2, y: 1)
+                    .frame(width: compact ? Self.minimumTapSize : 32, height: compact ? Self.minimumTapSize : 32)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.pressableFlat)
             .disabled(blocked && progress == nil)

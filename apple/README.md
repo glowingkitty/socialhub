@@ -288,6 +288,9 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ### Chat timestamps and playback progress
 
+- Incoming text bubbles place the 28-point read-aloud play or stop circle on the leading side of the bottom row. The 44-point target and right-aligned timestamp match the web. The Apple read-aloud UI test checks the target size and relative position in light and dark screenshots.
+
+
 - Read-aloud and voice transcripts keep the normal bubble and row styling. The spoken words fade from muted grey to theme ink, with an immediate color update under Reduce Motion. The existing Apple playback tests capture progress and completion and now check the read-aloud layout in both appearances. Web uses local browser voices when available and native read-aloud uses its existing on-device model. Availability and timing events depend on the browser's system voice, an OS speech capability. The build remains pending for native visual confirmation.
 
 

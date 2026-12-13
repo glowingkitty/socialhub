@@ -1238,7 +1238,8 @@ struct MessageBubble: View {
     }
 
     private var bubble: some View {
-        Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+        let leftReadAloud = canSpeak && ReadAloud.text(message) != nil
+        return Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
             if let authorName, !own {
                 GridRow {
                     authorLabel(authorName)
@@ -1330,8 +1331,17 @@ struct MessageBubble: View {
                     }
                 }
             }
+            if leftReadAloud, let chat,
+               let error = ReadAloudPlayer.shared.errorFor(chat: chat.id, message: message.id) {
+                GridRow { Text(error).font(.lexend(11.2)).foregroundStyle(theme.ink) }
+            }
             GridRow {
-                HStack(spacing: 4) {
+                HStack(alignment: leftReadAloud ? .bottom : .center, spacing: 4) {
+                    if leftReadAloud {
+                        // Reserve space for the leading tap target even in a one-word bubble.
+                        Color.clear.frame(width: ReadAloudMessageButton.minimumTapSize, height: ReadAloudMessageButton.minimumTapSize)
+                            .accessibilityHidden(true)
+                    }
                     // Disappearing messages (docs/specs/disappearing-messages.md): the timer glyph.
                     if let expiresAt = message.expiresAt { MessageTimerGlyph(expiresAt: expiresAt) }
                     TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -1339,16 +1349,8 @@ struct MessageBubble: View {
                             .accessibilityIdentifier("message-sent-time")
                             .help(ChatMessages.editDate(message)?.formatted(date: .abbreviated, time: .shortened) ?? "")
                     }
-                    if canSpeak, let chat {
-                        let player = ReadAloudPlayer.shared
-                        ReadAloudMessageButton(speaking: controlsPlayback && !player.isPaused, progress: speechDownload, blocked: player.blocked,
-                                               error: player.errorFor(chat: chat.id, message: message.id)) {
-                            if speechDownload != nil { player.showDownloadDetails() }
-                            else if controlsPlayback {
-                                if player.isPaused { player.resume() } else { player.stop() }
-                            }
-                            else { model.speak(startingAt: message.id, in: chat.id) }
-                        }
+                    if !leftReadAloud, canSpeak, let chat {
+                        readAloudButton(in: chat.id, compact: false)
                     }
                 }
                     .font(.lexend(11.2))
@@ -1357,11 +1359,28 @@ struct MessageBubble: View {
                     .gridCellAnchor(.trailing)
             }
         }
+        .overlay(alignment: .bottomLeading) {
+            if leftReadAloud, let chat {
+                readAloudButton(in: chat.id, compact: true)
+            }
+        }
         .padding(.top, 10.4)
         .padding(.horizontal, DesignTokens.bubblePaddingInline)
         .padding(.bottom, 5.6)
         .background(bubbleShape.fill(own ? theme.accentSoft : theme.surface))
         .shadow(color: theme.ink.opacity(0.08), radius: 0.5, x: 0, y: 1)
+    }
+
+    private func readAloudButton(in chatID: String, compact: Bool) -> some View {
+        let player = ReadAloudPlayer.shared
+        return ReadAloudMessageButton(speaking: controlsPlayback && !player.isPaused, progress: speechDownload, blocked: player.blocked,
+                                      error: compact ? nil : player.errorFor(chat: chatID, message: message.id), compact: compact) {
+            if speechDownload != nil { player.showDownloadDetails() }
+            else if controlsPlayback {
+                if player.isPaused { player.resume() } else { player.stop() }
+            }
+            else { model.speak(startingAt: message.id, in: chatID) }
+        }
     }
 
     /// The author's name; in a group a button to their profile (web `.message-author-name`).

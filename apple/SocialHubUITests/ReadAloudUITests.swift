@@ -29,6 +29,11 @@ final class ReadAloudUITests: SocialHubUITestCase {
         let message = app.descendants(matching: .any)["chat-message-row-message-state-fixture"]
         let speak = message.buttons["read-aloud-message"]
         waitFor(speak)
+        let sentTime = message.staticTexts["message-sent-time"]
+        waitFor(sentTime)
+        XCTAssertGreaterThanOrEqual(speak.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(speak.frame.height, 44)
+        XCTAssertLessThan(speak.frame.maxX, sentTime.frame.minX)
         let normalWidth = message.frame.width
         speak.tap()
         XCTAssertTrue(speak.wait(for: \.label, toEqual: "Stop speaking", timeout: 4))
