@@ -15,6 +15,8 @@ uuid = { version = "1", features = ["v4"] }
 base64 = "0.22"
 data-encoding = "2"
 sha2 = "0.10"
+libc = "0.2"
+socialhub-whistle = { path = "../socialhub-whistle" }
 hmac = "0.12"
 sha1 = "0.10"
 hex = "0.4"

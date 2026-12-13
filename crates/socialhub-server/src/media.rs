@@ -558,7 +558,10 @@ async fn ai_check(
     }
     let mut ids = vec![];
     crate::moderation_flow::manifest_ids(&d.manifest, &mut ids);
-    if !crate::moderation_flow::valid_public_media(&json!([d.manifest]), &ids) {
+    // Audio never goes to the image check or any outside service (audio_moderation.rs).
+    if crate::moderation_flow::audio_item(&d.manifest)
+        || !crate::moderation_flow::valid_public_media(&json!([d.manifest]), &ids)
+    {
         return Err(ApiError::invalid("invalid_media_manifest"));
     }
     let mut conn = s.pool.acquire().await?;
@@ -818,7 +821,7 @@ pub(crate) async fn public_media(
         match manifest["mime"].as_str() {
             Some(
                 mime @ ("image/jpeg" | "image/png" | "image/webp" | "image/gif" | "image/avif"
-                | "video/mp4" | "video/webm" | "video/quicktime"),
+                | "video/mp4" | "video/webm" | "video/quicktime" | "audio/wav"),
             ) => mime,
             _ => return Err(ApiError::unavailable()),
         }

@@ -5,6 +5,7 @@ pub mod ai_recheck;
 mod anonymous;
 pub mod api;
 pub mod apns;
+pub mod audio_moderation;
 pub mod audit;
 pub mod authenticator;
 mod beta_csam;

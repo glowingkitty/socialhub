@@ -49,6 +49,14 @@ RUN version="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""
     && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-face.sh \
     && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-whistle.sh
 
+# The server's own check of public post audio uses the web's Whistle model (Apache-2.0,
+# Cactus Compute), pinned like frontend/scripts/fetch-whistle-model.mjs and hash-checked here and
+# again when the transcription child loads it (crates/socialhub-server/src/audio_moderation.rs).
+RUN mkdir -p /runtime/models \
+    && curl -fsSL -o /runtime/models/whistle.cact \
+      https://huggingface.co/Cactus-Compute/whistle/resolve/741118687e1f008f06d1351a402a731274789790/whistle.cact \
+    && echo "b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb  /runtime/models/whistle.cact" | sha256sum -c -
+
 FROM mwader/static-ffmpeg:8.1.1@sha256:735f84b905e00d5c618b667f0b053f83b1096f5fc404c607e6134bf2275a0e0a AS video-tools
 
 FROM debian:bookworm-slim AS server
@@ -60,6 +68,7 @@ COPY --from=rust-build /runtime/usr/ /usr/
 COPY --from=video-tools /ffmpeg /ffprobe /usr/local/bin/
 COPY --from=rust-build /runtime/socialhub-server /runtime/staging_review_fixture /runtime/staging_call_pair /usr/local/bin/
 COPY --from=rust-build --chown=65534:65534 /runtime/review-state/ /var/lib/socialhub-review/
+COPY --from=rust-build /runtime/models/whistle.cact /usr/local/share/socialhub/whistle.cact
 USER 65534:65534
 ENTRYPOINT ["socialhub-server"]
 

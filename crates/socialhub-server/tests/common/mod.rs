@@ -322,6 +322,12 @@ impl System {
             .block_on(sqlx::query_scalar(sql).fetch_one(&self.state.pool))
             .unwrap()
     }
+    /// Work off one queued public audio clip (audio_moderation.rs); false when none was queued.
+    pub fn audio_moderation_step(&self) -> bool {
+        self.runtime
+            .block_on(socialhub_server::audio_moderation::step(&self.state))
+            .unwrap()
+    }
     pub fn maintain(&self) -> Value {
         self.runtime
             .block_on(socialhub_server::worker::maintain(&self.state))

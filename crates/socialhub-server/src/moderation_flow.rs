@@ -64,6 +64,34 @@ fn plain_manifest(m: &Value) -> bool {
             .is_some_and(|t| t.starts_with("image/") || t.starts_with("video/"))
 }
 
+/// A public post's audio clip (docs/specs/posting.md "Audio clips"): canonical 16 kHz mono PCM
+/// WAV of up to three minutes (the core's `POST_AUDIO_SAMPLES`), a top-level item without
+/// variants. It never goes to an outside service: the server transcribes it itself
+/// (audio_moderation.rs) and only that text is checked.
+pub(crate) const MAX_PUBLIC_AUDIO_BYTES: u64 = 5_760_044;
+
+pub(crate) fn audio_item(m: &Value) -> bool {
+    m["mime"] == "audio/wav"
+}
+
+fn audio_manifest(m: &Value) -> bool {
+    manifest_shape(m)
+        && audio_item(m)
+        && m["size"]
+            .as_u64()
+            .is_some_and(|size| size > 44 && size <= MAX_PUBLIC_AUDIO_BYTES)
+        && [
+            "preview",
+            "feed",
+            "poster",
+            "document",
+            "keyframes",
+            "ai_provenance",
+        ]
+        .iter()
+        .all(|field| m[field].is_null())
+}
+
 fn document_shape(m: &Value) -> bool {
     manifest_shape(m)
         && m["scope"] == "post"
@@ -112,13 +140,13 @@ pub(crate) async fn validate_public_documents(state: &AppState, media: &Value) -
 /// public like the text), exactly matching the referenced uploads. A video brings a poster
 /// frame and up to eight keyframes, all images, so it can be checked without decoding video.
 pub fn valid_public_media(media: &Value, refs: &[String]) -> bool {
-    valid_public_media_kind(media, refs, 8, false, true)
+    valid_public_media_kind(media, refs, 8, false, true, true)
 }
 
 /// The same checks with an item limit; `mixed`: photos and videos together (projects, up to
 /// ten; docs/specs/events-projects.md). Posts carry photos or one video.
 pub fn valid_public_media_with(media: &Value, refs: &[String], max: usize, mixed: bool) -> bool {
-    valid_public_media_kind(media, refs, max, mixed, false)
+    valid_public_media_kind(media, refs, max, mixed, false, false)
 }
 
 fn valid_public_media_kind(
@@ -127,19 +155,34 @@ fn valid_public_media_kind(
     max: usize,
     mixed: bool,
     documents: bool,
+    audio: bool,
 ) -> bool {
     let Some(items) = media.as_array() else {
         return false;
     };
+    // A post's clip sits beside its photos or video (posts only; never events or projects).
+    let audios = items.iter().filter(|m| audio_item(m)).count();
+    let visual = items.len() - audios;
     let videos = items
         .iter()
         .filter(|m| m["mime"].as_str().is_some_and(|t| t.starts_with("video/")))
         .count();
-    if items.is_empty() || items.len() > max || (!mixed && videos > 0 && items.len() != 1) {
+    if items.is_empty()
+        || visual > max
+        || audios > usize::from(audio)
+        || (!mixed && videos > 0 && visual != 1)
+    {
         return false;
     }
     let mut ids = vec![];
     for m in items {
+        if audio_item(m) {
+            if !audio_manifest(m) {
+                return false;
+            }
+            manifest_ids(m, &mut ids);
+            continue;
+        }
         if !plain_manifest(m) {
             return false;
         }
@@ -230,6 +273,12 @@ pub async fn collect(state: &AppState, media: &Value) -> Option<Collected> {
         declared: vec![],
     };
     for (index, m) in media.as_array().into_iter().flatten().enumerate() {
+        if audio_item(m) {
+            // Never an image check or an outside service: the server's own transcript is checked
+            // (audio_moderation.rs). `items` stays aligned with the media indexes.
+            out.items.push(vec![]);
+            continue;
+        }
         let first = out.images.len();
         let mime = m["mime"].as_str().unwrap_or("");
         let video = mime.starts_with("video/");
@@ -321,6 +370,9 @@ async fn flagged_parts(
     };
     let mut media = vec![];
     for (index, images) in items.iter().enumerate() {
+        if images.is_empty() {
+            continue;
+        }
         match blocked(check(state, context, "", images.clone()).await) {
             Ok(true) => media.push(index),
             Ok(false) => {}
@@ -457,7 +509,31 @@ pub async fn moderate_post_nudged(
         text_owned.push('\n');
         text_owned.push_str(filename);
     }
+    // The clip's transcript as the author edited it is shown with the post: checked as text.
+    for transcript in payload["media"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| audio_item(m))
+        .filter_map(|m| m["transcript"]["text"].as_str())
+    {
+        text_owned.push('\n');
+        text_owned.push_str(transcript);
+    }
     let text = text_owned.as_str();
+    // What the public clip actually says, transcribed on this server (audio_moderation.rs): the
+    // post waits for that verdict, since a modified client could send any transcript.
+    let audio_verdict = if visibility == "public" {
+        match crate::audio_moderation::verdict_for(state, id, &payload["media"]).await? {
+            crate::audio_moderation::AudioCheck::None => None,
+            crate::audio_moderation::AudioCheck::Pending => {
+                return still_pending(state, id, "audio_check_pending").await
+            }
+            crate::audio_moderation::AudioCheck::Done(index, v) => Some((index, v)),
+        }
+    } else {
+        None
+    };
     let collected = collect(state, &payload["media"]).await;
     if collected.as_ref().is_some_and(|c| c.mismatch) {
         // A malicious client: a clean variant over a different picture. Not published, gone.
@@ -469,10 +545,11 @@ pub async fn moderate_post_nudged(
         .as_ref()
         .map(|c| c.declared.clone())
         .unwrap_or_default();
+    // Visual media only: an audio clip has its own check below.
     let public_media = visibility == "public"
         && payload["media"]
             .as_array()
-            .is_some_and(|items| !items.is_empty());
+            .is_some_and(|items| items.iter().any(|m| !audio_item(m)));
     let beta = !scheduled
         && state.settings.beta_media_exception()
         && !comment
@@ -647,11 +724,26 @@ pub async fn moderate_post_nudged(
             .await;
         }
     };
+    // The clip's own verdict counts like the rest of the post: the most severe outcome wins.
+    let severity = |o: Outcome| match o {
+        Outcome::Allow => 0,
+        Outcome::Review => 1,
+        Outcome::Block => 2,
+    };
+    let (v, audio_flagged) = match audio_verdict {
+        Some((index, a)) if severity(a.outcome) > severity(v.outcome) => {
+            let mut a = a;
+            a.paid_promotion = v.paid_promotion;
+            (a, Some(index))
+        }
+        _ => (v, None),
+    };
     if v.outcome == Outcome::Block {
         // Never published: the post leaves the feed tables for the admin-only record. It is a
         // rejected attempt: no strike for one (three within 7 days, or a threat, give one).
         // Which parts to change: the text and/or which media items (checked one by one).
         let flagged = match &media_pass {
+            _ if audio_flagged.is_some() => json!({"text": false, "media": [audio_flagged]}),
             Some(pass) if v.provider == "sightengine" => {
                 json!({"text": false, "media": pass.explicit_items})
             }
@@ -814,7 +906,11 @@ async fn still_pending(state: &AppState, id: &str, cause: &str) -> Result<(Strin
     eprintln!("moderation: post check attempt {attempts} did not finish ({cause})");
     // Without CSAM matching nobody may publish the pictures, a person included: the post keeps
     // waiting (retried every 10 minutes at most) and the admin has the urgent provider alert.
-    let csam_wait = matches!(cause, "csam_unavailable" | "beta_jev_unavailable");
+    // The clip's own check has its attempts and its fallback to a person (audio_moderation.rs).
+    let csam_wait = matches!(
+        cause,
+        "csam_unavailable" | "beta_jev_unavailable" | "audio_check_pending"
+    );
     if !csam_wait
         && (attempts >= MAX_CHECK_ATTEMPTS
             || now - first >= chrono::Duration::minutes(MAX_PENDING_MINUTES))
@@ -1396,24 +1492,47 @@ mod tests {
         json!({"object_id":id,"key":"k","prefix":"p","size":10,"mime":mime,"context":{"object_id":id}})
     }
 
-    /// Sightengine checks photos and video frames only and never receives audio (owner decision,
-    /// 11 Dec 2026): an audio clip is never public media, so neither the AI check nor the
-    /// guideline check can ever be handed one.
+    /// A public post may carry one audio clip beside its photos or video (owner decision,
+    /// 13 Dec 2026). It never goes to Sightengine or any image check: never a variant or keyframe,
+    /// never in events or projects, and `collect` skips it (audio_moderation.rs checks it).
     #[test]
-    fn audio_is_never_public_media() {
+    fn one_public_clip_beside_photos_never_as_an_image() {
         let a = "00000000-0000-4000-8000-000000000001";
         let b = "00000000-0000-4000-8000-000000000002";
-        let clip = manifest(a, "audio/wav");
-        assert!(!valid_public_media(&json!([clip]), &[a.into()]));
+        let c = "00000000-0000-4000-8000-000000000003";
+        let mut clip = manifest(a, "audio/wav");
+        clip["size"] = json!(32_044);
         let photo = manifest(b, "image/jpeg");
+        assert!(valid_public_media(&json!([clip]), &[a.into()]));
+        assert!(valid_public_media(
+            &json!([photo, clip]),
+            &[a.into(), b.into()]
+        ));
+        // At most one clip, within three minutes of canonical WAV.
+        let mut second = manifest(c, "audio/wav");
+        second["size"] = json!(32_044);
+        assert!(!valid_public_media(
+            &json!([clip, second]),
+            &[a.into(), c.into()]
+        ));
+        let mut long = clip.clone();
+        long["size"] = json!(MAX_PUBLIC_AUDIO_BYTES + 1);
+        assert!(!valid_public_media(&json!([long]), &[a.into()]));
+        // Never with variants, never in events or projects, never as a variant.
+        let mut with_preview = clip.clone();
+        with_preview["preview"] = manifest(b, "image/jpeg");
+        assert!(!valid_public_media(
+            &json!([with_preview]),
+            &[a.into(), b.into()]
+        ));
         assert!(!valid_public_media_with(
             &json!([photo, clip]),
             &[a.into(), b.into()],
             10,
             true
         ));
-        let mut video = manifest(a, "video/mp4");
-        video["preview"] = manifest(b, "audio/wav");
+        let mut video = manifest(b, "video/mp4");
+        video["preview"] = clip.clone();
         assert!(!valid_public_media(&json!([video]), &[a.into(), b.into()]));
     }
 

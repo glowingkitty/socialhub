@@ -29,6 +29,43 @@ pub fn tidy(text: &str, max: usize) -> String {
         .collect()
 }
 
+/// The server's independent check of public post audio (docs/specs/posting.md "Audio clips";
+/// socialhub-server audio_moderation.rs): the same small model as the web, natively, greedy
+/// decoding on the threads the caller allows. The text is only read by the moderation check.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod native {
+    use whistle::{Options, Whistle};
+
+    pub struct Transcriber(Whistle);
+
+    impl Transcriber {
+        /// From the model archive's bytes (the caller checks length and SHA-256).
+        pub fn new(model: &[u8]) -> Result<Self, String> {
+            Whistle::from_cact(model)
+                .map(Self)
+                .map_err(|e| e.to_string())
+        }
+
+        /// 16 kHz mono samples → tidy text. One beam keeps the CPU cost low.
+        pub fn transcribe(&self, samples: &[f32]) -> Result<String, String> {
+            let options = Options {
+                beams: 1,
+                ..Default::default()
+            };
+            let t = self
+                .0
+                .transcribe(samples, &options)
+                .map_err(|e| e.to_string())?;
+            Ok(super::tidy(&t.text, 60_000))
+        }
+    }
+
+    /// Process-wide kernel threads (whistle's default is up to four).
+    pub fn set_threads(n: usize) {
+        whistle::set_threads(n);
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 mod web {
     use wasm_bindgen::prelude::*;

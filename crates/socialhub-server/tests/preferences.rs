@@ -62,7 +62,9 @@ fn a_private_setting_syncs_to_the_accounts_other_device_and_the_server_cannot_re
         laptop.preferences().unwrap()["public_post_audio"],
         json!("transcript")
     );
-    phone.set_preference("public_post_audio", json!(null)).unwrap();
+    phone
+        .set_preference("public_post_audio", json!(null))
+        .unwrap();
     fail(
         phone.set_preference("public_post_audio", json!("always")),
         "invalid_preference",

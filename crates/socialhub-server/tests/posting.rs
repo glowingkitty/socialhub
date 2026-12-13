@@ -874,3 +874,109 @@ fn profile_pins_are_visible_only_to_the_existing_audience() {
         json!([])
     );
 }
+
+/// One second of canonical 16 kHz mono PCM; the mock transcriber reads `MOCKTEXT:` text from the
+/// start of the samples (audio_moderation.rs). Generated, never a real recording.
+fn spoken_wav(said: &str) -> Vec<u8> {
+    let mut data = format!("MOCKTEXT:{said}\0").into_bytes();
+    data.resize(32_000, 0);
+    let mut out = b"RIFF".to_vec();
+    out.extend((36 + data.len() as u32).to_le_bytes());
+    out.extend(b"WAVEfmt ");
+    out.extend([
+        16, 0, 0, 0, 1, 0, 1, 0, 128, 62, 0, 0, 0, 125, 0, 0, 2, 0, 16, 0,
+    ]);
+    out.extend(b"data");
+    out.extend((data.len() as u32).to_le_bytes());
+    out.extend(data);
+    out
+}
+
+fn clip(c: &mut Sdk, said: &str, transcript: &str) -> Value {
+    let wav = spoken_wav(said);
+    let mut m = c.prepare_post_audio(&wav).unwrap();
+    c.upload_media(&m, &mut MemorySource(&wav)).unwrap();
+    socialhub_client_core::media::attach_post_transcript(
+        &mut m,
+        &json!({"text": transcript, "lang": "en"}),
+    )
+    .unwrap();
+    m
+}
+
+fn status_of(s: &System, post: &Value) -> String {
+    s.json(&format!(
+        "SELECT to_jsonb(COALESCE((SELECT status FROM posts WHERE id='{}'),'gone'))",
+        id(post)
+    ))
+    .as_str()
+    .unwrap()
+    .to_owned()
+}
+
+/// A public post may carry an audio clip (owner decision, 13 Dec 2026). The author's edited
+/// transcript is shown and checked as text, but a modified client could send any transcript, so
+/// the server transcribes the public clip itself and the post waits for that verdict. Only the
+/// verdict is kept.
+#[test]
+fn a_public_clip_is_checked_by_what_it_says_not_by_its_transcript() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    connect(&mut alice, &mut bob);
+
+    let honest = clip(
+        &mut alice,
+        "the seedlings are ready",
+        "The seedlings are ready.",
+    );
+    let ok = alice
+        .post_with_media("Garden update", "public", None, &[honest])
+        .unwrap();
+    assert_eq!(ok["status"], "pending_moderation");
+    assert!(!feed_texts(&mut bob).contains(&"Garden update".to_string()));
+    assert!(s.audio_moderation_step());
+    assert_eq!(status_of(&s, &ok), "published");
+    assert!(feed_texts(&mut bob).contains(&"Garden update".to_string()));
+    // Nothing audio-derived stays: no manifest, only the verdict and the resource numbers.
+    assert_eq!(
+        s.count("SELECT count(*) FROM audio_moderation WHERE status='done' AND manifest IS NULL AND verdict IS NOT NULL"),
+        1
+    );
+
+    // A harmless transcript over a clip that says a threat: never published.
+    let faked = clip(&mut alice, "i know where you live", "Lovely weather today.");
+    let bad = alice
+        .post_with_media("Weather report", "public", None, &[faked])
+        .unwrap();
+    assert_eq!(bad["status"], "pending_moderation");
+    assert!(s.audio_moderation_step());
+    assert_eq!(status_of(&s, &bad), "gone");
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM rejected_posts WHERE id='{}' AND category='threat'",
+            id(&bad)
+        )),
+        1
+    );
+    assert!(!feed_texts(&mut bob).contains(&"Weather report".to_string()));
+
+    // The edited transcript itself is checked as post text too.
+    let shown = clip(&mut alice, "hello", "I know where you live.");
+    let shown_bad = alice
+        .post_with_media("Hello", "public", None, &[shown])
+        .unwrap();
+    assert_eq!(shown_bad["status"], "blocked");
+
+    // People I've met: encrypted for the audience, no server transcription.
+    let private = clip(
+        &mut alice,
+        "the seedlings are ready",
+        "The seedlings are ready.",
+    );
+    let met = alice
+        .post_with_media("For friends", "met", None, &[private])
+        .unwrap();
+    assert_eq!(met["status"], "published");
+    assert!(!s.audio_moderation_step());
+}

@@ -1310,11 +1310,9 @@ impl<T: Transport> Client<T> {
             ensure!(m["scope"] == "post", "invalid_media_scope");
         }
         let audio = media.iter().filter(|m| m["mime"] == "audio/wav").count();
+        // One clip per post. A public clip is readable by anyone; the server checks what it says
+        // with its own transcription (docs/specs/posting.md "Audio clips").
         ensure!(audio <= 1, "invalid_post_audio");
-        ensure!(
-            audio == 0 || audience != "public",
-            "public_post_audio_unavailable"
-        );
         let id = uid();
         let parent_record = match parent {
             Some(p) => Some(self.get(&format!("/posts/{p}"))?),

@@ -7,6 +7,15 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Internal: transcribe one public post audio clip (WAV on standard input) for the
+    /// moderation check, in the worker's bounded child process (audio_moderation.rs).
+    #[command(hide = true)]
+    TranscribeAudio {
+        #[arg(long)]
+        model: String,
+    },
+    /// Resource use of public audio transcription per minute of audio (no content).
+    AudioModerationUsage,
     InitDb,
     Migrate,
     /// Publish or update sourced public listings from a JSON manifest on standard input.
@@ -331,6 +340,10 @@ async fn signup_access(state: &AppState, action: Access) -> anyhow::Result<()> {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let args = Args::parse();
+    // The transcription child needs no database or settings.
+    if let Command::TranscribeAudio { model } = &args.command {
+        return socialhub_server::audio_moderation::transcribe_child(model);
+    }
     let settings = Settings::from_env()?;
     if matches!(args.command, Command::InitDb) {
         anyhow::ensure!(
@@ -553,16 +566,27 @@ async fn main() -> anyhow::Result<()> {
             }
             .map_err(|e| anyhow::anyhow!(e.detail))?
         ),
-        Command::Worker { interval } => loop {
-            if let Err(e) = socialhub_server::worker::maintain(&state).await {
-                eprintln!("maintenance failed: {}", e.detail)
+        Command::AudioModerationUsage => println!(
+            "{}",
+            socialhub_server::audio_moderation::usage_report(&state)
+                .await
+                .map_err(|e| anyhow::anyhow!(e.detail))?
+        ),
+        Command::TranscribeAudio { .. } => unreachable!("handled before connecting"),
+        Command::Worker { interval } => {
+            // Public post audio: one clip at a time, alongside the maintenance loop.
+            tokio::spawn(socialhub_server::audio_moderation::run(state.clone()));
+            loop {
+                if let Err(e) = socialhub_server::worker::maintain(&state).await {
+                    eprintln!("maintenance failed: {}", e.detail)
+                }
+                // Notice a provider outage without anyone uploading (at most every few hours).
+                if let Err(e) = socialhub_server::provider_health::probe(&state, false).await {
+                    eprintln!("provider probe failed: {}", e.detail)
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(interval)).await;
             }
-            // Notice a provider outage without anyone uploading (at most every few hours).
-            if let Err(e) = socialhub_server::provider_health::probe(&state, false).await {
-                eprintln!("provider probe failed: {}", e.detail)
-            }
-            tokio::time::sleep(std::time::Duration::from_secs(interval)).await;
-        },
+        }
         Command::Serve { host, port } => {
             eprintln!("{}", socialhub_server::apns::startup_line(&state));
             let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
