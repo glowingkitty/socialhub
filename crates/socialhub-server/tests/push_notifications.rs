@@ -519,7 +519,8 @@ fn messages_push_each_device_its_own_sealed_preview_and_respect_mutes_switches_a
     let p = body(&hit[0]);
     assert_eq!(p["kind"], "message");
     assert_eq!(p["person"], json!(id(&anna.account)));
-    assert_eq!(p.as_object().unwrap().len(), 6);
+    assert_eq!(p["message_id"], sent["id"]);
+    assert_eq!(p.as_object().unwrap().len(), 7);
     assert_eq!(p["chat"], json!(chat));
     assert_eq!(p["group"], false);
     assert_eq!(p["aps"]["mutable-content"], 1);
@@ -564,12 +565,14 @@ fn messages_push_each_device_its_own_sealed_preview_and_respect_mutes_switches_a
     bob.sync_chat(&group).unwrap();
     carol.sync_chat(&group).unwrap();
     stub.clear();
-    anna.send_chat(&group, "Rope is in my car").unwrap();
+    let sent = anna.send_chat(&group, "Rope is in my car").unwrap();
     let hit = apns_to(&stub, &bob_phone, 1);
     assert_eq!(hit.len(), 1);
     let p = body(&hit[0]);
     assert_eq!(p["group"], true);
     assert_eq!(p["aps"]["alert"]["title"], "New message in a group");
+    assert_eq!(p["message_id"], sent["id"]);
+    assert_eq!(p["aps"]["thread-id"], json!(group));
     let preview = open_preview(&phone_key, p["sealed"].as_str().unwrap()).unwrap();
     assert_eq!(preview["group"], "Climbing crew");
     assert_eq!(preview["from"], "Anna");

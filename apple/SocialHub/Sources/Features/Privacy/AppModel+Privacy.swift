@@ -110,6 +110,9 @@ extension AppModel {
             NotificationKeychain.delete()
             #if os(iOS)
             notificationAvatars.clear()
+            if let previews = NotificationPreviewCache.sharedDirectory {
+                try? FileManager.default.removeItem(at: previews)
+            }
             #endif
         }
         UserDefaults.standard.removeObject(forKey: AppModel.demoNotificationSwitchesKey)

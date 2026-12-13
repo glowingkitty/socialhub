@@ -66,6 +66,7 @@ public enum NotificationKind: String, Sendable, CaseIterable {
 public struct NotificationPayload: Equatable, Sendable {
     public var kind: String
     public var chat: String?
+    public var messageId: String?
     public var post: String?
     public var call: String?
     public var comment: String?
@@ -82,10 +83,11 @@ public struct NotificationPayload: Equatable, Sendable {
     public var routing: String?
 
     public init(kind: String, chat: String? = nil, post: String? = nil, call: String? = nil, comment: String? = nil,
-                group: Bool = false, media: String? = nil, count: Int = 1, sealed: String? = nil, person: String? = nil) {
+                group: Bool = false, media: String? = nil, count: Int = 1, sealed: String? = nil, person: String? = nil, messageId: String? = nil) {
         self.kind = kind; self.chat = chat; self.post = post; self.call = call; self.comment = comment
         self.group = group; self.media = media; self.count = count; self.sealed = sealed
         self.person = person
+        self.messageId = messageId
     }
 
     /// From an APNs payload's keys (`kind` plus the ids at the top level). A nested object under
@@ -96,6 +98,7 @@ public struct NotificationPayload: Equatable, Sendable {
         if let inner = json[kind].object { fields = .object(inner) }
         self.kind = kind
         chat = fields["chat"].text ?? fields["k"].text
+        messageId = fields["message_id"].text
         post = fields["post"].text
         call = fields["call"].text ?? fields["c"].text ?? fields["id"].text
         comment = fields["comment"].text
@@ -147,6 +150,19 @@ public struct NotificationPayload: Equatable, Sendable {
     public static let callCategory = "socialhub-call"
     public static let answerAction = "answer"
     public static let declineAction = "decline"
+}
+
+/// A system notification tap routes only with opaque IDs. Older pushes still open the chat.
+public struct NotificationChatDestination: Equatable, Sendable {
+    public let chat: String
+    public let messageId: String?
+
+    public init?(payload: NotificationPayload) {
+        guard payload.kind == NotificationKind.message.rawValue, let chat = payload.chat,
+              UUID(uuidString: chat) != nil else { return nil }
+        self.chat = chat
+        messageId = payload.messageId.flatMap { UUID(uuidString: $0) == nil ? nil : $0 }
+    }
 }
 
 /// The inputs for the Apple system's incoming message presentation. Use only a successfully

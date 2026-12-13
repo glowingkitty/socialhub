@@ -115,13 +115,22 @@ its environment: TestFlight and App Store builds `production`, Xcode debug build
 
 On iPhone and iPad, the Notification Service Extension presents opened message previews as
 communication notifications. The Apple message push carries the sender's opaque account ID
-(`person`) alongside the conversation ID and the existing per-device sealed preview. The app
+(`person`) alongside the conversation ID, the opaque `message_id`, and the existing per-device
+sealed preview. The app
 copies thumbnails it has already opened into the app group shared with its extension
 (`group.dev.socialhub.app.notifications`). Entries use AES-GCM with a key derived from the
 device-only notification key and are bound to the sender. The extension reads at most one 64 KiB
 thumbnail plus authentication overhead, without making a network request. Missing or invalid
 entries use initials from the opened preview. If the preview cannot be opened, the generic
 notification contains no sender information. Sign-out and device wipe clear the cache.
+
+A tapped message routes to the Chats tab before loading its history. The iOS extension can leave a
+short, encrypted copy of the opened preview in its shared app group. The app binds that copy to the
+conversation and message IDs, expires it after 30 minutes, and displays it while loading the
+real message. Message actions use the synced history. The real message is scrolled into view and
+highlighted. Notifications keep the conversation ID as their thread identifier. Message alerts
+currently have only the default tap action.
+
 
 
 Marco asked for pushes for new 1:1 and group messages, calls (CallKit on iPhone and iPad), likes

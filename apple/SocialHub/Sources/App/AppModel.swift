@@ -123,6 +123,7 @@ final class AppModel: DemoStateHolder {
     var routes: [AppSection: [Route]] = [:]
     private var tabPane = TabPaneSelection()
     private var paneOwner: AppSection { tabPane.owner(in: section) }
+    var notificationChat: NotificationChatPresentation?
     var chatDrafts: [String: String] = [:]
     var chatDraftMentions: [String: [ChatMention]] = [:]
     @ObservationIgnored var chatScrolls: [String: (top: CGFloat, atBottom: Bool)] = [:]
@@ -766,6 +767,7 @@ final class AppModel: DemoStateHolder {
     }
 
     func clearChatPresentation() {
+        notificationChat = nil
         tabPane.useOwnPane()
         chatDrafts.removeAll()
         chatDraftMentions.removeAll()

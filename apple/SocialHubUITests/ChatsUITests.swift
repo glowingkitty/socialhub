@@ -14,6 +14,30 @@ final class ChatsUITests: SocialHubUITestCase {
         continueAfterFailure = false
     }
 
+    func testNotificationTapOpensExactChatOnColdLaunch() {
+        let app = launch(section: "people", extra: ["-SHNotificationTapFixture", "-SHColdNotificationTap"])
+        checkNotificationDestination(app)
+    }
+
+    func testNotificationTapOpensExactChatWhenAppIsAlreadyRunning() {
+        let app = launch(section: "people", extra: ["-SHNotificationTapFixture", "-SHWarmNotificationTap"])
+        waitFor(app.buttons["tab-people"])
+        let tap = app.buttons["test-notification-tap"]
+        waitFor(tap)
+        tap.tap()
+        checkNotificationDestination(app)
+    }
+
+    private func checkNotificationDestination(_ app: XCUIApplication) {
+        waitFor(app.descendants(matching: .any)["chat-screen"].firstMatch)
+        waitFor(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Notification test channel")).firstMatch)
+        let message = app.staticTexts["The message from the push"].firstMatch
+        waitFor(message)
+        let visible = NSPredicate(format: "hittable == true")
+        expectation(for: visible, evaluatedWith: message)
+        waitForExpectations(timeout: 10)
+    }
+
     func testOpenSendEmojiStickerAndBack() {
         let app = launch(section: "chats")
         let row = app.buttons["chat-christopher"]

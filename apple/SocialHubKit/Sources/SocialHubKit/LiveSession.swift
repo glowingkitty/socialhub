@@ -1424,6 +1424,21 @@ public final class LiveSession {
     }
 
     /// Loads a chat's messages (the full archive the first time).
+    /// Notification taps can arrive before the list refresh or for a chat seen for the first time.
+    /// Ask for that chat directly so it needn't wait for the rest of the list and its previews.
+    public func readNotificationChat(_ id: String) async throws -> Bool {
+        await start()
+        guard online, let account = status?.accountId else { return false }
+        if chat(id) == nil {
+            let info = try await call("group_info", ["id": .string(id)])
+            guard status?.accountId == account, online, !info.isNull else { return false }
+            await applyChat(id, info, fetchPhoto: false)
+            onChange?()
+        }
+        try await readChat(id)
+        return loadedChats.contains(id)
+    }
+
     public func readChat(_ id: String) async throws {
         if phase == .starting { await start() }
         guard let opened = chat(id), let account = status?.accountId, online else { return }

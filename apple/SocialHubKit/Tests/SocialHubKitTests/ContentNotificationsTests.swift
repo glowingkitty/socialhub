@@ -84,6 +84,20 @@ final class ContentNotificationsTests: XCTestCase {
         XCTAssertNil(CommunicationMessage(payload: push, preview: preview))
     }
 
+    func testMessageNotificationDestinationParsesAppleAndNestedPayloads() {
+        let chat = "abcdef01-0000-4000-8000-000000000001"
+        let message = "abcdef02-0000-4000-8000-000000000001"
+        let apple = NotificationPayload(userInfo: ["kind": "message", "chat": chat.uppercased(), "message_id": message])
+        XCTAssertEqual(NotificationChatDestination(payload: apple)?.chat, chat.uppercased())
+        XCTAssertEqual(NotificationChatDestination(payload: apple)?.messageId, message)
+        XCTAssertEqual(NotificationTexts.thread(apple), chat.uppercased())
+        let old = NotificationPayload(.object(["kind": "message", "message": .object(["chat": .string(chat), "group": true])]))
+        XCTAssertEqual(NotificationChatDestination(payload: old)?.chat, chat)
+        XCTAssertNil(NotificationChatDestination(payload: old)?.messageId)
+        XCTAssertNil(NotificationChatDestination(payload: NotificationPayload(kind: "message", chat: "../chat")))
+        XCTAssertNil(NotificationChatDestination(payload: NotificationPayload(kind: "comment", chat: chat, messageId: message)))
+    }
+
     func testPayloadsAndThreads() async {
         let apns = NotificationPayload(userInfo: ["aps": ["alert": ["body": "New message"]], "kind": "message", "chat": "c1",
                                                   "group": true, "sealed": "abc"])

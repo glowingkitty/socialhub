@@ -296,6 +296,15 @@ struct RootView: View {
             #endif
             // Request pushes: the device token, sent again whenever an account signs in.
             .task { AlertPushes.shared.start(model) }
+            .overlay(alignment: .top) {
+                let arguments = ProcessInfo.processInfo.arguments
+                if arguments.contains("-SHUITest") && arguments.contains("-SHWarmNotificationTap") {
+                    Button(action: AlertPushes.shared.tapNotificationFixture) {
+                        Image(systemName: "bell")
+                    }
+                    .accessibilityIdentifier("test-notification-tap")
+                }
+            }
             .task(id: model.guest.live?.isSignedIn == true) {
                 await AlertPushes.shared.sync()
                 #if os(iOS)

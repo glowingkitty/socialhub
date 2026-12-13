@@ -42,6 +42,7 @@ final class AlertPushes: NSObject {
 
     @ObservationIgnored private weak var model: AppModel?
     @ObservationIgnored private var scheduledWakePending = false
+    @ObservationIgnored private var notificationFixtureReady = false
     /// The device token as hex, once the OS gave it.
     private(set) var token: String?
     /// Why the OS gave no token, or why the server didn't take it (shown with the test result).
@@ -60,6 +61,11 @@ final class AlertPushes: NSObject {
     /// At launch: become the notification delegate and ask the OS for a device token (no prompt;
     /// showing alerts needs the permission asked after sign-in or from settings).
     func start(_ model: AppModel) {
+        if !enabled, !notificationFixtureReady, ProcessInfo.processInfo.arguments.contains("-SHNotificationTapFixture") {
+            notificationFixtureReady = true
+            model.installNotificationTapFixture()
+            if ProcessInfo.processInfo.arguments.contains("-SHColdNotificationTap") { route(Self.fixturePayload) }
+        }
         self.model = model
         if scheduledWakePending { Task { _ = try? await resumeSchedules() } }
         UNUserNotificationCenter.current().delegate = self
@@ -78,6 +84,14 @@ final class AlertPushes: NSObject {
             pendingTap = nil
             route(tap.payload, action: tap.action)
         }
+    }
+
+    static let fixturePayload = NotificationPayload(kind: "message", chat: "10000000-0000-4000-8000-000000000001",
+                                                      group: true, messageId: "10000000-0000-4000-8000-000000000002")
+
+    func tapNotificationFixture() {
+        guard !enabled, notificationFixtureReady else { return }
+        route(Self.fixturePayload)
     }
 
     func resumeSchedules() async throws -> Int {
@@ -253,10 +267,22 @@ final class AlertPushes: NSObject {
         // Connection requests and message requests: both open People, where their cards are.
         case .connectionRequest, .messageRequest:
             model.openRequests(reduced: false)
-        // A join request to a group you admin: open the group; its requests are on top.
-        // A message or a missed call: open the chat.
-        case .groupJoinRequest, .message, .missedCall:
-            if let chat = payload.chat { model.openChat(chat) }
+        case .message:
+            guard action == UNNotificationDefaultActionIdentifier,
+                  let destination = NotificationChatDestination(payload: payload) else { return }
+            var preview: NotificationPreview?
+            #if os(iOS)
+            if let directory = NotificationPreviewCache.sharedDirectory, let key = NotificationKeychain.load() {
+                preview = NotificationPreviewCache(directory: directory, notificationKey: key).read(destination)
+            }
+            #endif
+            model.openNotificationChat(destination, preview: preview)
+        // Group join requests and missed calls open the relevant chat on the Chats tab.
+        case .groupJoinRequest, .missedCall:
+            if let chat = payload.chat {
+                if model.section != .chats { model.select(.chats) }
+                model.openChat(chat)
+            }
         // A like or a comment on your post: open the post.
         case .like, .comment:
             if let post = payload.post { openPost(post) }
@@ -327,12 +353,10 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         completionHandler([])
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
-                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let payload = NotificationPayload(userInfo: response.notification.request.content.userInfo)
         let action = response.actionIdentifier
-        Task { @MainActor in AlertPushes.shared.route(payload, action: action) }
-        completionHandler()
+        await AlertPushes.shared.route(payload, action: action)
     }
 }
 

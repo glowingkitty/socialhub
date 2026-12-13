@@ -9,6 +9,8 @@ import sys
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
         "PostComposerUITests/testOpeningPostsFromChatsRendersTheComposerToolbar",
+        "ChatsUITests/testNotificationTapOpensExactChatOnColdLaunch",
+        "ChatsUITests/testNotificationTapOpensExactChatWhenAppIsAlreadyRunning",
         "ComposerSurfaceUITests/testChatAndPostFieldSurfacesInLightAndDark",
         "ComposerSurfaceUITests/testChatLocationOpensAndSharesFromTheBottomSheet",
         "PostComposerUITests/testSharedPostControlsAndScheduleSheet",

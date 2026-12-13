@@ -47,6 +47,17 @@ struct ChatScreen: View {
     @State private var openingUnreadCount = 0
     private let readAloud = ReadAloudPlayer.shared
 
+    private var notification: NotificationChatPresentation? {
+        guard let notification = model.notificationChat, notification.destination.chat == conversationId else { return nil }
+        return notification
+    }
+
+    private var notificationMessage: String? {
+        guard let id = notification?.destination.messageId,
+              model.conversation(conversationId)?.messages.contains(where: { $0.id == id }) == true else { return nil }
+        return id
+    }
+
     private var focusedMessage: String? {
         if case .actions(let id)? = controls { return id }
         return nil
@@ -169,9 +180,14 @@ struct ChatScreen: View {
                                    showReaction: showReaction, expireMedia: expireMedia,
                                    selection: selection, focusedMessage: focusedMessage, onSelect: toggleSelected,
                                    jumpId: jumpId, jumpCount: jumpCount, jump: jump, firstUnread: firstUnread,
+                                   notificationMessage: notificationMessage,
+                                   notificationTap: notificationMessage == nil ? nil : notification?.id,
                                    openDisappearing: { disappearingOpen = true })
                         .id(chat.id)
                         .onPinchClose(enabled: true, back)
+                    if let notification, notificationMessage == nil {
+                        notificationPreview(notification)
+                    }
                     if let reply {
                         HStack(spacing: 8) {
                             ChatMessageQuote(original: reply, replyDraft: true, jump: { jump(reply.id) })
@@ -241,6 +257,14 @@ struct ChatScreen: View {
                             .id(chat.id)
                             .blur(radius: focusedMessage == nil ? 0 : 7)
                     }
+                } else if let notification, notification.loading || notification.preview != nil {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Breadcrumb(title: model.breadcrumbTitle, action: back)
+                        notificationPreview(notification)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     missing
                 }
@@ -265,11 +289,21 @@ struct ChatScreen: View {
                   let chat = model.conversation(conversationId) else { return }
             firstUnread = ChatUnread.first(in: chat.messages, count: openingUnreadCount, through: through)
         }
+        .onChange(of: notification?.id) { _, id in
+            guard id != nil else { return }
+            infoOpen = false
+            groupInfoOpen = false
+            viewer = nil
+            textSelection = nil
+            selection = nil
+            controls = nil
+        }
         .onChange(of: infoOpen) { _, open in if open { stopPlayback(in: conversationId) } }
         .onDisappear {
             textSelection = nil
             if scenePhase == .active { stopPlayback(in: conversationId) }
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
+            if notification != nil, model.topRoute != .chat(conversationId) { model.notificationChat = nil }
         }
         .postViewerPresentation(item: $viewer, onDismiss: closeViewer) { target in
             ChatMediaViewer(chatId: conversationId, start: target, close: closeViewer)
@@ -291,7 +325,9 @@ struct ChatScreen: View {
             }
         }
         model.markChatRead(conversationId)
-        if !RequestChats.isRequestChat(conversationId) { model.setOpenLiveChat(conversationId) }
+        if !RequestChats.isRequestChat(conversationId) {
+            model.setOpenLiveChat(conversationId, load: notification == nil)
+        }
         askOnOpen()
     }
 
@@ -303,6 +339,31 @@ struct ChatScreen: View {
     private func stopVoicePlayback(in id: String) {
         let voice = VoicePlaybackModel.shared
         if let slot = voice.current, slot.chatId == id { voice.paused(slot) }
+    }
+
+    @ViewBuilder private func notificationPreview(_ notification: NotificationChatPresentation) -> some View {
+        if notification.loading || notification.preview != nil {
+            VStack(alignment: .leading, spacing: 6) {
+                if let preview = notification.preview {
+                    Text(preview.group ?? preview.from)
+                        .font(.lexend(12, .semibold))
+                    if let text = preview.text {
+                        Text(text).font(.lexend(14))
+                    }
+                }
+                if notification.loading {
+                    ProgressView().controlSize(.small)
+                        .accessibilityLabel(L10n.Chats.a11yLoadingLast)
+                        .accessibilityIdentifier("notification-chat-loading")
+                }
+            }
+            .foregroundStyle(theme.ink)
+            .padding(12)
+            .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
+            .accessibilityIdentifier("notification-chat-preview")
+        }
     }
 
     private var missing: some View {
@@ -683,6 +744,8 @@ struct ChatMessageLog: View {
     var jumpCount = 0
     var jump: (String) -> Void = { _ in }
     var firstUnread: String? = nil
+    var notificationMessage: String? = nil
+    var notificationTap: UUID? = nil
     /// Disappearing messages: the line at the top of the history opens the picker.
     var openDisappearing: () -> Void = {}
     @State private var highlighted: String?
@@ -692,6 +755,7 @@ struct ChatMessageLog: View {
     @State private var scrollPosition = ScrollPosition()
     @State private var started = false
     @State private var resumedTabScroll = false
+    @State private var handledNotificationTap: UUID?
 
     private struct LogGeometry: Equatable {
         var top: CGFloat
@@ -855,9 +919,21 @@ struct ChatMessageLog: View {
                     if highlighted == jumpId { withAnimation { highlighted = nil } }
                 }
             }
+            .task(id: notificationTap) {
+                guard let tap = notificationTap, let id = notificationMessage else { return }
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                handledNotificationTap = tap
+                highlighted = id
+                withAnimation(reduced ? nil : .easeInOut(duration: 0.25)) { reader.scrollTo(id, anchor: .center) }
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled && highlighted == id { withAnimation { highlighted = nil } }
+            }
             .onChange(of: firstUnread) { _, id in
-                // A live read cursor can arrive after restoring the tab's reading position.
-                if id != nil && !resumedTabScroll { reader.scrollTo(Self.unreadDivider, anchor: .top) }
+                // A tapped message takes priority over the receipt's unread divider.
+                if id != nil && !resumedTabScroll && notificationTap == nil {
+                    reader.scrollTo(Self.unreadDivider, anchor: .top)
+                }
             }
             .onChange(of: playingMessage) { _, id in
                 guard let id else { return }
@@ -871,7 +947,9 @@ struct ChatMessageLog: View {
             .accessibilityIdentifier("chat-messages")
             .transformAnchorPreference(key: MessageBubbleBounds.self, value: .bounds) { $0[MessageBubbleBounds.log] = $1 }
             .onAppear {
-                if model.returningToTab, let saved = model.chatScrolls[conversation.id] {
+                if let notificationMessage {
+                    reader.scrollTo(notificationMessage, anchor: .center)
+                } else if model.returningToTab, let saved = model.chatScrolls[conversation.id] {
                     resumedTabScroll = true
                     if saved.atBottom { scrollPosition.scrollTo(edge: .bottom) }
                     else { scrollPosition.scrollTo(y: saved.top) }
@@ -895,7 +973,8 @@ struct ChatMessageLog: View {
                 }
             }
             .onChange(of: conversation.messages.count) { old, new in
-                guard playingMessage == nil, new > old, nearBottom || conversation.messages.last?.authorId == "me" else { return }
+                guard playingMessage == nil, notificationTap == handledNotificationTap,
+                      new > old, nearBottom || conversation.messages.last?.authorId == "me" else { return }
                 withAnimation(Motion.small(reduced: reduced)) { reader.scrollTo(Self.bottomId, anchor: .bottom) }
             }
             .overlay(alignment: .bottomTrailing) {

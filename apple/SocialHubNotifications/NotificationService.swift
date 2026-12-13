@@ -42,6 +42,12 @@ final class NotificationService: UNNotificationServiceExtension {
         if let sealed = payload.sealed, let key,
            let plaintext = try? NotificationSeal.open(sealed, privateKey: key) {
             preview = NotificationPreview(data: plaintext)
+            #if os(iOS)
+            if preview != nil, let destination = NotificationChatDestination(payload: payload),
+               let directory = NotificationPreviewCache.sharedDirectory {
+                try? NotificationPreviewCache(directory: directory, notificationKey: key).write(plaintext, for: destination)
+            }
+            #endif
         } else {
             preview = nil
         }
@@ -63,7 +69,14 @@ final class NotificationService: UNNotificationServiceExtension {
             interaction.donate { error in
                 let updated: UNNotificationContent?
                 if error == nil {
-                    updated = try? content.updating(from: intent)
+                    if let communication = try? content.updating(from: intent),
+                       let routed = communication.mutableCopy() as? UNMutableNotificationContent {
+                        routed.userInfo = content.userInfo
+                        routed.threadIdentifier = content.threadIdentifier
+                        updated = routed
+                    } else {
+                        updated = nil
+                    }
                 } else {
                     updated = nil
                 }

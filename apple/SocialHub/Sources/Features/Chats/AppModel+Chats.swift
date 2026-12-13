@@ -7,6 +7,13 @@
 import SwiftUI
 import SocialHubKit
 
+struct NotificationChatPresentation {
+    let id = UUID()
+    let destination: NotificationChatDestination
+    var preview: NotificationPreview?
+    var loading: Bool
+}
+
 extension AppModel {
     func conversation(_ id: String) -> Conversation? {
         state.conversations.first { $0.id == id }
@@ -25,6 +32,55 @@ extension AppModel {
         } else {
             push(.chat(id))
         }
+    }
+
+    func openNotificationChat(_ destination: NotificationChatDestination, preview: NotificationPreview?) {
+        let live = guest.live
+        let presentation = NotificationChatPresentation(destination: destination, preview: preview, loading: live != nil)
+        notificationChat = presentation
+        communitySheet = nil
+        if section != .chats { select(.chats) }
+        show(.chat(destination.chat))
+        guard let live else { return }
+        live.openChatId = destination.chat
+        Task {
+            defer {
+                if notificationChat?.id == presentation.id { notificationChat?.loading = false }
+            }
+            do {
+                let loaded = try await live.readNotificationChat(destination.chat)
+                if loaded, notificationChat?.id == presentation.id { clearNotificationPreview(destination) }
+            } catch let error as CoreError where error.raw.hasPrefix("403") || error.raw.hasPrefix("404") {
+                if notificationChat?.id == presentation.id { clearNotificationPreview(destination) }
+            } catch {
+                // Keep the preview during a network failure. The open chat still syncs on each poll.
+            }
+        }
+    }
+
+    func installNotificationTapFixture() {
+        guard let destination = NotificationChatDestination(payload: AlertPushes.fixturePayload),
+              let messageId = destination.messageId,
+              var chat = state.conversations.first else { return }
+        chat.id = destination.chat
+        chat.title = "Notification test channel"
+        chat.community = ChatCommunity(id: chat.id, title: "Notification test community")
+        let author = chat.personIds.first ?? ""
+        chat.messages = (0..<40).map { index in
+            Message(id: index == 6 ? messageId : "notification-fixture-\(index)",
+                    authorId: author, text: index == 6 ? "The message from the push" : "Message \(index)",
+                    time: "")
+        }
+        state.conversations.append(chat)
+    }
+
+    private func clearNotificationPreview(_ destination: NotificationChatDestination) {
+        notificationChat?.preview = nil
+        #if os(iOS)
+        if let directory = NotificationPreviewCache.sharedDirectory, let key = NotificationKeychain.load() {
+            NotificationPreviewCache(directory: directory, notificationKey: key).remove(destination)
+        }
+        #endif
     }
 
     /// Where you met the chat's person (SocialHubKit `ChatMet`): your private record linked to their
@@ -301,10 +357,10 @@ extension AppModel {
     }
 
     /// The chat on screen (no banners for it; its messages refresh with each poll).
-    func setOpenLiveChat(_ id: String?) {
+    func setOpenLiveChat(_ id: String?, load: Bool = true) {
         guard let live = guest.live else { return }
         live.openChatId = id
-        if let id { Task { try? await live.readChat(id) } }
+        if load, let id { Task { try? await live.readChat(id) } }
     }
 
     // MARK: Chat list actions
