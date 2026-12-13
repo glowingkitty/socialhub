@@ -76,6 +76,7 @@ def main():
     failures = []
     builds = {}
     suites = []
+    release_launch = None
     if mode in {"apple-unit", "apple-ui"} and package and run(["swift", "test", "--package-path", package]):
         failures.append("Swift package unit tests")
     sims = destination_ids()
@@ -98,12 +99,11 @@ def main():
             common.extend(("-project", device["project"]))
         settings = device.get("settings", ["CODE_SIGNING_ALLOWED=NO"])
         if mode == "apple-ui" and name == "iphone" and target:
-            # The startup stack overflow reproduced in TestFlight's optimized app.
-            if run([*common, "-configuration", "Release", "-derivedDataPath", str(output / "iphone-release"),
-                    "test", f"-only-testing:{target}/ShellUITests/testColdLaunchReachesTheAppShell",
-                    "-resultBundlePath", str(output / "iphone-release-launch.xcresult"),
-                    "-parallel-testing-enabled", "NO", *settings]):
-                failures.append("iphone: Release cold launch")
+            # Run the optimized launch check after the cross-device early UI checks.
+            release_launch = [*common, "-configuration", "Release", "-derivedDataPath", str(output / "iphone-release"),
+                              "test", f"-only-testing:{target}/ShellUITests/testColdLaunchReachesTheAppShell",
+                              "-resultBundlePath", str(output / "iphone-release-launch.xcresult"),
+                              "-parallel-testing-enabled", "NO", *settings]
         if key not in builds:
             derived = str(output / f"{name}-products")
             if run([*common, "-derivedDataPath", derived, "build-for-testing", *settings]):
@@ -123,6 +123,8 @@ def main():
                     failures.append(f"{name}: early UI checks")
                 selection.extend(f"-skip-testing:{case}" for case in early)
             suites.append((name, common, derived, target, selection, settings))
+    if release_launch and run(release_launch):
+        failures.append("iphone: Release cold launch")
     for name, common, derived, target, selection, settings in suites:
         if run_tests(common, derived, selection, output / f"{name}.xcresult", settings):
             failures.append(f"{name}: {target}")
