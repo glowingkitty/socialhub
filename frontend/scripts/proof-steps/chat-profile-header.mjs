@@ -5,6 +5,11 @@ export default async function steps(page, { caption, checkpoint }) {
   await person.waitFor();
   await header.getByRole("button", { name: "Chat info" }).waitFor();
   await header.getByRole("button", { name: "Call Christopher" }).waitFor();
+  const prompt = page.getByRole("dialog", { name: "Get notified when Christopher replies" });
+  if (await prompt.waitFor({ timeout: 2500 }).then(() => true, () => false)) {
+    await prompt.getByRole("button", { name: "Not now", exact: true }).click();
+    await prompt.waitFor({ state: "hidden" });
+  }
 
   caption("The chat header shows Christopher’s photo and name.");
   await checkpoint?.("chat-profile-header");
