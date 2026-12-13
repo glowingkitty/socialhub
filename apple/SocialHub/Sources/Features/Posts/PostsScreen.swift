@@ -429,6 +429,11 @@ struct PostsScreen: View {
         composer.picker = nil
         composeRequest = 0
         composerInSheet = true
+        // Shared into SocialHub (Features/Share): the composer starts with the text, link and media.
+        if let shared = model.sharedPostDraft {
+            model.sharedPostDraft = nil
+            composer.startShared(shared)
+        }
     }
 
     private func focusComposer() {

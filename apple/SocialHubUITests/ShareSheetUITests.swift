@@ -1,0 +1,120 @@
+// "Share to SocialHub" (docs/specs/share-extension.md): the Share Extension's sheet, driven in the
+// app with a synthetic share (`-SHShareFixture`), through each destination.
+// Web counterpart: frontend/tests/flows/share-incoming.spec.ts.
+import XCTest
+
+final class ShareSheetUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func launch(_ fixture: String, section: String = "chats") -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                               "-SHSection", section, "-SHAppearance", "light", "-SHShareFixture", fixture]
+        app.launch()
+        XCTAssertTrue(element(app, "share-sheet").waitForExistence(timeout: 15))
+        return app
+    }
+
+    func testLinkToChatWithMessage() {
+        let app = launch("link")
+        defer { app.terminate() }
+        XCTAssertTrue(app.staticTexts["share-sheet-title"].exists)
+        XCTAssertTrue(element(app, "share-preview").label.contains("An article worth reading"))
+        snapshot(app, "share-sheet-link-chat")
+        let search = element(app, "share-search")
+        activate(search)
+        search.typeText("Christ")
+        let row = app.buttons["share-chat-christopher"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        activate(row)
+        let message = element(app, "share-message")
+        activate(message)
+        message.typeText("Thought of you")
+        snapshot(app, "share-sheet-chat-selected")
+        activate(app.buttons["share-send"])
+        XCTAssertTrue(element(app, "share-sheet").waitForNonExistence(timeout: 5))
+        let sent = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "https://example.org/article")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 10))
+        snapshot(app, "share-chat-sent")
+    }
+
+    func testSearchWithoutMatches() {
+        let app = launch("text")
+        defer { app.terminate() }
+        // Text has no link: events can't be made from it.
+        activate(app.buttons["share-dest-event"])
+        XCTAssertTrue(element(app, "share-hint").label.contains("Events need a link"))
+        XCTAssertFalse(app.buttons["share-continue"].isEnabled)
+        activate(app.buttons["share-dest-chat"])
+        let search = element(app, "share-search")
+        activate(search)
+        search.typeText("zzzz")
+        XCTAssertTrue(element(app, "share-no-results").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["share-send"].isEnabled)
+    }
+
+    func testPhotoToNewPost() {
+        let app = launch("photo", section: "posts")
+        defer { app.terminate() }
+        activate(app.buttons["share-dest-post"])
+        snapshot(app, "share-sheet-post")
+        activate(app.buttons["share-continue"])
+        XCTAssertTrue(element(app, "post-create-sheet").waitForExistence(timeout: 10))
+        let input = element(app, "post-text-input")
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        XCTAssertTrue(((input.value as? String) ?? input.label).contains("Shared photo"))
+        snapshot(app, "share-post-composer")
+    }
+
+    func testEventLinkOpensPrefilledEvent() {
+        let app = launch("event", section: "events")
+        defer { app.terminate() }
+        // An event platform's link: the event choice comes first.
+        XCTAssertTrue(element(app, "share-event-page").exists)
+        XCTAssertTrue(app.buttons["share-dest-event"].isSelected)
+        snapshot(app, "share-sheet-event")
+        activate(app.buttons["share-continue"])
+        XCTAssertTrue(element(app, "event-composer").waitForExistence(timeout: 10))
+        let title = app.textFields["event-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.value as? String, "Sample meetup")
+        let lookup = element(app, "event-share-lookup")
+        XCTAssertTrue(lookup.waitForExistence(timeout: 5))
+        // The sample page is read "on this device" (UI tests never use the network).
+        let done = expectation(for: NSPredicate(format: "label CONTAINS %@", "read on this device"), evaluatedWith: lookup)
+        wait(for: [done], timeout: 10)
+        snapshot(app, "share-event-composer")
+    }
+
+    func testCloseLeavesTheApp() {
+        let app = launch("file")
+        defer { app.terminate() }
+        XCTAssertTrue(element(app, "share-preview").label.contains("notes.txt"))
+        activate(app.buttons["share-close"])
+        XCTAssertTrue(element(app, "share-sheet").waitForNonExistence(timeout: 5))
+    }
+
+    // MARK: Helpers
+
+    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    private func activate(_ element: XCUIElement) {
+        #if os(macOS)
+        element.click()
+        #else
+        element.tap()
+        #endif
+    }
+
+    private func snapshot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

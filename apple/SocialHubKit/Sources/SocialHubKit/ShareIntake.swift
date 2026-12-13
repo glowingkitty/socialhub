@@ -201,12 +201,18 @@ public enum ShareIntake {
         return webLink(url)
     }
 
-    /// The first http(s) link inside a text.
+    /// The first http(s) link inside a text (trailing punctuation stays out of it).
     public static func firstLink(in text: String) -> URL? {
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
-        let range = NSRange(text.startIndex..., in: text)
-        for match in detector.matches(in: text, range: range) {
-            if let url = match.url, webLink(url) != nil { return url }
+        guard let regex = try? NSRegularExpression(pattern: #"https?://[^\s<>"']+"#, options: [.caseInsensitive]) else { return nil }
+        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let range = Range(match.range, in: text) else { continue }
+            var candidate = String(text[range])
+            while let last = candidate.last, ".,;:!?)]}»”’".contains(last) {
+                // Keep a closing bracket that belongs to the link ("…/Foo_(bar)").
+                if last == ")", candidate.filter({ $0 == "(" }).count >= candidate.filter({ $0 == ")" }).count { break }
+                candidate.removeLast()
+            }
+            if let url = URL(string: candidate), webLink(url) != nil { return url }
         }
         return nil
     }

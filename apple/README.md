@@ -147,6 +147,31 @@ algorithms with France excluded. The release verifies the key in all three signe
 App Store Connect manages the distribution territories. For French App Store distribution,
 upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
+## Share Extension (13 Dec 2026)
+
+"SocialHub" in the system share sheet on iPhone, iPad and Mac (`SocialHubShare`, `SocialHubShare_macOS`;
+docs/specs/share-extension.md). Links (with the page title), text, photos, videos, PDFs and other files go
+to a chat (suggested and recent chats, search over 1:1 chats, groups and community channels, optional
+message), a new post (composer prefilled) or a new event (links; event platforms are offered first; title,
+date and place read from the page on this device, checked by the person before saving).
+
+- Hand-over, not sending in the extension: the extension seals the share with the share key (shared
+  Keychain group) into the App Group (`ShareInbox`) and opens `socialhub://share/<id>`; the app sends it
+  through the normal encrypted send and upload queue. Fallback: a local notification, and the app takes
+  pending shares whenever it becomes active. Shares expire after 24 hours; sign-out deletes all.
+- App Groups: iOS reuses the registered `group.dev.socialhub.app.notifications`; macOS uses the
+  team-prefixed `<TEAM>.dev.socialhub.share`. New App ID `dev.socialhub.app.share` (automatic signing).
+- Direct share: chats you send in are donated as `INSendMessageIntent` (1:1 connections, groups and
+  community channels) and the extension declares `IntentsSupported`, so they appear in the share sheet's
+  top row (iPhone and iPad; the Mac has no such row).
+- App lock on: the extension gets no chat names (chat list empty); post and event still work.
+- Tests: kit `ShareIntakeTests`, `EventPageMetadataTests`; UI `ShareSheetUITests` (in-app sheet with
+  `-SHShareFixture link|event|photo|text|file`). The system share sheet itself (Safari, Photos, Files) is a
+  manual check on a physical device.
+- Parity: the web uses the PWA share target with the same sheet. Differences: the web can't read another
+  site's event page (CORS), so it prefills only the link and the shared title; the web has no direct-share
+  row; Safari has no share target.
+
 ## Written but unrun
 
 - Message long-press menu reactions and dismissal (Marco, 13 Dec 2026): `LiveReactionTests`

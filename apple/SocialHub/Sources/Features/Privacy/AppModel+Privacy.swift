@@ -111,6 +111,8 @@ extension AppModel {
         if !ProcessInfo.processInfo.arguments.contains("-SHUITest") {
             NotificationActionDelivery.shared.clear()
             NotificationKeychain.delete()
+            // Sharing into SocialHub: the share key, the extension's chat list and unfinished shares.
+            clearShares()
             #if os(iOS)
             notificationAvatars.clear()
             if let previews = NotificationPreviewCache.sharedDirectory {

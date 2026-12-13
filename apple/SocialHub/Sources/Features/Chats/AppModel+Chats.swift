@@ -109,6 +109,7 @@ extension AppModel {
                          mentions: [ChatMention] = [], pictureReply: PictureReply? = nil, place: ChatPlace? = nil) {
         // System suggestions for this contact (AppModel+ContactActions.swift; never the text).
         donateContactInteraction(chatId: conversationId)
+        donateGroupInteraction(chatId: conversationId)
         if guest.isLive {
             sendLive(text, in: conversationId, replyTo: replyTo, linkPreview: linkPreview, mentions: mentions,
                      pictureReply: pictureReply, place: place)

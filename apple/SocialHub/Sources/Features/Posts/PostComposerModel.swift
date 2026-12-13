@@ -446,9 +446,29 @@ final class PostComposerModel {
         uploads.syncAi(media.filter { !sendable($0.id) }.map(\.id), publicDraft: false)
     }
 
+    /// Shared into SocialHub (Features/Share): adds the text (after any unfinished draft text) and
+    /// the media; waits for `connect` when the composer isn't on screen yet.
+    @ObservationIgnored private var pendingShared: SharedPostDraft?
+
+    func startShared(_ shared: SharedPostDraft) {
+        guard app != nil else {
+            pendingShared = shared
+            return
+        }
+        let current = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        text = current.isEmpty ? shared.text : current + "\n\n" + shared.text
+        if !shared.sources.isEmpty { attach(shared.sources) }
+    }
+
     func connect(_ app: AppModel, shareReference: String? = nil) {
         guard self.app == nil else { return activate() }
         self.app = app
+        defer {
+            if let shared = pendingShared {
+                pendingShared = nil
+                startShared(shared)
+            }
+        }
         usesShareReference = shareReference != nil
         if let shareReference { text = shareReference }
         let arguments = ProcessInfo.processInfo.arguments

@@ -6,6 +6,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Share into SocialHub (new): in Safari, Photos or Files tap Share > SocialHub. Send a link, photo, video, PDF or text to a chat (with a message), start a post, or make an event from a Luma, Meetup, RA or Eventbrite link (details read on your phone; check them). Recent chats also show in the share sheet's top row.
 - Voice messages shorten long pauses during playback. Tap Pauses skipped to hear the full recording. Try an old message at 1.5× or with the screen locked.
 - Contacts in Spotlight (new): find a contact by name; Siri and Spotlight offer Message and Call.
 - Calls that can't connect (fixed): if the other phone answers but no connection comes through, the call now says why in plain words and stays until you close it.

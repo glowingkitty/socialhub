@@ -579,6 +579,11 @@ final class AppModel: DemoStateHolder {
 
     /// The add button of a section that handles it itself (compose post, new event/space, new chat).
     var pendingAdd: AppSection?
+    /// Sharing into SocialHub (Features/Share): the post or event composer's start from a share,
+    /// and the share sheet shown inside the app.
+    var sharedPostDraft: SharedPostDraft?
+    var sharedEventDraft: SharedEventDraft?
+    var inAppShare: InAppShare?
 
     func requestAdd(in section: AppSection) {
         if section == .events || section == .spaces {

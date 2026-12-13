@@ -89,4 +89,16 @@ extension AppModel {
         ContactDonations.donate(entry, chatId: chatId, call: call)
         #endif
     }
+
+    /// Groups and community channels you send in: the share sheet's people row can suggest them
+    /// (same conditions as contacts; ContactDonations.donateGroup).
+    func donateGroupInteraction(chatId: String) {
+        #if os(iOS)
+        guard spotlightEnabled, !appLock.settings.enabled, !AppLockController.testing,
+              guest.isLive, guest.live?.isSignedIn == true,
+              let chat = state.conversations.first(where: { $0.id == chatId }),
+              GroupChats.isGroup(chat) || chat.community != nil else { return }
+        ContactDonations.donateGroup(chatId: chatId, name: chat.title)
+        #endif
+    }
 }

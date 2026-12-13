@@ -56,6 +56,11 @@ struct EventComposer: View {
     @State private var parentEventId = ""
     @State private var approval = false
     @State private var questions: [SignupQuestion] = []
+    /// Shared into SocialHub (Features/Share): the link whose page this device reads for title,
+    /// date and place, and what that read says.
+    @State private var sharedLink: URL?
+    @State private var sharedTitle = ""
+    @State private var lookupStatus = ""
 
     private var editing: Bool { event != nil }
     private var zone: String { (editing ? event?.body?.timezone : nil) ?? TimeZone.current.identifier }
@@ -69,6 +74,7 @@ struct EventComposer: View {
             }
             if editing || step == 0 {
                 ItemTextField(label: L10n.Events.fieldName, identifier: "event-title", text: $title)
+                if !lookupStatus.isEmpty { ItemHint(text: lookupStatus, identifier: "event-share-lookup") }
                 if !editing && !dismissed && !similar.isEmpty { similarField }
                 ItemTextField(label: L10n.Events.fieldDescription, identifier: "event-description", text: $text, limit: 4000, multiline: true)
                 if !parentOptions.isEmpty || !parentEventId.isEmpty { conferencePicker }
@@ -97,6 +103,12 @@ struct EventComposer: View {
             footer
         }
         .onAppear(perform: load)
+        .task(id: sharedLink) {
+            guard let link = sharedLink else { return }
+            let found = await EventPageLookup.read(link)
+            guard !Task.isCancelled else { return }
+            applyShared(found)
+        }
         .task(id: similarQuery) {
             guard let query = similarQuery else { similar = []; return }
             try? await Task.sleep(nanoseconds: UInt64(SimilarEvents.debounceMs) * 1_000_000)
@@ -451,6 +463,42 @@ struct EventComposer: View {
             let attachment = model.itemAttachments(event.id).first
             media = [.kept(index: 0, attachment: attachment, video: event.cover == "video")]
         }
+        // A link shared into SocialHub: an external event with that link; the page is read on
+        // this device next (`applyShared`), never by the server.
+        if !editing, let shared = model.sharedEventDraft {
+            model.sharedEventDraft = nil
+            external = true
+            externalUrl = shared.link.absoluteString
+            title = shared.title ?? ""
+            sharedTitle = title
+            text = shared.text ?? ""
+            sharedLink = shared.link
+            lookupStatus = L10n.ShareIn.lookingUp
+        }
+    }
+
+    /// Fills what the page provides into fields the person hasn't changed yet.
+    private func applyShared(_ found: EventPageMetadata?) {
+        guard let found else {
+            lookupStatus = L10n.ShareIn.lookupFailed
+            return
+        }
+        if let value = found.title, title == sharedTitle { title = String(value.prefix(200)) }
+        if let value = found.description, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            text = String(value.prefix(4000))
+        }
+        if let startsAt = found.startsAt, start == initialStart {
+            start = startsAt
+            end = found.endsAt.flatMap { $0 > startsAt ? $0 : nil } ?? startsAt.addingTimeInterval(7200)
+            initialStart = startsAt
+        }
+        if let place = found.place, address.isEmpty {
+            address = place
+        } else if found.online, found.place == nil, address.isEmpty {
+            online = true
+            if onlineUrl.isEmpty { onlineUrl = externalUrl }
+        }
+        lookupStatus = L10n.ShareIn.lookupDone
     }
 
     private func find() {

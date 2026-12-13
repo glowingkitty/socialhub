@@ -262,6 +262,16 @@ struct RootView: View {
             #if os(macOS)
             .modifier(PostViewerOverlayHost())
             #endif
+            // "Share to SocialHub" inside the app (UI tests: -SHShareFixture).
+            .overlay {
+                if let incoming = model.inAppShare {
+                    ShareSheetView(share: incoming.share, targets: model.shareTargets, suggestedChat: incoming.suggestedChat,
+                                   finish: { model.completeInAppShare($0) }, close: { model.inAppShare = nil })
+                        .id(incoming.id)
+                        .transition(.opacity)
+                }
+            }
+            .task { model.openShareFixtureIfRequested() }
             .overlay {
                 if let code = model.deviceApprovalCode {
                     AccountDialogOverlay(label: L10n.Settings.linkDevice, close: { model.deviceApprovalCode = nil }) {
@@ -360,6 +370,9 @@ struct RootView: View {
                 // the app in the background) or for a passing reason loads again.
                 if phase == .active { model.retryLiveMediaAfterUnlock() }
                 if phase == .active { SpotlightSearch.shared.update(model.spotlightSnapshot) }
+                // Sharing into SocialHub: finish handed-over shares; keep the extension's chats current.
+                if phase == .active { model.takePendingShares() }
+                if phase == .active || phase == .background { model.refreshShareTargets() }
             }
             #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
@@ -372,7 +385,10 @@ struct RootView: View {
             // webpageURL keeps the fragment.
             .onOpenURL { url in
                 // `socialhub://contact/<id>[/message]`: a contact's profile or chat (never a call).
-                if let action = ContactShortcuts.action(from: url) {
+                if ShareRequest.id(from: url) != nil {
+                    // `socialhub://share/<id>`: the Share Extension handed a share over.
+                    model.takePendingShares()
+                } else if let action = ContactShortcuts.action(from: url) {
                     model.performContactAction(action)
                 } else if url.scheme == "socialhub", url.host == "design", url.path.isEmpty || url.path == "/" {
                     showsDesign = true

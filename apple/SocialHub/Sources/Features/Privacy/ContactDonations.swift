@@ -37,6 +37,20 @@ enum ContactDonations {
         interaction.groupIdentifier = entry.id
         interaction.donate(completion: nil)
     }
+
+    /// Groups and community channels (the share sheet's people row shows them with the group's
+    /// name; no members' names, never message text). Conversation id = chat id, so picking one
+    /// opens the Share Extension with that chat suggested (docs/specs/share-extension.md).
+    static func donateGroup(chatId: String, name: String) {
+        let group = INSpeakableString(spokenPhrase: name)
+        let intent = INSendMessageIntent(recipients: nil, outgoingMessageType: .outgoingMessageText,
+                                         content: nil, speakableGroupName: group, conversationIdentifier: chatId,
+                                         serviceName: nil, sender: nil, attachments: nil)
+        let interaction = INInteraction(intent: intent, response: nil)
+        interaction.direction = .outgoing
+        interaction.groupIdentifier = "chat:\(chatId)"
+        interaction.donate(completion: nil)
+    }
     #endif
 
     static func removeAll() {
