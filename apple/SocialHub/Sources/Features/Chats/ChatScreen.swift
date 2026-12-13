@@ -122,6 +122,9 @@ struct ChatScreen: View {
 
     private var chatBody: some View {
         GeometryReader { proxy in
+            // The shell can retain its full height while a docked keyboard covers the bottom.
+            let navPadding: CGFloat = chrome.keyboardOpen ? 0 : (inPane || !chrome.navShown ? 8 : BottomNav.height + 8)
+            let bottomPadding = chrome.keyboardTop.map { max(0, proxy.frame(in: .global).maxY - $0) } ?? navPadding
             VStack(spacing: 0) {
                 if infoOpen, let chat = model.conversation(conversationId) {
                     ChatInfoView(chat: chat, back: closeInfo, openProfile: viewProfile, openMedia: openMedia,
@@ -233,9 +236,7 @@ struct ChatScreen: View {
             }
             // Phones: no global top bar over a chat; the header, the field and the tab bar stay.
             .padding(.top, inPane || chrome.chatOwnsTop ? 0 : TopBar.height - 10)
-            // The hosting view already ends at the docked keyboard's top. Only reserve
-            // room for the bottom navigation when the keyboard is away.
-            .padding(.bottom, chrome.keyboardOpen ? 0 : (inPane || !chrome.navShown ? 8 : BottomNav.height + 8))
+            .padding(.bottom, bottomPadding)
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }
         .background(theme.page)
