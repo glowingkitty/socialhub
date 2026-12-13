@@ -34,6 +34,29 @@ final class WideShellControlsUITests: XCTestCase {
         snapshot(app.windows.firstMatch, "mac-light-legal-privacy-csam")
     }
 
+    func testChatHeaderOpensTheProfile() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                               "-SHAppearance", "light", "-SHSection", "chats",
+                               "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        let row = app.buttons["chat-christopher"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.click()
+        let header = app.buttons["view-profile"]
+        XCTAssertTrue(header.waitForExistence(timeout: 5))
+        XCTAssertEqual(header.label, "Christopher")
+        XCTAssertTrue(app.buttons["chat-info-open"].exists)
+        XCTAssertTrue(app.buttons["chat-call"].exists)
+        snapshot(app.windows.firstMatch, "mac-light-chat-profile-header")
+        header.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            .withOffset(CGVector(dx: 20, dy: 0)).click()
+        let met = app.buttons["profile-met-at"]
+        XCTAssertTrue(met.waitForExistence(timeout: 5))
+        XCTAssertTrue(met.label.contains("xHain Hack & Makespace"))
+        snapshot(app.windows.firstMatch, "mac-light-chat-header-profile")
+    }
+
     func testGroupChatPinnedHistoryAndMessageFocus() {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
