@@ -64,6 +64,16 @@ Use a swappable provider adapter with versioned rules, bounded requests and a co
 
 Use direct TypeSafe Jev. TypeSafe lists $0.042 per million input tokens and free output tokens. Aggregate provider-reported usage by UTC date, community, check type, model and verdict category. A request without reported usage must be visible as unpriced. Discard request content and the raw provider response after the decision. [TypeSafe pricing](https://typesafe.ai/pricing) · [TypeSafe data retention](https://help.typesafe.ai/articles/5974925716-how-is-submitted-data-used-or-retained)
 
+For planning, assume 500 billed input tokens for one text check and 2,000 for one image check, including the rules and instructions. That gives $0.000021 per text check and $0.000084 per image check. A mix of 60% text and 40% images averages $0.0000462 per check. At the 250-check beta cap, that would be about $0.012 per community per month. Jev usage in the report will replace these assumptions.
+
+| Illustrative future package | Monthly checks at five per member | Jev input cost at the assumed mix |
+| --- | ---: | ---: |
+| Up to 50 members | 250 | $0.012 |
+| Up to 200 members | 1,000 | $0.046 |
+| Up to 500 members | 2,500 | $0.116 |
+
+These are provider cost scenarios. Hosting, monitoring and human review have separate costs. All communities in the beta have the same limits, with no package billing.
+
 ### Read the cost report
 
 Run this server command with the normal server database configuration.
