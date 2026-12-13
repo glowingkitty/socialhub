@@ -186,21 +186,26 @@ test('a call ringing in mid-recording pauses it; answering and declining both wo
   // Ringing in: the recording pauses at once.
   await expect.poll(() => page.evaluate(() => typeof window.__socialhubIncomingCall)).toBe('function');
   await page.evaluate(() => window.__socialhubIncomingCall?.('Lena'));
-  const incoming = page.getByRole('dialog', { name: /^Call with Lena/ });
-  await expect(incoming).toBeVisible();
+  // The incoming sheet (an alert dialog with Accept and Decline), never "Finish your voice message first".
+  const sheet = page.getByRole('alertdialog').filter({ has: page.getByRole('button', { name: 'Accept call from Lena' }) });
+  const callScreen = page.getByRole('dialog', { name: /^Call with Lena/ });
+  await expect(sheet).toBeVisible();
   await expect(page.getByRole('alertdialog', { name: 'Finish your voice message first' })).toHaveCount(0);
   // Decline: the paused recording stays.
-  await incoming.getByRole('button', { name: /^Decline/ }).click();
-  await expect(incoming).toHaveCount(0, { timeout: 5000 });
+  await sheet.getByRole('button', { name: 'Decline call from Lena' }).click();
+  await expect(sheet).toHaveCount(0);
+  const close = callScreen.getByRole('button', { name: 'Close', exact: true });
+  if (await close.isVisible().catch(() => false)) await close.click();
+  await expect(callScreen).toHaveCount(0, { timeout: 5000 });
   await expect(page.getByRole('button', { name: 'Resume recording' })).toBeVisible();
   // Another call rings in and is answered: it starts normally; afterwards the draft is still paused.
   await page.evaluate(() => window.__socialhubIncomingCall?.('Lena'));
-  await expect(incoming).toBeVisible();
-  await incoming.getByRole('button', { name: /^Accept/ }).first().click();
-  await expect(incoming.getByRole('button', { name: 'End call' })).toBeVisible();
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Accept call from Lena' }).click();
+  await expect(callScreen.getByRole('button', { name: 'End call' })).toBeVisible();
   await expect(page.getByRole('alertdialog', { name: 'Finish your voice message first' })).toHaveCount(0);
-  await incoming.getByRole('button', { name: 'End call' }).click();
-  await expect(incoming).toHaveCount(0, { timeout: 5000 });
+  await callScreen.getByRole('button', { name: 'End call' }).click();
+  await expect(callScreen).toHaveCount(0, { timeout: 5000 });
   await openChat(page, /^Open conversation with Christopher/);
   await expect(page.getByRole('button', { name: 'Resume recording' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
