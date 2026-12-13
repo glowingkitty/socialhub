@@ -122,10 +122,13 @@ targets:
             CFBundleURLSchemes: [socialhub]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # One list (a second NSUserActivityTypes key replaced this one): Spotlight results, calling
+        # back from Recents or a call suggestion, and message suggestions for a contact
+        # (Features/People/ContactIntents.swift, Features/Privacy/ContactDonations.swift).
         NSUserActivityTypes:
           - com.apple.corespotlightitem
-          # Calling back a SocialHub call from the Phone app's Recents (when the setting is on).
           - INStartCallIntent
+          - INSendMessageIntent
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIApplicationSceneManifest:
@@ -173,7 +176,6 @@ targets:
         # The app group shared with the extension (build setting SOCIALHUB_APP_GROUP).
         SocialHubAppGroup: $(SOCIALHUB_APP_GROUP)
         SocialHubNotificationAppGroup: $(SOCIALHUB_NOTIFICATION_APP_GROUP)
-        NSUserActivityTypes: [INSendMessageIntent]
         # The Keychain access group shared with the Notification Service Extension (notification key).
         SocialHubKeychainGroup: $(AppIdentifierPrefix)dev.socialhub.shared
         # Desert Ant Labs API key for Voz (build setting DESERT_ANT_API_KEY, empty by default and
@@ -365,6 +367,9 @@ targets:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         LSApplicationCategoryType: public.app-category.social-networking
         ATSApplicationFontsPath: "."
+        # Opening a contact or other result from Spotlight (Features/Privacy/SpotlightSearch.swift).
+        NSUserActivityTypes:
+          - com.apple.corespotlightitem
         NSCameraUsageDescription: SocialHub uses the camera to take photos for posts, scan contact QR codes and, if you choose, check that your private photo is you (nothing is recorded during that check), and for video calls, which are end-to-end encrypted.
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
         NSLocationUsageDescription: SocialHub suggests the place where you met.

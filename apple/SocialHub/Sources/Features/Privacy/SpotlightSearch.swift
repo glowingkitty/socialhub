@@ -1,6 +1,13 @@
-// iOS/iPadOS system search. The web has section search in AppShell.tsx and no system index.
-#if os(iOS)
+// Private, on-device system search (Core Spotlight) on iPhone, iPad and Mac: your contacts (name,
+// nickname, a small thumbnail; tapping one opens their profile, and Siri/Spotlight offer Message
+// and Call through ContactIntents.swift), other profiles, events, spaces and posts. The index is
+// protected on iOS, cleared on sign-out, while app lock is on and when the Privacy setting
+// "Show SocialHub in Spotlight" is off. Nothing is sent anywhere for it.
+//
+// Web counterpart: none (system search is native-only; the setting lives in Privacy on Apple only).
+import AppIntents
 import CoreSpotlight
+import ImageIO
 import SocialHubKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -9,19 +16,26 @@ import UniformTypeIdentifiers
 final class SpotlightSearch {
     static let shared = SpotlightSearch()
     static let preferenceKey = "socialhub-spotlight-search"
+    #if os(iOS)
     private let index = CSSearchableIndex(name: "SocialHub", protectionClass: .complete)
+    #else
+    private let index = CSSearchableIndex(name: "SocialHub")
+    #endif
     private var indexed: Snapshot?
     private var desired = Snapshot(account: nil)
     private var writing = false
+    /// The indexed contacts: what Siri, Shortcuts and Spotlight's actions can offer (ContactIntents.swift).
+    private(set) var contacts: [SpotlightEntry] = []
 
     struct Snapshot: Equatable {
         let account: String?
         var entries: [String: SpotlightEntry] = [:]
     }
 
-    /// Keep a single writer so a delete can't finish ahead of an earlier indexing operation.
     func update(_ snapshot: Snapshot) {
+        let previousAccount = desired.account
         desired = snapshot
+        publishContacts(snapshot, previousAccount: previousAccount)
         guard CSSearchableIndex.isIndexingAvailable(), !writing, indexed != snapshot else { return }
         guard !ProcessInfo.processInfo.arguments.contains("-SHUITest") else { return }
         writing = true
@@ -41,7 +55,6 @@ final class SpotlightSearch {
                     if !changes.isEmpty { try await index.indexSearchableItems(changes.map(item)) }
                     indexed = next
                 } catch {
-                    // Incomplete writes are cleared and attempted again on the next foreground pass.
                     indexed = nil
                     if next == desired { return }
                 }
@@ -49,13 +62,50 @@ final class SpotlightSearch {
         }
     }
 
+    /// Contacts for the App Intents query and App Shortcuts; signing out, app lock or turning the
+    /// setting off also removes the call and message suggestions donated to the system.
+    private func publishContacts(_ snapshot: Snapshot, previousAccount: String?) {
+        if let previousAccount, snapshot.account != previousAccount { ContactDonations.removeAll() }
+        let next = snapshot.entries.values.filter { $0.kind == .contact }.sorted { $0.identifier < $1.identifier }
+        guard next != contacts else { return }
+        contacts = next
+        guard !ProcessInfo.processInfo.arguments.contains("-SHUITest") else { return }
+        SocialHubShortcuts.updateAppShortcutParameters()
+    }
+
+    /// A small square thumbnail: the contact's profile photo, else their generated avatar.
+    static func thumbnailData(_ entry: SpotlightEntry) -> Data? {
+        if let data = ProfileImageStore.shared.data(entry.thumbnail),
+           let image = ProfileImageProcessing.avatar(data, pixels: 64) {
+            return jpeg(image)
+        }
+        let renderer = ImageRenderer(content: GeneratedAvatarFill(personId: entry.id).frame(width: 64, height: 64))
+        renderer.scale = 2
+        return renderer.cgImage.flatMap(jpeg)
+    }
+
+    private static func jpeg(_ image: CGImage) -> Data? {
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
+        return CGImageDestinationFinalize(destination) ? data as Data : nil
+    }
+
     private func item(_ entry: SpotlightEntry) -> CSSearchableItem {
-        let attributes = CSSearchableItemAttributeSet(contentType: .text)
+        let attributes = CSSearchableItemAttributeSet(contentType: entry.kind == .contact ? .contact : .text)
         attributes.title = entry.title
-        attributes.contentDescription = entry.text.isEmpty ? entry.kind.rawValue : entry.text
-        attributes.keywords = [entry.kind.rawValue, "SocialHub"]
-        return CSSearchableItem(uniqueIdentifier: entry.identifier, domainIdentifier: entry.kind.rawValue,
-                                attributeSet: attributes)
+        attributes.displayName = entry.title
+        if !entry.alternateNames.isEmpty { attributes.alternateNames = entry.alternateNames }
+        attributes.contentDescription = entry.kind == .contact
+            ? (entry.nickname ?? entry.text)
+            : (entry.text.isEmpty ? entry.kind.rawValue : entry.text)
+        attributes.keywords = [entry.kind.rawValue, "SocialHub"] + entry.alternateNames
+        if entry.kind.opensProfile { attributes.thumbnailData = Self.thumbnailData(entry) }
+        let item = CSSearchableItem(uniqueIdentifier: entry.identifier, domainIdentifier: entry.kind.rawValue,
+                                    attributeSet: attributes)
+        // The contact's App Intents entity: Spotlight and Siri offer Message and Call for it.
+        if entry.kind == .contact { item.associateAppEntity(ContactEntities.entity(entry, withImage: false), priority: 1) }
+        return item
     }
 }
 
@@ -70,13 +120,22 @@ extension AppModel {
         }
         // Index only the app's current authorized records. Omit private contact fields,
         // addresses, attachments, chats, drafts and data loaded by a share link.
+        // Contacts (people you have met and are connected with) come first, with their nickname
+        // and thumbnail; their other entries are left out so each person appears once.
+        var contactIds = Set<String>()
+        for person in state.people where person.connected && person.id != guestMe.id && !isFiller(person: person) && !isBlocked(person.id) {
+            let thumbnail = ProfileImageStore.isPath(person.avatar) ? person.avatar : nil
+            add(SpotlightEntry.contact(id: person.id, name: person.name, privateName: person.privateName,
+                                       handle: person.handle, thumbnail: thumbnail))
+            contactIds.insert(person.id)
+        }
         for entry in directory.people where !isBlocked(PublicDirectory.personId(entry, signedIn: true)) {
             let id = PublicDirectory.personId(entry, signedIn: true)
-            if let person = directoryCard(id) {
+            if !contactIds.contains(id), let person = directoryCard(id) {
                 add(SpotlightEntry(kind: .profile, id: id, title: person.name, text: person.handle))
             }
         }
-        for person in state.people + [guestMe] where !isFiller(person: person) && !isBlocked(person.id) {
+        for person in state.people + [guestMe] where !contactIds.contains(person.id) && !isFiller(person: person) && !isBlocked(person.id) {
             add(SpotlightEntry(kind: .profile, id: person.id, title: person.name, text: person.handle))
         }
         for event in catalogEvents where !isFiller(event: event) && !isBlocked(event.hostId) {
@@ -98,7 +157,7 @@ extension AppModel {
     func loadSpotlightDestination(_ identifier: String, live: LiveSession) async -> Bool {
         guard let route = SpotlightEntry.route(for: identifier), let account = live.status?.accountId else { return false }
         switch route.kind {
-        case .profile:
+        case .profile, .contact:
             guard route.id.hasPrefix(LiveMirror.personPrefix), !isBlocked(route.id),
                   let entry = try? await live.directoryPerson(route.id),
                   !Task.isCancelled, spotlightEnabled, !appLock.settings.enabled,
@@ -127,7 +186,7 @@ extension AppModel {
               let route = SpotlightEntry.route(for: identifier) else { return false }
         let destination: (AppSection, Route)
         switch route.kind {
-        case .profile: destination = (.people, .person(route.id == guestMe.id ? "me" : route.id))
+        case .profile, .contact: destination = (.people, .person(route.id == guestMe.id ? "me" : route.id))
         case .event: destination = (.events, .event(route.id))
         case .community: destination = (.spaces, .space(route.id))
         case .post: destination = (.posts, .post(route.id))
@@ -138,6 +197,7 @@ extension AppModel {
     }
 }
 
+/// Privacy → "Show SocialHub in Spotlight" (on by default; iPhone, iPad and Mac).
 struct SpotlightSettingView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -165,7 +225,7 @@ struct SpotlightSettingView: View {
                  : L10n.Settings.spotlightSummary)
                 .font(.lexend(10.4)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("spotlight-search-summary")
         }
     }
 }
-#endif

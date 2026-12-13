@@ -192,9 +192,13 @@ What we keep after a deletion, and why: records about reports concerning you and
 
 We share data with the police or other authorities only when a court order or another binding legal order requires it, and we check that it is valid first. We hand over only what we actually have; messages and private posts are end-to-end encrypted, so we can't read them. Where the law allows, we tell you about the request. If an order asks us to keep the data of a named account, we keep what we already have for that account until the order ends, even if a normal deletion period passes or the account is deleted; we don't start collecting anything new. We publish the number of requests and orders once a year in a transparency report.
 
-## iOS and iPadOS Spotlight search
+## Spotlight, Siri and contact suggestions (iPhone, iPad and Mac)
 
-While signed in, SocialHub can make profiles, events, communities and posts available in system search. The protected Core Spotlight index stays on the device. It contains limited profile information, event and community titles, and text from posts the app can currently show, including private posts. The index excludes contact details, addresses, attachments and chats. Turn off Show SocialHub in Spotlight under Privacy to remove the index. SocialHub clears it on sign-out and while app lock is enabled.
+While signed in, SocialHub can make your contacts, profiles, events, communities and posts available in system search. The index is a Core Spotlight index that stays on the device (on iPhone and iPad it is protected until the device is unlocked). For a contact it holds their name, the nickname you see for them, their handle and a small thumbnail of their profile picture. It also contains limited profile information, event and community titles, and text from posts the app can currently show, including private posts. The index excludes contact details, addresses, attachments and chats.
+
+Spotlight, Siri and Shortcuts can then offer "Message" and "Call" for a contact; these open SocialHub, and a call starts only after you choose the action. On iPhone and iPad, SocialHub also tells the system when you message or call a contact (their name, thumbnail and an internal chat reference, never message text), so iOS can suggest SocialHub for that person. SocialHub does not send this index or these suggestions to Apple or to SocialHub's servers.
+
+Turn off Show SocialHub in Spotlight under Privacy to remove the index and the suggestions. SocialHub also clears them on sign-out and while app lock is enabled.
 
 ## Cross-posting through Buffer (optional)
 

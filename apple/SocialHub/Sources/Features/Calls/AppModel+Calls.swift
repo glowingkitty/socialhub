@@ -136,6 +136,7 @@ extension AppModel {
         guard let calls else { return }
         // A voice message being recorded pauses and keeps its draft (VoiceSession).
         voice.pauseForCall()
+        donateContactInteraction(chatId: chatId, call: media)
         Task {
             await calls.start(chatId: chatId, media: media)
             #if os(iOS)

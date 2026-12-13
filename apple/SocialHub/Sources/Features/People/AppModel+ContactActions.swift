@@ -1,0 +1,92 @@
+// Contact actions from outside the app (iPhone, iPad and Mac): Spotlight's Message and Call,
+// Siri and Shortcuts (ContactIntents.swift), the `socialhub://contact/<id>[/message]` deep link and
+// the system's message suggestions (ContactDonations.swift). Calls go through `startCall`, so
+// iPhone and iPad use the same CallKit flow as a call started in the chat.
+//
+// Web counterpart: none (system integrations are native-only).
+import Foundation
+import SocialHubKit
+
+extension AppModel {
+    func performContactAction(_ action: ContactShortcuts.Action) {
+        Task { @MainActor in
+            if guest.isLive, let live = guest.live {
+                await live.start()
+                guard live.isSignedIn else { return }
+            }
+            let id = action.personId
+            guard !isBlocked(id), person(id) != nil else { return }
+            switch action {
+            case .open(let id):
+                openContactProfile(id)
+            case .message(let id):
+                startChat(with: id)
+            case .call(let id, let video):
+                // App lock first: a call never starts behind the lock screen.
+                if appLock.settings.enabled { startChat(with: id) } else { callContact(id, video: video) }
+            }
+        }
+    }
+
+    func openContactProfile(_ personId: String) {
+        if section != .people { prepareSwitch(to: .people); select(.people) }
+        show(.person(personId == guestMe.id ? "me" : personId))
+    }
+
+    /// The one-to-one chat with a contact (created when missing), opened, and a call started in it.
+    func callContact(_ personId: String, video: Bool) {
+        let media: CallMediaKind = video ? .video : .audio
+        if let chat = directChat(with: personId) {
+            openCallChat(chat.id)
+            startCall(chat.id, media: media)
+            return
+        }
+        if guest.isLive {
+            guard let live = guest.live, personId.hasPrefix(LiveMirror.personPrefix) else { return }
+            Task { @MainActor in
+                do {
+                    let id = try await live.createChat(with: personId)
+                    mirrorLive()
+                    openChat(id)
+                    startCall(id, media: media)
+                } catch {
+                    notify(CoreErrors.message(error))
+                }
+            }
+            return
+        }
+        guard let person = person(personId) else { return }
+        let id = state.startChat(with: person)
+        openChat(id)
+        startCall(id, media: media)
+    }
+
+    func directChat(with personId: String) -> Conversation? {
+        state.conversations.first { !GroupChats.isGroup($0) && $0.personIds == [personId] }
+    }
+
+    /// The system's suggestion to message someone (Spotlight, Siri, the share sheet's people row)
+    /// opens that chat.
+    func openSuggestedChat(_ chatId: String) {
+        guard state.conversations.contains(where: { $0.id == chatId }) else { return }
+        openChat(chatId)
+    }
+
+    /// Tells the system you messaged or called a contact, so it can suggest SocialHub for them
+    /// (iPhone and iPad). Only connections in one-to-one chats, only while "Show SocialHub in
+    /// Spotlight" is on and app lock is off; never the message text.
+    func donateContactInteraction(chatId: String, call: CallMediaKind? = nil) {
+        #if os(iOS)
+        guard spotlightEnabled, !appLock.settings.enabled, !AppLockController.testing,
+              guest.isLive, guest.live?.isSignedIn == true,
+              let chat = state.conversations.first(where: { $0.id == chatId }), !GroupChats.isGroup(chat),
+              let personId = chat.personIds.first, !isBlocked(personId),
+              let person = person(personId), person.connected,
+              let entry = SpotlightEntry.contact(id: person.id, name: person.name, privateName: person.privateName,
+                                                 handle: person.handle,
+                                                 thumbnail: ProfileImageStore.isPath(person.avatar) ? person.avatar : nil)
+        else { return }
+        ContactDonations.donate(entry, chatId: chatId, call: call)
+        #endif
+    }
+}

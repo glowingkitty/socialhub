@@ -87275,6 +87275,125 @@
         }
       }
     },
+    "settings.spotlightCallAction": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call contact"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt anrufen"
+          }
+        }
+      }
+    },
+    "settings.spotlightCallShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anrufen"
+          }
+        }
+      }
+    },
+    "settings.spotlightContactParameter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt"
+          }
+        }
+      }
+    },
+    "settings.spotlightContactType": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub contact"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub-Kontakt"
+          }
+        }
+      }
+    },
+    "settings.spotlightMessageAction": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message contact"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt anschreiben"
+          }
+        }
+      }
+    },
+    "settings.spotlightMessageShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachricht"
+          }
+        }
+      }
+    },
+    "settings.spotlightOpenAction": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open contact"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt öffnen"
+          }
+        }
+      }
+    },
     "settings.spotlightPaused": {
       "extractionState": "manual",
       "localizations": {
@@ -87332,13 +87451,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Profiles, events, spaces and posts can appear in system search. The index stays on this device. Turning this off removes it."
+            "value": "Your contacts (name, nickname and a small picture), profiles, events, spaces and posts can appear in system search. Spotlight and Siri then offer Message and Call for your contacts. The index stays on this device and SocialHub sends nothing to Apple for it. Turning this off removes it and the suggestions."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Profile, Events, Spaces und Beiträge können in der Systemsuche erscheinen. Das Suchverzeichnis bleibt auf diesem Gerät. Wenn du die Funktion ausschaltest, wird es entfernt."
+            "value": "Deine Kontakte (Name, Spitzname und ein kleines Bild), Profile, Events, Spaces und Beiträge können in der Systemsuche erscheinen. Spotlight und Siri bieten dann Nachricht und Anruf für deine Kontakte an. Der Index bleibt auf diesem Gerät und SocialHub schickt dafür nichts an Apple. Wenn du das ausschaltest, werden er und die Vorschläge gelöscht."
           }
         }
       }
@@ -87356,6 +87475,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "SocialHub in Spotlight anzeigen"
+          }
+        }
+      }
+    },
+    "settings.spotlightVideoParameter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videoanruf"
           }
         }
       }

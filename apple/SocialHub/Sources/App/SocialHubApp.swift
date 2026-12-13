@@ -36,9 +36,7 @@ import SwiftUI
 import Intents
 #endif
 import SocialHubKit
-#if os(iOS)
 import CoreSpotlight
-#endif
 
 @main
 struct SocialHubApp: App {
@@ -165,6 +163,9 @@ struct SocialHubApp: App {
         // Media sync (docs/specs/media-sync.md): the background refresh's model; UI tests' demo
         // states (a photo not on this device, an unknown sender's blurred photo, the transfer banner).
         MediaSyncBackground.shared.model = model
+        // Siri, Shortcuts and Spotlight's contact actions (ContactIntents.swift), also when the
+        // system starts the app in the background before a window exists.
+        ContactActions.shared.attach(model)
         if testing, arguments.contains(MediaSyncDemo.previewArgument) { model.applyMediaSyncPreview() }
         if testing, arguments.contains(MediaSyncDemo.transferArgument) {
             model.mediaSync.transfer = MediaTransferStatus(active: true, total: 49, received: 16, history: "transfer")
@@ -194,9 +195,7 @@ struct RootView: View {
     @Environment(\.colorScheme) private var systemScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    #if os(iOS)
     @State private var spotlightResult: String?
-    #endif
     @State private var showsDesign = ProcessInfo.processInfo.arguments.contains("-SHDesign")
 
     private var dark: Bool {
@@ -209,9 +208,7 @@ struct RootView: View {
 
     var body: some View {
         let theme = Theme.resolve(palette: model.settings.palette, dark: dark)
-        #if os(iOS)
         let spotlight = model.spotlightSnapshot
-        #endif
         Group {
             let arguments = ProcessInfo.processInfo.arguments
             if arguments.contains("-SHUITest") && arguments.contains("-SHContactDiscoveryPreview") {
@@ -224,7 +221,7 @@ struct RootView: View {
                 AppShell()
             }
         }
-            #if os(iOS)
+            // Private system search (SpotlightSearch.swift), iPhone, iPad and Mac.
             .onChange(of: spotlight, initial: true) { _, snapshot in
                 SpotlightSearch.shared.update(snapshot)
                 if !model.spotlightEnabled || model.appLock.settings.enabled { spotlightResult = nil }
@@ -243,16 +240,23 @@ struct RootView: View {
                 }
                 if await model.loadSpotlightDestination(identifier, live: live) { spotlightResult = nil }
             }
+            .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                guard model.spotlightEnabled, !model.appLock.settings.enabled,
+                      let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+                if !model.openSpotlightResult(identifier, snapshot: spotlight) { spotlightResult = identifier }
+            }
+            #if os(iOS)
+            // A message suggestion for a contact (ContactDonations.swift) opens that chat.
+            .onContinueUserActivity("INSendMessageIntent") { activity in
+                guard let intent = activity.interaction?.intent as? INSendMessageIntent,
+                      let chatId = intent.conversationIdentifier else { return }
+                model.openSuggestedChat(chatId)
+            }
             // Calling back a SocialHub call from Recents (Settings: "Show calls in iPhone Recents").
             .onContinueUserActivity("INStartCallIntent") { activity in
                 guard let intent = activity.interaction?.intent as? INStartCallIntent,
                       let handle = intent.contacts?.first?.personHandle?.value else { return }
                 CallKitController.shared.startFromRecents(handle: handle, video: intent.callCapability == .videoCall)
-            }
-            .onContinueUserActivity(CSSearchableItemActionType) { activity in
-                guard model.spotlightEnabled, !model.appLock.settings.enabled,
-                      let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
-                if !model.openSpotlightResult(identifier, snapshot: spotlight) { spotlightResult = identifier }
             }
             #endif
             #if os(macOS)
@@ -355,9 +359,7 @@ struct RootView: View {
                 // Post media that failed while the device was locked (a call or a push started
                 // the app in the background) or for a passing reason loads again.
                 if phase == .active { model.retryLiveMediaAfterUnlock() }
-                #if os(iOS)
                 if phase == .active { SpotlightSearch.shared.update(model.spotlightSnapshot) }
-                #endif
             }
             #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
@@ -369,7 +371,10 @@ struct RootView: View {
             // invite sheet over People); universal links arrive as a browsing activity whose
             // webpageURL keeps the fragment.
             .onOpenURL { url in
-                if url.scheme == "socialhub", url.host == "design", url.path.isEmpty || url.path == "/" {
+                // `socialhub://contact/<id>[/message]`: a contact's profile or chat (never a call).
+                if let action = ContactShortcuts.action(from: url) {
+                    model.performContactAction(action)
+                } else if url.scheme == "socialhub", url.host == "design", url.path.isEmpty || url.path == "/" {
                     showsDesign = true
                 } else {
                     model.openPostURL(url)

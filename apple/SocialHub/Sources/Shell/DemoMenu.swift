@@ -271,9 +271,8 @@ struct DemoMenu: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
                     .accessibilityIdentifier("sensitive-content-note")
-                #if os(iOS)
+                // Contacts and more in system search, with Message and Call (iPhone, iPad and Mac).
                 SpotlightSettingView()
-                #endif
                 CallRelaySettingView()
                 #if os(iOS)
                 // iPhone and iPad: calls in the Phone app's Recents (CallKit), off by default.

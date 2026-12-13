@@ -9922,16 +9922,32 @@ extension L10n {
         public static var setPasscodeFirst: String { L10n.string("settings.setPasscodeFirst", "Set a device passcode to use app lock.") }
         /// Signed-in devices
         public static var signedInDevices: String { L10n.string("settings.signedInDevices", "Signed-in devices") }
+        /// Call contact
+        public static var spotlightCallAction: String { L10n.string("settings.spotlightCallAction", "Call contact") }
+        /// Call
+        public static var spotlightCallShort: String { L10n.string("settings.spotlightCallShort", "Call") }
+        /// Contact
+        public static var spotlightContactParameter: String { L10n.string("settings.spotlightContactParameter", "Contact") }
+        /// SocialHub contact
+        public static var spotlightContactType: String { L10n.string("settings.spotlightContactType", "SocialHub contact") }
+        /// Message contact
+        public static var spotlightMessageAction: String { L10n.string("settings.spotlightMessageAction", "Message contact") }
+        /// Message
+        public static var spotlightMessageShort: String { L10n.string("settings.spotlightMessageShort", "Message") }
+        /// Open contact
+        public static var spotlightOpenAction: String { L10n.string("settings.spotlightOpenAction", "Open contact") }
         /// Spotlight search is paused while SocialHub app lock is on.
         public static var spotlightPaused: String { L10n.string("settings.spotlightPaused", "Spotlight search is paused while SocialHub app lock is on.") }
         /// Post
         public static var spotlightPost: String { L10n.string("settings.spotlightPost", "Post") }
         /// Post by {name}
         public static func spotlightPostBy(name: String) -> String { L10n.format("settings.spotlightPostBy", "Post by %1$@", [L10n.Arg.string(name)]) }
-        /// Profiles, events, spaces and posts can appear in system search. The index stays on this device. Turning this off removes it.
-        public static var spotlightSummary: String { L10n.string("settings.spotlightSummary", "Profiles, events, spaces and posts can appear in system search. The index stays on this device. Turning this off removes it.") }
+        /// Your contacts (name, nickname and a small picture), profiles, events, spaces and posts can appear in system search. Spotlight and Siri then offer Message and Call for your contacts. The index stays on this device and SocialHub sends nothing to Apple for it. Turning this off removes it and the suggestions.
+        public static var spotlightSummary: String { L10n.string("settings.spotlightSummary", "Your contacts (name, nickname and a small picture), profiles, events, spaces and posts can appear in system search. Spotlight and Siri then offer Message and Call for your contacts. The index stays on this device and SocialHub sends nothing to Apple for it. Turning this off removes it and the suggestions.") }
         /// Show SocialHub in Spotlight
         public static var spotlightTitle: String { L10n.string("settings.spotlightTitle", "Show SocialHub in Spotlight") }
+        /// Video call
+        public static var spotlightVideoParameter: String { L10n.string("settings.spotlightVideoParameter", "Video call") }
         /// Photos, videos, voice messages and files from your chats are kept on this device, so they open at once, also when the server’s copy is gone.
         public static var storageAppleNote: String { L10n.string("settings.storageAppleNote", "Photos, videos, voice messages and files from your chats are kept on this device, so they open at once, also when the server’s copy is gone.") }
         /// Storage on this device

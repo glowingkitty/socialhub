@@ -74,7 +74,7 @@ final class AppModel: DemoStateHolder {
     var fixtures: DemoFixtures { repository.fixtures }
 
     var state: DemoState { didSet { scheduleSave() } }
-    #if os(iOS)
+    /// Privacy → "Show SocialHub in Spotlight" (SpotlightSearch.swift), iPhone, iPad and Mac.
     var spotlightEnabled = !AppLockController.testing
         ? UserDefaults.standard.object(forKey: SpotlightSearch.preferenceKey) as? Bool ?? true
         : true {
@@ -82,7 +82,6 @@ final class AppModel: DemoStateHolder {
             if !AppLockController.testing { UserDefaults.standard.set(spotlightEnabled, forKey: SpotlightSearch.preferenceKey) }
         }
     }
-    #endif
     var settings: DemoSettings { didSet { try? repository.save(settings) } }
     let postMedia: LocalPostMediaStore
     /// The unfinished post and its prepared media (Application Support on a live device; a

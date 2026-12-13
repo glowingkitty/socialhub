@@ -80,9 +80,8 @@ extension AppModel {
 
     /// Every SocialHub file, setting and key on this device; the app shows sample data again.
     func wipeDevice() async {
-        #if os(iOS)
         SpotlightSearch.shared.update(.init(account: nil))
-        #endif
+        ContactDonations.removeAll()
         voice.discardAll()
         VoicePlaybackModel.shared.stopAll()
         ReadAloudPlayer.shared.stop()
