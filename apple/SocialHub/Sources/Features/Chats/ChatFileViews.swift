@@ -293,8 +293,7 @@ struct VoiceMessageView: View {
             }
             VoiceSummaryView(text: trimmed, duration: duration, followingPlayback: follows) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(ChatSpokenText.colored(AttributedString(trimmed), through: spoken))
-                        .background(spoken == nil ? .clear : ChatSpokenText.background, in: RoundedRectangle(cornerRadius: 3))
+                    ChatSpokenText(AttributedString(trimmed), through: spoken)
                         .font(.lexend(13.6)).foregroundStyle(theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
@@ -396,16 +395,57 @@ struct VoiceMessageView: View {
 
 }
 
-enum ChatSpokenText {
-    static let background = Color.hex(0x30333b)
-    static let upcoming = Color.hex(0xb6b9c3)
+/// Animate the word count, so a word's glyphs change color together and stay in the original layout.
+struct ChatSpokenText: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reducedMotion
+    let value: AttributedString
+    let offset: Int?
 
-    static func colored(_ value: AttributedString, through offset: Int?) -> AttributedString {
-        guard let offset else { return value }
+    init(_ value: AttributedString, through offset: Int?) {
+        self.value = value
+        self.offset = offset
+    }
+
+    var body: some View {
+        let ends = offset == nil ? [] : SpokenWord.wordEnds(in: String(value.characters))
+        let completed = Double(ends.prefix { $0 <= (offset ?? 0) }.count)
+        ChatSpokenColorText(value: value, wordEnds: ends, isFollowing: offset != nil,
+                            muted: theme.muted, ink: theme.ink, progress: completed)
+            .animation(offset != nil && completed > 0 && !reducedMotion ? .easeOut(duration: 0.14) : nil, value: completed)
+    }
+}
+
+private struct ChatSpokenColorText: View, Animatable {
+    let value: AttributedString
+    let wordEnds: [Int]
+    let isFollowing: Bool
+    let muted: Color
+    let ink: Color
+    var progress: Double
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        Text(coloredText)
+    }
+
+    private var coloredText: AttributedString {
+        guard isFollowing else { return value }
         var result = value
-        result.foregroundColor = upcoming
-        let end = result.characters.index(result.startIndex, offsetBy: min(offset, result.characters.count))
-        result[result.startIndex..<end].foregroundColor = .white
+        result.foregroundColor = muted
+        let completed = min(wordEnds.count, max(0, Int(progress)))
+        let completedEnd = completed == 0 ? 0 : wordEnds[completed - 1]
+        let index = result.characters.index(result.startIndex, offsetBy: completedEnd)
+        result[result.startIndex..<index].foregroundColor = ink
+        let fraction = progress - Double(completed)
+        if completed < wordEnds.count, fraction > 0 {
+            let end = result.characters.index(result.startIndex, offsetBy: wordEnds[completed])
+            result[index..<end].foregroundColor = muted.mix(with: ink, by: fraction)
+        }
         return result
     }
 }

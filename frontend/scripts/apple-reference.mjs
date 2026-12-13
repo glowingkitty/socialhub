@@ -291,12 +291,17 @@ export const STATES = [
   // A rough transcript from the web's in-browser model, marked (docs/specs/voice-transcription.md "Web").
   { id: "post-spoken-subtitles", path: "/dev/preview/PostMediaViewer", query: { chrome: "0", variant: "video" },
     explicit: true, devices: ["iphone", "ipad"], measure: [".viewer-audio-captions", ".viewer-playback"] },
+  { id: "chat-read-aloud-progress", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "older" },
+    devices: composerDevices, explicit: true, steps: [{ click: ".read-aloud-app-play", waitFor: ".speech-progress [data-spoken]" }],
+    measure: [".bubble", ".speech-progress [data-spoken]"] },
+  { id: "chat-read-aloud-complete", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "older" },
+    devices: composerDevices, explicit: true, measure: [".bubble", ".bubble p"] },
   { id: "chat-voice-progress", path: "/dev/preview/ChatFiles", query: { chrome: "0" },
-    devices: composerDevices, explicit: true, steps: [{ click: ".cf-play", waitFor: ".spoken-text:not(:empty)" }],
-    measure: [".cf-transcript", ".spoken-text"] },
+    devices: composerDevices, explicit: true, steps: [{ click: ".cf-play", waitFor: "[data-spoken]" }],
+    measure: [".cf-transcript", "[data-spoken]"] },
   { id: "chat-voice-complete", path: "/dev/preview/ChatFiles", query: { chrome: "0" },
-    devices: composerDevices, explicit: true, steps: [{ click: ".cf-play", waitFor: '.cf-voice:not([data-playing]) .spoken-text:not(:empty)' }],
-    measure: [".cf-transcript", ".spoken-text"] },
+    devices: composerDevices, explicit: true, steps: [{ click: ".cf-play", waitFor: '.cf-voice:not([data-playing]) [data-spoken]' }],
+    measure: [".cf-transcript", "[data-spoken]"] },
   { id: "chat-voice-rough", path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "rough" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".cf-transcript", ".cf-rough"] },
   // Calls only between people marked as met (docs/specs/calls.md "Who can call whom"): the dimmed
@@ -818,6 +823,14 @@ export const STATES = [
     click: ".composer-action-toggle", measure: [".composer-tools", ".composer-action-strip"] },
   { id: "chat-composer-tools", path: "/dev/preview/MessageComposer", query: { chrome: "0", variant: "toolbar" }, explicit: true,
     devices: ["iphone", "ipad", "mac"], click: ".composer-action-toggle", measure: [".composer-action-row", ".composer-action-strip"] },
+  { id: "chats-composer-surface", hash: "chats", devices: composerDevices, explicit: true,
+    steps: [openVoiceChat], measure: [".composer-wrap", ".composer-field-surface"] },
+  { id: "chats-composer-surface-focus", hash: "chats", devices: composerDevices, explicit: true,
+    steps: [openVoiceChat, { click: "[data-composer-input]" }], measure: [".composer-wrap", ".composer-field-surface"] },
+  { id: "posts-composer-surface", hash: "posts", devices: composerDevices, explicit: true,
+    measure: [".post-composer", ".composer-field-surface"] },
+  { id: "posts-composer-surface-focus", hash: "posts", devices: composerDevices, explicit: true,
+    steps: [{ click: ".post-composer textarea.composer-field-surface" }], measure: [".post-composer", ".composer-field-surface"] },
   { id: "posts-fullscreen-qr", path: "/dev/preview/PostMediaViewer", query: { chrome: "0", variant: "publicPost" }, explicit: true,
     click: ['role=button[name="Share"s]', ".post-share-qr"], measure: ["dialog.post-qr-fullscreen", ".post-qr-fullscreen svg"] },
   { id: "own-crosspost-details", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "ownCrossposts" },
@@ -1582,6 +1595,16 @@ async function main() {
             else localStorage.clear();
           } catch {}
         }, SEED);
+        if (only?.includes("chat-read-aloud-progress")) {
+          await context.addInitScript(() => {
+            if (!window.speechSynthesis) return;
+            Object.defineProperty(SpeechSynthesisUtterance.prototype, "voice", { writable: true, configurable: true });
+            window.speechSynthesis.getVoices = () => [{ localService: true, lang: "en-US" }];
+            window.speechSynthesis.speak = (utterance) => {
+              utterance.onboundary?.({ charIndex: "Bring the little lamp".length });
+            };
+          });
+        }
         if (only?.some((id) => voiceStates.includes(id))) {
           await context.addInitScript(() => {
             navigator.mediaDevices.getUserMedia = async () => {

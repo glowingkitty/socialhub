@@ -8,10 +8,13 @@
   display: grid;
   gap: 8px;
   min-width: 0;
+  width: 100%;
+  max-width: var(--posts-list-max-width);
+  margin-inline: auto;
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 23px;
-  background: var(--surface);
+  background: var(--surface-soft);
   box-shadow: var(--shadow);
 }
 .post-composer[data-dragging] { outline: 2px dashed var(--accent); outline-offset: 2px; }
@@ -214,9 +217,9 @@
 .composer-media-preview .composer-tile-applying { color: white; }
 @media (prefers-reduced-motion: reduce) { .composer-media-preview > .composer-tile-open { transition: none; } }
 /* What the check flagged: the text and the marked items (Post waits until they change or go). */
-.post-composer textarea[data-flagged] {
+.post-composer textarea.composer-field-surface[data-flagged] {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft, rgb(220 60 60 / 0.25));
+  box-shadow: 0 0 0 2px var(--accent-soft, rgb(220 60 60 / 0.25)), var(--shadow);
   background: var(--accent-soft, var(--surface-soft));
 }
 .composer-flag-note { margin: 0; padding: 8px 12px; border-inline-start: 3px solid var(--accent); border-radius: 8px; background: var(--surface-soft); font-size: 0.875rem; }

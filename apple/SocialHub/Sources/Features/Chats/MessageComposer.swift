@@ -279,6 +279,8 @@ struct MessageComposer: View {
         // Clipped like before, except above and to the left while held, where the lock and the
         // enlarged microphone float (the shape stays, so the gesture survives).
         .mask(Rectangle().padding(.top, holding || scheduleHint ? -200 : 0).padding(.leading, holding ? -300 : 0))
+        .frame(maxWidth: CollectionLayout.postsListMaxWidth)
+        .frame(maxWidth: .infinity)
         .onChange(of: pressing) { _, now in
             // The system took the touch (an alert, a call): never lose the recording.
             // One run loop later, so a normal release (onEnded) is handled first.
@@ -595,8 +597,7 @@ struct MessageComposer: View {
             }
         }
         .padding(3.2)
-        .background(RoundedRectangle(cornerRadius: 20.8, style: .continuous).fill(theme.surfaceSoft))
-        .overlay(RoundedRectangle(cornerRadius: 20.8, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+        .modifier(ComposerFieldSurface(radius: 20.8, focused: focused && !holding))
     }
 
     // MARK: Camera

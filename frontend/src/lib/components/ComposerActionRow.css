@@ -1,3 +1,13 @@
+.composer-field-surface {
+  background: var(--surface);
+  border: 1px solid var(--muted);
+  box-shadow: var(--shadow);
+}
+[data-theme="dark"] .composer-field-surface { background: var(--surface-strong); }
+.composer-field-surface:is(:focus, :has(textarea:focus)) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 .composer-action-row {
   display: flex;
   align-items: flex-end;

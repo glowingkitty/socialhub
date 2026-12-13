@@ -1353,7 +1353,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         <button type="button" className="text-button" onClick={discardDraft}>{t("composer.discardDraft")}</button>
       </div>}
       <label htmlFor={id} className="sr-only">{t("composer.labelYourPost")}</label>
-      <textarea ref={field} id={id} placeholder={t("composer.placeholder")} rows={1} disabled={suspended}
+      <textarea ref={field} id={id} className="composer-field-surface" placeholder={t("composer.placeholder")} rows={1} disabled={suspended}
         aria-invalid={overText || textFlagged || undefined} data-flagged={textFlagged || undefined}
         aria-describedby={textFlagged ? id + "-text-flag" : undefined}
         onFocus={() => {

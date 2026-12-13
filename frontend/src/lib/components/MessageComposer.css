@@ -1,5 +1,7 @@
 .composer-wrap[data-component="MessageComposer"] {
   width: 100%;
+  max-width: var(--posts-list-max-width);
+  margin-inline: auto;
   padding: 0.7rem 0.25rem 0.3rem;
 }
 .composer[data-component="MessageComposer"] {
@@ -28,8 +30,6 @@
 .input-wrap[data-component="MessageComposer"] {
   display: flex;
   align-items: flex-end;
-  background: var(--surface-soft);
-  border: 1px solid var(--line);
   border-radius: 1.3rem;
   flex: 1;
   min-width: 0;
@@ -51,6 +51,7 @@ textarea[data-component="MessageComposer"] {
 textarea[data-component="MessageComposer"]::placeholder {
   color: var(--muted);
 }
+textarea[data-component="MessageComposer"]:focus { outline: none; }
 .emoji[data-component="MessageComposer"] {
   width: 2.3rem;
   min-height: 2.35rem;
