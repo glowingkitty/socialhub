@@ -26,7 +26,7 @@ export function useCropViewport(crop: ViewportCrop, enabled: boolean, onChange: 
     if (!enabled || !Number.isFinite(scale) || scale <= 0) return;
     const result = transformCrop(latest.current, from, to, scale);
     latest.current = result.crop;
-    setStretch(elastic && result.stretched ? result.visual : null);
+    setStretch(elastic && result.stretched && !matchMedia("(prefers-reduced-motion: reduce)").matches ? result.visual : null);
     onChange(result.crop);
   }
 
@@ -49,6 +49,12 @@ export function useCropViewport(crop: ViewportCrop, enabled: boolean, onChange: 
     const element = stage.current;
     if (!element || !enabled) return;
     let trackpad: { scale: number; position: ViewportPoint } | null = null;
+    let wheelEnd: ReturnType<typeof setTimeout>;
+    const settle = () => {
+      if (pointers.current.size) return;
+      setSettling(true);
+      setStretch(null);
+    };
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       event.stopPropagation();
@@ -56,11 +62,14 @@ export function useCropViewport(crop: ViewportCrop, enabled: boolean, onChange: 
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
       const delta = Math.min(250, Math.max(-250, event.deltaY * unit));
       setSettling(false);
-      translateRef.current(position(event), position(event), Math.exp(-delta / 400));
+      translateRef.current(position(event), position(event), Math.exp(-delta / 400), true);
+      clearTimeout(wheelEnd);
+      wheelEnd = setTimeout(settle, 100);
     };
     const start = (event: Event) => {
       event.preventDefault();
       event.stopPropagation();
+      clearTimeout(wheelEnd);
       trackpad = { scale: 1, position: position(event as TrackpadGesture) };
       setSettling(false);
     };
@@ -76,8 +85,7 @@ export function useCropViewport(crop: ViewportCrop, enabled: boolean, onChange: 
       event.preventDefault();
       event.stopPropagation();
       trackpad = null;
-      setSettling(true);
-      setStretch(null);
+      settle();
     };
     element.addEventListener("wheel", wheel, { passive: false });
     // Safari trackpads can deliver native gesture events instead of Ctrl+wheel.
@@ -85,6 +93,9 @@ export function useCropViewport(crop: ViewportCrop, enabled: boolean, onChange: 
     element.addEventListener("gesturechange", change, { passive: false });
     element.addEventListener("gestureend", end, { passive: false });
     return () => {
+      clearTimeout(wheelEnd);
+      pointers.current.clear();
+      lastTap.current = null;
       element.removeEventListener("wheel", wheel);
       element.removeEventListener("gesturestart", start);
       element.removeEventListener("gesturechange", change);

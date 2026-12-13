@@ -24,7 +24,7 @@ test('a moving pinch follows its midpoint and hands off to a one-finger pan', as
   expect(await position('x')).toBeCloseTo(0.175, 1);
   expect(await position('y')).toBeCloseTo(0.15, 1);
   const before = await position('x');
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [left] });
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [right] });
   expect(await position('x')).toBe(before);
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [finger(1, 0.25, 0.5)] });
   await expect.poll(() => position('x')).toBeCloseTo(before - 0.05, 2);

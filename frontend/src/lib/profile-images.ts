@@ -13,7 +13,7 @@ import { backend } from "./backend";
 import type { ProfileImageKind } from "./backend/types";
 import { mediaProvenance, type AiProvenance } from "./backend/media-provenance";
 import { openCropSource, prepareProfilePictureCrop, type CropSource, type ProfilePicture } from "./demo-post-media";
-import { CENTER, cleanCrop, cropAroundFace, type CropPoint } from "./profile-crop";
+import { CENTER, cropAroundFace, type CropPoint } from "./profile-crop";
 import { t, type MessageKey, type MessageParams } from "./i18n";
 
 export type { ProfileImageKind } from "./backend/types";
@@ -159,7 +159,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     if (!images) return;
     if (state.step === "cropping") {
       if (!source.current) return;
-      const at = cleanCrop(point ?? state.point);
+      const at = point ?? state.point;
       setState({ step: "checking", preview: state.preview });
       try {
         const declaration = provenance.current;

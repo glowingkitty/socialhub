@@ -16,6 +16,7 @@ export default { source: photo, fallbackSize: { width: 1200, height: 900 }, onCa
 export const variants = {
   /** Re-editing: the saved settings of an earlier edit, on the original. */
   edited: { initial: edited },
+  zoomed: { initial: { ...ORIGINAL_EDIT, crop: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 } } },
   drawing: { initialTab: "draw" },
 };
 export const layout = 'fill';

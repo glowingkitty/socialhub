@@ -47,17 +47,17 @@ export default function ProfileCropEditor({ src, shape, point, onChange, label, 
   const frame = { width: frameWidth, height: frameWidth / aspect, left: (size.width - frameWidth) / 2, top: (size.height - frameWidth / aspect) / 2 };
   const layout = natural && frame.width > 0 ? cropLayout(natural, frame, point) : null;
   const rectInImage = natural && cropRect(natural.width, natural.height, aspect, point);
-  const projected = annotation && natural && rectInImage ? cropInk(annotation.strokes, natural.width, natural.height, rectInImage) : [];
-  const tools = useDrawing(projected, (strokes) => {
-    if (natural && rectInImage) annotation?.onChange(cropInk(strokes, natural.width, natural.height, rectInImage, true));
-  });
   const drawingEnabled = drawing && !!annotation && !disabled;
-
-
   const crop = natural ? profileViewport(natural.width, natural.height, aspect, point) : FULL_CROP;
   const viewport = useCropViewport(crop, !!natural && !disabled && !drawingEnabled,
     (next) => onChange(profileCropPoint(next, point)));
-
+  const visual = viewport.visual;
+  const inkRect = natural && { x: visual.x * natural.width, y: visual.y * natural.height,
+    width: visual.width * natural.width, height: visual.height * natural.height };
+  const projected = annotation && natural && inkRect ? cropInk(annotation.strokes, natural.width, natural.height, inkRect) : [];
+  const tools = useDrawing(projected, (strokes) => {
+    if (natural && rectInImage) annotation?.onChange(cropInk(strokes, natural.width, natural.height, rectInImage, true));
+  });
   useLayoutEffect(() => {
     const el = viewport.stage.current;
     if (!el) return;

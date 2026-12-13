@@ -105,12 +105,14 @@ test('profile picture: square crop with the circle, only the crop in three sizes
   const circle = await editor.locator('[data-overlay="circle"]').evaluate((el: SVGGraphicsElement) => { const b = el.getBBox(); return { width: b.width, height: b.height }; });
   expect(Math.abs(circle.width - square.width)).toBeLessThan(1);
   // The whole picture shows (dimmed) beyond the frame: it is wider than the square.
+  await expect(editor.locator('img')).toBeVisible();
   const picture = await editor.locator('img').boundingBox();
   expect(picture!.width).toBeGreaterThan(square.width * 1.4);
   await page.screenshot({ path: info.outputPath('picture-editor.png') });
 
   // Zoom to 200 % and move the crop to the right edge (the blue column).
-  await viewer.getByRole('slider', { name: 'Crop your private photo zoom' }).fill('200');
+  await editor.dblclick();
+  await expect(editor).toHaveAttribute('data-zoom', '2');
   await editor.focus();
   for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowRight');
   await expect(editor).toHaveAttribute('data-x', '1');

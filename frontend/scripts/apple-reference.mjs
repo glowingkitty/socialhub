@@ -1859,7 +1859,7 @@ STATES.push(
     devices: guestSocialDevices, explicit: true,
     measure: [".place-picker", ".place-picker-title", ".place-map", ".place-picker-chosen", ".place-picker-locate", ".place-add"],
   })),
-  ...["default", "edited"].map((variant) => ({
+  ...["default", "edited", "zoomed"].map((variant) => ({
     id: `photo-editor-${variant}`, path: "/dev/preview/PhotoEditor", query: variantQuery(variant),
     devices: guestSocialDevices, explicit: true,
     measure: [".photo-editor-bar", ".photo-editor-area", ".photo-editor-crop", ".photo-editor-tabs button", ".photo-editor-chips button",
