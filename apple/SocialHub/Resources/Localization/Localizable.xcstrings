@@ -12640,6 +12640,40 @@
       },
       "comment": "Message action: select several messages"
     },
+    "chats.actionSelectMessages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select messages"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichten auswählen"
+          }
+        }
+      }
+    },
+    "chats.actionSelectText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select text"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text auswählen"
+          }
+        }
+      }
+    },
     "chats.actionUnarchive": {
       "extractionState": "manual",
       "localizations": {

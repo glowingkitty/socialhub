@@ -63,12 +63,10 @@ test("the post options button closes the blurred menu on a second click", async 
   await expect(button).toHaveAttribute("aria-expanded", "false");
 });
 
-test("message actions open by right click: no ••• button, reactions first, then one action per line with an icon", async ({ page }) => {
+test("message actions open by right click with reactions and one icon per action", async ({ page }) => {
   await page.goto("/dev/preview/ChatMessageActions?chrome=0");
   const message = page.getByText("The workshop opens at six.");
   await expect(message).toBeVisible();
-  await expect(page.getByRole("button", { name: "Message actions" })).toHaveCount(0);
-  await expect(page.locator(".chat-message-more")).toHaveCount(0);
   const original = page.locator(".chat-message-row .bubble");
   const originalPosition = await original.boundingBox();
   await message.click({ button: "right" });
@@ -79,7 +77,7 @@ test("message actions open by right click: no ••• button, reactions first,
   expect(await original.boundingBox()).toEqual(originalPosition);
   const reactions = menu.getByRole("group", { name: "React" });
   const actions = menu.getByRole("group", { name: "Actions" }).getByRole("button");
-  await expect(actions).toHaveText(["Reply", "Copy", "Edit", "Pin", "Forward", "Delete", "Select"]);
+  await expect(actions).toHaveText(["Reply", "Copy", "Edit", "Pin", "Forward", "Delete", "Select text", "Select messages"]);
   const bar = (await reactions.boundingBox())!;
   const bubble = (await original.boundingBox())!;
   const boxes = await actions.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
@@ -91,7 +89,7 @@ test("message actions open by right click: no ••• button, reactions first,
     expect(boxes[index].y).toBeGreaterThanOrEqual(boxes[index - 1].y + boxes[index - 1].height - 1);
     expect(Math.abs(boxes[index].x - boxes[0].x)).toBeLessThan(1);
   }
-  for (const name of ["reply", "copy", "edit", "pin", "forward", "delete", "select"]) {
+  for (const name of ["reply", "copy", "edit", "pin", "forward", "delete", "select-text", "select"]) {
     const row = menu.locator(`[data-action="${name}"]`);
     await expect(row.locator(`svg[data-action-icon="${name}"]`)).toBeVisible();
     await expect(row.locator("svg path").first()).toHaveAttribute("d", /.+/);
@@ -158,7 +156,7 @@ test("lifting a finger after a long press leaves the message menu open", async (
   await expect(menu).toBeVisible();
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   const actionRows = menu.getByRole("group", { name: "Actions" }).getByRole("button");
-  await expect(actionRows).toHaveCount(7);
+  await expect(actionRows).toHaveCount(8);
   await expect(menu.locator(".chat-action-backdrop")).toHaveCSS("backdrop-filter", /blur/);
   for (const row of await actionRows.all()) await expect(row.locator("svg[data-action-icon]")).toBeVisible();
   // Tapping outside closes it.

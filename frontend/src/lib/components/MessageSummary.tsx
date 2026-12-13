@@ -8,16 +8,17 @@ type Props = {
   lang?: string;
   longRecording?: boolean;
   followingPlayback?: boolean;
+  forceFull?: boolean;
   suppliedSummary?: readonly string[];
   children: ReactNode;
 };
 
-export default function MessageSummary({ text, lang, longRecording, followingPlayback, suppliedSummary, children }: Props) {
+export default function MessageSummary({ text, lang, longRecording, followingPlayback, forceFull, suppliedSummary, children }: Props) {
   const full = useRef<HTMLDivElement>(null);
   const [eligible, setEligible] = useState(false);
   const [generated, setGenerated] = useState<string[]>([]);
   const [fullPreference, setFullPreference] = useState<boolean>();
-  const showFull = fullPreference ?? followingPlayback ?? false;
+  const showFull = forceFull || (fullPreference ?? followingPlayback ?? false);
   const contentId = useId();
   const bullets = suppliedSummary ?? generated;
   const hasSummary = bullets.length > 0;
@@ -63,7 +64,7 @@ export default function MessageSummary({ text, lang, longRecording, followingPla
           </>
         ) : children}
       </div>
-      {hasSummary ? (
+      {hasSummary && !forceFull ? (
         <button type="button" className="message-summary-toggle" aria-controls={contentId} aria-expanded={showFull}
           onClick={() => setFullPreference(!showFull)} data-component="MessageSummary">
           {showFull ? t("voice.showSummary") : t("voice.summaryShowFull")}

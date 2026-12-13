@@ -37,6 +37,9 @@ type Dialog = "edit" | "forward" | "delete" | "clear" | "reaction";
 interface WrapperProps {
   message: Message;
   checked?: boolean;
+  selectingText?: boolean;
+  onSelectText: () => void;
+  onExitTextSelection: () => void;
   playing?: boolean;
   onSelect: () => void;
   onReply: () => void;
@@ -49,14 +52,12 @@ interface WrapperProps {
 }
 
 /**
- * A message row. Long press (touch), right click or Shift+F10 / the context-menu key / Enter on
- * the focused message open its menu: the reaction bar, then one action per line with an icon
- * (owner feedback, 3 Dec 2026). There is no ••• button. Your own reaction chip removes your
- * reaction in one tap; other chips list who reacted.
+ * Touch long press, secondary click and the desktop hover button open the message menu.
  */
-export function ChatMessageActions({ message, checked, playing, onSelect, onReply, onCopy, onPin, onReact, onDialog, children }: WrapperProps) {
+export function ChatMessageActions({ message, checked, selectingText, playing, onSelect, onSelectText, onExitTextSelection, onReply, onCopy, onPin, onReact, onDialog, children }: WrapperProps) {
   useLanguage();
   const [menu, setMenu] = useState(false);
+  const [voiceText, setVoiceText] = useState(false);
   const [picker, setPicker] = useState(false);
   const [search, setSearch] = useState("");
   const row = useRef<HTMLDivElement>(null);
@@ -64,7 +65,31 @@ export function ChatMessageActions({ message, checked, playing, onSelect, onRepl
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   const longPressed = useRef(false);
   const unsent = isUnsent(message);
-  const menuable = checked === undefined;
+  const menuable = checked === undefined && !selectingText;
+  useEffect(() => {
+    if (!selectingText) return;
+    const containsText = (node: EventTarget | Node | null) => {
+      const element = node instanceof Element ? node : node instanceof Node ? node.parentElement : null;
+      return !!element?.closest("[data-message-selectable]") && !!row.current?.contains(element);
+    };
+    const clearSelection = () => {
+      const selection = document.getSelection();
+      if (selection && containsText(selection.anchorNode)) selection.removeAllRanges();
+    };
+    const outside = (event: PointerEvent) => {
+      if (!containsText(event.target)) onExitTextSelection();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onExitTextSelection();
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape);
+      clearSelection();
+    };
+  }, [selectingText, onExitTextSelection]);
   function release() {
     if (press.current) clearTimeout(press.current.timer);
     press.current = null;
@@ -73,24 +98,27 @@ export function ChatMessageActions({ message, checked, playing, onSelect, onRepl
   function open() {
     if (!menuable || document.querySelector("dialog[open], .chat-action-layer")) return;
     target.current = row.current?.querySelector<HTMLElement>(".bubble, .sticker-message") ?? row.current;
+    setVoiceText(!!row.current?.querySelector(".cf-voice-message"));
     setPicker(false);
     setSearch("");
     setMenu(true);
   }
   const mine = message.reactions?.filter((reaction) => reaction.mine).map((reaction) => reaction.emoji) ?? [];
   const visible = !message.deleted && !message.expiry;
-  const actions: { id: ActionIconName; label: string; run: () => void; danger?: boolean }[] = [
+  const actions: { id: ActionIconName; label: string; run: () => void; danger?: boolean; disabled?: boolean }[] = [
     ...(visible ? [{ id: "reply" as const, label: t("chats.actionReply"), run: onReply }] : []),
     ...(message.text && visible ? [{ id: "copy" as const, label: t("common.copy"), run: onCopy }] : []),
     ...(canEdit(message) ? [{ id: "edit" as const, label: t("common.edit"), run: () => onDialog("edit") }] : []),
     ...(visible ? [{ id: message.pinnedAt ? "unpin" as const : "pin" as const, label: message.pinnedAt ? t("chats.actionUnpin") : t("chats.actionPin"), run: onPin }] : []),
     ...(canForward(message) ? [{ id: "forward" as const, label: t("chats.forward"), run: () => onDialog("forward") }] : []),
     { id: "delete", label: t("common.delete"), run: () => onDialog("delete"), danger: true },
-    { id: "select", label: t("chats.actionSelect"), run: onSelect },
+    { id: "select-text", label: t("chats.actionSelectText"), run: onSelectText, disabled: !visible ||
+      (!voiceText && (!message.text.trim() || !!message.sticker || !!message.callTranscript || !!message.callSummary)) },
+    { id: "select", label: t("chats.actionSelectMessages"), run: onSelect },
   ];
   return <div ref={row} className="chat-message-row" data-message-id={message.id} data-own={message.authorId === "me"} data-checked={checked}
     data-playback-current={playing || undefined} aria-current={playing || undefined}
-    data-menu-open={menu ? "" : undefined}
+    data-menu-open={menu ? "" : undefined} data-selecting-text={selectingText || undefined}
     tabIndex={menuable ? 0 : undefined} aria-haspopup={menuable ? "dialog" : undefined}
     // i18n-ignore: key names, not text
     aria-keyshortcuts={menuable ? "Shift+F10 Enter" : undefined}
@@ -112,7 +140,7 @@ export function ChatMessageActions({ message, checked, playing, onSelect, onRepl
       release();
       if (!event.isPrimary) return;
       longPressed.current = false;
-      if ((event.target as Element).closest("dialog") || event.pointerType === "mouse" || !menuable) return;
+      if ((event.target as Element).closest("dialog") || event.pointerType !== "touch" || !menuable) return;
       const { clientX: x, clientY: y } = event;
       press.current = { x, y, timer: setTimeout(() => {
         if (document.querySelector("dialog[open], .chat-action-layer")) return;
@@ -140,7 +168,10 @@ export function ChatMessageActions({ message, checked, playing, onSelect, onRepl
         onSelect();
       }
     }}>
-    {checked !== undefined && <button type="button" className="chat-message-check" aria-label={t("chats.a11ySelectMessage")} aria-pressed={checked}>{checked ? "✓" : "○"}</button>}
+    {checked !== undefined && <button type="button" role="checkbox" className="chat-message-check"
+      aria-label={t("chats.a11ySelectMessage")} aria-checked={checked}><span aria-hidden="true">{checked ? "✓" : ""}</span></button>}
+    {menuable && <button type="button" className="chat-message-hover-menu" aria-label={t("chats.messageActions")}
+      aria-haspopup="dialog" onClick={open}><ActionIcon name="more" /></button>}
     {children}
     {!!message.reactions?.length && <div className="chat-reactions">
       {message.reactions.map(({ emoji, people, mine }) => <button key={emoji} type="button"
@@ -167,7 +198,7 @@ export function ChatMessageActions({ message, checked, playing, onSelect, onRepl
         </div>}
         <div className="focus-menu-list chat-menu-actions" aria-label={t("chats.a11yActions")} role="group">
           {actions.filter((action) => !unsent || action.id === "delete").map((action) => <button key={action.id} type="button" className="focus-menu-item" data-menu-item data-action={action.id}
-            data-danger={action.danger || undefined} onClick={() => close(action.run)}>
+            data-danger={action.danger || undefined} disabled={action.disabled} onClick={() => close(action.run)}>
             <ActionIcon name={action.id} /><span>{action.label}</span>
           </button>)}
         </div>

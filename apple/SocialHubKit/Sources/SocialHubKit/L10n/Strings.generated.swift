@@ -1448,6 +1448,10 @@ extension L10n {
         public static var actionReply: String { L10n.string("chats.actionReply", "Reply") }
         /// Select
         public static var actionSelect: String { L10n.string("chats.actionSelect", "Select") }
+        /// Select messages
+        public static var actionSelectMessages: String { L10n.string("chats.actionSelectMessages", "Select messages") }
+        /// Select text
+        public static var actionSelectText: String { L10n.string("chats.actionSelectText", "Select text") }
         /// Unarchive
         public static var actionUnarchive: String { L10n.string("chats.actionUnarchive", "Unarchive") }
         /// Unmute

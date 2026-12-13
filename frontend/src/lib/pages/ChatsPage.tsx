@@ -11,6 +11,7 @@ import FilterPanel from "#lib/components/FilterPanel";
 import { CHAT_WHO, activeChatFilters, chatFilter, chatFilterLabel, chatMatches } from "#lib/chat-filter";
 import {
   Fragment,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -188,6 +189,7 @@ export default function ChatsPage({
     viewer: null as null | { messageId: string; index: number; once?: boolean },
     reply: null as Message | null,
     checked: null as string[] | null,
+    textSelection: null as string | null,
     pinnedIndex: 0,
     messageDialog: null as null | {
       kind: "edit" | "forward" | "delete" | "clear" | "reaction";
@@ -682,6 +684,7 @@ export default function ChatsPage({
     state.viewer = null;
     state.reply = null;
     state.checked = null;
+    state.textSelection = null;
     state.messageDialog = null;
     state.pinnedIndex = 0;
     lastChatId.current = chatId;
@@ -754,6 +757,7 @@ export default function ChatsPage({
   function messageAction(action: MessageAction) {
     if (selected) void runMessageAction(selected, action).catch((error) => notify(friendlyError(error, t("chats.messageUpdateError"))));
   }
+  const exitTextSelection = useCallback(() => { state.textSelection = null; }, [state]);
   function toggleSelected(message: Message) {
     const list = state.checked ?? [];
     state.checked = list.includes(message.id) ? list.filter((id) => id !== message.id) : [...list, message.id];
@@ -1450,6 +1454,9 @@ export default function ChatsPage({
                     <Fragment key={message.id}>
                     {firstUnread === message.id && <div className="chat-unread-divider">{t("chats.actionUnread")}</div>}
                     <ChatMessageActions message={message} playing={playingMessage === message.id} checked={state.checked ? state.checked.includes(message.id) : undefined}
+                      selectingText={state.textSelection === message.id}
+                      onSelectText={() => { state.textSelection = message.id; }}
+                      onExitTextSelection={exitTextSelection}
                       onSelect={() => toggleSelected(message)}
                       onReply={() => { state.reply = message; refs.messagesElement?.parentElement?.querySelector<HTMLTextAreaElement>("textarea[data-composer-input]")?.focus(); }}
                       onCopy={() => void copyMessages([message])}
@@ -1460,6 +1467,7 @@ export default function ChatsPage({
                         chatId={selected.id}
                         coverImportedSticker={communityMediaProtected(selected, message)}
                         message={message}
+                        selectingText={state.textSelection === message.id}
                         animateSend={animatedSends.has(message.id) ? () => animatedSends.delete(message.id) : undefined}
                         own={message.authorId === "me"}
                         request={!!selected.request}
@@ -1474,7 +1482,7 @@ export default function ChatsPage({
                             <ChatMediaGrid chat={selected} message={message} playInline={!state.viewer}
                               onOpen={(index) => openMedia(message, index)}
                               onRetry={message.upload?.phase === "failed" ? () => void upload(message.id) : undefined} />
-                            <ChatFiles chat={selected} message={message}
+                            <ChatFiles chat={selected} message={message} selectingText={state.textSelection === message.id}
                               onOpen={(index) => openMedia(message, index)}
                               onRetry={message.upload?.phase === "failed" ? () => void upload(message.id) : undefined} />
                           </>

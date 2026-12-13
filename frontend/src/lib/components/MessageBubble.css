@@ -21,6 +21,8 @@
   border-radius: 50%;
 }
 .bubble[data-component="MessageBubble"] {
+  --chat-message-font: var(--font-body);
+  --chat-message-line-height: 1.4;
   max-width: min(86%, 35rem);
   background: var(--surface);
   color: var(--ink);
@@ -35,8 +37,8 @@
 .bubble[data-component="MessageBubble"] p[data-component="MessageBubble"] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: var(--font-body);
-  line-height: 1.4;
+  font-size: var(--chat-message-font);
+  line-height: var(--chat-message-line-height);
 }
 .bubble[data-component="MessageBubble"] p a {
   color: var(--link, var(--ink));
@@ -116,12 +118,10 @@
     height: 5rem;
   }
   .bubble[data-component="MessageBubble"] {
+    --chat-message-font: 0.875rem;
+    --chat-message-line-height: 1.125rem;
     max-width: 96%;
     padding: 0.4rem 0.5rem 0.25rem;
-  }
-  .bubble[data-component="MessageBubble"] p[data-component="MessageBubble"] {
-    font-size: 0.875rem;
-    line-height: 1.125rem;
   }
   .bubble[data-component="MessageBubble"] time[data-component="MessageBubble"] {
     font-size: 0.55rem;
