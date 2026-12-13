@@ -63,12 +63,12 @@ extension AppModel {
               let messageId = destination.messageId,
               var chat = state.conversations.first else { return }
         chat.id = destination.chat
-        chat.title = "Notification test channel"
-        chat.community = ChatCommunity(id: chat.id, title: "Notification test community")
+        chat.title = "Notification test channel" // i18n-ignore: UI test fixture
+        chat.community = ChatCommunity(id: chat.id, title: "Notification test community") // i18n-ignore: UI test fixture
         let author = chat.personIds.first ?? ""
         chat.messages = (0..<40).map { index in
             Message(id: index == 6 ? messageId : "notification-fixture-\(index)",
-                    authorId: author, text: index == 6 ? "The message from the push" : "Message \(index)",
+                    authorId: author, text: index == 6 ? "The message from the push" : "Message \(index)", // i18n-ignore: UI test fixture
                     time: "")
         }
         state.conversations.append(chat)
