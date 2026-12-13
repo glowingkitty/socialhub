@@ -269,6 +269,15 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   body. Apple uses its native recording and audio session. Browser and Apple post composers
   restore the last audience from encrypted account preferences, with a device fallback;
   Buffer destinations use their existing encrypted account settings.
+- Public post audio (13 Dec 2026). The first post for Everyone with a clip opens the same
+  bottom sheet on both clients: the notice, Post with audio, Post transcript only and Cancel.
+  The answer is kept per account in the encrypted preferences (`public_post_audio`) with a
+  device copy, and Settings → Privacy shows it with Ask me again. People I've met and Close
+  friends never ask. `PostComposerUITests.testPublicClipAsksOnceBeforePosting` and
+  `testClipForPeopleMetPostsWithoutThePublicNotice` match the web component and real-backend
+  checks. An open composer follows a reset made in Settings (web: an event; Apple: the device
+  copy is read again when Post is pressed). No remaining differences beyond the native
+  recorder and keyboard. The server's own transcript check is shared by both clients.
 
 
 - Tab detail restoration. `TabPaneSelectionTests` checks narrow switching and which tab owns a
