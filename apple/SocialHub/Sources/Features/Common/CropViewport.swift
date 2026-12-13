@@ -223,7 +223,7 @@ private struct CropInputSurface: NSViewRepresentable {
         override func scrollWheel(with event: NSEvent) {
             let anchor = location(event)
             let delta = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : 16)
-            input?(.transform(anchor, anchor, exp(min(250, max(-250, delta)) / 400), false))
+            input?(.transform(anchor, anchor, exp(Double(min(250, max(-250, delta))) / 400.0), false))
         }
     }
 }
