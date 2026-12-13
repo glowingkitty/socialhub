@@ -13,6 +13,8 @@ EARLY_UI_TESTS = {
         "EventsUITests/testAddEvent",
         "EventsUITests/testAddSpaceLocationAndInterestsStartEmptyAndCompact",
         "EventsUITests/testSignedOutCreationShowsAccountPrompt",
+        "AddContactUITests/testPeopleAddButtonOpensTheScannerWithTheNoCameraState",
+        "ChatMediaUITests/testMessageActionsReplyPinAndScreenshot",
     ],
     "SocialHubMacUITests": ["ProfileSheetLoginUITests/testProfileImageOpensLoginAndBackKeepsDraft"],
 }
