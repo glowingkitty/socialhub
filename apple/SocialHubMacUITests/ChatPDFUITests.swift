@@ -13,8 +13,7 @@ final class ChatPDFUITests: XCTestCase {
         XCTAssertTrue(conversation.waitForExistence(timeout: 10))
         conversation.click()
         app.buttons["chat-add"].click()
-        app.buttons["attach-file"].click()
-        app.buttons["attach-other-file"].click()
+        app.selectComposerAttachment("Choose File", in: "chat-add", button: "attach-file")
         XCTAssertTrue(app.descendants(matching: .any)["composer-file-1"].waitForExistence(timeout: 10))
         app.buttons["send-message"].click()
 

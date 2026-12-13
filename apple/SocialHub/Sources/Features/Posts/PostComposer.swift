@@ -818,10 +818,11 @@ struct PostComposer: View {
 
     private var moreItems: [ComposerAction] {
         [
-            ComposerAction(id: "post-add-media", icon: "photo", label: L10n.Composer.photos,
-                           disabled: composer.working, perform: pickPhotos),
-            ComposerAction(id: "post-add-file", icon: "paperclip", label: L10n.Composer.file,
-                           disabled: composer.working, perform: pickFile),
+            ComposerAction(id: "post-add-media", icon: "paperclip", label: L10n.Composer.addAttachment,
+                           disabled: composer.working, menu: [
+                ComposerMenuAction(icon: "photo.on.rectangle", label: L10n.Composer.photoLibrary, perform: pickPhotos),
+                ComposerMenuAction(icon: "doc", label: L10n.Composer.chooseFile, perform: pickFile),
+            ], perform: pickFile),
             ComposerAction(id: "post-add-poll", icon: "chart.bar", label: composer.poll == nil ? L10n.Posts.pollAdd : L10n.Posts.pollPoll,
                            disabled: composer.working) {
                 toggle(.poll)

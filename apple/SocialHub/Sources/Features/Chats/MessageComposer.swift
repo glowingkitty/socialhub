@@ -419,13 +419,14 @@ struct MessageComposer: View {
     }
 
     private var chatActions: [ComposerAction] {
-        var items: [ComposerAction] = []
-        if onSendMedia != nil || attachLockedReason != nil {
-            items.append(ComposerAction(id: "attach-media", icon: "photo", label: L10n.Composer.photos,
-                                        unavailable: attachLockedReason != nil, perform: pickPhotos))
+        var pickerChoices = [ComposerMenuAction(icon: "doc", label: L10n.Composer.chooseFile, perform: pickFile)]
+        if onSendMedia != nil {
+            pickerChoices.insert(ComposerMenuAction(icon: "photo.on.rectangle", label: L10n.Composer.photoLibrary,
+                                                     perform: pickPhotos), at: 0)
         }
-        items.append(ComposerAction(id: "attach-file", icon: "paperclip", label: L10n.Composer.file,
-                                    unavailable: attachLockedReason != nil, perform: pickFile))
+        var items = [ComposerAction(id: "attach-file", icon: "paperclip", label: L10n.Composer.addAttachment,
+                                    unavailable: attachLockedReason != nil,
+                                    menu: attachLockedReason == nil ? pickerChoices : [], perform: pickFile)]
         if onSharePlace != nil {
             items.append(ComposerAction(id: "chat-share-place", icon: "mappin.circle.fill", label: L10n.Chats.sharePlace) {
                 secondaryPanel = .location

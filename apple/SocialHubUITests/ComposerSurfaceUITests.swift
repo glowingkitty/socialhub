@@ -42,6 +42,37 @@ final class ComposerSurfaceUITests: XCTestCase {
         XCTAssertTrue(send.isHittable)
     }
 
+    #if os(iOS)
+    func testChatAndPostOpenTheSystemAttachmentMenu() {
+        continueAfterFailure = false
+        for (section, toggle, attach) in [
+            ("chats", "chat-add", "attach-file"),
+            ("posts", "post-more", "post-add-media"),
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                                   "-SHSection", section, "-SHAppearance", "light"]
+            app.launch()
+            defer { app.terminate() }
+            if section == "chats" {
+                let conversation = app.buttons["chat-christopher"]
+                XCTAssertTrue(conversation.waitForExistence(timeout: 10))
+                activate(conversation)
+            }
+            let more = app.buttons[toggle].firstMatch
+            XCTAssertTrue(more.waitForExistence(timeout: 10))
+            activate(more)
+            let attachment = app.buttons[attach].firstMatch
+            XCTAssertTrue(attachment.waitForExistence(timeout: 5))
+            XCTAssertEqual(attachment.label, "Add attachment")
+            activate(attachment)
+            XCTAssertTrue(app.buttons["Photo Library"].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["Choose File"].firstMatch.exists)
+            snapshot(app, "\(device)-light-\(section)-composer-attachment-menu")
+        }
+    }
+    #endif
+
     func testChatLocationOpensAndSharesFromTheBottomSheet() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -159,5 +190,32 @@ final class ComposerSurfaceUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+extension XCUIApplication {
+    func selectComposerAttachment(_ choice: String, in toggleID: String, button buttonID: String) {
+        let control = descendants(matching: .any)[buttonID].firstMatch
+        if !control.exists {
+            let toggle = buttons[toggleID].firstMatch
+            XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+            #if os(macOS)
+            toggle.click()
+            #else
+            toggle.tap()
+            #endif
+        }
+        XCTAssertTrue(control.waitForExistence(timeout: 10))
+        #if os(macOS)
+        control.click()
+        let item = descendants(matching: .menuItem).matching(NSPredicate(format: "label == %@", choice)).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.click()
+        #else
+        control.tap()
+        let item = buttons[choice].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.tap()
+        #endif
     }
 }

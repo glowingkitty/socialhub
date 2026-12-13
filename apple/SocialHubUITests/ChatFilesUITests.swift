@@ -134,7 +134,7 @@ final class ChatFilesUITests: SocialHubUITestCase {
         waitFor(attachment)
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: attachment)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, app.debugDescription)
-        attachment.tap()
+        app.selectComposerAttachment("Choose File", in: "chat-add", button: "attach-file")
     }
 
 }

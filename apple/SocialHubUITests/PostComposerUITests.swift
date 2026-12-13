@@ -139,8 +139,8 @@ final class PostComposerUITests: SocialHubUITestCase {
         XCTAssertFalse(camera.exists)
         XCTAssertFalse(microphone.exists)
         XCTAssertFalse(element(app, "post-more-options").exists)
-        XCTAssertEqual(app.buttons["post-add-media"].label, "Photos")
-        XCTAssertEqual(app.buttons["post-add-file"].label, "File")
+        XCTAssertEqual(app.buttons["post-add-media"].label, "Add attachment")
+        XCTAssertFalse(app.buttons["post-add-file"].exists)
         snapshot(app, "\(device)-light-posts-composer-more")
         let strip = app.scrollViews["composer-action-options"]
         if !scheduled.isHittable { strip.swipeLeft() }
@@ -356,7 +356,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     func testFlagImageOnPostThenTheSameImageAgainIsMarked() {
         let app = launch(appearance: "light", section: "posts", extra: ["-SHComposerPreview", "flagImageOnPost", "-SHTestPostPhoto"])
         waitFor(element(app, "post-composer"))
-        app.buttons["post-add-media"].tap()
+        app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
         waitFor(element(app, "post-media-preview"))
         app.buttons["share-post"].tap()
         waitFor(element(app, "post-media-flagged"))
@@ -366,7 +366,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         app.buttons["post-media-flag-remove"].tap()
         XCTAssertTrue(element(app, "post-media-preview").waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.buttons["share-post"].isEnabled)
-        app.buttons["post-add-media"].tap()
+        app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
         waitFor(element(app, "post-media-flagged"))
         XCTAssertFalse(app.buttons["share-post"].isEnabled, "the same image is caught on this device")
     }
@@ -657,9 +657,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         waitFor(input)
         typeText(into: input, "Workshop plans")
         app.buttons["post-more"].tap()
-        let addMedia = app.buttons["post-add-file"]
-        waitFor(addMedia)
-        addMedia.tap()
+        app.selectComposerAttachment("Choose File", in: "post-more", button: "post-add-media")
         let create = app.buttons["add-fab"]
         waitFor(create)
         create.tap()
@@ -684,9 +682,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         create.tap()
         waitFor(element(app, "post-create-sheet"))
         app.buttons["post-more"].tap()
-        let add = app.buttons["post-add-file"]
-        waitFor(add)
-        add.tap()
+        app.selectComposerAttachment("Choose File", in: "post-more", button: "post-add-media")
         let post = app.buttons["share-post"]
         waitFor(post)
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: post)

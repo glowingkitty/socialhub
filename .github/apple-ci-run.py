@@ -14,6 +14,7 @@ EARLY_UI_TESTS = {
         "ComposerSurfaceUITests/testChatAndPostFieldSurfacesInLightAndDark",
         "ComposerSurfaceUITests/testChatLocationOpensAndSharesFromTheBottomSheet",
         "ComposerSurfaceUITests/testSendRemainsTappableWithSchedulingTipVisible",
+        "ComposerSurfaceUITests/testChatAndPostOpenTheSystemAttachmentMenu",
         "PostComposerUITests/testSharedPostControlsAndScheduleSheet",
         "CommunityReviewUITests/testCommunityReviewDisclosureAndSave",
         "ProfileSectionsUITests/testContentPagingAndSwitcherScrub",

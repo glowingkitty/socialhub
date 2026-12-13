@@ -22,7 +22,7 @@ final class ComposerPhotoEditUITests: SocialHubUITestCase {
 
     /// A synthetic photo attached in the composer, opened in the viewer.
     private func openAttachment(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons["post-add-media"].tap()
+        app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
         let open = app.buttons["post-media-open"]
         waitFor(open)
         XCTAssertEqual(open.label, "Open photo preview")

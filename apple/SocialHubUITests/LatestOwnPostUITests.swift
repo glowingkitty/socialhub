@@ -138,9 +138,7 @@ final class LatestOwnPostUITests: SocialHubUITestCase {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts",
                              extra: ["-SHPostPersistence", UUID().uuidString, "-SHTestPostPhoto"])
-            let attachment = app.buttons["post-add-media"].firstMatch
-            waitFor(attachment)
-            attachment.tap()
+            app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
             waitFor(element(app, "post-media-preview"))
             let field = element(app, "post-text-input")
             waitFor(field)

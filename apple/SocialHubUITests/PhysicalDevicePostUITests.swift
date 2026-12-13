@@ -99,7 +99,7 @@ final class PhysicalDevicePostUITests: SocialHubUITestCase {
         waitFor(input, timeout: 20)
         let token = "Device check " + String(UUID().uuidString.prefix(8)).lowercased()
         typeText(into: input, token)
-        app.buttons["post-add-media"].tap()
+        app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
         waitFor(app.buttons["Remove photo"].firstMatch, timeout: 60)
         app.buttons["post-audience"].tap()
         let met = app.buttons["audience-met"]

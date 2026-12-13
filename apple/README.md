@@ -233,7 +233,14 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   with corresponding `chats-composer-surface` and `posts-composer-surface` web references.
 - Composer location, polls, projects, schedules, audience and drafts use the shared bottom sheet
   with a blurred backdrop, a close button and two heights. The chat location sheet sends the
-  selected place while preserving any draft. Photos and File open their system pickers directly.
+  selected place while preserving any draft.
+- Chat and post composers have one attachment circle. Web opens a single file input for
+  photos, videos and files. Apple uses its native menu with Photo Library and Choose File
+  and opens the corresponding system picker. The native menu and picker are the platform
+  exceptions. `ComposerSurfaceUITests` captures the iPhone and iPad menus in chats and posts.
+- The scheduling tip wraps above the composer controls and becomes ineligible after
+  dismissal or successful scheduling. Web and Apple keep Send interactive while it shows.
+  The Apple regression captures the `schedule-hold-hint` reference state.
 
 
 - Tab detail restoration. `TabPaneSelectionTests` checks narrow switching and which tab owns a

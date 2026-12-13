@@ -135,7 +135,7 @@ final class PostsDiscoveryUITests: XCTestCase {
             let window = app.windows.firstMatch
             XCTAssertTrue(window.waitForExistence(timeout: 10))
             app.buttons["post-more"].click()
-            app.buttons["post-add-media"].click()
+            app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
             XCTAssertTrue(element(app, "post-media-preview").waitForExistence(timeout: 5))
             snapshot(window, "mac-\(appearance)-posts-composer-attachment")
             let field = element(app, "post-text-input")

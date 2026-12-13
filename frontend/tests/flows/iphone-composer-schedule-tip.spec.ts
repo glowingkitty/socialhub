@@ -24,8 +24,7 @@ test("Send stays tappable while the complete inline scheduling tip is visible", 
   await tip.getByRole("button", { name: "Close", exact: true }).click();
   await expect(tip).toHaveCount(0);
   await page.reload();
-  const chat = page.getByRole("button", { name: /^Open conversation with Christopher/ }).first();
-  if (await chat.isVisible()) await chat.click();
+  await expect(field).toBeVisible();
   await field.fill("See you soon.");
   await expect(send).toBeEnabled();
   await expect(tip).toHaveCount(0);
