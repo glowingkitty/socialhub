@@ -9469,8 +9469,8 @@ extension L10n {
         public static var emptyPosts: String { L10n.string("schedule.emptyPosts", "No scheduled posts.") }
         /// Couldn’t send
         public static var failed: String { L10n.string("schedule.failed", "Couldn’t send") }
-        /// Press and hold Send to schedule a message.
-        public static var holdHint: String { L10n.string("schedule.holdHint", "Press and hold Send to schedule a message.") }
+        /// Tip: press and hold Send to schedule.
+        public static var holdHint: String { L10n.string("schedule.holdHint", "Tip: press and hold Send to schedule.") }
         /// Keep schedule
         public static var keep: String { L10n.string("schedule.keep", "Keep schedule") }
         /// Sent late

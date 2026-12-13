@@ -15,7 +15,7 @@
   "failed": "Konnte nicht gesendet werden",
   "saveError": "Die Planung konnte nicht gespeichert werden.",
   "cancelError": "Die Planung konnte nicht abgebrochen werden.",
-  "holdHint": "Halte Senden gedrückt, um eine Nachricht zu planen.",
+  "holdHint": "Tipp: Halte Senden gedrückt, um eine Nachricht zu planen.",
   "rateLimited": "Planungslimit erreicht.",
   "newPost": "Beitrag planen",
   "posts": "Geplante Beiträge",

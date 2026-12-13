@@ -268,28 +268,21 @@ export default function MessageComposer(props: Props) {
     || (!hold && (voice?.phase === "recording" || voice?.phase === "paused"));
 
   const [scheduleView, setScheduleView] = useState<"new" | null>(null);
-  const [scheduleHint, setScheduleHint] = useState(false);
+  const hintKey = "socialhub.schedule-hint-seen";
+  const [scheduleHintDismissed, setScheduleHintDismissed] = useState(() => {
+    try { return localStorage.getItem(hintKey) !== null; } catch { return false; }
+  });
   const canSchedule = !!props.schedules && !!draftRef.current.trim() && !disabled
     && !attachments.length && !attachmentRef.current && !voice && !mediaDraft;
-  const hintKey = "socialhub.schedule-hint-seen";
   const holdToSchedule = useScheduleHold(canSchedule, () => {
-    try { localStorage.setItem(hintKey, "1"); } catch { /* Optional onboarding storage. */ }
-    setScheduleHint(false);
     setSecondaryPanel("schedule");
     setScheduleView("new");
   });
-  useEffect(() => {
-    if (!canSchedule || scheduleView) return;
-    try {
-      if (localStorage.getItem(hintKey)) return;
-    } catch { return; }
-    const timer = window.setTimeout(() => {
-      if (document.visibilityState !== "visible") return;
-      try { localStorage.setItem(hintKey, "1"); } catch { return; }
-      setScheduleHint(true);
-    }, 8_000 + Math.random() * 30_000);
-    return () => { window.clearTimeout(timer); };
-  }, [canSchedule, scheduleView]);
+
+  function dismissScheduleHint() {
+    setScheduleHintDismissed(true);
+    try { localStorage.setItem(hintKey, "1"); } catch { /* Keep the dismissal for this session. */ }
+  }
 
   async function scheduleDraft(dueAt: string) {
     if (!canSchedule || !props.schedules) return;
@@ -300,6 +293,7 @@ export default function MessageComposer(props: Props) {
         kind: mention.kind, id: mention.id, name: mention.name, starts_at: mention.startsAt, area: mention.area,
       })) : undefined,
     });
+    dismissScheduleHint();
     setDraft("");
     setChosenMentions([]);
     setMention(null);
@@ -681,7 +675,7 @@ export default function MessageComposer(props: Props) {
       void backend().projects?.of("me").catch(() => undefined);
     } }] : []),
     ...(props.schedules ? [{ icon: "schedule" as const, label: t("schedule.messages"),
-      run: () => { setScheduleHint(false); setScheduleView(null); setSecondaryPanel("schedule"); } }] : []),
+      run: () => { setScheduleView(null); setSecondaryPanel("schedule"); } }] : []),
   ];
 
   function appendDraft(text: string) {
@@ -799,6 +793,13 @@ export default function MessageComposer(props: Props) {
           <small data-component="MessageComposer">{onSendFile ? t("chats.attachmentEncryptedNote") : t("chats.attachmentLocalNote")}</small>
         </div>
       ) : null}
+      {canSchedule && !scheduleHintDismissed && !toolsOpen && !secondaryPanel &&
+        <div className="composer-schedule-hint" data-testid="schedule-hold-hint">
+          <span>{t("schedule.holdHint")}</span>
+          <button type="button" aria-label={t("common.close")} onClick={dismissScheduleHint}>
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>}
       <form
         onPointerDownCapture={() => { micPointerClick.current = false; }}
         onClickCapture={(event) => {
@@ -1005,8 +1006,6 @@ export default function MessageComposer(props: Props) {
             </button>
           ) : null}
         <div className="send-slot" data-component="MessageComposer">
-          {scheduleHint && canSchedule && !scheduleView && <button type="button" className="composer-schedule-hint"
-            onClick={() => setScheduleHint(false)}>{t("schedule.holdHint")}</button>}
           <button
             ref={sendRef}
             {...holdToSchedule}

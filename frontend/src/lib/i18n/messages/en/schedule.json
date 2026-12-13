@@ -15,7 +15,7 @@
   "failed": "Couldn’t send",
   "saveError": "Couldn’t save the schedule.",
   "cancelError": "Couldn’t cancel the schedule.",
-  "holdHint": "Press and hold Send to schedule a message.",
+  "holdHint": "Tip: press and hold Send to schedule.",
   "rateLimited": "Scheduling limit reached.",
   "newPost": "Schedule post",
   "posts": "Scheduled posts",

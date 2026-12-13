@@ -61,17 +61,3 @@
   border-inline-start: 1.5px solid currentColor;
   border-block-end: 1.5px solid currentColor;
 }
-
-.composer .send-slot:has(.composer-schedule-hint) { position: relative; }
-.composer .composer-schedule-hint {
-  position: absolute;
-  z-index: 4;
-  inset-inline-end: 0;
-  bottom: calc(100% + .4rem);
-  width: 13rem;
-  padding: .55rem .7rem;
-  border-radius: .6rem;
-  color: var(--text-primary, CanvasText);
-  background: var(--surface, Canvas);
-  text-align: start;
-}

@@ -19,7 +19,7 @@ test("the web composer schedules and edits a public post for server release whil
   await composer.getByRole("button", { name: "Everyone", exact: true }).click();
   await composer.getByRole("button", { name: "Post", exact: true }).hover();
   await page.mouse.down();
-  const dialog = page.getByRole("region", { name: "Schedule post" });
+  const dialog = page.getByRole("dialog", { name: "Schedule post", exact: true });
   await expect(dialog.getByLabel("Date and time")).toBeVisible();
   await page.mouse.up();
   const request = page.waitForResponse((response) =>
@@ -35,7 +35,7 @@ test("the web composer schedules and edits a public post for server release whil
 
   const editedBody = "The community garden opens tomorrow at noon.";
   await list.getByRole("button", { name: "Edit schedule" }).click();
-  const editor = page.getByRole("region", { name: "Edit schedule" });
+  const editor = page.getByRole("dialog", { name: "Edit schedule", exact: true });
   await editor.getByLabel("Post text").fill(editedBody);
   const due = new Date(Date.now() + 2 * 60 * 60_000);
   const local = new Date(due.getTime() - due.getTimezoneOffset() * 60_000);

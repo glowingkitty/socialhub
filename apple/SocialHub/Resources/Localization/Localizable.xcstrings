@@ -83366,13 +83366,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Press and hold Send to schedule a message."
+            "value": "Tip: press and hold Send to schedule."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Halte Senden gedrückt, um eine Nachricht zu planen."
+            "value": "Tipp: Halte Senden gedrückt, um eine Nachricht zu planen."
           }
         }
       }
