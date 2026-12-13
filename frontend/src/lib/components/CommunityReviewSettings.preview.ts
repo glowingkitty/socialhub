@@ -7,6 +7,7 @@ const props: ComponentProps<typeof CommunityReviewSettings> = {
 };
 
 export const variants = {
+  off: { ...props, policy: { ...props.policy, tier: "off" } },
   cloud: { ...props, policy: { ...props.policy, tier: "cloud_review", scope: "images", rules: "Keep images related to the workshop.", version: 1 } },
 };
 export default props;

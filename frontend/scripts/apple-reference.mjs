@@ -89,6 +89,10 @@ const tapVoiceMic = { click: 'role=button[name="Record a voice message"]', waitF
 const voiceStates = ["voice-tap-hint", "voice-paused", "voice-locked"];
 const voiceComposer = [".voice-strip", ".voice-bars", ".voice-time", ".voice-cancel", ".voice-pause", ".voice-play", ".send"];
 export const STATES = [
+  { id: "community-review-local", path: "/dev/preview/CommunityReviewSettings", query: { chrome: "0" } },
+  { id: "community-review-off", path: "/dev/preview/CommunityReviewSettings", query: { chrome: "0", variant: "off" } },
+  { id: "community-review-cloud", path: "/dev/preview/CommunityReviewSettings", query: { chrome: "0", variant: "cloud" } },
+
   { id: "chat-tab-returned", hash: "chats", fresh: true, explicit: true, devices: ["iphone", "ipad", "ipad-landscape", "mac"],
     steps: [
       { click: 'role=button[name=/^Open conversation with Friday Makers/]', waitFor: '#chat-messages' },

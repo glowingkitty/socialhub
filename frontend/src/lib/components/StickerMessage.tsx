@@ -19,6 +19,7 @@ interface Props {
   chatId?: string;
   /** Sent by this person: no report, no "Add this pack". */
   own: boolean;
+  coverImported?: boolean;
 }
 
 async function base64(url: string) {
@@ -33,11 +34,12 @@ async function base64(url: string) {
  * own (encrypted) artwork. Received stickers offer "Add this pack" when the sender shared the
  * pack's link, and Report, which sends the decrypted still frame along (docs/specs/stickers.md).
  */
-export default function StickerMessage({ sticker, messageId, chatId, own }: Props) {
+export default function StickerMessage({ sticker, messageId, chatId, own, coverImported }: Props) {
   const more = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [dialog, setDialog] = useState<"" | "report" | "pack">("");
   const [reported, setReported] = useState(false);
+  const [opened, setOpened] = useState(false);
   const source = sticker.own && chatId ? messageStickerSource(chatId, messageId, sticker.own) : null;
   const report = backend().posts?.report;
 
@@ -55,7 +57,12 @@ export default function StickerMessage({ sticker, messageId, chatId, own }: Prop
   const alt = t("stickers.a11ySticker", { alt: stickerAltText(sticker) });
   return (
     <div className="sticker-message" data-component="StickerMessage">
-      {source ? (
+      {coverImported && source && !opened ? (
+        <div>
+          <p>{t("groups.communityReviewUnchecked")}</p>
+          <button type="button" className="button outline" onClick={() => setOpened(true)}>{t("groups.communityReviewContinue")}</button>
+        </div>
+      ) : source ? (
         <StickerView source={source} alt={alt} size={144} />
       ) : (
         <img className="sticker-image" src={stickerSrc(sticker)} alt={alt} width="144" height="144" decoding="async" data-component="StickerMessage" />

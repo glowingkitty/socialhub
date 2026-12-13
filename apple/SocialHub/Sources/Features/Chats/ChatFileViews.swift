@@ -118,6 +118,8 @@ struct VoiceMessageView: View {
     let index: Int
     let item: ChatMedia
 
+    @State private var acceptedUnchecked = false
+    private var requireOpen: Bool { CommunityReviewPolicy.protects(chat, message) && !acceptedUnchecked }
     @State private var player: AVAudioPlayer?
     @State private var audioURL: URL?
     @State private var playing = false
@@ -154,8 +156,10 @@ struct VoiceMessageView: View {
             } else if let syncState {
                 ChatFileUnavailable(requested: syncState == "requested") { model.requestMedia(chat.id, message.id, index) }
             } else {
+                if requireOpen { Text(L10n.Groups.communityReviewUnchecked).font(.lexend(12)) }
                 HStack(spacing: 8) {
                     Button {
+                        if requireOpen { acceptedUnchecked = true }
                         if needsTap { model.allowMediaDownload(chat.id, message.id, index) }
                         toggle()
                     } label: {
@@ -168,7 +172,7 @@ struct VoiceMessageView: View {
                         .frame(width: 38, height: 38)
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel(needsTap ? L10n.Chats.a11yDownloadVoice : playing ? L10n.Chats.a11yPauseVoice : L10n.Chats.a11yPlayVoice)
+                    .accessibilityLabel(requireOpen ? L10n.Groups.communityReviewContinue : needsTap ? L10n.Chats.a11yDownloadVoice : playing ? L10n.Chats.a11yPauseVoice : L10n.Chats.a11yPlayVoice)
                     .accessibilityIdentifier(needsTap ? "voice-download" : "voice-play")
                     waveform
                     Text(ChatMediaLogic.clock(playing || time > 0 ? time : duration))
@@ -186,11 +190,11 @@ struct VoiceMessageView: View {
                     .accessibilityLabel(L10n.Chats.a11yPlaybackSpeed(speed: L10nFormat.number(Double(speed))))
                     .accessibilityIdentifier("voice-speed")
                 }
-                transcript
+                if !requireOpen { transcript }
             }
         }
         .task(id: needsTap) {
-            guard received, !needsTap, !expired, syncState == nil else { return }
+            guard received, !CommunityReviewPolicy.protects(chat, message), !needsTap, !expired, syncState == nil else { return }
             model.ensureTranscript(for: message, index: index)
         }
         // The time label (the waveform reads the player every frame itself). The end comes from
@@ -206,7 +210,7 @@ struct VoiceMessageView: View {
             if current != slot {
                 stopLocally()
             } else if playback.auto, !playing {
-                guard !needsTap, !expired, syncState == nil else { playback.paused(slot); return }
+                guard !requireOpen, !needsTap, !expired, syncState == nil else { playback.paused(slot); return }
                 time = 0
                 start()
             }
@@ -441,10 +445,12 @@ struct FileRowView: View {
     private var name: String { item.filename ?? ChatMediaLogic.filename(message, index: index, mime: item.mime) }
     private var isPdf: Bool { ChatFilesLogic.isPdf(item) }
     private var canPreview: Bool { isPdf || item.thumbnail == true }
+    private var requiresExplicitOpen: Bool { CommunityReviewPolicy.protects(chat, message) }
+    @State private var openedUnchecked = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if isPdf, let image = PlatformImage.image(thumbnail) {
+            if !requiresExplicitOpen, isPdf, let image = PlatformImage.image(thumbnail) {
                 Button(action: openDocument) {
                     image.resizable().scaledToFit()
                         .frame(maxWidth: .infinity, maxHeight: 448)
@@ -456,7 +462,11 @@ struct FileRowView: View {
                 .accessibilityIdentifier("chat-pdf-preview-\(index)")
             }
             row
-            if isPdf, let summary = item.summary, !summary.isEmpty {
+            if requiresExplicitOpen && openedUnchecked && !documentShown {
+                Button(L10n.Groups.communityReviewContinue, action: openDocument).buttonStyle(.pressable)
+                    .accessibilityHint(L10n.Groups.communityReviewUnchecked)
+            }
+            if !requiresExplicitOpen, isPdf, let summary = item.summary, !summary.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Label(L10n.Voice.summaryTitle, systemImage: "sparkle")
                         .accessibilityAddTraits(.isHeader)
@@ -474,7 +484,7 @@ struct FileRowView: View {
         }
         .task(id: "\(ChatMediaCache.shared.revisions[itemKey] ?? 0):\(item.thumbnail == true):\(model.mediaKnown(chat))") {
             await refreshSyncState()
-            if item.thumbnail == true { await loadThumbnail() }
+            if item.thumbnail == true && !requiresExplicitOpen { await loadThumbnail() }
         }
         .coverPresentation(isPresented: $documentShown, onDismiss: { document = nil }) {
             ChatDocumentViewer(name: name, pdf: document, thumbnail: isPdf ? nil : thumbnail, loading: opening,
@@ -502,7 +512,7 @@ struct FileRowView: View {
         HStack(spacing: 10) {
             Button(action: openDocument) {
                 HStack(spacing: 10) {
-                    if !isPdf, let image = PlatformImage.image(thumbnail) {
+                    if !requiresExplicitOpen, !isPdf, let image = PlatformImage.image(thumbnail) {
                         image.resizable().scaledToFit().frame(width: 52, height: 60)
                             .background(.white, in: RoundedRectangle(cornerRadius: 5))
                             .accessibilityHidden(true)
@@ -559,6 +569,10 @@ struct FileRowView: View {
 
     private func openDocument() {
         guard canPreview, !opening else { return }
+        if requiresExplicitOpen && !openedUnchecked {
+            openedUnchecked = true
+            return
+        }
         ChatMediaCache.shared.tapped.insert(itemKey)
         documentShown = true
         opening = true

@@ -50,6 +50,7 @@ import ChatListItem from "#lib/components/ChatListItem";
 import ActionIcon from "#lib/components/ActionIcon";
 import CommunityChatRow from "#lib/components/CommunityChatRow";
 import CommunityDetailSheet from "#lib/components/CommunityDetailSheet";
+import { communityMediaProtected } from "#lib/components/ChatPhotoProtection";
 import { CommunityReviewNotice } from "#lib/components/CommunityReviewSettings";
 import CommunityCreateSheet from "#lib/components/CommunityCreateSheet";
 import ChatSwipeRow, { swipeRows } from "#lib/components/ChatSwipeRow";
@@ -1473,6 +1474,7 @@ export default function ChatsPage({
                       onDialog={(kind, emoji) => (state.messageDialog = { kind, messages: [message], emoji })}>
                       <MessageBubble
                         chatId={selected.id}
+                        coverImportedSticker={communityMediaProtected(selected, message)}
                         message={message}
                         animateSend={animatedSends.has(message.id) ? () => animatedSends.delete(message.id) : undefined}
                         own={message.authorId === "me"}

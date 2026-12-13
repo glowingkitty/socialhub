@@ -40,6 +40,15 @@ public enum CoreErrors {
     /// Computed: the sentences follow the UI language (`errors.*`, the same keys as web `errors.ts`).
     static var friendly: [(String, String)] { [
         // Group chats (docs/specs/group-chats.md); before the generic "rate_limited".
+        ("community_cloud_acknowledgment_required", L10n.Groups.communityReviewCloudWarning),
+        ("community_cloud_unavailable", L10n.Groups.communityReviewUnavailable),
+        ("community_cloud_daily_cap", L10n.Groups.communityReviewCloudLimit),
+        ("community_cloud_monthly_cap", L10n.Groups.communityReviewCloudLimit),
+        ("community_cloud_rate_limited", L10n.Groups.communityReviewCloudLimit),
+        ("community_cloud_blocked", L10n.Groups.communityReviewBlocked),
+        ("community_cloud_not_cleared", L10n.Groups.communityReviewBlocked),
+        ("community_media_wait", L10n.Groups.communityReviewWait),
+        ("community_media_limit", L10n.Groups.communityReviewMediaLimit),
         ("group_name_not_allowed", L10n.Errors.groupNameNotAllowed),
         ("group_name_check_unavailable", L10n.Errors.groupNameCheckUnavailable),
         ("invalid_group_name", L10n.Errors.invalidGroupName),

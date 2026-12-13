@@ -18,10 +18,12 @@ struct StickerMessageView: View {
     let chatId: String?
     /// Sent by this person: no report, no "Add this pack".
     let own: Bool
+    var coverImported = false
 
     @State private var reporting = false
     @State private var addingPack = false
     @State private var reported = false
+    @State private var opened = false
 
     private var source: StickerSource? {
         guard let ownPart = sticker.own else { return nil }
@@ -32,7 +34,10 @@ struct StickerMessageView: View {
     var body: some View {
         VStack(alignment: own ? .trailing : .leading, spacing: 6) {
             Group {
-                if let source {
+                if coverImported && source != nil && !opened {
+                    Text(L10n.Groups.communityReviewUnchecked).font(.lexend(12))
+                    Button(L10n.Groups.communityReviewContinue) { opened = true }.buttonStyle(.pressable)
+                } else if let source {
                     StickerView(source: source, alt: L10n.Stickers.a11ySticker(alt: StickerCatalog.alt(sticker)), size: 144)
                 } else {
                     WebPhoto(path: sticker.src, contentMode: .fit)

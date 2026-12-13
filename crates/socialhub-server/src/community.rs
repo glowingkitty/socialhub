@@ -914,7 +914,13 @@ async fn join(
     let c = community(&mut tx, &id, true).await?;
     let current = membership(&mut tx, &c.id, &a.id).await?;
     match current.as_ref().map(|(state, _, _)| state.as_str()) {
-        Some("active") => return Ok(Json(json!({"state":"member"}))),
+        Some("active") => {
+            if let Some(version) = d.cloud_review_version {
+                crate::community_review::acknowledge_active(&mut tx, &id, &a.id, version).await?;
+                tx.commit().await?;
+            }
+            return Ok(Json(json!({"state":"member"})));
+        }
         Some("banned") => return Err(ApiError::new(403, "community_banned")),
         _ => {}
     }

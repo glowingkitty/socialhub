@@ -63,3 +63,27 @@ Use a swappable provider adapter with versioned rules, bounded requests and a co
 ## Cloud beta costs
 
 Use direct TypeSafe Jev. TypeSafe lists $0.042 per million input tokens and free output tokens. Aggregate provider-reported usage by UTC date, community, check type, model and verdict category. A request without reported usage must be visible as unpriced. Discard request content and the raw provider response after the decision. [TypeSafe pricing](https://typesafe.ai/pricing) · [TypeSafe data retention](https://help.typesafe.ai/articles/5974925716-how-is-submitted-data-used-or-retained)
+
+### Read the cost report
+
+Run this server command with the normal server database configuration.
+
+```sh
+socialhub-server community-cloud-costs --since 2026-12-01 --community COMMUNITY_ID
+```
+
+Omit `--community` for every community. The result is one JSON row per UTC date, community, check type, model and verdict category. Sum `cost_usd` for billed-input estimates and inspect `unpriced_checks` when the provider did not return usable usage. Each successful direct Jev response is priced from its reported input-token count. Failed or ambiguous results do not store the submitted item or a provider response body.
+
+On staging, pass the usual scoped Vault token and staging env file to the project helper.
+
+```sh
+scripts/staging.sh /path/to/staging.env community-cloud-costs --since 2026-12-01
+```
+
+Set `SOCIALHUB_COMMUNITY_CLOUD_REVIEW=true` only after confirming zero data retention on the configured TypeSafe organization. The deployment defaults to disabled. Current direct processing is in the United States. The toggle is separate from the public-post Jev configuration. [TypeSafe zero data retention](https://help.typesafe.ai/articles/9520184411)
+
+### Initial implementation coverage
+
+The beta implements the three policy tiers, both cloud scopes, per-community caps and local still protection with bounded video sampling. Audio, imported stickers and document previews use an unchecked state where there is no validated on-device path. Encrypted moderator case delivery, a community PDQ list, calibrated audio and gore labels, and scene-change selection are separate implementation gaps in this increment. Acquaintance-level stranger-photo protection remains a personal preference. Cloud channels currently reject scheduled sends so a plaintext check cannot run later without its policy context.
+
+The relay receipt is tied to the outgoing MLS packet and current policy version. The relay cannot prove that a modified sender submitted the plaintext inside that packet to Jev. Full receiver-verifiable binding and a case/appeal workflow remain prerequisites for treating the cloud tier as an enforced pre-publication policy across untrusted clients.

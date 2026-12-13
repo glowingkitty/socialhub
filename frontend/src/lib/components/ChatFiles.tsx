@@ -121,7 +121,7 @@ export function Voice({ chat, message, index, item, summary }: {
     return () => cancelAnimationFrame(frame);
   }, [playing]);
   function toggle() {
-    if (requireOpen) { setAcceptedUnchecked(true); return; }
+    if (requireOpen) setAcceptedUnchecked(true);
     if (current) { pausedNow(slot); return; }
     allowMedia(chat, message, index);
     setWanted(true);
@@ -160,7 +160,7 @@ export function Voice({ chat, message, index, item, summary }: {
   return (
     <div className="cf-voice" data-playing={playing || undefined} data-component="ChatFiles">
       {requireOpen && <span className="cf-time">{t("groups.communityReviewUnchecked")}</span>}
-      <button type="button" className="cf-play" aria-label={tap ? (item.size ? t("chats.a11yDownloadVoiceSize", { size: formatBytes(item.size) }) : t("chats.a11yDownloadVoice")) : current ? t("chats.a11yPauseVoice") : t("chats.a11yPlayVoice")}
+      <button type="button" className="cf-play" aria-label={requireOpen ? t("groups.communityReviewContinue") : tap ? (item.size ? t("chats.a11yDownloadVoiceSize", { size: formatBytes(item.size) }) : t("chats.a11yDownloadVoice")) : current ? t("chats.a11yPauseVoice") : t("chats.a11yPlayVoice")}
         onClick={toggle} data-tap={tap || undefined} data-component="ChatFiles">
         {wanted && source?.state === "loading" ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
           : tap ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -190,7 +190,7 @@ export function Voice({ chat, message, index, item, summary }: {
             if (!currentTarget.ended) { setTime(currentTarget.currentTime); setTranscriptTime(currentTarget.currentTime); }
           }} data-component="ChatFiles" />
       ) : null}
-      {transcript ? (
+      {transcript && !requireOpen ? (
         <div className="cf-voice-message" data-component="ChatFiles">
           <MessageSummary key={JSON.stringify([transcript.text, transcript.lang])} text={transcript.text} lang={transcript.lang}
             longRecording={duration >= 600} suppliedSummary={summary}
@@ -311,7 +311,8 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
   const [busy, setBusy] = useState(false);
   const name = item.filename ?? chatMediaFilename(message, index);
   const pdf = isPdf(name, item.mime);
-  const thumb = item.thumbnail ? chatMediaUrl(chat, message, index, "thumb").url : undefined;
+  const community = communityMediaProtected(chat, message);
+  const thumb = item.thumbnail && !community ? chatMediaUrl(chat, message, index, "thumb").url : undefined;
   const viewable = pdf || !!item.thumbnail;
   async function save() {
     setWarning(false);
@@ -359,7 +360,7 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
         {busy ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
           : <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
       </button>
-      {pdf && !!item.summary?.length && (
+      {pdf && !community && !!item.summary?.length && (
         <div className="cf-document-summary" data-component="ChatFiles">
           <strong><span aria-hidden="true">✦ </span>{t("voice.summaryTitle")}</strong>
           <ul>{item.summary.map((bullet, index) => <li key={index}>{bullet}</li>)}</ul>

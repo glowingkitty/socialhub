@@ -9,9 +9,9 @@ fn cloud_reviews_only_consented_content_and_persists_aggregates() {
         s.community_cloud_review = true;
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
     });
-    let mut owner = s.user_adapter("cloud-owner", false, "mls-rs");
+    let mut owner = s.user_adapter("cloudowner", false, "mls-rs");
     owner.publish_device().unwrap();
-    let mut member = s.user_adapter("cloud-member", false, "mls-rs");
+    let mut member = s.user_adapter("cloudmember", false, "mls-rs");
     member.publish_device().unwrap();
     let community = owner.community_create("Film club", None).unwrap();
     let channel = owner
@@ -100,7 +100,21 @@ fn cloud_reviews_only_consented_content_and_persists_aggregates() {
         assert!(owner.post_json(&endpoint, payload.clone()).unwrap()["receipt"].is_string());
     }
     fail(
-        owner.post_json(&endpoint, payload),
+        owner.post_json(&endpoint, payload.clone()),
         "community_cloud_rate_limited",
+    );
+    s.sql(&format!(
+        "UPDATE community_cloud_quota SET checks=100 WHERE community_id='{community}'"
+    ));
+    fail(
+        owner.post_json(&endpoint, payload.clone()),
+        "community_cloud_daily_cap",
+    );
+    s.sql(&format!(
+        "UPDATE community_cloud_quota SET checks=250 WHERE community_id='{community}'"
+    ));
+    fail(
+        owner.post_json(&endpoint, payload),
+        "community_cloud_monthly_cap",
     );
 }

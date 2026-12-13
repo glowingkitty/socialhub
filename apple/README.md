@@ -4801,3 +4801,16 @@ Message actions, post and comment actions, and chat-list actions use shared glyp
 matching artwork on each platform. The selected message stays in place. The backdrop blurs the
 surrounding conversation. The new group, event, project and space creation screens rise from the
 bottom. The Apple queue owns native app compilation, interaction tests and screenshot verification.
+
+### Community moderation parity
+
+Web and Apple share the Rust review request, policy, cap and acceptance logic. Both
+show the same three tiers, the pre-join disclosure and the in-channel cloud notice.
+The native component UI test records `community-review-local`, `community-review-off`
+and `community-review-cloud` against the web states in `frontend/scripts/apple-reference.mjs`.
+
+The feature uses each platform's local media decoder and picker conventions. The
+on-device checks share the starter still threshold and the eight-frame ceiling.
+Media the current classifier cannot assess is covered until explicit interaction.
+The [implementation report](../docs/plans/community-media-moderation/report.md)
+tracks the remaining coverage and enforcement work for both clients.

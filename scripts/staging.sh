@@ -23,7 +23,8 @@ case "${2:-}" in
   catalog-import) command=(run --rm -T --no-deps server catalog-import) ;;
   # Operator check after an APNs change: the test push to one account's Apple devices.
   push-test) command=(run --rm --no-deps server push-test "${@:3}") ;;
-  *) echo "usage: scripts/staging.sh CONFIG check|up|build|migrate|deploy|signup-access|erase-test-account|sweep-test-accounts|catalog-import|push-test" >&2; exit 2 ;;
+  community-cloud-costs) command=(run --rm -T --no-deps server community-cloud-costs "${@:3}") ;;
+  *) echo "usage: scripts/staging.sh CONFIG check|up|build|migrate|deploy|signup-access|erase-test-account|sweep-test-accounts|catalog-import|push-test|community-cloud-costs" >&2; exit 2 ;;
 esac
 token_file="${SOCIALHUB_VAULT_TOKEN_FILE:?set SOCIALHUB_VAULT_TOKEN_FILE to a scoped Vault token file}"
 vault_container="${SOCIALHUB_VAULT_CONTAINER:-vault}"

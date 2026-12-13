@@ -42,6 +42,7 @@ private enum StrangerPhotoResult: Equatable { case checking, clear, sensitive, u
 private struct StrangerPhotoGuard: ViewModifier {
     let key: String
     let enabled: Bool
+    let communitySender: String?
     let image: CGImage?
     let data: Data?
     var coveredChanged: (Bool) -> Void
@@ -82,7 +83,15 @@ private struct StrangerPhotoGuard: ViewModifier {
                 let verdict: StrangerPhotoResult
                 do {
                     guard let bytes else { throw URLError(.cannotDecodeContentData) }
-                    verdict = try await PrivatePhotoChecks.shared.isSensitive(bytes) ? .sensitive : .clear
+                    if let sender = communitySender {
+                        if let sensitive = await CommunityReviewBudget.shared.still(bytes, sender: sender) {
+                            verdict = sensitive ? .sensitive : .clear
+                        } else {
+                            verdict = .unavailable
+                        }
+                    } else {
+                        verdict = try await PrivatePhotoChecks.shared.isSensitive(bytes) ? .sensitive : .clear
+                    }
                 } catch {
                     verdict = .unavailable
                 }
@@ -125,8 +134,8 @@ private struct StrangerPhotoGuard: ViewModifier {
 }
 
 extension View {
-    func strangerPhotoGuard(key: String, enabled: Bool, image: CGImage? = nil, data: Data? = nil,
+    func strangerPhotoGuard(key: String, enabled: Bool, image: CGImage? = nil, data: Data? = nil, communitySender: String? = nil,
                             coveredChanged: @escaping (Bool) -> Void = { _ in }) -> some View {
-        modifier(StrangerPhotoGuard(key: key, enabled: enabled, image: image, data: data, coveredChanged: coveredChanged))
+        modifier(StrangerPhotoGuard(key: key, enabled: enabled, communitySender: communitySender, image: image, data: data, coveredChanged: coveredChanged))
     }
 }

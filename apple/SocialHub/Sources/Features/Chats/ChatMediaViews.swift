@@ -118,14 +118,15 @@ struct ChatMediaTile: View {
     @State private var temporaryVideo: URL?
 
     private var startInlineVideo: Bool {
-        visible && playInlineVideo && scenePhase == .active && state == "ready" &&
+        visible && !communityCheck && playInlineVideo && scenePhase == .active && state == "ready" &&
         item?.kind == .video && message.details?.expiry == nil && message.upload == nil
     }
     private var inlinePlaying: Bool { startInlineVideo && inlinePlayback.ready }
 
     private var item: ChatMedia? { message.media?[safe: index] }
 
-    private var blocksNudity: Bool { protectStrangers && model.isStrangerPhoto(message, index: index) }
+    private var communityCheck: Bool { CommunityReviewPolicy.protects(chat, message) }
+    private var blocksNudity: Bool { communityCheck || (protectStrangers && model.isStrangerPhoto(message, index: index)) }
 
     private var itemKey: String { MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index) }
     private var cache: ChatMediaCache { ChatMediaCache.shared }
@@ -160,7 +161,9 @@ struct ChatMediaTile: View {
                     .sensitiveImageGuard(key: "\(chat.id)/\(message.id)/\(index)",
                                          check: item?.kind == .image && !blocksNudity && model.checksImages(from: message.authorId),
                                          image: thumb, compact: true)
-                    .strangerPhotoGuard(key: itemKey, enabled: blocksNudity, image: thumb)
+                    .strangerPhotoGuard(key: itemKey, enabled: blocksNudity,
+                                        image: communityCheck && !visible ? nil : thumb,
+                                        communitySender: communityCheck ? message.authorId : nil)
             }
         }
         .onScrollVisibilityChange(threshold: 0.5) { visible = $0 }
@@ -711,7 +714,7 @@ struct ChatMediaViewer: View {
             defer { busy = false }
             do {
                 let key = MediaSyncLogic.itemKey(chat: chat.id, message: entry.message.id, index: entry.index)
-                if protectStrangers, model.isStrangerPhoto(entry.message, index: entry.index),
+                if CommunityReviewPolicy.protects(chat, entry.message) || (protectStrangers && model.isStrangerPhoto(entry.message, index: entry.index)),
                    !SensitiveContent.shared.revealed.contains(key) {
                     let bytes = try await model.chatMediaData(chat, entry.message, index: entry.index, part: .full)
                     guard (try? await PrivatePhotoChecks.shared.isSensitive(bytes)) == false else {
@@ -753,6 +756,10 @@ private struct ChatMediaPage: View {
     @State private var player: AVQueuePlayer?
     @State private var looper: AVPlayerLooper?
     @State private var videoLayer = AVPlayerLayer()
+    @State private var reviewedVideo: Bool?
+    @State private var reviewFinished = false
+    @State private var acceptedVideo = false
+    private var communityCheck: Bool { CommunityReviewPolicy.protects(chat, message) }
     @State private var videoFile: URL?
     @State private var expired = false
     /// Media sync: "unavailable", "requested" or "tap" (ChatMediaTile.state).
@@ -784,6 +791,29 @@ private struct ChatMediaPage: View {
                 }
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("chat-media-viewer-tap")
+            } else if item?.kind == .video && communityCheck && !acceptedVideo {
+                VStack(spacing: 10) {
+                    if reviewFinished {
+                        if reviewedVideo != false {
+                            Text(reviewedVideo == true ? L10n.Chats.photoProtectionSensitive : L10n.Groups.communityReviewUnchecked)
+                        }
+                        Button(reviewedVideo == false ? L10n.Chats.a11yPlayVideo : L10n.Groups.communityReviewContinue) {
+                            acceptedVideo = true
+                            if let videoFile {
+                                let queue = AVQueuePlayer()
+                                queue.isMuted = true
+                                looper = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: videoFile))
+                                videoLayer.videoGravity = .resizeAspect
+                                videoLayer.player = queue
+                                player = queue
+                            }
+                        }
+                        .buttonStyle(.pressable)
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .foregroundStyle(.white)
             } else if item?.kind == .video, let player {
                 let playing = current && scenePhase == .active
                 let sound = playing && !muted
@@ -831,12 +861,14 @@ private struct ChatMediaPage: View {
                         // Sensitive Content Warning (system setting): blurred with "Show anyway".
                         .sensitiveImageGuard(key: "\(chat.id)/\(message.id)/\(index)",
                                              check: item?.kind == .image
+                                                 && !communityCheck
                                                  && !(protectStrangers && model.isStrangerPhoto(message, index: index))
                                                  && model.checksImages(from: message.authorId),
                                              data: full ?? preview)
                         .strangerPhotoGuard(key: "\(chat.id)/\(message.id)/\(index)",
-                                            enabled: protectStrangers && model.isStrangerPhoto(message, index: index),
-                                            data: full ?? preview)
+                                            enabled: communityCheck || (protectStrangers && model.isStrangerPhoto(message, index: index)),
+                                            data: full ?? preview,
+                                            communitySender: communityCheck ? message.authorId : nil)
                         .gesture(MagnifyGesture().updating($pinch) { value, state, _ in state = value.magnification }
                             .onEnded { value in
                                 switch ViewerZoom.afterPinch(current: Double(scale), magnification: Double(value.magnification)) {
@@ -866,13 +898,18 @@ private struct ChatMediaPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: "\(message.id)/\(index)/\(ChatMediaCache.shared.revisions[MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index)] ?? 0)") { await load() }
+        .task(id: "\(message.id)/\(index)/\(ChatMediaCache.shared.revisions[MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index)] ?? 0)") {
+            if current || !communityCheck { await load() }
+        }
         .onAppear { if startScale > 1 { scale = startScale } }
         .onChange(of: scale > 1) { _, value in zoomChanged(value) }
         .onChange(of: current) { _, now in
             // Moved away: back at fit for the next time it comes into view.
             if !now, scale != 1 { scale = 1; offset = .zero }
-            if now { zoomChanged(scale > 1) }
+            if now {
+                zoomChanged(scale > 1)
+                if communityCheck && videoFile == nil && full == nil { Task { await load() } }
+            }
         }
         .onDisappear {
             player?.pause()
@@ -911,6 +948,14 @@ private struct ChatMediaPage: View {
                 player?.pause()
                 if let videoFile { try? FileManager.default.removeItem(at: videoFile) }
                 videoFile = url
+                if communityCheck {
+                    if data.count <= 25_000_000 {
+                        reviewedVideo = await CommunityReviewBudget.shared.video(url, sender: message.authorId)
+                    }
+                    guard !Task.isCancelled else { return }
+                    reviewFinished = true
+                    return
+                }
                 let queue = AVQueuePlayer()
                 queue.isMuted = true
                 looper = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url))

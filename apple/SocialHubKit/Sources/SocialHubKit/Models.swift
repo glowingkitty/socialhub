@@ -568,10 +568,12 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
 public struct ChatCommunity: Codable, Hashable, Sendable {
     public var id: String
     public var title: String
+    public var moderation: CommunityReviewPolicy?
 
-    public init(id: String, title: String) {
+    public init(id: String, title: String, moderation: CommunityReviewPolicy? = nil) {
         self.id = id
         self.title = title
+        self.moderation = moderation
     }
 }
 

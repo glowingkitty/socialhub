@@ -54,7 +54,7 @@ export default function CommunityReviewSettings({ policy, busy, onSave }: Props)
       {cloud && <>
         {!policy.cloud_available && <p role="status">{t("groups.communityReviewUnavailable")}</p>}
         <label>{t("groups.communityReviewRules")}
-          <textarea rows={3} maxLength={2000} required value={rules} onChange={event => setRules(event.target.value)} />
+          <textarea rows={3} maxLength={2000} required value={rules} onChange={event => { setRules(event.target.value); setAccept(false); }} />
         </label>
         <label><input type="radio" name={`${name}-scope`} checked={scope === "images"}
           onChange={() => { setScope("images"); setAccept(false); }} />{t("groups.communityReviewImages")}</label>

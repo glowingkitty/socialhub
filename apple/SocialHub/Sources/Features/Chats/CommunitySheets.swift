@@ -197,6 +197,9 @@ struct CommunityDetailView: View {
     @State private var didLoadAdmission = false
     @State private var error: String?
     @State private var busy = false
+    @State private var acceptedCloudVersion: Int?
+    private var moderation: CommunityReviewPolicy? { CommunityReviewPolicy(detail["moderation"]) }
+    private var cloud: CommunityReviewPolicy? { moderation?.tier == .cloudReview ? moderation : nil }
 
     private var channels: [Conversation] { model.state.conversations.filter { $0.community?.id == id } }
     private var member: Bool { detail["membership"]["state"].text == "active" }
@@ -209,6 +212,7 @@ struct CommunityDetailView: View {
         CommunitySheetFrame(title: shortTitle, close: close) {
             CommunitySheetHeader(title: shortTitle, close: close)
             if let description = detail["description"].text, !description.isEmpty { Text(description).font(.lexend(16)) }
+            if let moderation { CommunityReviewNotice(tier: moderation.tier, scope: moderation.scope) }
             if let error { Text(error).font(.lexend(14)).foregroundStyle(theme.accent) }
             if !member && detail["full"].bool == true { Text(L10n.Groups.communityFull) }
             if !member && detail["request"]["state"].text == "pending" { Text(L10n.Groups.communityJoinPending) }
@@ -258,21 +262,36 @@ struct CommunityDetailView: View {
                 }))
                 .textFieldStyle(.roundedBorder)
             }
+            if let cloud {
+                Button { acceptedCloudVersion = acceptedCloudVersion == cloud.version ? nil : cloud.version } label: {
+                    Label(L10n.Groups.communityReviewAccept, systemImage: acceptedCloudVersion == cloud.version ? "checkmark.square.fill" : "square")
+                }
+                .buttonStyle(.pressableFlat)
+            }
             Button {
                 update { live in
-                    try await live.joinCommunity(id, answers: questions.indices.map { answers[$0, default: ""] })
+                    try await live.joinCommunity(id, answers: questions.indices.map { answers[$0, default: ""] },
+                                                 cloudReviewVersion: cloud?.version)
                     joined()
                 }
             } label: {
                 PrimaryPill(title: approval ? L10n.Groups.communityRequestJoin : L10n.Groups.communityJoin)
             }
             .buttonStyle(.pressable)
-            .disabled(busy || questions.indices.contains { answers[$0, default: ""].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+            .disabled(busy || cloud.map { $0.version != acceptedCloudVersion } == true || questions.indices.contains { answers[$0, default: ""].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
         }
     }
 
     private var memberActions: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let cloud, !cloud.acknowledged {
+                Button(L10n.Groups.communityReviewAccept) {
+                    update { live in try await live.acknowledgeCommunityModeration(id, version: cloud.version) }
+                }
+                .buttonStyle(.pressable)
+                .disabled(busy)
+                .accessibilityIdentifier("community-review-acknowledge")
+            }
             ForEach(channels) { channel in
                 Button(channel.title) {
                     close()
@@ -303,6 +322,14 @@ struct CommunityDetailView: View {
 
     private var adminActions: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let moderation {
+                CommunityReviewSettings(policy: moderation, busy: busy) { tier, scope, rules in
+                    update { live in
+                        try await live.setCommunityModeration(id, tier: tier, scope: scope, rules: rules, version: moderation.version)
+                    }
+                }
+                .id(moderation.version)
+            }
             TextField(L10n.Groups.communityChannelName, text: $name)
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: name) { _, value in name = String(value.prefix(60)) }

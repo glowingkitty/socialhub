@@ -1350,7 +1350,7 @@ public final class LiveSession {
         }
         let community: ChatCommunity?
         if let id = info["community_id"].text, let title = info["community_title"].text {
-            community = ChatCommunity(id: id, title: title)
+            community = ChatCommunity(id: id, title: title, moderation: CommunityReviewPolicy(info["community_moderation"]))
         } else {
             community = nil
         }
@@ -1781,8 +1781,22 @@ public final class LiveSession {
         try await call("community_get", ["id": .string(id)])
     }
 
-    public func joinCommunity(_ id: String, answers: [String]) async throws {
-        try await call("community_join", ["id": .string(id), "answers": .array(answers.map(JSONValue.string))])
+    public func joinCommunity(_ id: String, answers: [String], cloudReviewVersion: Int? = nil) async throws {
+        try await call("community_join", ["id": .string(id), "answers": .array(answers.map(JSONValue.string)),
+                                           "cloud_review_version": cloudReviewVersion.map { .number(Double($0)) } ?? .null])
+    }
+
+    public func setCommunityModeration(_ id: String, tier: CommunityReviewTier, scope: CommunityReviewScope?,
+                                       rules: String, version: Int) async throws {
+        let policy: JSONValue = ["tier": .string(tier.rawValue), "scope": scope.map { .string($0.rawValue) } ?? .null,
+                                 "rules": .string(rules), "version": .number(Double(version))]
+        try await call("community_review_policy", ["id": .string(id), "policy": policy])
+        _ = try await refreshChats()
+    }
+
+    public func acknowledgeCommunityModeration(_ id: String, version: Int) async throws {
+        try await call("community_review_acknowledge", ["id": .string(id), "version": .number(Double(version))])
+        _ = try await refreshChats()
     }
 
     public func setCommunityHidden(_ id: String, hidden: Bool) async throws {

@@ -23,6 +23,7 @@ interface Props {
   chatId?: string;
   message: Message;
   own: boolean;
+  coverImportedSticker?: boolean;
   animateSend?: () => boolean;
   authorName?: string;
   authorAvatar?: string;
@@ -111,7 +112,7 @@ export default function MessageBubble(props: Props) {
           {message.deleted ? (
             <p className="deleted-message" data-component="MessageBubble"><span aria-hidden="true">🗑</span> {t("chats.thisMessageDeleted")}</p>
           ) : media && (!message.text || message.callTranscript || message.callSummary) ? null : message.sticker ? (
-            <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} />
+            <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} coverImported={props.coverImportedSticker} />
           ) : shared ? (
             <SharedItemCard item={shared} text={message.text} onOpen={props.onShared} />
           ) : !media && !message.attachment && standaloneChatLink(message.text) ? (

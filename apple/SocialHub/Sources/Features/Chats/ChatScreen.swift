@@ -134,6 +134,16 @@ struct ChatScreen: View {
                         .blur(radius: focusedMessage == nil ? 0 : 7)
                         // The locked call button's hint hangs below the header, over the messages.
                         .zIndex(1)
+                    if let community = chat.community, let policy = community.moderation, policy.tier == .cloudReview {
+                        VStack(alignment: .leading, spacing: 4) {
+                            CommunityReviewNotice(tier: policy.tier, scope: policy.scope)
+                            Button(L10n.Groups.communityReviewManage) { model.communitySheet = .detail(community.id) }
+                                .buttonStyle(.pressable)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 4)
+                    }
                     if let selection {
                         selectionBar(chat, selection)
                     }
@@ -1478,7 +1488,8 @@ struct MessageBubble: View {
 
     private func stickerView(_ sticker: MessageSticker) -> some View {
         VStack(alignment: .trailing, spacing: 2.4) {
-            StickerMessageView(sticker: sticker, messageId: message.id, chatId: chat?.id, own: own)
+            StickerMessageView(sticker: sticker, messageId: message.id, chatId: chat?.id, own: own,
+                               coverImported: chat.map { CommunityReviewPolicy.protects($0, message) } ?? false)
             HStack(spacing: 4) {
                 if let expiresAt = message.expiresAt { MessageTimerGlyph(expiresAt: expiresAt) }
                 Text(ChatMessages.sentTime(message))

@@ -187,14 +187,14 @@ design:
     submission: Proposed sender submits only the eligible item to an authenticated review service before releasing the corresponding MLS item. Require a service-signed decision token tied to account, community, immutable submission, scope and policy version. Use a fresh salted content commitment and have recipient clients verify the exact decrypted item against the approved submission. The relay can require the token but cannot inspect MLS plaintext. Test modified-client bypass and payload substitution before beta. Keep conversation and archive keys with members. Exclude neighboring messages and identity metadata from provider inputs unless strictly necessary and explicitly approved.
     decisions: Version plain-language rules, preview them on examples and evaluate their precedence under the baseline community policy. Return typed allow, hold or recommend removal with a reason and rule ID. Hold low-confidence cases for human review with an appeal. Keep bans and consequential actions human-authorized. Treat member content as untrusted input and give the model no tools.
     provider_adapter: Use a common request, policy-version and structured decision contract with provider-specific limits, redaction, metrics, circuit breakers and test fixtures. Admins choose scope and rules. SocialHub approves providers and discloses any material change. Start with a vetted processor if approved. Evaluate a self-hosted EU deployment in weeks or months, subject to quality, capacity and cost. EU hosting still gives the service plaintext access.
-    cap_behavior: Reserve both units and estimated worst-case spend atomically per community and billing month before calling the provider. Count retries that actually incur cost and dedupe network retries by submission ID. At cap or outage, hold in-scope submissions for retry or a disclosed human process, and show the reason. No hidden fallback, overage, extra provider or scope change.
+    cap_behavior: Reserve check count atomically before provider use. Budget actual Jev usage separately. At cap, outage or uncertain verdict, keep the send on the sender device and show the reason. Never silently fall back to another provider.
     beta: Free beta with initial ceilings of 10 checks per minute, 100 per UTC day and 250 per UTC calendar month per community. Both scopes are supported. Deploy behind a server opt-in for communities whose admins select it.
     legal: EU counsel reviews lawful basis, potentially sensitive data, DPIA, retention, processors, transfers, reporting duties and human review. Obtain processor terms, permitted region and retention settings before enabling a provider. Require prospectively scoped disclosure and member acknowledgment in-product.
     costing:
       provider: Direct TypeSafe Jev behind a provider interface. No automatic alternate provider.
       input_usd_per_million_tokens: 0.042
       storage: Persist only UTC day, community, check type, model, bounded verdict category and aggregate counts, token usage and cost. Track missing usage explicitly. Request bodies, content digests and raw provider replies are ephemeral.
-      report: Provide a server CLI grouped by day, community and check type.
+      report: socialhub-server community-cloud-costs --since YYYY-MM-DD [--community COMMUNITY_ID]
       sources:
         - https://typesafe.ai/pricing
         - https://help.typesafe.ai/articles/5974925716-how-is-submitted-data-used-or-retained
@@ -271,3 +271,9 @@ remaining_design_questions:
   - Confirm media cap defaults and whether moderator-authorized near matches remain revealable under stricter communities.
   - Select the first vetted cloud processor, beta scope expansion criteria, human escalation procedure and commercial package prices after measuring real usage.
   - Coordinate duplicate-message display and any optional server hint with the separate implementation owner.
+
+implementation_limits:
+  - The receipt binds expiry, policy version, sender, chat and outgoing MLS packet. A modified sender can still misrepresent ciphertext's contents in the transient review request. Receiver-verifiable content binding needs its own protocol extension.
+  - Existing manual reports, encrypted moderator case delivery, community PDQ matching and automatic authentication enforcement have different readiness. This increment leaves the new encrypted moderator case and community PDQ paths pending.
+  - Local stills and temporal frame sampling are available. Audio, imported animation and generic documents require explicit open while no validated check is available. Scene-change frame selection and calibrated speech and gore coverage remain pending.
+  - Setting the deployment flag requires confirming TypeSafe organization zero data retention. Scope is limited to still images and eligible community text posts. Scheduled cloud sends remain unavailable.

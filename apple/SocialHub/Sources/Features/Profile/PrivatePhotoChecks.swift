@@ -142,6 +142,20 @@ actor PrivatePhotoChecks {
     }
 
     func isSensitive(_ data: Data) async throws -> Bool {
+        let moderator = try await loadedModerator()
+        return try await moderator.analyze(data: data, options: .init(policy: .standard, quality: .accurate)).isNSFW
+    }
+
+    /// The community result is optional when the score is inconclusive.
+    func communitySensitivity(_ data: Data, frame: Bool = false) async throws -> Bool? {
+        guard data.count <= 8_000_000 else { return nil }
+        let moderator = try await loadedModerator()
+        let result = try await moderator.analyze(data: data, options: .init(policy: .standard, quality: frame ? .fast : .accurate))
+        if result.score >= 0.95 { return true }
+        return result.score < 0.5 ? false : nil
+    }
+
+    private func loadedModerator() async throws -> Moderator {
         guard !removing.contains(.moderator) else { throw CancellationError() }
         let work = moderatorLoading ?? Task {
             _ = DesertAntSetup.configured
@@ -165,7 +179,7 @@ actor PrivatePhotoChecks {
             throw CoreError("503: image_check_unavailable")
         }
         try Task.checkCancellation()
-        return try await moderator.analyze(data: data, options: .init(policy: .standard, quality: .accurate)).isNSFW
+        return moderator
     }
 
     private func faceDetector() async throws -> FaceDetector {
