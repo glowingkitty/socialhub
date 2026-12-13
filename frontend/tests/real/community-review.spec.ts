@@ -39,5 +39,25 @@ test("the owner changes moderation and acknowledges cloud review before a checke
   await expect(page.getByRole("log", { name: "Messages" }).getByText("Sent", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("cloud-review-channel.png") });
   captions.endStep("The channel keeps the cloud notice visible while members chat.");
+  const image = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 320, height: 320 });
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#f4e4d6";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = "#a74931";
+    context.fillRect(80, 80, 160, 160);
+    return canvas.toDataURL("image/jpeg").split(",")[1];
+  });
+  await page.getByLabel("Choose an attachment").setInputFiles({
+    name: "workbench-sketch.jpg", mimeType: "image/jpeg", buffer: Buffer.from(image, "base64"),
+  });
+  const composer = page.getByRole("dialog", { name: /^Send to / });
+  await composer.getByRole("textbox", { name: "Caption" }).fill("A sketch of the repair.");
+  await composer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByRole("log", { name: "Messages" }).getByText("A sketch of the repair.")).toBeVisible();
+  await expect(page.getByRole("log", { name: "Messages" }).locator(".cm-upload")).toHaveCount(0, { timeout: 60000 });
+  await expect(page.getByRole("log", { name: "Messages" }).locator(".message-status.sent")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("cloud-review-image.png") });
+  captions.endStep("An uploaded sketch passes the isolated cloud check before the chat confirms the send.");
   await captions.save();
 });
