@@ -233,7 +233,7 @@ struct PhotoEditorView: View {
             ZStack {
                 Rectangle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1)
                 Path { path in
-                    for share in [1.0 / 3, 2.0 / 3] {
+                    for share: CGFloat in [1.0 / 3, 2.0 / 3] {
                         path.move(to: CGPoint(x: rect.width * share, y: 0))
                         path.addLine(to: CGPoint(x: rect.width * share, y: rect.height))
                         path.move(to: CGPoint(x: 0, y: rect.height * share))
