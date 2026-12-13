@@ -156,7 +156,8 @@ test("recorded post audio survives reload and is published through the encrypted
   await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(0);
   expect(bodies.some((body) => body.includes(spoken))).toBe(false);
   expect(bodies.some((body) => body.includes("RIFF"))).toBe(false);
-  expect(sql(`SELECT count(*) FROM post_media WHERE post_id='${result.id}'`)).toBe("1");
+  // The photo travels as three encrypted objects (file, preview, feed size); the clip is the fourth.
+  expect(sql(`SELECT count(*) FROM post_media WHERE post_id='${result.id}'`)).toBe("4");
   captions.endStep("The feed plays the clip after a tap. The media and transcript travel encrypted.");
   if (speech) await expect(player.locator("mark")).toBeVisible();
   await page.screenshot({ path: info.outputPath("post-audio-playback.png") });
