@@ -235,26 +235,25 @@ test('encrypted message actions and media lifetimes across three browser context
     await edit.getByRole('textbox').fill('Meet by the red gate');
     await edit.getByRole('button', { name: 'Save edit' }).click();
     const editedTime = row(bobPage, 'Meet by the red gate').locator('time');
-    await expect(editedTime).toHaveText(/^Edited \d/);
+    await expect(editedTime).toHaveText(/^\d.* · Edited$/);
     await expect(editedTime).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/);
     await action(row(bobPage, 'Meet by the red gate'), 'Pin');
     await expect(page.getByRole('button', { name: 'Jump to pinned message' })).toContainText('Meet by the red gate');
     await page.getByRole('button', { name: 'Jump to pinned message' }).click();
     await expect(row(page, 'Meet by the red gate')).toBeInViewport();
     const sendReaction = /\/chats\/[^/]+\/messages(?:\?.*)?$/;
-    let sent!: () => void;
+    let held = false;
     let release!: () => void;
-    const pending = new Promise<void>((resolve) => { sent = resolve; });
     const reply = new Promise<void>((resolve) => { release = resolve; });
     const mine = row(bobPage, 'Meet by the red gate').getByRole('button', { name: 'Remove your ❤️ reaction (1)' });
     const bobMenu = bobPage.getByRole('dialog', { name: 'Message actions' });
     await bobPage.context().route(sendReaction, async (route) => {
-      if (route.request().method() === 'POST') { sent(); await reply; }
+      if (route.request().method() === 'POST') { held = true; await reply; }
       await route.continue();
     });
     try {
       await action(row(bobPage, 'Meet by the red gate'), 'Heart');
-      await pending;
+      await expect.poll(() => held).toBe(true);
       await expect(mine).toBeVisible();
       await expect(bobMenu).toHaveCount(0);
       await expect(row(page, 'Meet by the red gate').getByRole('button', { name: /1 reactions/ })).toHaveCount(0);
