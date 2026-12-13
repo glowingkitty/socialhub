@@ -143,6 +143,8 @@ export default function MessageBubble(props: Props) {
             </div>
           )}
           <div className="bubble-footer" data-component="MessageBubble">
+          {readAloud && <ReadAloudApp onRead={(unavailable) => speakChatText(speechOwner, message.text, unavailable)}
+            onStop={playback?.playing ? () => stopChatSpeech(speechOwner) : undefined} />}
           <time data-component="MessageBubble" dateTime={message.sentAt}
             title={edit?.toLocaleString()}>{message.expiresAt ? (
               // Disappearing messages (docs/specs/disappearing-messages.md): a small timer glyph.
@@ -153,8 +155,6 @@ export default function MessageBubble(props: Props) {
                 <path d="M12 9v4.4l2.8 1.6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
             ) : null}{time}{edit || message.edited ? <>{" · "}{t("chats.edited")}</> : null}</time>
-          {readAloud && <ReadAloudApp onRead={(unavailable) => speakChatText(speechOwner, message.text, unavailable)}
-            onStop={playback?.playing ? () => stopChatSpeech(speechOwner) : undefined} />}
           </div>
         </div>
       </div>

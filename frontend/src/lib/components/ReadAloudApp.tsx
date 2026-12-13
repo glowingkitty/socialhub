@@ -16,9 +16,11 @@ export default function ReadAloudApp({ onRead, onStop }: { onRead?: (unavailable
           if (onStop) onStop();
           else if (!onRead?.(() => setOpen(true))) setOpen(true);
         }} data-component="ReadAloudApp">
-        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-          <path fill="currentColor" d={onStop ? "M4 4h8v8H4z" : "M5 2.7v10.6L13 8Z"} />
-        </svg>
+        <span className="read-aloud-app-icon" data-component="ReadAloudApp">
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d={onStop ? "M4 4h8v8H4z" : "M5 2.7v10.6L13 8Z"} />
+          </svg>
+        </span>
       </button>
       {open && <Modal className="modal read-aloud-app-sheet" aria-labelledby={title}
         aria-describedby={description} onClose={close} data-component="ReadAloudApp">

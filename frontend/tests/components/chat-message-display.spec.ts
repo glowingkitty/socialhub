@@ -77,3 +77,20 @@ for (const theme of ["light", "dark"] as const) {
     await assertBackground();
   });
 }
+
+test("incoming text keeps a compact read-aloud control on the left and the time on the right", async ({ page }) => {
+  await page.goto("/dev/preview/MessageBubble?chrome=0&variant=older");
+  const button = page.getByRole("button", { name: /^(Read aloud|Vorlesen)$/ });
+  await expect(button).toBeVisible();
+  const hit = (await button.boundingBox())!;
+  const dot = (await button.locator(".read-aloud-app-icon").boundingBox())!;
+  const time = (await page.locator("time").boundingBox())!;
+  const footer = (await page.locator(".bubble-footer").boundingBox())!;
+  expect(hit.width).toBeGreaterThanOrEqual(44);
+  expect(hit.height).toBeGreaterThanOrEqual(44);
+  expect(dot.width).toBeGreaterThanOrEqual(28);
+  expect(dot.width).toBeLessThanOrEqual(32);
+  expect(hit.x).toBeCloseTo(footer.x, 0);
+  expect(time.x + time.width).toBeCloseTo(footer.x + footer.width, 0);
+  expect(hit.x + hit.width).toBeLessThan(time.x);
+});

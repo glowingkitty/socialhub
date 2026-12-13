@@ -174,4 +174,5 @@
   opacity: 0.75;
 }
 
-.bubble-footer[data-component] { display: flex; align-items: center; justify-content: flex-end; gap: .25rem; }
+.bubble-footer[data-component] { display: flex; align-items: flex-end; gap: .25rem; }
+.bubble-footer[data-component] time { margin-inline-start: auto; }
