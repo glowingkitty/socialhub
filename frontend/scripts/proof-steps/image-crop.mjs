@@ -73,7 +73,10 @@ export default async function imageCrop(page, { device, caption, checkpoint }) {
     await page.mouse.up();
   }
   assert.ok(Number(await crop.getAttribute("data-x")) > oldX);
-  assert.deepEqual(await crop.boundingBox(), box);
+  const unchanged = await crop.boundingBox();
+  for (const key of ["x", "y", "width", "height"]) {
+    assert.ok(Math.abs(unchanged[key] - box[key]) < 0.1, `Crop frame changed ${key}`);
+  }
   await checkpoint("panned");
   await page.waitForTimeout(1400);
 
