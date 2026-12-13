@@ -966,6 +966,9 @@ export interface MessageParams {
   "chats.photosAndVideo": { "count": number };
   "chats.photosAndVideos": { "photos": string | number; "videos": string | number };
   "chats.pinnedMessage": undefined;
+  "chats.placeAppleMaps": undefined;
+  "chats.placeGoogleMaps": undefined;
+  "chats.placeOpenStreetMap": undefined;
   "chats.playingMuted": undefined;
   "chats.positionOf": { "position": string | number; "count": string | number };
   "chats.preparing": undefined;

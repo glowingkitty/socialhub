@@ -17,6 +17,7 @@ pub mod chat_backup;
 pub mod chat_clear;
 pub mod chat_history;
 pub mod chat_messages;
+pub mod chat_place;
 pub mod community;
 pub mod contact_discovery;
 pub mod contact_form;

@@ -1102,6 +1102,7 @@ type ChatMessage = {
   picture_reply?: { owner: string; picture: string } | null;
   sequence?: number; reply_to?: string; forwarded?: boolean; message_request?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
   link_preview?: import("../types").LinkPreview | null;
+  place?: import("../chat-place").ChatPlace | null;
   /** A shared post, event, space or project (core snapshot, snake_case). */
   shared?: Record<string, unknown> | null;
   /** Spaces and events named with "@" (core snapshot, snake_case). */
@@ -1372,6 +1373,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
     replyTo: message.reply_to ?? undefined,
     ...(message.picture_reply ? { pictureReply: { owner: personId(message.picture_reply.owner), picture: message.picture_reply.picture } } : {}),
     linkPreview: message.link_preview ?? undefined,
+    place: message.place ?? undefined,
     ...(sharedFromWire(message.shared) ? { shared: sharedFromWire(message.shared) } : {}),
     ...(message.mentions?.length ? { mentions: message.mentions.map((m) => ({ kind: m.kind, id: m.id, name: m.name,
       ...(m.starts_at ? { startsAt: m.starts_at } : {}), ...(m.area ? { area: m.area } : {}) })) } : {}),
@@ -2964,7 +2966,7 @@ const realBackend: Backend = {
       await core("chat_mute", { id, until });
     },
     read: readChat,
-    async send(id, text, file, replyTo, preview, mentions, messageId, signal, pictureReply, shared) {
+    async send(id, text, file, replyTo, preview, mentions, messageId, signal, pictureReply, shared, place) {
       // Files are for accounts only (the server refuses guest uploads as well).
       if (file && session.phase !== "signed_in") throw new Error("account_required");
       if (file && file.size > 4 * 1024 * 1024) throw new Error("The attachment is larger than 4 MiB.");
@@ -2973,6 +2975,7 @@ const realBackend: Backend = {
         ? mentions.map((m) => ({ kind: m.kind, id: m.id, name: m.name, starts_at: m.startsAt, area: m.area })) : undefined;
       await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo, link_preview: preview, mentions: wireMentions, message_id: messageId,
         // A shared post, event, space or project: only inside the encrypted message.
+        ...(place && !file ? { place } : {}),
         ...(shared && !file ? { shared: wireShared(shared) } : {}),
         ...(pictureReply && !file ? { picture_reply: wirePictureReply(pictureReply) } : {}) }, await file?.arrayBuffer(), { signal });
       // You replied: the wait ends here at once (the server agrees on the next refresh), and the

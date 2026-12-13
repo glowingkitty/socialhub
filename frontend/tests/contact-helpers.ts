@@ -58,7 +58,7 @@ export async function mockPlaces(target: Page | BrowserContext): Promise<PlaceCa
           ...('berlin'.startsWith(q.slice(0, 3)) ? [feature('Berlin', { type: 'city', osm_key: 'place', osm_value: 'city', country: 'Germany' })] : []),
         ]
       : [
-          feature('Drawing Room Café', { type: 'house', street: 'Oranienstraße', housenumber: '7', city: 'Berlin', country: 'Germany' }, [13.42, 52.5]),
+          feature('Drawing Room Café', { type: 'house', osm_type: 'N', osm_id: 42, osm_value: 'cafe', street: 'Oranienstraße', housenumber: '7', postcode: '10997', city: 'Berlin', country: 'Germany' }, [13.42, 52.5]),
           feature('Drawing Club', { type: 'house', city: 'Potsdam', country: 'Germany' }, [13.06, 52.4]),
         ];
     return route.fulfill({ json: { type: 'FeatureCollection', features } });

@@ -1,4 +1,7 @@
 {
+  "placeGoogleMaps": "Google Maps",
+  "placeAppleMaps": "Apple Maps",
+  "placeOpenStreetMap": "OpenStreetMap",
   "sharePlace": "Share a place",
   "mute1h": "1 hour",
   "mute8h": "8 hours",

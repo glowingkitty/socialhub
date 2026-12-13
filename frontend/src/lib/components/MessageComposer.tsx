@@ -2,6 +2,7 @@ import BottomSheet from "./BottomSheet";
 import SketchEditor from "./SketchEditor";
 import ComposerActionRow, { ComposerActionIcon, type ComposerAction } from "./ComposerActionRow";
 import PlacePicker from "./PlacePicker";
+import { chatPlace, type ChatPlace } from "#lib/chat-place";
 import PostPollEditor, { blankQuestion } from "./PostPollEditor";
 import { projectCover } from "./StoryView";
 import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
@@ -53,6 +54,7 @@ interface Props {
   draft?: MessageDraft;
   /** `mentions`: the spaces and events named with "@" (docs/specs/chat-mentions.md). */
   onSend: (text: string, preview?: LinkPreview, mentions?: MessageMention[]) => void | Promise<void>;
+  onSharePlace?: (place: ChatPlace) => void | Promise<void>;
   /** Typing "@" opens the space and event picker (chats; not message requests). */
   mentions?: boolean;
   schedules?: MessageSchedules;
@@ -666,8 +668,10 @@ export default function MessageComposer(props: Props) {
     { icon: "file", label: t("composer.file"), unavailable: !!attachLockedReason, run: () => {
       if (attachLockedReason) showHint(); else fileInputRef.current?.click();
     } },
-    ...(props.mentions ? [
+    ...(props.onSharePlace ? [
       { icon: "location" as const, label: t("chats.sharePlace"), run: () => { setSharedPlace(null); setSecondaryPanel("location"); } },
+    ] : []),
+    ...(props.mentions ? [
       { icon: "poll" as const, label: t("posts.pollAdd"), run: () => setSecondaryPanel("poll") },
     ] : []),
     ...(onSendFile ? [{ icon: "sketch" as const, label: t("chats.a11yAddSketch"),
@@ -686,12 +690,10 @@ export default function MessageComposer(props: Props) {
   }
 
   async function sharePlace() {
-    if (!sharedPlace || sharingPlace || disabled) return;
-    const { name, latitude, longitude } = sharedPlace;
-    const link = latitude != null && longitude != null ? `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}` : "";
+    if (!sharedPlace || sharingPlace || disabled || !props.onSharePlace) return;
     setSharingPlace(true);
     try {
-      await onSend([name, link].filter(Boolean).join("\n"));
+      await props.onSharePlace(chatPlace(sharedPlace));
       setSecondaryPanel(null);
     } catch {
       notify(t("chats.sendError"));

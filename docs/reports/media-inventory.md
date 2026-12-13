@@ -334,3 +334,11 @@ preserved. The interface uses the brand colors for [Bluesky](https://bsky.social
 [Instagram](https://www.meta.com/brand/resources/instagram/instagram-brand/),
 [Threads](https://www.meta.com/brand/resources/threads/) and
 [X](https://about.x.com/en/who-we-are/brand-toolkit). The marks also work with demo media disabled. A letter badge is the fallback when a platform mark is unavailable.
+
+## Chat place map links
+
+The chat place card uses the Google Maps, OpenStreetMap and Apple marks from
+[Simple Icons 16.0.0](https://github.com/simple-icons/simple-icons/tree/16.0.0/icons)
+([CC0-1.0](https://github.com/simple-icons/simple-icons/blob/16.0.0/LICENSE.md)).
+The web copies live in `frontend/src/lib/components/map-icons/`. The Apple mark identifies the
+Apple Maps destination.

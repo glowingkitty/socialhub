@@ -73,6 +73,7 @@ import { isUnanswered } from "#lib/reply-reminders";
 import type { Conversation } from "#lib/types";
 import { useVoicePlayback } from "#lib/voice-playback";
 import MessageBubble from "#lib/components/MessageBubble";
+import { placeText, type ChatPlace } from "#lib/chat-place";
 import PictureQuote from "#lib/components/PictureQuote";
 import { clearPictureReplyDraft, draftLabel, pictureReplyDrafts, pictureReplyLabel } from "#lib/picture-reply";
 import type { PictureReply } from "#lib/backend/types";
@@ -127,7 +128,7 @@ import { chatReadAt, connectivity, offlineChatNotice } from "../offline";
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
 const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; media: ChatMedia[]; submitted: boolean; controller: AbortController; expiry?: ChatMediaPolicy; replyTo?: string }>();
 /** Text and sticker messages on their way, by their local id (= the message's id). */
-const sendingText = new Map<string, { chatId: string; text: string; controller: AbortController; file?: File; replyTo?: string; linkPreview?: LinkPreview; sticker?: import("#lib/types").MessageSticker; mentions?: MessageMention[]; pictureReply?: PictureReply }>();
+const sendingText = new Map<string, { chatId: string; text: string; controller: AbortController; file?: File; replyTo?: string; linkPreview?: LinkPreview; sticker?: import("#lib/types").MessageSticker; mentions?: MessageMention[]; pictureReply?: PictureReply; place?: ChatPlace }>();
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -429,12 +430,13 @@ export default function ChatsPage({
   const animatedSends = useRef(new Set<string>()).current;
 
   // A sticker is its own message; its text ("Sticker: …") is what chat previews show.
-  function send(text: string, sticker?: import("#lib/types").MessageSticker, linkPreview?: LinkPreview, mentions?: MessageMention[]) {
+  function send(text: string, sticker?: import("#lib/types").MessageSticker, linkPreview?: LinkPreview, mentions?: MessageMention[], place?: ChatPlace) {
     if (!selected) return;
     const message = appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview, mentions);
+    message.place = place;
     animatedSends.add(message.id);
     // A reply to a profile picture (docs/specs/profile-picture-history.md): the reference only.
-    const draft = sticker ? undefined : pictureReplyDrafts[selected.id];
+    const draft = sticker || place ? undefined : pictureReplyDrafts[selected.id];
     if (draft) {
       message.pictureReply = { owner: draft.owner, picture: draft.picture };
       clearPictureReplyDraft(selected.id);
@@ -448,18 +450,18 @@ export default function ChatsPage({
    * The message is in the chat the moment Send is tapped ("Sending…"), under the id the core then
    * sends it with; the server's copy takes the bubble's place (docs/specs/chat-sending.md).
    */
-  function sendRemote(text: string, file?: File, linkPreview?: LinkPreview, mentions?: MessageMention[], sticker?: import("#lib/types").MessageSticker) {
+  function sendRemote(text: string, file?: File, linkPreview?: LinkPreview, mentions?: MessageMention[], sticker?: import("#lib/types").MessageSticker, place?: ChatPlace) {
     if (!selected || !remoteChats) return;
     const id = crypto.randomUUID();
     const replyTo = sticker ? undefined : state.reply?.id;
-    const draft = sticker || file ? undefined : pictureReplyDrafts[selected.id];
+    const draft = sticker || file || place ? undefined : pictureReplyDrafts[selected.id];
     const pictureReply = draft ? { owner: draft.owner, picture: draft.picture } : undefined;
     if (draft) clearPictureReplyDraft(selected.id);
     const now = new Date();
     performance.mark(`socialhub:send:${id}`);
     animatedSends.add(id);
     selected.messages = [...selected.messages, {
-      id, authorId: "me", text: sticker ? `Sticker: ${sticker.alt}` : text, replyTo, linkPreview, sticker,
+      id, authorId: "me", text: sticker ? `Sticker: ${sticker.alt}` : text, replyTo, linkPreview, sticker, place,
       ...(mentions?.length && !file ? { mentions } : {}),
       ...(pictureReply ? { pictureReply } : {}),
       ...(file ? { attachment: file.name } : {}),
@@ -467,7 +469,7 @@ export default function ChatsPage({
       upload: { phase: "sending", done: 0, total: 0 },
     }];
     if (!sticker) state.reply = null;
-    sendingText.set(id, { chatId: selected.id, text, controller: new AbortController(), file, replyTo, linkPreview, sticker, mentions, pictureReply });
+    sendingText.set(id, { chatId: selected.id, text, controller: new AbortController(), file, replyTo, linkPreview, sticker, mentions, pictureReply, place });
     void deliver(id);
     askAt("message", selected.title);
   }
@@ -483,7 +485,7 @@ export default function ChatsPage({
     patch({ phase: "sending", done: 0, total: 0 });
     try {
       if (job.sticker) await remoteChats.sendSticker?.(job.chatId, job.sticker, id, job.controller.signal);
-      else await remoteChats.send(job.chatId, job.text, job.file, job.replyTo, job.linkPreview, job.mentions, id, job.controller.signal, job.pictureReply);
+      else await remoteChats.send(job.chatId, job.text, job.file, job.replyTo, job.linkPreview, job.mentions, id, job.controller.signal, job.pictureReply, undefined, job.place);
       if (!sendingText.delete(id)) return;
       // Only if the server's copy isn't here yet (a poll may have brought it already).
       if (chat.messages.find((m) => m.id === id)?.upload) patch({ phase: "sent", done: 0, total: 0 });
@@ -1577,6 +1579,9 @@ export default function ChatsPage({
                   scheduleReplyTo={state.reply?.id} onScheduled={() => { state.reply = null; }}
                   onSend={(text, preview, mentions) =>
                   remoteChats ? sendRemote(text, undefined, preview, mentions) : send(text, undefined, preview, mentions)}
+                  onSharePlace={(place) => remoteChats
+                    ? sendRemote(placeText(place), undefined, undefined, undefined, undefined, place)
+                    : send(placeText(place), undefined, undefined, undefined, place)}
                   onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
                   mediaSettings={{ canExpire: !remoteChats || !!remoteChats.messageAction }}
                   prepareMedia={(file, progress) => prepareChatMedia([file], progress).then(([item]) => item)}

@@ -97,6 +97,10 @@ export async function overpassPlaces(latitude: number, longitude: number, signal
       id: `${element.type}/${element.id}`,
       name: tags.name,
       kind: tags[key].replace(/_/g, " "),
+      category: tags[key].replace(/_/g, " "),
+      streetAddress: street || undefined,
+      postcode: tags["addr:postcode"],
+      osmId: `${element.type}/${element.id}`,
       address: street || undefined,
       city: tags["addr:city"],
       latitude: lat,
@@ -117,12 +121,14 @@ export async function photonNearby(latitude: number, longitude: number, signal?:
   for (const feature of features) {
     const props = feature.properties ?? {};
     const [lon, lat] = feature.geometry?.coordinates ?? [];
-    if (!props.name || lat === undefined || lon === undefined || !PLACE_KEYS.includes(props.osm_key ?? "") || SKIP_VALUES.has(props.osm_value ?? "")) continue;
+    const place = photonPlace(feature);
+    if (!place || !props.name || lat === undefined || lon === undefined || !PLACE_KEYS.includes(props.osm_key ?? "") || SKIP_VALUES.has(props.osm_value ?? "")) continue;
     if (seen.has(props.name.toLocaleLowerCase())) continue;
     seen.add(props.name.toLocaleLowerCase());
     const street = [props.street, props.housenumber].filter(Boolean).join(" ");
     places.push({
       id: `photon/${props.osm_type ?? ""}${props.osm_id ?? places.length}`,
+      ...place,
       name: props.name,
       kind: (props.osm_value ?? props.osm_key ?? "place").replace(/_/g, " "),
       address: street || undefined,
@@ -157,8 +163,13 @@ function photonPlace(feature: PhotonFeature): MeetingPlace | null {
   if (!name) return null;
   const street = [props.street, props.housenumber].filter(Boolean).join(" ");
   const city = cityLabel(props);
+  const osmType = { N: "node", W: "way", R: "relation" }[props.osm_type as "N" | "W" | "R"];
   return {
     name,
+    category: (props.osm_value ?? props.type)?.replace(/_/g, " "),
+    streetAddress: street || undefined,
+    postcode: props.postcode,
+    osmId: osmType && props.osm_id ? `${osmType}/${props.osm_id}` : undefined,
     address: [street !== name ? street : "", props.city && props.city !== name ? props.city : ""].filter(Boolean).join(", ") || undefined,
     city: city?.split(", ")[0],
     country: props.country,

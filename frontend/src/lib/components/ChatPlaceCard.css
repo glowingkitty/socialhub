@@ -1,0 +1,40 @@
+.chat-place-card {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.6rem;
+  min-width: 0;
+  width: min(18rem, 100%);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0.6rem;
+  background: var(--surface-soft);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.chat-place-card strong { font-size: 0.95rem; }
+.chat-place-category, .chat-place-address { color: var(--muted); font-size: 0.82rem; }
+.chat-place-category::first-letter { text-transform: uppercase; }
+.chat-place-address span { display: block; }
+.chat-place-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  margin-block-start: 0.35rem;
+}
+.chat-place-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  min-height: 2.75rem;
+  padding-inline: 0.48rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.chat-place-actions a:hover { background: var(--surface-strong); }
+.chat-place-actions img { width: 0.9rem; height: 0.9rem; filter: var(--chat-place-icon-filter, none); }
+[data-theme=dark] .chat-place-actions img { --chat-place-icon-filter: invert(1); }

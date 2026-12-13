@@ -14,6 +14,8 @@ import { speakChatText, stopChatSpeech, useChatSpeech } from "#lib/chat-speech";
 import MessageSummary from "./MessageSummary";
 import StickerMessage from "./StickerMessage";
 import ChatLinkCard from "./ChatLinkCard";
+import ChatPlaceCard from "./ChatPlaceCard";
+import { messagePlace } from "#lib/chat-place";
 import MentionCard from "./MentionCard";
 import SharedItemCard from "./SharedItemCard";
 import { messageShared } from "#lib/shared-items";
@@ -64,7 +66,8 @@ export default function MessageBubble(props: Props) {
   // A shared post, event, space or project shows as its card instead of the link
   // (docs/specs/chat-shared-items.md).
   const shared = media ? undefined : messageShared(message);
-  const readAloud = !own && !props.request && !message.deleted && !message.expiry && !message.sticker
+  const place = media ? undefined : messagePlace(message);
+  const readAloud = !place && !own && !props.request && !message.deleted && !message.expiry && !message.sticker
     && !message.callTranscript && !message.callSummary && !!message.text.trim()
     && !message.media?.some(({ kind }) => kind === "audio");
   const speechOwner = useRef(Symbol("chat speech")).current;
@@ -128,7 +131,9 @@ export default function MessageBubble(props: Props) {
             <p className="deleted-message" data-component="MessageBubble"><span aria-hidden="true">🗑</span> {t("chats.thisMessageDeleted")}</p>
           ) : media && (!message.text || message.callTranscript || message.callSummary) ? null : message.sticker ? (
             <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} coverImported={props.coverImportedSticker} />
-          ) : props.selectingText ? messageBody() : shared ? (
+          ) : props.selectingText ? messageBody() : place ? (
+            <ChatPlaceCard place={place} />
+          ) : shared ? (
             <SharedItemCard item={shared} text={message.text} onOpen={props.onShared} />
           ) : !media && !message.attachment && standaloneChatLink(message.text) ? (
             <ChatLinkCard text={message.text} preview={message.linkPreview} />

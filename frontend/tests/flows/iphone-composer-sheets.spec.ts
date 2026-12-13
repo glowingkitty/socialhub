@@ -28,7 +28,13 @@ test("Location opens the map sheet and Share sends only the selected place", asy
   await venue.click();
   await sheet.getByRole("button", { name: "Share", exact: true }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole("log", { name: "Messages" })).toContainText("xHain Hack & Makespace");
+  const card = page.getByRole("log", { name: "Messages" }).locator(".chat-place-card").last();
+  await expect(card).toContainText("xHain Hack & Makespace");
+  await expect(card).toContainText("Grünberger Straße 14");
+  await expect(card.getByRole("link").first()).toHaveText("Google Maps");
+  await expect(card.getByRole("link").last()).toHaveText(
+    await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform + navigator.userAgent)) ? "Apple Maps" : "OpenStreetMap",
+  );
   await expect(field).toHaveValue("Keep this draft");
 });
 

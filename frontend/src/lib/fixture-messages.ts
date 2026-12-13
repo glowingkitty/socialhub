@@ -44,6 +44,7 @@ export function applyFixtureMessageAction(chat: Conversation, action: MessageAct
     case "edit":
       message.text = action.text;
       delete message.linkPreview;
+      delete message.place;
       message.edited = true;
       message.editedAt = Date.now();
       break;

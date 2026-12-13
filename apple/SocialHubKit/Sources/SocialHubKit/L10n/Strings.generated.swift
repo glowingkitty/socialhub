@@ -1944,6 +1944,12 @@ extension L10n {
         public static func photosAndVideos(photos: String, videos: String) -> String { L10n.format("chats.photosAndVideos", "%1$@ photos and %2$@ videos", [L10n.Arg.string(photos), L10n.Arg.string(videos)]) }
         /// Pinned message
         public static var pinnedMessage: String { L10n.string("chats.pinnedMessage", "Pinned message") }
+        /// Apple Maps
+        public static var placeAppleMaps: String { L10n.string("chats.placeAppleMaps", "Apple Maps") }
+        /// Google Maps
+        public static var placeGoogleMaps: String { L10n.string("chats.placeGoogleMaps", "Google Maps") }
+        /// OpenStreetMap
+        public static var placeOpenStreetMap: String { L10n.string("chats.placeOpenStreetMap", "OpenStreetMap") }
         /// Playing muted
         public static var playingMuted: String { L10n.string("chats.playingMuted", "Playing muted") }
         /// {position} of {count}

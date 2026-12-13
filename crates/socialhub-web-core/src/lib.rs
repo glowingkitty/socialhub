@@ -1278,6 +1278,7 @@ impl<T: Transport + Clone> Session<T> {
                     // A shared post, event, space or project (docs/specs/chat-shared-items.md).
                     message["shared"] = socialhub_client_core::shared_items::attached(&message["body"]["shared"])
                         .unwrap_or(Value::Null);
+                    message["place"] = json!(socialhub_client_core::chat_place::ChatPlace::from_wire(&message["body"]["place"]));
                     message["reply_to"] = message["body"]["reply_to"].clone();
                     // A reply to a profile picture: its reference only (docs/specs/profile-picture-history.md).
                     let picture = &message["body"]["picture_reply"];
@@ -1742,6 +1743,8 @@ impl<T: Transport + Clone> Session<T> {
                     self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_sticker(id, &sticker_id, &alt) })
                 } else if let Some(bytes) = bytes {
                     self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_file(id, body, bytes, arg(args, "filename")?) })
+                } else if !args["place"].is_null() {
+                    self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_place(id, &args["place"], args["reply_to"].as_str()) })
                 } else if let Some(r) = args["picture_reply"].as_object() {
                     // A reply to a profile picture (docs/specs/profile-picture-history.md).
                     let owner = r.get("owner").and_then(Value::as_str).unwrap_or("").to_owned();
