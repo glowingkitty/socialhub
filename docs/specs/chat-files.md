@@ -230,3 +230,15 @@ unencrypted.
   per language, the send rule, which transcript shows, Voz → WhisperKit routing), and UI tests
   `ChatFilesUITests` and `TranscriptionUITests` (fake engine `-SHTestTranscriber`; written, not run
   on the Mac: owner rule).
+
+
+## Selecting message text and transcripts
+
+Touch and hold a message to open its actions. **Select text** enables the system's text selection
+and Copy controls for the chosen message or voice transcript. Tap outside the bubble to exit.
+Text is initially nonselectable on touch. On the web and Mac, a mouse drag selects text directly.
+Secondary click, Control-click on Mac and the desktop hover button open message actions.
+
+**Select messages** enters the mode for copying, forwarding and deleting whole messages.
+Checkboxes occupy a left gutter for both incoming and outgoing bubbles. Voice transcripts use
+the same body text size as ordinary chat messages.

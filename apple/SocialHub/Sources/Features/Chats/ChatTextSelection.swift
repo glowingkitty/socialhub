@@ -91,10 +91,13 @@ private struct TouchSelectableText: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
-        let unbounded = CGFloat.greatestFiniteMagnitude
-        let natural = uiView.sizeThatFits(CGSize(width: unbounded, height: unbounded))
-        let width = min(natural.width.rounded(.up), proposal.width ?? natural.width.rounded(.up))
-        return uiView.sizeThatFits(CGSize(width: width, height: unbounded))
+        let maxWidth = proposal.width ?? 560
+        guard maxWidth > 0 else { return .zero }
+        let maxHeight = CGFloat.greatestFiniteMagnitude
+        let natural = uiView.attributedText.boundingRect(with: CGSize(width: maxWidth, height: maxHeight),
+                                                        options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+        let width = min(maxWidth, ceil(natural.width) + 1)
+        return CGSize(width: width, height: uiView.sizeThatFits(CGSize(width: width, height: maxHeight)).height)
     }
 }
 

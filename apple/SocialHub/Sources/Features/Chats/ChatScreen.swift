@@ -108,6 +108,7 @@ struct ChatScreen: View {
             }
         }
         .environment(\.chatTextSelection, textSelection)
+        .onChange(of: conversationId) { textSelection = nil }
         .animation(Motion.small(reduced: reduced), value: controls)
     }
 
