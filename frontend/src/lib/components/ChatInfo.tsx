@@ -26,7 +26,7 @@ import { readReceiptNote } from "#lib/chat-receipts";
 import { disappearingLabel } from "#lib/disappearing";
 import { t, useLanguage } from "#lib/i18n";
 
-import { ChatPhotoProtectionNotice, useChatPhotoProtection } from "./ChatPhotoProtection";
+import { ChatPhotoProtectionNotice, communityMediaProtected, useChatPhotoProtection } from "./ChatPhotoProtection";
 
 interface Props {
   chat: Conversation;
@@ -202,13 +202,15 @@ function ChatHistoryMedia({ chat, message, index, open }: {
 }) {
   const item = message.media![index];
   const thumb = chatMediaUrl(chat, message, index, "thumb");
-  const protection = useChatPhotoProtection(chat.id, message, index, thumb.url);
+  const [tile, setTile] = useState<HTMLDivElement | null>(null);
+  const protection = useChatPhotoProtection(chat.id, message, index, thumb.url,
+    communityMediaProtected(chat, message), false, tile);
   const time = messageTime(message);
   const label = message.authorId === "me"
     ? t(item.kind === "video" ? "chats.videoFromYou" : "chats.photoFromYou", { time })
     : t(item.kind === "video" ? "chats.videoFrom" : "chats.photoFrom", { name: personById(message.authorId).name, time });
   return <li data-component="ChatInfo">
-    {protection.status && thumb.url ? <div className="ci-thumb chat-photo-covered" aria-label={label} data-component="ChatInfo">
+    {protection.status && thumb.url ? <div ref={setTile} className="ci-thumb chat-photo-covered" aria-label={label} data-component="ChatInfo">
       <img src={thumb.url} alt="" loading="lazy" data-component="ChatInfo" />
       <ChatPhotoProtectionNotice status={protection.status} reveal={protection.reveal} />
     </div> : <button type="button" className="ci-thumb" aria-label={label} onClick={open}

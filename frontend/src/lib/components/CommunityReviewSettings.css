@@ -1,11 +1,30 @@
 .community-review-settings {
-  color: var(--color-text);
+  color: var(--ink);
   min-inline-size: 0;
 }
 .community-review-settings fieldset {
   display: grid;
   gap: .55rem;
   min-inline-size: 0;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  padding: .8rem;
+}
+.community-review-settings legend {
+  font-weight: 650;
+  padding-inline: .3rem;
+}
+.community-review-settings label:has(> input) {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-block-size: 2rem;
+}
+.community-review-settings label > input:is([type="radio"], [type="checkbox"]) {
+  margin: 0;
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: 0 0 1rem;
 }
 .community-review-settings textarea {
   inline-size: 100%;
@@ -16,4 +35,8 @@
   font-size: .9rem;
   margin-block: .35rem;
   overflow-wrap: anywhere;
+}
+.community-review-banner {
+  padding: .4rem .8rem .6rem;
+  border-block-end: 1px solid var(--line);
 }

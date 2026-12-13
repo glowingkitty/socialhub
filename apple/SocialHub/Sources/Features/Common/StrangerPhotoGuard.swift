@@ -66,7 +66,7 @@ private struct StrangerPhotoGuard: ViewModifier {
         let input = data.map(Input.bytes) ?? image.map { Input.image(ObjectIdentifier($0)) }
         let scan = Scan(key: key, enabled: enabled, input: input)
         let status: StrangerPhotoResult = completed == scan ? result : .checking
-        let hidden = enabled && revealedKey != key && input != nil && status != .clear
+        let hidden = enabled && revealedKey != key && (input != nil || communitySender != nil) && status != .clear
         return content
             .blur(radius: hidden ? 36 : 0, opaque: true)
             .allowsHitTesting(!hidden)
