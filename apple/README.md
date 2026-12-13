@@ -149,6 +149,14 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Message long-press menu reactions and dismissal (Marco, 13 Dec 2026): `LiveReactionTests`
+  (kit: a pending reaction shows before the encrypted sync and rolls back if it fails) and
+  `ChatMessageMenuUITests` (iPhone, iPad and Mac: heart adds and removes at once, the menu closes on
+  a reaction, outside tap, swipe down and Escape, repeated open/close, every action including
+  Select text and Select messages). They run in the GitHub Apple UI lane, not on the Mac. Web twin:
+  `frontend/tests/components/chat-messaging.spec.ts` and the encrypted three-account check in
+  `frontend/tests/real/chat-media.spec.ts`. Parity: same menu, icons, reactions and dismissal;
+  haptics on reactions are native-only.
 - Contacts in Spotlight and Siri (Marco, 13 Dec 2026): `ContactShortcutsTests` and
   `SpotlightEntryTests` (kit: contact entries with nickname and thumbnail key, name matching for
   the App Intents query, `socialhub://contact/<id>[/message]` links that never start calls; these
