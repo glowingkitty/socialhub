@@ -297,9 +297,18 @@ final class ChatsUITests: SocialHubUITestCase {
         app.buttons["chat-christopher"].tap()
         let back = app.buttons["breadcrumb"], person = app.buttons["view-profile"], call = app.buttons["chat-call"]
         waitFor(person)
+        XCTAssertEqual(person.label, "Christopher")
+        XCTAssertTrue(app.buttons["chat-info-open"].exists)
         XCTAssertEqual(back.frame.midY, person.frame.midY, accuracy: 2)
         XCTAssertEqual(call.frame.midY, person.frame.midY, accuracy: 2)
         XCTAssertGreaterThan(person.frame.minX, back.frame.maxX)
         XCTAssertLessThanOrEqual(person.frame.minX - back.frame.maxX, 24)
+        snapshot(app, "\(device)-light-chat-profile-header")
+        person.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            .withOffset(CGVector(dx: 20, dy: 0)).tap()
+        let met = app.buttons["profile-met-at"]
+        waitFor(met)
+        XCTAssertTrue(met.label.contains("xHain Hack & Makespace"))
+        snapshot(app, "\(device)-light-chat-header-profile")
     }
 }

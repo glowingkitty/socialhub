@@ -273,7 +273,7 @@ public enum EmojiLookup {
 
 /// Where you met someone, shown in Chats to help remember who they are (Marco, 30 Nov 2026;
 /// docs/specs/chat-where-met.md; web `frontend/src/lib/chat-met.ts`): the list's muted
-/// "· X-Sign" after the name, the header's "Met at X-Sign · View profile", and Chats search.
+/// "· X-Sign" after the name in the chat list, and in Chats search.
 /// Your own private note, read on this device only from the private record linked to their profile
 /// (or the demo person's meeting place); never sent, never shown to them. One-to-one chats only.
 public enum ChatMet {
@@ -303,8 +303,4 @@ public enum ChatMet {
         return L10n.Chats.youMetAt(place: name) + (date.map { " · \($0)" } ?? "")
     }
 
-    /// The header's second line.
-    public static func headerLine(_ met: String?) -> String {
-        met.map { L10n.Chats.metAtViewProfile(place: $0) } ?? L10n.Chats.viewProfile
-    }
 }

@@ -605,6 +605,8 @@ export const STATES = [
     measure: [".gj-problem", ".local-profile-actions .button"] },
   { id: "group-join-sheet", path: "/g/Kq3v8TzR1nWm0YpXa5cHf7Ld2Sg9Bj4Ue6Ni1Oo3PrX", hash: "k=Zt5Gh8Jk2Lm4Nb6Vc1Xz3Qw7Er9Ty0Ui5Op8As2DfYZ", fresh: true,
     measure: ["dialog.group-join-sheet", ".gj-backdrop", ".gj-photo", ".local-profile-actions .button"] },
+  { id: "chat-profile-header", hash: "chats", click: '.chat-item[aria-label*="Christopher"]', measure: [".chat-header", ".chat-header .partner", ".chat-header .chat-call"] },
+  { id: "chat-header-profile", hash: "chats", click: ['.chat-item[aria-label*="Christopher"]', ".chat-header .partner img"], measure: [".profile-page", ".met-at-line"] },
   { id: "chat-open", hash: "chats", click: ".chat-item", measure: [".conversation header, .conversation .chat-header", ".conversation [class*=breadcrumb], .conversation .back-chat", ".message-bubble, [data-component=MessageBubble]", "[data-component=MessageComposer]"] },
   { id: "chat-message-actions", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',

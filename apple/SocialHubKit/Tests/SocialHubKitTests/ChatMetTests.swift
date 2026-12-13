@@ -3,7 +3,7 @@ import XCTest
 @testable import SocialHubKit
 
 final class ChatMetTests: XCTestCase {
-    func testListHeaderAndSearchUseWhereYouMet() throws {
+    func testListAndSearchUseWhereYouMet() throws {
         let fixtures = try SocialHubKitTests.fixtures()
         let chats = fixtures.conversations
         func met(_ chat: Conversation) -> String? { ChatMet.place(chat, people: fixtures.people, contacts: []) }
@@ -15,8 +15,6 @@ final class ChatMetTests: XCTestCase {
         XCTAssertNil(try met(XCTUnwrap(byTitle["Friday Makers"])))
         // Search finds the chat by the place.
         XCTAssertEqual(ChatList.filter(chats, search: "garden", met: met).map(\.title), ["Lena"])
-        XCTAssertEqual(ChatMet.headerLine("X-Sign"), "Met at X-Sign · View profile")
-        XCTAssertEqual(ChatMet.headerLine(nil), "View profile")
         XCTAssertTrue(ChatList.accessibilityLabel(try XCTUnwrap(byTitle["Lena"]), met: "Neighbourhood Garden").contains(", met at Neighbourhood Garden"))
     }
 

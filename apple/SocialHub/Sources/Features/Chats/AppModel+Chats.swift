@@ -12,7 +12,7 @@ extension AppModel {
         state.conversations.first { $0.id == id }
     }
 
-    /// The first other person of a conversation (avatar, "View profile").
+    /// The first other person of a conversation (chat header and profile link).
     func chatPartner(_ conversation: Conversation) -> Person? {
         conversation.personIds.first.flatMap { person($0) }
     }

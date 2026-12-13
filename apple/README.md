@@ -4843,3 +4843,8 @@ tracks the remaining coverage and enforcement work for both clients.
 Photo and profile crops share the same source-coordinate pan and zoom rules as the web. The frame stays centered while the image moves, and the same original-pixel crop is used for on-device output. The photo editor keeps its Free, Square, 4:5 and 16:9 icons, and avatar editors keep the circle guide. Both implementations omit the optional Free corner handles. Crop presets, pinch anchors, double-tap zoom, edge resistance, and the return from a pinch to a drag use the same geometry. Trackpad pinches use UIKit transform events on iPad, AppKit magnification events on Mac, and browser events on web.
 
 The named `photo-editor-zoomed` screenshot matches the web reference. `ImageCropGestureUITests` checks frame stability, zoom, drag and the profile-sheet pinch on iPhone/iPad. The Mac target runs the photo gesture test using mouse clicks and drag. `ProfileCropTests` checks midpoint anchoring and edge clamping. Apple runtime and physical-device verification remain pending.
+
+- Chat header parity (13 Dec 2026): the avatar and name open the one-to-one profile, where the
+  meeting place is shown. Call and info controls keep their existing behavior. Group and community
+  titles sit on one line. `ChatsUITests.testChatHeaderIsOneLeftAlignedLine` captures
+  `chat-profile-header` and `chat-header-profile`, matched in the web screenshot reference.

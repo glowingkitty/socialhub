@@ -1,4 +1,4 @@
-// One conversation: "‹ Chats" back link, the partner (avatar, name, "View profile"), the
+// One conversation: "‹ Chats" back link, the partner’s linked avatar and name, the
 // "Demo conversation · saved on this device" note, message bubbles (incoming on surface,
 // mine on accent-soft, stickers without a bubble) and the composer pinned above the bottom
 // bar. Works full screen (phone, iPad portrait: under the 80pt top bar, above the bottom bar)
@@ -132,7 +132,7 @@ struct ChatScreen: View {
                         .transition(.opacity)
                 } else if let chat = model.conversation(conversationId) {
                     ChatHeader(conversation: chat, partner: model.chatPartner(chat), backTitle: model.breadcrumbTitle,
-                               met: model.chatMet(chat), blocked: model.chatBlocked(chat), back: back, viewProfile: viewProfile,
+                               blocked: model.chatBlocked(chat), back: back, viewProfile: viewProfile,
                                showInfo: chat.request == nil ? openInfo : nil)
                         .blur(radius: focusedMessage == nil ? 0 : 7)
                         // The locked call button's hint hangs below the header, over the messages.
@@ -558,8 +558,6 @@ struct ChatHeader: View {
     /// Where Back goes: "Chats" from the list, the person when opened from their profile
     /// (route stack; web ChatsPage `chatBackLabel`).
     var backTitle = "Chats"
-    /// Where you met them (ChatMet), under the name.
-    var met: String? = nil
     /// A one-to-one chat with someone you blocked: no call button.
     var blocked = false
     let back: () -> Void
@@ -591,39 +589,18 @@ struct ChatHeader: View {
                     } else {
                         Avatar(path: nil, size: 41.6)
                     }
-                    VStack(alignment: .leading, spacing: 3.2) {
-                        Text(conversation.title)
-                            .font(.lexend(14.4, .bold))
-                            .foregroundStyle(theme.ink)
-                            .lineLimit(1)
-                        if conversation.request?.state == .pending {
-                            Text(MessageRequestCopy.requestStatus(conversation.title))
-                                .font(.lexend(9.6))
-                                .foregroundStyle(theme.muted)
-                                .lineLimit(1)
-                                .accessibilityIdentifier("request-chat-status")
-                        } else if let met, !GroupChats.isGroup(conversation) {
-                            // "Met at X-Sign · View profile": the place truncates, "View profile" stays.
-                            HStack(spacing: 0) {
-                                Text(L10n.Chats.metAt(place: met)).lineLimit(1).truncationMode(.tail)
-                                Text(" · " + L10n.Chats.viewProfile).lineLimit(1).layoutPriority(1)
-                            }
-                            .font(.lexend(9.6))
-                            .foregroundStyle(theme.ink)
-                            .accessibilityIdentifier("chat-header-met")
-                        } else {
-                            Text(subtitle)
-                                .font(.lexend(9.6))
-                                .foregroundStyle(theme.ink)
-                        }
-                    }
+                    Text(conversation.title)
+                        .font(.lexend(14.4, .bold))
+                        .foregroundStyle(theme.ink)
+                        .lineLimit(1)
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.pressableFlat)
             // Left-aligned right next to the back link, not floating towards the middle (Marco,
             // 30 Nov 2026; web `.chat-header .partner { margin: 0 }`).
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel(GroupChats.isGroup(conversation) ? L10n.Groups.a11yInfoFor(name: conversation.title) : "\(conversation.title), \(headerLine)")
+            .accessibilityLabel(GroupChats.isGroup(conversation) ? L10n.Groups.a11yInfoFor(name: conversation.title) : conversation.title)
             .accessibilityIdentifier(GroupChats.isGroup(conversation) ? "group-info-open" : "view-profile")
             // Top right (owner, 5 Dec 2026, like Telegram; web ChatsPage): "…" opens the chat
             // info page, then the one call button, rightmost (tap: voice, hold: video).
@@ -656,14 +633,6 @@ struct ChatHeader: View {
         .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
     }
 
-    private var headerLine: String {
-        if conversation.request?.state == .pending { return MessageRequestCopy.requestStatus(conversation.title) }
-        return met.map { ChatMet.headerLine($0) } ?? subtitle
-    }
-
-    private var subtitle: String {
-        GroupChats.isGroup(conversation) ? "\(conversation.personIds.count + 1) \(conversation.personIds.isEmpty ? "member" : "members") · Group info" : L10n.Chats.viewProfile
-    }
 }
 
 // MARK: - Messages

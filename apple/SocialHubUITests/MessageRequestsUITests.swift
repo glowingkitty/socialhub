@@ -177,7 +177,6 @@ final class MessageRequestsUITests: SocialHubUITestCase {
         XCTAssertEqual(waiting.label, "Request sent · waiting for Amina. You can write more once they accept.")
         waitFor(any(app, "message-request-label"))
         waitFor(app.staticTexts["Hi! Fancy a coffee?"])
-        XCTAssertEqual(any(app, "request-chat-status").label, "Request sent · waiting for Amina")
         XCTAssertFalse(field.exists, "no composer while the request waits")
         snapshot(app, "\(device)-light-request-chat-waiting")
 
