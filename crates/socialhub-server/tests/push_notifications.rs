@@ -524,6 +524,7 @@ fn messages_push_each_device_its_own_sealed_preview_and_respect_mutes_switches_a
     assert_eq!(p["chat"], json!(chat));
     assert_eq!(p["group"], false);
     assert_eq!(p["aps"]["mutable-content"], 1);
+    assert_eq!(p["aps"]["category"], "socialhub-message");
     assert_eq!(p["aps"]["thread-id"], json!(chat));
     assert_eq!(p["aps"]["alert"]["title"], "New message");
     assert_eq!(

@@ -481,6 +481,10 @@ pub fn alert_payload(alert: &Alert<'_>, lang: &str, sealed: Option<&str>) -> Val
     if let Some(thread) = &alert.thread {
         aps["thread-id"] = json!(thread);
     }
+    // Keep the system actions available even when the device skips its service extension.
+    if alert.kind == "message" && alert.extra["message_id"].is_string() {
+        aps["category"] = json!("socialhub-message");
+    }
     if alert.time_sensitive {
         aps["interruption-level"] = json!("time-sensitive");
     }
