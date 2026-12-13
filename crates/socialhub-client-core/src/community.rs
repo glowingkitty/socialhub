@@ -190,7 +190,22 @@ impl<T: Transport> Client<T> {
         let mut images = Vec::new();
         if let Some(media) = body["media"].as_array() {
             for item in media.iter().filter(|item| item["kind"] == "image") {
-                let bytes = self.download_file(&item["file"])?;
+                let manifest = &item["file"];
+                ensure!(
+                    manifest["size"]
+                        .as_u64()
+                        .is_some_and(|size| size <= 8_000_000),
+                    "invalid_community_cloud_image"
+                );
+                let mut bytes = Vec::new();
+                self.download_media(
+                    manifest,
+                    &mut |chunk| {
+                        bytes.extend_from_slice(chunk);
+                        Ok(())
+                    },
+                    &mut crate::media::NoCache,
+                )?;
                 let reader =
                     image::ImageReader::new(std::io::Cursor::new(&bytes)).with_guessed_format()?;
                 ensure!(
