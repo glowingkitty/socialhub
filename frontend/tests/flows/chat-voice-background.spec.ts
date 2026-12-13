@@ -184,6 +184,7 @@ test('a call ringing in mid-recording pauses it; answering and declining both wo
   await startRecording(page);
   await page.waitForTimeout(1200);
   // Ringing in: the recording pauses at once.
+  await expect.poll(() => page.evaluate(() => typeof window.__socialhubIncomingCall)).toBe('function');
   await page.evaluate(() => window.__socialhubIncomingCall?.('Lena'));
   const incoming = page.getByRole('dialog', { name: /^Call with Lena/ });
   await expect(incoming).toBeVisible();

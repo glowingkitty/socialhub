@@ -31,6 +31,7 @@ declare global { interface Window { __socialhubIncomingCall?: (title: string) =>
 if (import.meta.env.VITE_SOCIALHUB_TEST && typeof window !== "undefined") {
   window.__socialhubIncomingCall = (title) => {
     const chat = demo.conversations.find((c) => !c.group && c.title === title);
+    ensureDemoCallEngine();
     if (chat) simulateIncomingCall(chat.id);
   };
 }
