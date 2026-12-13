@@ -36,13 +36,11 @@ struct ComposerActionRow: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 6) {
             toggle
-            ZStack(alignment: .bottomLeading) {
+            Group {
                 if open {
                     options
-                        .transition(reduced ? .opacity : .offset(x: 16).combined(with: .opacity))
                 } else {
                     normal
-                        .transition(reduced ? .opacity : .offset(x: 16).combined(with: .opacity))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -70,12 +68,11 @@ struct ComposerActionRow: View {
     }
 
     private var options: some View {
-        ViewThatFits(in: .horizontal) {
-            actionButtons.fixedSize(horizontal: true, vertical: false)
-            ScrollView(.horizontal) { actionButtons }
-                .scrollIndicators(.hidden)
-                .scrollBounceBehavior(.basedOnSize)
+        ScrollView(.horizontal) {
+            actionButtons
         }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
         .frame(height: 52)
         .accessibilityIdentifier("composer-action-options")
     }
