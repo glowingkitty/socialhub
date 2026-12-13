@@ -160,7 +160,8 @@ final class CallsTests: XCTestCase {
         let record = core.ops.last { $0.0 == "call_record" }?.1
         XCTAssertEqual(record?["outcome"].string, "completed")
         XCTAssertEqual(core.ops.first { $0.0 == "call_record" }?.1["outcome"].string, "started", "started first, then ended")
-        XCTAssertEqual(core.refreshed, ["chat"])
+        // Each history line ("started", then "ended") refreshes the chat.
+        XCTAssertEqual(core.refreshed, ["chat", "chat"])
     }
 
     func testIncomingCallAcceptAndAnsweredElsewhere() async {

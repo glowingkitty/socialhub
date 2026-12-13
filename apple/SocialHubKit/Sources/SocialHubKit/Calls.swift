@@ -623,11 +623,14 @@ public final class CallEngine: CallSurface {
         _ = try? await core.callOp("call_signal", ["chat_id": .string(s.view.chatId), "call_id": .string(s.view.id),
                                                   "epoch_id": .string(s.epoch), "signal": .object(body)])
     }
-    private func sendMedia(_ s: Session) {
-        guard let peer = s.peer, s.view.phase != .ended else { return }
+    /// Tells the other side what this device sends. Async callers await the returned task, so the
+    /// signal is out (and in order) when `setCamera`/`setScreen` return.
+    @discardableResult
+    private func sendMedia(_ s: Session) -> Task<Void, Never>? {
+        guard let peer = s.peer, s.view.phase != .ended else { return nil }
         let signal: [String: JSONValue] = ["kind": "media", "to": .string(peer), "muted": .bool(s.view.muted),
                                            "camera": .bool(s.view.camera), "screen": .bool(s.view.screen)]
-        Task { await send(s, signal) }
+        return Task { await send(s, signal) }
     }
     private func setState(_ id: String, _ state: String, _ reason: String? = nil) async throws {
         var args: [String: JSONValue] = ["call_id": .string(id), "state": .string(state)]
@@ -1130,7 +1133,7 @@ public final class CallEngine: CallSurface {
         }
         if on, ok { media.setVideoLevel(s.level) }
         mediaRevision += 1
-        sendMedia(s)
+        await sendMedia(s)?.value
     }
     public func switchCamera() async {
         if current?.group != nil { return await switchGroupCamera() }
@@ -1144,7 +1147,7 @@ public final class CallEngine: CallSurface {
         update(s) { $0.screen = on && ok }
         if on, ok { media.setVideoLevel(s.level) }
         mediaRevision += 1
-        sendMedia(s)
+        await sendMedia(s)?.value
     }
     // MARK: transcription (docs/specs/voice-transcription.md "D. Calls")
 
