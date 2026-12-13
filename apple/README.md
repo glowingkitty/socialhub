@@ -270,6 +270,9 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ### Chat timestamps and playback progress
 
+- Read-aloud and voice transcripts keep the normal bubble and row styling. The spoken words fade from muted grey to theme ink, with an immediate color update under Reduce Motion. The existing Apple playback tests capture progress and completion and now check the read-aloud layout in both appearances. Web uses local browser voices when available and native read-aloud uses its existing on-device model. Availability and timing events depend on the browser's system voice, an OS speech capability. The build remains pending for native visual confirmation.
+
+
 - `ChatMessageControlsTests` checks the elapsed 24-hour boundary, a German locale and legacy timestamp labels. `ChatFilesLogicTests` checks word boundaries, gaps and seeks. `ReadAloudUITests` and `TranscriptionUITests` add the matching `chat-older-*`, `chat-read-aloud-*` and `chat-voice-*` screenshots. These tests are written and unrun under the no-simulator rule.
 - The web screenshots and the SwiftUI implementation use the same sent date rules and grey-to-white progression, including pause and completion. Browser Intl and Apple Foundation format in the device locale. Both platforms use measured transcript timings when available and estimate word boundaries from clip playback when timings are absent. The native UI awaits the TestFlight build for visual confirmation.
 

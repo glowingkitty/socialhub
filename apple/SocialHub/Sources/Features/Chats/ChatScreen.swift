@@ -1037,14 +1037,9 @@ struct ChatMessageLog: View {
             }
         }
         .contentShape(Rectangle())
-        .background(RoundedRectangle(cornerRadius: 8).fill(highlighted == message.id || selection?.contains(message.id) == true
-            ? theme.accentSoft : playingMessage == message.id ? theme.accent.opacity(0.12) : Color.clear))
-        .overlay {
-            if playingMessage == message.id {
-                RoundedRectangle(cornerRadius: 8).strokeBorder(theme.accent.opacity(0.32))
-                    .allowsHitTesting(false)
-            }
-        }
+        .background(RoundedRectangle(cornerRadius: 8).fill(
+            highlighted == message.id || selection?.contains(message.id) == true ? theme.accentSoft : Color.clear
+        ))
         .simultaneousGesture(TapGesture().onEnded { if selection != nil { onSelect(message.id) } })
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.44).onEnded { _ in
             if selection == nil { showActions(message) }
@@ -1236,13 +1231,12 @@ struct MessageBubble: View {
 
     private func textBody() -> some View {
         let offset = spokenOffset
-        return Text(ChatSpokenText.colored(messageText, through: offset))
+        return ChatSpokenText(messageText, through: offset)
             .font(.lexend(DesignTokens.fontBody))
             .lineSpacing(2.4)
             .foregroundStyle(theme.ink)
             .tint(theme.ink)
             .fixedSize(horizontal: false, vertical: true)
-            .background(offset == nil ? .clear : ChatSpokenText.background, in: RoundedRectangle(cornerRadius: 3))
             .accessibilityIdentifier("message-text")
     }
 

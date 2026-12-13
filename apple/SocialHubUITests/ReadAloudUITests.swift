@@ -1,35 +1,45 @@
-// The web counterpart uses original voice playback only. See chat-first-unread in apple-reference.mjs.
+// Web counterpart: chat-message-display.spec.ts and the chat reference states.
 import XCTest
 
 final class ReadAloudUITests: SocialHubUITestCase {
     func testOlderChatTimeAndSpokenMessageProgress() {
-        let app = launch(section: "chats", extra: [
+        checkSpokenMessageProgress(appearance: "light")
+    }
+
+    func testSpokenMessageProgressInDarkMode() {
+        checkSpokenMessageProgress(appearance: "dark")
+    }
+
+    private func checkSpokenMessageProgress(appearance: String) {
+        let app = launch(appearance: appearance, section: "chats", extra: [
             "-SHChatMessageState", "older", "-SHTestReadAloudPlayback",
             "-AppleLocale", "en_US", "-AppleLanguages", "(en)",
         ])
         let chat = app.buttons["chat-christopher"]
         waitFor(chat)
         XCTAssertEqual(chat.value as? String, "Bring the little lamp to the workshop.")
-        snapshot(app, "\(device)-light-chat-older-list")
+        snapshot(app, "\(device)-\(appearance)-chat-older-list")
         chat.tap()
         let text = app.staticTexts.matching(NSPredicate(format: "label == %@", "Bring the little lamp to the workshop.")).firstMatch
         waitFor(text)
         let timestamp = app.staticTexts.matching(identifier: "message-sent-time")
             .matching(NSPredicate(format: "label CONTAINS %@", "2026")).firstMatch
         waitFor(timestamp)
-        snapshot(app, "\(device)-light-chat-older-message")
+        snapshot(app, "\(device)-\(appearance)-chat-older-message")
         let message = app.descendants(matching: .any)["chat-message-row-message-state-fixture"]
         let speak = message.buttons["read-aloud-message"]
         waitFor(speak)
+        let normalWidth = message.frame.width
         speak.tap()
         XCTAssertTrue(speak.wait(for: \.label, toEqual: "Stop speaking", timeout: 4))
         let progress = expectation(description: "The four-second fixture has played at least one word")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.25) { progress.fulfill() }
         wait(for: [progress], timeout: 3)
-        snapshot(app, "\(device)-light-chat-read-aloud-progress")
+        XCTAssertEqual(message.frame.width, normalWidth, accuracy: 1)
+        snapshot(app, "\(device)-\(appearance)-chat-read-aloud-progress")
         XCTAssertTrue(speak.wait(for: \.label, toEqual: "Speak message", timeout: 7))
         XCTAssertTrue(text.exists)
-        snapshot(app, "\(device)-light-chat-read-aloud-complete")
+        snapshot(app, "\(device)-\(appearance)-chat-read-aloud-complete")
     }
 
     func testOutgoingMessageHasNoReadAloudButton() {
