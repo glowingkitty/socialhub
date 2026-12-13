@@ -74,6 +74,8 @@ For planning, assume 500 billed input tokens for one text check and 2,000 for on
 
 These are provider cost scenarios. Hosting, monitoring and human review have separate costs. All communities in the beta have the same limits, with no package billing.
 
+A direct Jev smoke check with synthetic fixtures returned 407–421 input tokens per text item and 703 for a generated 320-pixel JPEG. That is about $0.000017 per text check and $0.000030 for that image. Clear examples returned the expected allow and block decisions, while an ambiguous text and a borderline compliant text were held by the release threshold. This checked the provider contract and token reporting. The in-app end-to-end run used the isolated mock provider. No member content was sent.
+
 ### Read the cost report
 
 Run this server command with the normal server database configuration.
