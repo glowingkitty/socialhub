@@ -92,11 +92,22 @@ final class VoiceBackgroundUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons["voice-preview-play"].exists)
         recordHandsFree(app)
         waitFor(app.descendants(matching: .any)["voice-timer"])
-        // A call waits for the recording.
+        // A call never waits for the recording (owner, 13 Dec 2026): the recording pauses, keeping
+        // its draft; after the call it shows paused with Resume, Send and Cancel.
         app.buttons["chat-call"].tap()
-        waitFor(app.alerts["Finish your voice message first"])
-        XCTAssertFalse(app.alerts["Finish your voice message first"].buttons["Go to recording"].exists)
-        app.alerts["Finish your voice message first"].buttons["OK"].tap()
+        XCTAssertFalse(app.alerts["Finish your voice message first"].waitForExistence(timeout: 2))
+        waitFor(app.buttons["call-end"])
+        app.buttons["call-end"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["call-screen"].waitForNonExistence(timeout: 5))
+        let pause = app.buttons["voice-pause"]
+        waitFor(pause)
+        XCTAssertEqual(pause.label, "Resume recording")
+        XCTAssertTrue(app.buttons["voice-cancel"].exists)
+        let pausedAt = app.descendants(matching: .any)["voice-timer"].label
+        sleep(2)
+        XCTAssertEqual(app.descendants(matching: .any)["voice-timer"].label, pausedAt, "paused while away for the call")
+        pause.tap()
+        XCTAssertEqual(app.buttons["voice-pause"].label, "Pause recording")
         app.buttons["tab-people"].tap()
         waitFor(app.buttons["voice-pill-stop"])
         app.buttons["voice-pill-stop"].tap()

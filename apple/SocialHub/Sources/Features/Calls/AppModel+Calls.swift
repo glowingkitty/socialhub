@@ -44,6 +44,8 @@ extension AppModel {
                 self.openCallChat(chatId)
                 self.startCall(chatId, media: video ? .video : .audio)
             }
+            // A call ringing in or answered on the system screen pauses a voice recording.
+            CallKitController.shared.beforeCall = { [weak self] in self?.voice.pauseForCall() }
             CallKitController.shared.start()
             #endif
             Task { [weak self] in
@@ -132,8 +134,8 @@ extension AppModel {
 
     func startCall(_ chatId: String, media: CallMediaKind = .audio) {
         guard let calls else { return }
-        // A voice message is being recorded: finish it first (VoiceSession).
-        guard voice.callAllowed() else { return }
+        // A voice message being recorded pauses and keeps its draft (VoiceSession).
+        voice.pauseForCall()
         Task {
             await calls.start(chatId: chatId, media: media)
             #if os(iOS)
@@ -146,7 +148,8 @@ extension AppModel {
 
     /// Join the group call running in a chat (its Join button; web `joinCall`).
     func joinCall(_ chatId: String, media: CallMediaKind = .audio) {
-        guard let calls, voice.callAllowed() else { return }
+        guard let calls else { return }
+        voice.pauseForCall()
         Task {
             await calls.join(chatId: chatId, media: media)
             #if os(iOS)

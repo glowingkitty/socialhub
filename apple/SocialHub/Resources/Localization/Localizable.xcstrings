@@ -96661,23 +96661,6 @@
         }
       }
     },
-    "voice.blockBodyCall": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You’re recording a voice message for %1$@. Send or cancel it before starting a call."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du nimmst gerade eine Sprachnachricht an %1$@ auf. Sende oder verwirf sie, bevor du einen Anruf startest."
-          }
-        }
-      }
-    },
     "voice.blockBodyVoice": {
       "extractionState": "manual",
       "localizations": {

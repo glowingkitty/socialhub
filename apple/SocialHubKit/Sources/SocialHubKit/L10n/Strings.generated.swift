@@ -10987,8 +10987,6 @@ extension L10n {
         public static var a11yRecordingTime: String { L10n.string("voice.a11yRecordingTime", "Recording time") }
         /// Acknowledgements
         public static var acknowledgements: String { L10n.string("voice.acknowledgements", "Acknowledgements") }
-        /// You’re recording a voice message for {name}. Send or cancel it before starting a call.
-        public static func blockBodyCall(name: String) -> String { L10n.format("voice.blockBodyCall", "You’re recording a voice message for %1$@. Send or cancel it before starting a call.", [L10n.Arg.string(name)]) }
         /// You’re recording a voice message for {name}. Send or cancel it before recording another one.
         public static func blockBodyVoice(name: String) -> String { L10n.format("voice.blockBodyVoice", "You’re recording a voice message for %1$@. Send or cancel it before recording another one.", [L10n.Arg.string(name)]) }
         /// Finish your voice message first

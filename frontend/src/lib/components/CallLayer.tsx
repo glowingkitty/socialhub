@@ -13,6 +13,7 @@ import {
 import { createDemoCallEngine, demoCallAnswer } from "#lib/calls/demo";
 import { leaveMessage } from "#lib/calls/leave-message";
 import { REAL_BACKEND } from "#lib/backend";
+import { pauseForCall } from "#lib/voice-session";
 import CallScreen from "./CallScreen";
 import GroupCallScreen from "./GroupCallScreen";
 import { groupAvatar } from "#lib/group-chats";
@@ -22,6 +23,16 @@ let demoEngine: ReturnType<typeof createDemoCallEngine> | null = null;
 /** The demo's incoming call for a chat (tests, `?call=incoming`). */
 export function simulateIncomingCall(chatId: string, options?: { video?: boolean; screen?: boolean; transcribe?: number }) {
   demoEngine?.incoming(chatId, options);
+}
+
+// Test builds: ring an incoming demo call from a chat named `title` at any moment (a recording
+// running meanwhile; tests/flows/chat-voice-background.spec.ts).
+declare global { interface Window { __socialhubIncomingCall?: (title: string) => void } }
+if (import.meta.env.VITE_SOCIALHUB_TEST && typeof window !== "undefined") {
+  window.__socialhubIncomingCall = (title) => {
+    const chat = demo.conversations.find((c) => !c.group && c.title === title);
+    if (chat) simulateIncomingCall(chat.id);
+  };
 }
 export function ensureDemoCallEngine() {
   if (callEngine() || REAL_BACKEND) return;
@@ -51,6 +62,9 @@ export default function CallLayer() {
     document.documentElement.classList.toggle("call-open", !!calls.current && !calls.minimized);
     return () => document.documentElement.classList.remove("call-open");
   }, [!!calls.current, calls.minimized]);
+  // A call rings in while a voice message is being recorded: the recording pauses at once.
+  const ringing = calls.current?.phase === "incoming";
+  useEffect(() => { if (ringing) pauseForCall(); }, [ringing]);
   const call = calls.current;
   if (!call) return null;
   if (calls.minimized) return <CallPill />;

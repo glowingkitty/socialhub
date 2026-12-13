@@ -8,8 +8,6 @@ final class VoiceSessionLogicTests: XCTestCase {
         XCTAssertEqual(VoiceSessionLogic.pillText(title: "Anna", elapsed: 42.4), "0:42 · Anna")
         XCTAssertEqual(VoiceSessionLogic.pillLabel(title: "Anna", elapsed: 62, paused: false), "Back to the recording for Anna, 1:02")
         XCTAssertEqual(VoiceSessionLogic.pillLabel(title: "Anna", elapsed: 3, paused: true), "Back to the recording for Anna, 0:03, paused")
-        XCTAssertEqual(VoiceSessionLogic.blockMessage(title: "Anna", .call),
-                       "You’re recording a voice message for Anna. Send or cancel it before starting a call.")
         XCTAssertEqual(VoiceSessionLogic.blockMessage(title: "Anna", .recording),
                        "You’re recording a voice message for Anna. Send or cancel it before recording another one.")
     }

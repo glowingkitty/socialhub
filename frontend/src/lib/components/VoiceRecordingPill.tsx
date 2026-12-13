@@ -66,7 +66,7 @@ export default function VoiceRecordingPill() {
         <Modal aria-labelledby="voice-block-title" className="voice-block" onClose={dismissVoiceBlock} role="alertdialog" data-component="VoiceRecordingPill">
           <h2 id="voice-block-title" data-component="VoiceRecordingPill">{t("voice.blockTitle")}</h2>
           <p data-component="VoiceRecordingPill">
-            {blocked.reason === "call" ? t("voice.blockBodyCall", { name: live.title }) : t("voice.blockBodyVoice", { name: live.title })}
+            {t("voice.blockBodyVoice", { name: live.title })}
           </p>
           <div className="voice-block-actions" data-component="VoiceRecordingPill">
             {shown.includes(live.chatId) ? (

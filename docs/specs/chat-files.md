@@ -75,10 +75,14 @@ Owner request: Marco, 30 Nov 2026. Web (`frontend/src/lib/voice-session.ts`,
   system taking the microphone away pauses the recording by itself ("Paused: microphone
   interrupted"), so the message never has a silent gap; Resume continues if the microphone is back,
   else send what was recorded.
-- **One at a time**: the microphone in another chat, or starting or answering a call, shows "Finish
-  your voice message first" (Not now / Go to recording; just OK when you're already in that chat).
-  A call answered from the iOS lock screen (CallKit) can't show it: the system's interruption pauses
-  the recording and keeps it.
+- **One at a time**: the microphone in another chat shows "Finish your voice message first" (Not
+  now / Go to recording; just OK when you're already in that chat).
+- **Calls never wait for a recording** (owner, 13 Dec 2026): a call ringing in, answered (also on
+  the iOS lock screen through CallKit) or started while recording pauses the recording by itself
+  and keeps the draft ("Paused: microphone interrupted"). Accept starts the call normally; Decline
+  leaves the paused recording. After the call the recorder shows the paused draft with Resume,
+  Send and Cancel. (Blocking the answer made two TestFlight calls end "failed": CallKit had
+  already answered.)
 - **Drafts**: what was recorded is kept on the device as it goes (web: IndexedDB
   `socialhub-voice-drafts`, every second and when the page is hidden or closed; Apple: the CAF file the
   recorder writes in Application Support/VoiceDrafts with a small JSON note). A stopped recording stays
@@ -218,7 +222,8 @@ unencrypted.
 - Recording while you move around: `frontend/tests/flows/chat-voice-background.spec.ts` (the timer
   runs on across Posts, People and another chat; the pill on every tab covering no control; tapping it
   returns to the right chat still recording; Stop sends the whole length; Cancel and Stop from the
-  pill; one recording at a time; a call waits; a draft after a reload, gone once sent). Apple:
+  pill; one recording at a time; a call, started or ringing in, pauses the recording and keeps the
+  draft, answering and declining both work; a draft after a reload, gone once sent). Apple:
   `VoiceSessionLogicTests` (kit) and `VoiceBackgroundUITests` (written, not run on the Mac).
 - Apple: kit tests `ChatFilesLogicTests`, `TranscriptionTests` (the model mocked; no network
   request; the transcript saved through the core), `OnDeviceTranscriptionTests` (Voz files, engine

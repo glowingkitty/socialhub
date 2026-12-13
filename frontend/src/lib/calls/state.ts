@@ -7,7 +7,7 @@
 import { t } from "#lib/i18n";
 import { formatClock } from "#lib/i18n/format";
 import { observable } from "#lib/store";
-import { callAllowed } from "#lib/voice-session";
+import { pauseForCall } from "#lib/voice-session";
 import { unlockCallAudio } from "./ringtone";
 import type { Transcribe } from "./transcribe";
 
@@ -237,18 +237,20 @@ export async function startCall(chatId: string, media: CallMedia = "audio") {
   if (!engine || (calls.current && calls.current.phase !== "ended")) return;
   // In the tap that starts the call, so the ringback may play (autoplay rules; ringtone.ts).
   unlockCallAudio();
-  // A voice message is being recorded: finish it first (voice-session.ts).
-  if (!callAllowed()) return;
+  // A voice message being recorded pauses and keeps its draft (voice-session.ts).
+  pauseForCall();
   calls.minimized = false;
   await engine.start(chatId, media);
 }
 export const acceptCall = (video = true) => {
   unlockCallAudio();
-  return callAllowed() ? engine?.accept(video) : undefined;
+  pauseForCall();
+  return engine?.accept(video);
 };
 /** Join the group call running in a chat (its Join button). */
 export async function joinCall(chatId: string, media: CallMedia = "audio") {
-  if (!engine?.join || (calls.current && calls.current.phase !== "ended") || !callAllowed()) return;
+  if (!engine?.join || (calls.current && calls.current.phase !== "ended") ) return;
+  pauseForCall();
   calls.minimized = false;
   await engine.join(chatId, media);
 }

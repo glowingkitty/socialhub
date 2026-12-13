@@ -9,7 +9,6 @@
   "stopRecording": "Aufnahme stoppen",
   "cancelRecording": "Aufnahme verwerfen",
   "blockTitle": "Beende zuerst deine Sprachnachricht",
-  "blockBodyCall": "Du nimmst gerade eine Sprachnachricht an {name} auf. Sende oder verwirf sie, bevor du einen Anruf startest.",
   "blockBodyVoice": "Du nimmst gerade eine Sprachnachricht an {name} auf. Sende oder verwirf sie, bevor du eine neue aufnimmst.",
   "notNow": "Nicht jetzt",
   "goToRecording": "Zur Aufnahme",

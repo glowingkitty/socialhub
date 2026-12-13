@@ -46,7 +46,7 @@ struct GroupCallScreenView: View {
         PersonPhotoOrGlyph(person: model.person(personId), size: size).clipShape(Circle())
     }
     private func accept(video: Bool) {
-        guard model.voice.callAllowed() else { return }
+        model.voice.pauseForCall()
         Task { await calls.accept(video: video) }
     }
 

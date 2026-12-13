@@ -5559,7 +5559,6 @@ export interface MessageParams {
   "voice.a11yRecordingFor": { "name": string | number };
   "voice.a11yRecordingTime": undefined;
   "voice.acknowledgements": undefined;
-  "voice.blockBodyCall": { "name": string | number };
   "voice.blockBodyVoice": { "name": string | number };
   "voice.blockTitle": undefined;
   "voice.cancelRecording": undefined;

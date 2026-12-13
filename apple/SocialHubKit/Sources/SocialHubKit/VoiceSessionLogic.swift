@@ -5,7 +5,9 @@ import Foundation
 /// the "finish first" dialog, and the draft kept on the device in case the app is closed.
 public enum VoiceSessionLogic {
     /// What waits for the recording to finish.
-    public enum Block: Sendable, Equatable { case call, recording }
+    /// Another chat's recording runs. A call never waits for a recording (owner, 13 Dec 2026): it
+    /// pauses it instead (VoiceSession.pauseForCall).
+    public enum Block: Sendable, Equatable { case recording }
 
     /// The pill: "0:42 · Anna" next to the red dot.
     public static func pillText(title: String, elapsed: Double) -> String {
@@ -19,7 +21,7 @@ public enum VoiceSessionLogic {
     }
     public static var blockTitle: String { L10n.Voice.blockTitle }
     public static func blockMessage(title: String, _ block: Block) -> String {
-        block == .call ? L10n.Voice.blockBodyCall(name: title) : L10n.Voice.blockBodyVoice(name: title)
+        L10n.Voice.blockBodyVoice(name: title)
     }
     public static func readyToSend(title: String) -> String {
         L10n.Voice.readyToSend(name: title)

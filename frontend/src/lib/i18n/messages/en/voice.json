@@ -9,7 +9,6 @@
   "stopRecording": "Stop recording",
   "cancelRecording": "Cancel recording",
   "blockTitle": "Finish your voice message first",
-  "blockBodyCall": "You’re recording a voice message for {name}. Send or cancel it before starting a call.",
   "blockBodyVoice": "You’re recording a voice message for {name}. Send or cancel it before recording another one.",
   "notNow": "Not now",
   "goToRecording": "Go to recording",

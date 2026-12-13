@@ -43,7 +43,8 @@ export interface VoicePreview {
 }
 export interface VoiceBlock {
   /** What waits: a call, or a recording in another chat. */
-  reason: "call" | "recording";
+  /** Another chat's recording runs (a call never waits for one: `pauseForCall`). */
+  reason: "recording";
 }
 interface VoiceState {
   live: VoiceLive | null;
@@ -148,8 +149,8 @@ function tick() {
 }
 
 /**
- * Start recording in a chat. Another chat's recording, or a call, asks to finish first
- * (`blocked`, shown by the pill's dialog) and nothing starts.
+ * Start recording in a chat. Another chat's recording asks to finish first (`blocked`, shown by
+ * the pill's dialog) and nothing starts.
  */
 export async function startRecording(chatId: string, title: string, stream?: MediaStream | null): Promise<boolean> {
   if (state.live) {
@@ -158,6 +159,7 @@ export async function startRecording(chatId: string, title: string, stream?: Med
   }
   const request = Symbol();
   startRequest = request;
+  pauseWhenStarted = false;
   set({ live: { chatId, title, phase: "starting", elapsed: 0, levels: [] } });
   try {
     const source = await startVoice({
@@ -182,6 +184,7 @@ export async function startRecording(chatId: string, title: string, stream?: Med
   if (current?.chatId !== chatId) { recording.cancel(); recording = null; return false; }
   set({ live: { ...current, phase: "recording" } });
   ticker = setInterval(tick, 100);
+  if (pauseWhenStarted) { pauseWhenStarted = false; pauseForCall(); }
   return true;
 }
 
@@ -322,9 +325,18 @@ export function openRecordingChat() {
   set({ blocked: null });
   if (live) openPanel({ kind: "chat", id: live.chatId });
 }
-/** Asked before a call starts: false (and the dialog) while a recording runs. */
-export function callAllowed() {
-  if (!state.live) return true;
-  set({ blocked: { reason: "call" } });
-  return false;
+/**
+ * A call comes in, is answered or is started while a voice message is being recorded (owner,
+ * 13 Dec 2026): the recording pauses by itself and keeps its draft; nothing blocks the call.
+ * After the call the recorder shows the paused draft (Resume, Send, Cancel). A recording still
+ * starting pauses as soon as its microphone is ready.
+ */
+export function pauseForCall() {
+  const live = state.live;
+  if (!live) return;
+  if (live.phase === "starting") { pauseWhenStarted = true; return; }
+  if (!recording || live.phase !== "recording") return;
+  recording.pause();
+  void publishPause(true);
 }
+let pauseWhenStarted = false;

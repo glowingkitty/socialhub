@@ -310,10 +310,11 @@ final class VoiceSession {
     func showing(_ chatId: String) { shown.append(chatId) }
     func hidden(_ chatId: String) { if let index = shown.firstIndex(of: chatId) { shown.remove(at: index) } }
 
-    /// Asked before a call starts or is answered: false (and the dialog) while a recording runs.
-    func callAllowed() -> Bool {
-        guard live != nil else { return true }
-        blocked = .call
-        return false
+    /// A call rings in, is answered or is started while a voice message is being recorded (owner,
+    /// 13 Dec 2026; web `pauseForCall`): the recording pauses by itself and keeps its draft; nothing
+    /// blocks the call. After the call the recorder shows the paused draft (Resume, Send, Cancel).
+    func pauseForCall() {
+        guard live != nil else { return }
+        interrupted()
     }
 }

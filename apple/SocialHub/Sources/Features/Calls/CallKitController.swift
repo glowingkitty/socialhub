@@ -177,7 +177,11 @@ final class CallKitController: NSObject {
         return uuid
     }
 
+    /// A call rings in or is answered: a voice message being recorded pauses (AppModel sets it).
+    var beforeCall: (() -> Void)?
+
     private func reportIncoming(_ view: CallView) {
+        beforeCall?()
         let uuid = uuid(view.id)
         let update = CXCallUpdate()
         update.remoteHandle = Self.handle(view)
@@ -266,6 +270,9 @@ final class CallKitController: NSObject {
             if let callId { endUnknown(callId, reason: .unanswered) }
             return
         }
+        // Never blocked by a voice recording (owner, 13 Dec 2026: two calls answered during a
+        // recording ended "failed"): it pauses and keeps its draft.
+        beforeCall?()
         await engine.accept(video: true)
     }
 

@@ -228,14 +228,21 @@ struct CallScreenView: View {
         .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
         // The keyboard never shows over the call (owner, 13 Dec 2026): it stayed open over the
         // controls when returning from the chat. Shown, started or answered: it goes away.
-        .onAppear { dismissKeyboardForCall() }
-        .onChange(of: call.phase) { _, _ in dismissKeyboardForCall() }
+        .onAppear { callShown() }
+        .onChange(of: call.phase) { _, _ in callShown() }
         .overlay { if CallAudioProbe.enabled, call.phase == .active, let media { CallAudioProbe(media: media) } }
     }
 
+    /// Shown, ringing in, started or answered: no keyboard over the call, and a voice message
+    /// being recorded pauses (owner, 13 Dec 2026; the Mac and the demo have no CallKit).
+    private func callShown() {
+        dismissKeyboardForCall()
+        if call.phase == .incoming || call.phase == .calling { model.voice.pauseForCall() }
+    }
+
     private func accept(video: Bool) {
-        // A voice message being recorded asks first (VoiceSession).
-        guard model.voice.callAllowed() else { return }
+        // A voice message being recorded pauses and keeps its draft (VoiceSession).
+        model.voice.pauseForCall()
         Task { await calls.accept(video: video) }
     }
 
