@@ -73,6 +73,27 @@ final class ComposerSurfaceUITests: XCTestCase {
     }
     #endif
 
+    func testPostDefaultsToTheLastSelectedAudience() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let key = UUID().uuidString
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                               "-SHSection", "posts", "-SHPostAudienceTestKey", key]
+        app.launch()
+        let audience = app.buttons["post-audience"].firstMatch
+        XCTAssertTrue(audience.waitForExistence(timeout: 10))
+        activate(audience)
+        let closeFriends = app.buttons["audience-close"].firstMatch
+        XCTAssertTrue(closeFriends.waitForExistence(timeout: 5))
+        activate(closeFriends)
+        XCTAssertTrue(audience.label.contains("Close friends"))
+        app.terminate()
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(audience.waitForExistence(timeout: 10))
+        XCTAssertTrue(audience.label.contains("Close friends"))
+    }
+
     func testChatLocationOpensAndSharesFromTheBottomSheet() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -133,6 +133,67 @@ final class PostComposerModel {
         return ([trimmed] + links).filter { !$0.isEmpty }.joined(separator: "\n")
     }
     var audience = "met"
+    private static let audiencePreference = "post_composer_audience"
+    private var defaultAudience = "met"
+    private var usesDefaultAudience = true
+    @ObservationIgnored private var audienceChange = 0
+    @ObservationIgnored private var audienceWrite: Task<Void, Never>?
+
+    private var settingsSession: LiveSession? {
+        guard let session = app?.guest.live, session.phase == .signedIn else { return nil }
+        return session
+    }
+
+    private var audienceKey: String {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-SHUITest") {
+            if let index = arguments.firstIndex(of: "-SHPostAudienceTestKey"), arguments.indices.contains(index + 1) {
+                return "socialhub.post-composer-audience.test.\(arguments[index + 1])"
+            }
+            return ""
+        }
+        let account = settingsSession?.status?.accountId ?? "local"
+        return "socialhub.post-composer-audience.\(account)"
+    }
+
+    func refreshAudienceDefault() {
+        guard !isPreview else { return }
+        let key = audienceKey
+        guard !key.isEmpty else { return }
+        let change = audienceChange
+        func apply(_ value: String) {
+            defaultAudience = value
+            if usesDefaultAudience { audience = value }
+        }
+        apply(UserDefaults.standard.string(forKey: key) ?? "met")
+        guard let session = settingsSession else { return }
+        Task { @MainActor in
+            guard let preferences = try? await session.loadPreferences(),
+                  let value = preferences[Self.audiencePreference].string,
+                  ["met", "close", "public"].contains(value),
+                  audienceChange == change, audienceKey == key else { return }
+            UserDefaults.standard.set(value, forKey: key)
+            apply(value)
+        }
+    }
+
+    func chooseAudience(_ value: String) {
+        audience = value
+        guard !isPreview else { return }
+        audienceChange += 1
+        usesDefaultAudience = false
+        defaultAudience = value
+        let key = audienceKey
+        if !key.isEmpty { UserDefaults.standard.set(value, forKey: key) }
+        guard let session = settingsSession else { return }
+        let pending = audienceWrite
+        audienceWrite = Task { @MainActor in
+            await pending?.value
+            guard self.audienceKey == key else { return }
+            try? await session.setPreference(Self.audiencePreference, .string(value))
+        }
+    }
+
     /// The place picked in the shared place picker (a venue, a spot on the map, or a search result).
     var place: MeetingPlace?
     /// What the post will carry: the picked place exactly (named on this device), only its city,
@@ -373,6 +434,7 @@ final class PostComposerModel {
             closeTrace.append("preview \(picker.map { "\($0)" } ?? "none")") // i18n-ignore: debug key
             return
         }
+        refreshAudienceDefault()
         Task { await loadQuota() }
         // The demo keeps its strikes on this device; accounts load theirs in `activate`.
         if !live { Task { await loadStanding() } }
@@ -426,6 +488,7 @@ final class PostComposerModel {
         guard let app else { return }
         text = draft.text
         audience = draft.audience
+        usesDefaultAudience = false
         let saved = draft.restoredLocation(me: app.state.me, grouper: app.grouper)
         location = saved.location
         place = saved.place
@@ -449,6 +512,7 @@ final class PostComposerModel {
     private func apply(_ draft: PostDraftContent, id: String, revision: Int) {
         text = draft.text
         audience = draft.audience
+        usesDefaultAudience = false
         location = draft.location
         place = draft.place
         media = draft.media.filter { !$0.isAudio }
@@ -620,6 +684,10 @@ final class PostComposerModel {
         preparations = [:]
         for task in edits.values { task.cancel() }
         edits = [:]
+        if !isPreview {
+            usesDefaultAudience = true
+            audience = defaultAudience
+        }
         text = ""
         projectReference = nil
         pickedMentions = []

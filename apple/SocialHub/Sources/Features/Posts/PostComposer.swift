@@ -383,6 +383,7 @@ struct PostComposer: View {
             await composer.checkCross()
         }
         .onChange(of: model.livePostsActive) { _, _ in composer.activate() }
+        .onChange(of: model.guest.live?.status?.accountId) { _, _ in composer.refreshAudienceDefault() }
         .onChange(of: model.postDraftDiscarded) { _, _ in composer.reset() }
         // A strike or an appeal elsewhere (a blocked edit or comment): the standing again.
         .onChange(of: model.standingRevision) { _, _ in Task { await composer.loadStanding() } }
@@ -1169,7 +1170,7 @@ struct PostComposer: View {
 
     private func pickAudience(_ value: String, label: String, disabled: Bool = false) -> some View {
         Button {
-            composer.audience = value
+            composer.chooseAudience(value)
             if value != "public" || composer.crossChannels.isEmpty { composer.picker = nil }
         } label: {
             let selected = composer.audience == value
