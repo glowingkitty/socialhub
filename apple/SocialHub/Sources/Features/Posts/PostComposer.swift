@@ -140,7 +140,7 @@ struct PostComposer: View {
     private typealias Picker = PostComposerModel.Picker
     private var picker: Picker? { composer.picker }
     private var canPost: Bool {
-        composer.hasDraft && !composer.audioBlockedForPublic && !composer.pollBlocked && picker != .audio && !composer.overText && !composer.publishing && composer.locating.isEmpty && !composer.suspended
+        composer.hasDraft && !composer.pollBlocked && picker != .audio && !composer.overText && !composer.publishing && composer.locating.isEmpty && !composer.suspended
             && composer.paidQuestion == nil && !composer.hasFlags && composer.crossTextIssue == nil
             && !(composer.paused && composer.audience == "public") && composer.overQuota == nil
     }
@@ -168,7 +168,7 @@ struct PostComposer: View {
     private var secondaryPresented: Binding<Bool> {
         Binding(get: {
             switch picker {
-            case .location, .audience, .project, .poll, .scheduled: true
+            case .location, .audience, .project, .poll, .scheduled, .publicAudio: true
             default: false
             }
         }, set: { if !$0 { closeSecondarySheet() } })
@@ -390,7 +390,7 @@ struct PostComposer: View {
             await composer.checkCross()
         }
         .onChange(of: model.livePostsActive) { _, _ in composer.activate() }
-        .onChange(of: model.guest.live?.status?.accountId) { _, _ in composer.refreshAudienceDefault() }
+        .onChange(of: model.guest.live?.status?.accountId) { _, _ in composer.refreshAudienceDefault(); composer.refreshAudioChoice() }
         .onChange(of: model.postDraftDiscarded) { _, _ in composer.reset() }
         // A strike or an appeal elsewhere (a blocked edit or comment): the standing again.
         .onChange(of: model.standingRevision) { _, _ in Task { await composer.loadStanding() } }
@@ -804,7 +804,7 @@ struct PostComposer: View {
                 .background(theme.page, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line))
                 .accessibilityIdentifier("post-audio-transcript")
-            if composer.audioBlockedForPublic { ItemHint(text: L10n.Composer.publicAudio) }
+            if composer.publicAudio && composer.audioChoice == .transcript { ItemHint(text: L10n.Composer.publicAudioTranscriptOnly) }
         }
         .padding(12)
         .disabled(composer.locked)
@@ -857,6 +857,7 @@ struct PostComposer: View {
     }
 
     private func closeSecondarySheet() {
+        if composer.picker == .publicAudio { composer.answerPublicAudio(nil) }
         composer.picker = nil
         schedule = nil
     }
@@ -893,6 +894,8 @@ struct PostComposer: View {
                 composer.changePoll(poll)
                 closeSecondarySheet()
             }
+        case .publicAudio:
+            publicAudioSheet
         case .scheduled:
             if let schedule {
                 SchedulePanel(presentation: schedule, close: closeSecondarySheet).id(schedule.id)
@@ -900,6 +903,35 @@ struct PostComposer: View {
         default:
             EmptyView()
         }
+    }
+
+    /// The one-time notice before the first post for Everyone with a clip (web `audioNotice`).
+    private var publicAudioSheet: some View {
+        BottomSheet(title: L10n.Composer.publicAudioNoticeTitle, close: closeSecondarySheet) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L10n.Composer.publicAudioNotice)
+                    .font(.body)
+                    .foregroundStyle(theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("public-audio-notice")
+                noticeButton(L10n.Composer.postWithAudio, prominent: true, id: "public-audio-post-audio") { composer.answerPublicAudio(.audio) }
+                noticeButton(L10n.Composer.postTranscriptOnly, prominent: false, id: "public-audio-transcript-only") { composer.answerPublicAudio(.transcript) }
+                noticeButton(L10n.Common.cancel, prominent: false, id: "public-audio-cancel") { closeSecondarySheet() }
+            }
+        }
+        .accessibilityIdentifier("public-audio-sheet")
+    }
+
+    private func noticeButton(_ title: String, prominent: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.body.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(prominent ? theme.inverse : theme.ink)
+                .background(Capsule().fill(prominent ? theme.accent : theme.surfaceSoft))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityIdentifier(id)
     }
 
     private var composerAudienceSheet: some View {

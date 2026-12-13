@@ -89,7 +89,7 @@ private final class ProgressThrottle: @unchecked Sendable {
 @MainActor
 @Observable
 final class PostComposerModel {
-    enum Picker: Equatable { case audience, location, camera, audio, project, poll, scheduled }
+    enum Picker: Equatable { case audience, location, camera, audio, project, poll, scheduled, publicAudio }
 
     /// A tile still being prepared (a video being transcoded).
     struct PreparingTile: Identifiable, Equatable {
@@ -208,7 +208,31 @@ final class PostComposerModel {
 
     var audioForPost: PreparedPostMedia? { includeAudio ? audio : nil }
     var mediaForPost: [PreparedPostMedia] { media + (audioForPost.map { [$0] } ?? []) }
-    var audioBlockedForPublic: Bool { audience == "public" && audioForPost != nil }
+    /// A post for Everyone with its clip on: the first one asks once (docs/specs/posting.md "Audio clips").
+    var publicAudio: Bool { audience == "public" && audioForPost != nil }
+    /// The account's remembered public audio decision (SocialHubKit PublicAudioChoice).
+    var audioChoice: PublicAudioChoice?
+    /// Posting waits here for the answer to the public audio notice (nil: cancelled).
+    private var audioNoticeAnswer: CheckedContinuation<PublicAudioChoice?, Never>?
+
+    func refreshAudioChoice() {
+        guard !isPreview else { return }
+        let session = settingsSession
+        audioChoice = PublicAudioChoice.local(account: session?.status?.accountId)
+        Task { @MainActor in self.audioChoice = await PublicAudioChoice.load(session: session) }
+    }
+
+    /// The answer in the public audio sheet: remembered for the account, then posting resumes.
+    func answerPublicAudio(_ choice: PublicAudioChoice?) {
+        if let choice {
+            audioChoice = choice
+            if !isPreview { let session = settingsSession; Task { @MainActor in await PublicAudioChoice.save(choice, session: session) } }
+        }
+        if picker == .publicAudio { picker = nil }
+        let answer = audioNoticeAnswer
+        audioNoticeAnswer = nil
+        answer?.resume(returning: choice)
+    }
     var transcriptOnly: String {
         includeAudio ? "" : audio?.audioTranscript?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
@@ -435,6 +459,7 @@ final class PostComposerModel {
             return
         }
         refreshAudienceDefault()
+        refreshAudioChoice()
         Task { await loadQuota() }
         // The demo keeps its strikes on this device; accounts load theirs in `activate`.
         if !live { Task { await loadStanding() } }
@@ -1079,7 +1104,7 @@ final class PostComposerModel {
             error = PostDocument.publicError
             return false
         }
-        guard hasDraft, !overText, !audioBlockedForPublic, !pollBlocked, picker != .audio, !publishing, locating.isEmpty, !suspended, paidQuestion == nil, overQuota == nil, !hasFlags,
+        guard hasDraft, !overText, !pollBlocked, picker != .audio, !publishing, locating.isEmpty, !suspended, paidQuestion == nil, overQuota == nil, !hasFlags,
               let app else { return false }
         if audience == "public" && paused {
             error = ComposerCopy.pausedError(standing)
@@ -1090,6 +1115,16 @@ final class PostComposerModel {
             error = ComposerCopy.guestDraft
             app.guest.signupOpen = true
             return false
+        }
+        if publicAudio {
+            var decision = audioChoice
+            if decision == nil {
+                picker = .publicAudio
+                decision = await withCheckedContinuation { audioNoticeAnswer = $0 }
+            }
+            guard let decision else { return false }
+            // Transcript only: the clip stays off and its edited transcript joins the post text.
+            if decision == .transcript { includeAudio = false }
         }
         publishing = true
         error = ""
@@ -1469,7 +1504,8 @@ final class PostComposerModel {
                 .init(prompt: "What should we call the neighbourhood garden?", options: ["The Harbour", "The Greenhouse", "The Orchard"]), // i18n-ignore: preview fixture
                 .init(prompt: "When should we meet?", options: ["Saturday", "Sunday"]), // i18n-ignore: preview fixture
             ])
-        case "audioClip":
+        case "audioClip", "publicAudioClip":
+            if name == "publicAudioClip" { audience = "public" }
             text = "Notes from the garden." // i18n-ignore: preview fixture
             var clip = PreparedPostMedia(kind: .audio, fileExtension: "wav", width: 0, height: 0, duration: 7)
             clip.audioTranscript = PostAudioTranscript(text: "The first seedlings are ready to move outside.", lang: "en") // i18n-ignore: preview fixture

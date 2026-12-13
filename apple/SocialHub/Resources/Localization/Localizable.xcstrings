@@ -24394,6 +24394,40 @@
         }
       }
     },
+    "composer.postTranscriptOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post transcript only"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Transkript posten"
+          }
+        }
+      }
+    },
+    "composer.postWithAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post with audio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Audio posten"
+          }
+        }
+      }
+    },
     "composer.posting": {
       "extractionState": "manual",
       "localizations": {
@@ -24513,19 +24547,53 @@
         }
       }
     },
-    "composer.publicAudio": {
+    "composer.publicAudioNotice": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn off Include audio to post the transcript to Everyone."
+            "value": "Anyone can hear and download this audio, and voices can be copied by AI."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deaktiviere Audio hinzufügen, um das Transkript mit allen zu teilen."
+            "value": "Alle können dieses Audio anhören und herunterladen, und Stimmen können von KI nachgeahmt werden."
+          }
+        }
+      }
+    },
+    "composer.publicAudioNoticeTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio for Everyone"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio für alle"
+          }
+        }
+      }
+    },
+    "composer.publicAudioTranscriptOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts for Everyone share the transcript only. You can change this in Settings → Privacy."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beiträge für alle teilen nur das Transkript. Du kannst das unter Einstellungen → Privatsphäre ändern."
           }
         }
       }
@@ -74222,6 +74290,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "Das Passwort stimmt nicht."
+          }
+        }
+      }
+    },
+    "privacy.publicAudioAskAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask me again"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut fragen"
+          }
+        }
+      }
+    },
+    "privacy.publicAudioChoseAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You chose to post audio to Everyone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast gewählt, Audio mit allen zu teilen."
+          }
+        }
+      }
+    },
+    "privacy.publicAudioChoseTranscript": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You chose to post only the transcript to Everyone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast gewählt, nur das Transkript mit allen zu teilen."
+          }
+        }
+      }
+    },
+    "privacy.publicAudioTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio in posts for Everyone"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio in Beiträgen für alle"
+          }
+        }
+      }
+    },
+    "privacy.publicAudioUnset": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll be asked the first time you post audio to Everyone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du wirst gefragt, wenn du zum ersten Mal Audio mit allen teilst."
           }
         }
       }

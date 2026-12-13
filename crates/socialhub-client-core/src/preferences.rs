@@ -9,10 +9,11 @@ use serde_json::{json, Map, Value};
 pub const PREFERENCES: &str = "preferences";
 const ATTEMPTS: usize = 4;
 /// Settings this record may hold (small values only).
-const KEYS: [&str; 6] = [
+const KEYS: [&str; 7] = [
     "hide_ai_media",
     "blocked_people",
     "post_composer_audience",
+    "public_post_audio",
     crate::crosspost::SETTING,
     crate::receipts::SETTING,
     crate::receipts::CHAT_SETTING,
@@ -26,6 +27,10 @@ fn valid(key: &str, value: &Value) -> bool {
         // The Buffer connection for cross-posting (crosspost.rs), the key included.
         crate::crosspost::SETTING => crate::crosspost::valid_setting(value),
         crate::receipts::CHAT_SETTING => crate::receipts::valid_chat_settings(value),
+        // The one-time public audio decision (docs/specs/posting.md "Audio clips").
+        "public_post_audio" => {
+            value.is_null() || matches!(value.as_str(), Some("audio" | "transcript"))
+        }
         "post_composer_audience" => {
             value.is_null() || matches!(value.as_str(), Some("met" | "close" | "public"))
         }

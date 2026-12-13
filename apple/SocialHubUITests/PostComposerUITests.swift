@@ -79,6 +79,34 @@ final class PostComposerUITests: SocialHubUITestCase {
         }
     }
 
+    /// The first post for Everyone with a clip asks once in a bottom sheet: audio, transcript only,
+    /// or cancel (web tests/components/post-composer-public-audio.spec.ts).
+    func testPublicClipAsksOnceBeforePosting() {
+        let app = preview("publicAudioClip")
+        let post = app.buttons["share-post"]
+        waitFor(post)
+        post.tap()
+        let sheet = element(app, "public-audio-sheet")
+        waitFor(sheet)
+        XCTAssertTrue(element(app, "public-audio-notice").label.contains("voices can be copied by AI"))
+        snapshot(app, "\(device)-light-post-composer-public-audio")
+        element(app, "public-audio-cancel").tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element(app, "post-include-audio").isSelected)
+        post.tap()
+        waitFor(sheet)
+        element(app, "public-audio-transcript-only").tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+    }
+
+    func testClipForPeopleMetPostsWithoutThePublicNotice() {
+        let app = preview("audioClip")
+        let post = app.buttons["share-post"]
+        waitFor(post)
+        post.tap()
+        XCTAssertFalse(element(app, "public-audio-sheet").waitForExistence(timeout: 2))
+    }
+
     func testRecordPostAudioAndPlayFromTheFeed() {
         let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber", "-SHTestPostPhoto"])
         app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
