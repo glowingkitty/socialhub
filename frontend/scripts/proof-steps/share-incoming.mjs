@@ -11,7 +11,7 @@ async function share(page, fields) {
     await (await caches.open("socialhub-share")).put(`/share-target/${key}`, new Response(form));
     return key;
   }, fields);
-  await page.goto(`/?share=${id}#chats`);
+  await page.goto(new URL(`/?share=${id}#chats`, page.url()).href);
   const sheet = page.getByRole("dialog", { name: "Share to SocialHub" });
   await expect(sheet).toBeVisible();
   return sheet;
