@@ -48,7 +48,11 @@ struct ChatInfoView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     person
-                    if model.guest.isLive, chat.request == nil { encryption.padding(.top, 12) }
+                    if let review = chat.community?.moderation, review.tier == .cloudReview {
+                        CommunityReviewNotice(tier: review.tier, scope: review.scope).padding(.top, 12)
+                    } else if model.guest.isLive, chat.request == nil {
+                        encryption.padding(.top, 12)
+                    }
                     if model.guest.isLive, chat.receipts != nil {
                         ChatReadReceiptsSection(chat: chat, name: first).frame(maxWidth: 512).padding(.top, 14)
                     }

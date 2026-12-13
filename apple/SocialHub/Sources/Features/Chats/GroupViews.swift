@@ -468,9 +468,15 @@ struct GroupInfoView: View {
                     } else {
                         Text(chat.title).font(.lexend(18.4, .bold)).foregroundStyle(theme.ink).multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader).accessibilityIdentifier("group-info-name")
-                        Text("\(members.count) \(members.count == 1 ? "member" : "members") · \(EncryptionLabel.phrase(postQuantum: chat.postQuantum == true))").font(.lexend(12)).foregroundStyle(theme.muted)
-                            .accessibilityIdentifier("group-info-encryption")
-                            .accessibilityValue(EncryptionLabel.state(postQuantum: chat.postQuantum == true))
+                        if chat.community?.moderation?.tier == .cloudReview {
+                            Text("\(members.count) \(members.count == 1 ? "member" : "members")")
+                                .font(.lexend(12)).foregroundStyle(theme.muted)
+                        } else {
+                            Text("\(members.count) \(members.count == 1 ? "member" : "members") · \(EncryptionLabel.phrase(postQuantum: chat.postQuantum == true))")
+                                .font(.lexend(12)).foregroundStyle(theme.muted)
+                                .accessibilityIdentifier("group-info-encryption")
+                                .accessibilityValue(EncryptionLabel.state(postQuantum: chat.postQuantum == true))
+                        }
                     }
                     if admin && !renaming {
                         HStack(spacing: 8) {
@@ -516,8 +522,12 @@ struct GroupInfoView: View {
                 .padding(.top, 6)
                 ForEach(members, id: \.self) { id in member(id, chat: chat) }
                 option(L10n.Groups.leaveGroup, glyph: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10", danger: true, id: "group-leave") { view = "leave" }
-                Text(L10n.Groups.privacyNote(encryption: EncryptionLabel.phrase(postQuantum: chat.postQuantum == true)))
-                    .font(.lexend(11.2)).foregroundStyle(theme.muted)
+                if let review = chat.community?.moderation, review.tier == .cloudReview {
+                    CommunityReviewNotice(tier: review.tier, scope: review.scope)
+                } else {
+                    Text(L10n.Groups.privacyNote(encryption: EncryptionLabel.phrase(postQuantum: chat.postQuantum == true)))
+                        .font(.lexend(11.2)).foregroundStyle(theme.muted)
+                }
             }
         }
         .scrollIndicators(.hidden)

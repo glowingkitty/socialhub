@@ -741,14 +741,14 @@ struct ChatMessageLog: View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
-                    let pq = conversation.postQuantum == true
-                    VStack(spacing: 3) {
-                        Text(model.guest.isLive ? EncryptionLabel.sentence(.chat, postQuantum: pq) : L10n.Chats.demoNote)
-                        // A classical chat upgrades by itself (web ChatsPage `.encryption-hint`).
-                        if model.guest.isLive, !pq, conversation.request == nil {
-                            Text(EncryptionLabel.upgradeHint).frame(maxWidth: 352).opacity(0.85)
+                    if conversation.community?.moderation?.tier != .cloudReview {
+                        let pq = conversation.postQuantum == true
+                        VStack(spacing: 3) {
+                            Text(model.guest.isLive ? EncryptionLabel.sentence(.chat, postQuantum: pq) : L10n.Chats.demoNote)
+                            if model.guest.isLive, !pq, conversation.request == nil {
+                                Text(EncryptionLabel.upgradeHint).frame(maxWidth: 352).opacity(0.85)
+                            }
                         }
-                    }
                         .font(.lexend(9.6))
                         .foregroundStyle(theme.muted)
                         .multilineTextAlignment(.center)
@@ -758,6 +758,7 @@ struct ChatMessageLog: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("chat-encryption")
                         .accessibilityValue(model.guest.isLive ? EncryptionLabel.state(postQuantum: pq) : "demo")
+                    }
                     if let meeting = ChatMet.historyLine(conversation, people: model.state.people, contacts: model.state.contacts) {
                         Text(meeting)
                             .font(.lexend(11.5))
