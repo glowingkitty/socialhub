@@ -6,6 +6,12 @@ import subprocess
 import sys
 
 
+PROFILE_LOGIN_TESTS = {
+    "SocialHubUITests": "LoginFormUITests",
+    "SocialHubMacUITests": "ProfileSheetLoginUITests",
+}
+
+
 def destination_ids():
     inventory = json.loads(subprocess.check_output(
         ["xcrun", "simctl", "list", "devices", "available", "-j"], text=True
@@ -24,6 +30,12 @@ def run(argv):
     return subprocess.run(argv, check=False).returncode
 
 
+def run_tests(common, derived, selection, output, settings):
+    return run([*common, "-derivedDataPath", derived, "test-without-building", *selection,
+                "-resultBundlePath", str(output), "-parallel-testing-enabled", "NO",
+                "-test-timeouts-enabled", "YES", "-maximum-test-execution-time-allowance", "300", *settings])
+
+
 def main():
     if os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_OS") != "macOS":
         raise SystemExit("Apple app tests require the GitHub-hosted macOS lane.")
@@ -34,6 +46,7 @@ def main():
     output.mkdir()
     failures = []
     builds = {}
+    suites = []
     if mode in {"apple-unit", "apple-ui"} and package and run(["swift", "test", "--package-path", package]):
         failures.append("Swift package unit tests")
     sims = destination_ids()
@@ -64,11 +77,19 @@ def main():
             builds[key] = derived
         derived = builds[key]
         if target and derived and mode != "apple-build":
-            if run([*common, "-derivedDataPath", derived, "test-without-building", f"-only-testing:{target}",
-                    "-resultBundlePath", str(output / f"{name}.xcresult"),
-                    "-parallel-testing-enabled", "NO", "-test-timeouts-enabled", "YES",
-                    "-maximum-test-execution-time-allowance", "300", *settings]):
-                failures.append(f"{name}: {target}")
+            selection = [f"-only-testing:{target}"]
+            profile_login = PROFILE_LOGIN_TESTS.get(target) if mode == "apple-ui" else None
+            if profile_login:
+                # Report the cross-device login check before any destination's full suite.
+                case = f"{target}/{profile_login}/testProfileImageOpensLoginAndBackKeepsDraft"
+                print(f"{name}: running {case}", flush=True)
+                if run_tests(common, derived, [f"-only-testing:{case}"], output / f"{name}-profile-login.xcresult", settings):
+                    failures.append(f"{name}: {case}")
+                selection.append(f"-skip-testing:{case}")
+            suites.append((name, common, derived, target, selection, settings))
+    for name, common, derived, target, selection, settings in suites:
+        if run_tests(common, derived, selection, output / f"{name}.xcresult", settings):
+            failures.append(f"{name}: {target}")
     if not builds:
         failures.append("No Apple app build ran")
     if failures:
