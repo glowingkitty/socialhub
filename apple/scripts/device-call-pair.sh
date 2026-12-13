@@ -6,7 +6,8 @@
 #   apple/scripts/device-call-pair.sh --caller <device udid|mac> --callee <device udid|mac>
 #
 # Env (from the operator's private env file, never in git): SH_CALL_PAIR_PASSWORD for the staging
-# fixture pair (`staging_call_pair seed`: call-device-a/b@example.org), DEVELOPMENT_TEAM.
+# fixture pair (`staging_call_pair seed`: call-device-a/b@example.org), DEVELOPMENT_TEAM, and
+# ASC_KEY_PATH / ASC_KEY_ID / ASC_ISSUER_ID for signing.
 # The caller signs in as call-device-a, the callee as call-device-b
 # (apple/SocialHubUITests/LiveCallPairUITests.swift). Result bundles (screenshots of each step)
 # land in apple/build/call-pair/<time>/; they hold no credentials (the env is passed to the test
@@ -36,12 +37,15 @@ cd "$root"
 # Room to build (the same safe cleanup the TestFlight release runs under the lock).
 apple/scripts/mac-free-space.sh --target-gb 30 --minimum-gb 12 || { echo "CALL-PAIR failed(disk) $caller→$callee"; exit 1; }
 mac_ensure_xcodegen
-[[ -d apple/build/core/SocialHubCore.xcframework ]] || apple/scripts/build-core.sh
+# The core must match this commit (a stale copy links but breaks at runtime).
+apple/scripts/build-core.sh > "$root/apple/build/call-pair-core.log" 2>&1 || { tail -n 20 "$root/apple/build/call-pair-core.log" >&2; echo "CALL-PAIR failed(core) $caller→$callee"; exit 1; }
 (cd apple && xcodegen generate --quiet)
 out="apple/build/call-pair/$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$out"
 api="https://socialhub-api.glowingkitty.com/api"
 team=(); [[ -n "${DEVELOPMENT_TEAM:-}" ]] && team=(DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM")
+# Signing through the App Store Connect key, as the TestFlight release does (no Xcode account login needed).
+auth=(); [[ -n "${ASC_KEY_PATH:-}" ]] && auth=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
 
 scheme_for() { [[ "$1" == mac ]] && echo SocialHub_macOS || echo SocialHub_iOS; }
 destination_for() { [[ "$1" == mac ]] && echo "platform=macOS" || echo "id=$1"; }
@@ -51,7 +55,7 @@ build() { # $1 device
   local scheme destination
   scheme="$(scheme_for "$1")"; destination="$(destination_for "$1")"
   xcodebuild build-for-testing -project apple/SocialHub.xcodeproj -scheme "$scheme" -destination "$destination" \
-    -derivedDataPath "apple/build/call-pair/derived-$scheme" -allowProvisioningUpdates \
+    -derivedDataPath "apple/build/call-pair/derived-$scheme" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} \
     SOCIALHUB_API_URL="$api" "${team[@]}" > "$out/build-$scheme.log" 2>&1 \
     || { tail -n 30 "$out/build-$scheme.log" >&2; echo "CALL-PAIR failed(build $scheme) $caller→$callee"; exit 1; }
 }
