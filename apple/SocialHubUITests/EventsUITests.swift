@@ -155,13 +155,15 @@ final class EventsUITests: SocialHubUITestCase {
     private func reveal(_ element: XCUIElement, in scroll: XCUIElement, towardBottom: Bool = true,
                         file: StaticString = #filePath, line: UInt = #line) {
         waitFor(scroll, file: file, line: line)
-        let upper = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.26))
-        let lower = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.78))
-        for _ in 0..<6 where !element.isHittable {
+        for offset in [0.16, 0.82, 0.16, 0.82] where !element.isHittable {
+            let upper = scroll.coordinate(withNormalizedOffset: CGVector(dx: offset, dy: 0.23))
+            let lower = scroll.coordinate(withNormalizedOffset: CGVector(dx: offset, dy: 0.68))
             if towardBottom { lower.press(forDuration: 0.08, thenDragTo: upper) }
             else { upper.press(forDuration: 0.08, thenDragTo: lower) }
         }
-        XCTAssertTrue(element.isHittable, "Could not reveal \(element)", file: file, line: line)
+        XCTAssertTrue(element.isHittable,
+                      "Could not reveal \(element) at \(element.frame) inside \(scroll.frame)",
+                      file: file, line: line)
     }
 
     func testEventsScreenshots() {
