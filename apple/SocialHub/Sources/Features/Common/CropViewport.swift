@@ -80,6 +80,9 @@ private struct CropInputSurface: UIViewRepresentable {
         let view = UIView()
         view.isMultipleTouchEnabled = true
         view.addGestureRecognizer(context.coordinator)
+        let trackpad = UIPinchGestureRecognizer(target: context.coordinator, action: #selector(Recognizer.trackpadPinch(_:)))
+        trackpad.delegate = context.coordinator
+        view.addGestureRecognizer(trackpad)
         return view
     }
 
@@ -87,11 +90,33 @@ private struct CropInputSurface: UIViewRepresentable {
     func updateUIView(_ view: UIView, context: Context) { context.coordinator.input = input }
 
     // Track both fingers in one recognizer so pan and pinch never write competing crop states.
-    final class Recognizer: UIGestureRecognizer {
+    final class Recognizer: UIGestureRecognizer, UIGestureRecognizerDelegate {
         var input: ((CropInput) -> Void)?
+        private var trackpadAnchor: CGPoint?
         private var fingers: [UITouch] = []
         private var previous: (center: CGPoint, distance: CGFloat)?
         private var tap = false
+
+        // iPad trackpads deliver transform events through UIKit's built-in recognizer.
+        // Screen touches belong to the combined pan/pinch recognizer below.
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
+            event.type == .transform
+        }
+
+        @objc func trackpadPinch(_ gesture: UIPinchGestureRecognizer) {
+            switch gesture.state {
+            case .began, .changed:
+                let location = gesture.location(in: gesture.view)
+                let previous = gesture.state == .began ? location : trackpadAnchor ?? location
+                input?(.transform(previous, location, Double(gesture.scale), true))
+                trackpadAnchor = location
+                gesture.scale = 1
+            case .ended, .cancelled, .failed:
+                trackpadAnchor = nil
+                input?(.end)
+            default: break
+            }
+        }
 
         private func geometry() -> (center: CGPoint, distance: CGFloat)? {
             guard let first = fingers.first?.location(in: view) else { return nil }
@@ -114,7 +139,7 @@ private struct CropInputSurface: UIViewRepresentable {
             if tap, hypot(next.center.x - previous.center.x, next.center.y - previous.center.y) <= 4 { return }
             tap = false
             self.previous = next
-            input?(.transform(previous.center, next.center, next.distance / previous.distance, true))
+            input?(.transform(previous.center, next.center, Double(next.distance / previous.distance), true))
             state = .changed
         }
 
