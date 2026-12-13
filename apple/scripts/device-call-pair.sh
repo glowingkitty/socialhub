@@ -12,6 +12,11 @@
 # (apple/SocialHubUITests/LiveCallPairUITests.swift). Result bundles (screenshots of each step)
 # land in apple/build/call-pair/<time>/; they hold no credentials (the env is passed to the test
 # runner only) but stay on the Mac. Final line: "CALL-PAIR passed|failed <caller>→<callee>".
+#
+# Blocked for now (13 Dec 2026): the build Mac's xcodebuild guard refuses build-for-testing/test
+# outside the shared typed physical-device transport, which serves one cabled device and another
+# project only. This runner needs that transport extended (two roles, this app's bundle and
+# LiveCallPairUITests) before it can run; it must not call /usr/bin/xcodebuild around the guard.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=apple/scripts/mac-env.sh
@@ -35,10 +40,10 @@ fi
 
 cd "$root"
 # Room to build (the same safe cleanup the TestFlight release runs under the lock).
-apple/scripts/mac-free-space.sh --target-gb 30 --minimum-gb 12 || { echo "CALL-PAIR failed(disk) $caller→$callee"; exit 1; }
+apple/scripts/mac-free-space.sh --target-gb 30 --minimum-gb 12 || { echo "CALL-PAIR failed(disk) ${caller}→${callee}"; exit 1; }
 mac_ensure_xcodegen
 # The core must match this commit (a stale copy links but breaks at runtime).
-apple/scripts/build-core.sh > "$root/apple/build/call-pair-core.log" 2>&1 || { tail -n 20 "$root/apple/build/call-pair-core.log" >&2; echo "CALL-PAIR failed(core) $caller→$callee"; exit 1; }
+apple/scripts/build-core.sh > "$root/apple/build/call-pair-core.log" 2>&1 || { tail -n 20 "$root/apple/build/call-pair-core.log" >&2; echo "CALL-PAIR failed(core) ${caller}→${callee}"; exit 1; }
 (cd apple && xcodegen generate --quiet)
 out="apple/build/call-pair/$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$out"
@@ -57,7 +62,7 @@ build() { # $1 device
   xcodebuild build-for-testing -project apple/SocialHub.xcodeproj -scheme "$scheme" -destination "$destination" \
     -derivedDataPath "apple/build/call-pair/derived-$scheme" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} \
     SOCIALHUB_API_URL="$api" "${team[@]}" > "$out/build-$scheme.log" 2>&1 \
-    || { tail -n 30 "$out/build-$scheme.log" >&2; echo "CALL-PAIR failed(build $scheme) $caller→$callee"; exit 1; }
+    || { tail -n 30 "$out/build-$scheme.log" >&2; echo "CALL-PAIR failed(build $scheme) ${caller}→${callee}"; exit 1; }
 }
 run() { # $1 device, $2 role, $3 email, $4 peer name
   local scheme destination
@@ -81,5 +86,5 @@ wait "$callee_pid" || status=1
 for role in caller callee; do
   grep -E "Test Case .* (passed|failed)|error: -\[|XCTAssert" "$out/$role.log" | tail -n 8 | sed "s/^/$role: /"
 done
-(( status == 0 )) && echo "CALL-PAIR passed $caller→$callee $out" || echo "CALL-PAIR failed $caller→$callee $out"
+(( status == 0 )) && echo "CALL-PAIR passed ${caller}→${callee} $out" || echo "CALL-PAIR failed ${caller}→${callee} $out"
 exit "$status"

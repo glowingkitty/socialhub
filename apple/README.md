@@ -188,6 +188,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   with the staging pair `call-device-a/b@example.org`: video call, the caller's picture on the other
   side, camera on mid-call on the answering side, hang up, both screens close by themselves. Kit:
   `CallNetworkTests.testAHangUpClosesTheScreenWithoutWaitingForTheHistoryLine`.
+  Blocked on the build Mac (13 Dec 2026): its xcodebuild guard refuses test runs outside the shared
+  typed physical-device transport, which does not take this app or two devices yet.
 - iPhone and iPad communication notifications: `NotificationAvatarCacheTests` exercises the
   encrypted cache, missing images, replacement, per-sender authentication and the read limit.
   `ContentNotificationsTests.testCommunicationPresentationRequiresAnOpenedMessageAndOpaqueIDs`
