@@ -230,6 +230,7 @@ struct CallScreenView: View {
         // controls when returning from the chat. Shown, started or answered: it goes away.
         .onAppear { dismissKeyboardForCall() }
         .onChange(of: call.phase) { _, _ in dismissKeyboardForCall() }
+        .overlay { if CallAudioProbe.enabled, call.phase == .active, let media { CallAudioProbe(media: media) } }
     }
 
     private func accept(video: Bool) {
@@ -970,4 +971,26 @@ struct CallRecentsSettingView: View {
     #elseif os(macOS)
     NSApp.keyWindow?.makeFirstResponder(nil)
     #endif
+}
+
+/// Live UI test builds only (SH_LIVE_UI_TESTS=1): an invisible element whose value says whether
+/// audio flows, "captured=<s> energy=<x> played=<s>", read by LiveCallPairUITests.
+struct CallAudioProbe: View {
+    static let enabled = ProcessInfo.processInfo.environment["SH_LIVE_UI_TESTS"] == "1"
+    let media: WebRTCCallMedia
+    @State private var value = ""
+    var body: some View {
+        Color.clear.frame(width: 1, height: 1)
+            .allowsHitTesting(false)
+            .accessibilityElement()
+            .accessibilityIdentifier("call-audio-flow")
+            .accessibilityValue(value)
+            .task {
+                while !Task.isCancelled {
+                    let flow = await media.audioFlow()
+                    value = String(format: "captured=%.1f energy=%.4f played=%.1f", flow.captured, flow.energy, flow.played) // i18n-ignore: test probe
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
+    }
 }

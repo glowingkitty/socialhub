@@ -324,6 +324,19 @@ final class WebRTCCallMedia: NSObject, CallMedia {
         return pairId.flatMap { stats[$0] }
             ?? stats.values.first { $0.type == "candidate-pair" && ($0.values["nominated"] as? NSNumber)?.boolValue == true }
     }
+    /// Audio really flowing, for the two-device call check (LiveCallPairUITests): seconds of
+    /// microphone audio captured with some energy, and seconds of the other side's audio played
+    /// out. Both stay at 0 when the audio session is wrong (owner, 13 Dec 2026: a CallKit answer on
+    /// the lock screen gave an ambient session and no audio either way).
+    func audioFlow() async -> (captured: Double, energy: Double, played: Double) {
+        let stats = await statistics().values
+        func number(_ s: LKRTCStatistics?, _ key: String) -> Double { (s?.values[key] as? NSNumber)?.doubleValue ?? 0 }
+        let source = stats.first { $0.type == "media-source" && ($0.values["kind"] as? String) == "audio" }
+        let inbound = stats.first { $0.type == "inbound-rtp" && ($0.values["kind"] as? String) == "audio" }
+        let playout = stats.first { $0.type == "media-playout" }
+        let played = playout != nil ? number(playout, "totalSamplesDuration") : number(inbound, "totalSamplesDuration")
+        return (number(source, "totalSamplesDuration"), number(source, "totalAudioEnergy"), played)
+    }
     func availableOutgoingBitrate() async -> Double? {
         let stats = await statistics()
         guard let pair = selectedPair(stats) else { return nil }

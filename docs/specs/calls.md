@@ -63,6 +63,12 @@ lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN creden
     communities. Messages and files can be sent as usual during the call.
   - The keyboard never shows over the call screen: showing it (returning from the chat), starting
     a call and answering one end any text editing first (web: the focused field lets go).
+  - Audio with CallKit (owner, 13 Dec 2026): the app sets the call's audio session (play and
+    record, voice chat) in the start and answer actions and leaves activation to CallKit; WebRTC
+    plays and records only between CallKit's didActivate and didDeactivate. A phone woken by the
+    VoIP push used to keep the app's ambient launch category, so an answer on the lock screen had
+    no microphone and no sound; nothing switches the session back to ambient while a call is
+    being set up.
   - A video call without the other side's picture shows their photo in the free space above the
     controls, as large as fits (at most 160 pt), never behind the controls or the line under them.
   - Anywhere else: an animated pill centred at the top, between ••• and the share and profile

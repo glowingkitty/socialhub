@@ -243,6 +243,8 @@ final class CallKitController: NSObject {
         uuids[view.id] = nil
         reported.remove(view.id)
         heldState = nil
+        // Declined, missed or failed before CallKit activated the audio: give the session back.
+        AudioSessionGate.setCallPending(false)
     }
 
     private func callId(_ uuid: UUID) -> String? { uuids.first { $0.value == uuid }?.key }
@@ -333,6 +335,29 @@ extension CallKitController: PKPushRegistryDelegate {
     }
 }
 
+extension CallKitController {
+    /// The call's audio session: play and record, voice chat (echo cancellation, the receiver,
+    /// Bluetooth headsets), set before CallKit activates it and never activated by the app.
+    ///
+    /// Owner, 13 Dec 2026 (TestFlight, answered on the lock screen through CallKit: nobody heard
+    /// anything): a phone woken by the VoIP push launches the app in the background, and at launch
+    /// the app sets the ambient category (AudioSessionGate.configureAtLaunch). Nothing set the call
+    /// category, so CallKit activated an ambient session: no microphone, and silent while locked.
+    nonisolated static func configureCallAudio() {
+        AudioSessionGate.setCallPending(true)
+        let rtc = LKRTCAudioSession.sharedInstance()
+        rtc.lockForConfiguration()
+        defer { rtc.unlockForConfiguration() }
+        let session = AVAudioSession.sharedInstance()
+        guard session.category != .playAndRecord || session.mode != .voiceChat else { return }
+        do {
+            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .allowBluetoothA2DP])
+        } catch {
+            print("call audio: setCategory failed: \(error)") // i18n-ignore: log line
+        }
+    }
+}
+
 extension CallKitController: CXProviderDelegate {
     nonisolated func providerDidReset(_ provider: CXProvider) {
         Task { @MainActor in
@@ -343,10 +368,13 @@ extension CallKitController: CXProviderDelegate {
         }
     }
     nonisolated func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
+        Self.configureCallAudio()
         action.fulfill()
     }
-    /// Fulfilled at once, so CallKit activates the audio session while the call connects.
+    /// Fulfilled at once, so CallKit activates the audio session while the call connects. The
+    /// session is set up for a call first (CallKit activates it, never the app).
     nonisolated func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
+        Self.configureCallAudio()
         action.fulfill()
         Task { @MainActor in await self.answer(self.callId(action.callUUID)) }
     }
@@ -380,6 +408,9 @@ extension CallKitController: CXProviderDelegate {
     nonisolated func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
         let session = LKRTCAudioSession.sharedInstance()
         AudioSessionGate.setCallActive(true)
+        // Activated in anything but a call's category (another part of the app changed it in
+        // between): set it again before WebRTC starts its audio.
+        if audioSession.category != .playAndRecord || audioSession.mode != .voiceChat { Self.configureCallAudio() }
         session.audioSessionDidActivate(audioSession)
         session.isAudioEnabled = true
         CallTonePlayer.shared.sessionActivated()
@@ -388,6 +419,7 @@ extension CallKitController: CXProviderDelegate {
         let session = LKRTCAudioSession.sharedInstance()
         session.audioSessionDidDeactivate(audioSession)
         session.isAudioEnabled = false
+        AudioSessionGate.setCallPending(false)
         AudioSessionGate.setCallActive(false)
         CallTonePlayer.shared.sessionDeactivated()
     }

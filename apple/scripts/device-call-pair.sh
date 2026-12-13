@@ -3,7 +3,10 @@
 # a cabled iPhone or iPad and another cabled device or this Mac's app. Runs ON THE MAC, in the
 # SocialHub checkout at the commit to check, under the machine's Xcode lock; development signing.
 #
-#   apple/scripts/device-call-pair.sh --caller <device udid|mac> --callee <device udid|mac>
+#   apple/scripts/device-call-pair.sh --caller <device udid|mac> --callee <device udid|mac> [--answer lockscreen]
+#
+# --answer lockscreen: the callee (an iPhone or iPad) locks itself and answers on the lock screen
+# through CallKit; both sides check that audio flows both ways.
 #
 # Env (from the operator's private env file, never in git): SH_CALL_PAIR_PASSWORD for the staging
 # fixture pair (`staging_call_pair seed`: call-device-a/b@example.org), DEVELOPMENT_TEAM, and
@@ -22,11 +25,12 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=apple/scripts/mac-env.sh
 source "$root/apple/scripts/mac-env.sh"
 
-caller="" callee=""
+caller="" callee="" answer=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --caller) caller="$2"; shift 2 ;;
     --callee) callee="$2"; shift 2 ;;
+    --answer) answer="$2"; shift 2 ;;
     -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "device-call-pair: unknown argument $1" >&2; exit 2 ;;
   esac
@@ -35,7 +39,7 @@ done
 [[ -n "${SH_CALL_PAIR_PASSWORD:-}" ]] || { echo "device-call-pair: SH_CALL_PAIR_PASSWORD is missing" >&2; exit 2; }
 
 if [[ -z "${SOCIALHUB_XCODE_LOCK_HELD:-}" ]]; then
-  mac_xcode_lock "$0" --caller "$caller" --callee "$callee"
+  mac_xcode_lock "$0" --caller "$caller" --callee "$callee" ${answer:+--answer "$answer"}
 fi
 
 cd "$root"
@@ -67,7 +71,7 @@ build() { # $1 device
 run() { # $1 device, $2 role, $3 email, $4 peer name
   local scheme destination
   scheme="$(scheme_for "$1")"; destination="$(destination_for "$1")"
-  TEST_RUNNER_SH_CALL_PAIR_ROLE="$2" TEST_RUNNER_SH_CALL_PAIR_EMAIL="$3" \
+  TEST_RUNNER_SH_CALL_PAIR_ROLE="$2" TEST_RUNNER_SH_CALL_PAIR_EMAIL="$3" TEST_RUNNER_SH_CALL_PAIR_ANSWER="$answer" \
   TEST_RUNNER_SH_CALL_PAIR_PASSWORD="$SH_CALL_PAIR_PASSWORD" TEST_RUNNER_SH_CALL_PAIR_PEER_NAME="$4" \
     xcodebuild test-without-building -project apple/SocialHub.xcodeproj -scheme "$scheme" -destination "$destination" \
     -derivedDataPath "apple/build/call-pair/derived-$scheme" -only-testing:"$(only_for "$1")" \

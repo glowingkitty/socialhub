@@ -4,7 +4,10 @@
 // the answering device rings and answers (also a Mac, whose sandbox blocked WebRTC's sockets),
 // the caller's video reaches the other side, the answering side turns its camera on mid-call
 // (it crashed in the camera capturer) and the caller sees it, and after the hang up both screens
-// say "Call ended" and close by themselves.
+// say "Call ended" and close by themselves. With SH_CALL_PAIR_ANSWER=lockscreen (iPhone or iPad
+// callee) the device locks first and the call is answered on the lock screen through CallKit;
+// both sides then check that audio flows both ways (owner, 13 Dec 2026: no audio after a CallKit
+// answer), from the call screen's test-only probe `call-audio-flow`.
 //
 // Off unless the runner's environment has SH_CALL_PAIR_ROLE=caller|callee (xcodebuild:
 // TEST_RUNNER_SH_CALL_PAIR_ROLE), with TEST_RUNNER_SH_CALL_PAIR_EMAIL / _PASSWORD for this
@@ -101,8 +104,15 @@ final class LiveCallPairUITests: XCTestCase {
         shot(app, "2-calling")
         // Connected: the timer runs.
         let status = app.staticTexts["call-status"]
-        XCTAssertTrue(status.wait(for: \.label, toMatch: "^0:\\d\\d$", timeout: 120), "\(role): connected (\(status.label))")
+        XCTAssertTrue(status.wait(for: \.label, toMatch: "^0:\\d\\d", timeout: 120), "\(role): connected (\(status.label))")
         shot(app, "3-connected")
+        assertAudioFlows(app)
+        if env["SH_CALL_PAIR_ANSWER"] == "lockscreen" {
+            // The other side hangs up after its own audio check; no camera step.
+            wait(app.staticTexts["Call ended"], 180, "Call ended")
+            XCTAssertTrue(any(app, "call-screen").waitForNonExistence(timeout: 5), "\(role): the screen closed by itself")
+            return
+        }
         // The other side turns its camera on mid-call: its picture arrives here.
         wait(any(app, "call-remote-camera"), 120, "the other side's camera")
         shot(app, "4-both-cameras")
@@ -112,10 +122,34 @@ final class LiveCallPairUITests: XCTestCase {
         XCTAssertTrue(any(app, "call-screen").waitForNonExistence(timeout: 5), "\(role): the screen closed by itself")
     }
 
+    /// Seconds captured with energy and seconds played, both growing: audio flows both ways here.
+    private func assertAudioFlows(_ app: XCUIApplication) {
+        let probe = app.descendants(matching: .any)["call-audio-flow"]
+        wait(probe, 30, "the audio probe")
+        func read() -> (Double, Double, Double) {
+            var out: [String: Double] = [:]
+            for part in ((probe.value as? String) ?? "").split(separator: " ") {
+                let kv = part.split(separator: "=")
+                if kv.count == 2 { out[String(kv[0])] = Double(kv[1]) ?? 0 }
+            }
+            return (out["captured"] ?? 0, out["energy"] ?? 0, out["played"] ?? 0)
+        }
+        let first = read()
+        Thread.sleep(forTimeInterval: 6)
+        let later = read()
+        XCTAssertGreaterThan(later.0 - first.0, 3, "\(role): the microphone captures (\(probe.value ?? ""))")
+        XCTAssertGreaterThan(later.1, 0, "\(role): the microphone hears something")
+        XCTAssertGreaterThan(later.2 - first.2, 3, "\(role): the other side's audio plays (\(probe.value ?? ""))")
+    }
+
     /// Answers (voice first), sees the caller's video, turns the camera on, then hangs up.
     private func answer(_ app: XCUIApplication) throws {
         let accept = app.buttons["call-accept-voice"]
         #if os(iOS)
+        if env["SH_CALL_PAIR_ANSWER"] == "lockscreen" {
+            try answerOnLockScreen(app)
+            return
+        }
         // On iPhone and iPad CallKit may show the system's incoming banner instead of the sheet.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let deadline = Date().addingTimeInterval(240)
@@ -144,6 +178,43 @@ final class LiveCallPairUITests: XCTestCase {
         XCTAssertTrue(any(app, "call-screen").waitForNonExistence(timeout: 5), "\(role): the screen closed by itself")
     }
 }
+
+#if os(iOS)
+extension LiveCallPairUITests {
+    /// Lock the device, let the call ring on the lock screen, answer it through CallKit, check
+    /// audio both ways, then unlock into the app and hang up.
+    fileprivate func answerOnLockScreen(_ app: XCUIApplication) throws {
+        let device = XCUIDevice.shared
+        // No public lock in XCUITest: the test bundle's private selector (never in the app).
+        let lock = NSSelectorFromString("pressLockButton")
+        try XCTSkipUnless(device.responds(to: lock), "this Xcode cannot lock the device")
+        device.perform(lock)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deadline = Date().addingTimeInterval(240)
+        var answered = false
+        while Date() < deadline, !answered {
+            let slider = springboard.sliders.firstMatch
+            if springboard.buttons["Accept"].exists { springboard.buttons["Accept"].tap(); answered = true }
+            else if slider.exists { slider.adjust(toNormalizedSliderPosition: 1); answered = true }
+            else { Thread.sleep(forTimeInterval: 1) }
+        }
+        XCTAssertTrue(answered, "\(role): the call rang on the lock screen")
+        add({ let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "call-pair-\(role)-lockscreen-answered"; a.lifetime = .keepAlways; return a }())
+        // Audio while still locked: the caller checks its side at the same time.
+        Thread.sleep(forTimeInterval: 8)
+        // Into the app (unlocks with no passcode on the test device), then the probe.
+        app.activate()
+        let status = app.staticTexts["call-status"]
+        XCTAssertTrue(status.wait(for: \.label, toMatch: "^\\d+:\\d\\d", timeout: 60), "\(role): connected (\(status.label))")
+        XCTAssertFalse(status.label.contains("muted"), "\(role): not muted after the answer (\(status.label))")
+        assertAudioFlows(app)
+        shot(app, "4-lockscreen-call")
+        app.buttons["call-end"].tap()
+        wait(app.staticTexts["Call ended"], 10, "Call ended")
+        XCTAssertTrue(any(app, "call-screen").waitForNonExistence(timeout: 5), "\(role): the screen closed by itself")
+    }
+}
+#endif
 
 private extension XCUIElement {
     /// Polls `keyPath` until it matches `pattern` (a regular expression).

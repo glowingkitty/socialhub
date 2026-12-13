@@ -63,7 +63,7 @@ enum AudioSessionGate {
     }
 
     private static func configureAmbientIfIdle() {
-        guard activeUse == nil, !callActive else { return }
+        guard activeUse == nil, !callActive, !callPending else { return }
         let session = AVAudioSession.sharedInstance()
         guard session.category != .ambient || session.mode != .default else { return }
         try? session.setCategory(.ambient, mode: .default)
@@ -74,6 +74,16 @@ enum AudioSessionGate {
             callActive = active
             if !active { configureAmbientIfIdle() }
         }
+    }
+
+    /// A call is being started or answered (CallKitController set its category, CallKit has not
+    /// activated the session yet): nothing here may switch back to ambient meanwhile (owner,
+    /// 13 Dec 2026: a call answered on the lock screen had an ambient session, no audio).
+    nonisolated(unsafe) private static var callPending = false
+    static func setCallPending(_ pending: Bool) {
+        // Marked before the caller sets the call category, so an ambient switch queued earlier
+        // cannot undo it; cleared asynchronously.
+        if pending { queue.sync { callPending = true } } else { queue.async { callPending = false; configureAmbientIfIdle() } }
     }
     #endif
 
