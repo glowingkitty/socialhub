@@ -20,7 +20,7 @@ struct BottomNav: View {
     static let splitWidth: CGFloat = 256
 
     var body: some View {
-        let obscured = model.section == .addContact || model.communitySheet != nil
+        let obscured = model.sectionModalOpen || model.section == .addContact || model.communitySheet != nil
         HStack(spacing: 0) {
             ForEach(AppSection.tabs) { item in
                 let current = item == active

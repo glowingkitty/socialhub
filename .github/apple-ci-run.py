@@ -11,7 +11,7 @@ EARLY_UI_TESTS = {
         "ChatsUITests/testComposerDocksToTheSoftwareKeyboard",
         "CrosspostUITests/testOwnPostDetailsShowsAccountPlatformOpenAndUnfinishedDelivery",
         "LoginFormUITests/testProfileImageOpensLoginAndBackKeepsDraft",
-        "ChatFilesUITests/testDocumentPreviewsAndRasterizedSVG",
+        "ChatFilesUITests/testPDFCardAndViewer",
         "EventsUITests/testAddEvent",
         "EventsUITests/testAddSpaceLocationAndInterestsStartEmptyAndCompact",
         "EventsUITests/testSignedOutCreationShowsAccountPrompt",

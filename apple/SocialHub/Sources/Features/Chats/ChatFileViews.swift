@@ -445,6 +445,11 @@ struct FileRowView: View {
     private var name: String { item.filename ?? ChatMediaLogic.filename(message, index: index, mime: item.mime) }
     private var isPdf: Bool { ChatFilesLogic.isPdf(item) }
     private var canPreview: Bool { isPdf || item.thumbnail == true }
+    private var fileDetails: String {
+        [item.size.map(ChatFilesLogic.format), item.pages.map { L10n.Chats.pageCount(count: $0) },
+         ChatFilesLogic.risk(name) != nil ? L10n.Chats.checkBeforeOpening : nil]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
     private var requiresExplicitOpen: Bool { CommunityReviewPolicy.protects(chat, message) }
     @State private var openedUnchecked = false
 
@@ -521,8 +526,7 @@ struct FileRowView: View {
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(name).font(.lexend(13.6, .medium)).foregroundStyle(theme.ink).lineLimit(1).truncationMode(.middle)
-                        Text([item.size.map(ChatFilesLogic.format), item.pages.map { L10n.Chats.pageCount(count: $0) }, ChatFilesLogic.risk(name) != nil ? L10n.Chats.checkBeforeOpening : nil]
-                            .compactMap { $0 }.joined(separator: " · "))
+                        Text(fileDetails)
                             .font(.lexend(11.2)).foregroundStyle(theme.muted)
                     }
                     Spacer(minLength: 0)
@@ -531,6 +535,7 @@ struct FileRowView: View {
             .buttonStyle(.pressableFlat)
             .disabled(!canPreview)
             .accessibilityLabel(canPreview ? "Open \(name)" : "\(name), \(item.size.map(ChatFilesLogic.format) ?? "file")")
+            .accessibilityValue(canPreview ? fileDetails : "")
             .accessibilityIdentifier("chat-file-\(index)")
             if let exportURL {
                 ShareLink(item: exportURL) {

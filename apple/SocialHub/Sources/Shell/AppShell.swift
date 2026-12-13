@@ -710,13 +710,15 @@ struct AppShell: View {
                 .allowsHitTesting(!hidden)
                 .accessibilityHidden(hidden)
                 .padding(.bottom, wide ? 4 : 0)
-            FloatingButtons(section: section, visible: showFabs, collapsed: collapsed,
-                            wide: wide, split: paneOpen,
-                            expand: revealControls, addVisible: model.section != .posts || model.topRoute?.hasProfileControls != true,
-                            onAdd: add)
-                .accessibilityHidden(model.section == .addContact || model.communitySheet != nil)
-                .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12)
-                .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
+            if showFabs {
+                FloatingButtons(section: section, visible: true, collapsed: collapsed,
+                                wide: wide, split: paneOpen,
+                                expand: revealControls, addVisible: model.section != .posts || model.topRoute?.hasProfileControls != true,
+                                onAdd: add)
+                    .accessibilityHidden(model.sectionModalOpen || model.section == .addContact || model.communitySheet != nil)
+                    .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12)
+                    .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
+            }
         }
         .environment(\.shellControlInteraction, controlInteraction)
         .padding(.bottom, navBottom - (wide ? 4 : 0))
