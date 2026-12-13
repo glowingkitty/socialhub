@@ -7,18 +7,14 @@ final class PostAudioUITests: XCTestCase {
                                "-SHAppearance", "light", "-SHTestVoice", "-SHTestTranscriber"]
         app.launch()
 
-        let more = app.buttons["post-more"]
-        XCTAssertTrue(more.waitForExistence(timeout: 10))
-        more.click()
         let record = app.buttons["post-record-audio"]
-        XCTAssertTrue(record.waitForExistence(timeout: 5))
+        XCTAssertTrue(record.waitForExistence(timeout: 10))
         record.click()
-        let start = app.buttons["post-audio-record"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        snapshot(app, "mac-light-post-audio-recorder")
-        start.click()
+        let stop = app.buttons["post-audio-record"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["post-audio-elapsed"].waitForExistence(timeout: 5))
-        start.click()
+        snapshot(app, "mac-light-post-audio-recorder")
+        stop.click()
 
         let draft = app.descendants(matching: .any)["post-audio-transcript"].firstMatch
         XCTAssertTrue(draft.waitForExistence(timeout: 10))

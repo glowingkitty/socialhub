@@ -650,6 +650,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         let input = element(app, "post-text-input")
         waitFor(input)
         typeText(into: input, "Workshop plans")
+        app.buttons["post-more"].tap()
         let addMedia = app.buttons["post-add-media"]
         waitFor(addMedia)
         addMedia.tap()
@@ -676,6 +677,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         waitFor(create)
         create.tap()
         waitFor(element(app, "post-create-sheet"))
+        app.buttons["post-more"].tap()
         let add = app.buttons["post-add-media"]
         waitFor(add)
         add.tap()

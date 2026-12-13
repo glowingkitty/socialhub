@@ -60,7 +60,7 @@ final class PostsDiscoveryUITests: XCTestCase {
             XCTAssertFalse(app.buttons["older-own-posts"].exists)
             XCTAssertFalse(app.staticTexts["Your posts"].exists)
             XCTAssertFalse(element(app, "post-demo-post-balcony-morning").exists)
-            XCTAssertFalse(app.buttons["share-post"].isEnabled)
+            XCTAssertFalse(app.buttons["share-post"].exists)
             snapshot(window, "mac-\(appearance)-posts-composer")
 
             app.buttons["toggle-grid"].click()
@@ -85,8 +85,13 @@ final class PostsDiscoveryUITests: XCTestCase {
 
             let fromPosts = "I’ll bring a spare lamp to the repair meetup."
             app.buttons["add-fab"].click()
-            field.typeText(fromPosts)
-            app.buttons["share-post"].click()
+            let sheet = element(app, "post-create-sheet")
+            XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+            let sheetField = element(sheet, "post-text-input")
+            sheetField.click()
+            sheetField.typeText(fromPosts)
+            sheet.buttons["share-post"].click()
+            XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
             let pane = element(app, "context-pane")
             XCTAssertTrue(latestRow(app, containing: fromPosts).waitForExistence(timeout: 5))
             XCTAssertFalse(pane.exists)
@@ -129,6 +134,7 @@ final class PostsDiscoveryUITests: XCTestCase {
             let app = launch(appearance, extra: ["-SHTestPostPhoto"])
             let window = app.windows.firstMatch
             XCTAssertTrue(window.waitForExistence(timeout: 10))
+            app.buttons["post-more"].click()
             app.buttons["post-add-media"].click()
             XCTAssertTrue(element(app, "post-media-preview").waitForExistence(timeout: 5))
             snapshot(window, "mac-\(appearance)-posts-composer-attachment")

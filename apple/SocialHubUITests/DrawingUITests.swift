@@ -40,6 +40,7 @@ final class DrawingUITests: SocialHubUITestCase {
         app.buttons["chat-christopher"].tap()
         let notificationPrompt = app.buttons["notification-ask-not-now"]
         if notificationPrompt.exists { notificationPrompt.tap() }
+        app.buttons["chat-add"].tap()
         let sketch = app.buttons["chat-add-sketch"]
         waitFor(sketch)
         XCTAssertTrue(sketch.isEnabled, "The fixture chat should allow a sketch")
@@ -73,6 +74,7 @@ final class DrawingUITests: SocialHubUITestCase {
         app.buttons["chat-christopher"].tap()
         let notificationPrompt = app.buttons["notification-ask-not-now"]
         if notificationPrompt.exists { notificationPrompt.tap() }
+        app.buttons["chat-add"].tap()
         let sketch = app.buttons["chat-add-sketch"]
         waitFor(sketch)
         sketch.tap()
@@ -97,6 +99,7 @@ final class DrawingUITests: SocialHubUITestCase {
         XCTAssertFalse(add.isEnabled, "Pinching should leave only the original stroke in history")
 
         app.buttons["Cancel"].tap()
+        app.buttons["chat-add"].tap()
         waitFor(sketch)
         sketch.tap()
         waitFor(app.buttons["Thick pen"])
@@ -109,6 +112,9 @@ final class DrawingUITests: SocialHubUITestCase {
         let app = launch(section: "chats")
         waitFor(app.buttons["chat-christopher"])
         app.buttons["chat-christopher"].tap()
+        let notificationPrompt = app.buttons["notification-ask-not-now"]
+        if notificationPrompt.exists { notificationPrompt.tap() }
+        app.buttons["chat-add"].tap()
         app.buttons["chat-add-sketch"].tap()
         waitFor(canvas(app))
         snapshot(app, "\(device)-light-chat-sketch-editor")
