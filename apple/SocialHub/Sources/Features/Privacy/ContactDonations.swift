@@ -24,7 +24,7 @@ enum ContactDonations {
                                  contactIdentifier: nil, customIdentifier: entry.id)
         let intent: INIntent
         if let call {
-            intent = INStartCallIntent(callRecordFilter: nil, callRecordToCallBack: .unknown, audioRoute: .unknown,
+            intent = INStartCallIntent(callRecordFilter: nil, callRecordToCallBack: nil, audioRoute: .unknown,
                                        destinationType: .normal, contacts: [recipient],
                                        callCapability: call == .video ? .videoCall : .audioCall)
         } else {

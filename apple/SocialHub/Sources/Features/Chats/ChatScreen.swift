@@ -310,7 +310,7 @@ struct ChatScreen: View {
             viewer = nil
             textSelection = nil
             selection = nil
-            controls = nil
+            showControls(nil)
         }
         .onChange(of: infoOpen) { _, open in if open { stopPlayback(in: conversationId) } }
         .onDisappear {
