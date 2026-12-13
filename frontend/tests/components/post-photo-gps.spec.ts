@@ -43,7 +43,7 @@ test("a locally attached GPS photo biases search and the upload variants lose Ex
   }));
   const photo = Buffer.concat([plain.subarray(0, 2), gpsExif(), plain.subarray(2)]);
 
-  await page.locator('.post-composer input[type="file"][multiple]').setInputFiles({
+  await page.locator('.post-composer input[data-post-photos]').setInputFiles({
     name: "geotagged.jpg", mimeType: "image/jpeg", buffer: photo,
   });
   await expect(page.locator(".composer-media-preview")).toHaveCount(1);

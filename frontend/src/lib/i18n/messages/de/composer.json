@@ -76,6 +76,8 @@
   "mediaFlaggedFix": "{count, plural, one {Entferne es, um zu posten.} other {Entferne sie, um zu posten.}}",
   "a11yTools": "Anhänge und Sichtbarkeit",
   "a11yAddMedia": "Fotos, Video oder Dokumente hinzufügen",
+  "photos": "Fotos",
+  "file": "Datei",
   "a11yTakePhoto": "Foto oder Video aufnehmen",
   "a11yAddSketch": "Skizze hinzufügen",
   "a11yAddLocation": "Ort hinzufügen",

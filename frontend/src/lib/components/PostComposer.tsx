@@ -26,7 +26,7 @@ import { useGuestAccount } from "#lib/backend/guest";
 import type { MediaAiCheck, MediaUploadState, ModerationStanding, PostModeration, PublishAudience, PublishProgress, PublishResult } from "#lib/backend/types";
 import { AiLabel } from "./MediaBadges";
 import { addLocalPost, demo, markPostPublished, notify } from "#lib/demo";
-import { MAX_POST_IMAGES, POST_MEDIA_ACCEPT, isPostVideo, mediaDuration, preparePostMedia, type PreparedPostMedia } from "#lib/demo-post-media";
+import { MAX_POST_IMAGES, POST_FILE_ACCEPT, POST_PHOTOS_ACCEPT, isPostVideo, mediaDuration, preparePostMedia, type PreparedPostMedia } from "#lib/demo-post-media";
 import { cityAt, cityPoint, knownCity } from "#lib/places";
 import { cityLocation, countryLocation, exactLocation, locationChoices, postLocation } from "#lib/post-location";
 import { nameSpot } from "#lib/post-place-name";
@@ -265,7 +265,8 @@ let firstDraftLoad = true;
 
 export default function PostComposer({ onPublished, preview, shareReference }: Props) {
   const id = useId();
-  const input = useRef<HTMLInputElement>(null);
+  const files = useRef<HTMLInputElement>(null);
+  const photos = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const mounted = useRef(false);
@@ -1437,11 +1438,13 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         {flaggedMedia.reason} {t("composer.mediaFlaggedFix", { count: flaggedCount })}
       </p>}
       <div className="composer-tools" role="group" aria-label={t("composer.a11yTools")}>
-        <input ref={input} hidden type="file" accept={POST_MEDIA_ACCEPT} multiple onChange={chooseFiles} />
+        <input ref={photos} hidden type="file" accept={POST_PHOTOS_ACCEPT} multiple data-post-photos onChange={chooseFiles} />
+        <input ref={files} hidden type="file" accept={POST_FILE_ACCEPT} multiple data-post-files onChange={chooseFiles} />
         {/* Photo and video: iOS Safari opens the camera with both modes for this accept list. */}
         <input ref={camera} hidden type="file" accept="image/*,video/*" capture="environment" onChange={chooseFiles} />
         <ComposerActionRow open={more} onOpen={setMore} disabled={locked} actions={[
-          { icon: "attachment", label: t("composer.a11yAddMedia"), disabled: working, run: () => { state.picker = ""; input.current?.click(); } },
+          { icon: "photos", label: t("composer.photos"), disabled: working, run: () => { state.picker = ""; photos.current?.click(); } },
+          { icon: "file", label: t("composer.file"), disabled: working, run: () => { state.picker = ""; files.current?.click(); } },
           { icon: "poll", label: t(state.poll ? "posts.pollPoll" : "posts.pollAdd"), disabled: working, run: () => {
             state.picker = "";
             state.poll ??= { questions: [blankQuestion()] };

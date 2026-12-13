@@ -1285,6 +1285,7 @@ export interface MessageParams {
   "composer.errorShare": undefined;
   "composer.errorStorage": undefined;
   "composer.errorUpload": undefined;
+  "composer.file": undefined;
   "composer.fileOpenFailed": undefined;
   "composer.findingCity": undefined;
   "composer.held": undefined;
@@ -1350,6 +1351,7 @@ export interface MessageParams {
   "composer.photoTools": undefined;
   "composer.photoUnreadable": undefined;
   "composer.photoWarmth": undefined;
+  "composer.photos": undefined;
   "composer.photosAndVideos": undefined;
   "composer.pictureTooDetailed": undefined;
   "composer.pinHint": undefined;

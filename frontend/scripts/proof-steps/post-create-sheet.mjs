@@ -7,7 +7,7 @@ export default async function postCreateSheet(page, { caption, checkpoint }) {
   await expect(field).toBeVisible();
   caption("Start a draft and add a document in the inline composer.");
   await field.pressSequentially("Workshop plans", { delay: 50 });
-  await form.locator("input[type=file][multiple]").setInputFiles(documentFiles[0]);
+  await form.locator("input[data-post-files]").setInputFiles(documentFiles[0]);
   await expect(form.getByAltText("Photo preview")).toBeVisible();
   await checkpoint("inline");
 

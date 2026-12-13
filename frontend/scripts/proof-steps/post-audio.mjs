@@ -22,7 +22,7 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   const composer = page.locator("[data-post-composer]");
   const withVideo = process.argv.includes("post-audio-video");
   if (withVideo) {
-    await composer.locator("input[type=file][multiple]").setInputFiles({
+    await composer.locator("input[data-post-photos]").setInputFiles({
       name: "workshop.mp4", mimeType: "video/mp4",
       buffer: readFileSync(new URL("../../tests/fixtures/video/h264.mp4", import.meta.url)),
     });

@@ -240,6 +240,7 @@ export default function MessageComposer(props: Props) {
   const panelMountedRef = useLocalValue(false);
   const sendingRef = useLocalValue(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   // The camera button (next to the emoji button, left of the microphone): hidden without a camera.
   const [cameraKind, setCameraKind] = useState<CameraAvailability>("none");
@@ -661,10 +662,11 @@ export default function MessageComposer(props: Props) {
   const pollReady = poll.questions.every(({ prompt, options }) =>
     prompt.trim() && options.length >= 2 && options.every((option) => option.trim()));
   const chatActions: ComposerAction[] = [
-    { icon: "attachment", label: t(onSendFile ? "chats.a11yAttachFile" : "chats.a11yAttachLocalFile"),
-      unavailable: !!attachLockedReason, run: () => {
-      if (attachLockedReason) showHint();
-      else fileInputRef.current?.click();
+    { icon: "photos", label: t("composer.photos"), unavailable: !!attachLockedReason, run: () => {
+      if (attachLockedReason) showHint(); else photoInputRef.current?.click();
+    } },
+    { icon: "file", label: t("composer.file"), unavailable: !!attachLockedReason, run: () => {
+      if (attachLockedReason) showHint(); else fileInputRef.current?.click();
     } },
     ...(props.mentions ? [
       { icon: "location" as const, label: t("chats.sharePlace"), run: () => { setSharedPlace(null); setInlinePanel("location"); } },
@@ -809,6 +811,8 @@ export default function MessageComposer(props: Props) {
           className="file"
           data-component="MessageComposer"
         />
+        <input ref={photoInputRef} type="file" accept="image/*,video/*" multiple={!!onSendFile} hidden
+          onChange={attach} disabled={disabled || sendingRef.current || !!attachLockedReason} />
         {/* Phones without a live camera view: the system camera (photo or video). */}
         <input ref={cameraInputRef} type="file" accept="image/*,video/*" capture="environment" hidden
           aria-label={t("chats.a11ySystemCamera")} onChange={attach} data-component="MessageComposer" />

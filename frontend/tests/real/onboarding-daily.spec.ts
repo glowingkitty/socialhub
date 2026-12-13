@@ -91,7 +91,7 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     await profile.getByRole("button", { name: "Message", exact: true }).click();
 
     await guest.locator(".composer-action-toggle").click();
-    const attach = guest.getByRole("button", { name: "Attach a file" });
+    const attach = guest.getByRole("button", { name: "File" });
     await expect(attach).toHaveAttribute("aria-disabled", "true");
     await attach.click({ force: true });
     await expect(guest.locator(".attach-hint.shown")).toHaveText("Create a free account to send photos and files");

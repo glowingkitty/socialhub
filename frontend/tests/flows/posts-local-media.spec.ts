@@ -69,7 +69,7 @@ async function deliverImage(page: Page, eventType: 'drop' | 'paste', target: str
 const composerOn = (page: Page) => page.locator('#main-content [data-post-composer]');
 const pinOn = (page: Page) => page.locator('#main-content [data-pinned-post]');
 const postButton = (page: Page) => composerOn(page).getByRole('button', { name: 'Post', exact: true });
-const inputOn = (page: Page) => composerOn(page).locator('input[type=file][multiple]');
+const inputOn = (page: Page) => composerOn(page).locator('input[data-post-photos]');
 
 test('generated JPEG and PNG are prepared, posted locally, shown in grid and kept until reset', async ({ page }) => {
   const outgoing: string[] = [];

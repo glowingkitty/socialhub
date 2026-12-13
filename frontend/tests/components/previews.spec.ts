@@ -16,7 +16,7 @@ test('bare MessageComposer renders its field and attach button', async ({ page }
   await preview(page, 'MessageComposer');
   await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible();
   await page.locator('.composer-action-toggle').click();
-  await expect(page.getByRole('button', { name: 'Attach a local file', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'File', exact: true })).toBeVisible();
   await page.locator('.composer-action-toggle').click();
   await expect(page.getByText('Enter to send')).toHaveCount(0);
   expect(errors).toEqual([]);

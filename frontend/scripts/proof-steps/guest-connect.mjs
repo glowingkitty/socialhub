@@ -73,7 +73,7 @@ export default async function steps(page, { device, caption, checkpoint }) {
     await checkpoint("connected");
     await page.locator(".people-grid").getByText(friend, { exact: true }).first().click();
     await page.getByRole("region", { name: "Profile details" }).getByRole("button", { name: "Message", exact: true }).click();
-    await page.getByRole("button", { name: "Attach a file" }).click({ force: true });
+    await page.getByRole("button", { name: "File" }).click({ force: true });
     caption("Files are for accounts; guests send end-to-end encrypted text.");
     await pause(page, 1200);
     await page.getByRole("textbox", { name: "Message", exact: true }).pressSequentially("Hi! Nice to meet you", { delay: 40 });

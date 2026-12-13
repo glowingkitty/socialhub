@@ -43,7 +43,9 @@ export interface PreparedPostMedia {
 
 import { isSvgFile, svgImageSource } from "./svg-attachments";
 
-export const POST_MEDIA_ACCEPT = ".pdf,.doc,.docx,.docm,.xls,.xlsx,.xlsm,.xlsb,.csv,.tsv,.txt,.md,.markdown,.ppt,.pptx,.pptm,.odt,.ods,.odp,.rtf,image/svg+xml,.svg,image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/webm,video/quicktime,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.m4v";
+export const POST_FILE_ACCEPT = ".pdf,.doc,.docx,.docm,.xls,.xlsx,.xlsm,.xlsb,.csv,.tsv,.txt,.md,.markdown,.ppt,.pptx,.pptm,.odt,.ods,.odp,.rtf,image/svg+xml,.svg";
+export const POST_PHOTOS_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/webm,video/quicktime,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.webm,.mov,.m4v";
+export const POST_MEDIA_ACCEPT = `${POST_FILE_ACCEPT},${POST_PHOTOS_ACCEPT}`;
 
 function dimensions(width: number, height: number, maxEdge: number) {
   const scale = Math.min(1, maxEdge / Math.max(width, height));

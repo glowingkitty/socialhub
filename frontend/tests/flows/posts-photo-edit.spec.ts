@@ -18,7 +18,7 @@ async function photo(page: Page) {
 test('a photo previewed, cropped square and made black and white in the composer is posted as edited', async ({ page }) => {
   await page.goto('/#posts');
   const composer = page.locator('#main-content [data-post-composer]');
-  await composer.locator('input[type=file][multiple]').setInputFiles(await photo(page));
+  await composer.locator('input[data-post-photos]').setInputFiles(await photo(page));
   await expect(composer.getByAltText('Photo preview')).toHaveCount(1);
 
   await composer.getByRole('button', { name: 'Open photo preview' }).click();

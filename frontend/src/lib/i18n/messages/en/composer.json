@@ -76,6 +76,8 @@
   "mediaFlaggedFix": "{count, plural, one {Remove it to post.} other {Remove them to post.}}",
   "a11yTools": "Post attachments and audience",
   "a11yAddMedia": "Add photos, video or documents",
+  "photos": "Photos",
+  "file": "File",
   "a11yTakePhoto": "Take a photo or video",
   "a11yAddSketch": "Add a sketch",
   "a11yAddLocation": "Add location",

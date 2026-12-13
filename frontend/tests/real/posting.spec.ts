@@ -257,11 +257,11 @@ test('public PDF and Office posts expose preview images and explicit file downlo
   await composer.getByRole('textbox', { name: 'Your post' }).fill('Here is the workshop schedule.');
   await composer.getByRole('button', { name: /^Audience:/ }).click();
   await composer.getByRole('button', { name: 'Everyone', exact: true }).click();
-  await composer.locator('input[type=file][multiple]').setInputFiles({
+  await composer.locator('input[data-post-files]').setInputFiles({
     ...documentFiles[1], name: 'Blocked.docm',
   });
   await expect(composer.getByRole('alert')).toContainText('macro-free Office');
-  await composer.locator('input[type=file][multiple]').setInputFiles(documentFiles);
+  await composer.locator('input[data-post-files]').setInputFiles(documentFiles);
   await expect(composer.getByAltText('Photo preview')).toHaveCount(3);
   const published = page.waitForResponse((response) => response.url() === API_URL + '/posts' && response.request().method() === 'POST');
   await composer.getByRole('button', { name: 'Post', exact: true }).click();

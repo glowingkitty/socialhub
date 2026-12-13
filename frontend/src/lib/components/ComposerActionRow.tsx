@@ -5,7 +5,7 @@ import MentionIcon from "./MentionIcon";
 import { EditorIconSvg } from "./PhotoEditorIcons";
 import "./ComposerActionRow.css";
 
-type ActionIcon = "attachment" | "location" | "poll" | "sketch" | "project" | "schedule" | "camera" | "microphone" | "drafts";
+type ActionIcon = "photos" | "file" | "location" | "poll" | "sketch" | "project" | "schedule" | "camera" | "microphone" | "drafts";
 
 export interface ComposerAction {
   icon: ActionIcon;
@@ -20,11 +20,12 @@ export function ComposerActionIcon({ icon }: { icon: ActionIcon }) {
   if (icon === "project") return <MentionIcon kind="project" />;
   if (icon === "location") return <Icon name="spaces" width={18} height={20} />;
   if (icon === "camera") return <Icon name="camera" width={22} height={18} />;
-  if (icon === "attachment") return <Icon name="attachment" width={22} height={22} />;
+  if (icon === "file") return <Icon name="attachment" width={22} height={22} />;
   if (icon === "microphone") return <Icon name="microphone" width={14} height={20} />;
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="2" strokeLinecap="round" aria-hidden="true">
     {icon === "poll" ? <path d="M5 19v-5m7 5V5m7 14v-9" />
+      : icon === "photos" ? <><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="9" r="1" /><path d="m4 17 4-4 3 3 5-6 4 5" /></>
       : icon === "drafts" ? <><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v4h4M10 12h5m-5 4h5" /></>
       : <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>}
   </svg>;

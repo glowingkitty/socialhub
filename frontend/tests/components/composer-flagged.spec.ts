@@ -27,7 +27,7 @@ test('a flagged image is marked "Remove this image" with the reason; Post waits;
   await preview(page, 'PostComposer', 'flagImageOnPost');
   const form = page.getByRole('form', { name: 'Create a post' });
   const file = await photo(page);
-  await form.locator('input[type=file][multiple]').setInputFiles(file);
+  await form.locator('input[data-post-photos]').setInputFiles(file);
   await expect(form.getByAltText('Photo preview')).toHaveCount(1);
   const post = form.getByRole('button', { name: 'Post', exact: true });
   await post.click();
@@ -50,14 +50,14 @@ test('a flagged image is marked "Remove this image" with the reason; Post waits;
   await expect(post).toBeEnabled();
 
   // The same picture attached again is recognised on this device and never sent.
-  await form.locator('input[type=file][multiple]').setInputFiles(file);
+  await form.locator('input[data-post-photos]').setInputFiles(file);
   await expect(form.getByAltText('Photo preview')).toHaveCount(1);
   await expect(form.locator('.composer-media-preview[data-flagged]')).toHaveCount(1);
   await expect(post).toHaveCount(0);
   await form.getByRole('button', { name: 'Remove this image' }).click();
 
   // A different picture is fine.
-  await form.locator('input[type=file][multiple]').setInputFiles(await photo(page, '#e8b04a'));
+  await form.locator('input[data-post-photos]').setInputFiles(await photo(page, '#e8b04a'));
   await expect(form.getByAltText('Photo preview')).toHaveCount(1);
   await expect(form.locator('.composer-media-preview[data-flagged]')).toHaveCount(0);
   await expect(post).toBeEnabled();

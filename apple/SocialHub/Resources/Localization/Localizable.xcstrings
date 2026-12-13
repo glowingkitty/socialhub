@@ -22734,6 +22734,23 @@
         }
       }
     },
+    "composer.file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datei"
+          }
+        }
+      }
+    },
     "composer.fileOpenFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -23979,6 +23996,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wärme"
+          }
+        }
+      }
+    },
+    "composer.photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos"
           }
         }
       }

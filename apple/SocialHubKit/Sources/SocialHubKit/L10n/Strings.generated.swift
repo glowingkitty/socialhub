@@ -2588,6 +2588,8 @@ extension L10n {
         public static var errorStorage: String { L10n.string("composer.errorStorage", "This device is out of demo storage. Remove an attachment or reset demo data and try again.") }
         /// Couldn’t upload your media. Check your connection and press Post to try again.
         public static var errorUpload: String { L10n.string("composer.errorUpload", "Couldn’t upload your media. Check your connection and press Post to try again.") }
+        /// File
+        public static var file: String { L10n.string("composer.file", "File") }
         /// This file couldn’t be opened.
         public static var fileOpenFailed: String { L10n.string("composer.fileOpenFailed", "This file couldn’t be opened.") }
         /// Finding the city…
@@ -2718,6 +2720,8 @@ extension L10n {
         public static var photoUnreadable: String { L10n.string("composer.photoUnreadable", "This photo couldn’t be opened for editing.") }
         /// Warmth
         public static var photoWarmth: String { L10n.string("composer.photoWarmth", "Warmth") }
+        /// Photos
+        public static var photos: String { L10n.string("composer.photos", "Photos") }
         /// Photos and videos
         public static var photosAndVideos: String { L10n.string("composer.photosAndVideos", "Photos and videos") }
         /// This picture is too detailed to prepare. Try another one.

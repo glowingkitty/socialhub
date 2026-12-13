@@ -72,7 +72,7 @@ const composerDevices = ["iphone", "ipad", "mac"];
 const composerMeasure = [".post-composer", ".post-composer textarea", ".composer-tools", ".composer-audience", ".add-fab"];
 const composerFocusDraft = { fill: '#main-content .post-composer textarea', value: "A draft that stays" };
 const caption = "A colour study from my sketchbook.";
-const postMediaUpload = { upload: '#main-content .post-composer input[type="file"][multiple]', generatedPost: true, waitFor: ".composer-media-preview" };
+const postMediaUpload = { upload: '#main-content .post-composer input[data-post-photos]', generatedPost: true, waitFor: ".composer-media-preview" };
 const publishPost = { click: '#main-content .post-composer button[type="submit"]', waitFor: '[data-pinned-post][data-post-highlight]' };
 // "Your latest post" (5 Dec 2026; tests/flows/latest-own-post.spec.ts): a compact row above the
 // feed that opens the post in place (text-only: a sheet with the full card and its comments).
@@ -332,7 +332,7 @@ export const STATES = [
   { id: "post-create-sheet", hash: "posts", fresh: true, explicit: true, devices: composerDevices,
     steps: [
       { fill: '#main-content .post-composer textarea', value: 'Workshop plans' },
-      { upload: '[data-post-composer] input[type=file][multiple]', postDocument: true, waitFor: '[data-post-composer] img[alt="Photo preview"]' },
+      { upload: '[data-post-composer] input[data-post-files]', postDocument: true, waitFor: '[data-post-composer] img[alt="Photo preview"]' },
       { click: 'role=button[name="Create post"s]', waitFor: '.post-create-sheet [data-post-composer]' },
     ], measure: [".post-create-sheet", ...composerMeasure] },
   { id: "post-composer-collapsed", hash: "posts", fresh: true,
@@ -346,8 +346,8 @@ export const STATES = [
     measure: ["dialog.sketch-editor", ".drawing-surface", ".drawing-tools"] },
   { id: "post-document-viewer", hash: "posts", devices: composerDevices, fresh: true,
     steps: [
-      { click: 'role=button[name="Create post"s]', waitFor: '[data-post-composer] input[type=file][multiple]' },
-      { upload: '[data-post-composer] input[type=file][multiple]', postDocument: true, waitFor: '[data-post-composer] img[alt="Photo preview"]' },
+      { click: 'role=button[name="Create post"s]', waitFor: '[data-post-composer] input[data-post-files]' },
+      { upload: '[data-post-composer] input[data-post-files]', postDocument: true, waitFor: '[data-post-composer] img[alt="Photo preview"]' },
       { fill: '[data-post-composer] textarea', value: "Workshop files" },
       { click: '[data-post-composer] button:text-is("Post")', waitFor: '[data-pinned-post] [data-latest-thumb]' },
       { click: '[data-pinned-post] [data-latest-thumb]', waitFor: '.viewer-document' }
@@ -1250,7 +1250,7 @@ STATES.push(
   // `flagImageOnPost`, `flagTextOnPost`).
   { id: "post-composer-flagImageOnPost", path: "/dev/preview/PostComposer", query: { chrome: "0", variant: "flagImageOnPost" },
     devices: guestSocialDevices, explicit: true,
-    steps: [{ upload: '.post-composer input[type="file"][multiple]', generatedPost: true, waitFor: ".composer-media-preview" },
+    steps: [{ upload: '.post-composer input[data-post-photos]', generatedPost: true, waitFor: ".composer-media-preview" },
       { click: ".composer-submit", waitFor: ".composer-media-preview[data-flagged]" }],
     measure: [".post-composer", ".composer-media-preview[data-flagged]", ".composer-tile-flag-remove", ".composer-flag-note", ".composer-blocked", ".composer-submit"] },
   { id: "post-composer-flagTextOnPost", path: "/dev/preview/PostComposer", query: { chrome: "0", variant: "flagTextOnPost" },
