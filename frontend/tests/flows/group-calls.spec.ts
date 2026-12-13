@@ -48,14 +48,15 @@ test('a group voice call: members join, tiles, verify, leave, history lines', as
   await screen(page).getByRole('button', { name: 'Leave call' }).click();
   await expect(screen(page).getByRole('status').first()).toHaveText('Call ended');
 
-  // The history: "Group voice call started" then "Group voice call · … s", with the same spacing
-  // as message bubbles.
+  // The history: one card for the group call (Marco, 13 Dec 2026) with the start time and length,
+  // with the same spacing as message bubbles; no separate "started" line.
   const lines = log(page).locator('[data-system="call"]');
-  await expect(lines).toHaveCount(2);
-  await expect(lines.nth(0)).toContainText('Group voice call started');
-  await expect(lines.nth(1)).toContainText(/Group voice call · Outgoing · \d+ s/);
-  await expect(lines.nth(1)).toHaveAttribute('data-group', '');
-  const margin = await lines.nth(1).evaluate((el) => getComputedStyle(el).marginTop);
+  await expect(lines).toHaveCount(1);
+  await expect(lines.nth(0)).toHaveAttribute('data-component', 'CallCard');
+  await expect(lines.nth(0).locator('.call-card-head')).toHaveText(/^Group voice call · \d{1,2}:\d{2}(?:\s?[AP]M)? · \d+ s$/);
+  await expect(lines.nth(0)).toHaveAttribute('data-group', '');
+  await expect(log(page).getByText('Group voice call started')).toHaveCount(0);
+  const margin = await lines.nth(0).evaluate((el) => getComputedStyle(el).marginTop);
   expect(parseFloat(margin)).toBeGreaterThan(0);
 });
 
@@ -74,7 +75,7 @@ test('a group video call fills the three video seats; the others are audio only'
   await screen(page).getByRole('button', { name: 'Turn camera on' }).click();
   await expect(screen(page).locator('.group-tile video')).toHaveCount(3);
   await screen(page).getByRole('button', { name: 'Leave call' }).click();
-  await expect(log(page).locator('[data-system="call"]').last()).toContainText(/Group video call · Outgoing/);
+  await expect(log(page).locator('[data-system="call"]').last().locator('.call-card-head')).toHaveText(/^Group video call · /);
 });
 
 test('an incoming group call: the sheet, join with camera off, and Decline', async ({ page }) => {

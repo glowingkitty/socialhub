@@ -37,7 +37,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await page.getByRole("group", { name: "Call with Lena" }).getByRole("button", { name: /^Return to the call/ }).click();
   await pause(page, 1000);
   await screen(page).getByRole("button", { name: "End call" }).click();
-  caption("Hang up: “Video call started” and “Call ended · N s” in the history");
+  caption("Hang up: one card in the history with the start time and the length");
   await pause(page, 3600);
   await page.getByRole("button", { name: /^Open conversation with Lena(,|$)/ }).first().click().catch(() => {});
   await pause(page, 1600);

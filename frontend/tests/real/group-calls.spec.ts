@@ -210,9 +210,10 @@ test('three browsers: a relayed mesh voice call, frames encrypted per sender, sa
     await screen(b).getByRole('button', { name: 'Leave call' }).click();
     for (const p of [a, b, c]) {
       await openGroup(p);
-      const lines = messages(p).locator('[data-system="call"]');
-      await expect(lines.filter({ hasText: 'Group voice call started' })).toBeVisible(LONG);
-      await expect(lines.filter({ hasText: /^Group voice call · .*\d+ s/ })).toBeVisible(LONG);
+      // One card per call (Marco, 13 Dec 2026): start time and length, no separate "started" line.
+      const heads = messages(p).locator('[data-component="CallCard"] .call-card-head');
+      await expect(heads.filter({ hasText: /^Group voice call · \d{1,2}:\d{2}(?:\s?[AP]M)? · \d+ (?:s|min)/ })).toBeVisible(LONG);
+      await expect(messages(p).getByText('Group voice call started')).toHaveCount(0);
     }
     await expect(c.getByRole('button', { name: /^Join the voice call/ })).toHaveCount(0);
     captions.endStep('Carol and Alice leave; Bob is last out: every chat shows the group call and its length.');
