@@ -102,6 +102,10 @@ export default function CallScreen(props: CallScreenProps) {
   /** The greyed-out Transcribe toggle was tapped: the note says why and links to the app. */
   const [explain, setExplain] = useState(false);
   useEffect(() => {
+    // The keyboard never shows over the call (owner, 13 Dec 2026): a text field that still has
+    // focus (the chat's composer when returning to the call) lets go first.
+    const typing = document.activeElement;
+    if (typing instanceof HTMLElement && typing.closest("input, textarea, [contenteditable]")) typing.blur();
     (call.phase === "incoming" ? accept.current : hangup.current)?.focus();
   }, [call.phase === "incoming"]);
   useEffect(() => { if (menu) menuItem.current?.focus(); }, [menu]);
@@ -168,9 +172,7 @@ export default function CallScreen(props: CallScreenProps) {
             <ZoomableScreen stream={call.streams.screen} title={call.title} />
           ) : remoteCamera ? (
             <CallVideo stream={call.streams.camera} className="call-remote" label={t("calls.a11yRemoteCamera", { name: call.title })} />
-          ) : (
-            <img className="call-stage-avatar" src={avatar} alt="" />
-          )}
+          ) : null}
           {remoteScreen && remoteCamera ? <CallVideo stream={call.streams.camera} className="call-remote-tile" label={t("calls.a11yRemoteCamera", { name: call.title })} /> : null}
         </div>
       ) : null}
@@ -216,6 +218,9 @@ export default function CallScreen(props: CallScreenProps) {
         {active && call.relayed ? (
           <p className="call-relay"><CallIcon name="relay" size={16} /> {t("calls.relayed")}</p>
         ) : null}
+        {/* No picture from the other side in a video call: their photo sits in the free space
+            above the controls, as large as fits (owner, 13 Dec 2026: it was behind the controls). */}
+        {videoLayout && !remoteScreen && !remoteCamera ? <img className="call-centre-avatar" src={avatar} alt="" /> : null}
       </div>
       {call.camera && call.streams.local && !ended ? (
         <CallVideo stream={call.streams.local} mirrored={call.facing === "user"} className="call-preview" label={t("calls.a11yYourCamera")} />

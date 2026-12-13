@@ -353,7 +353,18 @@ html.call-open .nav-position { visibility: hidden; }
 .call-video { width: 100%; height: 100%; object-fit: cover; background: #0d0d0f; }
 .call-video.contain { object-fit: contain; }
 .call-video.mirrored { transform: scaleX(-1); }
-.call-stage-avatar { width: 160px; height: 160px; border-radius: 50%; object-fit: cover; opacity: 0.9; }
+/* In the column's free space (it shrinks with the room it gets, never under the controls). */
+.call-centre-avatar {
+  flex: 0 1 160px;
+  min-height: 0;
+  max-height: 160px;
+  aspect-ratio: 1;
+  width: auto;
+  margin-block: auto;
+  border-radius: 50%;
+  object-fit: cover;
+  opacity: 0.9;
+}
 .call-remote-tile { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 132px); inset-inline-start: 12px; width: 120px; height: 160px; border-radius: 16px; box-shadow: var(--shadow); }
 .call-preview {
   position: absolute;
@@ -367,7 +378,7 @@ html.call-open .nav-position { visibility: hidden; }
   z-index: 3;
 }
 @media (min-width: 720px) { .call-preview { width: 220px; height: 140px; } .call-remote-tile { width: 200px; height: 130px; } }
-.call-person.compact { justify-content: flex-start; gap: 2px; text-shadow: 0 1px 6px rgb(0 0 0 / 0.55); pointer-events: none; }
+.call-person.compact { justify-content: flex-start; min-height: 0; gap: 2px; text-shadow: 0 1px 6px rgb(0 0 0 / 0.55); pointer-events: none; }
 .call-person.compact h2 { font-size: 1.25rem; margin-top: 0; }
 .call-code.compact { padding: 6px 12px; width: auto; background: rgb(0 0 0 / 0.45); border-color: rgb(255 255 255 / 0.2); }
 .call-code.compact .call-code-emoji { font-size: 1.35rem; margin: 0 0 4px; gap: 10px; }
@@ -481,49 +492,56 @@ html[data-voice-pill] .call-pill { top: calc(env(safe-area-inset-top, 0px) + 46p
 @keyframes call-dot { 50% { opacity: 0.35; } }
 @keyframes call-pill-in { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translateX(-50%); } }
 
-/* Minimised, inside the call's chat: the header's compact control. */
+/* Minimised, inside the call's chat (owner, 13 Dec 2026): the call button's place and size, green,
+   a subtle pulsing ring, the running time just below (out of the row, so the header keeps its
+   height and the name keeps its room). */
 .call-header-control {
-  margin-inline-start: auto;
+  position: relative;
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 999px;
-  background: #1d1d1f;
-  color: #fff;
-  box-shadow: var(--button-shadow, var(--shadow));
+  align-self: center;
+  display: grid;
+  justify-items: center;
 }
-.call-header-time {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-.call-header-end {
-  width: 36px;
-  height: 36px;
+.call-header-return {
+  position: relative;
+  width: 2.75rem;
+  height: 2.75rem;
   display: grid;
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: #d93636;
+  background: #1f9d48;
   color: #fff;
+  box-shadow: var(--button-shadow, var(--shadow));
   cursor: pointer;
+  transition: transform 140ms ease;
 }
-.call-header-time:focus-visible, .call-header-end:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.call-header-return:active { transform: scale(0.94); }
+.call-header-return:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.call-header-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid #30d158;
+  pointer-events: none;
+  animation: call-header-ring 1.8s ease-out infinite;
+}
+/* Being transcribed: the ring takes the transcription colour (a constant reminder). */
+.call-header-ring.transcribing { border-color: var(--accent); }
+@keyframes call-header-ring { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.45); opacity: 0; } }
+.call-header-timer {
+  position: absolute;
+  top: calc(100% + 1px);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #1f9d48;
+  white-space: nowrap;
+  pointer-events: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  .call-pill, .call-pill-dot, .call-sharing-dot { animation: none; }
+  .call-pill, .call-pill-dot, .call-sharing-dot, .call-header-ring { animation: none; }
 }
 /* Five controls fit on one row on phones. */
 @media (max-width: 480px) {

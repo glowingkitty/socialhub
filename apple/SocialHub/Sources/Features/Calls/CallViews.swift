@@ -306,7 +306,25 @@ struct CallScreenView: View {
             .accessibilityLabel(L10n.Calls.a11yRemoteCamera(name: call.title))
             .accessibilityIdentifier("call-remote-camera")
         } else {
-            avatar(screen.shortLandscape ? 96 : 160).frame(maxWidth: .infinity, maxHeight: .infinity)
+            // No picture from the other side: the backdrop stays plain and their photo sits in the
+            // layout's centre area above the controls (`centre`), never behind them (owner, 13 Dec 2026).
+            Color.clear
+        }
+    }
+
+    /// The flexible area between the name and the controls. In a video call without the other
+    /// side's picture it holds their photo, as large as fits (up to 160 pt) so nothing overlaps
+    /// the controls or the lines under them at any size.
+    @ViewBuilder private func centre(video: Bool) -> some View {
+        if video, !call.remoteCamera, !call.remoteScreen {
+            GeometryReader { geo in
+                let side = min(screen.shortLandscape ? 96 : 160, geo.size.width, geo.size.height - 16)
+                if side >= 48 { avatar(side).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            }
+            .frame(minHeight: 0)
+            .accessibilityIdentifier("call-centre-avatar")
+        } else {
+            Spacer(minLength: 0)
         }
     }
 
@@ -414,7 +432,7 @@ struct CallScreenView: View {
                     }
                 }
                 .shadow(color: video ? .black.opacity(0.5) : .clear, radius: 4)
-                Spacer(minLength: 0)
+                centre(video: video)
                 if verifying, let code = call.code, !ended {
                     VStack(spacing: 6) {
                         Text(CallText.verify).font(.lexend(15, .semibold)).foregroundStyle(video ? .white : theme.ink)

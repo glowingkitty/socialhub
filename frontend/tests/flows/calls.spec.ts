@@ -53,10 +53,22 @@ test('voice call from the header: code, mute, minimise to the header control and
   await screen(page).getByRole('button', { name: 'Mute' }).click();
   await expect(screen(page).getByRole('button', { name: 'Unmute' })).toHaveAttribute('aria-pressed', 'true');
 
-  // Minimised in its chat: the header's call buttons become the running time and end call; no pill.
+  // Minimised in its chat (owner, 13 Dec 2026): the call button becomes one round green button
+  // in the same place and size, the running time just below it; no end button, no pill, and it
+  // leaves "…" and the name their room.
   await screen(page).getByRole('button', { name: 'Minimise call' }).click();
   await expect(headerControl(page)).toBeVisible();
   await expect(headerControl(page).getByRole('timer')).toHaveText(/^0:\d\d$/);
+  await expect(headerControl(page).getByRole('button')).toHaveCount(1);
+  await expect(page.locator('.chat-header').getByRole('button', { name: 'End call' })).toHaveCount(0);
+  const back = (await headerControl(page).getByRole('button', { name: /^Return to the call/ }).boundingBox())!;
+  expect(Math.abs(back.width - back.height)).toBeLessThan(1);
+  // "…" has the call button's size (both `.chat-call`).
+  const more = (await page.locator('.chat-header .chat-more').boundingBox())!;
+  expect(Math.abs(back.width - more.width)).toBeLessThan(1);
+  expect(more.x + more.width).toBeLessThanOrEqual(back.x + 0.5);
+  const name = (await page.locator('.chat-header .partner').boundingBox())!;
+  expect(name.x + name.width).toBeLessThanOrEqual(more.x + 0.5);
   await expect(page.getByRole('button', { name: 'Call Lena' })).toHaveCount(0);
   await expect(pill(page)).toHaveCount(0);
   await expect(page.locator('html.call-open')).toHaveCount(0);
@@ -77,9 +89,14 @@ test('voice call from the header: code, mute, minimise to the header control and
   await pill(page).click();
   await expect(headerControl(page)).toBeVisible();
   await expect(pill(page)).toHaveCount(0);
-  // The timer returns to the full-screen call.
+  // The timer returns to the full-screen call, and the keyboard (the composer's focus) goes away.
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  await composer.click();
+  await expect(composer).toBeFocused();
   await headerControl(page).getByRole('button', { name: /^Return to the call/ }).click();
   await expect(screen(page)).toBeVisible();
+  await expect(composer).not.toBeFocused();
+  expect(await page.evaluate(() => !!document.activeElement?.closest('input, textarea, [contenteditable]'))).toBe(false);
 
   await screen(page).getByRole('button', { name: 'End call' }).click();
   await expect(screen(page).getByRole('status')).toHaveText('Call ended');
@@ -150,6 +167,33 @@ test('a voice call becomes a video call with the camera button', async ({ page }
   await expect(screen(page)).toHaveClass(/video/);
   await screen(page).getByRole('button', { name: 'End call' }).click();
 });
+
+// Owner, 13 Dec 2026 (iPhone screenshot): in a video call without the other side's picture, their
+// photo was behind the controls and the "Screen sharing works from a computer." line. It sits in the
+// free space above the controls now, at any size.
+for (const size of [{ width: 390, height: 844 }, { width: 375, height: 667 }, { width: 320, height: 568 }]) {
+  test(`video call without their camera: the photo sits above the controls (${size.width}×${size.height})`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openLena(page);
+    await page.getByRole('button', { name: 'Call Lena' }).click();
+    await connected(page);
+    await screen(page).getByRole('button', { name: 'Turn camera on' }).click();
+    await expect(screen(page)).toHaveClass(/video/);
+    await expect(screen(page).getByLabel('Lena’s camera')).toHaveCount(0);
+    const photo = screen(page).locator('.call-centre-avatar');
+    await expect(photo).toBeVisible();
+    const box = (await photo.boundingBox())!;
+    expect(box.height).toBeGreaterThan(40);
+    for (const below of [screen(page).locator('.call-controls'), screen(page).locator('.call-note')]) {
+      if (!(await below.count())) continue;
+      const other = (await below.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(other.y + 0.5);
+    }
+    const name = (await screen(page).locator('.call-person h2').boundingBox())!;
+    expect(name.y + name.height).toBeLessThanOrEqual(box.y + 0.5);
+    await screen(page).getByRole('button', { name: 'End call' }).click();
+  });
+}
 
 test('incoming video call: answer, see the shared screen at full size and zoom it', async ({ page }) => {
   await page.goto('/?call=incoming&caller=Lena&video=1&screen=1#chats');

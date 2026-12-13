@@ -3,8 +3,8 @@
  * - `CallPill`: everywhere except the call's chat, a pill centred at the top of the screen
  *   (between ••• and the share and profile buttons) with a pulsing dot and the running time.
  *   Tapping it opens the chat with the call. Below the voice recording pill when both show.
- * - `CallHeaderControl`: inside the call's chat, the header's call buttons become a compact
- *   control with the running time (back to the full-screen call) and an end-call button.
+ * - `CallHeaderControl`: inside the call's chat, the call button becomes a round green button
+ *   with a pulsing ring and the running time below it (back to the full-screen call).
  * Apple: `CallPillView`, `CallHeaderControl` in `CallViews.swift`.
  */
 import { useEffect, useState } from "react";
@@ -12,7 +12,7 @@ import { t } from "#lib/i18n";
 import { useStore } from "#lib/store";
 import { useVoice } from "#lib/voice-session";
 import { openPanel } from "#lib/panels";
-import { calls, callStatus, hangUp, restoreCall, type CallView } from "#lib/calls/state";
+import { calls, callStatus, restoreCall, type CallView } from "#lib/calls/state";
 import { transcribeOn } from "#lib/calls/transcribe";
 import CallIcon from "./CallIcons";
 import "./CallScreen.css";
@@ -64,22 +64,24 @@ export default function CallPill() {
   );
 }
 
-/** In the call's chat header while minimised: the running time and end call. */
+/**
+ * In the call's chat header while minimised (owner, 13 Dec 2026): one round green button in the
+ * call button's place and size, with a pulsing ring and the running time just below it; it
+ * returns to the full-screen call. No end button here: the call screen (and CallKit, the lock
+ * screen, PiP) end the call. The same in group chats and communities.
+ */
 export function CallHeaderControl({ call }: { call: CallView }) {
   const now = useTicking(true);
   const status = callStatus(call, now);
   const transcribing = transcribeOn(call.transcribe);
   return (
-    <div className="call-header-control" role="group" aria-label={t("calls.a11yCallWith", { name: call.title })} data-component="CallPill">
-      <button type="button" className="call-header-time" onClick={restoreCall}
+    <span className="call-header-control" role="group" aria-label={t("calls.a11yCallWith", { name: call.title })} data-component="CallPill">
+      <button type="button" className="call-header-return" onClick={restoreCall} data-testid="call-header-return"
         aria-label={transcribing ? t("calls.a11yReturnTranscribed", { status }) : t("calls.a11yReturn", { status })} data-component="CallPill">
-        <span className={["call-pill-dot", transcribing ? "call-transcribe-dot" : ""].filter(Boolean).join(" ")} aria-hidden="true" />
-
-        <span role="timer">{status}</span>
+        <span className={["call-header-ring", transcribing ? "transcribing" : ""].filter(Boolean).join(" ")} aria-hidden="true" />
+        <CallIcon name={call.media === "video" ? "video" : "phone"} size={20} />
       </button>
-      <button type="button" className="call-header-end" onClick={() => void hangUp()} aria-label={t("calls.endCall")} data-component="CallPill">
-        <CallIcon name="hangup" size={20} />
-      </button>
-    </div>
+      <span className="call-header-timer" role="timer" data-component="CallPill">{status}</span>
+    </span>
   );
 }
