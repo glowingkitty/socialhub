@@ -21,6 +21,9 @@ test("Location opens the map sheet and Share sends only the selected place", asy
   const sheet = page.getByRole("dialog", { name: "Share a place", exact: true });
   await checkSheet(sheet);
   await expect(sheet.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
+  // The sheet opens focused on itself, not with a focus ring on the drag handle.
+  await expect(sheet).toBeFocused();
+  await expect(sheet.getByRole("button", { name: "Expand sheet" })).not.toBeFocused();
   await sheet.getByRole("button", { name: "Expand sheet" }).click();
   await expect(sheet).toHaveAttribute("data-detent", "large");
   const venue = sheet.getByRole("radio", { name: /xHain Hack & Makespace/ });

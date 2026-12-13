@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import Modal from "#lib/Modal";
 import { t } from "#lib/i18n";
 import "./BottomSheet.css";
@@ -15,9 +15,16 @@ export default function BottomSheet({ className, heading, detents, closeDisabled
   const headingId = useId();
   const [large, setLarge] = useState(false);
   const drag = useRef<number | null>(null);
+  const handle = useRef<HTMLButtonElement>(null);
+  // showModal() focuses the first control, the drag handle, which then shows a focus ring as the
+  // sheet opens. Start on the sheet itself (named by its heading); Tab still reaches the handle.
+  useLayoutEffect(() => {
+    const dialog = handle.current?.closest("dialog");
+    if (dialog && document.activeElement === handle.current) dialog.focus({ preventScroll: true });
+  }, []);
   return <Modal {...props} className={["bottom-sheet", className].filter(Boolean).join(" ")}
     aria-labelledby={heading ? headingId : props["aria-labelledby"]}
-    data-bottom-sheet="" data-detent={detents ? (large ? "large" : "medium") : undefined}
+    tabIndex={-1} data-bottom-sheet="" data-detent={detents ? (large ? "large" : "medium") : undefined}
     data-sheet-heading={heading ? "" : undefined} animateOpening={false} onClose={() => { if (!closeDisabled) onClose(); }}
     onClick={(event) => {
       onClick?.(event);
@@ -27,7 +34,7 @@ export default function BottomSheet({ className, heading, detents, closeDisabled
         onClose();
     }}>
     {heading && <header className="bottom-sheet-header">
-      {detents && <button className="bottom-sheet-handle" type="button"
+      {detents && <button ref={handle} className="bottom-sheet-handle" type="button"
         aria-label={t(large ? "a11y.collapseSheet" : "a11y.expandSheet")} aria-pressed={large}
         onClick={(event) => { if (event.detail === 0) setLarge(!large); }}
         onPointerDown={(event) => {

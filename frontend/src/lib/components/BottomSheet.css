@@ -15,6 +15,7 @@ dialog.bottom-sheet:modal {
   color: var(--ink);
   animation: bottom-sheet-open 260ms cubic-bezier(.215,.61,.355,1) both;
 }
+dialog.bottom-sheet:focus { outline: none; }
 dialog.bottom-sheet::backdrop {
   background: rgb(0 0 0 / .28);
   -webkit-backdrop-filter: blur(7px);
