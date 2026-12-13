@@ -4852,3 +4852,15 @@ tracks the remaining coverage and enforcement work for both clients.
 Photo and profile crops share the same source-coordinate pan and zoom rules as the web. The frame stays centered while the image moves, and the same original-pixel crop is used for on-device output. The photo editor keeps its Free, Square, 4:5 and 16:9 icons, and avatar editors keep the circle guide. Both implementations omit the optional Free corner handles. Crop presets, pinch anchors, double-tap zoom, edge resistance, and the return from a pinch to a drag use the same geometry. Trackpad pinches use UIKit transform events on iPad, AppKit magnification events on Mac, and browser events on web.
 
 The named `photo-editor-zoomed` screenshot matches the web reference. `ImageCropGestureUITests` checks frame stability, zoom, drag and the profile-sheet pinch on iPhone/iPad. The Mac target runs the photo gesture test using mouse clicks and drag. `ProfileCropTests` checks midpoint anchoring and edge clamping. Apple runtime and physical-device verification remain pending.
+
+
+## Message selection (13 Dec 2026)
+
+iPhone and iPad enable UIKit word selection after **Select text**. macOS keeps native mouse drag
+selection and opens actions through a secondary click or the hover button. **Select messages**
+puts both incoming and outgoing checkboxes in the left gutter throughout the chat.
+
+`TranscriptionUITests` covers the touch selection modes for text and voice. The Mac test
+`WideShellControlsUITests.testMouseHoldAndDragSelectTranscriptWithoutMessageMenu` covers a
+primary hold and drag, copying a partial transcript, a Control-click and the hover button.
+The web references capture `chat-select-text`, `chat-voice-select-text` and `chat-message-selection`.

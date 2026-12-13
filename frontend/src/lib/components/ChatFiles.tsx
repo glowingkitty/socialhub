@@ -38,6 +38,7 @@ interface Props {
   /** The sender's failed upload: try again. */
   onRetry?: () => void;
   /** Bullets already available to this view, indexed by attachment. */
+  selectingText?: boolean;
   voiceSummaries?: Readonly<Record<number, readonly string[]>>;
 }
 
@@ -45,8 +46,8 @@ type TranscriptWord = import("#lib/whistle/engine").TranscriptWord;
 
 const SPEEDS = [1, 1.5, 2];
 
-export function Voice({ chat, message, index, item, summary }: {
-  chat: Conversation; message: Message; index: number; item: ChatMedia; summary?: readonly string[];
+export function Voice({ chat, message, index, item, summary, selectingText }: {
+  chat: Conversation; message: Message; index: number; item: ChatMedia; summary?: readonly string[]; selectingText?: boolean;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -196,9 +197,9 @@ export function Voice({ chat, message, index, item, summary }: {
         <div className="cf-voice-message" data-component="ChatFiles">
           <MessageSummary key={JSON.stringify([transcript.text, transcript.lang])} text={transcript.text} lang={transcript.lang}
             longRecording={duration >= 600} suppliedSummary={summary}
-            followingPlayback={playing}>
+            followingPlayback={playing} forceFull={selectingText}>
             <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} timings={timings}
-              time={playing ? time : transcriptTime} duration={duration} full />
+              time={selectingText ? undefined : playing ? time : transcriptTime} duration={duration} full messageSelectable />
           </MessageSummary>
         </div>
       )
@@ -243,7 +244,7 @@ type TranscriptProps = {
   duration?: number; followingPlayback?: boolean;
 };
 
-export function Transcript({ text, lang, rough, timings, time, duration, followingPlayback, full }: TranscriptProps & { full?: boolean }) {
+export function Transcript({ text, lang, rough, timings, time, duration, followingPlayback, full, messageSelectable }: TranscriptProps & { full?: boolean; messageSelectable?: boolean }) {
   const clean = text.trim();
   const segments = useMemo(() => clean.split(/(\s+)/u), [clean]);
   const aligned = useMemo(() => timings && segments.length === timings.length * 2 - 1
@@ -271,7 +272,7 @@ export function Transcript({ text, lang, rough, timings, time, duration, followi
   }, [text, expanded]);
   return (
     <div className="cf-transcript" data-open={expanded || undefined} data-component="ChatFiles">
-      <p ref={body} lang={lang} aria-label={t("chats.a11yTranscript")} data-component="ChatFiles" className={progressive ? "speech-progress" : undefined}>
+      <p ref={body} data-message-selectable={messageSelectable || undefined} lang={lang} aria-label={t("chats.a11yTranscript")} data-component="ChatFiles" className={progressive ? "speech-progress" : undefined}>
         {duration !== undefined ? <SpokenText text={clean} through={progressive ? spokenEnd : undefined} />
           : active < 0 ? clean : <>{segments.slice(0, active * 2).join("")}<mark>{segments[active * 2]}</mark>{segments.slice(active * 2 + 1).join("")}</>}
       </p>
@@ -373,7 +374,7 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
   );
 }
 
-export default function ChatFiles({ chat, message, onOpen, onRetry, voiceSummaries }: Props) {
+export default function ChatFiles({ chat, message, onOpen, onRetry, voiceSummaries, selectingText }: Props) {
   useStore();
   useLanguage();
   const entries = (message.media ?? []).map((item, index) => ({ item, index })).filter(({ item }) => item.kind === "audio" || item.kind === "file");
@@ -383,7 +384,7 @@ export default function ChatFiles({ chat, message, onOpen, onRetry, voiceSummari
   return (
     <div className="cf" data-component="ChatFiles">
       {entries.map(({ item, index }) => item.kind === "audio"
-        ? <Voice key={index} chat={chat} message={message} index={index} item={item} summary={voiceSummaries?.[index]} />
+        ? <Voice key={index} chat={chat} message={message} index={index} item={item} summary={voiceSummaries?.[index]} selectingText={selectingText} />
         : <FileRow key={index} chat={chat} message={message} index={index} item={item} onOpen={() => onOpen(index)} />)}
       {upload && onlyFiles ? (
         <div className="cf-upload" role="status" data-phase={upload.phase} data-component="ChatFiles">

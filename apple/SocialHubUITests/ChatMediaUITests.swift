@@ -160,7 +160,7 @@ final class ChatMediaUITests: SocialHubUITestCase {
             XCTAssertEqual(action.frame, originalFrame)
             XCTAssertFalse(app.descendants(matching: .any)["chat-focused-message"].exists)
             for (id, label) in [("reply", "Reply"), ("copy", "Copy"), ("pin", "Pin"), ("forward", "Forward"),
-                                ("delete", "Delete"), ("select", "Select")] {
+                                ("delete", "Delete"), ("select-text", "Select text"), ("select", "Select messages")] {
                 let button = app.buttons["message-action-\(id)"]
                 waitFor(button)
                 XCTAssertEqual(button.label, label)
@@ -183,6 +183,15 @@ final class ChatMediaUITests: SocialHubUITestCase {
             openMessageActions()
             app.buttons["message-action-select"].tap()
             waitFor(app.descendants(matching: .any)["chat-message-selection"])
+            let incomingCheck = action.buttons["chat-message-check"]
+            let outgoingCheck = app.descendants(matching: .any)["chat-message-row-m2"].buttons["chat-message-check"]
+            waitFor(incomingCheck)
+            waitFor(outgoingCheck)
+            XCTAssertTrue(incomingCheck.isSelected)
+            XCTAssertFalse(outgoingCheck.isSelected)
+            XCTAssertEqual(incomingCheck.frame.minX, outgoingCheck.frame.minX, accuracy: 1)
+            outgoingCheck.tap()
+            XCTAssertTrue(outgoingCheck.isSelected)
             snapshot(app, "\(device)-\(appearance)-chat-message-selection")
             app.buttons["Cancel"].tap()
             // "…" opens chat info (ChatInfoView); Clear chat there asks first.

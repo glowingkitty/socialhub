@@ -22,6 +22,8 @@ EARLY_UI_TESTS = {
         "EventsUITests/testAddSpaceLocationAndInterestsStartEmptyAndCompact",
         "EventsUITests/testSignedOutCreationShowsAccountPrompt",
         "AddContactUITests/testPeopleAddButtonOpensTheScannerWithTheNoCameraState",
+        "TranscriptionUITests/testTouchMessageMenuEnablesNativeSelectionForOneMessage",
+        "TranscriptionUITests/testTouchMessageMenuEnablesNativeSelectionForOneTranscript",
         "ChatMediaUITests/testMessageActionsReplyPinAndScreenshot",
     ],
     "SocialHubMacUITests": [
@@ -29,6 +31,7 @@ EARLY_UI_TESTS = {
         "ComposerSurfaceUITests/testChatLocationOpensAndSharesFromTheBottomSheet",
         "CommunityReviewUITests/testCommunityReviewDisclosureAndSave",
         "ProfileSheetLoginUITests/testProfileImageOpensLoginAndBackKeepsDraft",
+        "WideShellControlsUITests/testMouseHoldAndDragSelectTranscriptWithoutMessageMenu",
         "AddContactUITests/testPeoplePlusOpensTheContactSheetDirectly",
     ],
 }

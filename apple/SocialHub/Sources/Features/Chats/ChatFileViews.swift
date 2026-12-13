@@ -88,6 +88,7 @@ private struct ChatFilesUploadRow: View {
 
 struct VoiceMessageView: View {
     @Environment(\.theme) private var theme
+    @Environment(\.chatTextSelection) private var textSelection
     @Environment(AppModel.self) private var model
     let chat: Conversation
     let message: Message
@@ -249,24 +250,40 @@ struct VoiceMessageView: View {
                 }
                 return SpokenWord.estimatedOffset(ends, at: current, duration: duration)
             }
-            VoiceSummaryView(text: trimmed, duration: duration, followingPlayback: follows) {
-                VStack(alignment: .leading, spacing: 4) {
-                    ChatSpokenText(AttributedString(trimmed), through: spoken)
-                        .font(.lexend(13.6)).foregroundStyle(theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
-                        .accessibilityIdentifier("voice-transcript")
-                    if found.isRough {
-                        Text(VoiceTranscript.roughLabel).font(.lexend(10)).italic().foregroundStyle(theme.muted)
-                            .accessibilityIdentifier("voice-transcript-rough")
+            Group {
+                if textSelection == message.id {
+                    transcriptText(trimmed, spoken: nil, rough: found.isRough, selecting: true)
+                } else {
+                    VoiceSummaryView(text: trimmed, duration: duration, followingPlayback: follows) {
+                        transcriptText(trimmed, spoken: spoken, rough: found.isRough, selecting: false)
                     }
                 }
             }
+            .anchorPreference(key: MessageBubbleBounds.self, value: .bounds) { [MessageBubbleBounds.transcript(message.id): $0] }
             .id(found)
         } else if received, SpeechModelStore.shared.needsDownload || model.transcriptionModelState.isDownloading {
             TranscriptionModelDownload(title: L10n.Chats.transcribeHere)
         } else if store.isBusy(chat.id, message.id, index) {
             HStack(spacing: 6) { ProgressView(); Text(L10n.Voice.transcribingDevice).font(.lexend(12)).foregroundStyle(theme.muted) }
+        }
+    }
+
+    private func transcriptText(_ text: String, spoken: Int?, rough: Bool, selecting: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if selecting {
+                ChatSelectableText(text: text, identifier: "selected-voice-transcript")
+            } else {
+                ChatSpokenText(AttributedString(text), through: spoken)
+                    .font(.lexend(DesignTokens.fontBody)).foregroundStyle(theme.ink)
+                    .lineSpacing(2.4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .modifier(ChatMouseTextSelection())
+                    .accessibilityIdentifier("voice-transcript")
+            }
+            if rough {
+                Text(VoiceTranscript.roughLabel).font(.lexend(10)).italic().foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("voice-transcript-rough")
+            }
         }
     }
 

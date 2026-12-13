@@ -39,6 +39,7 @@ struct ChatScreen: View {
     @State private var controls: MessageControlPanel?
     @State private var reply: Message?
     @State private var selection: Set<String>?
+    @State private var textSelection: String?
     @State private var pinIndex = 0
     @State private var jumpId: String?
     @State private var jumpCount = 0
@@ -58,7 +59,7 @@ struct ChatScreen: View {
                 .overlayPreferenceValue(MessageBubbleBounds.self) { anchors in
                     GeometryReader { proxy in
                         #if os(macOS)
-                        if controls == nil, selection == nil, let chat = model.conversation(conversationId) {
+                        if controls == nil, selection == nil, textSelection == nil, let chat = model.conversation(conversationId), chat.request == nil {
                             MessageSecondaryClick { point in
                                 guard let log = anchors[MessageBubbleBounds.log], proxy[log].contains(point),
                                       let message = chat.messages.first(where: { message in
@@ -69,6 +70,13 @@ struct ChatScreen: View {
                             }
                         }
                         #endif
+                        if let id = textSelection {
+                            let bubble = anchors[id].map { proxy[$0].insetBy(dx: -8, dy: -10) }
+                            Color.clear
+                                .contentShape(OutsideChatSelection(bubble: bubble), eoFill: true)
+                                .onTapGesture { textSelection = nil }
+                                .accessibilityHidden(true)
+                        }
                         if let id = focusedMessage, let controls, let chat = model.conversation(conversationId) {
                             let target = anchors[id].map { anchor in
                                 let bubble = proxy[anchor]
@@ -76,7 +84,8 @@ struct ChatScreen: View {
                                 return CGRect(x: bubble.minX, y: bubble.minY, width: bubble.width,
                                               height: max(bubble.maxY, bottom) - bubble.minY)
                             }
-                            messageControls(controls, chat: chat, anchor: target)
+                            messageControls(controls, chat: chat, anchor: target,
+                                            hasVoiceTranscript: anchors[MessageBubbleBounds.transcript(id)] != nil)
                                 .id(controls)
                         }
                     }
@@ -98,13 +107,15 @@ struct ChatScreen: View {
                     .zIndex(2)
             }
         }
+        .environment(\.chatTextSelection, textSelection)
         .animation(Motion.small(reduced: reduced), value: controls)
     }
 
-    private func messageControls(_ panel: MessageControlPanel, chat: Conversation, anchor: CGRect? = nil) -> some View {
-        ChatMessageControlSheet(panel: panel, chat: chat, anchor: anchor, close: { controls = nil },
+    private func messageControls(_ panel: MessageControlPanel, chat: Conversation, anchor: CGRect? = nil,
+                                 hasVoiceTranscript: Bool = false) -> some View {
+        ChatMessageControlSheet(panel: panel, chat: chat, anchor: anchor, hasVoiceTranscript: hasVoiceTranscript, close: { controls = nil },
                                 show: { controls = $0 }, reply: { reply = $0 },
-                                select: { toggleSelected($0.id) }, submit: { action in
+                                select: { toggleSelected($0.id) }, selectText: { textSelection = $0.id }, submit: { action in
             try await model.runMessageAction(action, in: conversationId)
             if case .hide = action { selection = nil }
             // Cleared from chat info: back to the (now empty) chat.
@@ -245,6 +256,7 @@ struct ChatScreen: View {
         // (docs/specs/voice-transcription.md "Summaries"; web: the first capable app that opens it).
         .task(id: model.conversation(conversationId)?.messages.count) { await model.summarizeMissingCalls(conversationId) }
         .onChange(of: conversationId) { previous, _ in
+            textSelection = nil
             stopPlayback(in: previous)
             openConversation()
         }
@@ -255,6 +267,7 @@ struct ChatScreen: View {
         }
         .onChange(of: infoOpen) { _, open in if open { stopPlayback(in: conversationId) } }
         .onDisappear {
+            textSelection = nil
             if scenePhase == .active { stopPlayback(in: conversationId) }
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
         }
@@ -308,6 +321,7 @@ struct ChatScreen: View {
     private func openInfo() {
         controls = nil
         selection = nil
+        textSelection = nil
         animate(reduced, Motion.small(reduced:)) { infoOpen = true }
     }
 
@@ -637,10 +651,11 @@ struct ChatHeader: View {
 // MARK: - Messages
 
 /// The scrolling message log; stays at the newest message when one arrives.
-private struct MessageBubbleBounds: PreferenceKey {
+struct MessageBubbleBounds: PreferenceKey {
     static let defaultValue: [String: Anchor<CGRect>] = [:]
     static let log = "chat-log-viewport"
     static func status(_ id: String) -> String { "status/\(id)" }
+    static func transcript(_ id: String) -> String { "transcript/\(id)" }
 
     static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
         value.merge(nextValue()) { _, latest in latest }
@@ -648,6 +663,7 @@ private struct MessageBubbleBounds: PreferenceKey {
 }
 
 struct ChatMessageLog: View {
+    @Environment(\.chatTextSelection) private var textSelection
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
@@ -683,7 +699,7 @@ struct ChatMessageLog: View {
     }
 
     private var sidePadding: CGFloat { (width * 0.08).rounded() }
-    private var bubbleWidth: CGFloat { min(560, max(120, (width - sidePadding * 2) * 0.86)) }
+    private var bubbleWidth: CGFloat { min(560, max(120, (width - sidePadding * 2 - (selection == nil ? 0 : 40)) * 0.86)) }
 
     private static let unreadDivider = "chat-unread-divider"
 
@@ -952,10 +968,10 @@ struct ChatMessageLog: View {
         let groupSender = GroupChats.isGroup(conversation) && !own
         let author = groupSender ? model.person(message.authorId) : nil
         let quote = message.details?.replyTo.flatMap { id in conversation.messages.first { $0.id == id } }
+        let menuEnabled = selection == nil && textSelection == nil && conversation.request == nil
         VStack(spacing: 3) {
             HStack(alignment: .bottom, spacing: groupSender ? 8 : 4) {
                 if groupSender { Color.clear.frame(width: 32, height: 32) }
-                if own { selectionCheck(message) }
                 MessageBubble(message: message, own: own, authorName: groupSender ? chatSenderName(author) : nil,
                               authorColorSlot: authorColor, maxWidth: bubbleWidth,
                               chat: conversation, playInlineVideo: playInlineVideo, openMedia: { openMedia(message, $0) }, quote: quote,
@@ -966,7 +982,6 @@ struct ChatMessageLog: View {
                               onSharedPost: { openSharedPost($0) })
                     .modifier(OutgoingMessageMotion(id: message.id))
                     .allowsHitTesting(selection == nil)
-                if !own { selectionCheck(message) }
             }
             .overlay(alignment: .leading) {
                 if groupSender {
@@ -1013,19 +1028,31 @@ struct ChatMessageLog: View {
                 }
             }
         }
+        .overlay {
+            if selection != nil {
+                Color.clear.contentShape(Rectangle())
+                    .onTapGesture { onSelect(message.id) }
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.leading, selection == nil ? 0 : 40)
+        .overlay(alignment: .topLeading) {
+            if selection != nil { selectionCheck(message) }
+        }
         .contentShape(Rectangle())
         .background(RoundedRectangle(cornerRadius: 8).fill(
             highlighted == message.id || selection?.contains(message.id) == true ? theme.accentSoft : Color.clear
         ))
-        .simultaneousGesture(TapGesture().onEnded { if selection != nil { onSelect(message.id) } })
-        .simultaneousGesture(LongPressGesture(minimumDuration: 0.44).onEnded { _ in
-            if selection == nil { showActions(message) }
-        }, including: selection == nil ? .all : .none)
+        #if os(iOS)
+        .gesture(ChatTouchHold(enabled: menuEnabled, open: { showActions(message) }))
+        #elseif os(macOS)
+        .modifier(ChatMessageHoverMenu(enabled: menuEnabled, own: own, open: { showActions(message) }))
+        #endif
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-message-row-\(message.id)")
         .accessibilityAddTraits(playingMessage == message.id ? .isSelected : [])
         .accessibilityAction(named: Text(L10n.Chats.messageActions)) {
-            if selection == nil { showActions(message) }
+            if menuEnabled { showActions(message) }
         }
     }
 
@@ -1071,12 +1098,21 @@ struct ChatMessageLog: View {
         animate(reduced, Motion.page(reduced:)) { model.push(.person(id)) }
     }
 
-    @ViewBuilder private func selectionCheck(_ message: Message) -> some View {
-        if selection != nil {
-            ChatControlButton(title: selection?.contains(message.id) == true ? "✓" : "○") {}
-                .allowsHitTesting(false)
-                .accessibilityLabel(L10n.Chats.a11ySelectMessage)
+    private func selectionCheck(_ message: Message) -> some View {
+        let checked = selection?.contains(message.id) == true
+        return Button { onSelect(message.id) } label: {
+            Image(systemName: checked ? "checkmark.square.fill" : "square")
+                .font(.system(size: 17))
+                .foregroundStyle(checked ? theme.accent : theme.ink)
+                .frame(width: 32, height: 32)
+                .background(theme.surface, in: RoundedRectangle(cornerRadius: 9))
+                .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(theme.line) }
+                .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
         }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel(L10n.Chats.a11ySelectMessage)
+        .accessibilityAddTraits(checked ? .isSelected : [])
+        .accessibilityIdentifier("chat-message-check")
     }
 
     private var welcome: some View {
@@ -1135,6 +1171,7 @@ struct ChatSenderAvatar: View {
 
 /// One message: a bubble with the time, or a sticker standing on its own.
 struct MessageBubble: View {
+    @Environment(\.chatTextSelection) private var textSelection
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     let message: Message
@@ -1155,6 +1192,8 @@ struct MessageBubble: View {
     var onMention: ((ChatMention) -> Void)? = nil
     /// A shared post opens in the full-screen post view (docs/specs/chat-shared-items.md).
     var onSharedPost: ((String) -> Void)? = nil
+    private var selectingText: Bool { textSelection == message.id }
+
     private var canSpeak: Bool {
         chat?.request == nil && chat != nil && ReadAloud.canStart(message)
     }
@@ -1208,15 +1247,19 @@ struct MessageBubble: View {
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
 
-    private func textBody() -> some View {
-        let offset = spokenOffset
-        return ChatSpokenText(messageText, through: offset)
-            .font(.lexend(DesignTokens.fontBody))
-            .lineSpacing(2.4)
-            .foregroundStyle(theme.ink)
-            .tint(theme.ink)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("message-text")
+    @ViewBuilder private func textBody() -> some View {
+        if selectingText {
+            ChatSelectableText(text: message.text, identifier: "selected-message-text")
+        } else {
+            ChatSpokenText(messageText, through: spokenOffset)
+                .font(.lexend(DesignTokens.fontBody))
+                .lineSpacing(2.4)
+                .foregroundStyle(theme.ink)
+                .tint(theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .modifier(ChatMouseTextSelection())
+                .accessibilityIdentifier("message-text")
+        }
     }
 
     @ViewBuilder
@@ -1291,15 +1334,25 @@ struct MessageBubble: View {
                 }
             } else if let attachment = message.attachment {
                 GridRow {
-                    Text([message.text, L10n.Chats.fileNamed(file: attachment)].filter { !$0.isEmpty }.joined(separator: "\n"))
-                        .font(.lexend(DesignTokens.fontBody)).foregroundStyle(theme.ink)
+                    if selectingText {
+                        VStack(alignment: .leading) {
+                            textBody()
+                            Text(L10n.Chats.fileNamed(file: attachment))
+                                .font(.lexend(DesignTokens.fontBody)).foregroundStyle(theme.ink)
+                        }
+                    } else {
+                        Text([message.text, L10n.Chats.fileNamed(file: attachment)].filter { !$0.isEmpty }.joined(separator: "\n"))
+                            .font(.lexend(DesignTokens.fontBody)).foregroundStyle(theme.ink)
+                    }
                 }
             } else if message.callTranscript == nil, message.callSummary == nil, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
 
                 GridRow {
                     // A shared post: its card; a shared event, space or project: the mention card
                     // (docs/specs/chat-shared-items.md). The link stays in the text for older apps.
-                    if let sharedItem, sharedItem.kind == .post {
+                    if selectingText {
+                        textBody()
+                    } else if let sharedItem, sharedItem.kind == .post {
                         SharedPostCardView(item: sharedItem, width: min(320, maxWidth * 0.82), onOpen: onSharedPost)
                             .padding(.bottom, 1.6)
                     } else if let sharedMention {

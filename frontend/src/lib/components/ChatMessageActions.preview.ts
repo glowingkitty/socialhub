@@ -9,6 +9,8 @@ const message = { id: "original", authorId: "me", text: "The workshop opens at s
 export default {
   message,
   children: createElement(MessageBubble, { message, own: true }),
+  onSelectText: () => {},
+  onExitTextSelection: () => {},
   onSelect: () => {},
   onReply: () => window.dispatchEvent(new CustomEvent("chat-preview-action", { detail: "reply" })),
   onCopy: () => {},

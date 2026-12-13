@@ -718,6 +718,8 @@ export interface MessageParams {
   "chats.actionRemind": undefined;
   "chats.actionReply": undefined;
   "chats.actionSelect": undefined;
+  "chats.actionSelectMessages": undefined;
+  "chats.actionSelectText": undefined;
   "chats.actionUnarchive": undefined;
   "chats.actionUnmute": undefined;
   "chats.actionUnpin": undefined;

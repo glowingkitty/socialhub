@@ -1,5 +1,6 @@
 // Wide shell layout, pointer and keyboard checks run on Marco's Mac.
 // Web counterpart: frontend/tests/flows/wide-shell-controls.spec.ts.
+import AppKit
 import XCTest
 
 final class WideShellControlsUITests: XCTestCase {
@@ -57,6 +58,47 @@ final class WideShellControlsUITests: XCTestCase {
         snapshot(app.windows.firstMatch, "mac-light-chat-header-profile")
     }
 
+    func testMouseHoldAndDragSelectTranscriptWithoutMessageMenu() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                               "-SHAppearance", "light", "-SHSection", "chats", "-SHTestTranscriber",
+                               "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        let chat = app.buttons["chat-christopher"]
+        XCTAssertTrue(chat.waitForExistence(timeout: 10))
+        chat.click()
+        let transcript = app.descendants(matching: .any).matching(identifier: "voice-transcript").firstMatch
+        XCTAssertTrue(transcript.waitForExistence(timeout: 30))
+        let menu = app.descendants(matching: .any)["chat-message-dialog"]
+        let start = transcript.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.45))
+            .withOffset(CGVector(dx: 1, dy: 0))
+        start.click()
+        XCTAssertFalse(menu.exists)
+        start.click(forDuration: 0.65, thenDragTo: start)
+        XCTAssertFalse(menu.exists)
+        start.click(forDuration: 0.65, thenDragTo: start.withOffset(CGVector(dx: 46, dy: 0)))
+        XCTAssertFalse(menu.exists)
+        let pasteboard = NSPasteboard.general
+        let previousCopy = pasteboard.changeCount
+        app.typeKey("c", modifierFlags: .command)
+        XCTAssertGreaterThan(pasteboard.changeCount, previousCopy)
+        XCTAssertTrue(pasteboard.string(forType: .string)?.hasPrefix("See") == true)
+        snapshot(app.windows.firstMatch, "mac-light-chat-voice-select-text")
+
+        // XCUITest synthesizes a Control-click at the transcript.
+        start.rightClick()
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["message-action-select-text"].isEnabled)
+        XCTAssertTrue(app.buttons["message-action-select"].exists)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+        start.hover()
+        let more = app.buttons["chat-message-hover-menu"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.click()
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+    }
+
     func testGroupChatPinnedHistoryAndMessageFocus() {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
@@ -84,8 +126,9 @@ final class WideShellControlsUITests: XCTestCase {
             app.buttons["chat-christopher"].click()
             let message = app.descendants(matching: .any)["chat-message-row-m3"]
             XCTAssertTrue(message.waitForExistence(timeout: 5))
-            message.rightClick()
-            XCTAssertTrue(app.descendants(matching: .any)["chat-focused-message"].waitForExistence(timeout: 5))
+            message.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+                .withOffset(CGVector(dx: 32, dy: 0)).rightClick()
+            XCTAssertTrue(app.descendants(matching: .any)["chat-message-dialog"].waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons["Reply"].isHittable)
             XCTAssertTrue(app.buttons["Copy"].isHittable)
             snapshot(window, "mac-\(appearance)-chat-message-actions")

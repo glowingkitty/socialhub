@@ -9,6 +9,7 @@
 // Written but unrun: Apple tests are not run on the Mac (owner rule, 28 Nov 2026); listed in
 // apple/README.md "Written but unrun".
 import XCTest
+import UIKit
 
 final class TranscriptionUITests: SocialHubUITestCase {
     override func setUp() {
@@ -46,6 +47,56 @@ final class TranscriptionUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons["voice-transcribe"].exists)
         XCTAssertFalse(app.buttons["summary-full-message"].exists)
         XCTAssertFalse(app.buttons["Show more"].exists)
+    }
+
+    func testTouchMessageMenuEnablesNativeSelectionForOneTranscript() {
+        let app = launch(section: "chats", extra: ["-SHTestTranscriber"])
+        app.buttons["chat-christopher"].tap()
+        let transcript = transcripts(app).matching(NSPredicate(format: "label == %@", receivedText)).firstMatch
+        waitFor(transcript, timeout: 30)
+        transcript.press(forDuration: 0.65)
+        let select = app.buttons["message-action-select-text"]
+        waitFor(select)
+        select.tap()
+
+        let selected = app.textViews["selected-voice-transcript"]
+        waitFor(selected)
+        XCTAssertEqual(app.textViews.matching(identifier: "selected-voice-transcript").count, 1)
+        XCTAssertFalse(app.textViews["selected-message-text"].exists)
+        selected.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            .withOffset(CGVector(dx: 14, dy: 0)).press(forDuration: 0.8)
+        XCTAssertFalse(app.buttons["message-action-select-text"].exists)
+        let copy = app.buttons["Copy"].firstMatch
+        waitFor(copy)
+        copy.tap()
+        let copied = UIPasteboard.general.string
+        XCTAssertTrue(receivedText.contains(copied ?? "") && (copied?.isEmpty == false))
+        XCTAssertNotEqual(copied, receivedText)
+        snapshot(app, "\(device)-light-chat-voice-select-text")
+
+        app.buttons["breadcrumb"].tap()
+        XCTAssertTrue(selected.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(transcript.exists, "The outside tap exits selection in the same chat")
+    }
+
+    func testTouchMessageMenuEnablesNativeSelectionForOneMessage() {
+        let app = launch(section: "chats")
+        app.buttons["chat-christopher"].tap()
+        let row = app.descendants(matching: .any)["chat-message-row-m3"]
+        waitFor(row)
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            .withOffset(CGVector(dx: 32, dy: 0)).press(forDuration: 0.65)
+        let select = app.buttons["message-action-select-text"]
+        waitFor(select)
+        select.tap()
+        let selected = app.textViews["selected-message-text"]
+        waitFor(selected)
+        XCTAssertEqual(app.textViews.matching(identifier: "selected-message-text").count, 1)
+        XCTAssertFalse(app.buttons["message-action-select-text"].exists)
+        snapshot(app, "\(device)-light-chat-select-text")
+        app.buttons["breadcrumb"].tap()
+        XCTAssertTrue(selected.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.exists)
     }
 
     func testLongVoiceSummarySwitchesToFullTranscriptAndBack() {

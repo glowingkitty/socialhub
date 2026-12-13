@@ -86,11 +86,19 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
         const side = own ? rect.left - width + 10 : rect.right - 10;
         const beside = media && side >= 8 && side + width <= rightEdge;
         const below = Math.max(rect.bottom, status?.getBoundingClientRect().bottom ?? 0) + 6;
-        const above = rect.top - height - 6;
-        const top = beside ? rect.top : below + height <= bottomEdge ? below : above >= topEdge ? above : bottomEdge - height;
+        const above = rect.top - 6;
+        const roomBelow = bottomEdge - below;
+        const roomAbove = above - topEdge;
+        const naturalHeight = node.scrollHeight + node.offsetHeight - node.clientHeight;
+        const fitsBelow = naturalHeight <= roomBelow || (naturalHeight > roomAbove && roomBelow >= roomAbove);
+        const room = fitsBelow ? roomBelow : roomAbove;
+        const limit = beside || room < 96 ? bottomEdge - topEdge : room;
+        const visibleHeight = Math.min(naturalHeight, limit);
+        node.style.maxHeight = `${limit}px`;
+        const top = beside ? rect.top : room < 96 ? bottomEdge - visibleHeight : fitsBelow ? below : above - visibleHeight;
         const left = beside ? side : own ? rect.right - width : rect.left;
         node.style.left = `${Math.max(8, Math.min(left, rightEdge - width))}px`;
-        node.style.top = `${Math.max(topEdge, Math.min(top, bottomEdge - height))}px`;
+        node.style.top = `${Math.max(topEdge, Math.min(top, bottomEdge - visibleHeight))}px`;
         return;
       }
       if (!anchor) {

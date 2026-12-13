@@ -177,6 +177,8 @@
   "messageFallback": "Nachricht",
   "actionReply": "Antworten",
   "actionSelect": "Auswählen",
+  "actionSelectText": "Text auswählen",
+  "actionSelectMessages": "Nachrichten auswählen",
   "a11ySelectMessage": "Nachricht auswählen",
   "a11yRemoveYourReaction": "Deine {emoji}-Reaktion entfernen ({count})",
   "a11yReactionCount": "{count, plural, one {{emoji} # Reaktion} other {{emoji} # Reaktionen}}",

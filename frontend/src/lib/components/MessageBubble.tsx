@@ -25,6 +25,7 @@ interface Props {
   chatId?: string;
   message: Message;
   own: boolean;
+  selectingText?: boolean;
   coverImportedSticker?: boolean;
   animateSend?: () => boolean;
   authorName?: string;
@@ -77,8 +78,9 @@ export default function MessageBubble(props: Props) {
       offset += text.length;
       return <Fragment key={start}><SpokenText text={text} through={playback === undefined ? undefined : playback.offset - start} /></Fragment>;
     }
+    if (props.selectingText) return <p data-component="MessageBubble" data-message-selectable>{message.text}</p>;
     return (
-      <p data-component="MessageBubble" className={playback ? "speech-progress" : undefined}>{mentionParts(message.text, mentions).map((run, runIndex) => run.mention ? (
+      <p data-component="MessageBubble" data-message-selectable className={playback ? "speech-progress" : undefined}>{mentionParts(message.text, mentions).map((run, runIndex) => run.mention ? (
         props.onMention ? <button key={`m${runIndex}`} type="button" className="mention-inline" data-component="MessageBubble"
           aria-label={t(run.mention.kind === "space" ? "chats.a11yOpenSpace" : "chats.a11yOpenEvent", { name: run.mention.name })}
           onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{readAloud ? speechText(run.text) : run.text}</button>
@@ -126,7 +128,7 @@ export default function MessageBubble(props: Props) {
             <p className="deleted-message" data-component="MessageBubble"><span aria-hidden="true">🗑</span> {t("chats.thisMessageDeleted")}</p>
           ) : media && (!message.text || message.callTranscript || message.callSummary) ? null : message.sticker ? (
             <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} coverImported={props.coverImportedSticker} />
-          ) : shared ? (
+          ) : props.selectingText ? messageBody() : shared ? (
             <SharedItemCard item={shared} text={message.text} onOpen={props.onShared} />
           ) : !media && !message.attachment && standaloneChatLink(message.text) ? (
             <ChatLinkCard text={message.text} preview={message.linkPreview} />

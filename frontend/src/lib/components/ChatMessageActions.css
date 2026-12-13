@@ -1,24 +1,61 @@
 .chat-message-row { position: relative; border-radius: 0.8rem; }
 .chat-message-row[data-checked="true"] { background: color-mix(in srgb, currentColor 12%, transparent); }
 .chat-message-row button { cursor: pointer; }
-.chat-message-check {
+.chat-message-row[data-checked] { padding-left: 2.5rem; }
+.chat-message-check, .chat-message-hover-menu {
   position: absolute;
   top: 0.25rem;
-  inset-inline-end: 0;
   z-index: 1;
-  background: var(--color-surface, #f8f6ff);
-  color: #242135;
-  border: 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--line);
   border-radius: 0.6rem;
-  min-width: 2rem;
-  min-height: 2rem;
-  box-shadow: 0 2px 6px #0003;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--button-shadow);
 }
-.chat-message-row[data-own="true"] .chat-message-check { inset-inline-end: auto; inset-inline-start: 0; }
+.chat-message-check { left: 0; }
+.chat-message-check > span {
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.2rem;
+  line-height: 0.9rem;
+  text-align: center;
+}
+.chat-message-check[aria-checked="true"] > span {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--inverse);
+}
+.chat-message-hover-menu {
+  display: none;
+  right: 0;
+  top: 50%;
+  translate: 0 -50%;
+}
+.chat-message-row[data-own="true"] > .chat-message-hover-menu { right: auto; left: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .chat-message-hover-menu { display: grid; opacity: 0; pointer-events: none; }
+  .chat-message-row:hover > .chat-message-hover-menu,
+  .chat-message-row:focus-within > .chat-message-hover-menu { opacity: 1; pointer-events: auto; }
+}
 .chat-message-row:focus-visible { outline: 3px solid #5080b7; outline-offset: 2px; }
-/* Long press opens the menu: no text selection or system callout fights it on touch screens. */
-@media (hover: none) {
+@media (any-pointer: coarse) {
   .chat-message-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}
+.chat-log:has([data-selecting-text]) .chat-message-row,
+.chat-message-row[data-checked] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.chat-message-row[data-selecting-text] [data-message-selectable] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+  cursor: text;
 }
 .chat-message-toolbar, .chat-reply-draft, .chat-reactions, .chat-action-buttons { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
 .chat-message-toolbar, .chat-reply-draft { padding: 0.35rem 0.6rem; }

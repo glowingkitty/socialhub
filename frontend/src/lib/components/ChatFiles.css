@@ -94,6 +94,10 @@
   font-size: 0.8rem;
   line-height: 1.35;
 }
+.cf-voice-message[data-component="ChatFiles"] .cf-transcript {
+  font-size: var(--chat-message-font, var(--font-body));
+  line-height: var(--chat-message-line-height, 1.4);
+}
 /* Post audio keeps its two-line transcript preview. */
 .cf-transcript[data-component="ChatFiles"] > p {
   min-width: 0;
