@@ -31,43 +31,47 @@ test("mouse hold and drag select text without opening message actions", async ({
   await expect(menu).toBeVisible();
 });
 
-test("touch selects only the chosen text, and message checkboxes stay left of both bubbles", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "Touch-only interaction");
-  const log = await openChat(page);
-  const incoming = log.locator('[data-message-id="m3"]');
-  const outgoing = log.locator('[data-message-id="m2"]');
-  const text = incoming.locator("[data-message-selectable]");
-  const menu = page.getByRole("dialog", { name: "Message actions" });
-  const client = await page.context().newCDPSession(page);
-  async function hold() {
-    const box = (await text.boundingBox())!;
-    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + 12, y: box.y + 8 }] });
-    await expect(menu).toBeVisible();
-    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  }
+test.describe("touch input", () => {
+  test.use({ hasTouch: true, isMobile: true });
 
-  await expect(incoming).toHaveCSS("user-select", "none");
-  await hold();
-  await menu.getByRole("button", { name: "Select text", exact: true }).tap();
-  await expect(text).toHaveCSS("user-select", "text");
-  await expect(outgoing).toHaveCSS("user-select", "none");
-  await expect(menu).toHaveCount(0);
-  await expect(log.locator("[data-selecting-text]")).toHaveCount(1);
-  await log.locator(".device-note").tap();
-  await expect(log.locator("[data-selecting-text]")).toHaveCount(0);
+  test("touch selects only the chosen text, and message checkboxes stay left of both bubbles", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "Touch interaction at the phone viewport");
+    const log = await openChat(page);
+    const incoming = log.locator('[data-message-id="m3"]');
+    const outgoing = log.locator('[data-message-id="m2"]');
+    const text = incoming.locator("[data-message-selectable]");
+    const menu = page.getByRole("dialog", { name: "Message actions" });
+    const client = await page.context().newCDPSession(page);
+    async function hold() {
+      const box = (await text.boundingBox())!;
+      await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + 12, y: box.y + 8 }] });
+      await expect(menu).toBeVisible();
+      await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
 
-  await hold();
-  await menu.getByRole("button", { name: "Select messages", exact: true }).tap();
-  const first = incoming.getByRole("checkbox");
-  const second = outgoing.getByRole("checkbox");
-  await expect(first).toHaveAttribute("aria-checked", "true");
-  await expect(second).toHaveAttribute("aria-checked", "false");
-  const boxes = await Promise.all([first, second, incoming.locator(".bubble"), outgoing.locator(".bubble")].map((item) => item.boundingBox()));
-  expect(boxes[0]!.x).toBe(boxes[1]!.x);
-  expect(boxes[0]!.x + boxes[0]!.width).toBeLessThan(boxes[2]!.x);
-  expect(boxes[1]!.x + boxes[1]!.width).toBeLessThan(boxes[3]!.x);
-  await second.tap();
-  await expect(second).toHaveAttribute("aria-checked", "true");
+    await expect(incoming).toHaveCSS("user-select", "none");
+    await hold();
+    await menu.getByRole("button", { name: "Select text", exact: true }).tap();
+    await expect(text).toHaveCSS("user-select", "text");
+    await expect(outgoing).toHaveCSS("user-select", "none");
+    await expect(menu).toHaveCount(0);
+    await expect(log.locator("[data-selecting-text]")).toHaveCount(1);
+    await log.locator(".device-note").tap();
+    await expect(log.locator("[data-selecting-text]")).toHaveCount(0);
+
+    await hold();
+    await menu.getByRole("button", { name: "Select messages", exact: true }).tap();
+    const first = incoming.getByRole("checkbox");
+    const second = outgoing.getByRole("checkbox");
+    await expect(first).toHaveAttribute("aria-checked", "true");
+    await expect(second).toHaveAttribute("aria-checked", "false");
+    const boxes = await Promise.all([first, second, incoming.locator(".bubble"), outgoing.locator(".bubble")].map((item) => item.boundingBox()));
+    expect(boxes[0]!.x).toBe(boxes[1]!.x);
+    expect(boxes[0]!.x + boxes[0]!.width).toBeLessThan(boxes[2]!.x);
+    expect(boxes[1]!.x + boxes[1]!.width).toBeLessThan(boxes[3]!.x);
+    await second.tap();
+    await expect(second).toHaveAttribute("aria-checked", "true");
+  });
 });
 
 

@@ -108,7 +108,6 @@ struct ChatScreen: View {
             }
         }
         .environment(\.chatTextSelection, textSelection)
-        .onChange(of: conversationId) { textSelection = nil }
         .animation(Motion.small(reduced: reduced), value: controls)
     }
 
@@ -257,6 +256,7 @@ struct ChatScreen: View {
         // (docs/specs/voice-transcription.md "Summaries"; web: the first capable app that opens it).
         .task(id: model.conversation(conversationId)?.messages.count) { await model.summarizeMissingCalls(conversationId) }
         .onChange(of: conversationId) { previous, _ in
+            textSelection = nil
             stopPlayback(in: previous)
             openConversation()
         }
@@ -268,6 +268,7 @@ struct ChatScreen: View {
         .onChange(of: scenePhase) { _, phase in if phase == .background { stopVoicePlayback(in: conversationId) } }
         .onChange(of: infoOpen) { _, open in if open { stopPlayback(in: conversationId) } }
         .onDisappear {
+            textSelection = nil
             stopPlayback(in: conversationId)
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
         }
