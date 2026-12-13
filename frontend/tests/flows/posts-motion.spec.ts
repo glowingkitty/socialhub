@@ -110,7 +110,7 @@ test('post location: city and country centres, an exact spot, or none', { tag: '
     await dialog.getByRole('textbox').first().fill(text);
     if (choice) {
       await dialog.getByRole('button', { name: 'Add location' }).click();
-      const picker = dialog.getByRole('group', { name: 'Choose location' });
+      const picker = dialog.getByRole('dialog', { name: 'Choose location' });
       // A nearby venue from the shared place picker (mocked Overpass), or only the city/country.
       if (choice === 'venue') await picker.getByRole('radiogroup', { name: 'Nearby places' }).getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
       else await picker.getByRole('button', { name: choice }).click();

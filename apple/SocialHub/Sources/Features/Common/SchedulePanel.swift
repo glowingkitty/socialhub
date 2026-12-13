@@ -94,7 +94,6 @@ struct SchedulePanel: View {
     @Environment(\.theme) private var theme
     let presentation: SchedulePresentation
     let close: () -> Void
-    let inline: Bool
     @State private var mode: Mode
     @State private var items: [ScheduledItem] = []
     @State private var editing: ScheduledItem?
@@ -105,10 +104,9 @@ struct SchedulePanel: View {
     @State private var loading = true
     @State private var error: String?
 
-    init(presentation: SchedulePresentation, inline: Bool = false, close: @escaping () -> Void) {
+    init(presentation: SchedulePresentation, close: @escaping () -> Void) {
         self.presentation = presentation
         self.close = close
-        self.inline = inline
         _mode = State(initialValue: presentation.startsWithPicker ? .create : .list)
     }
 
@@ -121,18 +119,11 @@ struct SchedulePanel: View {
     }
 
     var body: some View {
-        Group {
-            if inline {
-                VStack(alignment: .leading, spacing: 12) { content }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-                    .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 12))
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("composer-schedule")
-            } else {
-                ChatDialogCard(label: title, close: { if !busy { close() } }, maxWidth: 448) { content }
-            }
+        BottomSheet(title: title, detents: true, closeDisabled: busy,
+                    closeIdentifier: "schedule-close", titleIdentifier: "schedule-title", close: close) {
+            VStack(alignment: .leading, spacing: 12) { content }
         }
+        .accessibilityIdentifier("composer-schedule")
         .task {
             do { try await load() }
             catch { self.error = L10n.Schedule.saveError }
@@ -141,8 +132,6 @@ struct SchedulePanel: View {
     }
 
     @ViewBuilder private var content: some View {
-        ChatDialogTitle(text: title)
-            .accessibilityIdentifier("schedule-title")
         if mode == .list { scheduleList } else { picker }
         if let error {
             Text(error).font(.lexend(14)).foregroundStyle(theme.ink)

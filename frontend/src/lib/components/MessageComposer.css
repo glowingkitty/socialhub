@@ -182,14 +182,8 @@ textarea[data-component="MessageComposer"]:focus { outline: none; }
 }
 .composer .composer-action-normal > .composer-circle { align-self: flex-end; }
 .composer .input-wrap[hidden] { display: none; }
-.composer-chat-panel {
-  display: grid;
-  gap: 8px;
-  padding: 8px;
-  background: var(--surface-soft);
-  border-radius: 12px;
-}
-.composer-chat-panel .composer-project-row {
+.bottom-sheet .composer-project-row {
+  width: 100%;
   grid-template-columns: 48px minmax(0, 1fr);
   text-align: start;
 }

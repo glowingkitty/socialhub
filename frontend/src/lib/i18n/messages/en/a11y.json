@@ -16,6 +16,8 @@
   "projectDetails": "Project details",
   "spaceDetails": "Space details",
   "closeNewItem": "Close new item",
+  "expandSheet": "Expand sheet",
+  "collapseSheet": "Collapse sheet",
   "mainNavigation": "Main navigation",
   "compactNavigation": "Compact main navigation",
   "switchSection": "Switch section",

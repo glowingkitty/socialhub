@@ -108,7 +108,7 @@ test("recorded post audio survives reload and is published through the encrypted
   })).json();
   expect(result.status).toBe("scheduled");
   expect(result.id).toMatch(/^[a-f0-9-]{36}$/);
-  await expect(page.getByRole("region", { name: "Scheduled posts" }).getByText(caption)).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Scheduled posts" }).getByText(caption)).toBeVisible();
   await page.screenshot({ path: info.outputPath("scheduled-post-audio.png") });
   captions.endStep("Schedule the post with its audio and encrypted transcript.");
 

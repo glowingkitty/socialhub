@@ -21,6 +21,8 @@ extension L10n {
         public static var closeNewItem: String { L10n.string("a11y.closeNewItem", "Close new item") }
         /// Close search
         public static var closeSearch: String { L10n.string("a11y.closeSearch", "Close search") }
+        /// Collapse sheet
+        public static var collapseSheet: String { L10n.string("a11y.collapseSheet", "Collapse sheet") }
         /// Compact main navigation
         public static var compactNavigation: String { L10n.string("a11y.compactNavigation", "Compact main navigation") }
         /// {count, plural, one {# connection request} other {# connection requests}}
@@ -31,6 +33,8 @@ extension L10n {
         public static var createPost: String { L10n.string("a11y.createPost", "Create post") }
         /// Event details
         public static var eventDetails: String { L10n.string("a11y.eventDetails", "Event details") }
+        /// Expand sheet
+        public static var expandSheet: String { L10n.string("a11y.expandSheet", "Expand sheet") }
         /// Hide map
         public static var hideMap: String { L10n.string("a11y.hideMap", "Hide map") }
         /// Main navigation

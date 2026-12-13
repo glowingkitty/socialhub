@@ -28,7 +28,7 @@ test("the web composer schedules and edits a public post for server release whil
   await dialog.getByRole("button", { name: "Schedule", exact: true }).click();
   const result = await (await request).json();
   expect(result.status).toBe("scheduled");
-  const list = page.getByRole("region", { name: "Scheduled posts" });
+  const list = page.getByRole("dialog", { name: "Scheduled posts" });
   await expect(list.getByText(body)).toBeVisible();
   captions.endStep("The server has approved the post and the composer shows its scheduled publication time.");
   await page.screenshot({ path: info.outputPath("scheduled-post.png") });

@@ -36,10 +36,11 @@ final class PostComposerUITests: SocialHubUITestCase {
 
     func testQuestionnaireDraftAndBallot() {
         snapshots("questionnaire") { app in
+            app.buttons["post-poll-edit"].tap()
             let question = element(app, "post-poll-question-0")
             waitFor(question)
             XCTAssertEqual(question.value as? String, "What should we call the neighbourhood garden?")
-            XCTAssertTrue(element(app, "share-post").isEnabled)
+            XCTAssertTrue(app.buttons["composer-poll-save"].isEnabled)
         }
 
         let app = preview("questionnaire")
@@ -651,7 +652,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         waitFor(input)
         typeText(into: input, "Workshop plans")
         app.buttons["post-more"].tap()
-        let addMedia = app.buttons["post-add-media"]
+        let addMedia = app.buttons["post-add-file"]
         waitFor(addMedia)
         addMedia.tap()
         let create = app.buttons["add-fab"]
@@ -678,7 +679,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         create.tap()
         waitFor(element(app, "post-create-sheet"))
         app.buttons["post-more"].tap()
-        let add = app.buttons["post-add-media"]
+        let add = app.buttons["post-add-file"]
         waitFor(add)
         add.tap()
         let post = app.buttons["share-post"]

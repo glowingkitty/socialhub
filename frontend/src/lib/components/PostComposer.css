@@ -20,7 +20,7 @@
 .post-composer[data-dragging] { outline: 2px dashed var(--accent); outline-offset: 2px; }
 /* One line fits without scrolling; it grows when focused and with the text (autosize in
    PostComposer.tsx), and scrolls only past the maximum height. */
-.post-composer textarea {
+.post-composer > textarea {
   min-height: 50px;
   height: 50px;
   max-height: 168px;
@@ -29,10 +29,11 @@
   line-height: 1.5;
   transition: height 200ms ease;
 }
-.post-composer[data-expanded] textarea { height: 88px; }
+.post-composer[data-expanded] > textarea { height: 88px; }
 /* Collapsing while scrolled out of view happens at once (PostComposer collapseOutOfView). */
-.post-composer[data-instant] textarea { transition: none; }
-.post-composer textarea[data-overflow] { overflow-y: auto; }
+.post-composer[data-instant] > textarea { transition: none; }
+.post-composer > textarea[data-overflow] { overflow-y: auto; }
+.composer-poll-edit { justify-self: start; }
 .composer-tools, .composer-picker { display: flex; align-items: center; gap: 6px; }
 .composer-picker { flex-wrap: wrap; }
 .composer-tools { container: composer-tools / inline-size; gap: 4px; }

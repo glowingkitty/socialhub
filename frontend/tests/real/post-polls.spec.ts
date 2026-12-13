@@ -21,15 +21,19 @@ test("publish and pin a naming poll, then vote and read results from its public 
     await page.goto("/#posts");
     await page.getByRole("button", { name: "Create post", exact: true }).click();
     const composer = page.getByRole("form", { name: "Create a post" });
+    await composer.getByRole("button", { name: /^Audience:/ }).click();
+    await composer.getByRole("dialog", { name: "Choose audience" }).getByRole("button", { name: "Everyone", exact: true }).click();
+    if (await composer.getByRole("dialog", { name: "Choose audience" }).isVisible()) {
+      await composer.getByRole("dialog", { name: "Choose audience" }).getByRole("button", { name: "Done" }).click();
+    }
     await composer.getByRole("button", { name: "Add", exact: true }).click();
     await page.getByRole("button", { name: "Add poll" }).click();
-    await composer.getByRole("button", { name: /^Audience:/ }).click();
-    await composer.getByRole("button", { name: "Everyone", exact: true }).click();
     const question = composer.getByRole("group", { name: "Question 1", exact: true });
     await question.getByRole("textbox", { name: "Question 1" }).fill("What should we call the neighbourhood garden?");
     await question.getByRole("textbox", { name: "Option 1" }).fill("The Harbour");
     await question.getByRole("textbox", { name: "Option 2" }).fill("The Greenhouse");
     await page.screenshot({ path: info.outputPath("questionnaire-editor.png"), scale: "css" });
+    await composer.getByRole("dialog", { name: "Poll" }).getByRole("button", { name: "Done" }).click();
     captions.endStep("The author adds two options and chooses Everyone for the naming poll.");
     await composer.getByRole("button", { name: "Post", exact: true }).click();
     const latest = page.locator("#main-content [data-pinned-post]");

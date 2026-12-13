@@ -9,6 +9,7 @@ import sys
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
         "ComposerSurfaceUITests/testChatAndPostFieldSurfacesInLightAndDark",
+        "ComposerSurfaceUITests/testChatLocationOpensAndSharesFromTheBottomSheet",
         "CommunityReviewUITests/testCommunityReviewDisclosureAndSave",
         "ProfileSectionsUITests/testContentPagingAndSwitcherScrub",
         "DetailNavigationUITests/testEdgeSwipeBackFromAProfileToItsSection",
@@ -24,6 +25,7 @@ EARLY_UI_TESTS = {
     ],
     "SocialHubMacUITests": [
         "ComposerSurfaceUITests/testChatAndPostFieldSurfacesInLightAndDark",
+        "ComposerSurfaceUITests/testChatLocationOpensAndSharesFromTheBottomSheet",
         "CommunityReviewUITests/testCommunityReviewDisclosureAndSave",
         "ProfileSheetLoginUITests/testProfileImageOpensLoginAndBackKeepsDraft",
         "AddContactUITests/testPeoplePlusOpensTheContactSheetDirectly",

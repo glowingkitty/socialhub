@@ -30,6 +30,7 @@ interface Props {
   purpose?: PlacePurpose;
   /** Look up your position as soon as the picker opens (the person just asked for a place). */
   startLocating?: boolean;
+  inSheet?: boolean;
   previousPlaces?: MeetingPlace[];
 }
 
@@ -85,7 +86,7 @@ const DEFAULT_CENTER: GeoPoint = { latitude: 52.52, longitude: 13.405 };
  */
 const PREVIOUS_RADIUS_M = 1_500;
 
-export default function PlacePicker({ value, onChange, onLocated, fallback, photoPosition, autoLocate = false, gatherings = [], purpose = "met", startLocating = false, previousPlaces = [] }: Props) {
+export default function PlacePicker({ value, onChange, onLocated, fallback, photoPosition, autoLocate = false, gatherings = [], purpose = "met", startLocating = false, inSheet = false, previousPlaces = [] }: Props) {
   useLanguage();
   const keys = COPY[purpose];
   const copy = { title: t(keys.title), add: t(keys.add), search: t(keys.search), hint: t(keys.hint), map: t(keys.map) };
@@ -226,7 +227,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
     choose(results[0] && results[0].name.toLocaleLowerCase() === text.toLocaleLowerCase() ? results[0] : { name: text, source: "typed" });
   }
 
-  if (stage === "idle" || (stage === "locating" && !value))
+  if (!inSheet && (stage === "idle" || (stage === "locating" && !value)))
     return (
       <div className="place-picker compact" role="group" aria-label={copy.title}>
         <button type="button" className="place-add" onClick={() => void locate()} disabled={stage === "locating"} aria-describedby={`${ids}-add-hint`}>
@@ -253,10 +254,10 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
       : "";
 
   return (
-    <div className="place-picker" role="group" aria-labelledby={`${ids}-title`}>
-      <span id={`${ids}-title`} className="place-picker-title">
+    <div className="place-picker" role="group" aria-label={inSheet ? copy.title : undefined} aria-labelledby={inSheet ? undefined : `${ids}-title`}>
+      {!inSheet && <span id={`${ids}-title`} className="place-picker-title">
         {copy.title}
-      </span>
+      </span>}
       <Suspense fallback={<div className="place-map" aria-hidden="true" />}>
         <PlaceMap center={center} pin={pin} onPick={pick} label={copy.map} />
       </Suspense>

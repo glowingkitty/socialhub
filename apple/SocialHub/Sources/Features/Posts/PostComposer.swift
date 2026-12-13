@@ -165,8 +165,13 @@ struct PostComposer: View {
                 set: { if !$0 { composer.viewing = nil; composer.editing = nil } })
     }
 
-    private var audiencePresented: Binding<Bool> {
-        Binding(get: { picker == .audience }, set: { if !$0 && picker == .audience { composer.picker = nil } })
+    private var secondaryPresented: Binding<Bool> {
+        Binding(get: {
+            switch picker {
+            case .location, .audience, .project, .poll, .scheduled: true
+            default: false
+            }
+        }, set: { if !$0 { closeSecondarySheet() } })
     }
 
     @State private var showingMore = false
@@ -203,9 +208,8 @@ struct PostComposer: View {
                 flagNote(ComposerCopy.textFlagNote(category: flag.category, reason: flag.reason), identifier: "post-text-flag")
             }
             if let clip = composer.audio { audioDraft(clip) }
-            if picker == nil, let poll = composer.poll {
-                PostPollEditor(definition: poll, requiresPublic: composer.audience != "public",
-                               change: composer.changePoll)
+            if composer.poll != nil, picker != .poll {
+                ItemButton(title: L10n.Posts.pollPoll, identifier: "post-poll-edit") { toggle(.poll) }
                     .disabled(composer.locked)
             }
             if !composer.media.isEmpty || !composer.preparing.isEmpty { previews.transition(.opacity) }
@@ -214,41 +218,6 @@ struct PostComposer: View {
                          identifier: "post-media-flag")
             }
             toolRow
-            if picker == .project {
-                let projects = model.projects(of: "me")
-                if projects.isEmpty { ItemHint(text: L10n.Profile.projectsEmpty) }
-                ForEach(projects) { project in
-                    Button {
-                        composer.projectReference = ChatMention(kind: .project, id: project.id, name: project.title)
-                        composer.picker = nil
-                    } label: {
-                        ComposerProjectRow(title: project.title, project: project) { EmptyView() }
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityIdentifier("post-project-\(project.id)")
-                }
-            }
-            if picker == .attachment {
-                HStack(spacing: 8) {
-                    Button(L10n.Composer.photosAndVideos) {
-                        composer.picker = nil
-                        choosePhotos = true
-                    }
-                    Button(L10n.Composer.documentsAndSvg) {
-                        composer.picker = nil
-                        chooseFile = true
-                    }
-                }
-                .buttonStyle(.pressable)
-                .font(.lexend(13))
-            }
-            if picker == .scheduled, let schedule {
-                SchedulePanel(presentation: schedule, inline: true) {
-                    self.schedule = nil
-                    composer.picker = nil
-                }
-                .id(schedule.id)
-            }
             if picker == .audio {
                 PostAudioRecorder(close: { composer.picker = nil }) { clip, failed in
                     composer.audio = clip
@@ -275,7 +244,6 @@ struct PostComposer: View {
                 .accessibilityIdentifier("post-paused-note")
             }
             if let location { locationChip(location) }
-            if picker == .location { placeSection }
             // No general "public posts are checked" note while posting (owner decision, 29 Nov
             // 2026): the legal pages say it; the blocked-post warning and AI labels stay.
             if let blocked = composer.blocked { blockedNotice(blocked) }
@@ -327,11 +295,12 @@ struct PostComposer: View {
                     .environment(\.theme, theme)
             }
         }
-        .postViewerPresentation(isPresented: audiencePresented) {
-            composerAudienceSheet
+        .postViewerPresentation(isPresented: secondaryPresented) {
+            secondarySheet
                 .presentationBackground(.clear)
                 .environment(model)
                 .environment(\.theme, theme)
+                .environment(\.reducedMotion, reduced)
         }
         // Tapping an attachment: the post viewer in draft mode, photos with Edit (web ComposerMediaPreview).
         .postViewerPresentation(isPresented: viewingMedia) {
@@ -452,8 +421,7 @@ struct PostComposer: View {
     }
 
     private func leaveInput(_ why: String) {
-        composer.picker = nil
-        guard picker != .audience else { return }
+        guard !secondaryPresented.wrappedValue else { return }
         if picker != nil { composer.closeTrace.append(why) }
         textFocused = false
         composer.picker = nil
@@ -850,12 +818,13 @@ struct PostComposer: View {
 
     private var moreItems: [ComposerAction] {
         [
-            ComposerAction(id: "post-add-media", icon: "paperclip", label: L10n.Composer.a11yAddMedia,
-                           disabled: composer.working, perform: pickMedia),
+            ComposerAction(id: "post-add-media", icon: "photo", label: L10n.Composer.photos,
+                           disabled: composer.working, perform: pickPhotos),
+            ComposerAction(id: "post-add-file", icon: "paperclip", label: L10n.Composer.file,
+                           disabled: composer.working, perform: pickFile),
             ComposerAction(id: "post-add-poll", icon: "chart.bar", label: composer.poll == nil ? L10n.Posts.pollAdd : L10n.Posts.pollPoll,
                            disabled: composer.working) {
-                composer.picker = nil
-                if composer.poll == nil { composer.changePoll(PostPollDefinition()) }
+                toggle(.poll)
             },
             ComposerAction(id: "post-add-sketch", icon: "pencil", label: L10n.Composer.a11yAddSketch,
                            disabled: composer.working || composer.media.count >= PostMediaLimits.maxImages || composer.hasVideo) {
@@ -877,30 +846,74 @@ struct PostComposer: View {
         ].filter { $0.id != "post-drafts" || composer.draftsStore != nil }  // web: shown when drafts are available
     }
 
+    private func closeSecondarySheet() {
+        composer.picker = nil
+        schedule = nil
+    }
+
+    @ViewBuilder private var secondarySheet: some View {
+        switch picker {
+        case .location:
+            BottomSheet(title: L10n.Composer.a11yChooseLocation, detents: true, close: closeSecondarySheet) {
+                placeSection
+            }
+        case .audience:
+            composerAudienceSheet
+        case .project:
+            BottomSheet(title: L10n.Composer.yourProjects, detents: true, close: closeSecondarySheet) {
+                let projects = model.projects(of: "me")
+                VStack(alignment: .leading, spacing: 8) {
+                    if projects.isEmpty { ItemHint(text: L10n.Profile.projectsEmpty) }
+                    ForEach(projects) { project in
+                        Button {
+                            composer.projectReference = ChatMention(kind: .project, id: project.id, name: project.title)
+                            closeSecondarySheet()
+                        } label: {
+                            ComposerProjectRow(title: project.title, project: project) { EmptyView() }
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityIdentifier("post-project-\(project.id)")
+                    }
+                }
+            }
+            .accessibilityIdentifier("post-project-sheet")
+        case .poll:
+            ComposerPollSheet(initial: composer.poll ?? PostPollDefinition(), requiresPublic: composer.audience != "public",
+                              action: L10n.Common.done, close: closeSecondarySheet) { poll in
+                composer.changePoll(poll)
+                closeSecondarySheet()
+            }
+        case .scheduled:
+            if let schedule {
+                SchedulePanel(presentation: schedule, close: closeSecondarySheet).id(schedule.id)
+            }
+        default:
+            EmptyView()
+        }
+    }
+
     private var composerAudienceSheet: some View {
-        PostDialogCard(label: L10n.Composer.chooseAudience, identifier: "composer-audience-sheet", close: { composer.picker = nil }) {
-            PostDialogTitle(text: L10n.Composer.chooseAudience)
-            VStack(alignment: .leading, spacing: 4) {
+        BottomSheet(title: L10n.Composer.chooseAudience, detents: true, close: closeSecondarySheet) {
+            VStack(alignment: .leading, spacing: 8) {
                 pickAudience("met", label: L10n.Composer.audiencePeopleMet)
                 pickAudience("close", label: L10n.Composer.audienceCloseFriends)
                 if composer.offersPublic { pickAudience("public", label: L10n.Composer.audienceEveryone, disabled: composer.paused) }
+                if composer.paused {
+                    status(ComposerCopy.pausedFirst(composer.standing) + " " + ComposerCopy.pausedSecond)
+                        .accessibilityIdentifier("post-paused-note")
+                }
+                if composer.crossPublic && !composer.crossChannels.isEmpty {
+                    CrosspostPickerView(channels: composer.crossChannels, selected: composer.crossSelected,
+                                        media: composer.media, problems: composer.crossProblems, mode: composer.crossModeValue,
+                                        toggle: { id, on in composer.chooseCross(defaults: Crosspost.toggled(composer.crossSelected, id, on: on)) })
+                }
+                if let issue = composer.crossTextIssue {
+                    status(issue.text).padding(.top, 8).accessibilityIdentifier("post-crosspost-text-limit")
+                }
+                ChatDialogButton(title: L10n.Common.done, kind: .primary, identifier: "crosspost-done", action: closeSecondarySheet)
             }
-            .padding(.bottom, 12)
-            if composer.paused {
-                status(ComposerCopy.pausedFirst(composer.standing) + " " + ComposerCopy.pausedSecond)
-                    .accessibilityIdentifier("post-paused-note")
-            }
-            if composer.crossPublic && !composer.crossChannels.isEmpty {
-                CrosspostPickerView(channels: composer.crossChannels, selected: composer.crossSelected,
-                                    media: composer.media, problems: composer.crossProblems, mode: composer.crossModeValue,
-                                    toggle: { id, on in composer.chooseCross(defaults: Crosspost.toggled(composer.crossSelected, id, on: on)) })
-            }
-            if let issue = composer.crossTextIssue {
-                status(issue.text).padding(.top, 8).accessibilityIdentifier("post-crosspost-text-limit")
-            }
-        } actions: {
-            ChatDialogButton(title: L10n.Common.done, kind: .primary, identifier: "crosspost-done") { composer.picker = nil }
         }
+        .accessibilityIdentifier("composer-audience-sheet")
     }
 
     @ViewBuilder private var crosspostSummary: some View {
@@ -1234,6 +1247,7 @@ struct PostComposer: View {
                         gatherings: PrivateProfile.gatheringPlaces(events: model.state.events, spaces: model.state.spaces, fixtures: model.fixtures),
                         purpose: .post,
                         startLocating: composer.location == nil && !composer.isPreview,
+                        inSheet: true,
                         onChoose: { composer.choosePlace($0) })
             if composer.place != nil && !composer.pickedSpot {
                 status(PostPlacePick.needsSpot).accessibilityIdentifier("post-place-needs-spot")
@@ -1255,18 +1269,27 @@ struct PostComposer: View {
         composer.viewing = index
     }
 
-    private func pickMedia() {
+    private func pickPhotos() {
         composer.picker = nil
+        textFocused = false
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-SHUITest"), args.contains("-SHTestPostPhoto") {
             composer.attach([.testPhoto])
-        } else if args.contains("-SHUITest"), args.contains("-SHTestPostDocument"),
-                  let item = DocumentAttachmentFixtures.files.first {
-            composer.attach([.document(item.data, filename: item.filename)])
         } else if args.contains("-SHUITest"), args.contains("-SHTestPostVideo") {
             composer.attach([.testVideo])
         } else {
-            composer.picker = .attachment
+            choosePhotos = true
+        }
+    }
+
+    private func pickFile() {
+        composer.picker = nil
+        textFocused = false
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-SHUITest"), args.contains("-SHTestPostDocument"), let item = DocumentAttachmentFixtures.files.first {
+            composer.attach([.document(item.data, filename: item.filename)])
+        } else {
+            chooseFile = true
         }
     }
 

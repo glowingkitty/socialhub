@@ -5,6 +5,43 @@ import UIKit
 #endif
 
 final class ComposerSurfaceUITests: XCTestCase {
+    func testChatLocationOpensAndSharesFromTheBottomSheet() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                               "-SHSection", "chats", "-SHAppearance", "light", "-SHTestPlaces", "-SHTestSpot", "52.5132,13.4537"]
+        app.launch()
+        defer { app.terminate() }
+        let chat = app.buttons["chat-christopher"]
+        XCTAssertTrue(chat.waitForExistence(timeout: 10))
+        activate(chat)
+        let prompt = app.buttons["notification-ask-not-now"]
+        if prompt.exists { activate(prompt) }
+        let field = app.descendants(matching: .any)["message-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        activate(field)
+        field.typeText("Keep this draft")
+        activate(app.buttons["chat-add"])
+        activate(app.buttons["chat-share-place"])
+        let sheet = app.descendants(matching: .any)["chat-location-sheet"].firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertFalse(app.buttons["place-add"].exists)
+        XCTAssertTrue(app.buttons["bottom-sheet-close"].exists)
+        let detent = app.buttons["bottom-sheet-detent"]
+        XCTAssertEqual(detent.label, "Expand sheet")
+        activate(detent)
+        XCTAssertEqual(detent.label, "Collapse sheet")
+        snapshot(app, "\(device)-light-chat-location-sheet")
+        let share = app.buttons["chat-place-share"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: share)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+        activate(share)
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "Keep this draft")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     func testChatAndPostFieldSurfacesInLightAndDark() {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {

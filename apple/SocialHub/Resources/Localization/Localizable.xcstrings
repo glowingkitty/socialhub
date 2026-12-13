@@ -128,6 +128,23 @@
         }
       }
     },
+    "a11y.collapseSheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse sheet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereich verkleinern"
+          }
+        }
+      }
+    },
     "a11y.compactNavigation": {
       "extractionState": "manual",
       "localizations": {
@@ -233,6 +250,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Eventdetails"
+          }
+        }
+      }
+    },
+    "a11y.expandSheet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expand sheet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereich vergrößern"
           }
         }
       }

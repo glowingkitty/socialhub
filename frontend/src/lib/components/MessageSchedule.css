@@ -9,7 +9,6 @@
   border-radius: 1rem;
 }
 
-.message-schedule h2 { margin: 0 0 1rem; }
 .message-schedule-editor, .message-schedule label, .message-schedule-text { display: grid; gap: .5rem; }
 .message-schedule-editor { gap: 1rem; }
 .message-schedule input, .message-schedule textarea {
@@ -75,12 +74,4 @@
   color: var(--text-primary, CanvasText);
   background: var(--surface, Canvas);
   text-align: start;
-}
-
-
-.message-schedule-inline {
-  width: 100%;
-  max-height: min(26rem, 60dvh);
-  overflow: auto;
-  background: var(--surface-soft);
 }

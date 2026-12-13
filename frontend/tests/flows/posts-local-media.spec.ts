@@ -79,7 +79,7 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   await page.goto('/#posts');
   const composer = composerOn(page);
   const caption = 'Local media with two images';
-  await expect(postButton(page)).toBeDisabled();
+  await expect(postButton(page)).toHaveCount(0);
   const chooser = page.waitForEvent('filechooser');
   await openPostAttachmentChooser(composer);
   await (await chooser).setFiles([
@@ -202,7 +202,7 @@ test('unsupported and oversized files, drag and drop, paste, removal and quota r
   await deliverImage(page, 'drop', '[data-post-composer]');
   await expect(composer.getByAltText('Photo preview')).toBeVisible();
   await composer.getByRole('button', { name: 'Remove photo' }).click();
-  await expect(postButton(page)).toBeDisabled();
+  await expect(postButton(page)).toHaveCount(0);
   await deliverImage(page, 'paste', '[data-post-composer] textarea');
   await expect(postButton(page)).toBeEnabled();
   await page.evaluate(() => sessionStorage.setItem('simulatePostQuota', '1'));

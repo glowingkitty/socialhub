@@ -1,3 +1,4 @@
+import BottomSheet from "./BottomSheet";
 import SketchEditor from "./SketchEditor";
 import ComposerActionRow, { ComposerActionIcon, type ComposerAction } from "./ComposerActionRow";
 import PlacePicker from "./PlacePicker";
@@ -133,7 +134,8 @@ export default function MessageComposer(props: Props) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [sketch, setSketch] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [inlinePanel, setInlinePanel] = useState<"location" | "poll" | "project" | "schedule" | null>(null);
+  const [secondaryPanel, setSecondaryPanel] = useState<"location" | "poll" | "project" | "schedule" | null>(null);
+  const [sharingPlace, setSharingPlace] = useState(false);
   const [sharedPlace, setSharedPlace] = useState<MeetingPlace | null>(null);
   const [poll, setPoll] = useState<PostPollDefinition>({ questions: [blankQuestion()] });
   const [mediaDraft, setMediaDraft] = useState<File[]>();
@@ -271,7 +273,7 @@ export default function MessageComposer(props: Props) {
   const holdToSchedule = useScheduleHold(canSchedule, () => {
     try { localStorage.setItem(hintKey, "1"); } catch { /* Optional onboarding storage. */ }
     setScheduleHint(false);
-    setInlinePanel("schedule");
+    setSecondaryPanel("schedule");
     setScheduleView("new");
   });
   useEffect(() => {
@@ -309,7 +311,7 @@ export default function MessageComposer(props: Props) {
     if (attachLockedReason) { showHint(); return; }
     if (voice || !voiceChat) return;
     if (panelRef.current) closePanel(false);
-    setInlinePanel(null);
+    setSecondaryPanel(null);
     void startRecording(voiceChat.id, voiceChat.title).then((started) => { if (started) showMicHint(); });
   }
   const micPointerClick = useRef(false);
@@ -342,7 +344,7 @@ export default function MessageComposer(props: Props) {
     event.preventDefault();
     micPointerClick.current = true;
     if (panelRef.current) closePanel(false);
-    setInlinePanel(null);
+    setSecondaryPanel(null);
     setMicHint(false);
     const rect = event.currentTarget.getBoundingClientRect();
     const x0 = event.clientX, y0 = event.clientY, id = event.pointerId, chatId = voiceChat.id;
@@ -643,11 +645,7 @@ export default function MessageComposer(props: Props) {
 
   // Escape closes the panel from anywhere inside the composer.
   function wrapKeys(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape" && inlinePanel) {
-      event.preventDefault();
-      event.stopPropagation();
-      setInlinePanel(null);
-    } else if (event.key === "Escape" && panelRef.current) {
+    if (event.key === "Escape" && panelRef.current && !secondaryPanel) {
       event.preventDefault();
       event.stopPropagation();
       closePanel();
@@ -669,22 +667,37 @@ export default function MessageComposer(props: Props) {
       if (attachLockedReason) showHint(); else fileInputRef.current?.click();
     } },
     ...(props.mentions ? [
-      { icon: "location" as const, label: t("chats.sharePlace"), run: () => { setSharedPlace(null); setInlinePanel("location"); } },
-      { icon: "poll" as const, label: t("posts.pollAdd"), run: () => setInlinePanel("poll") },
+      { icon: "location" as const, label: t("chats.sharePlace"), run: () => { setSharedPlace(null); setSecondaryPanel("location"); } },
+      { icon: "poll" as const, label: t("posts.pollAdd"), run: () => setSecondaryPanel("poll") },
     ] : []),
     ...(onSendFile ? [{ icon: "sketch" as const, label: t("chats.a11yAddSketch"),
       disabled: !!attachLockedReason || attachments.length >= MAX_CHAT_MEDIA, run: () => setSketch(true) }] : []),
     ...(props.mentions ? [{ icon: "project" as const, label: t("composer.referenceProject"), run: () => {
-      setInlinePanel("project");
+      setSecondaryPanel("project");
       void backend().projects?.of("me").catch(() => undefined);
     } }] : []),
     ...(props.schedules ? [{ icon: "schedule" as const, label: t("schedule.messages"),
-      run: () => { setScheduleHint(false); setScheduleView(null); setInlinePanel("schedule"); } }] : []),
+      run: () => { setScheduleHint(false); setScheduleView(null); setSecondaryPanel("schedule"); } }] : []),
   ];
 
   function appendDraft(text: string) {
     setDraft([draftRef.current.trimEnd(), text].filter(Boolean).join("\n"));
-    setInlinePanel(null);
+    setSecondaryPanel(null);
+  }
+
+  async function sharePlace() {
+    if (!sharedPlace || sharingPlace || disabled) return;
+    const { name, latitude, longitude } = sharedPlace;
+    const link = latitude != null && longitude != null ? `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}` : "";
+    setSharingPlace(true);
+    try {
+      await onSend([name, link].filter(Boolean).join("\n"));
+      setSecondaryPanel(null);
+    } catch {
+      notify(t("chats.sendError"));
+    } finally {
+      setSharingPlace(false);
+    }
   }
 
   return (
@@ -851,7 +864,7 @@ export default function MessageComposer(props: Props) {
           if (open) {
             inputRef.current?.blur();
             setMention(null);
-            setInlinePanel(null);
+            setSecondaryPanel(null);
             if (panelRef.current) closePanel(false);
           }
           setToolsOpen(open);
@@ -937,7 +950,7 @@ export default function MessageComposer(props: Props) {
               // Desktop: keep the caret in the field while toggling.
               if (!touchFirst()) event.preventDefault();
             }}
-            onClick={() => { setInlinePanel(null); if (panelOpen) closePanel(); else openPanel(); }}
+            onClick={() => { setSecondaryPanel(null); if (panelOpen) closePanel(); else openPanel(); }}
             disabled={disabled || sendingRef.current}
             className="emoji"
             data-component="MessageComposer"
@@ -960,7 +973,7 @@ export default function MessageComposer(props: Props) {
               onClick={() => {
                 if (attachLockedReason) { showHint(); return; }
                 if (panelRef.current) closePanel(false);
-                setInlinePanel(null);
+                setSecondaryPanel(null);
                 if (cameraKind === "camera") setCameraOpen(true);
                 else cameraInputRef.current?.click();
               }}
@@ -998,7 +1011,7 @@ export default function MessageComposer(props: Props) {
             onKeyDown={(event) => {
               if (canSchedule && event.shiftKey && event.key === "F10") {
                 event.preventDefault();
-                setInlinePanel("schedule");
+                setSecondaryPanel("schedule");
                 setScheduleView("new");
               }
             }}
@@ -1015,20 +1028,16 @@ export default function MessageComposer(props: Props) {
         </div>
         </ComposerActionRow>
       </form>
-      {props.schedules && inlinePanel === "schedule" && <MessageSchedule inline
+      {props.schedules && secondaryPanel === "schedule" && <MessageSchedule
         schedules={props.schedules} compose={scheduleView === "new"} canCompose={canSchedule}
-        onCompose={scheduleDraft} onClose={() => { setInlinePanel(null); setScheduleView(null); }} />}
-      {inlinePanel === "location" && <section className="composer-chat-panel" aria-label={t("chats.sharePlace")}>
-        <PlacePicker purpose="chat" value={sharedPlace} onChange={setSharedPlace} />
-        <button type="button" className="button outline" onClick={() => setInlinePanel(null)}>{t("common.cancel")}</button>
-        <button type="button" className="button primary" disabled={!sharedPlace} onClick={() => {
-          if (!sharedPlace) return;
-          const { name, latitude, longitude } = sharedPlace;
-          const link = latitude != null && longitude != null ? `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}` : "";
-          appendDraft([name, link].filter(Boolean).join("\n"));
-        }}>{t("common.add")}</button>
-      </section>}
-      {inlinePanel === "project" && <section className="composer-chat-panel" aria-label={t("composer.yourProjects")}>
+        onCompose={scheduleDraft} onClose={() => { setSecondaryPanel(null); setScheduleView(null); }} />}
+      {secondaryPanel === "location" && <BottomSheet heading={t("chats.sharePlace")} detents
+        closeDisabled={sharingPlace} onClose={() => setSecondaryPanel(null)}
+        footer={<button type="button" className="button primary" disabled={!sharedPlace || sharingPlace}
+          onClick={() => void sharePlace()}>{t("common.share")}</button>}>
+        <PlacePicker purpose="chat" value={sharedPlace} onChange={setSharedPlace} startLocating inSheet />
+      </BottomSheet>}
+      {secondaryPanel === "project" && <BottomSheet heading={t("composer.yourProjects")} detents onClose={() => setSecondaryPanel(null)}>
         {ownProjects.length ? ownProjects.map((project) => {
           const cover = projectCover(project);
           return <button type="button" className="composer-project-row button outline" key={project.id} onClick={() => {
@@ -1040,15 +1049,15 @@ export default function MessageComposer(props: Props) {
             <strong>{project.title}</strong>
           </button>;
         }) : <p>{t("profile.projectsEmpty")}</p>}
-      </section>}
-      {inlinePanel === "poll" && <section className="composer-chat-panel" aria-label={t("posts.pollPoll")}>
-        <PostPollEditor poll={poll} onChange={setPoll} onRemove={() => { setPoll({ questions: [blankQuestion()] }); setInlinePanel(null); }} />
+      </BottomSheet>}
+      {secondaryPanel === "poll" && <BottomSheet heading={t("posts.pollPoll")} detents onClose={() => setSecondaryPanel(null)}>
+        <PostPollEditor poll={poll} onChange={setPoll} onRemove={() => { setPoll({ questions: [blankQuestion()] }); setSecondaryPanel(null); }} />
         <button type="button" className="button primary" disabled={!pollReady} onClick={() => {
           appendDraft(poll.questions.map(({ prompt, options }) => [prompt.trim(), ...options.map((option, index) =>
             `${index + 1}. ${option.trim()}`)].join("\n")).join("\n\n"));
           setPoll({ questions: [blankQuestion()] });
         }}>{t("common.add")}</button>
-      </section>}
+      </BottomSheet>}
       {panelMountedRef.current ? (
         <div
           className="panel-reveal"

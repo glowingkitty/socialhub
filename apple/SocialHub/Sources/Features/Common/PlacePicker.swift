@@ -34,6 +34,7 @@ struct PlacePicker: View {
     var purpose: PlacePurpose = .met
     /// Look up your position as soon as the picker opens (the person just asked for a place).
     var startLocating = false
+    var inSheet = false
     /// Called with your position once known (prefills the home city).
     var onLocated: (GeoPoint) -> Void = { _ in }
     /// A place was chosen (the form derives the home city from it; the composer the post location).
@@ -69,7 +70,7 @@ struct PlacePicker: View {
 
     var body: some View {
         Group {
-            if stage == .idle || (stage == .locating && value == nil) {
+            if !inSheet && (stage == .idle || (stage == .locating && value == nil)) {
                 compact
             } else {
                 expanded
@@ -135,12 +136,12 @@ struct PlacePicker: View {
 
     private var expanded: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(copy.title)
+            if !inSheet { Text(copy.title)
                 .font(.lexend(16))
                 .foregroundStyle(theme.muted)
                 .padding(.horizontal, 15.2)
                 .frame(height: 45, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
+                .accessibilityAddTraits(.isHeader) }
             map
             controls.padding(8)
         }

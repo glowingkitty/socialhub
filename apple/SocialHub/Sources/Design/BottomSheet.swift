@@ -1,5 +1,6 @@
 // Web counterparts: frontend/src/lib/components/BottomSheet.tsx and BottomSheet.css.
 import SwiftUI
+import SocialHubKit
 
 struct OverlayBackdrop: View {
     var tint = Color.black.opacity(0.28)
@@ -36,16 +37,23 @@ struct BottomSheet<Content: View>: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @State private var visible = false
+    @State private var large = false
 
     var maxWidth: CGFloat = 560
+    var title: String? = nil
+    var detents = false
+    var closeDisabled = false
+    var closeIdentifier = "bottom-sheet-close"
+    var titleIdentifier = "bottom-sheet-title"
+    var footer: AnyView? = nil
     let close: () -> Void
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .bottom) {
-                OverlayBackdrop(close: close)
-                content()
+                OverlayBackdrop(close: dismiss)
+                sheet(height: proxy.size.height)
                     .frame(maxWidth: maxWidth, maxHeight: proxy.size.height * 0.92)
                     .background(theme.page)
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
@@ -62,10 +70,67 @@ struct BottomSheet<Content: View>: View {
             }
         }
         .onKeyPress(.escape) {
-            close()
+            dismiss()
             return .handled
         }
-        .accessibilityAction(.escape, close)
+        .accessibilityAction(.escape, dismiss)
         .holdsShellControls()
+    }
+
+    @ViewBuilder private func sheet(height: CGFloat) -> some View {
+        if let title {
+            VStack(spacing: 0) {
+                if detents {
+                    Button { resize(large: !large) } label: {
+                        Capsule().fill(theme.muted).frame(width: 44, height: 4)
+                            .frame(width: 80, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityLabel(large ? L10n.A11y.collapseSheet : L10n.A11y.expandSheet)
+                    .accessibilityIdentifier("bottom-sheet-detent")
+                    .simultaneousGesture(DragGesture(minimumDistance: 28).onEnded { value in
+                        if abs(value.translation.height) >= 28 { resize(large: value.translation.height < 0) }
+                    })
+                }
+                HStack {
+                    Text(title).font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier(titleIdentifier)
+                    Spacer(minLength: 8)
+                    Button(action: dismiss) {
+                        Image(systemName: "xmark").font(.system(size: 18, weight: .medium))
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(theme.surfaceStrong))
+                    }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(L10n.Common.close)
+                        .accessibilityIdentifier(closeIdentifier)
+                        .disabled(closeDisabled)
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 10)
+                Divider()
+                ScrollView { content().frame(maxWidth: .infinity, alignment: .leading).padding(16) }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollDismissesKeyboard(.interactively)
+                if let footer {
+                    Divider()
+                    footer.frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 16).padding(.vertical, 8)
+                }
+            }
+            .frame(height: detents ? (large ? height * 0.9 : min(height * 0.55, 512)) : nil)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(title)
+        } else {
+            content()
+        }
+    }
+
+    private func resize(large: Bool) {
+        withAnimation(Motion.small(reduced: reduced)) { self.large = large }
+    }
+
+    private func dismiss() {
+        if !closeDisabled { close() }
     }
 }

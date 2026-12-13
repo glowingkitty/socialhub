@@ -20,6 +20,53 @@ dialog.bottom-sheet::backdrop {
   -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
 }
+dialog.bottom-sheet[data-sheet-heading]:modal {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+dialog.bottom-sheet[data-detent="medium"]:modal { height: min(55dvh, 32rem); }
+dialog.bottom-sheet[data-detent="large"]:modal { height: min(90dvh, calc(100dvh - env(safe-area-inset-top))); }
+.bottom-sheet-header {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .25rem .75rem;
+  padding: .5rem 1rem .75rem;
+  border-bottom: 1px solid var(--line);
+}
+.bottom-sheet-header h2 { margin: 0; font-size: 1.25rem; }
+.bottom-sheet-close {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--surface-strong);
+  font-size: 1.3rem;
+}
+.bottom-sheet-handle {
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 1.5rem;
+  background: transparent;
+  touch-action: none;
+}
+.bottom-sheet-handle::before { content: ""; width: 2.75rem; height: .25rem; border-radius: 99px; background: var(--muted); }
+.bottom-sheet-content { overflow: auto; overscroll-behavior: contain; padding: 1rem 1rem max(1rem, env(safe-area-inset-bottom)); }
+.bottom-sheet-footer {
+  flex: none;
+  margin-top: auto;
+  padding: .5rem 1rem max(.5rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: flex-end;
+}
 @keyframes bottom-sheet-open {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }

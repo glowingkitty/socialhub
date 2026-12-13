@@ -26,10 +26,11 @@ test("chat tools scroll beside one toggle and Send replaces the microphone", asy
   const strip = composer.locator(".composer-action-strip");
   expect(await strip.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
   await composer.getByRole("button", { name: "Scheduled messages" }).click();
-  await expect(composer.getByRole("region", { name: "Scheduled messages" })).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const scheduled = composer.getByRole("dialog", { name: "Scheduled messages" });
+  await expect(scheduled).toHaveAttribute("data-detent", "medium");
+  await scheduled.getByRole("button", { name: "Close", exact: true }).click();
   await add.click();
-  await expect(composer.getByRole("region", { name: "Scheduled messages" })).toHaveCount(0);
+  await expect(composer.getByRole("dialog", { name: "Scheduled messages" })).toHaveCount(0);
   await close.click();
   await field.fill("Hello");
   await expect(mic).toHaveCount(0);

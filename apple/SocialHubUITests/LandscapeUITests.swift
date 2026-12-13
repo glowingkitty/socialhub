@@ -255,7 +255,6 @@ final class LandscapeUITests: SocialHubUITestCase {
         let chats = landscape(section: "chats", extra: ["-SHTestChatMedia"])
         chats.buttons["chat-christopher"].tap()
         chats.buttons["chat-add"].tap()
-        chats.buttons["attach-file"].tap()
         waitFor(chats.buttons["attach-media"])
         chats.buttons["attach-media"].tap()
         waitFor(any(chats, "chat-media-composer"))

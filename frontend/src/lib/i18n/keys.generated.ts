@@ -9,11 +9,13 @@ export interface MessageParams {
   "a11y.chatDetails": undefined;
   "a11y.closeNewItem": undefined;
   "a11y.closeSearch": undefined;
+  "a11y.collapseSheet": undefined;
   "a11y.compactNavigation": undefined;
   "a11y.connectionRequestsBadge": { "count": number };
   "a11y.contactDetails": undefined;
   "a11y.createPost": undefined;
   "a11y.eventDetails": undefined;
+  "a11y.expandSheet": undefined;
   "a11y.hideMap": undefined;
   "a11y.mainNavigation": undefined;
   "a11y.openMenu": undefined;

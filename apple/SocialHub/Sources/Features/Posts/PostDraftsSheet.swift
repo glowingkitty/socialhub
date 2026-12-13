@@ -29,46 +29,46 @@ struct PostDraftsSheet: View {
     private var locked: Bool { !working.isEmpty }
 
     var body: some View {
-        PostDialogCard(label: L10n.Composer.draftsTitle, identifier: "post-drafts-sheet", close: { if !locked { close() } }) {
-            PostDialogTitle(text: L10n.Composer.draftsTitle)
-            Text(synced ? L10n.Composer.draftsSynced : L10n.Composer.draftsLocalDevice)
-                .font(.lexend(13.6)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 12)
-                .accessibilityIdentifier("post-drafts-note")
-            if drafts == nil && error.isEmpty {
-                Text(L10n.Composer.draftsLoading).font(.lexend(14)).foregroundStyle(theme.muted)
-            }
-            if let drafts {
-                if drafts.isEmpty {
-                    Text(L10n.Composer.draftsEmpty).font(.lexend(14)).foregroundStyle(theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(drafts) { draft in row(draft) }
+        BottomSheet(title: L10n.Composer.draftsTitle, detents: true, closeDisabled: locked,
+                    closeIdentifier: "post-drafts-close", close: close) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(synced ? L10n.Composer.draftsSynced : L10n.Composer.draftsLocalDevice)
+                    .font(.lexend(13.6)).foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 12)
+                    .accessibilityIdentifier("post-drafts-note")
+                if drafts == nil && error.isEmpty {
+                    Text(L10n.Composer.draftsLoading).font(.lexend(14)).foregroundStyle(theme.muted)
+                }
+                if let drafts {
+                    if drafts.isEmpty {
+                        Text(L10n.Composer.draftsEmpty).font(.lexend(14)).foregroundStyle(theme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(drafts) { draft in row(draft) }
+                        }
                     }
                 }
-            }
-            if busy {
-                Text(L10n.Composer.draftWaitUploads).font(.lexend(13.6)).foregroundStyle(theme.muted)
-                    .padding(.top, 12)
-                    .accessibilityIdentifier("post-drafts-busy")
-            }
-            if !error.isEmpty {
-                Text(error).font(.lexend(13.6)).foregroundStyle(theme.accent)
-                    .padding(.top, 12)
-                    .accessibilityIdentifier("post-drafts-error")
-            }
-        } actions: {
-            ChatDialogButton(title: L10n.Common.close, identifier: "post-drafts-close", action: close)
-                .disabled(locked)
-            if canStartNew {
-                ChatDialogButton(title: L10n.Composer.draftNew, kind: .primary, identifier: "post-drafts-new") {
-                    run("new", startNew, failure: L10n.Composer.draftOpenError, closes: true)
+                if busy {
+                    Text(L10n.Composer.draftWaitUploads).font(.lexend(13.6)).foregroundStyle(theme.muted)
+                        .padding(.top, 12)
+                        .accessibilityIdentifier("post-drafts-busy")
                 }
-                .disabled(locked || busy)
+                if !error.isEmpty {
+                    Text(error).font(.lexend(13.6)).foregroundStyle(theme.accent)
+                        .padding(.top, 12)
+                        .accessibilityIdentifier("post-drafts-error")
+                }
+                if canStartNew {
+                    ChatDialogButton(title: L10n.Composer.draftNew, kind: .primary, identifier: "post-drafts-new") {
+                        run("new", startNew, failure: L10n.Composer.draftOpenError, closes: true)
+                    }
+                    .disabled(locked || busy)
+                }
             }
         }
+        .accessibilityIdentifier("post-drafts-sheet")
         .task { await refresh() }
     }
 

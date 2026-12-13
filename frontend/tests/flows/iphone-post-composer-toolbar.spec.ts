@@ -39,12 +39,15 @@ test("post tools swap inline and the CTA appears in the design-system accent", a
 
   await add.click();
   await tools.getByRole("button", { name: "Scheduled posts" }).click();
-  await expect(composer.getByRole("region", { name: "Scheduled posts" })).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const schedule = composer.getByRole("dialog", { name: "Scheduled posts" });
+  await expect(schedule).toHaveAttribute("data-detent", "medium");
+  await schedule.getByRole("button", { name: "Close", exact: true }).click();
   await add.click();
   await tools.getByRole("button", { name: "Add poll" }).click();
-  await expect(composer.getByRole("region", { name: "Poll" })).toBeVisible();
-  await expect(composer.getByRole("region", { name: "Scheduled posts" })).toHaveCount(0);
+  const poll = composer.getByRole("dialog", { name: "Poll" });
+  await expect(poll).toHaveAttribute("data-bottom-sheet", "");
+  await expect(schedule).toHaveCount(0);
+  await poll.getByRole("button", { name: "Close", exact: true }).click();
 
   await tools.getByRole("button", { name: /^Audience:/ }).click();
   const audience = page.getByRole("dialog", { name: "Choose audience" });

@@ -7,6 +7,7 @@ struct ComposerAction: Identifiable {
     let icon: String
     let label: String
     var disabled = false
+    var unavailable = false
     let perform: @MainActor () -> Void
 }
 
@@ -108,13 +109,17 @@ struct ComposerActionRow: View {
                     item.perform()
                 } label: {
                     ComposerCircle {
-                        if item.icon == "rocket" { ProjectRocketGlyph() }
-                        else { Image(systemName: item.icon) }
+                        Group {
+                            if item.icon == "rocket" { ProjectRocketGlyph() }
+                            else { Image(systemName: item.icon) }
+                        }
+                        .opacity(item.unavailable ? 0.45 : 1)
                     }
                 }
                 .buttonStyle(.pressable)
                 .disabled(item.disabled)
                 .accessibilityLabel(item.label)
+                .accessibilityValue(item.unavailable ? L10n.Sharing.unavailableShort : "")
                 .accessibilityIdentifier(item.id)
                 .help(item.label)
             }

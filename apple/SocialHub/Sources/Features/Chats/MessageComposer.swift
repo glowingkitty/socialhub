@@ -50,11 +50,12 @@ struct MessageComposer: View {
     /// A tile removed before sending.
     var discardMedia: ((PreparedChatItem) -> Void)? = nil
     var onSendEditedMedia: ((String, [PostAttachSource], [PreparedChatItem], [ChatFileUpload], ChatMediaPolicy?) -> Void)? = nil
-    private enum InlinePanel: Equatable { case location, poll, project, schedule }
+    private enum SecondaryPanel: String, Identifiable {
+        case location, poll, project, schedule
+        var id: String { rawValue }
+    }
     @State private var toolsOpen = false
-    @State private var inlinePanel: InlinePanel?
-    @State private var sharedPlace: MeetingPlace?
-    @State private var poll = PostPollDefinition()
+    @State private var secondaryPanel: SecondaryPanel?
     @State private var schedule: SchedulePresentation?
     @State private var sketch = false
     @State private var sketched: PostAttachSource?
@@ -103,7 +104,6 @@ struct MessageComposer: View {
     @State private var fileError: String?
     @State private var fileTooMany = false
     /// "Photos and videos" / "File", shown by the attach button when photos can be sent.
-    @State private var attachChoices = false
     @State private var pickingMedia = false
     @State private var pickerItems: [PhotosPickerItem] = []
     /// Chosen photos and videos (picker items, or image/video files from the importer), shown as
@@ -189,48 +189,6 @@ struct MessageComposer: View {
             if let attachment {
                 attachmentChip(attachment).padding(.bottom, 8)
             }
-            if attachChoices {
-                HStack(spacing: 8) {
-                    choice("Photos and videos", id: "attach-media") {
-                        // UI tests: synthetic photos and a video made on the device (the system
-                        // picker can't be driven), like the post composer's `-SHTestPostPhoto`.
-                        if ProcessInfo.processInfo.arguments.contains("-SHTestChatMedia") {
-                            add([.testPhoto, .testPhoto, .testVideo])
-                            attachChoices = false
-                        } else {
-                            pickingMedia = true
-                        }
-                    }
-                    choice("File", id: "attach-other-file") {
-                        // The system importer cannot choose a fixture in XCUITest.
-                        if ProcessInfo.processInfo.arguments.contains("-SHTestPDF"), let pdf = DocumentAttachmentFixtures.files.first {
-                            attachChoices = false
-                            Task { @MainActor in
-                                fileItems.append(await DocumentAttachment.prepare(pdf))
-                            }
-                        } else if ProcessInfo.processInfo.arguments.contains("-SHTestDocumentAttachments") {
-                            attachChoices = false
-                            Task { @MainActor in
-                                for item in DocumentAttachmentFixtures.files {
-                                    fileItems.append(await DocumentAttachment.prepare(item))
-                                }
-                                if let raster = try? await DocumentAttachment.rasterSVG(DocumentAttachmentFixtures.svg) {
-                                    add([.rasterSVG(raster, filename: "Workshop sign.svg")]) // i18n-ignore: generated attachment filename or sample bytes
-                                }
-                            }
-                        } else if ProcessInfo.processInfo.arguments.contains("-SHTestChatFile") {
-                            fileItems += [ChatFileUpload(kind: .file, data: Data("%PDF-1.4\n%%EOF".utf8), filename: "Plan.pdf", mime: "application/pdf"), // i18n-ignore: generated attachment filename or sample bytes
-                                          ChatFileUpload(kind: .file, data: Data("#!/bin/sh\necho hi\n".utf8), filename: "setup.sh", mime: "text/x-sh")]
-                            attachChoices = false
-                        } else {
-                            pickingFile = true
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.bottom, 8)
-                .transition(.opacity)
-            }
             if attachHint, let attachLockedReason {
                 // The composer clips its content, so the hint sits in a row above the field.
                 Text(attachLockedReason)
@@ -266,7 +224,6 @@ struct MessageComposer: View {
                 if let previewPlayer, previewPlaying, !previewStarting, !previewPlayer.isPlaying { previewPlaying = false }
             }
 
-            chatInlinePanel
             if panelOpen {
                 EmojiPanel(onEmoji: insert, onSticker: onSticker,
                            onOwnSticker: { sticker, pack in onSticker(Stickers.messageSticker(sticker, pack)) })
@@ -313,7 +270,6 @@ struct MessageComposer: View {
             previewPlayer = upload.flatMap { try? AVAudioPlayer(data: $0.data) }
         }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.item]) { result in
-            attachChoices = false
             guard case .success(let url) = result else { return }
             if onSendMedia != nil, url.pathExtension.lowercased() == "svg" {
                 Task { @MainActor in
@@ -386,6 +342,13 @@ struct MessageComposer: View {
                            onClose: { cameraRequest = nil },
                            messageSeconds: request.messageSeconds)
         }
+        .postViewerPresentation(item: $secondaryPanel) { panel in
+            secondarySheet(panel)
+                .presentationBackground(.clear)
+                .environment(model)
+                .environment(\.theme, theme)
+                .environment(\.reducedMotion, reduced)
+        }
         .coverPresentation(isPresented: $sketch, onDismiss: {
             if let sketched {
                 self.sketched = nil
@@ -413,7 +376,6 @@ struct MessageComposer: View {
             guard !items.isEmpty else { return }
             add(items.map(PostAttachSource.picker))
             pickerItems = []
-            attachChoices = false
         }
         .onChange(of: focused) { _, now in
             // Tapping the field brings the keyboard back in place of the panel.
@@ -435,8 +397,7 @@ struct MessageComposer: View {
             if showing {
                 focused = false
                 panelOpen = false
-                inlinePanel = nil
-                attachChoices = false
+                secondaryPanel = nil
                 mentionDismissed = draft
             }
             toolsOpen = showing
@@ -454,23 +415,19 @@ struct MessageComposer: View {
     }
 
     private var chatActions: [ComposerAction] {
-        var items = [ComposerAction(id: "attach-file", icon: "paperclip", label: L10n.Chats.a11yAttachLocalFile) {
-            if let attachLockedReason {
-                withAnimation(Motion.fade) { attachHint = true }
-                AccessibilityNotification.Announcement(attachLockedReason).post()
-            } else if onSendMedia != nil {
-                attachChoices = true
-            } else {
-                pickingFile = true
-            }
-        }]
+        var items: [ComposerAction] = []
+        if onSendMedia != nil || attachLockedReason != nil {
+            items.append(ComposerAction(id: "attach-media", icon: "photo", label: L10n.Composer.photos,
+                                        unavailable: attachLockedReason != nil, perform: pickPhotos))
+        }
+        items.append(ComposerAction(id: "attach-file", icon: "paperclip", label: L10n.Composer.file,
+                                    unavailable: attachLockedReason != nil, perform: pickFile))
         if mentionCandidates != nil {
             items.append(ComposerAction(id: "chat-share-place", icon: "mappin.circle.fill", label: L10n.Chats.sharePlace) {
-                sharedPlace = nil
-                inlinePanel = .location
+                secondaryPanel = .location
             })
             items.append(ComposerAction(id: "chat-add-poll", icon: "chart.bar", label: L10n.Posts.pollAdd) {
-                inlinePanel = .poll
+                secondaryPanel = .poll
             })
         }
         if onSendMedia != nil {
@@ -481,7 +438,7 @@ struct MessageComposer: View {
         }
         if mentionCandidates != nil {
             items.append(ComposerAction(id: "chat-projects", icon: "rocket", label: L10n.Composer.referenceProject) {
-                inlinePanel = .project
+                secondaryPanel = .project
                 model.loadProjects(of: "me")
             })
         }
@@ -493,71 +450,98 @@ struct MessageComposer: View {
         return items
     }
 
-    @ViewBuilder private var chatInlinePanel: some View {
-        switch inlinePanel {
-        case .location:
-            VStack(alignment: .leading, spacing: 8) {
-                PlacePicker(value: $sharedPlace, purpose: .chat)
-                HStack {
-                    ItemButton(title: L10n.Common.cancel, identifier: "chat-place-cancel", action: { inlinePanel = nil })
-                    ItemButton(title: L10n.Common.add, kind: .primary, identifier: "chat-place-add") {
-                        guard let place = sharedPlace else { return }
-                        var lines = [place.name]
-                        if let latitude = place.latitude, let longitude = place.longitude {
-                            lines.append("https://www.openstreetmap.org/?mlat=\(latitude)&mlon=\(longitude)") // i18n-ignore: map URL
-                        }
-                        appendDraft(lines.joined(separator: "\n"))
-                    }
-                    .disabled(sharedPlace == nil)
+    private func allowAttachment() -> Bool {
+        guard let attachLockedReason else { return true }
+        withAnimation(Motion.fade) { attachHint = true }
+        AccessibilityNotification.Announcement(attachLockedReason).post()
+        return false
+    }
+
+    private func pickPhotos() {
+        guard allowAttachment() else { return }
+        if ProcessInfo.processInfo.arguments.contains("-SHTestChatMedia") {
+            add([.testPhoto, .testPhoto, .testVideo])
+        } else {
+            pickingMedia = true
+        }
+    }
+
+    private func pickFile() {
+        guard allowAttachment() else { return }
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-SHTestPDF"), let pdf = DocumentAttachmentFixtures.files.first {
+            Task { @MainActor in fileItems.append(await DocumentAttachment.prepare(pdf)) }
+        } else if arguments.contains("-SHTestDocumentAttachments") {
+            Task { @MainActor in
+                for item in DocumentAttachmentFixtures.files {
+                    fileItems.append(await DocumentAttachment.prepare(item))
                 }
+                if let raster = try? await DocumentAttachment.rasterSVG(DocumentAttachmentFixtures.svg) {
+                    add([.rasterSVG(raster, filename: "Workshop sign.svg")]) // i18n-ignore: generated attachment filename
+                }
+            }
+        } else if arguments.contains("-SHTestChatFile") {
+            fileItems += [ChatFileUpload(kind: .file, data: Data("%PDF-1.4\n%%EOF".utf8), filename: "Plan.pdf", mime: "application/pdf"), // i18n-ignore: generated attachment filename or sample bytes
+                          ChatFileUpload(kind: .file, data: Data("#!/bin/sh\necho hi\n".utf8), filename: "setup.sh", mime: "text/x-sh")]
+        } else {
+            pickingFile = true
+        }
+    }
+
+    @ViewBuilder private func secondarySheet(_ panel: SecondaryPanel) -> some View {
+        switch panel {
+        case .location:
+            ComposerPlaceShareSheet(close: closeSecondarySheet) { text in
+                onSend(text, nil)
+                closeSecondarySheet()
             }
         case .poll:
-            PostPollEditor(definition: poll, requiresPublic: false) { updated in
-                poll = updated ?? PostPollDefinition()
-                if updated == nil { inlinePanel = nil }
-            }
-            ItemButton(title: L10n.Common.add, kind: .primary, identifier: "chat-poll-add") {
-                let normalized = poll.normalized
-                guard normalized.complete else { return }
-                let questions = normalized.questions.map { question in
-                    ([question.prompt] + question.options.enumerated().map { "\($0.offset + 1). \($0.element)" })
-                        .joined(separator: "\n")
+            ComposerPollSheet(initial: PostPollDefinition(), requiresPublic: false,
+                              action: L10n.Common.add, close: closeSecondarySheet) { poll in
+                if let poll {
+                    let questions = poll.normalized.questions.map { question in
+                        ([question.prompt] + question.options.enumerated().map { "\($0.offset + 1). \($0.element)" })
+                            .joined(separator: "\n")
+                    }
+                    appendDraft(questions.joined(separator: "\n\n"))
                 }
-                appendDraft(questions.joined(separator: "\n\n"))
-                poll = PostPollDefinition()
+                closeSecondarySheet()
             }
-            .disabled(!poll.normalized.complete)
         case .project:
-            let projects = model.projects(of: "me")
-            if projects.isEmpty { ItemHint(text: L10n.Profile.projectsEmpty) }
-            ForEach(projects) { project in
-                Button {
-                    chosenMentions.removeAll { $0.id == project.id }
-                    chosenMentions.append(ChatMention(kind: .project, id: project.id, name: project.title))
-                    appendDraft("@\(project.title)")
-                } label: {
-                    ComposerProjectRow(title: project.title, project: project) { EmptyView() }
+            BottomSheet(title: L10n.Composer.yourProjects, detents: true, close: closeSecondarySheet) {
+                let projects = model.projects(of: "me")
+                VStack(alignment: .leading, spacing: 8) {
+                    if projects.isEmpty { ItemHint(text: L10n.Profile.projectsEmpty) }
+                    ForEach(projects) { project in
+                        Button {
+                            chosenMentions.removeAll { $0.id == project.id }
+                            chosenMentions.append(ChatMention(kind: .project, id: project.id, name: project.title))
+                            appendDraft("@\(project.title)")
+                        } label: {
+                            ComposerProjectRow(title: project.title, project: project) { EmptyView() }
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityIdentifier("chat-project-\(project.id)")
+                    }
                 }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("chat-project-\(project.id)")
             }
+            .accessibilityIdentifier("chat-project-sheet")
         case .schedule:
             if let schedule {
-                SchedulePanel(presentation: schedule, inline: true) {
-                    self.schedule = nil
-                    inlinePanel = nil
-                }
-                .id(schedule.id)
+                SchedulePanel(presentation: schedule, close: closeSecondarySheet).id(schedule.id)
             }
-        case nil:
-            EmptyView()
         }
+    }
+
+    private func closeSecondarySheet() {
+        secondaryPanel = nil
+        schedule = nil
     }
 
     private func appendDraft(_ text: String) {
         draft = [draft.trimmingCharacters(in: .whitespacesAndNewlines), text]
             .filter { !$0.isEmpty }.joined(separator: "\n")
-        inlinePanel = nil
+        secondaryPanel = nil
     }
 
     private var inputWrap: some View {
@@ -644,8 +628,7 @@ struct MessageComposer: View {
         }
         focused = false
         panelOpen = false
-        inlinePanel = nil
-        attachChoices = false
+        secondaryPanel = nil
         // UI tests: a synthetic photo (the simulator has no camera), like `-SHTestChatMedia`.
         if ProcessInfo.processInfo.arguments.contains("-SHTestChatCamera") {
             add([.testPhoto])
@@ -728,8 +711,7 @@ struct MessageComposer: View {
     }
 
     private func holdChanged(_ value: DragGesture.Value) {
-        inlinePanel = nil
-        attachChoices = false
+        secondaryPanel = nil
         guard !holdDone else { return }
         guard holdStarted != nil else {
             if attachLockedReason != nil {
@@ -884,8 +866,7 @@ struct MessageComposer: View {
     }
 
     private func record() {
-        inlinePanel = nil
-        attachChoices = false
+        secondaryPanel = nil
         if attachLockedReason != nil {
             animate(reduced, Motion.small(reduced:)) { attachHint = true }
             return
@@ -968,7 +949,7 @@ struct MessageComposer: View {
             create = nil
         }
         schedule = SchedulePresentation(chat: id, startsWithPicker: picker, create: create)
-        inlinePanel = .schedule
+        secondaryPanel = .schedule
     }
 
     private var sendSlot: some View {
@@ -1003,7 +984,7 @@ struct MessageComposer: View {
         .padding(.leading, hasContent ? 0 : -7.2)
         .animation(reduced ? nil : Self.slot, value: hasContent)
         .overlay(alignment: .topTrailing) {
-            if canSchedule && scheduleHint && inlinePanel != .schedule {
+            if canSchedule && scheduleHint && secondaryPanel != .schedule {
                 Button { scheduleHint = false } label: {
                     Text(L10n.Schedule.holdHint)
                         .font(.lexend(13))
@@ -1021,7 +1002,7 @@ struct MessageComposer: View {
         .task(id: canSchedule) {
             guard canSchedule, !scheduleHintSeen else { return }
             do { try await Task.sleep(for: .seconds(Double.random(in: 8...38))) } catch { return }
-            guard !Task.isCancelled, inlinePanel != .schedule else { return }
+            guard !Task.isCancelled, secondaryPanel != .schedule else { return }
             scheduleHintSeen = true
             scheduleHint = true
         }
@@ -1353,8 +1334,7 @@ struct MessageComposer: View {
     }
 
     private func togglePanel() {
-        inlinePanel = nil
-        attachChoices = false
+        secondaryPanel = nil
         if panelOpen {
             animate(reduced, Motion.small(reduced:)) { panelOpen = false }
             focused = true

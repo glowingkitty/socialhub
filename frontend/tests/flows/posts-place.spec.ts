@@ -24,7 +24,7 @@ test('the composer uses the shared place picker: a nearby venue is posted with i
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill('Soldering evening.');
   await composer.getByRole('button', { name: 'Add location' }).click();
-  const picker = composer.getByRole('group', { name: 'Choose location' });
+  const picker = composer.getByRole('dialog', { name: 'Choose location' });
   await expect(picker.getByRole('group', { name: 'Where is this post from?' })).toBeVisible();
   const nearby = picker.getByRole('radiogroup', { name: 'Nearby places' });
   await expect(nearby.getByRole('radio', { name: /Mainzer Straße/ })).toHaveCount(0);
@@ -38,6 +38,7 @@ test('the composer uses the shared place picker: a nearby venue is posted with i
   expect(lookups.length).toBeGreaterThan(0);
   for (const url of lookups) expect(new URL(url).searchParams.get('lat')).toMatch(/^52\.513/);
   await expect(composer.getByText('Exact spot')).toHaveCount(0);
+  if (await picker.isVisible()) await picker.getByRole('button', { name: 'Close', exact: true }).click();
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.locator('[data-pinned-post]')).toContainText('Soldering evening.');
   const post = ((await stored(page)).posts as { text: string; location?: unknown }[]).find((entry) => entry.text === 'Soldering evening.');
@@ -53,7 +54,7 @@ test('composer place: pick a nearby venue, change it to just the city, then remo
   await composer.getByRole('textbox', { name: 'Your post' }).fill('Repair café tonight.');
   const add = composer.getByRole('button', { name: 'Add location' });
   await add.click();
-  const picker = composer.getByRole('group', { name: 'Choose location' });
+  const picker = composer.getByRole('dialog', { name: 'Choose location' });
   const nearby = picker.getByRole('radiogroup', { name: 'Nearby places' });
   // The event or space right here comes first and is preselected, as in "Where you met".
   await expect(nearby.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');

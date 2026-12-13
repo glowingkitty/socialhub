@@ -1,5 +1,5 @@
-import { useEffect, useId, useState } from "react";
-import Modal from "#lib/Modal";
+import { useEffect, useState } from "react";
+import BottomSheet from "./BottomSheet";
 import { t } from "#lib/i18n";
 import { formatRelative } from "#lib/i18n/format";
 import type { DraftSummary } from "#lib/backend/types";
@@ -26,7 +26,6 @@ interface Props {
 
 /** The list of unfinished posts (docs/specs/posting.md "Drafts"): open, start another, delete. */
 export default function PostDrafts({ load, synced, current, busy, canStartNew, onOpen, onDelete, onNew, onClose }: Props) {
-  const titleId = useId();
   const [drafts, setDrafts] = useState<DraftSummary[] | null>(null);
   const [error, setError] = useState("");
   const [working, setWorking] = useState("");
@@ -52,9 +51,8 @@ export default function PostDrafts({ load, synced, current, busy, canStartNew, o
 
   const locked = !!working;
   return (
-    <Modal className="message-schedule post-drafts" aria-labelledby={titleId} data-component="PostDrafts"
-      onClose={() => { if (!locked) onClose(); }}>
-      <h2 id={titleId}>{t("composer.draftsTitle")}</h2>
+    <BottomSheet className="message-schedule post-drafts" heading={t("composer.draftsTitle")} detents
+      data-component="PostDrafts" closeDisabled={locked} onClose={onClose}>
       <p className="post-drafts-note">{t(synced ? "composer.draftsSynced" : "composer.draftsLocal")}</p>
       {drafts === null && !error && <p role="status">{t("composer.draftsLoading")}</p>}
       {drafts && (drafts.length ? <ul>
@@ -93,10 +91,9 @@ export default function PostDrafts({ load, synced, current, busy, canStartNew, o
       {busy && <p className="composer-status" role="status">{t("composer.draftWaitUploads")}</p>}
       {error && <p className="composer-error" role="alert">{error}</p>}
       <div className="message-schedule-actions">
-        <button type="button" className="button outline" disabled={locked} onClick={onClose}>{t("common.close")}</button>
         {canStartNew && <button type="button" className="button primary" disabled={locked || busy}
           onClick={() => void run("new", onNew, "composer.draftOpenError", true)}>{t("composer.draftNew")}</button>}
       </div>
-    </Modal>
+    </BottomSheet>
   );
 }

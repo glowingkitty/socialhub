@@ -89,7 +89,7 @@ private final class ProgressThrottle: @unchecked Sendable {
 @MainActor
 @Observable
 final class PostComposerModel {
-    enum Picker: Equatable { case audience, location, camera, audio, project, attachment, scheduled }
+    enum Picker: Equatable { case audience, location, camera, audio, project, poll, scheduled }
 
     /// A tile still being prepared (a video being transcoded).
     struct PreparingTile: Identifiable, Equatable {
