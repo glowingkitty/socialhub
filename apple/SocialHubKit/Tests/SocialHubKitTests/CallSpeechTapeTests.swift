@@ -45,7 +45,10 @@ final class CallSpeechTapeTests: XCTestCase {
         let joined = pieces.flatMap(\.samples)
         XCTAssertEqual(joined.count, samples.count)
         XCTAssertEqual(joined, samples.map { Int16((max(-1, min(1, $0)) * 32_767).rounded()) })
-        var position = 0.0
+        // The first piece starts when its first chunk arrived (up to 20 ms of jitter after 0);
+        // every later piece starts exactly where the previous one ended.
+        var position = pieces.first?.start ?? 0
+        XCTAssertLessThanOrEqual(position, 0.0201)
         for (index, piece) in pieces.enumerated() {
             XCTAssertEqual(piece.sampleRate, 48_000)
             XCTAssertEqual(piece.start, position, accuracy: 0.0001, "piece \(index) is timed by samples, not by jittery arrival")
