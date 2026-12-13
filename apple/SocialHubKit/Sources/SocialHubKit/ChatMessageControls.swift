@@ -50,6 +50,7 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
     public var sequence: Int?
     public var replyTo: String?
     public var linkPreview: ChatLinkPreview?
+    public var place: ChatPlace?
     /// Spaces and events named with "@" (docs/specs/chat-mentions.md).
     public var mentions: [ChatMention]?
     /// A shared post, event, space or project (docs/specs/chat-shared-items.md).
@@ -75,6 +76,7 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
         sequence = wire["sequence"].int
         replyTo = wire["reply_to"].text
         linkPreview = ChatLinkPreview(wire: wire["link_preview"])
+        place = ChatPlace(wire: wire["place"])
         let mentions = (wire["mentions"].array ?? []).compactMap(ChatMention.init(wire:))
         self.mentions = mentions.isEmpty ? nil : mentions
         shared = SharedItem(wire: wire["shared"])
@@ -121,7 +123,7 @@ extension Message {
     public var isUnsent: Bool { upload.map { $0.phase != .sent } ?? false }
 
     public var mayEdit: Bool {
-        !isUnsent && (details?.canEdit ?? (mayDelete && sticker == nil && media?.isEmpty != false && !text.isEmpty))
+        !isUnsent && details?.place == nil && (details?.canEdit ?? (mayDelete && sticker == nil && media?.isEmpty != false && !text.isEmpty))
     }
 
     public var mayDelete: Bool {
@@ -156,6 +158,7 @@ extension Conversation {
             update(id) {
                 $0.text = text
                 $1.linkPreview = nil
+                $1.place = nil
                 $1.edited = true
                 $1.editedAt = Int(Date().timeIntervalSince1970 * 1000)
             }

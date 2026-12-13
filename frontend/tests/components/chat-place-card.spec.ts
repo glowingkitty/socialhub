@@ -8,7 +8,7 @@ test("the bare card shows the address, platform links and icons without contacti
     }
   });
   for (const [variant, second] of [["default", "OpenStreetMap"], ["apple", "Apple Maps"]] as const) {
-    await page.goto(`/dev/preview/ChatPlaceCard?chrome=0&variant=${variant}`);
+    await page.goto(`/dev/preview/ChatPlaceCard?chrome=0${variant === "apple" ? "&variant=apple" : ""}`);
     const card = page.locator('[data-component="ChatPlaceCard"]');
     await expect(card).toContainText("Canal Repair Café");
     await expect(card).toContainText("Musterstraße 12");
@@ -32,5 +32,10 @@ test("the bare card shows the address, platform links and icons without contacti
     await expect(card.getByRole("link", { name: "Google Maps" })).toBeFocused();
     expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   }
+  await page.goto("/dev/preview/MessageBubble?chrome=0&variant=legacyPlace");
+  const legacy = page.locator(".chat-place-card");
+  await expect(legacy).toContainText("xHain Hack & Makespace");
+  await expect(legacy.locator(".chat-place-address")).toHaveCount(0);
+  await expect(legacy.getByRole("link").first()).toHaveAttribute("href", /query=52\.51325%2C13\.45375/);
   expect(mapRequests).toEqual([]);
 });

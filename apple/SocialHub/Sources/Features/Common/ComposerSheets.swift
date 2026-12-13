@@ -5,7 +5,7 @@ import SwiftUI
 struct ComposerPlaceShareSheet: View {
     @State private var place: MeetingPlace?
     let close: () -> Void
-    let share: (String) -> Void
+    let share: (MeetingPlace) -> Void
 
     var body: some View {
         BottomSheet(title: L10n.Chats.sharePlace, detents: true, footer: AnyView(shareButton), close: close) {
@@ -17,11 +17,7 @@ struct ComposerPlaceShareSheet: View {
     private var shareButton: some View {
         ItemButton(title: L10n.Common.share, kind: .primary, identifier: "chat-place-share") {
             guard let place else { return }
-            var lines = [place.name]
-            if let latitude = place.latitude, let longitude = place.longitude {
-                lines.append("https://www.openstreetmap.org/?mlat=\(latitude)&mlon=\(longitude)") // i18n-ignore: map URL
-            }
-            share(lines.joined(separator: "\n"))
+            share(place)
         }
         .disabled(place == nil)
     }

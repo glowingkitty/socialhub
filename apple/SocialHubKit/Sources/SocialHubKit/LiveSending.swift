@@ -104,6 +104,7 @@ extension LiveSession {
             if !pending.mentions.isEmpty { object["mentions"] = .array(pending.mentions.map(\.wire)) }
             if let reply = pending.pictureReply { object["picture_reply"] = reply.wire }
             if let shared = pending.shared, pending.file == nil { object["shared"] = shared.wire }
+            if let place = pending.message.details?.place { object["place"] = place.wire }
             args = .object(object)
         }
         do {
@@ -115,7 +116,7 @@ extension LiveSession {
             pendingSends.removeAll { $0.message.id == id }
             if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].messages.removeAll { $0.id == id } }
             queueSend(pending.message.text, in: chatId, replyTo: pending.replyTo, linkPreview: pending.linkPreview,
-                      mentions: pending.mentions, shared: pending.shared, id: id)
+                      mentions: pending.mentions, shared: pending.shared, place: pending.message.details?.place, id: id)
             return
         } catch {
             guard pendingSends.contains(where: { $0.message.id == id }) else { return }

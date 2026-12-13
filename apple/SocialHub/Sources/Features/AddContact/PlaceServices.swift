@@ -129,7 +129,9 @@ enum PlaceLookup {
         guard testPlaces else { return [] }
         let places = [
             (MeetingPlace(name: "xHain Hack & Makespace", address: "Grünberger Straße 16", city: "Berlin", country: "Germany", // i18n-ignore: test fixture or place name format
-                          latitude: 52.51325, longitude: 13.45375, source: "nearby"), "Hackerspace"),
+                          latitude: 52.51325, longitude: 13.45375, source: "nearby",
+                          category: "Hackerspace", streetAddress: "Grünberger Straße 16", postcode: "10243", // i18n-ignore: test fixture
+                          osmId: "node/42"), "Hackerspace"), // i18n-ignore: test fixture
             (MeetingPlace(name: "Café Mainzer", address: "Mainzer Straße 3", city: "Berlin", country: "Germany", // i18n-ignore: test fixture or place name format
                           latitude: 52.5139, longitude: 13.4545, source: "nearby"), "Cafe"),
         ]
@@ -144,7 +146,9 @@ enum PlaceLookup {
         let name = item.name ?? (street.isEmpty ? L10n.Places.pinned : street)
         return MeetingPlace(name: name, address: street.isEmpty || street == name ? nil : street,
                             city: mark.locality, country: mark.country,
-                            latitude: mark.coordinate.latitude, longitude: mark.coordinate.longitude, source: source)
+                            latitude: mark.coordinate.latitude, longitude: mark.coordinate.longitude, source: source,
+                            category: item.pointOfInterestCategory.map { kind($0) },
+                            streetAddress: street.isEmpty ? nil : street, postcode: mark.postalCode)
     }
 
     static func distance(_ a: GeoPoint, _ b: GeoPoint) -> Double {

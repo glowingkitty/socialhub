@@ -11,7 +11,13 @@ const workshop = {
     + 'Please leave the key with the caretaker.',
 };
 const longText = { chatId: 'preview-workshop', message: workshop, own: false };
+const place = { name: "xHain Hack & Makespace", category: "Hackerspace", street_address: "Grünberger Straße 16",
+  postcode: "10243", city: "Berlin", latitude: 52.51325, longitude: 13.45375, osm_id: "node/42" };
+const placeMessage = { id: "shared-place", authorId: "me", time: "18:12",
+  text: "xHain Hack & Makespace\nhttps://www.openstreetmap.org/?mlat=52.51325&mlon=13.45375" };
 export const variants = {
+  place: { message: { ...placeMessage, place }, own: true },
+  legacyPlace: { message: placeMessage, own: true },
   fullText: longText,
   summary: { ...longText, suppliedSummary: ['Friday’s workshop moves to the big room.', 'Bring the lamp and soldering station.', 'Setup starts at five.'] },
   older: { message: oldMessage, own: false },

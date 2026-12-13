@@ -816,6 +816,9 @@ export const STATES = [
   { id: "post-composer-questionnaire", path: "/dev/preview/PostComposer", explicit: true, devices: ["iphone", "ipad", "mac"],
     query: { chrome: "0", variant: "questionnaire" }, click: ".composer-poll-edit",
     measure: [".bottom-sheet", ".post-poll-editor", ".post-poll-editor fieldset"] },
+  { id: "chat-place-card", path: "/dev/preview/MessageBubble", explicit: true, devices: composerDevices,
+    query: { chrome: "0", variant: "place" }, appleMaps: true,
+    measure: [".bubble", ".chat-place-card", ".chat-place-address", ".chat-place-actions"] },
   { id: "chat-location-sheet", hash: "chats", explicit: true, devices: composerDevices,
     steps: [openVoiceChat, { click: ".composer-action-toggle" }, { click: 'role=button[name="Share a place"s]' },
       { click: 'role=button[name="Expand sheet"s]' }],
@@ -1649,6 +1652,9 @@ async function main() {
           if (state.hash) url.hash = state.hash;
           // States that measure real motion turn reduced motion off for themselves.
           if (state.motion) await page.emulateMedia({ reducedMotion: "no-preference" });
+          if (state.appleMaps) {
+            await context.addInitScript(() => Object.defineProperty(navigator, "platform", { value: "MacIntel" }));
+          }
           await page.goto(url.href);
           // States that leave shell state behind (open dialog, map mode) start from a reload.
           if (voiceStates.includes(state.id)) {

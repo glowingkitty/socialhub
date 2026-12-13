@@ -223,6 +223,7 @@ struct ChatScreen: View {
                                                                     meId: model.state.me.id, here: model.hereCenter)
                                         },
                                         onSendMentions: { text, preview, mentions in send(text, preview: preview, mentions: mentions) },
+                                        onSharePlace: sharePlace,
                                         attachLockedReason: model.guest.active ? L10n.Chats.attachLockedGuest : nil,
                                         onSendFile: model.guest.isLive ? sendFile : nil,
                                         onSendMedia: { text, sources, prepared, files in
@@ -524,6 +525,17 @@ struct ChatScreen: View {
                                       pictureReply: pictureReply)
             }
             if pictureReply != nil { model.pictureReplyDraft = nil }
+            reply = nil
+            askAfterSend()
+        }
+    }
+
+    private func sharePlace(_ place: ChatPlace) {
+        model.guest.require(.chat) {
+            Haptics.tap()
+            withAnimation(Motion.small(reduced: reduced)) {
+                model.sendChatMessage(place.fallbackText, in: conversationId, replyTo: reply?.id, place: place)
+            }
             reply = nil
             askAfterSend()
         }
@@ -1431,6 +1443,8 @@ struct MessageBubble: View {
                     // (docs/specs/chat-shared-items.md). The link stays in the text for older apps.
                     if selectingText {
                         textBody()
+                    } else if let place = message.chatPlace {
+                        ChatPlaceCard(place: place, width: min(288, maxWidth * 0.9))
                     } else if let sharedItem, sharedItem.kind == .post {
                         SharedPostCardView(item: sharedItem, width: min(320, maxWidth * 0.82), onOpen: onSharedPost)
                             .padding(.bottom, 1.6)

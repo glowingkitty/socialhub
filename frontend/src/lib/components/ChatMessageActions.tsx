@@ -15,7 +15,7 @@ const reactions: [string, PlainKey][] = [
 ];
 export const isUnsent = (message: Message) => !!message.upload && message.upload.phase !== "sent";
 
-const canEdit = (message: Message) => message.canEdit ?? (message.authorId === "me" && !message.media?.length && !message.sticker && !message.deleted && !!message.sentAt && Date.now() - Date.parse(message.sentAt) < 86_400_000);
+const canEdit = (message: Message) => !message.place && (message.canEdit ?? (message.authorId === "me" && !message.media?.length && !message.sticker && !message.deleted && !!message.sentAt && Date.now() - Date.parse(message.sentAt) < 86_400_000));
 const canDelete = (message: Message) => !isUnsent(message) && (message.canDelete ?? (message.authorId === "me" && !message.deleted && !!message.sentAt && Date.now() - Date.parse(message.sentAt) < 86_400_000));
 const canForward = (message: Message) => !isUnsent(message) && !message.expiry && !message.deleted;
 const author = (message: Message) => message.authorId === "me" ? t("chats.you") : personById(message.authorId).name;

@@ -9,7 +9,7 @@ public enum ReadAloud {
 
     public static func content(_ message: Message, now: Date = Date()) -> Content? {
         guard message.system == nil, message.call == nil, message.callTranscript == nil, message.callSummary == nil,
-              message.details?.deleted != true,
+              message.details?.deleted != true, message.chatPlace == nil,
               message.details?.expiry.map({ $0.status == .opened && !$0.expired(at: now) }) ?? true,
               message.expiresAt.map({ $0 > now }) ?? true else { return nil }
         let audio = (message.media ?? []).indices.filter { message.media?[$0].kind == .audio }

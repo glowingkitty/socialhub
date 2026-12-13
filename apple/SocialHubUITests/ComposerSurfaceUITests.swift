@@ -39,6 +39,19 @@ final class ComposerSurfaceUITests: XCTestCase {
         activate(share)
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
         XCTAssertEqual(field.value as? String, "Keep this draft")
+        let card = app.descendants(matching: .any)["chat-place-card"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertTrue(card.staticTexts["xHain Hack & Makespace"].exists)
+        XCTAssertTrue(card.staticTexts["Hackerspace"].exists)
+        XCTAssertTrue(card.staticTexts["Grünberger Straße 16"].exists)
+        XCTAssertTrue(card.staticTexts["10243 Berlin"].exists)
+        let google = card.descendants(matching: .any)["chat-place-google-maps"].firstMatch
+        let apple = card.descendants(matching: .any)["chat-place-apple-maps"].firstMatch
+        XCTAssertTrue(google.exists)
+        XCTAssertTrue(apple.exists)
+        XCTAssertTrue(google.frame.minY < apple.frame.minY ||
+                      (google.frame.minY == apple.frame.minY && google.frame.minX < apple.frame.minX))
+        snapshot(app, "\(device)-light-chat-place-card")
         XCTAssertEqual(app.state, .runningForeground)
     }
 

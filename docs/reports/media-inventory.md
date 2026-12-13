@@ -340,5 +340,6 @@ preserved. The interface uses the brand colors for [Bluesky](https://bsky.social
 The chat place card uses the Google Maps, OpenStreetMap and Apple marks from
 [Simple Icons 16.0.0](https://github.com/simple-icons/simple-icons/tree/16.0.0/icons)
 ([CC0-1.0](https://github.com/simple-icons/simple-icons/blob/16.0.0/LICENSE.md)).
-The web copies live in `frontend/src/lib/components/map-icons/`. The Apple mark identifies the
+The web copies live in `frontend/src/lib/components/map-icons/`. Native copies live in
+`apple/SocialHub/Resources/Assets.xcassets/map-*.imageset/`. The Apple mark identifies the
 Apple Maps destination.

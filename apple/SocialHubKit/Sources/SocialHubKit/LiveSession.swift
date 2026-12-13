@@ -1913,7 +1913,7 @@ public final class LiveSession {
     public func send(_ text: String, in chatId: String, file: (name: String, bytes: Data)? = nil,
                      replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil, mentions: [ChatMention] = [],
                      pictureReply: PictureReply? = nil, shared: SharedItem? = nil,
-                     messageId: String = LiveSession.newMessageId()) async throws {
+                     place: ChatPlace? = nil, messageId: String = LiveSession.newMessageId()) async throws {
         if let file {
             // Guests never reach the core with a file (the server refuses them as well).
             guard phase == .signedIn else { throw CoreError.accountRequired }
@@ -1921,10 +1921,11 @@ public final class LiveSession {
         }
         var message = LiveMessage(id: messageId, authorId: "me", sender: username, text: text,
                                   createdAt: ChatActions.iso(Date()), attachment: file?.name)
-        if replyTo != nil || linkPreview != nil {
+        if replyTo != nil || linkPreview != nil || place != nil {
             var details = ChatMessageDetails()
             details.replyTo = replyTo
             details.linkPreview = linkPreview
+            details.place = file == nil ? place : nil
             message.details = details
         }
         // Spaces and events named with "@": only inside the encrypted message (docs/specs/chat-mentions.md).

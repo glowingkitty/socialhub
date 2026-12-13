@@ -116,6 +116,7 @@ targets:
       path: SocialHub/Info.plist
       properties:
         CFBundleDisplayName: SocialHub
+        LSApplicationQueriesSchemes: [comgooglemaps]
         CFBundleURLTypes:
           - CFBundleURLName: dev.socialhub.app.own-post
             CFBundleURLSchemes: [socialhub]

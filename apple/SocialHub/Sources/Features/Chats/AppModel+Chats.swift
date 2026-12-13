@@ -105,10 +105,10 @@ extension AppModel {
     }
 
     func sendChatMessage(_ text: String, in conversationId: String, replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil,
-                         mentions: [ChatMention] = [], pictureReply: PictureReply? = nil) {
+                         mentions: [ChatMention] = [], pictureReply: PictureReply? = nil, place: ChatPlace? = nil) {
         if guest.isLive {
             sendLive(text, in: conversationId, replyTo: replyTo, linkPreview: linkPreview, mentions: mentions,
-                     pictureReply: pictureReply)
+                     pictureReply: pictureReply, place: place)
             return
         }
         var message = ChatMessages.make(text: text)
@@ -119,6 +119,7 @@ extension AppModel {
         details.mentions = mentions.isEmpty ? nil : mentions
         // A reply to a profile picture (docs/specs/profile-picture-history.md).
         details.pictureReply = pictureReply
+        details.place = place
         details.sequence = Int(Date().timeIntervalSince1970 * 1000)
         message.details = details
         state.sendMessage(message, to: conversationId)
@@ -264,6 +265,7 @@ extension AppModel {
             details.linkPreview = message.details?.linkPreview
             details.mentions = message.details?.mentions
             details.shared = message.details?.shared
+            details.place = message.details?.place
             details.sequence = Int(Date().timeIntervalSince1970 * 1000)
             forwarded.details = details
             forwarded.media = message.media
@@ -308,7 +310,7 @@ extension AppModel {
     /// Sends text (and for accounts a file) through the core. The message is in the chat at once
     /// ("Sending…"); a failure shows "Not sent · Retry" under it (docs/specs/chat-sending.md).
     func sendLive(_ text: String, in conversationId: String, file: URL? = nil, replyTo: String? = nil,
-                  linkPreview: ChatLinkPreview? = nil, mentions: [ChatMention] = [], pictureReply: PictureReply? = nil) {
+                  linkPreview: ChatLinkPreview? = nil, mentions: [ChatMention] = [], pictureReply: PictureReply? = nil, place: ChatPlace? = nil) {
         guard let live = guest.live else { return }
         var attachment: (name: String, bytes: Data)?
         if let file {
@@ -325,7 +327,7 @@ extension AppModel {
                 let id = LiveSession.newMessageId()
                 animateOutgoingMessage(id)
                 try await live.send(text, in: conversationId, file: attachment, replyTo: replyTo, linkPreview: linkPreview,
-                                    mentions: attachment == nil ? mentions : [], pictureReply: pictureReply, messageId: id)
+                                    mentions: attachment == nil ? mentions : [], pictureReply: pictureReply, place: place, messageId: id)
             } catch let error as CoreError where error.raw == CoreError.accountRequired.raw || error.raw == "attachment_too_large" {
                 // Refused before it was shown: say why.
                 notify(CoreErrors.message(error, fallback: L10n.Chats.sendError))

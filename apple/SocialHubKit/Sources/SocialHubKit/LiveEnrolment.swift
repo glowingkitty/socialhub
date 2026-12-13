@@ -16,6 +16,7 @@ struct QueuedSend: Equatable, Sendable {
     var linkPreview: ChatLinkPreview?
     var mentions: [ChatMention] = []
     var shared: SharedItem? = nil
+    var place: ChatPlace? = nil
     var createdAt: String
 }
 
@@ -32,9 +33,9 @@ extension LiveSession {
     public static var enrolmentWaitNotice: String { L10n.Misc.enrolmentWait }
 
     func queueSend(_ text: String, in chatId: String, replyTo: String?, linkPreview: ChatLinkPreview?,
-                   mentions: [ChatMention] = [], shared: SharedItem? = nil, id: String? = nil) {
+                   mentions: [ChatMention] = [], shared: SharedItem? = nil, place: ChatPlace? = nil, id: String? = nil) {
         queuedSends[chatId, default: []].append(QueuedSend(id: id ?? Self.newMessageId(), text: text, replyTo: replyTo,
-                                                           linkPreview: linkPreview, mentions: mentions, shared: shared,
+                                                           linkPreview: linkPreview, mentions: mentions, shared: shared, place: place,
                                                            createdAt: ChatActions.iso(Date())))
         if let index = chats.firstIndex(where: { $0.id == chatId }) {
             if chats[index].enrolling != true { chats[index].enrolling = true }
@@ -51,9 +52,10 @@ extension LiveSession {
         (queuedSends[chatId] ?? []).map { queued -> LiveMessage in
             var message = LiveMessage(id: queued.id, authorId: "me", sender: username, text: queued.text, createdAt: queued.createdAt, attachment: nil)
             message.upload = MessageUpload(phase: .sending)
-            if let shared = queued.shared {
+            if queued.shared != nil || queued.place != nil {
                 var details = ChatMessageDetails()
-                details.shared = shared
+                details.shared = queued.shared
+                details.place = queued.place
                 message.details = details
             }
             return message
@@ -98,6 +100,7 @@ extension LiveSession {
                 args = .object(object)
             }
             if let shared = next.shared { args["shared"] = shared.wire }
+            if let place = next.place { args["place"] = place.wire }
             do { try await dispatchSend(next.id, args) } catch {
                 if queuedSends[chatId]?.contains(where: { $0.id == next.id }) == true { return }
                 continue

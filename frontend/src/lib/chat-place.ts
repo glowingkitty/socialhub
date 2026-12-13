@@ -13,7 +13,7 @@ export interface ChatPlace {
 
 export function chatPlace(selection: MeetingPlace): ChatPlace {
   const { name, category, streetAddress, postcode, city, latitude, longitude, osmId } = selection;
-  return { name: name.trim(), category, street_address: streetAddress, postcode, city, latitude, longitude, osm_id: osmId };
+  return { name: name.trim(), category, street_address: streetAddress ?? selection.address, postcode, city, latitude, longitude, osm_id: osmId };
 }
 
 function coordinates(place: ChatPlace) {
@@ -39,7 +39,8 @@ export function messagePlace(message: Message): ChatPlace | undefined {
     || url.username || url.password || url.pathname !== "/") return;
   const lat = url.searchParams.get("mlat");
   const lon = url.searchParams.get("mlon");
-  if (!lat?.trim() || !lon?.trim()) return;
+  const decimal = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+  if (!decimal.test(lat?.trim() ?? "") || !decimal.test(lon?.trim() ?? "")) return;
   const place = { name: name.trim(), latitude: Number(lat), longitude: Number(lon) };
   return coordinates(place) ? place : undefined;
 }

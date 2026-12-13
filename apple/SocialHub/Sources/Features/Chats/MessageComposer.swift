@@ -29,6 +29,7 @@ struct MessageComposer: View {
     var mentionCandidates: ((String) -> (spaces: [ChatMentionCandidate], events: [ChatMentionCandidate]))? = nil
     /// A text naming spaces or events (web `onSend` with `mentions`).
     var onSendMentions: ((String, ChatLinkPreview?, [ChatMention]) -> Void)? = nil
+    var onSharePlace: ((ChatPlace) -> Void)? = nil
     /// Files are for accounts only: the attach button stays visible but dimmed and explains why.
     var attachLockedReason: String? = nil
     /// Live accounts: the picked file is sent with the text (instead of the local note).
@@ -422,10 +423,12 @@ struct MessageComposer: View {
         }
         items.append(ComposerAction(id: "attach-file", icon: "paperclip", label: L10n.Composer.file,
                                     unavailable: attachLockedReason != nil, perform: pickFile))
-        if mentionCandidates != nil {
+        if onSharePlace != nil {
             items.append(ComposerAction(id: "chat-share-place", icon: "mappin.circle.fill", label: L10n.Chats.sharePlace) {
                 secondaryPanel = .location
             })
+        }
+        if mentionCandidates != nil {
             items.append(ComposerAction(id: "chat-add-poll", icon: "chart.bar", label: L10n.Posts.pollAdd) {
                 secondaryPanel = .poll
             })
@@ -491,8 +494,8 @@ struct MessageComposer: View {
     @ViewBuilder private func secondarySheet(_ panel: SecondaryPanel) -> some View {
         switch panel {
         case .location:
-            ComposerPlaceShareSheet(close: closeSecondarySheet) { text in
-                onSend(text, nil)
+            ComposerPlaceShareSheet(close: closeSecondarySheet) { place in
+                onSharePlace?(ChatPlace(place))
                 closeSecondarySheet()
             }
         case .poll:

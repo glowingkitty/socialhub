@@ -4864,3 +4864,19 @@ puts both incoming and outgoing checkboxes in the left gutter throughout the cha
 `WideShellControlsUITests.testMouseHoldAndDragSelectTranscriptWithoutMessageMenu` covers a
 primary hold and drag, copying a partial transcript, a Control-click and the hover button.
 The web references capture `chat-select-text`, `chat-voice-select-text` and `chat-message-selection`.
+
+### Chat place cards
+
+The existing location sheet sends a place snapshot in the same encrypted chat
+body on web and Apple. The `chat-place-card` web reference matches the
+`ComposerSurfaceUITests` capture for name, category, two-line address and map
+button order. Both clients can also open a basic card from the older OSM marker
+message. Map tiles are absent from chat bubbles, so opening the conversation
+does not send coordinates to a provider.
+
+Apple's existing MapKit search supplies the address, category and coordinates
+when available. MapKit results have no OSM identifier, so they omit that field.
+Web Photon and Overpass results retain the OSM identity. On iOS/iPadOS the
+Google Maps button checks for the installed app first. macOS checks for a
+registered handler and browsers use the Google Maps universal link. The second
+button is Apple Maps on Apple platforms and OpenStreetMap in other browsers.
