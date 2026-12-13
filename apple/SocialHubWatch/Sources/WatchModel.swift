@@ -924,15 +924,33 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     }
 
     func addEvent(title: String, place: String, time: String) {
-        guard let template = fixtures.events.first else { return }
-        let event = Gatherings.newEvent(from: template, id: "watch-\(UUID().uuidString)", title: title, location: place,
-                                        date: Date(), time: time)
+        guard var event = fixtures.events.first else { return }
+        let date = Date()
+        event.id = "watch-\(UUID().uuidString)"
+        event.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        event.venue = place
+        event.date = L10n.language == "en"
+            ? SharedFormatters.string(date, .format("EEE, MMM d"), locale: Locale(identifier: "en_US_POSIX"),
+                                     calendar: Calendar(identifier: .gregorian))
+            : L10nFormat.date(date, template: "EEEMMMd")
+        event.time = time
+        event.attendees = []
+        event.going = true
+        event.interests = []
+        event.description = "A new invitation to get together. Created in this browser demo." // i18n-ignore: demo fixture content
         state.events.insert(event, at: 0)
     }
 
     func addSpace(title: String, place: String) {
-        guard let template = fixtures.spaces.first else { return }
-        state.spaces.insert(Gatherings.newSpace(from: template, id: "watch-\(UUID().uuidString)", title: title, location: place), at: 0)
+        guard var space = fixtures.spaces.first else { return }
+        space.id = "watch-\(UUID().uuidString)"
+        space.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        space.address = place
+        space.visitors = []
+        space.saved = true
+        space.interests = []
+        space.description = "A new place for people to meet. Created in this browser demo." // i18n-ignore: demo fixture content
+        state.spaces.insert(space, at: 0)
     }
 
     func names(_ ids: [String]) -> [String] { ids.compactMap { person($0)?.name } }
