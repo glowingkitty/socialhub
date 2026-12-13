@@ -20,11 +20,18 @@ export function localPublicAudioChoice(account: string | null | undefined): Publ
   try { return parsePublicAudioChoice(localStorage.getItem(key(account))); } catch { return null; }
 }
 
+/** Fired on window when the decision changes in this tab. */
+export const PUBLIC_AUDIO_CHANGED = "socialhub:public-audio-choice";
+
 function cache(account: string | null | undefined, choice: PublicAudioChoice | null) {
   try {
     if (choice) localStorage.setItem(key(account), choice);
     else localStorage.removeItem(key(account));
   } catch { /* Optional local copy. */ }
+  // An open composer follows a change made in Settings (or the other way round) at once.
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(PUBLIC_AUDIO_CHANGED, { detail: { account: account ?? null, choice } }));
+  }
 }
 
 /** The account's decision: the synced preference when there is one, else the local copy. */

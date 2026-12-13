@@ -1,4 +1,4 @@
-import { loadPublicAudioChoice, localPublicAudioChoice, savePublicAudioChoice, type PublicAudioChoice } from "#lib/public-audio-choice";
+import { PUBLIC_AUDIO_CHANGED, loadPublicAudioChoice, localPublicAudioChoice, savePublicAudioChoice, type PublicAudioChoice } from "#lib/public-audio-choice";
 import BottomSheet from "./BottomSheet";
 import PostPollEditor, { blankQuestion } from "./PostPollEditor";
 import { insertMention, mentionCandidates, mentionQuery, mentionsInText, projectMention, type MentionCandidate } from "#lib/chat-mentions";
@@ -484,7 +484,12 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     let active = true;
     state.audioChoice = localPublicAudioChoice(account);
     void loadPublicAudioChoice(account).then((choice) => { if (active) state.audioChoice = choice; });
-    return () => { active = false; };
+    const changed = (event: Event) => {
+      const { account: who, choice } = (event as CustomEvent<{ account: string | null; choice: PublicAudioChoice | null }>).detail;
+      if (who === (account ?? null)) state.audioChoice = choice;
+    };
+    window.addEventListener(PUBLIC_AUDIO_CHANGED, changed);
+    return () => { active = false; window.removeEventListener(PUBLIC_AUDIO_CHANGED, changed); };
   }, [account, preview]);
 
   function chooseAudience(value: PublishAudience) {

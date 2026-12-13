@@ -1117,6 +1117,12 @@ final class PostComposerModel {
             return false
         }
         if publicAudio {
+            // Settings can reset the decision while this composer stays open: read the device copy
+            // again (PublicAudioChoice.save updates it on every change).
+            let account = settingsSession?.status?.accountId
+            if !isPreview, PublicAudioChoice.storageKey(account: account) != nil {
+                audioChoice = PublicAudioChoice.local(account: account)
+            }
             var decision = audioChoice
             if decision == nil {
                 picker = .publicAudio
