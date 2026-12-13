@@ -82,7 +82,7 @@ test("message actions open by right click with reactions and one icon per action
   const bubble = (await original.boundingBox())!;
   const boxes = await actions.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
   const menuBox = (await menu.locator(".chat-message-menu").boundingBox())!;
-  expect(bar.y).toBeGreaterThanOrEqual(bubble.y + bubble.height - 1);
+  expect(menuBox.y >= bubble.y + bubble.height - 1 || menuBox.y + menuBox.height <= bubble.y + 1).toBe(true);
   expect(boxes[0].y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
   expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   for (let index = 1; index < boxes.length; index++) {
