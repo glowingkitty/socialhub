@@ -42,17 +42,12 @@ final class ChatFilesUITests: SocialHubUITestCase {
     func testFilesShowIconNameSizeAndWarnBeforeAScript() {
         let app = launch(section: "chats", extra: ["-SHTestChatFile"])
         app.buttons["chat-christopher"].tap()
-        app.buttons["chat-add"].tap()
-        app.buttons["attach-file"].tap()
-        waitFor(app.buttons["attach-other-file"])
-        app.buttons["attach-other-file"].tap()
+        attachFile(in: app)
         waitFor(app.descendants(matching: .any)["composer-file-2"])
         XCTAssertFalse(app.staticTexts["Plan.pdf"].exists, "no file names in the composer")
         app.buttons["remove-file-2"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["composer-file-2"].waitForNonExistence(timeout: 2))
-        app.buttons["chat-add"].tap()
-        app.buttons["attach-file"].tap()
-        app.buttons["attach-other-file"].tap()
+        attachFile(in: app)
         app.buttons["send-message"].tap()
         waitFor(app.staticTexts["Plan.pdf"], timeout: 30)
         waitFor(app.staticTexts["setup.sh"])
@@ -63,10 +58,7 @@ final class ChatFilesUITests: SocialHubUITestCase {
     func testDocumentPreviewsAndRasterizedSVG() {
         let app = launch(section: "chats", extra: ["-SHTestDocumentAttachments"])
         app.buttons["chat-christopher"].tap()
-        app.buttons["chat-add"].tap()
-        app.buttons["attach-file"].tap()
-        waitFor(app.buttons["attach-other-file"])
-        app.buttons["attach-other-file"].tap()
+        attachFile(in: app)
 
         let composer = app.descendants(matching: .any)["chat-media-composer"]
         waitFor(composer, timeout: 30)
@@ -123,6 +115,19 @@ final class ChatFilesUITests: SocialHubUITestCase {
         waitFor(photo)
         photo.tap()
         snapshot(app, "chat-document-svg")
+    }
+
+    private func attachFile(in app: XCUIApplication) {
+        let options = app.buttons["chat-add"]
+        waitFor(options)
+        options.tap()
+        let attachment = app.buttons["attach-file"]
+        expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: attachment)
+        waitForExpectations(timeout: 10)
+        attachment.tap()
+        let file = app.buttons["attach-other-file"]
+        waitFor(file)
+        file.tap()
     }
 
 }

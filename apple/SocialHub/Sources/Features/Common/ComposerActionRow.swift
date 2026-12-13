@@ -37,13 +37,11 @@ struct ComposerActionRow: View {
         HStack(alignment: .bottom, spacing: 6) {
             toggle
             ZStack(alignment: .bottomLeading) {
-                normal
-                    .opacity(open ? 0 : 1)
-                    .offset(x: open && !reduced ? 16 : 0)
-                    .allowsHitTesting(!open)
-                    .accessibilityHidden(open)
                 if open {
                     options
+                        .transition(reduced ? .opacity : .offset(x: 16).combined(with: .opacity))
+                } else {
+                    normal
                         .transition(reduced ? .opacity : .offset(x: 16).combined(with: .opacity))
                 }
             }
@@ -72,32 +70,37 @@ struct ComposerActionRow: View {
     }
 
     private var options: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                ForEach(actions) { item in
-                    Button {
-                        open = false
-                        item.perform()
-                    } label: {
-                        ComposerCircle {
-                            if item.icon == "rocket" { ProjectRocketGlyph() }
-                            else { Image(systemName: item.icon) }
-                        }
-                    }
-                    .buttonStyle(.pressable)
-                    .disabled(item.disabled)
-                    .accessibilityLabel(item.label)
-                    .accessibilityIdentifier(item.id)
-                    .help(item.label)
-                }
-            }
-            .padding(.horizontal, 2)
-            .padding(.vertical, 4)
+        ViewThatFits(in: .horizontal) {
+            actionButtons.fixedSize(horizontal: true, vertical: false)
+            ScrollView(.horizontal) { actionButtons }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
         }
         .frame(height: 52)
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize)
         .accessibilityIdentifier("composer-action-options")
+    }
+
+    private var actionButtons: some View {
+        HStack(spacing: 6) {
+            ForEach(actions) { item in
+                Button {
+                    open = false
+                    item.perform()
+                } label: {
+                    ComposerCircle {
+                        if item.icon == "rocket" { ProjectRocketGlyph() }
+                        else { Image(systemName: item.icon) }
+                    }
+                }
+                .buttonStyle(.pressable)
+                .disabled(item.disabled)
+                .accessibilityLabel(item.label)
+                .accessibilityIdentifier(item.id)
+                .help(item.label)
+            }
+        }
+        .padding(.horizontal, 2)
+        .padding(.vertical, 4)
     }
 }
 
