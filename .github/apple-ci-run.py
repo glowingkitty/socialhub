@@ -11,6 +11,8 @@ EARLY_UI_TESTS = {
         "LoginFormUITests/testProfileImageOpensLoginAndBackKeepsDraft",
         "ChatFilesUITests/testDocumentPreviewsAndRasterizedSVG",
         "EventsUITests/testAddSpaceLocationAndInterestsStartEmptyAndCompact",
+        "AddContactUITests/testPeopleAddButtonOpensTheScannerWithTheNoCameraState",
+        "ChatMediaUITests/testMessageActionsReplyPinAndScreenshot",
     ],
     "SocialHubMacUITests": ["ProfileSheetLoginUITests/testProfileImageOpensLoginAndBackKeepsDraft"],
 }
