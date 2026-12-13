@@ -15,7 +15,7 @@ import { withDrawing } from "#lib/drawing";
 import SketchEditor from "./SketchEditor";
 import { EditorIconSvg } from "./PhotoEditorIcons";
 import { flushSync } from "react-dom";
-import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type ChangeEvent } from "react";
 import AudienceIcon from "./AudienceIcon";
 import Modal from "#lib/Modal";
 import "./ReportDialog.css";
@@ -38,6 +38,7 @@ import { POST_DRAFT_DISCARDED, clearPostDraft, loadPostDraft, savePostDraft, typ
 import { localPostDrafts } from "#lib/post-drafts";
 import type { DraftContent, PostDrafts as PostDraftsApi } from "#lib/backend/types";
 import PostDrafts from "./PostDrafts";
+import PostAudioPlayer from "./PostAudioPlayer";
 import { draftCost, exceeded, limitMessage, quotaError, quotaNote, type PostQuota } from "#lib/post-quota";
 import { POST_TEXT_COUNTER_FROM, POST_TEXT_LIMIT } from "#lib/post-media-limits";
 import { photoGPS } from "#lib/photo-gps";
@@ -128,6 +129,19 @@ function localAudience(key: string) {
 
 function cacheAudience(key: string, value: PublishAudience) {
   try { localStorage.setItem(key, value); } catch { /* Optional local fallback. */ }
+}
+
+function DraftAudioPlayer({ audio }: { audio: PreparedPostAudio }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    const source = URL.createObjectURL(audio.file);
+    setUrl(source);
+    return () => URL.revokeObjectURL(source);
+  }, [audio.file]);
+  const clip = useMemo(() => ({
+    duration: audio.duration, transcript: { text: "" }, source: async () => url,
+  }), [url, audio.duration]);
+  return url ? <PostAudioPlayer key={audio.id} draftFile={audio.file} clip={clip} /> : null;
 }
 
 export function focusPostComposer(root: ParentNode | null = document) {
@@ -1416,6 +1430,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         <button type="button" className="text-button" onClick={discardDraft}>{t("composer.discardDraft")}</button>
       </div>}
       <label htmlFor={id} className="sr-only">{t("composer.labelYourPost")}</label>
+      {state.audio && <DraftAudioPlayer audio={state.audio} />}
       <textarea ref={field} id={id} className="composer-field-surface" placeholder={t("composer.placeholder")} rows={1} disabled={suspended}
         aria-invalid={overText || textFlagged || undefined} data-flagged={textFlagged || undefined}
         aria-describedby={textFlagged ? id + "-text-flag" : undefined}
@@ -1532,7 +1547,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
             title={t("composer.a11yAddLocation")} aria-controls={state.picker === "location" ? id + "-picker" : undefined}
             aria-expanded={state.picker === "location"} data-active={!!location || undefined} disabled={locked}
             onClick={() => { state.picker = state.picker === "location" ? "" : "location"; }}><ComposerActionIcon icon="location" /></button>
-          {!hasDraft ? <>
+          {!hasDraft &&
             <button type="button" className="composer-circle composer-camera" data-available={hasCamera || undefined}
               aria-label={t("composer.a11yTakePhoto")} title={t("composer.a11yTakePhoto")} disabled={working || suspended}
               aria-expanded={state.picker === "camera"} onClick={() => {
@@ -1540,11 +1555,11 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
                   state.picker = "";
                   camera.current?.click();
                 } else state.picker = state.picker === "camera" ? "" : "camera";
-              }}><ComposerActionIcon icon="camera" /></button>
-            <button type="button" className="composer-circle" aria-label={t("composer.recordAudio")}
+              }}><ComposerActionIcon icon="camera" /></button>}
+            <button type="button" className="composer-circle composer-post-mic" aria-label={t("composer.recordAudio")}
               title={t("composer.recordAudio")} aria-expanded={state.picker === "audio"} disabled={working || suspended}
               onClick={() => { state.picker = state.picker === "audio" ? "" : "audio"; }}><ComposerActionIcon icon="microphone" /></button>
-          </> : !publicAudio && !pollBlocked && state.picker !== "audio" && !overText && !crossTextIssue
+          {hasDraft && !publicAudio && !pollBlocked && state.picker !== "audio" && !overText && !crossTextIssue
             && !state.publishing && !state.paidQuestion && !state.locating && !suspended && !flaggedMedia && !textFlagged
             && !(paused && state.audience === "public") && !overQuota &&
               <button type="submit" {...holdToSchedule} className="button primary composer-submit">{t("composer.post")}</button>}

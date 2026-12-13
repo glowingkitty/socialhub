@@ -44,3 +44,19 @@
 .posts-loud-mode[aria-pressed="true"] {
   color: var(--accent);
 }
+
+.post-audio .cf-wave { flex: 1; }
+
+.post-audio .cf-wave input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.post-audio .cf-wave:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

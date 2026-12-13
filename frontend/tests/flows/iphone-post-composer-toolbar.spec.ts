@@ -27,7 +27,7 @@ test("post tools swap inline and the CTA appears in the design-system accent", a
   await composer.getByRole("textbox", { name: "Your post" }).fill("A draft");
   await expect(post).toBeEnabled();
   await expect(camera).toHaveCount(0);
-  await expect(microphone).toHaveCount(0);
+  await expect(microphone).toBeVisible();
   expect(await post.evaluate((button) => {
     const swatch = document.createElement("span");
     swatch.style.backgroundColor = "var(--accent)";

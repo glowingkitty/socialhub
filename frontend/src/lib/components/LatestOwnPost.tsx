@@ -58,6 +58,7 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed, covered }: { p
         data-has-audio={clip ? true : undefined}
         data-post-highlight={post.id === ui.publishedPostId || undefined}
         data-component="LatestOwnPost">
+        {clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay covered={covered} />}
         {/* The picture is its own tap target: your profile on its Posts tab (owner, 6 Dec 2026). */}
         <button type="button" className="latest-own-author" aria-label={t("posts.a11yOpenYourProfile")}
           onClick={() => onAuthor(post.authorId)} data-component="LatestOwnPost">
@@ -82,8 +83,7 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed, covered }: { p
             </span>
           ) : null}
         </button>
-        {/* The clip is part of the post: inside its card, like photos and videos (owner, 11 Dec 2026). */}
-        {clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay covered={covered} />}
+
       </div>}
     </section>
   );

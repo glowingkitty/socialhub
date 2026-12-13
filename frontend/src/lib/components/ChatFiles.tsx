@@ -49,6 +49,15 @@ type TranscriptWord = import("#lib/whistle/engine").TranscriptWord;
 const SPEEDS = [1, 1.5, 2];
 const NO_CUTS: readonly SilenceCut[] = [];
 
+export function VoiceBars({ bars }: { bars: readonly number[] }) {
+  const row = (layer: "base" | "played") => (
+    <div className="cf-bars" data-layer={layer} aria-hidden={layer === "played" || undefined} data-component="ChatFiles">
+      {bars.map((bar, i) => <span key={i} style={{ height: `${12 + (bar / 255) * 88}%` }} data-component="ChatFiles" />)}
+    </div>
+  );
+  return <>{row("base")}{row("played")}</>;
+}
+
 export function Voice({ chat, message, index, item, summary, selectingText }: {
   chat: Conversation; message: Message; index: number; item: ChatMedia; summary?: readonly string[]; selectingText?: boolean;
 }) {
@@ -203,11 +212,6 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
     return <p className="cf-expired" role="status" data-component="ChatFiles">{t("chats.voiceRequested")}</p>;
   if (source?.state === "unavailable")
     return <p className="cf-expired" role="status" data-component="ChatFiles">{t("chats.voiceNotHere")}</p>;
-  const row = (layer: "base" | "played") => (
-    <div className="cf-bars" data-layer={layer} aria-hidden={layer === "played" || undefined} data-component="ChatFiles">
-      {bars.map((bar, i) => <span key={i} style={{ height: `${12 + (bar / 255) * 88}%` }} data-component="ChatFiles" />)}
-    </div>
-  );
   return (
     <div className="cf-voice" data-playing={playing || undefined} data-component="ChatFiles">
       {requireOpen && <span className="cf-time">{t("groups.communityReviewUnchecked")}</span>}
@@ -224,8 +228,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
         aria-valuenow={Math.round(displayTime)} aria-valuetext={t("chats.voicePositionValue", { time: mediaClock(displayTime), duration: mediaClock(duration) })}
         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); scrub(event); }} onPointerMove={scrub} onKeyDown={keys}
         style={{ ["--played" as string]: `${share * 100}%` }} data-component="ChatFiles">
-        {row("base")}
-        {row("played")}
+        <VoiceBars bars={bars} />
       </div>
       <span className="cf-time" data-component="ChatFiles">{mediaClock(playing || displayTime ? displayTime : duration)}</span>
       <button type="button" className="cf-speed" aria-label={t("chats.a11yPlaybackSpeed", { speed: formatNumber(speed) })} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])} data-component="ChatFiles">

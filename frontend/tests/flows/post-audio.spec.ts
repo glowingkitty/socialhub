@@ -91,6 +91,7 @@ test("a photo post with a clip plays the clip in the full-screen viewer", async 
   const composer = await recordClip(page);
   await composer.locator('input[data-post-attachment]').setInputFiles({
     name: "garden.png", mimeType: "image/png", buffer: await QRCode.toBuffer("garden", { width: 320 }) });
+  await expect(composer.getByRole("button", { name: "Record audio clip" })).toBeVisible();
   await expect(composer.getByRole("button", { name: "Post", exact: true })).toBeEnabled();
   await composer.getByRole("button", { name: "Post", exact: true }).click();
   const card = page.locator('[data-latest-own="list"] [data-pinned-post]');
@@ -99,4 +100,31 @@ test("a photo post with a clip plays the clip in the full-screen viewer", async 
   const viewer = page.locator('footer[data-component="PostMediaViewer"]').first();
   await expect(viewer.getByRole("button", { name: "Play audio clip" })).toBeVisible();
   await expect(viewer).toContainText("A garden update.");
+});
+
+test("recording after adding a photo keeps media and puts the waveform above the text", async ({ page }) => {
+  const composer = page.locator("[data-post-composer]");
+  await composer.locator('input[data-post-attachment]').setInputFiles({
+    name: "garden.png", mimeType: "image/png", buffer: await QRCode.toBuffer("garden", { width: 320 }),
+  });
+  const image = composer.locator(".composer-media-preview").first();
+  await expect(image).toBeVisible();
+  await recordClip(page);
+  await expect(image).toBeVisible();
+
+  const text = composer.getByRole("textbox", { name: "Your post" });
+  await text.fill("The spring garden is open.");
+  const waveform = composer.getByRole("slider", { name: "Voice message position" });
+  await expect(waveform).toBeVisible();
+  expect((await waveform.boundingBox())!.y).toBeLessThan((await text.boundingBox())!.y);
+  await composer.getByRole("button", { name: "Play audio clip" }).click();
+  await expect(composer.locator(".post-audio audio")).toHaveJSProperty("paused", false);
+  await composer.getByRole("button", { name: "Pause audio clip" }).click();
+  await composer.getByRole("button", { name: "Post", exact: true }).click();
+
+  const card = page.locator('[data-latest-own="list"] [data-pinned-post]');
+  await card.getByRole("button", { name: /Open your latest post/ }).click();
+  const viewer = page.locator('footer[data-component="PostMediaViewer"]').first();
+  await expect(viewer.getByRole("button", { name: "Play audio clip" })).toBeVisible();
+  expect((await viewer.locator(".post-audio").boundingBox())!.y).toBeLessThan((await viewer.locator(".viewer-caption").boundingBox())!.y);
 });

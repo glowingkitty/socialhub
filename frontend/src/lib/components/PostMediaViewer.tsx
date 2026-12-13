@@ -565,6 +565,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
               <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg> {t("posts.edit")}
             </button>}
           </footer> : <footer data-component="PostMediaViewer">
+            {audio ? <PostAudioPlayer key={post.id} clip={audio} onPlaying={setClipPlaying} /> : null}
             {caption && (
               <div className="viewer-caption" data-truncated={truncated || undefined}>
                 <p ref={preview} className="viewer-caption-preview" aria-hidden={captionOpen}><Highlight text={caption} query={query} /></p>
@@ -590,8 +591,6 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
                 </button> : null}
               </div>
             )}
-            {/* The post's audio clip plays here too, inside the post like its photos (owner, 11 Dec 2026). */}
-            {audio ? <PostAudioPlayer key={post.id} clip={audio} onPlaying={setClipPlaying} /> : null}
             {attachment?.document ? (
               <div className="viewer-document">
                 <span><strong>{attachment.document.filename}</strong><small>{formatBytes(attachment.document.size)}{attachment.document.pages

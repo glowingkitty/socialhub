@@ -348,6 +348,7 @@ export default function PostCard(props: Props) {
           </div>
         ) : null}
         {/* Only the author: where this public post was cross-posted through Buffer. */}
+        {clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay={!props.sharedLink} covered={fullscreenRef.current !== null} onPlaying={setAudioPlaying} />}
         <p
           className={["post-text"].filter(Boolean).join(" ")}
           data-component="PostCard"
@@ -415,8 +416,6 @@ export default function PostCard(props: Props) {
             </MediaBadges>
           </MediaThumbnail>
         ) : null}
-        {/* The clip is post media: inside the card, after the photos or video. */}
-        {clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay={!props.sharedLink} covered={fullscreenRef.current !== null} onPlaying={setAudioPlaying} />}
         {post.poll && !post.status && posts.poll && <PostPoll key={post.id} id={post.id} poll={post.poll}
           load={posts.poll} vote={guest || props.guestPublic || shared || asPublic ? undefined : posts.voteInPoll} />}
         {ai ? (

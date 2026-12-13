@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type PostAudioView } from "#lib/demo-post-store";
 import { mediaDuration } from "#lib/demo-post-media";
 import { t } from "#lib/i18n";
-import { Transcript } from "./ChatFiles";
+import { Transcript, VoiceBars } from "./ChatFiles";
+import { analyseVoice, fitBars } from "#lib/chat-files";
 import "./ChatFiles.css";
 import "./PostAudioPlayer.css";
 
@@ -42,12 +43,33 @@ interface Props {
   clip: PostAudioView;
   allowAutoplay?: boolean;
   covered?: boolean;
+  draftFile?: Blob;
   onPlaying?: (playing: boolean) => void;
 }
 
-export default function PostAudioPlayer({ clip, allowAutoplay, covered, onPlaying }: Props) {
+export default function PostAudioPlayer({ clip, allowAutoplay, covered, draftFile, onPlaying }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLAudioElement>(null);
+  const waveform = useRef<HTMLDivElement>(null);
+  const [bars, setBars] = useState<number[]>([]);
+  const [fit, setFit] = useState(0);
+  const [source, setSource] = useState("");
+  useEffect(() => {
+    const element = waveform.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const measure = () => setFit(Math.max(8, Math.floor((element.clientWidth + 2) / 5)));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!draftFile && !source) return;
+    let active = true;
+    const load = draftFile ? Promise.resolve(draftFile) : fetch(source).then((response) => response.blob());
+    void load.then(analyseVoice).then(({ waveform }) => { if (active) setBars(waveform); }).catch(() => {});
+    return () => { active = false; };
+  }, [draftFile, source]);
   const attempt = useRef(0);
   const automatic = useRef(false);
   const [visible, setVisible] = useState(false);
@@ -72,8 +94,10 @@ export default function PostAudioPlayer({ clip, allowAutoplay, covered, onPlayin
     setError(false);
     setWaiting(true);
     try {
-      if (!audio.src) audio.src = await clip.source();
+      const url = audio.src || await clip.source();
       if (attempt.current !== run || player.current !== audio) return;
+      if (!audio.src) audio.src = url;
+      setSource(url);
       if (typeof audio.setSinkId === "function" && audio.sinkId !== (output ?? "")) await audio.setSinkId(output ?? "");
       if (attempt.current !== run) return;
       if (auto && output && output !== await defaultHeadphoneSink()) return;
@@ -147,13 +171,23 @@ export default function PostAudioPlayer({ clip, allowAutoplay, covered, onPlayin
         onClick={() => { if (playing) stop(); else void play(false); }}>
         {playing ? "❚❚" : "▶"}
       </button>
-      <span>{t("composer.postAudio")} · {mediaDuration(playing ? time : clip.duration)}</span>
+      <div ref={waveform} className="cf-wave" data-component="ChatFiles"
+        style={{ "--played": `${clip.duration ? Math.min(1, time / clip.duration) * 100 : 0}%` } as React.CSSProperties}>
+        <VoiceBars bars={fitBars(bars.length ? bars : Array.from({ length: 64 }, () => 40), fit || 64)} />
+        <input type="range" min={0} max={clip.duration || 1} step={0.05} value={time}
+          aria-label={t("chats.a11yVoicePosition")} disabled={!source} onChange={(event) => {
+            const position = Number(event.currentTarget.value);
+            if (player.current) player.current.currentTime = position;
+            setTime(position);
+          }} />
+      </div>
+      <span className="cf-time" data-component="ChatFiles">{mediaDuration(time || clip.duration)}</span>
     </div>
     <audio ref={player} preload="none" onPlaying={() => { setPlaying(true); onPlaying?.(true); }}
       onPause={() => { setPlaying(false); onPlaying?.(false); }}
       onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
       onEnded={() => { setPlaying(false); onPlaying?.(false); if (current === player.current) current = undefined; }} />
-    {clip.transcript.text && <Transcript text={clip.transcript.text} lang={clip.transcript.lang}
+    {!draftFile && clip.transcript.text && <Transcript text={clip.transcript.text} lang={clip.transcript.lang}
       timings={clip.transcript.words} time={playing ? time : undefined} />}
     {error && <p role="status">{t("composer.audioPlaybackError")}</p>}
   </div>;
