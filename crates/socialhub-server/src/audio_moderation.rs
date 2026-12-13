@@ -120,8 +120,10 @@ pub fn samples(wav: &[u8]) -> Option<Vec<f32>> {
     }
     Some(
         wav[44..]
-            .chunks_exact(2)
-            .map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 / 32_768.0)
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| i16::from_le_bytes(*c) as f32 / 32_768.0)
             .collect(),
     )
 }
@@ -150,7 +152,7 @@ pub fn transcribe_child(model_path: &str) -> anyhow::Result<()> {
     let model = std::fs::read(model_path)?;
     let digest = hex::encode(sha2::Sha256::digest(&model));
     anyhow::ensure!(
-        model.len() as u64 == socialhub_whistle::MODEL_BYTES as u64
+        model.len() as u64 == socialhub_whistle::MODEL_BYTES
             && digest == socialhub_whistle::MODEL_SHA256,
         "whistle_model_mismatch"
     );
