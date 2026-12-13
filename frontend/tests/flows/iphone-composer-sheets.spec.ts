@@ -36,6 +36,7 @@ test("Location opens the map sheet and Share sends only the selected place", asy
     await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform + navigator.userAgent)) ? "Apple Maps" : "OpenStreetMap",
   );
   await expect(field).toHaveValue("Keep this draft");
+  await expect(page.locator(".conversation-list #chat-excerpt-christopher").first()).toHaveText("xHain Hack & Makespace");
 });
 
 test("post secondary actions use one shared sheet at a time", async ({ page }) => {

@@ -73,7 +73,7 @@ import { isUnanswered } from "#lib/reply-reminders";
 import type { Conversation } from "#lib/types";
 import { useVoicePlayback } from "#lib/voice-playback";
 import MessageBubble from "#lib/components/MessageBubble";
-import { placeText, type ChatPlace } from "#lib/chat-place";
+import { messagePlace, placeText, type ChatPlace } from "#lib/chat-place";
 import PictureQuote from "#lib/components/PictureQuote";
 import { clearPictureReplyDraft, draftLabel, pictureReplyDrafts, pictureReplyLabel } from "#lib/picture-reply";
 import type { PictureReply } from "#lib/backend/types";
@@ -392,7 +392,7 @@ export default function ChatsPage({
         unread={channels.reduce((count, channel) => count + channel.unread, 0)}
         onOpen={backend().communities ? () => { state.communityId = community.id; } : undefined}
         photo={channels.find(channel => channel.title === "General")?.group?.photo}
-        lastActivity={latest?.text}
+        lastActivity={latest ? messagePlace(latest)?.name ?? latest.text : undefined}
         time={latest ? messageTime(latest, now.getTime()) : undefined}
         initialExpanded={channels.some((channel) => channel.id === selected?.id)}>
         {channels.map(row)}

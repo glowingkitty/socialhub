@@ -24,6 +24,10 @@ export default async function (page, { checkpoint, caption }) {
   const card = page.getByRole("log", { name: "Messages" }).locator(".chat-place-card").last();
   await card.getByText("10115 Berlin", { exact: true }).waitFor();
   await card.getByRole("link", { name: "Google Maps" }).waitFor();
+  await card.evaluate(async (element) => {
+    const bubble = element.closest(".bubble");
+    if (bubble) await Promise.all(bubble.getAnimations().map((animation) => animation.finished));
+  });
   caption("The chat bubble shows the full address and two map links.");
   await checkpoint("shared-place");
 }

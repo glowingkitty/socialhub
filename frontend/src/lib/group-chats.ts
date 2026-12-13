@@ -1,3 +1,4 @@
+import { messagePlace } from "./chat-place";
 /**
  * Group chats (docs/specs/group-chats.md): what the chat list, the chat, the "New group" dialog
  * and the group info screen share.
@@ -135,6 +136,8 @@ export function systemText(event: GroupEvent, authorId: string): string {
 export function messagePreview(message: Message, transcript?: string | null): string {
   if (message.system) return systemText(message.system, message.authorId);
   if (message.deleted) return `🗑 ${t("chats.messageDeleted")}`;
+  const place = messagePlace(message);
+  if (place) return place.name;
   // A shared post, event, space or project (docs/specs/chat-shared-items.md): never the bare link.
   // Only the sender's snapshot is used (author, name), nothing of a post's content.
   const shared = message.shared;

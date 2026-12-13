@@ -131,6 +131,7 @@ public enum GroupChats {
     public static func preview(_ message: Message, name: (String) -> String, transcript: String? = nil) -> String {
         if let system = message.system { return systemText(system, authorId: message.authorId, name: name) }
         if message.details?.deleted == true { return "🗑 " + L10n.Chats.messageDeleted }
+        if let place = message.chatPlace { return place.name }
         // A shared post, event, space or project (docs/specs/chat-shared-items.md): never the bare
         // link; only the sender's snapshot (author, name), nothing of a post's content.
         if let shared = message.details?.shared {
