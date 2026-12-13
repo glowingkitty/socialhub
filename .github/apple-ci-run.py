@@ -8,6 +8,7 @@ import sys
 
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
+        "CrosspostUITests/testOwnPostDetailsShowsAccountPlatformOpenAndUnfinishedDelivery",
         "LoginFormUITests/testProfileImageOpensLoginAndBackKeepsDraft",
         "ChatFilesUITests/testDocumentPreviewsAndRasterizedSVG",
         "EventsUITests/testAddEvent",
