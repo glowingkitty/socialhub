@@ -11,6 +11,7 @@ const pending = new Map<number, (reply: PhotoReply) => void>();
 export function resetPhotoModels() {
   worker?.terminate();
   worker = undefined;
+  communityVerdicts.clear();
   for (const [id, resolve] of pending) resolve({ id, result: "image_check_unavailable" });
   pending.clear();
 }
@@ -66,9 +67,19 @@ export async function moderateChatPhoto(photo: Blob): Promise<"clear" | "sensiti
   return result === "passed" ? "clear" : result === "image_explicit" ? "sensitive" : "unavailable";
 }
 
-/** Uncalibrated middle scores stay covered without a sensitive-content label. */
+const communityVerdicts = new Map<string, "clear" | "sensitive">();
+
+/** Cache by verified local bytes. Unavailable results can retry when a model becomes ready. */
 export async function moderateCommunityPhoto(photo: Blob, frame = false): Promise<"clear" | "sensitive" | "unavailable"> {
   if (photo.size > 8_000_000) return "unavailable";
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await photo.arrayBuffer()));
+  const key = `${frame}:${Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("")}`;
+  const cached = communityVerdicts.get(key);
+  if (cached) return cached;
   const { result } = await analyze(photo, frame ? "community_frame" : "community", frame ? 500 : 900);
-  return result === "passed" ? "clear" : result === "image_explicit" ? "sensitive" : "unavailable";
+  if (result !== "passed" && result !== "image_explicit") return "unavailable";
+  const verdict = result === "passed" ? "clear" : "sensitive";
+  if (communityVerdicts.size >= 300) communityVerdicts.delete(communityVerdicts.keys().next().value!);
+  communityVerdicts.set(key, verdict);
+  return verdict;
 }

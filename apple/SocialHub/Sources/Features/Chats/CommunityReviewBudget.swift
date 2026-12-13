@@ -1,5 +1,6 @@
 // Web counterparts: frontend/src/lib/components/ChatPhotoProtection.tsx and community-video-review.ts.
 import AVFoundation
+import CryptoKit
 import Foundation
 import ImageIO
 
@@ -8,6 +9,8 @@ import ImageIO
 final class CommunityReviewBudget {
     static let shared = CommunityReviewBudget()
     private var running = false
+    private var verdicts: [SHA256.Digest: Bool] = [:]
+    private var ordered: [SHA256.Digest] = []
     private var recent: [String: [Date]] = [:]
 
     private func reserve(_ sender: String) -> Bool {
@@ -26,9 +29,18 @@ final class CommunityReviewBudget {
     }
 
     func still(_ bytes: Data, sender: String) async -> Bool? {
+        guard bytes.count <= 8_000_000 else { return nil }
+        let digest = SHA256.hash(data: bytes)
+        if let result = verdicts[digest] { return result }
         guard reserve(sender) else { return nil }
         defer { running = false }
-        return try? await PrivatePhotoChecks.shared.communitySensitivity(bytes)
+        let result = try? await PrivatePhotoChecks.shared.communitySensitivity(bytes)
+        if let result {
+            if ordered.count >= 300 { verdicts.removeValue(forKey: ordered.removeFirst()) }
+            verdicts[digest] = result
+            ordered.append(digest)
+        }
+        return result
     }
 
     func video(_ url: URL, sender: String) async -> Bool? {
