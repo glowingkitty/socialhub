@@ -21224,6 +21224,23 @@
         }
       }
     },
+    "composer.addAttachment": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add attachment"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anhang hinzufügen"
+          }
+        }
+      }
+    },
     "composer.aiLooksGenerated": {
       "extractionState": "manual",
       "localizations": {
@@ -21913,6 +21930,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wähle ein Dokument oder ein SVG-Bild."
+          }
+        }
+      }
+    },
+    "composer.chooseFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose File"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datei auswählen"
           }
         }
       }
@@ -23758,6 +23792,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vergrößern"
+          }
+        }
+      }
+    },
+    "composer.photoLibrary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo Library"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mediathek"
           }
         }
       }

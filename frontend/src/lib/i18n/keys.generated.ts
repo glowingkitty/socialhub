@@ -1200,6 +1200,7 @@ export interface MessageParams {
   "composer.a11yTakePhoto": undefined;
   "composer.a11yTools": undefined;
   "composer.a11yVideoUploaded": undefined;
+  "composer.addAttachment": undefined;
   "composer.aiLooksGenerated": undefined;
   "composer.alsoPostingTo": { "services": string | number };
   "composer.alsoPostingToQueue": { "services": string | number };
@@ -1240,6 +1241,7 @@ export interface MessageParams {
   "composer.capturePhoto": undefined;
   "composer.chooseAudience": undefined;
   "composer.chooseDocumentOrSvg": undefined;
+  "composer.chooseFile": undefined;
   "composer.chooseMediaType": undefined;
   "composer.choosePhotoType": undefined;
   "composer.cityNotFound": undefined;
@@ -1337,6 +1339,7 @@ export interface MessageParams {
   "composer.photoFilterWarm": undefined;
   "composer.photoFreeCrop": undefined;
   "composer.photoLarger": undefined;
+  "composer.photoLibrary": undefined;
   "composer.photoMax": { "mb": string | number };
   "composer.photoMoveDown": undefined;
   "composer.photoMoveLeft": undefined;

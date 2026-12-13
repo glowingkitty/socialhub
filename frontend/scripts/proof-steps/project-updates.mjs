@@ -18,7 +18,7 @@ export default async function steps(page, { caption = () => {}, checkpoint = asy
     drawing.fillRect(140, 50, 180, 190);
     return canvas.toDataURL("image/png").split(",")[1];
   });
-  await composer.locator('input[data-post-photos]').setInputFiles([
+  await composer.locator('input[data-post-attachment]').setInputFiles([
     first, { name: "generated-sketch.png", mimeType: "image/png", buffer: Buffer.from(second, "base64") },
   ]);
   await expect(composer.getByAltText("Photo preview")).toHaveCount(2);

@@ -64,7 +64,7 @@ async function openComposer(page: Page, width = 600, height = 400) {
   await page.goto(`/dev/preview/PostComposer?chrome=0&props=${PROPS}`);
   const form = page.getByRole('form', { name: 'Create a post' });
   await expect(form).toBeVisible();
-  await form.locator('input[data-post-photos]').setInputFiles(await photo(page, width, height));
+  await form.locator('input[data-post-attachment]').setInputFiles(await photo(page, width, height));
   await expect(form.getByAltText('Photo preview')).toHaveCount(1);
   await expect.poll(() => added(page).then((items) => items.length)).toBe(1);
   return form;

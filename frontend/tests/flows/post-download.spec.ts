@@ -23,7 +23,7 @@ const pinOn = (page: Page) => page.locator('#main-content [data-pinned-post]');
 
 async function postPhotos(page: Page, caption: string, files: Awaited<ReturnType<typeof picture>>[]) {
   const composer = composerOn(page);
-  await composer.locator('input[data-post-photos]').setInputFiles(files);
+  await composer.locator('input[data-post-attachment]').setInputFiles(files);
   await expect(composer.getByAltText('Photo preview')).toHaveCount(files.length);
   await composer.getByRole('textbox').fill(caption);
   await composer.getByRole('button', { name: 'Post', exact: true }).click();

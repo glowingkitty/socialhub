@@ -89,7 +89,7 @@ test("the clip sits inside the latest post card and inside the opened post", asy
 
 test("a photo post with a clip plays the clip in the full-screen viewer", async ({ page }) => {
   const composer = await recordClip(page);
-  await composer.locator('input[data-post-photos]').setInputFiles({
+  await composer.locator('input[data-post-attachment]').setInputFiles({
     name: "garden.png", mimeType: "image/png", buffer: await QRCode.toBuffer("garden", { width: 320 }) });
   await expect(composer.getByRole("button", { name: "Post", exact: true })).toBeEnabled();
   await composer.getByRole("button", { name: "Post", exact: true }).click();

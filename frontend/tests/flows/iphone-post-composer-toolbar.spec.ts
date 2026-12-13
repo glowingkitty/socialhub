@@ -17,7 +17,7 @@ test("post tools swap inline and the CTA appears in the design-system accent", a
 
   await add.click();
   await expect(close).toHaveAttribute("aria-expanded", "true");
-  await expect(tools.getByRole("button", { name: "Photos" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Add attachment" })).toBeVisible();
   await expect(camera).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await close.click();

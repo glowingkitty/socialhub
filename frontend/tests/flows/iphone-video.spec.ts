@@ -14,7 +14,7 @@ const clip = (name: string) => ({
 });
 
 const composerOn = (page: Page) => page.locator('#main-content [data-post-composer]');
-const inputOn = (page: Page) => composerOn(page).locator('input[data-post-photos]');
+const inputOn = (page: Page) => composerOn(page).locator('input[data-post-attachment]');
 const postButton = (page: Page) => composerOn(page).getByRole('button', { name: 'Post', exact: true });
 const pinOn = (page: Page) => page.locator('#main-content [data-pinned-post]');
 

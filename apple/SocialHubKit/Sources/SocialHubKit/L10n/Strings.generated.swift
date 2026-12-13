@@ -2418,6 +2418,8 @@ extension L10n {
         public static var a11yTools: String { L10n.string("composer.a11yTools", "Post attachments and audience") }
         /// video uploaded
         public static var a11yVideoUploaded: String { L10n.string("composer.a11yVideoUploaded", "video uploaded") }
+        /// Add attachment
+        public static var addAttachment: String { L10n.string("composer.addAttachment", "Add attachment") }
         /// This looks AI-generated. It will be labelled as AI on your post.
         public static var aiLooksGenerated: String { L10n.string("composer.aiLooksGenerated", "This looks AI-generated. It will be labelled as AI on your post.") }
         /// Also posting to {services} via Buffer.
@@ -2498,6 +2500,8 @@ extension L10n {
         public static var chooseAudience: String { L10n.string("composer.chooseAudience", "Choose audience") }
         /// Choose a document or SVG image.
         public static var chooseDocumentOrSvg: String { L10n.string("composer.chooseDocumentOrSvg", "Choose a document or SVG image.") }
+        /// Choose File
+        public static var chooseFile: String { L10n.string("composer.chooseFile", "Choose File") }
         /// Choose a JPEG, PNG, WebP, GIF, HEIC, SVG, MP4, WebM or MOV file.
         public static var chooseMediaType: String { L10n.string("composer.chooseMediaType", "Choose a JPEG, PNG, WebP, GIF, HEIC, SVG, MP4, WebM or MOV file.") }
         /// Choose a JPEG, PNG, WebP or HEIC photo.
@@ -2692,6 +2696,8 @@ extension L10n {
         public static var photoFreeCrop: String { L10n.string("composer.photoFreeCrop", "Free crop") }
         /// Make larger
         public static var photoLarger: String { L10n.string("composer.photoLarger", "Make larger") }
+        /// Photo Library
+        public static var photoLibrary: String { L10n.string("composer.photoLibrary", "Photo Library") }
         /// A photo can be up to {mb} MB.
         public static func photoMax(mb: String) -> String { L10n.format("composer.photoMax", "A photo can be up to %1$@ MB.", [L10n.Arg.string(mb)]) }
         /// Move down

@@ -9,7 +9,7 @@ test("the Posts plus moves the same draft and attachment into a blurred sheet an
   const field = composer.getByRole("textbox", { name: "Your post" });
   await field.fill("Workshop plans");
   const formNode = (await composer.elementHandle())!;
-  await composer.locator("input[data-post-files]").setInputFiles(documentFiles[0]);
+  await composer.locator("input[data-post-attachment]").setInputFiles(documentFiles[0]);
 
   const create = page.getByRole("button", { name: "Create post", exact: true });
   await create.click();
@@ -32,7 +32,7 @@ test("the Posts plus moves the same draft and attachment into a blurred sheet an
 test("post document opens a raster preview and downloads the named original", async ({ page }) => {
   await page.goto("/#posts");
   const composer = page.getByRole("form", { name: "Create a post" });
-  await composer.locator("input[data-post-files]").setInputFiles(documentFiles[0]);
+  await composer.locator("input[data-post-attachment]").setInputFiles(documentFiles[0]);
   await expect(composer.getByAltText("Photo preview")).toBeVisible();
   await composer.getByRole("textbox").fill("Workshop files");
   await composer.getByRole("button", { name: "Post", exact: true }).click();
@@ -54,7 +54,7 @@ test("posts and chats reject a document larger than 10 MB", async ({ page }) => 
   const file = { name: "Oversize.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(size) };
   await page.goto("/#posts");
   const composer = page.getByRole("form", { name: "Create a post" });
-  await composer.locator("input[data-post-files]").setInputFiles(file);
+  await composer.locator("input[data-post-attachment]").setInputFiles(file);
   await expect(composer.getByRole("alert")).toContainText("Documents can be up to 10 MB.");
   await page.goto("/#chats");
   await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();

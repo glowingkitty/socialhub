@@ -5,7 +5,7 @@ export default async function steps(page, { caption, checkpoint }) {
   const create = page.getByRole("button", { name: "Create post", exact: true });
   if (await create.isVisible()) await create.click();
   const composer = page.getByRole("form", { name: "Create a post" });
-  await composer.locator("input[data-post-files]").setInputFiles(documentFiles[0]);
+  await composer.locator("input[data-post-attachment]").setInputFiles(documentFiles[0]);
   await composer.getByAltText("Photo preview").waitFor();
   await composer.getByRole("textbox").fill("Workshop files");
   caption("The sender creates an image preview before posting.");

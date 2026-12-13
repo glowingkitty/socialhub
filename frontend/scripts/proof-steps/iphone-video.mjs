@@ -7,7 +7,7 @@ const clip = (name) => fileURLToPath(new URL(`../../tests/fixtures/video/${name}
 
 export default async function iphoneVideo(page, { caption, checkpoint }) {
   const composer = page.getByRole("form", { name: "Create a post" });
-  const input = composer.locator("input[data-post-photos]");
+  const input = composer.locator("input[data-post-attachment]");
   const remove = composer.getByRole("button", { name: /^Remove/ }).first();
   for (const [name, label, state] of [
     ["iphone-hevc.mov", "HEVC MOV from an iPhone camera (portrait)", "hevc"],
