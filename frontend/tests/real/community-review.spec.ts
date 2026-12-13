@@ -32,9 +32,11 @@ test("the owner changes moderation and acknowledges cloud review before a checke
   await expect(community.getByRole("button", { name: "I understand and accept cloud review" })).toHaveCount(0);
   await community.getByRole("button", { name: "General", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "no longer fully end-to-end private" })).toBeVisible();
+  await expect(page.locator(".device-note [data-encryption]")).toHaveCount(0);
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("The workbench is available.");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByRole("log", { name: "Messages" }).getByText("The workbench is available.")).toBeVisible();
+  await expect(page.getByRole("log", { name: "Messages" }).getByText("Sent", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("cloud-review-channel.png") });
   captions.endStep("The channel keeps the cloud notice visible while members chat.");
   await captions.save();

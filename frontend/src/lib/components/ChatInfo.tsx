@@ -22,6 +22,7 @@ import "./ProfileHeader.css";
 import "./ChatFiles.css";
 import "./ChatInfo.css";
 import { encryptionSentence, UPGRADE_HINT } from "#lib/encryption-label";
+import { CommunityReviewNotice } from "./CommunityReviewSettings";
 import { readReceiptNote } from "#lib/chat-receipts";
 import { disappearingLabel } from "#lib/disappearing";
 import { t, useLanguage } from "#lib/i18n";
@@ -88,7 +89,9 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
           <small data-component="ChatInfo">{canBlock ? (blocked ? t("chats.blockedState") : t("chats.viewProfile")) : t("groups.headerMembers", { count: chat.personIds.length + 1 })}</small>
         </button>
 
-        {live ? (
+        {chat.community?.moderation?.tier === "cloud_review" ? (
+          <CommunityReviewNotice policy={chat.community.moderation} />
+        ) : live ? (
           <p className="ci-encryption" data-encryption={chat.postQuantum ? "post-quantum" : "classical"} data-component="ChatInfo">
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
             <span data-component="ChatInfo">

@@ -1397,7 +1397,7 @@ export default function ChatsPage({
                   messageEdges(node);
                 }}
               >
-                <p
+                {selected.community?.moderation?.tier !== "cloud_review" && <p
                   className={["sc-chatspage", "device-note"]
                     .filter(Boolean)
                     .join(" ")}
@@ -1408,7 +1408,7 @@ export default function ChatsPage({
                       {!selected.postQuantum && !selected.request ? <small className="encryption-hint">{UPGRADE_HINT}</small> : null}
                     </span>
                   ) : t("chats.demoNote")}
-                </p>
+                </p>}
                 {meetingLine && <p className="sc-chatspage system-line" data-system="meeting">{meetingLine}</p>}
                 {/* A chat that started through a profile link (docs/specs/profile-links.md). */}
                 {!isGroup(selected) && selected.link === "received" && selected.personIds[0]
