@@ -247,9 +247,14 @@ test('encrypted message actions and media lifetimes across three browser context
     const reply = new Promise<void>((resolve) => { release = resolve; });
     const mine = row(bobPage, 'Meet by the red gate').getByRole('button', { name: 'Remove your ❤️ reaction (1)' });
     const bobMenu = bobPage.getByRole('dialog', { name: 'Message actions' });
-    await bobPage.context().route(sendReaction, async (route) => {
-      if (route.request().method() === 'POST') { held = true; await reply; }
-      await route.continue();
+    const handlers: Promise<void>[] = [];
+    await bobPage.context().route(sendReaction, (route) => {
+      const handled = (async () => {
+        if (route.request().method() === 'POST') { held = true; await reply; }
+        await route.continue();
+      })();
+      handlers.push(handled);
+      return handled;
     });
     try {
       await action(row(bobPage, 'Meet by the red gate'), 'Heart');
@@ -263,6 +268,8 @@ test('encrypted message actions and media lifetimes across three browser context
       await expect(bobMenu).toHaveCount(0);
     } finally {
       release();
+      // Let held requests continue before unrouting; unroute would otherwise handle them first.
+      await Promise.allSettled(handlers);
       await bobPage.context().unroute(sendReaction);
     }
     const heart = row(page, 'Meet by the red gate').getByRole('button', { name: /1 reactions/ });
