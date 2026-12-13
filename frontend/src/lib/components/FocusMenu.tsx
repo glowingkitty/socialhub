@@ -37,6 +37,7 @@ interface Props {
 export default function FocusMenu({ label, anchor, opener, messageAnchor, onClose, className, children }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
+  const touchStart = useRef<{ id: number; x: number; y: number } | null>(null);
   const [closing, setClosing] = useState(false);
   const done = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -147,6 +148,20 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
       <div className="chat-action-layer" role="dialog" aria-modal="true" aria-label={label} data-state={closing ? "closing" : "open"}
         onClick={(event) => { if (event.target === event.currentTarget) close(); }}
         onContextMenu={(event) => { event.preventDefault(); if (event.target === event.currentTarget) close(); }}
+        onTouchStart={(event) => {
+          const touch = event.touches.length === 1 ? event.touches[0] : null;
+          touchStart.current = touch ? { id: touch.identifier, x: touch.clientX, y: touch.clientY } : null;
+        }}
+        onTouchCancel={() => { touchStart.current = null; }}
+        onTouchEnd={(event) => {
+          const start = touchStart.current;
+          touchStart.current = null;
+          if (!start) return;
+          const touch = Array.from(event.changedTouches).find(({ identifier }) => identifier === start.id);
+          if (!touch) return;
+          const down = touch.clientY - start.y;
+          if (down > 48 && down > Math.abs(touch.clientX - start.x) * 1.35) close();
+        }}
         onKeyDown={(event) => {
           if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); return; }
           if (event.key === "Tab") {

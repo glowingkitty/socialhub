@@ -242,6 +242,7 @@ test('encrypted message actions and media lifetimes across three browser context
     await page.getByRole('button', { name: 'Jump to pinned message' }).click();
     await expect(row(page, 'Meet by the red gate')).toBeInViewport();
     await action(row(bobPage, 'Meet by the red gate'), 'Heart');
+    await expect(row(bobPage, 'Meet by the red gate').getByRole('button', { name: 'Remove your ❤️ reaction (1)' })).toBeVisible();
     const heart = row(page, 'Meet by the red gate').getByRole('button', { name: /1 reactions/ });
     await heart.click();
     await expect(page.getByRole('dialog', { name: 'Reactions' })).toContainText(bob.username);
@@ -250,8 +251,8 @@ test('encrypted message actions and media lifetimes across three browser context
     await expect(heart).toHaveCount(0);
     captions.endStep('A reply jumps to the original. The other account sees an edit, a pin, and a reaction.');
 
-    await action(row(page, 'Meet by the red gate'), 'Select');
-    await row(page, 'I will bring tools').getByRole('button', { name: 'Select message' }).click();
+    await action(row(page, 'Meet by the red gate'), 'Select messages');
+    await row(page, 'I will bring tools').getByRole('checkbox', { name: 'Select message' }).click();
     const selection = page.getByLabel('Message selection');
     await expect(selection).toContainText('2 selected');
     await selection.getByRole('button', { name: 'Forward' }).click();
@@ -269,12 +270,12 @@ test('encrypted message actions and media lifetimes across three browser context
     await text(page, 'Copy bulk one');
     await text(page, 'Copy bulk two');
     await action(row(page, 'Copy bulk one'), 'Select');
-    await row(page, 'Copy bulk two').getByRole('button', { name: 'Select message' }).click();
+    await row(page, 'Copy bulk two').getByRole('checkbox', { name: 'Select message' }).click();
     await page.bringToFront();
     await selection.getByRole('button', { name: 'Copy' }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('Copy bulk one\nCopy bulk two');
     await action(row(page, 'Copy bulk one'), 'Select');
-    await row(page, 'Copy bulk two').getByRole('button', { name: 'Select message' }).click();
+    await row(page, 'Copy bulk two').getByRole('checkbox', { name: 'Select message' }).click();
     await selection.getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('button', { name: 'Delete for me' }).click();
     await expect(row(page, 'Copy bulk one')).toHaveCount(0);

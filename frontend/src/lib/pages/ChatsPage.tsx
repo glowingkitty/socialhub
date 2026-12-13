@@ -101,6 +101,7 @@ import DisappearingPicker from "#lib/components/DisappearingPicker";
 import { canChangeDisappearing, disappearingTopLine, disappearingAdminsOnly, pruneExpired, setDemoDisappearing, stampDemoChat } from "#lib/disappearing";
 import { blockFromChat, isBlocked, unblockPerson } from "#lib/blocks";
 import type { ChatMedia, ChatMediaPolicy, LinkPreview, Message, MessageAction, MessageMention, SharedItem } from "#lib/types";
+import { applyReaction } from "#lib/chat-reactions";
 import { applyFixtureMessageAction } from "#lib/fixture-messages";
 import { deletePhoto } from "#lib/photo-store";
 import { ChatMessageActions, ChatMessageDialog, isUnsent, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
@@ -148,6 +149,8 @@ function toLocalInput(date: Date) {
 }
 
 // In-memory only. A detail pane can unmount on a tab switch or when another pane takes its place.
+type ReactionAction = Extract<MessageAction, { kind: "react" }>;
+
 const chatDrafts = new Map<string, MessageDraft>();
 const chatScrolls = new Map<string, { top: number; atBottom: boolean }>();
 
@@ -191,6 +194,7 @@ export default function ChatsPage({
     reply: null as Message | null,
     checked: null as string[] | null,
     textSelection: null as string | null,
+    reactions: [] as { token: symbol; chatId: string; action: ReactionAction }[],
     pinnedIndex: 0,
     messageDialog: null as null | {
       kind: "edit" | "forward" | "delete" | "clear" | "reaction";
@@ -752,10 +756,41 @@ export default function ChatsPage({
     else await runMessageAction(chat, { kind: "hide", messages: [message.id] });
   }
 
+  const reactionWrites = useRef(new Map<string, Promise<void>>()).current;
   async function runMessageAction(chat: Conversation, action: MessageAction) {
-    if (remoteChats?.messageAction) await remoteChats.messageAction(chat.id, action);
-    else { applyFixtureMessageAction(chat, action); saveDemo(); }
+    if (!remoteChats?.messageAction) {
+      applyFixtureMessageAction(chat, action);
+      saveDemo();
+      return;
+    }
+    if (action.kind !== "react") {
+      await remoteChats.messageAction(chat.id, action);
+      return;
+    }
+
+    // Display unconfirmed intentions over confirmed history so an incoming refresh cannot undo a tap.
+    const token = Symbol();
+    state.reactions = [...state.reactions, { token, chatId: chat.id, action }];
+    const earlier = reactionWrites.get(chat.id);
+    const write = (earlier?.catch(() => {}) ?? Promise.resolve())
+      .then(() => remoteChats.messageAction!(chat.id, action));
+    reactionWrites.set(chat.id, write);
+    try {
+      await write;
+    } finally {
+      if (reactionWrites.get(chat.id) === write) reactionWrites.delete(chat.id);
+      state.reactions = state.reactions.filter((entry) => entry.token !== token);
+    }
   }
+
+  function withPendingReactions(chatId: string, message: Message): Message {
+    if (message.deleted) return message;
+    const pending = state.reactions.filter(({ chatId: id, action }) => id === chatId && action.message === message.id);
+    if (!pending.length) return message;
+    const reactions = pending.reduce((list, { action }) => applyReaction(list, action.emoji, action.active), message.reactions);
+    return { ...message, reactions };
+  }
+
   function messageAction(action: MessageAction) {
     if (selected) void runMessageAction(selected, action).catch((error) => notify(friendlyError(error, t("chats.messageUpdateError"))));
   }
@@ -1441,7 +1476,7 @@ export default function ChatsPage({
                     if (entry.kind === "call") {
                       return <CallCard key={entry.card.id} card={entry.card} otherName={groupChat ? undefined : selected.title} otherAvatar={groupChat ? undefined : chatAvatar(selected)} />;
                     }
-                    const message = entry.message;
+                    const message = withPendingReactions(selected.id, entry.message);
                     const hasAuthor = groupChat && message.authorId !== "me";
                     const person = hasAuthor ? personById(message.authorId) : undefined;
                     const author = person?.id === message.authorId ? person : undefined;
