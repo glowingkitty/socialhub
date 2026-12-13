@@ -187,6 +187,7 @@ struct AppShell: View {
 
                 if addContactOpen {
                     sectionHost(width: proxy.size.width, wide: wide, paneOpen: false, showing: .people)
+                        .accessibilityHidden(true)
                 } else if paneOpen {
                     HStack(alignment: .top, spacing: 0) {
                         sectionHost(width: Self.listColumn, wide: true, paneOpen: true)
@@ -269,7 +270,7 @@ struct AppShell: View {
                             .offset(y: hidden && !reduced ? -TopBar.height - proxy.safeAreaInsets.top : 0)
                             .opacity(hidden ? 0 : 1)
                             .allowsHitTesting(!hidden)
-                            .accessibilityHidden(hidden)
+                            .accessibilityHidden(hidden || addContactOpen)
                             .animation(Motion.chrome(reduced: reduced), value: hidden)
                         Spacer(minLength: 0)
                     }
@@ -709,6 +710,7 @@ struct AppShell: View {
                             wide: wide, split: paneOpen,
                             expand: revealControls, addVisible: model.section != .posts || model.topRoute?.hasProfileControls != true,
                             onAdd: add)
+                .accessibilityHidden(model.section == .addContact || model.communitySheet != nil)
                 .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12)
                 .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
         }

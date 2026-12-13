@@ -80,11 +80,14 @@ final class AddContactUITests: SocialHubUITestCase {
         typeText(into: name, "Robin Example\n")
 
         // A home city puts the card into that city's People grid.
-        let cities = app.textFields["home-cities"]
-        waitFor(cities)
-        cities.tap()
-        typeText(into: cities, "Berlin\n")
-        waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove Berlin'")).firstMatch)
+        let address = app.textFields["home-address"]
+        waitFor(address)
+        address.tap()
+        typeText(into: address, "Berlin")
+        let berlin = app.buttons["Berlin, Germany"]
+        waitFor(berlin)
+        berlin.tap()
+        waitFor(app.staticTexts["Berlin, Germany"])
 
         let addPlace = app.buttons["place-add"]
         waitFor(addPlace)

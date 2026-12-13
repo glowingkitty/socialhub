@@ -56,6 +56,7 @@ struct BottomNav: View {
                 .accessibilityValue(PendingRequest.badge(count) ?? "")
                 .accessibilityAddTraits(current ? [.isSelected, .isButton] : .isButton)
                 .accessibilityIdentifier("tab-\(item.rawValue)")
+                .accessibilityHidden(model.section == .addContact || model.communitySheet != nil)
             }
         }
         .padding(DesignTokens.navInset)

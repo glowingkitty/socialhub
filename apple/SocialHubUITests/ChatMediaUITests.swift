@@ -149,8 +149,10 @@ final class ChatMediaUITests: SocialHubUITestCase {
             app.buttons["chat-christopher"].tap()
             let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'chat-message-row-'"))
             waitFor(rows.firstMatch)
-            let action = rows.element(boundBy: rows.count - 1)
-            waitFor(action)
+            let last = rows.element(boundBy: rows.count - 1)
+            waitFor(last)
+            // While the menu is up, the other rows leave the accessibility tree.
+            let action = app.descendants(matching: .any)[last.identifier]
             let originalFrame = action.frame
             action.press(forDuration: 0.6)
             waitFor(app.descendants(matching: .any)["chat-message-dialog"])
@@ -178,7 +180,7 @@ final class ChatMediaUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-chat-forward-picker")
             app.buttons["Close"].tap()
             action.press(forDuration: 0.6)
-            app.buttons["Select"].tap()
+            app.buttons["message-action-select"].tap()
             waitFor(app.descendants(matching: .any)["chat-message-selection"])
             snapshot(app, "\(device)-\(appearance)-chat-message-selection")
             app.buttons["Cancel"].tap()
