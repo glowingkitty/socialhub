@@ -6444,6 +6444,12 @@ extension L10n {
         public static var photoConfirmationTitle: String { L10n.string("notifications.photoConfirmationTitle", "Does this photo look like them?") }
         /// “{post}”
         public static func quotedPost(post: String) -> String { L10n.format("notifications.quotedPost", "“%1$@”", [L10n.Arg.string(post)]) }
+        /// Couldn't save your reaction. Open SocialHub to try again.
+        public static var reactionNotSaved: String { L10n.string("notifications.reactionNotSaved", "Couldn't save your reaction. Open SocialHub to try again.") }
+        /// Couldn't send your reaction. It will be retried.
+        public static var reactionWillRetry: String { L10n.string("notifications.reactionWillRetry", "Couldn't send your reaction. It will be retried.") }
+        /// Couldn't save your reply. Open SocialHub to try again.
+        public static var replyNotSaved: String { L10n.string("notifications.replyNotSaved", "Couldn't save your reply. Open SocialHub to try again.") }
         /// Chat with {name} is waiting for your reply
         public static func replyOne(name: String) -> String { L10n.format("notifications.replyOne", "Chat with %1$@ is waiting for your reply", [L10n.Arg.string(name)]) }
         /// {count, plural, one {{first} and # more are waiting for your reply} other {{first} and # more are waiting for your reply}}
@@ -6462,6 +6468,8 @@ extension L10n {
         public static func replyUnknownMany(count: Int) -> String { L10n.plural("notifications.replyUnknownMany", count: count, english: L10n.Forms(one: "%1$lld chat is waiting for your reply", other: "%1$lld chats are waiting for your reply"), [L10n.Arg.int(count)], countIndex: 0) }
         /// A chat is waiting for your reply
         public static var replyUnknownOne: String { L10n.string("notifications.replyUnknownOne", "A chat is waiting for your reply") }
+        /// Couldn't send your reply. It will be retried.
+        public static var replyWillRetry: String { L10n.string("notifications.replyWillRetry", "Couldn't send your reply. It will be retried.") }
         /// Someone says you’ve met. Open People to see who it is.
         public static var requestBody: String { L10n.string("notifications.requestBody", "Someone says you’ve met. Open People to see who it is.") }
         /// New connection request

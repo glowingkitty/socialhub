@@ -113,6 +113,12 @@ final class AlertPushes: NSObject {
                 UNNotificationAction(identifier: NotificationPayload.answerAction, title: L10n.Notifications.callAnswer, options: [.foreground]),
                 UNNotificationAction(identifier: NotificationPayload.declineAction, title: L10n.Notifications.callDecline, options: [.destructive]),
             ], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: MessageNotificationActions.category, actions: [
+                UNTextInputNotificationAction(identifier: MessageNotificationActions.reply, title: L10n.Chats.actionReply,
+                                              options: [.authenticationRequired], textInputButtonTitle: L10n.Common.send,
+                                              textInputPlaceholder: ""),
+                UNNotificationAction(identifier: MessageNotificationActions.thumbsUp, title: "👍", options: [.authenticationRequired]), // i18n-ignore: thumbs-up emoji
+            ], intentIdentifiers: [], options: []),
         ])
     }
 
@@ -331,7 +337,7 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         let info = notification.request.content.userInfo
         let kind = info["kind"] as? String
         // The test push always shows, so "Send test notification" can be checked in the app.
-        if kind == "test" || kind == "profile_photo_confirmation" {
+        if kind == "test" || kind == "profile_photo_confirmation" || kind == MessageNotificationActions.deliveryNotice {
             completionHandler([.banner, .list, .sound])
             return
         }
@@ -356,7 +362,17 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let payload = NotificationPayload(userInfo: response.notification.request.content.userInfo)
         let action = response.actionIdentifier
-        await AlertPushes.shared.route(payload, action: action)
+        switch action {
+        case MessageNotificationActions.reply, MessageNotificationActions.thumbsUp:
+            let text = (response as? UNTextInputNotificationResponse)?.userText
+            if let item = NotificationQuickAction(payload: payload, action: action, input: text) {
+                await NotificationActionDelivery.shared.accept(item)
+            }
+        default:
+            if payload.kind != MessageNotificationActions.deliveryNotice {
+                await AlertPushes.shared.route(payload, action: action)
+            }
+        }
     }
 }
 

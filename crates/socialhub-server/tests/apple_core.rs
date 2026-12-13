@@ -93,7 +93,7 @@ fn apple_guests_connect_by_qr_exchange_names_rename_chat_and_reopen() {
         .as_str()
         .unwrap()
         .to_owned();
-    ok(
+    let incoming = ok(
         &mut ari,
         "chat_send",
         json!({"id":chat,"text":"hello from iOS"}),
@@ -121,6 +121,42 @@ fn apple_guests_connect_by_qr_exchange_names_rename_chat_and_reopen() {
             .any(|m| m["text"] == "hello from iOS"),
         "{messages}"
     );
+
+    // Notification actions use explicit IDs so retrying the same input is idempotent.
+    let reply = json!({
+        "id":chat,"text":"hello from the notification","reply_to":incoming["id"],
+        "message_id":"58eefbda-8a94-45ef-a82d-af4419650559",
+    });
+    let sent = ok(&mut bo, "chat_send", reply.clone());
+    let retried = ok(&mut bo, "chat_send", reply);
+    assert_eq!(sent["sequence"], retried["sequence"]);
+    ok(
+        &mut bo,
+        "chat_mark_read",
+        json!({"id":chat,"through":sent["sequence"]}),
+    );
+    let reaction = json!({
+        "id":chat,"message_id":"d31a10f4-bd51-4e51-846f-028d452fd002",
+        "action":{"kind":"react","message":incoming["id"],"emoji":"👍","active":true},
+    });
+    let reacted = ok(&mut bo, "chat_message_action", reaction.clone());
+    let retried = ok(&mut bo, "chat_message_action", reaction);
+    assert_eq!(reacted["sequence"], retried["sequence"]);
+    assert!(reacted["sequence"].as_u64().unwrap() > sent["sequence"].as_u64().unwrap());
+    let received = ok(&mut ari, "chat_messages", json!({"id":chat,"archive":true}));
+    let received = received.as_array().unwrap();
+    assert_eq!(
+        received
+            .iter()
+            .filter(|message| message["text"] == "hello from the notification")
+            .count(),
+        1,
+    );
+    let original = received
+        .iter()
+        .find(|msg| msg["id"] == incoming["id"])
+        .unwrap();
+    assert_eq!(original["reactions"][0]["emoji"], "👍");
 
     // Reopen Ari from the last journal record and the master key (what the app keeps on disk
     // and in the Keychain).

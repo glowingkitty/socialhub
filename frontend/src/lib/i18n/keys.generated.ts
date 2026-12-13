@@ -3221,6 +3221,9 @@ export interface MessageParams {
   "notifications.photoConfirmationBody": undefined;
   "notifications.photoConfirmationTitle": undefined;
   "notifications.quotedPost": { "post": string | number };
+  "notifications.reactionNotSaved": undefined;
+  "notifications.reactionWillRetry": undefined;
+  "notifications.replyNotSaved": undefined;
   "notifications.replyOne": { "name": string | number };
   "notifications.replyOneMore": { "count": number; "first": string | number };
   "notifications.replyRemindersIntro": undefined;
@@ -3230,6 +3233,7 @@ export interface MessageParams {
   "notifications.replyTwoMore": { "count": number; "first": string | number; "second": string | number };
   "notifications.replyUnknownMany": { "count": number };
   "notifications.replyUnknownOne": undefined;
+  "notifications.replyWillRetry": undefined;
   "notifications.requestBody": undefined;
   "notifications.requestTitle": undefined;
   "notifications.securityFallback": undefined;

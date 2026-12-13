@@ -2103,3 +2103,14 @@ public final class LiveSession {
         onChange?()
     }
 }
+
+extension LiveSession {
+    public func sendNotificationAction(_ action: NotificationQuickAction) async throws -> Int? {
+        let request = action.sendRequest
+        return try await call(request.operation, request.arguments)["sequence"].int
+    }
+
+    public func markNotificationReplyRead(chat: String, through: Int) async throws {
+        _ = try await call("chat_mark_read", ["id": .string(chat), "through": .number(Double(through))])
+    }
+}

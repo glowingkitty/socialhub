@@ -54,6 +54,7 @@ extension AppModel {
     /// set then replaces the sealed one (older items leave the device).
     func refreshAfterReconnect() {
         guard DataMode.live, let live = guest.live else { return }
+        NotificationActionDelivery.shared.retry()
         liveMediaFailed.removeAll()
         Task {
             if case let .chat(id)? = topRoute { try? await live.readChat(id) }

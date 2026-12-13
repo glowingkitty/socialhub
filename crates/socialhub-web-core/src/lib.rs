@@ -1772,7 +1772,13 @@ impl<T: Transport + Clone> Session<T> {
             }
             "chat_message_action" => {
                 let action: socialhub_client_core::chat_messages::MessageAction = serde_json::from_value(args["action"].clone())?;
-                self.authed(|c| c.message_action(arg(args, "id")?, action.clone()))?
+                let mid = args["message_id"].as_str();
+                let result = self.authed(|c| {
+                    c.set_next_message_id(mid)?;
+                    c.message_action(arg(args, "id")?, action.clone())
+                });
+                let _ = self.client.set_next_message_id(None);
+                result?
             }
             "chat_forward_message" => self.authed(|c| c.forward_chat_message(
                 arg(args, "id")?, arg(args, "message")?, arg(args, "destination")?,

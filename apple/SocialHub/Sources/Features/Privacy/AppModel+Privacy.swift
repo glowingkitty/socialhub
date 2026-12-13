@@ -107,6 +107,7 @@ extension AppModel {
         // This device's notification key (previews sealed to it stop opening; a new one is made
         // and registered at the next sign-in) and the demo's notification switches.
         if !ProcessInfo.processInfo.arguments.contains("-SHUITest") {
+            NotificationActionDelivery.shared.clear()
             NotificationKeychain.delete()
             #if os(iOS)
             notificationAvatars.clear()

@@ -57,6 +57,9 @@ final class NotificationService: UNNotificationServiceExtension {
         }
         if let thread = NotificationTexts.thread(payload) { content.threadIdentifier = thread }
         if payload.kind == NotificationKind.call.rawValue { content.categoryIdentifier = NotificationPayload.callCategory }
+        if NotificationChatDestination(payload: payload)?.messageId != nil {
+            content.categoryIdentifier = MessageNotificationActions.category
+        }
         lock.withLock {
             if delivery?.id == id { delivery?.fallback = content }
         }
@@ -73,6 +76,7 @@ final class NotificationService: UNNotificationServiceExtension {
                        let routed = communication.mutableCopy() as? UNMutableNotificationContent {
                         routed.userInfo = content.userInfo
                         routed.threadIdentifier = content.threadIdentifier
+                        routed.categoryIdentifier = content.categoryIdentifier
                         updated = routed
                     } else {
                         updated = nil

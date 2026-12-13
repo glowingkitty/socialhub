@@ -56875,6 +56875,57 @@
       },
       "comment": "An excerpt of the post, in the language's quotation marks."
     },
+    "notifications.reactionNotSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save your reaction. Open SocialHub to try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Reaktion konnte nicht gespeichert werden. Öffne SocialHub, um es erneut zu versuchen."
+          }
+        }
+      }
+    },
+    "notifications.reactionWillRetry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't send your reaction. It will be retried."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Reaktion konnte nicht gesendet werden. Der Versand wird erneut versucht."
+          }
+        }
+      }
+    },
+    "notifications.replyNotSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save your reply. Open SocialHub to try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Antwort konnte nicht gespeichert werden. Öffne SocialHub, um es erneut zu versuchen."
+          }
+        }
+      }
+    },
     "notifications.replyOne": {
       "extractionState": "manual",
       "localizations": {
@@ -57139,6 +57190,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ein Chat wartet auf deine Antwort"
+          }
+        }
+      }
+    },
+    "notifications.replyWillRetry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't send your reply. It will be retried."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Antwort konnte nicht gesendet werden. Der Versand wird erneut versucht."
           }
         }
       }

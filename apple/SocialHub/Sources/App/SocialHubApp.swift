@@ -171,6 +171,7 @@ struct SocialHubApp: App {
         }
         // UI tests: the chat list offers "Bring your chat history" as after a log in on a new device.
         if testing, arguments.contains("-SHHistorySetupDue") { model.historyBannerDue = true }
+        if !testing { NotificationActionDelivery.shared.live = model.guest.live }
         _model = State(initialValue: model)
     }
 
@@ -329,6 +330,7 @@ struct RootView: View {
             }
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
+                NotificationActionDelivery.shared.retry()
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(Crosspost.resumeInterval)) } catch { break }
                     model.resumeCrosspostsSoon()
