@@ -20,7 +20,7 @@ const reads = new Map<string, Promise<IncomingShare | undefined>>();
  * Opens what another app shared to the installed web app (`/?share=<id>`, written by the
  * service worker's share target; docs/specs/share-extension.md) in the share sheet, then sends it
  * to a chat or opens the post or event composer prefilled. Apple: the Share Extension and
- * apple/SocialHub/Sources/Features/Share/ShareInboxHost.swift.
+ * apple/SocialHub/Sources/Features/Share/AppModel+Share.swift.
  */
 export default function IncomingShareHost() {
   useStore();
@@ -39,17 +39,16 @@ export default function IncomingShareHost() {
       read = takeCachedShare(id);
       reads.set(id, read);
     }
-    let current = true;
-    read.then((found) => {
-      if (!current) return;
+    // Removing `?share=` re-renders this host without an id: the read still finishes (the host
+    // stays mounted), so no cleanup cancels it.
+    void read.then((found) => {
       if (!found) notify(t("shareIn.expired"));
       else if (isEmptyShare(found)) notify(t("shareIn.unsupported"));
       else {
         setShare(found);
         setStep("choose");
       }
-    }, () => { if (current) notify(t("shareIn.readFailed")); });
-    return () => { current = false; };
+    }, () => notify(t("shareIn.readFailed")));
   }, [id]);
 
   const targets = useMemo(() => shareTargets(chatListOrder(demo.conversations)), [share, demo.conversations]);
