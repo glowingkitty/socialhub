@@ -54,6 +54,10 @@ def main():
         raise SystemExit("Apple app tests require the GitHub-hosted macOS lane.")
     mode = os.environ["APPLE_CI_MODE"]
     devices = json.loads(os.environ["APPLE_CI_DEVICES"])
+    if mode == "apple-ui":
+        # Complete early checks on iPhone, iPad and Mac before building destinations
+        # without an early check. Keep the configured order within each group.
+        devices.sort(key=lambda device: not EARLY_UI_TESTS.get(device.get("ui")))
     package = os.environ.get("APPLE_CI_UNIT_PACKAGE")
     output = Path(os.environ["RUNNER_TEMP"]) / "apple-results"
     output.mkdir()
