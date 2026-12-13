@@ -98,11 +98,16 @@ struct VoiceMessageView: View {
     @State private var acceptedUnchecked = false
     private var requireOpen: Bool { CommunityReviewPolicy.protects(chat, message) && !acceptedUnchecked }
     private var player: AVAudioPlayer? { playback.player(for: slot) }
-    private var playing: Bool { playback.current == slot }
+    private var playingInConversation: Bool { ReadAloudPlayer.shared.currentVoice == slot }
+    private var playing: Bool { playback.current == slot || playingInConversation }
+    private var conversationTime: Double? {
+        guard playingInConversation, let elapsed = ReadAloudPlayer.shared.voiceTimes[slot], elapsed.isFinite else { return nil }
+        return elapsed
+    }
     @State private var time: TimeInterval = 0
     @State private var transcriptTime: TimeInterval?
     @State private var speed: Float = 1
-    private var loading: Bool { playing && player == nil }
+    private var loading: Bool { playback.current == slot && player == nil }
     private var expired: Bool { playback.failure(for: slot) == "expired" }
     private var syncState: String? {
         let state = playback.failure(for: slot)
@@ -148,10 +153,10 @@ struct VoiceMessageView: View {
                         .frame(width: 38, height: 38)
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel(requireOpen ? L10n.Groups.communityReviewContinue : needsTap ? L10n.Chats.a11yDownloadVoice : playing ? L10n.Chats.a11yPauseVoice : L10n.Chats.a11yPlayVoice)
+                    .accessibilityLabel(requireOpen ? L10n.Groups.communityReviewContinue : needsTap ? L10n.Chats.a11yDownloadVoice : playingInConversation ? L10n.Voice.stopSpeaking : playing ? L10n.Chats.a11yPauseVoice : L10n.Chats.a11yPlayVoice)
                     .accessibilityIdentifier(needsTap ? "voice-download" : "voice-play")
                     waveform
-                    Text(ChatMediaLogic.clock(playing || time > 0 ? time : duration))
+                    Text(ChatMediaLogic.clock(conversationTime ?? (playing || time > 0 ? time : duration)))
                         .font(.lexend(11.2)).monospacedDigit().foregroundStyle(theme.muted)
                         .accessibilityIdentifier("voice-time")
                     Button {
@@ -197,7 +202,7 @@ struct VoiceMessageView: View {
         GeometryReader { proxy in
             let shown = ChatFilesLogic.fit(bars, count: max(8, Int((proxy.size.width + 2) / 5)))
             TimelineView(.animation(paused: !playing)) { _ in
-                let now = playing && !loading ? (player?.currentTime ?? time) : time
+                let now = conversationTime ?? (playing && !loading ? (player?.currentTime ?? time) : time)
                 let share = min(1, max(0, now / duration))
                 Canvas { context, size in
                     guard !shown.isEmpty else { return }
@@ -288,7 +293,9 @@ struct VoiceMessageView: View {
     }
 
     private func toggle() {
-        if playback.current == slot {
+        if playingInConversation {
+            ReadAloudPlayer.shared.stop()
+        } else if playback.current == slot {
             time = player?.currentTime ?? time
             playback.paused(slot)
         } else {

@@ -82,6 +82,11 @@ final class ReadAloudPlayer {
     private(set) var details = false
     private(set) var currentChat: String?
     private(set) var currentMessage: String?
+    var currentVoice: VoiceSlot? {
+        guard let currentChat, clips.indices.contains(index),
+              case .voice(let attachment) = clips[index].source else { return nil }
+        return VoiceSlot(chatId: currentChat, messageId: clips[index].messageID, index: attachment)
+    }
     private(set) var controlMessage: String?
     private(set) var confirmation = false
     private(set) var state: ModelState
