@@ -76,7 +76,6 @@ struct SpacesScreen: View {
     private func takePendingAdd() {
         guard model.pendingAdd == .spaces else { return }
         model.pendingAdd = nil
-        guard model.mayComposeGathering() else { return }
         animate(reduced, Motion.small(reduced:)) { model.itemSheet = .space(nil) }
     }
 }

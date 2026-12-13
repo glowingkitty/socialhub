@@ -580,7 +580,12 @@ final class AppModel: DemoStateHolder {
     /// The add button of a section that handles it itself (compose post, new event/space, new chat).
     var pendingAdd: AppSection?
 
-    func requestAdd(in section: AppSection) { pendingAdd = section }
+    func requestAdd(in section: AppSection) {
+        if section == .events || section == .spaces {
+            guard mayComposeGathering() else { return }
+        }
+        pendingAdd = section
+    }
 
     /// Set the slide direction before the animated switch so the leaving page slides the right way.
     func prepareSwitch(to next: AppSection) {

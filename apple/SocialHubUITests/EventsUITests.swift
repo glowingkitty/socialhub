@@ -88,17 +88,25 @@ final class EventsUITests: SocialHubUITestCase {
         app.buttons["add-fab"].tap()
         waitFor(app.descendants(matching: .any).matching(identifier: "event-composer").firstMatch)
         waitFor(app.staticTexts["Make a plan. Invite your people."])
+        let composer = app.scrollViews["item-composer-scroll"]
         let title = app.textFields["event-title"]
-        waitFor(title)
+        let next = app.buttons["event-save"]
+        reveal(title, in: composer, towardBottom: false)
         typeText(into: title, "Picnic in the park")
-        app.buttons["event-save"].tap()
+        title.typeText("\n")
+        reveal(next, in: composer)
+        next.tap()
         let eventAddress = app.textFields["event-address"]
-        waitFor(eventAddress)
+        reveal(eventAddress, in: composer, towardBottom: false)
         XCTAssertEqual(eventAddress.value as? String ?? "", "")
         snapshot(app, "\(device)-light-event-composer-location-interests")
         typeText(into: eventAddress, "Tempelhofer Feld, Berlin")
-        app.buttons["event-save"].tap()
-        app.buttons["event-save"].tap()
+        reveal(next, in: composer)
+        next.tap()
+        let create = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "event-save", "Create event")).firstMatch
+        waitFor(create)
+        reveal(create, in: composer)
+        create.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "event-composer").firstMatch.waitForNonExistence(timeout: 4))
         waitFor(app.staticTexts["Event created."])
         waitFor(app.staticTexts["Picnic in the park"])
@@ -115,16 +123,19 @@ final class EventsUITests: SocialHubUITestCase {
         XCTAssertFalse(app.staticTexts["Added only to this browser demo."].exists)
         snapshot(app, "\(device)-light-space-composer")
 
-        let composer = app.scrollViews.containing(.textField, identifier: "space-location").firstMatch
+        let composer = app.scrollViews["item-composer-scroll"]
         let browse = app.buttons["interest-browse"]
-        for _ in 0..<4 where !browse.isHittable { composer.swipeUp() }
-        waitFor(browse)
+        reveal(browse, in: composer)
         XCTAssertEqual(browse.label, "Show all")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'interest-category-'")).firstMatch.exists)
         browse.tap()
+        let firstCategory = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'interest-category-'")).firstMatch
+        waitFor(firstCategory)
         XCTAssertEqual(browse.label, "Show less")
         snapshot(app, "\(device)-light-space-composer-expanded")
-        app.buttons["item-composer-close"].tap()
+        let close = app.buttons["item-composer-close"]
+        reveal(close, in: composer, towardBottom: false)
+        close.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "space-composer").firstMatch.waitForNonExistence(timeout: 5))
     }
 
@@ -134,11 +145,23 @@ final class EventsUITests: SocialHubUITestCase {
             let add = app.buttons["add-fab"]
             waitFor(add)
             add.tap()
-            waitFor(app.buttons["Log in"])
+            waitFor(app.buttons["account-login-tab"])
             XCTAssertFalse(app.textFields["space-title"].exists)
             XCTAssertFalse(app.textFields["event-title"].exists)
             app.terminate()
         }
+    }
+
+    private func reveal(_ element: XCUIElement, in scroll: XCUIElement, towardBottom: Bool = true,
+                        file: StaticString = #filePath, line: UInt = #line) {
+        waitFor(scroll, file: file, line: line)
+        let upper = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.26))
+        let lower = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.78))
+        for _ in 0..<6 where !element.isHittable {
+            if towardBottom { lower.press(forDuration: 0.08, thenDragTo: upper) }
+            else { upper.press(forDuration: 0.08, thenDragTo: lower) }
+        }
+        XCTAssertTrue(element.isHittable, "Could not reveal \(element)", file: file, line: line)
     }
 
     func testEventsScreenshots() {

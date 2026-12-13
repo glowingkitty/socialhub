@@ -94,7 +94,6 @@ struct EventsScreen: View {
     private func takePendingAdd() {
         guard model.pendingAdd == .events else { return }
         model.pendingAdd = nil
-        guard model.mayComposeGathering() else { return }
         animate(reduced, Motion.small(reduced:)) { model.itemSheet = .event(nil) }
     }
 }

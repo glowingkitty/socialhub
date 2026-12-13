@@ -69,6 +69,7 @@ struct ItemComposerCard<Content: View>: View {
                 }
                 .shadow(color: .black.opacity(0.2), radius: 40, x: 0, y: 25)
         }
+        .accessibilityIdentifier("item-composer-scroll")
         .defaultScrollAnchor(bottomSheet ? .bottom : .top, for: .alignment)
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
@@ -109,6 +110,7 @@ struct ItemField<Input: View>: View {
 }
 
 struct ItemTextField: View {
+    @FocusState private var focused: Bool
     let label: String
     let identifier: String
     @Binding var text: String
@@ -125,6 +127,8 @@ struct ItemTextField: View {
                     TextField("", text: $text, prompt: url ? Text("https://") : nil)
                 }
             }
+            .focused($focused)
+            .onSubmit { focused = false }
             #if os(iOS)
             .keyboardType(url ? .URL : .default)
             .textInputAutocapitalization(url ? .never : .sentences)
@@ -132,6 +136,8 @@ struct ItemTextField: View {
             .autocorrectionDisabled(url)
             .onChange(of: text) { _, value in if value.count > limit { text = String(value.prefix(limit)) } }
         }
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded { focused = true })
     }
 }
 

@@ -143,6 +143,7 @@ struct GuestSignupPreview: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(tab == label ? .isSelected : [])
+                        .accessibilityIdentifier(label == "Log in" ? "account-login-tab" : "") // i18n-ignore: tab id
                     }
                 }
                 .padding(3)

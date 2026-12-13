@@ -97,7 +97,7 @@ final class LiveCatalogUITests: SocialHubUITestCase {
             let add = app.buttons["add-fab"]
             waitFor(add)
             add.tap()
-            waitFor(app.buttons["Log in"])
+            waitFor(app.buttons["account-login-tab"])
             XCTAssertFalse(app.textFields["space-title"].exists)
             XCTAssertFalse(app.textFields["event-title"].exists)
             app.terminate()
