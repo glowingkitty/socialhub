@@ -14,6 +14,8 @@ struct CompactSheet<Content: View>: View {
     let label: String
     var maxWidth: CGFloat = 420
     var connection = false
+    var keyboardTop: CGFloat? = nil
+    @State private var contentHeight: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     let onClose: () -> Void
     @ViewBuilder var content: () -> Content
@@ -21,6 +23,10 @@ struct CompactSheet<Content: View>: View {
     var body: some View {
         GeometryReader { proxy in
             let centred = !connection && proxy.size.width >= 700
+            // The shell can retain its full height while a docked keyboard covers the bottom.
+            let keyboardOverlap = keyboardTop.map { max(0, proxy.frame(in: .global).maxY - $0) } ?? 0
+            let bottomPadding = keyboardOverlap + (centred ? 0 : 12)
+            let availableHeight = max(0, proxy.size.height - bottomPadding - 12)
             ZStack(alignment: centred ? .center : .bottom) {
                 Color.black.opacity(0.4)
                     .background(.ultraThinMaterial)
@@ -31,15 +37,16 @@ struct CompactSheet<Content: View>: View {
                     VStack(alignment: .leading, spacing: 10, content: content)
                         .padding(.top, 20).padding(.horizontal, 18).padding(.bottom, 16)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)
-                .fixedSize(horizontal: false, vertical: true)
+                .frame(height: contentHeight.map { min($0, availableHeight) })
                 .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(theme.page))
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
                 .frame(maxWidth: min(maxWidth, proxy.size.width - 24))
-                .padding(.bottom, centred ? 0 : 12)
+                .padding(.bottom, bottomPadding)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(label)
                 .accessibilityAddTraits(.isModal)
@@ -121,6 +128,7 @@ struct LocalProfileSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let prompt: ProfilePrompt
+    var keyboardTop: CGFloat? = nil
 
     @State private var name = ""
     @State private var agreed = false
@@ -130,7 +138,7 @@ struct LocalProfileSheet: View {
     private var problem: String { PrivateName.problem(name, required: true) }
 
     var body: some View {
-        CompactSheet(label: prompt.renewal ? L10n.Profile.localTitleRenewal : L10n.Profile.localTitle, connection: prompt.reason == .connect, onClose: model.guest.dismissPrompt) {
+        CompactSheet(label: prompt.renewal ? L10n.Profile.localTitleRenewal : L10n.Profile.localTitle, connection: prompt.reason == .connect, keyboardTop: keyboardTop, onClose: model.guest.dismissPrompt) {
             Text(prompt.renewal ? L10n.Profile.localTitleRenewal : L10n.Profile.localTitle)
                 .font(.lexend(20, .bold))
                 .foregroundStyle(theme.ink)
@@ -180,9 +188,10 @@ struct LocalProfileSheet: View {
                 }
             }
         }
-        .accessibilityHidden(model.guest.profileLoginOpen)
         .onAppear { name = model.guest.name }
         .accessibilityIdentifier("local-profile-sheet")
+        .allowsHitTesting(!model.guest.profileLoginOpen)
+        .accessibilityHidden(model.guest.profileLoginOpen)
     }
 
     private var consentRow: some View {
