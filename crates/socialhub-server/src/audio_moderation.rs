@@ -179,12 +179,13 @@ fn own_usage() -> (u64, u64) {
     )
 }
 
-/// Memory the child may map (`SOCIALHUB_AUDIO_MEMORY_MB`, default 1024).
+/// Address space the child may map (`SOCIALHUB_AUDIO_MEMORY_MB`, default 2048). It reserves about
+/// 1.2 GB on arm64 while its resident memory stays near 120 MB (measured on staging, 13 Dec 2026).
 fn memory_limit() -> u64 {
     std::env::var("SOCIALHUB_AUDIO_MEMORY_MB")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(1024u64)
+        .unwrap_or(2048u64)
         * 1024
         * 1024
 }

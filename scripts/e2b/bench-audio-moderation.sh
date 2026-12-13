@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Resource use of the server's public post audio check (crates/socialhub-server/src/audio_moderation.rs):
 # the release `transcribe-audio` child on 60 s and 180 s clips of Whistle's synthetic test speech,
-# at the lowest CPU priority, one thread and a 1 GiB address-space limit, like the worker runs it.
+# at the lowest CPU priority, one thread and a 2 GiB address-space limit, like the worker runs it.
 # Runs INSIDE the E2B sandbox only:
 #   scripts/e2b.sh --revision <sha> shell -- bash scripts/e2b/bench-audio-moderation.sh
 set -euo pipefail
@@ -23,7 +23,7 @@ for seconds in 60 180; do
     -map_metadata -1 -fflags +bitexact -flags:a +bitexact "clip$seconds.wav"
   echo "== clip ${seconds}s, $(stat -c %s "clip$seconds.wav") bytes, header tail: $(head -c 44 "clip$seconds.wav" | xxd | tail -1)"
   set +e
-  (ulimit -v 1048576; /usr/bin/time -v nice -n 19 "$root/target/release/socialhub-server" transcribe-audio \
+  (ulimit -v 2097152; /usr/bin/time -v nice -n 19 "$root/target/release/socialhub-server" transcribe-audio \
     --model whistle.cact < "clip$seconds.wav" > "clip$seconds.json" 2> "clip$seconds.time")
   echo "exit $?"
   set -e

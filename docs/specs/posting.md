@@ -70,8 +70,8 @@ A post for Everyone may carry its clip (owner decision, 13 Dec 2026):
   the job's resource use are stored; the text is dropped as soon as the verdict exists and the
   clip's manifest is cleared from the queue. A clip that cannot be transcribed goes to a person.
 - The work is bounded so it never takes the server over: a queue (`audio_moderation`), one job at
-  a time per worker, a child process at the lowest CPU priority with one thread, a 1 GiB memory
-  limit (`SOCIALHUB_AUDIO_MEMORY_MB`) and a timeout, for clips of at most three minutes.
+  a time per worker, a child process at the lowest CPU priority with one thread, a 2 GiB address-space
+  limit (`SOCIALHUB_AUDIO_MEMORY_MB`; it reserves about 1.2 GB on arm64 but uses about 120 MB) and a timeout, for clips of at most three minutes.
   `socialhub-server audio-moderation-usage` prints the measured CPU, wall time and peak memory per
   minute of audio; `scripts/e2b/bench-audio-moderation.sh` measures them in E2B.
 - Buffer gets the text and the photos or video only, never the clip; the composer says the audio
