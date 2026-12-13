@@ -324,7 +324,7 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     await expect(a.locator('#composer-attach-hint')).toHaveText('Create a free account to send photos and files');
     await expect(a.getByRole('timer', { name: 'Recording time' })).toHaveCount(0);
     await a.locator(".composer-action-toggle").click();
-    await expect(a.getByRole('button', { name: 'File' })).toHaveAttribute('aria-disabled', 'true');
+    await expect(a.getByRole('button', { name: 'Add attachment', exact: true })).toHaveAttribute('aria-disabled', 'true');
 
     // Ben's Chats show where he met Ana in the list and search. The headers show only the names.
     await b.goto('/#chats');
