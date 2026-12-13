@@ -75,6 +75,7 @@ struct PostAudioPlayer: View {
     let postID: String
     var autoplay = true
     var covered = false
+    var draftURL: URL? = nil
     var onPlaying: ((Bool) -> Void)? = nil
 
     @State private var player: AVAudioPlayer?
@@ -85,6 +86,7 @@ struct PostAudioPlayer: View {
     @State private var automatic = false
     @State private var failed = false
     @State private var time = 0.0
+    @State private var bars: [Int] = []
     @State private var opened = false
     @State private var shownHeight: CGFloat = 0
     @State private var fullHeight: CGFloat = 0
@@ -110,11 +112,13 @@ struct PostAudioPlayer: View {
                 .disabled(loading)
                 .accessibilityLabel(playing ? L10n.Composer.pauseAudio : L10n.Composer.playAudio)
                 .accessibilityIdentifier("post-audio-play")
-                Text("\(L10n.Composer.postAudio) · \(PostMediaPreparation.durationLabel(playing ? time : clip.duration))")
-                    .font(.lexend(14))
+                waveform
+                Text(PostMediaPreparation.durationLabel(time > 0 ? time : clip.duration))
+                    .font(.lexend(12))
+                    .foregroundStyle(theme.muted)
                     .monospacedDigit()
             }
-            if !clip.transcript.text.isEmpty {
+            if draftURL == nil && !clip.transcript.text.isEmpty {
                 transcript.lineLimit(opened || playing ? nil : 2)
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
@@ -160,7 +164,40 @@ struct PostAudioPlayer: View {
                 try? await Task.sleep(for: .milliseconds(40))
             }
         }
+        .task(id: draftURL) {
+            guard let draftURL else { return }
+            let result = await Task.detached {
+                (try? Data(contentsOf: draftURL)).map(PostAudioPCM.waveform) ?? []
+            }.value
+            if !Task.isCancelled { bars = result }
+        }
         .onDisappear { pause(); player = nil }
+    }
+
+    private var waveform: some View {
+        GeometryReader { proxy in
+            let source = bars.isEmpty ? Array(repeating: 40, count: 64) : bars
+            let fitted = ChatFilesLogic.fit(source, count: max(8, Int((proxy.size.width + 2) / 5)))
+            VoiceWaveformBars(bars: fitted, progress: clip.duration > 0 ? min(1, time / clip.duration) : 0)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged {
+                    seek(Double($0.location.x / max(1, proxy.size.width)) * clip.duration)
+                })
+        }
+        .frame(height: 30)
+        .accessibilityElement()
+        .accessibilityLabel(L10n.Chats.a11yVoicePosition)
+        .accessibilityValue(L10n.Chats.voicePositionValue(time: ChatMediaLogic.clock(time), duration: ChatMediaLogic.clock(clip.duration)))
+        .accessibilityAdjustableAction { direction in
+            seek(time + (direction == .increment ? 5 : -5))
+        }
+        .accessibilityIdentifier("post-audio-waveform")
+    }
+
+    private func seek(_ seconds: Double) {
+        guard let player else { return }
+        player.currentTime = min(max(0, seconds), clip.duration)
+        time = player.currentTime
     }
 
     private var transcript: some View {
@@ -203,7 +240,13 @@ struct PostAudioPlayer: View {
             let sound: AVAudioPlayer
             if let player { sound = player }
             else {
-                let bytes = try await model.audioData(for: clip, postID: postID)
+                let bytes: Data
+                if let draftURL {
+                    bytes = try await Task.detached { try Data(contentsOf: draftURL) }.value
+                } else {
+                    bytes = try await model.audioData(for: clip, postID: postID)
+                }
+                if bars.isEmpty { bars = await Task.detached { PostAudioPCM.waveform(bytes) }.value }
                 sound = try AVAudioPlayer(data: bytes, fileTypeHint: AVFileType.wav.rawValue)
             }
             guard attempt == run else { return }

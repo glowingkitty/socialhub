@@ -50,9 +50,11 @@ struct LatestOwnRow: View {
         // Two tap targets side by side, together covering the row (web LatestOwnPost.tsx, owner
         // 6 Dec 2026): the picture opens your profile on its Posts tab, the rest opens the post.
         VStack(alignment: .leading, spacing: 0) {
-            // The card: the text row and, for a post with a clip, the clip inside it like other media
-            // (owner, 11 Dec 2026; web `.latest-own-row[data-has-audio]`).
+            // The attached voice clip sits above the text row within the card.
             VStack(alignment: .leading, spacing: 0) {
+                if let clip = post.audioClip {
+                    PostAudioPlayer(clip: clip, postID: post.id, covered: covered || viewing != nil)
+                }
                 HStack(spacing: 0) {
                     Button {
                         model.openPostAuthor(post.authorId)
@@ -103,9 +105,7 @@ struct LatestOwnRow: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: Self.avatar + 14)
-                if let clip = post.audioClip {
-                    PostAudioPlayer(clip: clip, postID: post.id, covered: covered || viewing != nil)
-                }
+
             }
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(theme.surface))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(theme.line, lineWidth: 1))

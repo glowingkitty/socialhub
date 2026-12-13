@@ -260,6 +260,9 @@ struct PostCard: View {
                 .lineSpacing(metrics.wide ? 6 : 0)
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if let clip = item.audioClip {
+                PostAudioPlayer(clip: clip, postID: item.id, autoplay: !shared, covered: fullscreen) { clipPlaying = $0 }
+            }
             ViewThatFits(in: .vertical) {
                 postText.fixedSize(horizontal: false, vertical: true)
                 ScrollView { postText }
@@ -275,10 +278,6 @@ struct PostCard: View {
                 else if hasMedia { media(item) }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mediaHeight = $0 }
-            // The clip is post media: inside the card after the photos or video (web PostCard.tsx).
-            if let clip = item.audioClip {
-                PostAudioPlayer(clip: clip, postID: item.id, autoplay: !shared, covered: fullscreen) { clipPlaying = $0 }
-            }
             if let poll = item.poll, item.status == nil {
                 PostPollView(definition: poll, canVote: !model.guest.active && !shared && !PublicPreviewAPI.isPublicAuthor(item.authorId),
                              load: { try await model.pollResults(for: item) },

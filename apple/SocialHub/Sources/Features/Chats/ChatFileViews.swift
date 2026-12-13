@@ -86,6 +86,30 @@ private struct ChatFilesUploadRow: View {
 
 // MARK: - Voice
 
+struct VoiceWaveformBars: View {
+    @Environment(\.theme) private var theme
+    let bars: [Int]
+    let progress: Double
+
+    var body: some View {
+        Canvas { context, size in
+            guard !bars.isEmpty else { return }
+            let step = size.width / CGFloat(bars.count)
+            let width = min(3, max(2, step - 2))
+            var path = Path()
+            for (index, bar) in bars.enumerated() {
+                let height = max(3, size.height * (0.12 + 0.88 * Double(bar) / 255))
+                let rect = CGRect(x: CGFloat(index) * step + (step - width) / 2,
+                                  y: (size.height - height) / 2, width: width, height: height)
+                path.addRoundedRect(in: rect, cornerSize: CGSize(width: width / 2, height: width / 2))
+            }
+            context.fill(path, with: .color(theme.ink.opacity(0.28)))
+            context.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * progress, height: size.height)))
+            context.fill(path, with: .color(theme.accent))
+        }
+    }
+}
+
 struct VoiceMessageView: View {
     @Environment(\.theme) private var theme
     @Environment(\.chatTextSelection) private var textSelection
@@ -227,20 +251,7 @@ struct VoiceMessageView: View {
             TimelineView(.animation(paused: !playing)) { _ in
                 let now = conversationTime ?? (playing && !loading ? (player?.currentTime ?? displayTime) : displayTime)
                 let share = min(1, max(0, now / duration))
-                Canvas { context, size in
-                    guard !shown.isEmpty else { return }
-                    let step = size.width / CGFloat(shown.count)
-                    let width = min(3, max(2, step - 2))
-                    var path = Path()
-                    for (i, bar) in shown.enumerated() {
-                        let height = max(3, size.height * (0.12 + 0.88 * Double(bar) / 255))
-                        let rect = CGRect(x: CGFloat(i) * step + (step - width) / 2, y: (size.height - height) / 2, width: width, height: height)
-                        path.addRoundedRect(in: rect, cornerSize: CGSize(width: width / 2, height: width / 2))
-                    }
-                    context.fill(path, with: .color(theme.ink.opacity(0.28)))
-                    context.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * share, height: size.height)))
-                    context.fill(path, with: .color(theme.accent))
-                }
+                VoiceWaveformBars(bars: shown, progress: share)
             }
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())

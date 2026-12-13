@@ -193,6 +193,13 @@ struct PostComposer: View {
         VStack(alignment: .leading, spacing: 8) {
             if !composer.restriction.isEmpty { restrictionNotice }
             if composer.restored { restoredRow }
+            if let clip = composer.audio {
+                PostAudioPlayer(clip: PostAudioClip(transcript: clip.audioTranscript ?? .init(text: ""),
+                                                    duration: clip.duration ?? 0),
+                                postID: clip.id, autoplay: false,
+                                draftURL: model.postDraft.files.url(clip, .full))
+                    .id(clip.id)
+            }
             textArea
             postMentions
             if let project = composer.projectReference {
@@ -734,14 +741,15 @@ struct PostComposer: View {
                 .disabled(composer.working || composer.suspended)
                 .accessibilityLabel(L10n.Composer.a11yTakePhoto)
                 .accessibilityIdentifier("post-camera")
-                Button { textFocused = false; toggle(.audio) } label: {
-                    ComposerCircle(active: picker == .audio) { Image(systemName: "mic.fill") }
-                }
-                .buttonStyle(.pressable)
-                .disabled(composer.working || composer.suspended)
-                .accessibilityLabel(L10n.Composer.recordAudio)
-                .accessibilityIdentifier("post-record-audio")
-            } else if canPost {
+            }
+            Button { textFocused = false; toggle(.audio) } label: {
+                ComposerCircle(active: picker == .audio) { Image(systemName: "mic.fill") }
+            }
+            .buttonStyle(.pressable)
+            .disabled(composer.working || composer.suspended)
+            .accessibilityLabel(L10n.Composer.recordAudio)
+            .accessibilityIdentifier("post-record-audio")
+            if canPost {
                 publishTool()
             }
         })

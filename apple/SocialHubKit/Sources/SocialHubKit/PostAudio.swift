@@ -51,6 +51,20 @@ public enum PostAudioPCM {
     public static let maxSeconds = 180
     public static let sampleRate = 16_000
 
+    /// The chat waveform for one of our canonical PCM recordings.
+    public static func waveform(_ wav: Data) -> [Int] {
+        guard wav.count > 44, wav.prefix(4) == Data("RIFF".utf8),
+              wav.dropFirst(36).prefix(4) == Data("data".utf8) else { return [] }
+        let count = min((wav.count - 44) / 2, sampleRate * maxSeconds)
+        return wav.withUnsafeBytes { bytes in
+            let samples = (0..<count).map { index in
+                let sample = bytes.loadUnaligned(fromByteOffset: 44 + 2 * index, as: Int16.self)
+                return Float(Int16(littleEndian: sample)) / 32768
+            }
+            return ChatFilesLogic.waveform(samples)
+        }
+    }
+
     /// A canonical 16 kHz, mono, signed PCM WAV with no metadata chunks.
     public static func encode(_ samples: UnsafeBufferPointer<Float>) -> Data {
         let samples = samples.prefix(sampleRate * maxSeconds)

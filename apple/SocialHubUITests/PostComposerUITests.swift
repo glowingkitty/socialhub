@@ -80,7 +80,11 @@ final class PostComposerUITests: SocialHubUITestCase {
     }
 
     func testRecordPostAudioAndPlayFromTheFeed() {
-        let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber"])
+        let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber", "-SHTestPostPhoto"])
+        app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
+        waitFor(element(app, "post-media-preview"))
+        let field = element(app, "post-text-input")
+        typeText(into: field, "The spring garden is open.")
         let record = element(app, "post-record-audio")
         waitFor(record)
         record.tap()
@@ -91,6 +95,10 @@ final class PostComposerUITests: SocialHubUITestCase {
         start.tap()
         waitFor(element(app, "post-audio-transcript"))
         XCTAssertTrue(element(app, "post-include-audio").isSelected)
+        let wave = element(app, "post-audio-waveform")
+        waitFor(wave)
+        XCTAssertLessThanOrEqual(wave.frame.maxY, field.frame.minY)
+        XCTAssertTrue(element(app, "post-media-preview").exists)
         element(app, "share-post").tap()
         let play = element(app, "post-audio-play")
         waitFor(play)
@@ -212,7 +220,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         let play = element(app, "post-audio-play")
         waitFor(play)
         waitFor(row)
-        XCTAssertLessThan(play.frame.minY - row.frame.maxY, 24, "the clip follows the row inside the card")
+        XCTAssertLessThanOrEqual(play.frame.maxY, row.frame.minY, "the clip sits above the text inside the card")
         XCTAssertGreaterThanOrEqual(play.frame.minX, row.frame.minX)
     }
 
