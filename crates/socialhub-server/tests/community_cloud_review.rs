@@ -1,6 +1,7 @@
 mod common;
 use common::*;
 use serde_json::json;
+use socialhub_client_core::media::MemorySource;
 
 #[test]
 fn cloud_reviews_only_consented_content_and_persists_aggregates() {
@@ -63,6 +64,45 @@ fn cloud_reviews_only_consented_content_and_persists_aggregates() {
         .send_chat(&channel, "Image-only captions stay private")
         .unwrap();
 
+    let mut jpeg = Vec::new();
+    let pixels = image::RgbImage::from_fn(320, 320, |x, y| {
+        image::Rgb([(x % 256) as u8, (y % 256) as u8, 64])
+    });
+    image::codecs::jpeg::JpegEncoder::new(&mut jpeg)
+        .encode_image(&pixels)
+        .unwrap();
+    let mut file = owner
+        .prepare_media(&mut MemorySource(&jpeg), "chat", Some(&channel), None)
+        .unwrap();
+    owner.upload_media(&file, &mut MemorySource(&jpeg)).unwrap();
+    owner.add_preview(&mut file, &jpeg).unwrap();
+    owner
+        .send_chat_media(
+            &channel,
+            "Private cloud image caption marker",
+            vec![json!({"kind":"image","width":320,"height":320,"file":file})],
+        )
+        .unwrap();
+    let image_cost = s.json(&format!(
+        "SELECT to_jsonb(c) FROM community_cloud_cost c WHERE community_id='{community}'"
+    ));
+    assert_eq!(image_cost["kind"], "image");
+    assert_eq!(image_cost["images"], 1);
+    assert_eq!(image_cost["checks"], 1);
+    assert_eq!(
+        image_cost.as_object().unwrap().len(),
+        10,
+        "the stored cost row contains only aggregate columns"
+    );
+    for manifest in [&file, &file["preview"]] {
+        let object_id = manifest["object_id"].as_str().unwrap();
+        let ciphertext = s.object(&format!("media-{object_id}-000000"));
+        let probe = &jpeg[512..544];
+        assert!(!ciphertext
+            .windows(probe.len())
+            .any(|window| window == probe));
+    }
+
     let rules = json!({"tier":"cloud_review","scope":"images_and_text","rules":"Follow the film club rules.","version":version});
     let version = owner.community_review_policy(&community, &rules).unwrap()["version"]
         .as_i64()
@@ -82,10 +122,9 @@ fn cloud_reviews_only_consented_content_and_persists_aggregates() {
         .send_chat(&channel, "transient-cloud-test-marker")
         .unwrap();
     let totals = s.json(&format!("SELECT jsonb_agg(to_jsonb(c) ORDER BY category) FROM community_cloud_cost c WHERE community_id='{community}'"));
-    assert_eq!(totals.as_array().unwrap().len(), 2);
+    assert_eq!(totals.as_array().unwrap().len(), 3);
     for row in totals.as_array().unwrap() {
         assert_eq!(row["checks"], 1);
-        assert_eq!(row["kind"], "text");
         assert_eq!(row["model"], "mock");
     }
     let stored = s.json(&format!(
@@ -93,10 +132,13 @@ fn cloud_reviews_only_consented_content_and_persists_aggregates() {
     ));
     assert!(!stored.to_string().contains("transient-cloud-test-marker"));
     assert!(!stored.to_string().contains("mock-community-block"));
+    assert!(!stored
+        .to_string()
+        .contains("Private cloud image caption marker"));
     assert!(!totals.to_string().contains("transient-cloud-test-marker"));
     // The full allowance includes both successful and blocked billable checks.
     payload["version"] = json!(version);
-    for _ in 0..8 {
+    for _ in 0..7 {
         assert!(owner.post_json(&endpoint, payload.clone()).unwrap()["receipt"].is_string());
     }
     fail(
