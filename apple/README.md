@@ -213,11 +213,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 ### Unified chat and post composers
 
 - `ChatComposerToolbarUITests.testChatActionsSwapInPlaceAndSendReplacesCameraAndMic` and
-  `PostComposerUITests.testSharedPostControlsAndInlineSchedule` cover the single Add toggle,
-  the full-width field and CTA states, and inline scheduling. Native named screenshots match
+  `PostComposerUITests.testSharedPostControlsAndScheduleSheet` cover the single Add toggle,
+  the draft field and CTA states, and the schedule sheet. Native named screenshots match
   the web `chat-composer-tools` and `posts-composer-more` references.
 - Both apps use a rotating Add button, 44-point round controls, horizontal option scrolling,
-  inline recording and schedule panels, and the same platform logo assets. Apple retains OS
+  immediate recording, and the same platform logo assets. Apple retains OS
   camera and media pickers and MapKit. Chat poll drafts are sent with numbered options in the
   existing encrypted message format. Voting uses replies.
 - The Apple UI tests are written and await a permitted runtime verification. `ChatScreen`'s
@@ -231,6 +231,9 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   The composer is centered and limited to the 720-point Posts column on wide screens.
   `ComposerSurfaceUITests` captures the resting and focused states on iPhone, iPad and Mac,
   with corresponding `chats-composer-surface` and `posts-composer-surface` web references.
+- Composer location, polls, projects, schedules, audience and drafts use the shared bottom sheet
+  with a blurred backdrop, a close button and two heights. The chat location sheet sends the
+  selected place while preserving any draft. Photos and File open their system pickers directly.
 
 
 - Tab detail restoration. `TabPaneSelectionTests` checks narrow switching and which tab owns a

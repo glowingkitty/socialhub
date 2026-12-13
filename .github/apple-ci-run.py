@@ -10,6 +10,7 @@ EARLY_UI_TESTS = {
     "SocialHubUITests": [
         "ComposerSurfaceUITests/testChatAndPostFieldSurfacesInLightAndDark",
         "ComposerSurfaceUITests/testChatLocationOpensAndSharesFromTheBottomSheet",
+        "PostComposerUITests/testSharedPostControlsAndScheduleSheet",
         "CommunityReviewUITests/testCommunityReviewDisclosureAndSave",
         "ProfileSectionsUITests/testContentPagingAndSwitcherScrub",
         "DetailNavigationUITests/testEdgeSwipeBackFromAProfileToItsSection",

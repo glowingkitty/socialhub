@@ -120,7 +120,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         waitFor(element(app, "post-scheduled"))
     }
 
-    func testSharedPostControlsAndInlineSchedule() {
+    func testSharedPostControlsAndScheduleSheet() {
         let app = launch(section: "posts")
         let toggle = app.buttons["post-more"]
         let camera = app.buttons["post-camera"]
@@ -139,11 +139,16 @@ final class PostComposerUITests: SocialHubUITestCase {
         XCTAssertFalse(camera.exists)
         XCTAssertFalse(microphone.exists)
         XCTAssertFalse(element(app, "post-more-options").exists)
+        XCTAssertEqual(app.buttons["post-add-media"].label, "Photos")
+        XCTAssertEqual(app.buttons["post-add-file"].label, "File")
         snapshot(app, "\(device)-light-posts-composer-more")
         let strip = app.scrollViews["composer-action-options"]
         if !scheduled.isHittable { strip.swipeLeft() }
         scheduled.tap()
         waitFor(element(app, "composer-schedule"))
+        waitFor(app.buttons["schedule-close"])
+        app.buttons["schedule-close"].tap()
+        XCTAssertTrue(element(app, "composer-schedule").waitForNonExistence(timeout: 5))
         XCTAssertEqual(toggle.label, "Add")
 
         let text = element(app, "post-text-input")

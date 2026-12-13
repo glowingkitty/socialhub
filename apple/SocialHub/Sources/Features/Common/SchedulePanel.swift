@@ -188,8 +188,6 @@ struct SchedulePanel: View {
     }
 
     @ViewBuilder private var listActions: some View {
-        ChatDialogButton(title: L10n.Common.close, identifier: "schedule-close", action: close)
-            .disabled(busy)
         if presentation.create != nil {
             ChatDialogButton(title: presentation.newTitle, kind: .primary, identifier: "schedule-new") {
                 error = nil

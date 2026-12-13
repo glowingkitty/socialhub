@@ -125,7 +125,8 @@ final class PostPlaceUITests: SocialHubUITestCase {
                 XCTAssertEqual(app.buttons["place-locate"].label, "Find places near me")
             }),
             ("pickerPostEmpty", "place-picker-postEmpty", { app in
-                XCTAssertEqual(app.buttons["place-add"].label, "Find places near me")
+                XCTAssertFalse(app.buttons["place-add"].exists)
+                XCTAssertEqual(app.buttons["bottom-sheet-close"].label, "Close")
                 XCTAssertEqual(app.buttons["location-city"].label, "Just the city · Berlin")
             }),
         ]
