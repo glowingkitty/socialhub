@@ -30,6 +30,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.addInitScript(() => {
       const synth = window.speechSynthesis;
+      Object.defineProperty(SpeechSynthesisUtterance.prototype, "voice", { writable: true, configurable: true });
       synth.getVoices = () => [
         { localService: false, default: true, lang: "en-US" },
         { localService: true, default: false, lang: "en-US" },
@@ -58,7 +59,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(bubble).toHaveCSS("background-color", background);
       await expect(paragraph).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     };
-    await row.getByRole("button", { name: "Read aloud", exact: true }).click();
+    await row.getByRole("button", { name: /^(Read aloud|Vorlesen)$/ }).click();
     await expect(first).not.toHaveCSS("color", ink);
     const muted = await first.evaluate((word) => getComputedStyle(word).color);
     await expect(later).toHaveCSS("color", muted);
@@ -72,7 +73,7 @@ for (const theme of ["light", "dark"] as const) {
 
     await page.evaluate(() => window.dispatchEvent(new Event("test-speech-end")));
     await expect(later).toHaveCSS("color", ink);
-    await expect(row.getByRole("button", { name: "Read aloud", exact: true })).toBeVisible();
+    await expect(row.getByRole("button", { name: /^(Read aloud|Vorlesen)$/ })).toBeVisible();
     await assertBackground();
   });
 }
