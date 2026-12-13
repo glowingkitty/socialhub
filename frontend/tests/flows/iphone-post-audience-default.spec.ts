@@ -12,8 +12,8 @@ test("the next post remembers the audience after reopening the app", async ({ pa
   await expect(audience).toHaveAccessibleName(/Close friends/);
 
   await audience.click();
-  await picker.getByRole("button", { name: "Everyone", exact: true }).click();
+  await picker.getByRole("button", { name: "People I’ve met", exact: true }).click();
   await expect(picker).toHaveCount(0);
   await page.reload();
-  await expect(audience).toHaveAccessibleName(/Everyone/);
+  await expect(audience).toHaveAccessibleName("Audience: Met");
 });
