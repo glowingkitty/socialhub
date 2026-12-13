@@ -899,7 +899,7 @@ export default function MessageComposer(props: Props) {
             )}
           </div>
         ) : null}
-        <div className="input-wrap" hidden={!!voice} data-component="MessageComposer">
+        <div className="input-wrap composer-field-surface" hidden={!!voice} data-component="MessageComposer">
           <textarea
             ref={inputRef}
             aria-label={t("chats.a11yMessage")}
