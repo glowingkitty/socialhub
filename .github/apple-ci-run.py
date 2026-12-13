@@ -28,6 +28,7 @@ EARLY_UI_TESTS = {
         "ChatMediaUITests/testMessageActionsReplyPinAndScreenshot",
     ],
     "SocialHubMacUITests": [
+        "ChatPDFUITests/testPDFPreviewOpensAndPages",
         "ComposerSurfaceUITests/testChatAndPostFieldSurfacesInLightAndDark",
         "ComposerSurfaceUITests/testChatLocationOpensAndSharesFromTheBottomSheet",
         "CommunityReviewUITests/testCommunityReviewDisclosureAndSave",
