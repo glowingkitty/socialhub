@@ -19,6 +19,7 @@ import EventsPage from "#lib/pages/EventsPage";
 import SpacesPage from "#lib/pages/SpacesPage";
 import ChatsPage from "#lib/pages/ChatsPage";
 import ContactRecovery from "#lib/components/ContactRecovery";
+import IncomingShareHost from "#lib/components/IncomingShareHost";
 import SignalImportPage from "#lib/pages/SignalImportPage";
 import AddContactPage from "#lib/pages/AddContactPage";
 import ProfilePage from "#lib/pages/ProfilePage";
@@ -267,6 +268,8 @@ export default function App() {
           }}>
           <Screen section="add_contact" />
         </BottomSheet>}
+        {/* Shared from another app to the installed web app (docs/specs/share-extension.md). */}
+        <IncomingShareHost />
       </>
     );
   }

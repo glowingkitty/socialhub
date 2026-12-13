@@ -44,12 +44,11 @@ enum EventPageLookup {
 
 extension ShareFixtures {
     /// A synthetic event page for UI tests (schema.org JSON-LD, like the event platforms').
-    static let eventPage = """
-    <html><head><title>Sample meetup</title>
-    <script type="application/ld+json">{"@type":"Event","name":"Sample meetup",
-    "startDate":"2027-05-14T19:00:00+02:00","endDate":"2027-05-14T22:00:00+02:00",
-    "location":{"@type":"Place","name":"Community hall","address":{"streetAddress":"Example Street 1",
-    "postalCode":"10115","addressLocality":"Berlin"}},"description":"Bring a friend."}</script>
-    </head></html>
-    """ // i18n-ignore: fixture page
+    static let eventPage = [
+        #"<html><head><title>Sample meetup</title>"#, // i18n-ignore: fixture page
+        #"<script type="application/ld+json">{"@type":"Event","name":"Sample meetup","#, // i18n-ignore: fixture page
+        #""startDate":"2027-05-14T19:00:00+02:00","endDate":"2027-05-14T22:00:00+02:00","#,
+        #""location":{"@type":"Place","name":"Community hall","address":{"streetAddress":"Example Street 1","#, // i18n-ignore: fixture page
+        #""postalCode":"10115","addressLocality":"Berlin"}},"description":"Bring a friend."}</script></head></html>"#, // i18n-ignore: fixture page
+    ].joined()
 }

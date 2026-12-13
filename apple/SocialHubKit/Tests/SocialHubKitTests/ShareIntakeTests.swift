@@ -34,6 +34,7 @@ final class ShareIntakeTests: XCTestCase {
         let share = ShareIntake.parse([.text("Just a thought")], title: "Just a thought")
         XCTAssertNil(share.url)
         XCTAssertEqual(share.text, "Just a thought")
+        XCTAssertNil(share.title)
         XCTAssertEqual(share.kinds, [.text])
         XCTAssertFalse(share.allowsEvent)
         XCTAssertEqual(share.composedText, "Just a thought")

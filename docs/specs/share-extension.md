@@ -11,7 +11,7 @@ plain text, up to 10 files. Parsing (`ShareIntake.parse`, web `parseIncomingShar
 
 - the first http(s) link becomes the share's link; a text that is exactly one link becomes the link;
   otherwise the first link inside the text is the link and the text stays as written;
-- later links and non-web URLs stay in the text; a text equal to the title is dropped;
+- later links and non-web URLs stay in the text; a title equal to a text is dropped (some apps pass the text as the title);
 - a file's kind comes from its type identifiers (Apple) or MIME type (web), else its extension:
   image, video, PDF, or file.
 

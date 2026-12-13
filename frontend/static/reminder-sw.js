@@ -2,7 +2,9 @@
  * SocialHub reminder service worker (docs/specs/chat-reminders.md).
  *
  * This worker handles notification delivery and clicks. Navigation stays on the network.
- * Keep fetch handling and Cache Storage out of this worker.
+ * The only fetch it answers is the Web Share Target's POST to /share-target (sharing into
+ * SocialHub, docs/specs/share-extension.md): the form goes into the `socialhub-share` cache and
+ * the app opens it at /?share=<id>. Keep every other fetch and Cache Storage out of this worker.
  *
  * The server's push carries only random ids: {"v":1,"reply":[chat ids],"remind":[reminder ids]}.
  * The wording is built here from data this browser keeps (an encrypted snapshot the page writes
@@ -23,6 +25,41 @@ try {
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+// Web Share Target (manifest `share_target`). The page reads and deletes the entry
+// (src/lib/share-intake.ts `takeCachedShare`); entries older than a day are dropped here.
+const SHARE_CACHE = "socialhub-share";
+const SHARE_LIFETIME = 24 * 60 * 60 * 1000;
+async function receiveShare(request) {
+  const id = crypto.randomUUID();
+  try {
+    const form = await request.formData();
+    const kept = new FormData();
+    for (const name of ["title", "text", "url"]) {
+      const value = form.get(name);
+      if (typeof value === "string" && value) kept.set(name, value);
+    }
+    for (const file of form.getAll("files").slice(0, 10)) {
+      if (file instanceof File && file.size) kept.append("files", file, file.name);
+    }
+    const cache = await caches.open(SHARE_CACHE);
+    for (const key of await cache.keys()) {
+      const stamp = Number((await cache.match(key))?.headers.get("x-shared-at"));
+      if (!stamp || Date.now() - stamp > SHARE_LIFETIME) await cache.delete(key);
+    }
+    await cache.put(`/share-target/${id}`, new Response(kept, { headers: { "x-shared-at": String(Date.now()) } }));
+  } catch {
+    // The app says the share couldn't be read (no cache entry).
+  }
+  return Response.redirect(`/?share=${id}#chats`, 303);
+}
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "POST") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || url.pathname !== "/share-target") return;
+  event.respondWith(receiveShare(request));
+});
 
 function idb(mode, run) {
   return new Promise((resolve, reject) => {

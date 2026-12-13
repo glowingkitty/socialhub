@@ -125,5 +125,6 @@
 .item-compose-step { display: grid; gap: .85rem; }
 .item-compose-step[hidden] { display: none; }
 .item-compose-progress { width: 100%; height: .4rem; accent-color: var(--accent); }
+.item-compose-note { margin: 0; padding: .6rem .75rem; border-radius: .75rem; background: var(--surface-subtle, color-mix(in srgb, var(--accent) 10%, transparent)); font-size: .875rem; }
 
 .item-compose-sheet.bottom-sheet { --bottom-sheet-width: 620px; }

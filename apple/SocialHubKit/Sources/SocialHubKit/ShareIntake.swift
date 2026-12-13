@@ -155,7 +155,7 @@ public enum ShareIntake {
 
     /// Builds the share from the provider items. `title` is the host's title for the content
     /// (Safari: the page title). A text that is only a web link becomes the link; the first web
-    /// link wins and later ones stay in the text; text equal to the title is dropped.
+    /// link wins and later ones stay in the text; a title equal to a text is dropped.
     public static func parse(_ items: [RawSharedItem], title: String? = nil) -> IncomingShare {
         var share = IncomingShare()
         var texts: [String] = []
@@ -182,8 +182,9 @@ public enum ShareIntake {
         }
         if share.url == nil, let text = texts.first, let found = firstLink(in: text) { share.url = found }
         let cleanTitle = title?.trimmingCharacters(in: .whitespacesAndNewlines)
-        share.title = (cleanTitle?.isEmpty ?? true) ? nil : cleanTitle
-        let joined = texts.filter { $0 != share.title && $0 != share.url?.absoluteString }
+        // Some apps pass the text itself as the title: keep the text, drop the title.
+        share.title = (cleanTitle?.isEmpty ?? true) || texts.contains(cleanTitle ?? "") ? nil : cleanTitle
+        let joined = texts.filter { $0 != share.url?.absoluteString }
         share.text = joined.isEmpty ? nil : joined.joined(separator: "\n")
         return share
     }

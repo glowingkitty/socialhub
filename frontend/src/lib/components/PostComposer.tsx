@@ -116,6 +116,8 @@ interface Props {
   onPublished?: (hasAttachments: boolean, scheduled: boolean) => void;
   preview?: ComposerPreview;
   shareReference?: string;
+  /** Photos and videos shared into SocialHub (docs/specs/share-extension.md), attached at once. */
+  sharedFiles?: File[];
 }
 
 const audiencePreference = "post_composer_audience";
@@ -301,7 +303,7 @@ const TEXT_ENTRY = "input:not([type=button],[type=checkbox],[type=radio],[type=r
 /** First page load only: a draft found then is one the person didn't finish. */
 let firstDraftLoad = true;
 
-export default function PostComposer({ onPublished, preview, shareReference }: Props) {
+export default function PostComposer({ onPublished, preview, shareReference, sharedFiles }: Props) {
   const id = useId();
   const files = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -636,6 +638,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     return quota ?? null;
   }
   useEffect(() => { void loadQuota(); }, []);
+  // Shared photos and videos: prepared and uploaded like chosen ones.
+  useEffect(() => { if (sharedFiles?.length) attach(sharedFiles); }, []);
   // The demo keeps its strikes in this browser (lib/demo-moderation.ts); accounts load them below.
   useEffect(() => { if (!live) void loadStanding(); }, []);
 

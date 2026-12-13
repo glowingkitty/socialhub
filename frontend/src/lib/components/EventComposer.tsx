@@ -32,6 +32,25 @@ interface Props {
   onOpenExisting?: (id: string) => void;
   /** Component previews: no saving, no address search. `similar`: suggestions to show. */
   preview?: { step?: number; online?: boolean; external?: boolean; audience?: ItemAudience; error?: string; similar?: EventItem[]; title?: string; signup?: EventSignup; addressFor?: AddressVisibility };
+  /**
+   * A new event from a shared link (docs/specs/share-extension.md): an external event with the
+   * link, and the title, start, place and description where known. Nothing is saved before the
+   * person saves; they check every field.
+   */
+  prefill?: EventPrefill;
+}
+
+export interface EventPrefill {
+  externalUrl: string;
+  title?: string;
+  description?: string;
+  /** RFC 3339. */
+  startsAt?: string;
+  endsAt?: string;
+  place?: string;
+  online?: boolean;
+  /** The note shown on top (which fields came from where). */
+  note?: string;
 }
 
 const URL_PLACEHOLDER = "https://"; // i18n-ignore: URL scheme
@@ -66,17 +85,17 @@ function similarCover(item: EventItem) {
   return item.cover ? postMedia({ id: item.id } as Post)[0]?.thumbnail : item.image ? pictureSrc(`event/${item.id}`, item.image) : undefined;
 }
 
-export default function EventComposer({ event, onClose, onSaved, onOpenExisting, preview }: Props) {
+export default function EventComposer({ event, onClose, onSaved, onOpenExisting, preview, prefill }: Props) {
   useStore();
   useLanguage();
   const id = useId();
   const guestAccount = useGuestAccount();
   const [step, setStep] = useState(preview?.step ?? 0);
   const body = event?.body;
-  const start = fromRfc3339(body?.starts_at ?? event?.startsAt);
-  const end = fromRfc3339(body?.ends_at ?? event?.endsAt);
-  const [title, setTitle] = useState(body?.title ?? event?.title ?? preview?.title ?? "");
-  const [text, setText] = useState(body?.text ?? event?.description ?? "");
+  const start = fromRfc3339(body?.starts_at ?? event?.startsAt ?? prefill?.startsAt);
+  const end = fromRfc3339(body?.ends_at ?? event?.endsAt ?? prefill?.endsAt);
+  const [title, setTitle] = useState(body?.title ?? event?.title ?? preview?.title ?? prefill?.title ?? "");
+  const [text, setText] = useState(body?.text ?? event?.description ?? prefill?.description ?? "");
   const [startDate, setStartDate] = useState(start.date || tomorrow());
   const [parent, setParent] = useState(body?.parent_event_id ?? "");
   const parentEvents = demo.events.filter((item) => item.id !== event?.id && !item.parentEventId
@@ -84,16 +103,16 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
   const [startTime, setStartTime] = useState(start.time || "18:00");
   const [endDate, setEndDate] = useState(end.date || start.date || tomorrow());
   const [endTime, setEndTime] = useState(end.time || "20:00");
-  const [online, setOnline] = useState(preview?.online ?? !!body?.online);
-  const [address, setAddress] = useState(body?.place?.address ?? event?.address ?? "");
+  const [online, setOnline] = useState(preview?.online ?? (!!body?.online || !!prefill?.online));
+  const [address, setAddress] = useState(body?.place?.address ?? event?.address ?? prefill?.place ?? "");
   const [point, setPoint] = useState<{ lat_e6: number; lon_e6: number; label?: string } | null>(
     body?.place?.lat_e6 !== undefined && body.place.lon_e6 !== undefined ? { lat_e6: body.place.lat_e6, lon_e6: body.place.lon_e6, label: body.place.label } : null);
   const [found, setFound] = useState<MeetingPlace[] | null>(null);
   const tags = useTags(body?.interests ?? event?.interests ?? [], title, text);
   const [searching, setSearching] = useState(false);
   const [onlineUrl, setOnlineUrl] = useState(body?.online?.url ?? "");
-  const [external, setExternal] = useState(preview?.external ?? !!(body?.external ?? event?.externalUrl));
-  const [externalUrl, setExternalUrl] = useState(body?.external?.url ?? event?.externalUrl ?? "");
+  const [external, setExternal] = useState(preview?.external ?? !!(body?.external ?? event?.externalUrl ?? prefill?.externalUrl));
+  const [externalUrl, setExternalUrl] = useState(body?.external?.url ?? event?.externalUrl ?? prefill?.externalUrl ?? "");
   const [audience, setAudience] = useState<ItemAudience>(preview?.audience ?? event?.audience ?? "public");
   // New events keep the address for people who sign up; existing ones keep their choice.
   const [addressFor, setAddressFor] = useState<AddressVisibility>(preview?.addressFor ?? (event ? body?.place?.visibility ?? "everyone" : "attendees"));
@@ -108,7 +127,7 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
   const [error, setError] = useState(preview?.error ?? "");
   const [guidelines, setGuidelines] = useState(false);
   // "Is it one of these?" (creating only): the date counts once the person changed it.
-  const [dateSet, setDateSet] = useState(false);
+  const [dateSet, setDateSet] = useState(!!prefill?.startsAt);
   const [similar, setSimilar] = useState<EventItem[]>(preview?.similar ?? []);
   const [dismissed, setDismissed] = useState(false);
   const similarRequest = useRef(0);
@@ -216,6 +235,7 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
           <button type="button" className="item-composer-close" aria-label={t("common.close")} onClick={onClose}>×</button>
         </header>
         {!editing && <progress className="item-compose-progress" aria-label={t("events.creationProgress")} max={3} value={step + 1} />}
+        {prefill?.note && step === 0 ? <p className="item-compose-note" role="note" data-testid="event-prefill-note">{prefill.note}</p> : null}
         <div className="item-compose-step" hidden={!editing && step !== 0}>
           <label>{t("events.fieldName")}
             <input required maxLength={200} value={title} onChange={(e) => setTitle(e.currentTarget.value)} />

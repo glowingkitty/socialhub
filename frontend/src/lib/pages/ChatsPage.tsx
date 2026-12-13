@@ -91,6 +91,7 @@ import { GroupInviteDialog } from "#lib/components/GroupInviteLink";
 import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, isGroupAdmin, recentGroupCandidates, systemText } from "#lib/group-chats";
 import ChatMediaGrid from "#lib/components/ChatMediaGrid";
 import ChatMediaViewer from "#lib/components/ChatMediaViewer";
+import { takeChatShare } from "#lib/share-intake";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
 import { makeDocumentPreview } from "#lib/document-preview";
 import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
@@ -678,6 +679,18 @@ export default function ChatsPage({
     if (!selected) return;
     if (!remoteChats || selected.request) captureUnread(selected);
   }, [chatId, remoteChats]);
+  // Shared into SocialHub (docs/specs/share-extension.md): the share sheet opened this chat with
+  // a message, link and files; they go through the composer's own send (encrypted, uploaded).
+  useEffect(() => {
+    if (!selected || !panel || selected.request) return;
+    const shared = takeChatShare(selected.id);
+    if (!shared) return;
+    const name = selected.title;
+    void sendFiles(shared.text, shared.files).then(
+      () => notify(t("shareIn.sentTo", { name })),
+      () => notify(t("shareIn.sendFailed", { name })),
+    );
+  }, [chatId, panel]);
 
   const lastChatId = useRef(chatId);
   useEffect(() => {

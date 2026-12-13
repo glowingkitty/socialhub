@@ -1,0 +1,108 @@
+/* Share to SocialHub (docs/specs/share-extension.md). Apple: Features/Share/ShareSheetView.swift. */
+.share-incoming-sheet .bottom-sheet-content { display: grid; gap: 14px; }
+.share-incoming-preview { display: grid; gap: 6px; }
+.share-incoming-preview > small,
+.share-incoming-chat small,
+.share-incoming-preview li small { color: var(--muted); font-size: 0.8rem; }
+.share-incoming-preview ul,
+.share-incoming-chats { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.share-incoming-preview li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.share-incoming-preview li > span { display: grid; min-width: 0; }
+.share-incoming-preview strong,
+.share-incoming-chat strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.share-incoming-text p { margin: 0; max-height: 4.5em; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.share-incoming-file img,
+.share-incoming-file-mark { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
+.share-incoming-file-mark { display: grid; place-items: center; background: var(--accent-soft); }
+.share-incoming-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.share-incoming-choices button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: inherit;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 0.85rem;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+.share-incoming-choices button:hover:not(:disabled) { background: var(--surface-soft); }
+.share-incoming-choices button:active:not(:disabled) { transform: scale(0.97); }
+.share-incoming-choices button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.share-incoming-choices button:disabled { opacity: 0.45; }
+.share-incoming-badge { display: flex; align-items: center; gap: 6px; margin: -4px 0 0; color: var(--muted); font-size: 0.85rem; }
+.share-incoming-pane { display: grid; gap: 10px; }
+.share-incoming-pane h3 { margin: 4px 0 0; font-size: 0.9rem; font-weight: 600; color: var(--muted); }
+.share-incoming-note { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.45; }
+.share-incoming-pane blockquote { margin: 0; padding: 8px 10px; border-inline-start: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.share-incoming-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.share-incoming-search input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 1rem; color: inherit; }
+.share-incoming-chat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 12px;
+  color: inherit;
+  text-align: start;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+.share-incoming-chat:hover:not(:disabled) { background: var(--surface-soft); }
+.share-incoming-chat:active:not(:disabled) { transform: scale(0.99); }
+.share-incoming-chat[aria-pressed="true"] { background: var(--accent-soft); }
+.share-incoming-chat-text { display: grid; min-width: 0; }
+.share-incoming-avatar {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+}
+.share-incoming-avatar:not([data-kind="direct"]) { border-radius: 12px; }
+.share-incoming-avatar > img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.share-incoming-avatar b {
+  position: absolute;
+  inset-inline-end: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--surface);
+}
+.share-incoming-message { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+.share-incoming-message textarea { font-size: 1rem; color: var(--ink); resize: vertical; }
+@media (prefers-reduced-motion: reduce) {
+  .share-incoming-choices button,
+  .share-incoming-chat { transition: none; }
+}
+/* The post composer opened from a share (same look as the Posts compose sheet). */
+.share-post-sheet { padding: 1rem 1rem max(1rem, env(safe-area-inset-bottom)); }
+.share-post-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
+.share-post-heading h2 { margin: 0; font-size: 1.25rem; }
+.share-post-heading .close { position: static; flex: none; }
