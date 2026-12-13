@@ -8,6 +8,7 @@ import sys
 
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
+        "PostComposerUITests/testOpeningPostsFromChatsRendersTheComposerToolbar",
         "ComposerSurfaceUITests/testChatAndPostFieldSurfacesInLightAndDark",
         "ComposerSurfaceUITests/testChatLocationOpensAndSharesFromTheBottomSheet",
         "PostComposerUITests/testSharedPostControlsAndScheduleSheet",
@@ -99,9 +100,10 @@ def main():
             common.extend(("-project", device["project"]))
         settings = device.get("settings", ["CODE_SIGNING_ALLOWED=NO"])
         if mode == "apple-ui" and name == "iphone" and target:
-            # Run the optimized launch check after the cross-device early UI checks.
+            # Check both TestFlight stack-overflow paths in the optimized app.
             release_launch = [*common, "-configuration", "Release", "-derivedDataPath", str(output / "iphone-release"),
                               "test", f"-only-testing:{target}/ShellUITests/testColdLaunchReachesTheAppShell",
+                              f"-only-testing:{target}/PostComposerUITests/testOpeningPostsFromChatsRendersTheComposerToolbar",
                               "-resultBundlePath", str(output / "iphone-release-launch.xcresult"),
                               "-parallel-testing-enabled", "NO", *settings]
         if key not in builds:
@@ -124,7 +126,7 @@ def main():
                 selection.extend(f"-skip-testing:{case}" for case in early)
             suites.append((name, common, derived, target, selection, settings))
     if release_launch and run(release_launch):
-        failures.append("iphone: Release cold launch")
+        failures.append("iphone: Release cold launch and Posts")
     for name, common, derived, target, selection, settings in suites:
         if run_tests(common, derived, selection, output / f"{name}.xcresult", settings):
             failures.append(f"{name}: {target}")
