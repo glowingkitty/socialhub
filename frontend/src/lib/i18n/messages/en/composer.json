@@ -233,7 +233,6 @@
   "includeAudio": "Include audio",
   "audioTranscript": "Transcript",
   "removeAudio": "Remove audio clip",
-  "publicAudio": "Turn off Include audio to post the transcript to Everyone.",
   "postAudio": "Audio clip",
   "playAudio": "Play audio clip",
   "pauseAudio": "Pause audio clip",
@@ -261,5 +260,10 @@
   "draftNew": "New draft",
   "draftWaitUploads": "Wait until the attachments are uploaded.",
   "draftForked": "This draft changed on another device. Your version was kept as a separate draft.",
-  "draftMediaDropped": "{count, plural, one {An attachment of this draft is no longer stored and was left out.} other {# attachments of this draft are no longer stored and were left out.}}"
+  "draftMediaDropped": "{count, plural, one {An attachment of this draft is no longer stored and was left out.} other {# attachments of this draft are no longer stored and were left out.}}",
+  "publicAudioNoticeTitle": "Audio for Everyone",
+  "publicAudioNotice": "Anyone can hear and download this audio, and voices can be copied by AI.",
+  "postWithAudio": "Post with audio",
+  "postTranscriptOnly": "Post transcript only",
+  "publicAudioTranscriptOnly": "Posts for Everyone share the transcript only. You can change this in Settings → Privacy."
 }

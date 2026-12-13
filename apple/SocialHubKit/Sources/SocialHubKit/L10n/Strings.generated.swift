@@ -2766,6 +2766,10 @@ extension L10n {
         public static var post: String { L10n.string("composer.post", "Post") }
         /// Audio clip
         public static var postAudio: String { L10n.string("composer.postAudio", "Audio clip") }
+        /// Post transcript only
+        public static var postTranscriptOnly: String { L10n.string("composer.postTranscriptOnly", "Post transcript only") }
+        /// Post with audio
+        public static var postWithAudio: String { L10n.string("composer.postWithAudio", "Post with audio") }
         /// Posting…
         public static var posting: String { L10n.string("composer.posting", "Posting…") }
         /// Couldn’t prepare that file.
@@ -2780,8 +2784,12 @@ extension L10n {
         public static var previewError: String { L10n.string("composer.previewError", "Couldn’t create a media preview.") }
         /// Photos and video previews aren’t available here.
         public static var previewUnavailable: String { L10n.string("composer.previewUnavailable", "Photos and video previews aren’t available here.") }
-        /// Turn off Include audio to post the transcript to Everyone.
-        public static var publicAudio: String { L10n.string("composer.publicAudio", "Turn off Include audio to post the transcript to Everyone.") }
+        /// Anyone can hear and download this audio, and voices can be copied by AI.
+        public static var publicAudioNotice: String { L10n.string("composer.publicAudioNotice", "Anyone can hear and download this audio, and voices can be copied by AI.") }
+        /// Audio for Everyone
+        public static var publicAudioNoticeTitle: String { L10n.string("composer.publicAudioNoticeTitle", "Audio for Everyone") }
+        /// Posts for Everyone share the transcript only. You can change this in Settings → Privacy.
+        public static var publicAudioTranscriptOnly: String { L10n.string("composer.publicAudioTranscriptOnly", "Posts for Everyone share the transcript only. You can change this in Settings → Privacy.") }
         /// Public posts accept PDF, macro-free Office files (DOCX, XLSX, PPTX), and plain-text or delimited files.
         public static var publicDocumentTypes: String { L10n.string("composer.publicDocumentTypes", "Public posts accept PDF, macro-free Office files (DOCX, XLSX, PPTX), and plain-text or delimited files.") }
         /// Public posting is paused for your account. You can post publicly again on {date}.
@@ -8400,6 +8408,16 @@ extension L10n {
         public static var protectionTitle: String { L10n.string("privacy.protectionTitle", "Account protection") }
         /// That password isn’t right.
         public static var protectionWrongPassword: String { L10n.string("privacy.protectionWrongPassword", "That password isn’t right.") }
+        /// Ask me again
+        public static var publicAudioAskAgain: String { L10n.string("privacy.publicAudioAskAgain", "Ask me again") }
+        /// You chose to post audio to Everyone.
+        public static var publicAudioChoseAudio: String { L10n.string("privacy.publicAudioChoseAudio", "You chose to post audio to Everyone.") }
+        /// You chose to post only the transcript to Everyone.
+        public static var publicAudioChoseTranscript: String { L10n.string("privacy.publicAudioChoseTranscript", "You chose to post only the transcript to Everyone.") }
+        /// Audio in posts for Everyone
+        public static var publicAudioTitle: String { L10n.string("privacy.publicAudioTitle", "Audio in posts for Everyone") }
+        /// You’ll be asked the first time you post audio to Everyone.
+        public static var publicAudioUnset: String { L10n.string("privacy.publicAudioUnset", "You’ll be asked the first time you post audio to Everyone.") }
         /// Off by default. In a one-to-one chat they show only when you both have them on: turn them off and you won’t see others’ either. Each chat can have its own choice in its info; groups have one setting for everyone. “Delivered” always shows. Receipts are end-to-end encrypted.
         public static var readReceiptsHelp: String { L10n.string("privacy.readReceiptsHelp", "Off by default. In a one-to-one chat they show only when you both have them on: turn them off and you won’t see others’ either. Each chat can have its own choice in its info; groups have one setting for everyone. “Delivered” always shows. Receipts are end-to-end encrypted.") }
         /// Read receipts

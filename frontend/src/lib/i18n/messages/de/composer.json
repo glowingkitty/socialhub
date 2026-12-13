@@ -233,7 +233,6 @@
   "includeAudio": "Audio hinzufügen",
   "audioTranscript": "Transkript",
   "removeAudio": "Audioclip entfernen",
-  "publicAudio": "Deaktiviere Audio hinzufügen, um das Transkript mit allen zu teilen.",
   "postAudio": "Audioclip",
   "playAudio": "Audioclip abspielen",
   "pauseAudio": "Audioclip anhalten",
@@ -261,5 +260,10 @@
   "draftNew": "Neuer Entwurf",
   "draftWaitUploads": "Warte, bis die Anhänge hochgeladen sind.",
   "draftForked": "Dieser Entwurf wurde auf einem anderen Gerät geändert. Deine Version ist als eigener Entwurf gespeichert.",
-  "draftMediaDropped": "{count, plural, one {Ein Anhang dieses Entwurfs ist nicht mehr gespeichert und wurde weggelassen.} other {# Anhänge dieses Entwurfs sind nicht mehr gespeichert und wurden weggelassen.}}"
+  "draftMediaDropped": "{count, plural, one {Ein Anhang dieses Entwurfs ist nicht mehr gespeichert und wurde weggelassen.} other {# Anhänge dieses Entwurfs sind nicht mehr gespeichert und wurden weggelassen.}}",
+  "publicAudioNoticeTitle": "Audio für alle",
+  "publicAudioNotice": "Alle können dieses Audio anhören und herunterladen, und Stimmen können von KI nachgeahmt werden.",
+  "postWithAudio": "Mit Audio posten",
+  "postTranscriptOnly": "Nur Transkript posten",
+  "publicAudioTranscriptOnly": "Beiträge für alle teilen nur das Transkript. Du kannst das unter Einstellungen → Privatsphäre ändern."
 }

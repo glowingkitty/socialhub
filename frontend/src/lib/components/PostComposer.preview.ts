@@ -62,6 +62,12 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
     audio: { kind: 'audio', id: 'preview-clip', duration: 7, file: new Blob([], { type: 'audio/wav' }),
       transcript: { text: 'The first seedlings are ready to move outside.', lang: 'en' } },
   } },
+  // The first post for Everyone with a clip asks once: audio, or only the transcript.
+  publicAudioClip: { preview: {
+    text: 'Notes from the garden.', audience: 'public', publicAudience: true,
+    audio: { kind: 'audio', id: 'preview-clip', duration: 7, file: new Blob([], { type: 'audio/wav' }),
+      transcript: { text: 'The first seedlings are ready to move outside.', lang: 'en' } },
+  } },
   // Buffer connected (synthetic channels, crosspost-preview.ts): the picker on a public draft,
   // with what Bluesky and Instagram would refuse.
   crosspostPicker: { preview: {

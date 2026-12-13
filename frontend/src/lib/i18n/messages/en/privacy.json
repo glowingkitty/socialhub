@@ -128,5 +128,10 @@
   "contactDiscoveryNote": "People who already saved your handle or number can find you once you verify it. This is off by default.",
   "contactDiscoveryJoined": "{name} is now on SocialHub",
   "contactDiscoveryConnect": "Connect",
-  "contactDiscoveryConnectFailed": "Couldn’t open the connection. Try again."
+  "contactDiscoveryConnectFailed": "Couldn’t open the connection. Try again.",
+  "publicAudioTitle": "Audio in posts for Everyone",
+  "publicAudioChoseAudio": "You chose to post audio to Everyone.",
+  "publicAudioChoseTranscript": "You chose to post only the transcript to Everyone.",
+  "publicAudioUnset": "You’ll be asked the first time you post audio to Everyone.",
+  "publicAudioAskAgain": "Ask me again"
 }

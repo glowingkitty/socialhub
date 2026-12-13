@@ -34,6 +34,8 @@
 .post-composer[data-instant] > textarea { transition: none; }
 .post-composer > textarea[data-overflow] { overflow-y: auto; }
 .composer-poll-edit { justify-self: start; }
+.composer-public-audio-choices { display: grid; gap: .5rem; margin-top: 1rem; }
+.composer-public-audio-choices .button { width: 100%; justify-content: center; }
 .composer-tools, .composer-picker { display: flex; align-items: center; gap: 6px; }
 .composer-picker { flex-wrap: wrap; }
 .composer-tools { container: composer-tools / inline-size; gap: 4px; }

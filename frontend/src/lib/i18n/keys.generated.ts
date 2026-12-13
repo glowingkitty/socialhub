@@ -1374,6 +1374,8 @@ export interface MessageParams {
   "composer.playAudio": undefined;
   "composer.post": undefined;
   "composer.postAudio": undefined;
+  "composer.postTranscriptOnly": undefined;
+  "composer.postWithAudio": undefined;
   "composer.posting": undefined;
   "composer.prepareError": undefined;
   "composer.preparing": undefined;
@@ -1381,7 +1383,9 @@ export interface MessageParams {
   "composer.preparingVideo": undefined;
   "composer.previewError": undefined;
   "composer.previewUnavailable": undefined;
-  "composer.publicAudio": undefined;
+  "composer.publicAudioNotice": undefined;
+  "composer.publicAudioNoticeTitle": undefined;
+  "composer.publicAudioTranscriptOnly": undefined;
   "composer.publicDocumentTypes": undefined;
   "composer.publicPaused": { "date": string | number };
   "composer.publicPausedDetails": { "date": string | number };
@@ -4190,6 +4194,11 @@ export interface MessageParams {
   "privacy.protectionSavedTitle": undefined;
   "privacy.protectionTitle": undefined;
   "privacy.protectionWrongPassword": undefined;
+  "privacy.publicAudioAskAgain": undefined;
+  "privacy.publicAudioChoseAudio": undefined;
+  "privacy.publicAudioChoseTranscript": undefined;
+  "privacy.publicAudioTitle": undefined;
+  "privacy.publicAudioUnset": undefined;
   "privacy.readReceiptsHelp": undefined;
   "privacy.readReceiptsTitle": undefined;
   "privacy.readReceiptsToggle": undefined;

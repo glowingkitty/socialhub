@@ -1,3 +1,4 @@
+import { loadPublicAudioChoice, localPublicAudioChoice, savePublicAudioChoice, type PublicAudioChoice } from "#lib/public-audio-choice";
 import BottomSheet from "./BottomSheet";
 import PostPollEditor, { blankQuestion } from "./PostPollEditor";
 import { insertMention, mentionCandidates, mentionQuery, mentionsInText, projectMention, type MentionCandidate } from "#lib/chat-mentions";
@@ -418,6 +419,10 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     poll: preview?.poll,
     includeAudio: true,
     audioTranscriptionFailed: false,
+    /** The one-time public audio notice is open; posting resumes with the choice (and schedule). */
+    audioNotice: null as null | { scheduleAt: string | null },
+    /** The account's remembered public audio decision (public-audio-choice.ts). */
+    audioChoice: (preview ? null : localPublicAudioChoice(account)) as PublicAudioChoice | null,
     preparing: preview?.preparing ?? [] as PreparingTile[],
     picker: (preview?.crosspost?.picker ? "audience" : preview?.picker ?? "") as "" | "location" | "audience" | "camera" | "audio" | "project" | "poll" | "scheduled",
     error: "",
@@ -473,6 +478,14 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     }
     return () => { active = false; };
   }, [account, audienceStorageKey, preview]);
+
+  useEffect(() => {
+    if (preview) return;
+    let active = true;
+    state.audioChoice = localPublicAudioChoice(account);
+    void loadPublicAudioChoice(account).then((choice) => { if (active) state.audioChoice = choice; });
+    return () => { active = false; };
+  }, [account, preview]);
 
   function chooseAudience(value: PublishAudience) {
     state.audience = value;
@@ -1222,7 +1235,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const [liveSchedules, setLiveSchedules] = useState<MessageSchedules>();
   const postBackend = backend().posts;
   const schedules = REAL_BACKEND ? liveSchedules : demoPostSchedules();
-  const canSchedule = !preview && !publicAudio && !pollBlocked && state.picker !== "audio" && hasDraft && !state.publishing && !state.paidQuestion && !guestAccount && !suspended;
+  const canSchedule = !preview && !pollBlocked && state.picker !== "audio" && hasDraft && !state.publishing && !state.paidQuestion && !guestAccount && !suspended;
 
   async function loadSchedules() {
     if (REAL_BACKEND && postBackend.schedules) setLiveSchedules(await postBackend.schedules());
@@ -1251,8 +1264,23 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     },
   };
 
-  async function publish(scheduleAt?: string) {
-    if (!hasDraft || publicAudio || pollBlocked || state.picker === "audio" || state.publishing || state.locating || suspended || state.paidQuestion || overText) return;
+  /** The answer to the public audio notice: remembered for the account, then posting resumes. */
+  function decidePublicAudio(choice: PublicAudioChoice) {
+    const pending = state.audioNotice;
+    state.audioNotice = null;
+    state.audioChoice = choice;
+    if (choice === "transcript") state.includeAudio = false;
+    void savePublicAudioChoice(preview ? null : account, preview ? null : choice).catch(() => {});
+    void publish(pending?.scheduleAt ?? undefined, choice);
+  }
+
+  async function publish(scheduleAt?: string, audioDecision?: PublicAudioChoice) {
+    // The first public post with a clip asks once: audio, or only its transcript (docs/specs/posting.md).
+    const decision = publicAudio ? audioDecision ?? state.audioChoice : undefined;
+    const transcriptInstead = decision === "transcript";
+    const sendAudio = transcriptInstead ? undefined : audio;
+    const spokenText = transcriptInstead ? state.audio?.transcript.text.trim() : transcriptOnly;
+    if (!hasDraft || pollBlocked || state.picker === "audio" || state.publishing || state.locating || suspended || state.paidQuestion || overText) return;
     if (overQuota || flaggedMedia || textFlagged) return;
     if (state.audience === "public" && paused) {
       state.error = t("composer.errorPublicPausedUntil", { date: formatDate(state.standing?.public_posts_until) });
@@ -1262,6 +1290,10 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       // Posts are shared from an account; the draft stays here meanwhile.
       state.error = t("composer.errorGuest");
       guestAccount("signup");
+      return;
+    }
+    if (publicAudio && !decision) {
+      state.audioNotice = { scheduleAt: scheduleAt ?? null };
       return;
     }
     state.publishing = true;
@@ -1279,16 +1311,16 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         await (processing.current ?? Promise.all(edits.current));
       }
       if (!mounted.current) return;
-      const text = [textWithReferences(), transcriptOnly].filter(Boolean).join("\n\n");
+      const text = [textWithReferences(), spokenText].filter(Boolean).join("\n\n");
       const media = state.media;
-      if (state.error || (!text && !media.length && !audio && !poll)) return;
+      if (state.error || (!text && !media.length && !sendAudio && !poll)) return;
       if ([...text].length > POST_TEXT_LIMIT) { state.error = t("composer.linksRoom"); return; }
       if (state.audience === "public" && media.some((item) => item.document && !isPublicDocumentName(item.document.filename))) {
         state.error = publicDocumentError();
         return;
       }
       // Attachments finished preparing meanwhile: check them against the quota too.
-      if (exceeded(state.quota, state.quota ? draftCost(state.audience, audio ? [...media, audio] : media, state.quota) : {})) return;
+      if (exceeded(state.quota, state.quota ? draftCost(state.audience, sendAudio ? [...media, sendAudio] : media, state.quota) : {})) return;
       let targets: string[] = [];
       if (crossApi && crossPublic && crossSelected.length) {
         const updated = await crossApi.check(crossSelected, text, crossMedia(media));
@@ -1304,7 +1336,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       if (REAL_BACKEND || preview?.publishResult) {
         const result = preview?.publishResult
           ? await new Promise<PublishResult>((resolve) => setTimeout(() => resolve(preview.publishResult!), 150))
-          : await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media, audio, scheduleAt, poll, draftId: draftsApi?.synced ? state.draftId : undefined },
+          : await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media, audio: sendAudio, scheduleAt, poll, draftId: draftsApi?.synced ? state.draftId : undefined },
             (progress) => { if (mounted.current) state.posting = progress; });
         const outcome: PublishResult = typeof result === "object" ? result : { id: result ?? "", status: "published" };
         if (!mounted.current) return;
@@ -1357,7 +1389,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         if (!await addDemoPost(text, media)) return;
       }
       if (!mounted.current) return;
-      finished(shared, media.length > 0 || !!audio, !!scheduleAt);
+      finished(shared, media.length > 0 || !!sendAudio, !!scheduleAt);
       return true;
     } catch (error) {
       if (!mounted.current) return;
@@ -1518,8 +1550,17 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
             if (clip) state.audio = { ...clip, transcript: { text: event.currentTarget.value, lang: clip.transcript.lang } };
           }} />
         </label>
-        {publicAudio && <p role="status">{t("composer.publicAudio")}</p>}
+        {publicAudio && state.audioChoice === "transcript" && <p role="status">{t("composer.publicAudioTranscriptOnly")}</p>}
       </section>}
+      {state.audioNotice && <BottomSheet heading={t("composer.publicAudioNoticeTitle")} className="composer-public-audio"
+        onClose={() => { state.audioNotice = null; }}>
+        <p>{t("composer.publicAudioNotice")}</p>
+        <div className="composer-public-audio-choices">
+          <button type="button" className="button primary" onClick={() => decidePublicAudio("audio")}>{t("composer.postWithAudio")}</button>
+          <button type="button" className="button outline" onClick={() => decidePublicAudio("transcript")}>{t("composer.postTranscriptOnly")}</button>
+          <button type="button" className="button" onClick={() => { state.audioNotice = null; }}>{t("common.cancel")}</button>
+        </div>
+      </BottomSheet>}
       {state.poll && state.picker !== "poll" && <button type="button" className="button outline composer-poll-edit"
         onClick={() => { setPollDraft(state.poll!); state.picker = "poll"; }}>{t("posts.pollPoll")}</button>}
       {state.picker === "poll" && pollDraft && <BottomSheet heading={t("posts.pollPoll")} detents
@@ -1585,7 +1626,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
             <button type="button" className="composer-circle composer-post-mic" aria-label={t("composer.recordAudio")}
               title={t("composer.recordAudio")} aria-expanded={state.picker === "audio"} disabled={working || suspended}
               onClick={() => { state.picker = state.picker === "audio" ? "" : "audio"; }}><ComposerActionIcon icon="microphone" /></button>
-          {hasDraft && !publicAudio && !pollBlocked && state.picker !== "audio" && !overText && !crossTextIssue
+          {hasDraft && !pollBlocked && state.picker !== "audio" && !overText && !crossTextIssue
             && !state.publishing && !state.paidQuestion && !state.locating && !suspended && !flaggedMedia && !textFlagged
             && !(paused && state.audience === "public") && !overQuota &&
               <button type="submit" {...holdToSchedule} className="button primary composer-submit">{t("composer.post")}</button>}

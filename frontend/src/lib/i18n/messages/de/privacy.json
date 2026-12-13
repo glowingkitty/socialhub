@@ -128,5 +128,10 @@
   "contactDiscoveryNote": "Personen, die deinen Nutzernamen oder deine Nummer gespeichert haben, können dich nach der Bestätigung finden. Diese Einstellung ist standardmäßig aus.",
   "contactDiscoveryJoined": "{name} ist jetzt auf SocialHub",
   "contactDiscoveryConnect": "Verbinden",
-  "contactDiscoveryConnectFailed": "Die Verbindung konnte nicht geöffnet werden. Versuch es erneut."
+  "contactDiscoveryConnectFailed": "Die Verbindung konnte nicht geöffnet werden. Versuch es erneut.",
+  "publicAudioTitle": "Audio in Beiträgen für alle",
+  "publicAudioChoseAudio": "Du hast gewählt, Audio mit allen zu teilen.",
+  "publicAudioChoseTranscript": "Du hast gewählt, nur das Transkript mit allen zu teilen.",
+  "publicAudioUnset": "Du wirst gefragt, wenn du zum ersten Mal Audio mit allen teilst.",
+  "publicAudioAskAgain": "Erneut fragen"
 }
