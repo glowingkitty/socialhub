@@ -2646,8 +2646,8 @@ extension L10n {
         public static var photoContrast: String { L10n.string("composer.photoContrast", "Contrast") }
         /// Crop area
         public static var photoCropArea: String { L10n.string("composer.photoCropArea", "Crop area") }
-        /// Crop area. Arrow keys move it; Shift and arrow keys resize it.
-        public static var photoCropAreaKeys: String { L10n.string("composer.photoCropAreaKeys", "Crop area. Arrow keys move it; Shift and arrow keys resize it.") }
+        /// Crop area. Use the arrow keys to move the photo, and Plus and Minus to zoom.
+        public static var photoCropAreaKeys: String { L10n.string("composer.photoCropAreaKeys", "Crop area. Use the arrow keys to move the photo, and Plus and Minus to zoom.") }
         /// Crop shape
         public static var photoCropShape: String { L10n.string("composer.photoCropShape", "Crop shape") }
         /// Crop {shape}

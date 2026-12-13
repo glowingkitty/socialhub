@@ -19,7 +19,7 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 .photo-editor[data-component="PhotoEditor"]::backdrop { background: #101010; }
-.photo-editor button:focus-visible, .photo-editor input:focus-visible, .photo-editor-crop:focus-visible {
+.photo-editor button:focus-visible, .photo-editor input:focus-visible,  .photo-editor-crop:focus-visible {
   outline: 2px solid #b9d9ff;
   outline-offset: 2px;
 }
@@ -62,39 +62,41 @@
   user-select: none;
 }
 .photo-editor-area canvas { display: block; width: 100%; height: 100%; }
-.photo-editor-crop {
+.photo-editor-area[data-cropping] {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  cursor: grab;
+}
+.photo-editor-area[data-cropping]:active { cursor: grabbing; }
+.photo-editor-crop, .photo-editor-crop-image {
+  grid-area: 1 / 1;
+  width: min(84cqw, 84cqh * var(--photo-ratio));
+  aspect-ratio: var(--photo-ratio);
+}
+.photo-editor-crop-image { position: relative; }
+.photo-editor-crop-image canvas {
   position: absolute;
+  inset: 0;
+  transform-origin: top left;
+  pointer-events: none;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photo-editor-area[data-settling] .photo-editor-crop-image canvas { transition: transform 160ms ease-out; }
+}
+.photo-editor-crop {
+  position: relative;
+  z-index: 1;
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.55);
   border: 1px solid rgb(255 255 255 / 0.9);
-  cursor: move;
   touch-action: none;
   background-image:
     linear-gradient(to right, transparent calc(33.33% - 0.5px), rgb(255 255 255 / 0.35) calc(33.33% - 0.5px) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px) calc(66.67% - 0.5px), rgb(255 255 255 / 0.35) calc(66.67% - 0.5px) calc(66.67% + 0.5px), transparent calc(66.67% + 0.5px)),
     linear-gradient(to bottom, transparent calc(33.33% - 0.5px), rgb(255 255 255 / 0.35) calc(33.33% - 0.5px) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px) calc(66.67% - 0.5px), rgb(255 255 255 / 0.35) calc(66.67% - 0.5px) calc(66.67% + 0.5px), transparent calc(66.67% + 0.5px));
 }
-/* 44px corner targets; the visible mark is a small L drawn inside each. */
-.photo-editor-handle {
-  position: absolute;
-  width: 44px;
-  height: 44px;
-  margin: -22px;
-  touch-action: none;
-}
-.photo-editor-handle::after {
-  content: "";
-  position: absolute;
-  inset: 12px;
-  border: 0 solid #fff;
-}
-.photo-editor-handle[data-corner="nw"] { inset-inline-start: 0; top: 0; cursor: nwse-resize; }
-.photo-editor-handle[data-corner="ne"] { inset-inline-end: 0; top: 0; cursor: nesw-resize; }
-.photo-editor-handle[data-corner="sw"] { inset-inline-start: 0; bottom: 0; cursor: nesw-resize; }
-.photo-editor-handle[data-corner="se"] { inset-inline-end: 0; bottom: 0; cursor: nwse-resize; }
-.photo-editor-handle[data-corner="nw"]::after { border-width: 3px 0 0 3px; inset-block: 19px 9px; inset-inline: 19px 9px; }
-.photo-editor-handle[data-corner="ne"]::after { border-width: 3px 3px 0 0; inset-block: 19px 9px; inset-inline: 9px 19px; }
-.photo-editor-handle[data-corner="sw"]::after { border-width: 0 0 3px 3px; inset-block: 9px 19px; inset-inline: 19px 9px; }
-.photo-editor-handle[data-corner="se"]::after { border-width: 0 3px 3px 0; inset-block: 9px 19px; inset-inline: 9px 19px; }
-
 .photo-editor-controls {
   display: grid;
   gap: 10px;

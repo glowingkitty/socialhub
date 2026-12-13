@@ -1,3 +1,4 @@
+import { CROP_MAX_ZOOM, type ViewportCrop } from "./crop-viewport";
 import type { InkStroke } from "./drawing";
 /**
  * Crop on the device before upload (docs/specs/profile-images.md "Crop before upload", owner
@@ -15,7 +16,7 @@ import type { InkStroke } from "./drawing";
 /** The visible area of one shape: focus point (0…1 of the picture) and zoom (1…4) over "cover". */
 export type CropPoint = { x: number; y: number; zoom: number };
 export const CENTER: CropPoint = { x: 0.5, y: 0.5, zoom: 1 };
-export const MAX_ZOOM = 4;
+export const MAX_ZOOM = CROP_MAX_ZOOM;
 
 /** The profile picture's crop: a square (the avatars show the circle inside it). */
 export const PICTURE_ASPECT = 1;
@@ -59,12 +60,25 @@ export function cropAroundFace(width: number, height: number, box: { x0: number;
  * room. Pixels, unrounded.
  */
 export function cropRect(width: number, height: number, aspect: number, point: CropPoint): CropRect {
-  const p = cleanCrop(point);
+  const p = { x: clamp(point.x, 0, 1), y: clamp(point.y, 0, 1), zoom: clamp(point.zoom, 1, MAX_ZOOM) };
   const coverWidth = Math.min(width, height * aspect);
   const coverHeight = coverWidth / aspect;
   const w = coverWidth / p.zoom;
   const h = coverHeight / p.zoom;
   return { x: (width - w) * p.x, y: (height - h) * p.y, width: w, height: h };
+}
+
+export function profileViewport(width: number, height: number, aspect: number, point: CropPoint): ViewportCrop {
+  const r = cropRect(width, height, aspect, point);
+  return { x: r.x / width, y: r.y / height, width: r.width / width, height: r.height / height };
+}
+
+export function profileCropPoint(crop: ViewportCrop, previous: CropPoint): CropPoint {
+  return {
+    x: 1 - crop.width > 1e-8 ? clamp(crop.x / (1 - crop.width), 0, 1) : previous.x,
+    y: 1 - crop.height > 1e-8 ? clamp(crop.y / (1 - crop.height), 0, 1) : previous.y,
+    zoom: 1 / Math.max(crop.width, crop.height),
+  };
 }
 
 /** True when the whole picture already is the crop (no cut needed): its aspect, centred, unzoomed. */

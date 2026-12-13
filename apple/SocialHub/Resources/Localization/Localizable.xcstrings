@@ -23368,13 +23368,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Crop area. Arrow keys move it; Shift and arrow keys resize it."
+            "value": "Crop area. Use the arrow keys to move the photo, and Plus and Minus to zoom."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zuschnittbereich. Pfeiltasten verschieben ihn; Umschalt und Pfeiltasten ändern die Größe."
+            "value": "Zuschnittbereich. Verschieb das Foto mit den Pfeiltasten und zoome mit Plus und Minus."
           }
         }
       }

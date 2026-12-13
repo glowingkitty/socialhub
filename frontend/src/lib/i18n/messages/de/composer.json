@@ -144,7 +144,7 @@
   "photoReset": "Zurücksetzen",
   "photoResetHint": "Auf das Original zurücksetzen",
   "photoPreview": "Vorschau des bearbeiteten Fotos",
-  "photoCropAreaKeys": "Zuschnittbereich. Pfeiltasten verschieben ihn; Umschalt und Pfeiltasten ändern die Größe.",
+  "photoCropAreaKeys": "Zuschnittbereich. Verschieb das Foto mit den Pfeiltasten und zoome mit Plus und Minus.",
   "photoCropArea": "Zuschnittbereich",
   "photoPixels": "{width} × {height} Pixel",
   "photoTools": "Bearbeitungswerkzeuge",

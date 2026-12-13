@@ -144,7 +144,7 @@
   "photoReset": "Reset",
   "photoResetHint": "Reset to the original",
   "photoPreview": "Edited photo preview",
-  "photoCropAreaKeys": "Crop area. Arrow keys move it; Shift and arrow keys resize it.",
+  "photoCropAreaKeys": "Crop area. Use the arrow keys to move the photo, and Plus and Minus to zoom.",
   "photoCropArea": "Crop area",
   "photoPixels": "{width} by {height} pixels",
   "photoTools": "Editing tools",

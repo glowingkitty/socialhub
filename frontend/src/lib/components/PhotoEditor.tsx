@@ -1,12 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { AspectIcon, EditorIconSvg, type EditorIcon } from "./PhotoEditorIcons";
 import Modal from "#lib/Modal";
 import {
-  ADJUSTMENTS, ASPECTS, FILTERS, FULL_CROP, ORIGINAL_EDIT, STRAIGHTEN_LIMIT, aspectRatio, frameSize, isOriginal,
-  editGeometry, moveCrop, resizeCrop, turnClockwise, withAspect, type Corner, type CropRect, type FilterId, type PhotoEdit,
+  ADJUSTMENTS, ASPECTS, FILTERS, FULL_CROP, ORIGINAL_EDIT, STRAIGHTEN_LIMIT, frameSize, isOriginal,
+  editGeometry, turnClockwise, withAspect, type FilterId, type PhotoEdit,
 } from "#lib/photo-edit";
 import { downscale, drawEdit, openPhoto, projectInk, type OpenPhoto } from "#lib/photo-edit-canvas";
 import DrawingSurface, { DrawingTools, useDrawing } from "./DrawingSurface";
+import { cropImageTransform, useCropViewport } from "#lib/use-crop-viewport";
 import type { InkStroke } from "#lib/drawing";
 import "./PhotoEditor.css";
 import { t } from "#lib/i18n";
@@ -33,8 +34,6 @@ const PREVIEW_EDGE = 1200;
 const SWATCH_EDGE = 96;
 const KEY_STEP = 0.02;
 
-interface Drag { pointer: number; corner: Corner | null; x: number; y: number; crop: CropRect; width: number; height: number }
-
 export default function PhotoEditor({ source, initial, fallbackSize, initialTab = "crop", onCancel, onDone }: PhotoEditorProps) {
   const id = useId();
   const [edit, setEdit] = useState<PhotoEdit>(initial ?? ORIGINAL_EDIT);
@@ -42,8 +41,7 @@ export default function PhotoEditor({ source, initial, fallbackSize, initialTab 
   const [photo, setPhoto] = useState<OpenPhoto | null>(null);
   const [error, setError] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null);
-  const area = useRef<HTMLDivElement>(null);
-  const drag = useRef<Drag | null>(null);
+  const originalSize = useRef({ width: 4, height: 3 });
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
@@ -52,6 +50,7 @@ export default function PhotoEditor({ source, initial, fallbackSize, initialTab 
     void openPhoto(source, fallbackSize).then((full) => {
       opened = full;
       if (!active) { full.dispose(); return; }
+      originalSize.current = { width: full.width, height: full.height };
       setPhoto(downscale(full, PREVIEW_EDGE));
     }, (failure: Error) => { if (active) setError(failure.message); });
     return () => {
@@ -89,43 +88,26 @@ export default function PhotoEditor({ source, initial, fallbackSize, initialTab 
     return Object.fromEntries(entries) as Partial<Record<FilterId | "none", string>>;
   }, [photo]);
 
-  const frame = photo ? frameSize(photo.width, photo.height, edit.turns) : { width: 4, height: 3 };
-  const ratio = aspectRatio(edit.aspect);
-  const shownRatio = tab === "crop" ? frame.width / frame.height
-    : (edit.crop.width * frame.width) / (edit.crop.height * frame.height);
+  const { width, height } = originalSize.current;
+  const frame = frameSize(width, height, edit.turns);
+  const shownRatio = ((edit.crop.width * frame.width) / (edit.crop.height * frame.height)).toPrecision(12);
   const update = (change: Partial<PhotoEdit>) => setEdit((current) => ({ ...current, ...change }));
-
-  function startDrag(event: PointerEvent<HTMLElement>, corner: Corner | null) {
-    const box = area.current?.getBoundingClientRect();
-    if (!box || event.button > 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { pointer: event.pointerId, corner, x: event.clientX, y: event.clientY, crop: edit.crop, width: box.width, height: box.height };
-  }
-  function moveDrag(event: PointerEvent<HTMLElement>) {
-    const current = drag.current;
-    if (!current || current.pointer !== event.pointerId) return;
-    const dx = (event.clientX - current.x) / current.width;
-    const dy = (event.clientY - current.y) / current.height;
-    const crop = current.corner
-      ? resizeCrop(current.crop, current.corner, dx, dy, frame, ratio)
-      : moveCrop(current.crop, dx, dy);
-    update({ crop });
-  }
-  function endDrag(event: PointerEvent<HTMLElement>) {
-    if (drag.current?.pointer === event.pointerId) drag.current = null;
-  }
+  const viewport = useCropViewport(edit.crop, tab === "crop" && !!photo, (crop) => update({ crop }));
 
   function cropKeys(event: KeyboardEvent<HTMLDivElement>) {
     const offsets: Record<string, [number, number]> = {
       ArrowLeft: [-KEY_STEP, 0], ArrowRight: [KEY_STEP, 0], ArrowUp: [0, -KEY_STEP], ArrowDown: [0, KEY_STEP],
     };
     const offset = offsets[event.key];
-    if (!offset) return;
-    event.preventDefault();
-    const [dx, dy] = offset;
-    update({ crop: event.shiftKey ? resizeCrop(edit.crop, "se", dx, dy, frame, ratio) : moveCrop(edit.crop, dx, dy) });
+    if (offset) {
+      event.preventDefault();
+      event.stopPropagation();
+      viewport.pan(...offset);
+    } else if (["+", "=", "-", "_"].includes(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      viewport.zoom(event.key === "+" || event.key === "=" ? 1.1 : 1 / 1.1);
+    }
   }
 
   function tabKeys(event: KeyboardEvent<HTMLDivElement>) {
@@ -152,25 +134,27 @@ export default function PhotoEditor({ source, initial, fallbackSize, initialTab 
       </header>
       <div className="photo-editor-stage">
         {error ? <p role="alert">{error}</p> : (
-          <div ref={area} className="photo-editor-area" style={{ "--photo-ratio": shownRatio } as CSSProperties} data-ready={!!photo || undefined}>
-            {tab === "draw" && geometry ? (
+          <div ref={viewport.stage} className="photo-editor-area" style={{ "--photo-ratio": shownRatio } as CSSProperties}
+            data-ready={!!photo || undefined} data-cropping={tab === "crop" || undefined}
+            data-settling={viewport.settling || undefined} {...viewport.handlers}>
+            {tab === "crop" ? <>
+              <div className="photo-editor-crop-image">
+                <canvas ref={canvas} role="img" aria-label={t("composer.photoPreview")}
+                  style={{ transform: cropImageTransform(viewport.visual) }} />
+              </div>
+              {photo && <div ref={viewport.frame} className="photo-editor-crop" role="group" tabIndex={0}
+                aria-label={t("composer.photoCropAreaKeys")} aria-describedby={`${id}-crop-size`}
+                data-x={crop.x} data-y={crop.y} data-zoom={1 / Math.max(crop.width, crop.height)}
+                onKeyDown={cropKeys}>
+                <span id={`${id}-crop-size`} className="sr-only">
+                  {t("composer.photoPixels", { width: Math.round(crop.width * frame.width), height: Math.round(crop.height * frame.height) })}
+                </span>
+              </div>}
+            </> : tab === "draw" && geometry ? (
               <DrawingSurface strokes={visibleStrokes} tools={drawing} width={geometry.width} height={geometry.height} zoomable>
                 <canvas ref={canvas} role="img" aria-label={t("composer.photoPreview")} />
               </DrawingSurface>
             ) : <canvas ref={canvas} role="img" aria-label={t("composer.photoPreview")} />}
-            {tab === "crop" && photo && <div className="photo-editor-crop" role="group" tabIndex={0}
-              aria-label={t("composer.photoCropAreaKeys")}
-              aria-describedby={`${id}-crop-size`}
-              style={{ left: `${crop.x * 100}%`, top: `${crop.y * 100}%`, width: `${crop.width * 100}%`, height: `${crop.height * 100}%` }}
-              onKeyDown={cropKeys} onPointerDown={(event) => startDrag(event, null)}
-              onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
-              {(["nw", "ne", "sw", "se"] as const).map((corner) => <span key={corner} className="photo-editor-handle" data-corner={corner}
-                aria-hidden="true" onPointerDown={(event) => startDrag(event, corner)}
-                onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} />)}
-              <span id={`${id}-crop-size`} className="sr-only">
-                {t("composer.photoPixels", { width: Math.round(crop.width * frame.width), height: Math.round(crop.height * frame.height) })}
-              </span>
-            </div>}
           </div>
         )}
       </div>
@@ -186,9 +170,9 @@ export default function PhotoEditor({ source, initial, fallbackSize, initialTab 
             <div className="photo-editor-chips" role="group" aria-label={t("composer.photoCropShape")}>
               {ASPECTS.map(({ id: aspect, label }) => <button key={aspect} type="button" aria-pressed={edit.aspect === aspect}
                 aria-label={t(label)} title={aspect === "free" ? t("composer.photoFreeCrop") : t("composer.photoCropTo", { shape: t(label) })}
-                disabled={!photo} onClick={() => photo && setEdit(withAspect(edit, aspect, photo.width, photo.height))}><AspectIcon aspect={aspect} /></button>)}
+                disabled={!photo} onClick={() => photo && setEdit(withAspect(edit, aspect, width, height))}><AspectIcon aspect={aspect} /></button>)}
               <button type="button" aria-label={t("composer.photoRotate")} title={t("composer.photoRotate")} disabled={!photo}
-                onClick={() => photo && setEdit(turnClockwise(edit, photo.width, photo.height))}><EditorIconSvg name="rotate" /></button>
+                onClick={() => photo && setEdit(turnClockwise(edit, width, height))}><EditorIconSvg name="rotate" /></button>
             </div>
             <Slider label={t("composer.photoStraighten")} icon="straighten" min={-STRAIGHTEN_LIMIT} max={STRAIGHTEN_LIMIT} step={0.5} value={edit.straighten}
               text={`${edit.straighten}°`} onChange={(straighten) => update({ straighten })} />

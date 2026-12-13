@@ -59,12 +59,12 @@ async function photo(page: Page, width = 600, height = 400) {
 
 const PROPS = encodeURIComponent(JSON.stringify({ preview: { publicAudience: true, audience: 'public' } }));
 
-async function openComposer(page: Page) {
+async function openComposer(page: Page, width = 600, height = 400) {
   await installUploads(page);
   await page.goto(`/dev/preview/PostComposer?chrome=0&props=${PROPS}`);
   const form = page.getByRole('form', { name: 'Create a post' });
   await expect(form).toBeVisible();
-  await form.locator('input[type=file][multiple]').setInputFiles(await photo(page));
+  await form.locator('input[type=file][multiple]').setInputFiles(await photo(page, width, height));
   await expect(form.getByAltText('Photo preview')).toHaveCount(1);
   await expect.poll(() => added(page).then((items) => items.length)).toBe(1);
   return form;
@@ -285,14 +285,40 @@ test('Cancel and Escape leave the attachment as it was', async ({ page }) => {
   await page.getByRole('dialog', { name: 'Attachment preview' }).getByRole('button', { name: 'Edit' }).click();
   editor = page.getByRole('dialog', { name: 'Edit photo' });
   await expect(editor.getByRole('button', { name: 'Free', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  // The crop area moves with the keyboard; Escape cancels the edit.
+  // The image moves with the keyboard while the crop frame stays fixed.
   const crop = editor.getByRole('group', { name: /Crop area/ });
   await editor.getByRole('button', { name: '16:9', exact: true }).click();
-  const before = await crop.evaluate((element: HTMLElement) => element.style.top);
+  const bounds = await crop.boundingBox();
+  const before = await crop.getAttribute("data-y");
   await crop.focus();
   await page.keyboard.press('ArrowUp');
-  expect(await crop.evaluate((element: HTMLElement) => element.style.top)).not.toBe(before);
+  await expect(crop).not.toHaveAttribute("data-y", before!);
+  expect(await crop.boundingBox()).toEqual(bounds);
   await page.keyboard.press('Escape');
   await expect(editor).toHaveCount(0);
   expect(await added(page)).toHaveLength(1);
+});
+
+test('double-click zooms and mouse drag follows the image; export uses the original pixels', async ({ page }) => {
+  const form = await openComposer(page, 1800, 1200);
+  const { editor } = await openEditor(page, form);
+  const crop = editor.getByRole('group', { name: /Crop area/ });
+  const bounds = (await crop.boundingBox())!;
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  await page.mouse.dblclick(x, y);
+  await expect(crop).toHaveAttribute('data-zoom', '2');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - bounds.width * 0.6, y, { steps: 10 });
+  await expect(crop).toHaveAttribute('data-x', '0.5');
+  await page.mouse.move(x - bounds.width * 0.5, y, { steps: 4 });
+  expect(Number(await crop.getAttribute('data-x'))).toBeLessThan(0.5);
+  await page.mouse.up();
+  expect(await crop.boundingBox()).toEqual(bounds);
+
+  await finish(page, editor, form);
+  const result = await uploaded(page);
+  expect(result.file).toMatchObject({ width: 900, height: 600 });
+  expect(close(result.file.at.topRight, [0xe8, 0xb0, 0x4a], 14)).toBe(true);
 });

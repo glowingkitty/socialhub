@@ -45,6 +45,7 @@ test('drag, wheel, keys and the slider report the new crop; disabled ignores the
   await preview(page, 'ProfileCropEditor', 'pictureZoomed');
   await listen(page);
   const editor = page.getByRole('group', { name: 'Crop your private photo' });
+  await expect(editor.locator('img')).toBeVisible();
   const box = (await editor.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
