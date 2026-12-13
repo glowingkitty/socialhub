@@ -917,6 +917,9 @@ struct PostComposer: View {
                                         media: composer.media, problems: composer.crossProblems, mode: composer.crossModeValue,
                                         toggle: { id, on in composer.chooseCross(defaults: Crosspost.toggled(composer.crossSelected, id, on: on)) })
                 }
+                if composer.crossPublic && !composer.crossSelected.isEmpty && composer.audio != nil {
+                    status(L10n.Composer.bufferAudioNote)
+                }
                 if let issue = composer.crossTextIssue {
                     status(issue.text).padding(.top, 8).accessibilityIdentifier("post-crosspost-text-limit")
                 }
@@ -927,6 +930,10 @@ struct PostComposer: View {
     }
 
     @ViewBuilder private var crosspostSummary: some View {
+        if composer.crossPublic && !composer.crossSelected.isEmpty && composer.audio != nil {
+            Text(L10n.Composer.bufferAudioNote).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
         if !composer.crossTargets.isEmpty {
             let destinations = composer.crossChannels.filter { composer.crossTargets.contains($0.id) }
             let names = destinations.map { Crosspost.serviceName($0.service) }.joined(separator: ", ")

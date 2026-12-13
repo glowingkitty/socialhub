@@ -228,6 +228,7 @@
   "audioTranscribing": "Wird auf diesem Gerät transkribiert…",
   "audioRecordingError": "Die Aufnahme konnte nicht gespeichert werden. Versuche es erneut.",
   "audioMicrophoneError": "Die Aufnahme konnte nicht gestartet werden. Prüfe den Mikrofonzugriff und versuche es erneut.",
+  "bufferAudioNote": "Buffer erhält nur Text, Fotos und Videos. Audioclips bleiben bei SocialHub.",
   "audioTranscriptError": "Es wurde kein Transkript erstellt. Du kannst es unten eingeben.",
   "includeAudio": "Audio hinzufügen",
   "audioTranscript": "Transkript",

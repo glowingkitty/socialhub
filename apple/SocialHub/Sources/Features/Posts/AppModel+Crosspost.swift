@@ -50,7 +50,7 @@ extension AppModel {
     }
 
     /// Remembers the composer's choice as the account's defaults (encrypted settings, every device).
-    func chooseBuffer(defaults: [String]? = nil, mode: CrosspostMode? = nil) {
+    func chooseBuffer(defaults: [String]? = nil, mode: CrosspostMode? = nil, didSave: @escaping () -> Void = {}) {
         guard let live = bufferSession else { return }
         if var current = buffer {
             if let defaults { current.defaults = defaults }
@@ -58,7 +58,11 @@ extension AppModel {
             buffer = current
         }
         Task {
-            if let next = try? await live.chooseBuffer(defaults: defaults, mode: mode) { buffer = next }
+            if let next = try? await live.chooseBuffer(defaults: defaults, mode: mode) {
+                guard live === bufferSession else { return }
+                buffer = next
+                didSave()
+            }
         }
     }
 

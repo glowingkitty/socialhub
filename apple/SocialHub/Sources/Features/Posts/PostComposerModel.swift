@@ -336,7 +336,7 @@ final class PostComposerModel {
     var crossChannels: [BufferChannel] { poll == nil ? crossConnection?.choosable ?? [] : [] }
     var crossPublic: Bool { audience == "public" && poll == nil }
     var crossSelected: [String] {
-        (cross ?? crossConnection?.defaults ?? []).filter { id in crossChannels.contains { $0.id == id } }
+        (cross ?? pendingCrossDefaults ?? crossConnection?.defaults ?? []).filter { id in crossChannels.contains { $0.id == id } }
     }
     var crossModeValue: CrosspostMode { crossConnection?.mode ?? .now }
     /// Chosen channels the platforms would accept (a blocking problem skips one).
@@ -1317,11 +1317,25 @@ final class PostComposerModel {
         app.sendCrossposts(postId: postId, channels: targets, mode: crossModeValue)
     }
 
+    private var crossDefaultsKey: String? {
+        guard settingsSession != nil else { return nil }
+        return audienceKey.isEmpty ? nil : audienceKey + ".crosspost"
+    }
+
+    private var pendingCrossDefaults: [String]? {
+        crossDefaultsKey.flatMap { UserDefaults.standard.stringArray(forKey: $0) }
+    }
+
     /// Remember the picker's choice as the account's defaults (encrypted settings, every device).
     func chooseCross(defaults: [String]) {
         cross = defaults
         guard previewBuffer == nil else { return }
-        app?.chooseBuffer(defaults: defaults)
+        let key = crossDefaultsKey
+        if let key { UserDefaults.standard.set(defaults, forKey: key) }
+        app?.chooseBuffer(defaults: defaults) {
+            guard let key, UserDefaults.standard.stringArray(forKey: key) == defaults else { return }
+            UserDefaults.standard.removeObject(forKey: key)
+        }
     }
 
     /// What each chosen platform would refuse (the core's check; previews: a rough stand-in).

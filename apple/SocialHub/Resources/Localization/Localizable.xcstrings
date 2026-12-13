@@ -21900,6 +21900,23 @@
       },
       "comment": "moderation/legal wording"
     },
+    "composer.bufferAudioNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer receives text, photos and videos only. Audio clips stay on SocialHub."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer erhält nur Text, Fotos und Videos. Audioclips bleiben bei SocialHub."
+          }
+        }
+      }
+    },
     "composer.cameraError": {
       "extractionState": "manual",
       "localizations": {

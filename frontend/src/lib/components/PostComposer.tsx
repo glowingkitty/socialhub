@@ -131,6 +131,13 @@ function cacheAudience(key: string, value: PublishAudience) {
   try { localStorage.setItem(key, value); } catch { /* Optional local fallback. */ }
 }
 
+function pendingCrosspostDefaults(key: string): string[] | undefined {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : undefined;
+  } catch { return undefined; }
+}
+
 function DraftAudioPlayer({ audio }: { audio: PreparedPostAudio }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
@@ -384,8 +391,10 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const guestAccount = useGuestAccount();
   const live = REAL_BACKEND && !preview;
   const account = live && session.phase === "signed_in" ? session.status?.account?.id : undefined;
-  const audienceKey = `socialhub.post-composer-audience.${account ?? "local"}`;
+  const audienceStorageKey = `socialhub.post-composer-audience.${account ?? "local"}`;
   const audienceWrite = useRef<Promise<void>>(Promise.resolve());
+  const crossWrite = useRef<Promise<void>>(Promise.resolve());
+  const crossDefaultsKey = `${audienceStorageKey}.crosspost`;
   const audienceChange = useRef(0);
   const uploads = live ? backend().posts.uploads : testMediaUploads();
   // Several drafts (docs/specs/posting.md "Drafts"): an account's are end-to-end encrypted and
@@ -399,8 +408,8 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     text: preview?.text ?? shareReference ?? "",
     textEngaged: false,
     draftLoaded: false,
-    audience: preview ? (preview.audience ?? "met") : localAudience(audienceKey),
-    defaultAudience: localAudience(audienceKey),
+    audience: preview ? (preview.audience ?? "met") : localAudience(audienceStorageKey),
+    defaultAudience: localAudience(audienceStorageKey),
     usesDefaultAudience: !preview,
     publishing: !!preview?.posting,
     posting: (preview?.posting ?? null) as PostingStage | null,
@@ -452,18 +461,18 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
       state.defaultAudience = value;
       if (state.usesDefaultAudience) state.audience = value;
     };
-    apply(localAudience(audienceKey));
+    apply(localAudience(audienceStorageKey));
     if (account) {
       void backend().preferences?.get().then((settings) => {
         const value = settings?.[audiencePreference];
         if (!active || change !== audienceChange.current || value === undefined) return;
         const audience = rememberedAudience(value);
-        cacheAudience(audienceKey, audience);
+        cacheAudience(audienceStorageKey, audience);
         apply(audience);
       }).catch(() => {});
     }
     return () => { active = false; };
-  }, [account, audienceKey, preview]);
+  }, [account, audienceStorageKey, preview]);
 
   function chooseAudience(value: PublishAudience) {
     state.audience = value;
@@ -471,7 +480,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     audienceChange.current += 1;
     state.defaultAudience = value;
     state.usesDefaultAudience = false;
-    cacheAudience(audienceKey, value);
+    cacheAudience(audienceStorageKey, value);
     if (!account) return;
     const preferences = backend().preferences;
     audienceWrite.current = audienceWrite.current.then(async () => {
@@ -484,7 +493,9 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   const buffer = preview?.crosspost?.view ?? bufferState.view;
   const crossChannels = crossApi && buffer?.connected ? (buffer.channels ?? []).filter(usable) : [];
   const crossOn = !state.poll && crossChannels.length > 0;
-  const crossSelected = (state.poll ? [] : state.cross ?? buffer?.defaults ?? []).filter((channel) => crossChannels.some((c) => c.id === channel));
+  const cachedDefaults = account ? pendingCrosspostDefaults(crossDefaultsKey) : undefined;
+  const crossSelected = (state.poll ? [] : state.cross ?? cachedDefaults ?? buffer?.defaults ?? [])
+    .filter((channel) => crossChannels.some((c) => c.id === channel));
   const crossMode: CrosspostMode = buffer?.mode ?? "now";
   const crossPublic = state.audience === "public" && !state.poll;
   /** Chosen channels the platforms would accept (a blocking problem skips one). */
@@ -493,6 +504,7 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
     !(crossMode === "queue" && crossChannels.some((channel) => channel.id === id && isDirect(channel.service))));
   const textIssueOf = (problems: Record<string, CrosspostProblem[]>) => targetsOf(problems)
     .flatMap((id) => problems[id] ?? []).find((p) => p.level === "block" && p.constraint === "text");
+  const bufferAudioNote = crossPublic && crossSelected.length > 0 && !!state.audio;
   const crossTargets = targetsOf(state.crossProblems);
   const crossTextIssue = crossPublic ? textIssueOf(state.crossProblems) : undefined;
   const crossNotes = attachmentNotes(crossChannels, crossSelected, state.crossProblems, state.media.map((m) => m.kind));
@@ -515,8 +527,22 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
   /** Remember the choice as the account's defaults (encrypted settings, every device). */
   function chooseCross(defaults: string[]) {
     state.cross = defaults;
+    const cache = account && !preview;
+    const pending = JSON.stringify(defaults);
+    if (cache) {
+      try { localStorage.setItem(crossDefaultsKey, pending); } catch { /* Optional local fallback. */ }
+    }
     if (!crossApi) return;
-    void crossApi.choose({ defaults }).then((view) => { if (!preview?.crosspost) bufferState.view = view; }, () => {});
+    crossWrite.current = crossWrite.current.then(async () => {
+      if (account && session.status?.account?.id !== account) return;
+      const view = await crossApi.choose({ defaults });
+      if (cache) {
+        try {
+          if (localStorage.getItem(crossDefaultsKey) === pending) localStorage.removeItem(crossDefaultsKey);
+        } catch { /* Optional local fallback. */ }
+      }
+      if (!preview?.crosspost) bufferState.view = view;
+    }).catch(() => {});
   }
   /** After publishing: send to Buffer in the background (or wait until the post is published). */
   function startCross(postId: string, targets: string[]) {
@@ -1601,11 +1627,13 @@ export default function PostComposer({ onPublished, preview, shareReference }: P
         {crossOn && crossPublic && <CrosspostPicker id={id + "-crosspost"} channels={crossChannels} mode={crossMode} selected={crossSelected}
           kinds={state.media.map((item) => item.kind)} problems={state.crossProblems}
           onToggle={(channel, on) => chooseCross(on ? [...crossSelected, channel].slice(0, 10) : crossSelected.filter((c) => c !== channel))} />}
+        {bufferAudioNote && <p className="composer-status">{t("composer.bufferAudioNote")}</p>}
         {crossTextIssue && <p className="composer-status" role="status">{crossTextIssue.text}</p>}
         <div className="report-actions">
           <button type="button" className="button primary" onClick={() => { state.picker = ""; }}>{t("common.done")}</button>
         </div>
       </BottomSheet>}
+      {bufferAudioNote && state.picker !== "audience" && <p className="composer-crosspost-summary">{t("composer.bufferAudioNote")}</p>}
       {crossPublic && state.picker !== "audience" && crossTargets.length > 0 && <p className="composer-crosspost-summary" data-crosspost-summary>
         {t(crossChannels.some((channel) => crossTargets.includes(channel.id) && isDirect(channel.service))
           ? (crossMode === "queue" ? "crosspost.alsoPostingDirectQueue" : "crosspost.alsoPostingDirect")

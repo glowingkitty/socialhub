@@ -1239,6 +1239,7 @@ export interface MessageParams {
   "composer.blockedHintBoth": undefined;
   "composer.blockedHintMedia": undefined;
   "composer.blockedHintText": undefined;
+  "composer.bufferAudioNote": undefined;
   "composer.cameraError": undefined;
   "composer.captureFailedDevice": undefined;
   "composer.capturePhoto": undefined;

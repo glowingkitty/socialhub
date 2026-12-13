@@ -228,6 +228,7 @@
   "audioTranscribing": "Transcribing on this device…",
   "audioRecordingError": "Couldn’t save the recording. Try again.",
   "audioMicrophoneError": "Couldn’t start recording. Check microphone access and try again.",
+  "bufferAudioNote": "Buffer receives text, photos and videos only. Audio clips stay on SocialHub.",
   "audioTranscriptError": "No transcript was generated. You can enter it below.",
   "includeAudio": "Include audio",
   "audioTranscript": "Transcript",

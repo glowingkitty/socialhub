@@ -638,15 +638,23 @@ fn extension(mime: &str) -> Option<(&'static str, bool, u64)> {
     })
 }
 
-/// The full-quality files of a published public post (stored without metadata).
-async fn post_media(s: &AppState, payload: &Value) -> std::result::Result<Vec<Media>, String> {
-    let mut out = Vec::new();
-    for (index, item) in payload["media"]
+/// Buffer only receives visual media. An audio attachment must never reach disclosure or upload.
+fn buffer_media(payload: &Value) -> impl Iterator<Item = &Value> {
+    payload["media"]
         .as_array()
         .into_iter()
         .flatten()
-        .enumerate()
-    {
+        .filter(|item| {
+            !item["mime"]
+                .as_str()
+                .is_some_and(|mime| mime.starts_with("audio/"))
+        })
+}
+
+/// The full-quality files of a published public post (stored without metadata).
+async fn post_media(s: &AppState, payload: &Value) -> std::result::Result<Vec<Media>, String> {
+    let mut out = Vec::new();
+    for (index, item) in buffer_media(payload).enumerate() {
         let mime = item["mime"].as_str().unwrap_or("");
         let (ext, video, max) = extension(mime)
             .ok_or_else(|| "This post has a file type Buffer doesn’t take.".to_owned())?;
@@ -1102,4 +1110,22 @@ async fn pending(State(s): State<AppState>, headers: HeaderMap) -> Result<Json<V
     .fetch_all(&s.pool)
     .await?;
     Ok(Json(json!({"post_ids": ids})))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn buffer_media_excludes_voice_clips() {
+        let payload = json!({"media": [
+            {"mime": "image/jpeg"},
+            {"mime": "audio/wav"},
+            {"mime": "video/mp4"},
+        ]});
+        let mimes: Vec<_> = buffer_media(&payload)
+            .filter_map(|item| item["mime"].as_str())
+            .collect();
+        assert_eq!(mimes, ["image/jpeg", "video/mp4"]);
+    }
 }

@@ -2496,6 +2496,8 @@ extension L10n {
         public static var blockedHintMedia: String { L10n.string("composer.blockedHintMedia", "It wasn’t published. Remove the marked image and post again.") }
         /// It wasn’t published. Change the highlighted text and post again.
         public static var blockedHintText: String { L10n.string("composer.blockedHintText", "It wasn’t published. Change the highlighted text and post again.") }
+        /// Buffer receives text, photos and videos only. Audio clips stay on SocialHub.
+        public static var bufferAudioNote: String { L10n.string("composer.bufferAudioNote", "Buffer receives text, photos and videos only. Audio clips stay on SocialHub.") }
         /// The camera couldn’t be opened. You can choose a photo instead.
         public static var cameraError: String { L10n.string("composer.cameraError", "The camera couldn’t be opened. You can choose a photo instead.") }
         /// Couldn’t capture a photo. Try again or choose a photo.
