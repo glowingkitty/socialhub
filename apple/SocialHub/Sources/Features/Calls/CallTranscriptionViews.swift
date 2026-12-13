@@ -217,7 +217,10 @@ struct CallCardView: View {
                 Image(systemName: card.media == "video" ? "video.fill" : "phone.fill")
                     .font(.system(size: 16)).foregroundStyle(theme.ink)
                     .accessibilityHidden(true)
-                Text(card.header(time: card.startedAt.map { ChatMessages.sentTime(Message(id: "", authorId: "", text: "", time: "", sentAt: $0), now: now) }))
+                // Each part stays on one line ("16 min 57 s" never breaks inside).
+                Text(card.headerParts(time: card.startedAt.map { ChatMessages.sentTime(Message(id: "", authorId: "", text: "", time: "", sentAt: $0), now: now) })
+                    .enumerated().map { $0.offset == 0 ? $0.element : $0.element.replacingOccurrences(of: " ", with: "\u{00A0}") }
+                    .joined(separator: " · "))
                     .font(.lexend(14, .semibold)).foregroundStyle(theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -65,7 +65,8 @@ export default function CallCard({ card, otherName, otherAvatar, now: fixedNow }
   const transcript = card.transcript?.callTranscript;
   const entries = transcript ? transcriptEntries(transcript) : [];
   const time = card.startedAt === null ? null : messageTime({ sentAt: new Date(card.startedAt).toISOString(), time: "" }, now);
-  const header = callCardHeaderParts(card, time, callCardTitle, callDuration).join(" · ");
+  const parts = callCardHeaderParts(card, time, callCardTitle, callDuration);
+  const header = parts.join(" · ");
   const summary = card.summary?.callSummary;
   const shown = open ? entries : body === "preview" ? entries.slice(0, PREVIEW_LINES) : [];
   const download = () => {
@@ -79,7 +80,8 @@ export default function CallCard({ card, otherName, otherAvatar, now: fixedNow }
       aria-label={header}>
       <p className="call-card-head">
         <CallIcon name={card.media === "video" ? "video" : "phone"} size={19} />
-        <strong>{header}</strong>
+        {/* Each part stays on one line ("16 min 57 s" never breaks inside). */}
+        <strong>{parts.map((part, i) => <span key={i} className="call-card-part">{i ? ` · ${part}` : part}</span>)}</strong>
       </p>
       {summary ? (
         <div className="call-card-summary">
