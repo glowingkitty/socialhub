@@ -20,43 +20,26 @@ struct BottomNav: View {
     static let splitWidth: CGFloat = 256
 
     var body: some View {
+        let obscured = model.section == .addContact || model.communitySheet != nil
         HStack(spacing: 0) {
             ForEach(AppSection.tabs) { item in
                 let current = item == active
                 let count = item == .people ? model.guest.requests.count : 0
-                Button { select(item) } label: {
-                    VStack(spacing: DesignTokens.space2) {
-                        IconView(icon(for: item), size: 28)
-                        Text(item.title)
-                            .font(current ? TextRole.navLabelActive : TextRole.navLabel)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                if obscured {
+                    tabLabel(item, current: current, count: count)
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
+                } else {
+                    Button { select(item) } label: {
+                        tabLabel(item, current: current, count: count)
                     }
-                    .foregroundStyle(current ? theme.accent : theme.controlMuted)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background {
-                        if current {
-                            Capsule().fill(theme.accentSoft)
-                                .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
-                        }
-                    }
-                    .contentShape(Capsule())
-                    .overlay(alignment: .top) {
-                        if let badge = PendingRequest.badge(count) {
-                            NavBadge(text: badge)
-                                // Left edge at the tab's centre + 6pt, 2pt from the top (web .nav-badge).
-                                .alignmentGuide(HorizontalAlignment.center) { $0[.leading] - 6 }
-                                .padding(.top, 2)
-                        }
-                    }
+                    .buttonStyle(.pressableFlat)
+                    .shellControlFocus("tab-\(item.rawValue)") // i18n-ignore: id
+                    .accessibilityLabel(count > 0 ? "\(item.title), \(PendingRequest.badgeAccessibility(count))" : item.title) // i18n-ignore: two translated parts, comma-separated
+                    .accessibilityValue(PendingRequest.badge(count) ?? "")
+                    .accessibilityAddTraits(current ? [.isSelected, .isButton] : .isButton)
+                    .accessibilityIdentifier("tab-\(item.rawValue)")
                 }
-                .buttonStyle(.pressableFlat)
-                .shellControlFocus("tab-\(item.rawValue)") // i18n-ignore: id
-                .accessibilityLabel(count > 0 ? "\(item.title), \(PendingRequest.badgeAccessibility(count))" : item.title) // i18n-ignore: two translated parts, comma-separated
-                .accessibilityValue(PendingRequest.badge(count) ?? "")
-                .accessibilityAddTraits(current ? [.isSelected, .isButton] : .isButton)
-                .accessibilityIdentifier("tab-\(item.rawValue)")
-                .accessibilityHidden(model.section == .addContact || model.communitySheet != nil)
             }
         }
         .padding(DesignTokens.navInset)
@@ -68,6 +51,33 @@ struct BottomNav: View {
         .shadow(color: theme.navShadow, radius: DesignTokens.navShadow.blur / 2, x: DesignTokens.navShadow.x, y: DesignTokens.navShadow.y)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.A11y.mainNavigation)
+    }
+
+    private func tabLabel(_ item: AppSection, current: Bool, count: Int) -> some View {
+        VStack(spacing: DesignTokens.space2) {
+            IconView(icon(for: item), size: 28)
+            Text(item.title)
+                .font(current ? TextRole.navLabelActive : TextRole.navLabel)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(current ? theme.accent : theme.controlMuted)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            if current {
+                Capsule().fill(theme.accentSoft)
+                    .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+            }
+        }
+        .contentShape(Capsule())
+        .overlay(alignment: .top) {
+            if let badge = PendingRequest.badge(count) {
+                NavBadge(text: badge)
+                    // Left edge at the tab's centre + 6pt, 2pt from the top (web .nav-badge).
+                    .alignmentGuide(HorizontalAlignment.center) { $0[.leading] - 6 }
+                    .padding(.top, 2)
+            }
+        }
     }
 
     private func icon(for section: AppSection) -> ShIcon {
