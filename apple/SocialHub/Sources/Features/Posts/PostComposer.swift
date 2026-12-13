@@ -299,9 +299,10 @@ struct PostComposer: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 23).fill(theme.surface))
+        .background(RoundedRectangle(cornerRadius: 23).fill(theme.surfaceSoft))
         .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
+        .frame(maxWidth: CollectionLayout.postsListMaxWidth)
         .animation(reduced ? nil : .easeInOut(duration: 0.2), value: expanded)
         .animation(reduced ? nil : .easeInOut(duration: 0.2), value: composer.media.count)
         #if os(iOS)
@@ -707,11 +708,7 @@ struct PostComposer: View {
             .padding(12)
             .frame(minHeight: expanded ? 88 : 50, maxHeight: 168, alignment: .topLeading)
             .background(alignment: .topLeading) { textMeasure }
-            .background(RoundedRectangle(cornerRadius: 12).fill(flagged ? theme.accentSoft : theme.page))
-            .overlay(RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(composer.overText ? (theme.isDark ? Color.hex(0xf2b8b5) : Color.hex(0xb3261e)) : flagged ? theme.accent : theme.line, lineWidth: 1))
-            // Flagged text (web `textarea[data-flagged]`): accent border with a 2pt soft accent ring.
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(flagged ? theme.accentSoft : .clear, lineWidth: 2).padding(-2))
+            .modifier(ComposerFieldSurface(radius: 12, focused: textFocused, flagged: flagged, invalid: composer.overText))
             .accessibilityLabel(L10n.Composer.labelYourPost)
             .accessibilityValue(flagged ? L10n.Composer.a11yFlagged : "")
             .accessibilityHint(composer.overText ? PostTextLimit.counter(composer.limitedText) ?? ""

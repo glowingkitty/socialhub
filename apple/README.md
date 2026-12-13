@@ -216,6 +216,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   presentations read the same `PostComposerModel`. The UI test
   `testCreatePostSheetSharesTheInlineDraftAndAttachment` uses the `post-create-sheet` web
   reference. The system media pickers and keyboard behavior are the platform exceptions.
+- Chat and post fields use the palette's raised surface and focus ring in light and dark mode.
+  The composer is centered and limited to the 720-point Posts column on wide screens.
+  `ComposerSurfaceUITests` captures the resting and focused states on iPhone, iPad and Mac,
+  with corresponding `chats-composer-surface` and `posts-composer-surface` web references.
 
 
 - Tab detail restoration. `TabPaneSelectionTests` checks narrow switching and which tab owns a

@@ -25,6 +25,29 @@ struct ComposerCircle<Content: View>: View {
     }
 }
 
+struct ComposerFieldSurface: ViewModifier {
+    @Environment(\.theme) private var theme
+    let radius: CGFloat
+    let focused: Bool
+    var flagged = false
+    var invalid = false
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let elevation = DesignTokens.buttonShadow
+        let surface = theme.isDark ? theme.surfaceStrong : theme.surface
+        let border = invalid ? theme.error : flagged ? theme.accent : theme.muted
+        return content
+            .background {
+                shape.fill(flagged ? theme.accentSoft : surface)
+                    .shadow(color: theme.buttonShadow, radius: elevation.blur / 2, x: elevation.x, y: elevation.y)
+            }
+            .overlay(shape.strokeBorder(border, lineWidth: 1))
+            .overlay(shape.strokeBorder(flagged ? theme.accentSoft : .clear, lineWidth: 2).padding(-2))
+            .overlay(shape.strokeBorder(focused ? theme.focusRing : .clear, lineWidth: 2).padding(-4))
+    }
+}
+
 struct ComposerActionRow: View {
     @Environment(\.reducedMotion) private var reduced
     @Binding var open: Bool
