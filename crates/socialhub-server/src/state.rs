@@ -59,6 +59,7 @@ pub struct Settings {
     pub limits: crate::limits::Limits,
     /// Public-post and report checks (`SOCIALHUB_MODERATION` as JSON; API keys separately).
     pub moderation: crate::moderation::ModerationSettings,
+    pub community_cloud_review: bool,
     /// AI-generated media labels for public posts (`SOCIALHUB_AI_DETECTION` JSON).
     pub ai_detection: crate::ai_detect::AiDetectionSettings,
     /// Known-CSAM hash matching and review priority (`SOCIALHUB_CSAM` JSON).
@@ -128,6 +129,7 @@ impl Default for Settings {
             test_account_secret: None,
             limits: crate::limits::Limits::default(),
             moderation: crate::moderation::ModerationSettings::default(),
+            community_cloud_review: false,
             ai_detection: crate::ai_detect::AiDetectionSettings::default(),
             csam: crate::csam::CsamSettings::default(),
             telegram_bot_token: None,
@@ -156,6 +158,7 @@ impl Settings {
                     | "allow_development_fixtures"
                     | "signup_email_allowlist"
                     | "beta_public_media_without_csam"
+                    | "community_cloud_review"
                     | "chat_relay_early_delete" => Value::Bool(matches!(
                         v.to_lowercase().as_str(),
                         "true" | "1" | "yes" | "on"

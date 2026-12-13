@@ -841,10 +841,28 @@ async fn chats(
             members.entry(chat).or_default().push(public(&account));
         }
     }
+    let mut review_policies = BTreeMap::new();
+    for id in rows
+        .iter()
+        .filter_map(|row| row.community_id.as_deref())
+        .collect::<HashSet<_>>()
+    {
+        review_policies.insert(
+            id,
+            crate::community_review::policy_view(&mut conn, &s, id, Some(&a.id)).await?,
+        );
+    }
     let chats: Vec<Value> = rows
         .iter()
         .map(|c| {
             let mut v = serde_json::to_value(c).expect("conversation JSON");
+            if let Some(review) = c
+                .community_id
+                .as_deref()
+                .and_then(|id| review_policies.get(id))
+            {
+                v["community_moderation"] = review.clone();
+            }
             v["waiting_since"] = json!(waiting.get(&c.id).map(|t| t.to_rfc3339()));
             v["last_activity_at"] = json!(activity.get(&c.id).map(|t| t.to_rfc3339()));
             v["muted_until"] = mutes.get(&c.id).cloned().unwrap_or(Value::Null);
@@ -917,6 +935,10 @@ async fn chat_get(
     .fetch_optional(&mut *conn)
     .await?;
     let mut v = serde_json::to_value(c).expect("conversation JSON");
+    if let Some(id) = &c.community_id {
+        v["community_moderation"] =
+            crate::community_review::policy_view(&mut conn, &s, id, Some(&a.id)).await?;
+    }
     if let Some(joined) = joined {
         v["joined_at"] = json!(joined.to_rfc3339());
     }
@@ -985,6 +1007,10 @@ struct ChatWrite {
     /// of the 30-day default. Part of the idempotency hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     expires_in: Option<i64>,
+    #[serde(default, skip_serializing)]
+    community_review_receipt: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    community_media_items: Option<i32>,
 }
 /// Longest timer a disappearing message or attachment hint may carry (30 days).
 pub const MAX_EXPIRES_IN: i64 = 2_592_000;
@@ -1309,6 +1335,18 @@ async fn chat_send(
         return Err(ApiError::new(409, "stale_chat_sequence"));
     }
     if m["kind"] == "application" {
+        if let Some(community) = &c.community_id {
+            crate::community_review::enforce(
+                &mut tx,
+                &s,
+                community,
+                &c.id,
+                &a.id,
+                &d.packet.value(),
+                d.community_review_receipt.as_deref(),
+            )
+            .await?;
+        }
         let l = &s.settings.limits;
         crate::limits::check_actor(
             &s,
@@ -1519,6 +1557,16 @@ async fn chat_send(
         }
         if community_message_limited(&mut tx, &c, &a.id, Utc::now()).await? {
             return Err(ApiError::new(429, "community_message_limit"));
+        }
+        if let Some(community) = &c.community_id {
+            crate::community_review::reserve_media(
+                &mut tx,
+                community,
+                &a.id,
+                d.community_media_items.unwrap_or_default(),
+                Utc::now(),
+            )
+            .await?;
         }
         if m["epoch_id"] != json!(c.epoch_id) || m["archive"].is_null() {
             return Err(ApiError::new(409, "stale_archive_epoch"));

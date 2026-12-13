@@ -101,6 +101,10 @@ impl<T: Transport> Client<T> {
             "409: stale_archive_epoch"
         );
         let info = current;
+        ensure!(
+            info["community_moderation"]["tier"] != "cloud_review",
+            "409: community_cloud_schedule_unavailable"
+        );
         self.remember_chat_roles(chat, &info);
         let expires_in = if args["due_at"].is_null() {
             body["expires_in"].as_u64()

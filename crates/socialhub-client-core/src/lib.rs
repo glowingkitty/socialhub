@@ -2657,8 +2657,13 @@ impl<T: Transport> Client<T> {
         let id = chosen.unwrap_or_else(uid);
         // The relay timer and its encrypted counterpart have the same duration.
         let expires_in = self.apply_timer(chat_id, &mut body)?;
-        let (request, next_state) =
+        let (mut request, next_state) =
             self.prepare_chat_application(chat_id, &id, &info, &body, expires_in, hints)?;
+        if let Some(receipt) =
+            self.review_community_message(chat_id, &info, &body, &request["packet"])?
+        {
+            request["community_review_receipt"] = receipt;
+        }
         self.publish_transition(chat_id, request, next_state, None, Some(body))
     }
 
@@ -2706,6 +2711,15 @@ impl<T: Transport> Client<T> {
         packet["message"]["message_id"] = json!(id);
         packet["signature"] = self.sign(&packet["message"], false)?;
         let mut request = json!({"expected_sequence":info["sequence"],"packet":packet});
+        if info["community_id"].is_string() {
+            let count = body["media"].as_array().map_or(0, Vec::len)
+                + usize::from(body["sticker"].is_object())
+                + usize::from(body["attachment"].is_object());
+            if count > 0 {
+                request["community_media_items"] = json!(count);
+            }
+        }
+
         if let Some(hints) = hints.as_object() {
             for (key, value) in hints {
                 request[key] = value.clone();

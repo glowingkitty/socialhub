@@ -1558,8 +1558,11 @@ impl<T: Transport + Clone> Session<T> {
             "community_join" => {
                 let answers: Vec<String> = serde_json::from_value(args["answers"].clone())
                     .unwrap_or_default();
-                self.authed(|c| c.community_join(arg(args, "id")?, &answers))?
+                self.authed(|c| c.community_join_with_review(arg(args, "id")?, &answers, args["cloud_review_version"].as_i64()))?
             }
+            "community_review_policy" => self.authed(|c| c.community_review_policy(arg(args, "id")?, &args["policy"]))?,
+            "community_review_acknowledge" => self.authed(|c| c.acknowledge_community_review(arg(args, "id")?,
+                args["version"].as_i64().context("invalid_request")?))?,
             "community_leave" => self.authed(|c| c.community_leave(arg(args, "id")?))?,
             "community_set_hidden" => self.authed(|c| {
                 c.community_set_hidden(arg(args, "id")?, args["hidden"].as_bool().context("invalid_request")?)

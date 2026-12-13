@@ -67,6 +67,7 @@ pub fn router() -> Router<AppState> {
             post(approve_link),
         )
         .route("/communities/{id}/join", post(join))
+        .merge(crate::community_review::router())
         .route("/communities/{id}/leave", post(leave))
         .route("/communities/{id}/membership", put(membership_write))
         .route("/communities/{id}/settings", put(settings_write))
@@ -104,7 +105,7 @@ pub fn router() -> Router<AppState> {
 }
 
 #[derive(FromRow, Clone)]
-struct Community {
+pub(crate) struct Community {
     id: String,
     title: String,
     description: String,
@@ -115,7 +116,7 @@ struct Community {
     policy_version: i32,
 }
 
-async fn community(conn: &mut PgConnection, id: &str, lock: bool) -> Result<Community> {
+pub(crate) async fn community(conn: &mut PgConnection, id: &str, lock: bool) -> Result<Community> {
     opaque_id(id)?;
     let sql = if lock {
         "SELECT id,title,description,owner_id,join_mode,questions,history_policy,policy_version FROM communities WHERE id=$1 FOR UPDATE"
@@ -164,7 +165,11 @@ async fn is_admin(conn: &mut PgConnection, c: &Community, account: &str) -> Resu
     ))
 }
 
-async fn require_admin(conn: &mut PgConnection, c: &Community, account: &str) -> Result<()> {
+pub(crate) async fn require_admin(
+    conn: &mut PgConnection,
+    c: &Community,
+    account: &str,
+) -> Result<()> {
     if is_admin(conn, c, account).await? {
         Ok(())
     } else {
@@ -859,6 +864,13 @@ async fn view(
         "full": count >= capacity(&s), "join_mode": c.join_mode, "questions": c.questions,
         "history_policy": c.history_policy,
     });
+    v["moderation"] = crate::community_review::policy_view(
+        &mut conn,
+        &s,
+        &id,
+        viewer.as_ref().map(|account| account.id.as_str()),
+    )
+    .await?;
     if let Some(a) = viewer {
         if let Some((state, role, hidden)) = membership(&mut conn, &c.id, &a.id).await? {
             v["membership"] = json!({"state":state,"role":role,"hidden":hidden});
@@ -883,6 +895,8 @@ async fn view(
 #[serde(deny_unknown_fields)]
 struct Join {
     #[serde(default)]
+    cloud_review_version: Option<i64>,
+    #[serde(default)]
     answers: Vec<String>,
 }
 
@@ -904,6 +918,7 @@ async fn join(
         Some("banned") => return Err(ApiError::new(403, "community_banned")),
         _ => {}
     }
+    crate::community_review::check_join(&mut tx, &id, d.cloud_review_version).await?;
     if let Some(rid) = sqlx::query_scalar::<_, String>(
         "SELECT id FROM community_join_requests WHERE community_id=$1 AND account_id=$2 AND state='pending'",
     )
@@ -927,6 +942,9 @@ async fn join(
     let removed = current.is_some_and(|(state, _, _)| state == "removed");
     if c.join_mode == "open" && !removed {
         admit(&s, &mut tx, &c, &a.id, true).await?;
+        if let Some(version) = d.cloud_review_version {
+            crate::community_review::acknowledge_active(&mut tx, &id, &a.id, version).await?;
+        }
         tx.commit().await?;
         return Ok(Json(json!({"state":"member"})));
     }

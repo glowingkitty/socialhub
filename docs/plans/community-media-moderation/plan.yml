@@ -1,7 +1,7 @@
 title: Community and group chat media moderation
-status: owner_direction_recorded
+status: implementation_in_progress
 owner_decision_date: 2026-12-12
-type: planning_only
+type: implementation
 report: report.md
 audit:
   branch: origin/main
@@ -80,7 +80,7 @@ community_tiers:
     behavior: Recipient blur, capped video and audio sampling, 24-hour new-member media wait or early admin approval, encrypted moderator reports, and local signed community repost checks.
   cloud_review:
     label: Cloud review
-    billing: Optional paid add-on for the community owner. Free limited beta.
+    billing: Free limited beta. Package billing is deferred.
     scopes:
       images_only: Submit eligible still-image pixels to the configured cloud reviewer. Exclude captions, text, video, audio, generated frames and generic files.
       images_and_text_posts: Include images and the body of eligible text posts in community channels. Exclude other chats, history, audio transcripts, files and reviewer evidence.
@@ -188,19 +188,16 @@ design:
     decisions: Version plain-language rules, preview them on examples and evaluate their precedence under the baseline community policy. Return typed allow, hold or recommend removal with a reason and rule ID. Hold low-confidence cases for human review with an appeal. Keep bans and consequential actions human-authorized. Treat member content as untrusted input and give the model no tools.
     provider_adapter: Use a common request, policy-version and structured decision contract with provider-specific limits, redaction, metrics, circuit breakers and test fixtures. Admins choose scope and rules. SocialHub approves providers and discloses any material change. Start with a vetted processor if approved. Evaluate a self-hosted EU deployment in weeks or months, subject to quality, capacity and cost. EU hosting still gives the service plaintext access.
     cap_behavior: Reserve both units and estimated worst-case spend atomically per community and billing month before calling the provider. Count retries that actually incur cost and dedupe network retries by submission ID. At cap or outage, hold in-scope submissions for retry or a disclosed human process, and show the reason. No hidden fallback, overage, extra provider or scope change.
-    beta: Free limited beta. Proposed 250 combined checks per community per month, with a service-wide spend ceiling. Start with images-only and enable text only once scope gates pass. Measure volume, token use, false holds, appeals and actual cost before setting retail terms.
+    beta: Free beta with initial ceilings of 10 checks per minute, 100 per UTC day and 250 per UTC calendar month per community. Both scopes are supported. Deploy behind a server opt-in for communities whose admins select it.
     legal: EU counsel reviews lawful basis, potentially sensitive data, DPIA, retention, processors, transfers, reporting duties and human review. Obtain processor terms, permitted region and retention settings before enabling a provider. Require prospectively scoped disclosure and member acknowledgment in-product.
     costing:
-      basis: Illustrative Claude Haiku 4.5 benchmark, not a provider choice. USD 1 per million input tokens and USD 5 per million output tokens. Assume 600 prompt/text and 100 output tokens, plus about 1300 image tokens for a 1000 by 1000 image. Excludes ancillary charges.
-      unit_cost_usd: {text_post: 0.0011, image: 0.0024}
-      package_assumptions: Combined image and text checks. Model-only full-cap estimates below assume 70 percent images or 100 percent images. Paid prices are provisional examples for the community owner, not commitments.
-      packages:
-        - {members: 50, monthly_check_cap: 1000, model_mixed_usd: 2.01, model_all_images_usd: 2.40, illustrative_monthly_price_usd: 9}
-        - {members: 200, monthly_check_cap: 4000, model_mixed_usd: 8.04, model_all_images_usd: 9.60, illustrative_monthly_price_usd: 29}
-        - {members: 500, monthly_check_cap: 10000, model_mixed_usd: 20.10, model_all_images_usd: 24.00, illustrative_monthly_price_usd: 69}
+      provider: Direct TypeSafe Jev behind a provider interface. No automatic alternate provider.
+      input_usd_per_million_tokens: 0.042
+      storage: Persist only UTC day, community, check type, model, bounded verdict category and aggregate counts, token usage and cost. Track missing usage explicitly. Request bodies, content digests and raw provider replies are ephemeral.
+      report: Provide a server CLI grouped by day, community and check type.
       sources:
-        - https://platform.claude.com/docs/en/about-claude/pricing
-        - https://platform.claude.com/docs/en/build-with-claude/vision
+        - https://typesafe.ai/pricing
+        - https://help.typesafe.ai/articles/5974925716-how-is-submitted-data-used-or-retained
 models:
   recommendation: Pilot existing Moderator v1.1.0 weights for high-precision nudity on web and Apple if Marco extends the approved licence scope. Keep a reproducible NudeNet 320n candidate for ONNX and Core ML comparison. Train or validate a small gore detector before enabling gore labels broadly. Supported Apple system versions can be evaluated for gore and violence. Use reports and blocklist where a detector is unavailable or unvalidated. Local visual models cannot reliably judge propaganda, hate symbols in context, harassment or misinformation.
   candidates:
@@ -255,7 +252,7 @@ rollout:
   - phase: 4
     scope: Run the small free cloud beta after legal, adapter, disclosure, approval, billing cap and fail-closed checks. Add the broader images-and-text scope after separate validation.
   - phase: 5
-    scope: Set paid owner packages from observed beta usage and costs. Evaluate an EU self-hosted model on the same adapter contract and shared benchmark before migration.
+    scope: Package billing is deferred. Evaluate an EU self-hosted model behind the same provider interface.
 test_plan:
   - Verify real MLS send/relay/decrypt across web and Apple. Confirm no clear pixel appears through previews, grid, viewer, autoplay, search, restore, export or notification before allowed disclosure.
   - Test modified sender, clean poster with later harmful frame, spoofed MIME, cropped or recompressed repost, transparent image, decompression bomb, long clip, offline cache, failed model, and old client.

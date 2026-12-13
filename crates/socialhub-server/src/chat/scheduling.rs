@@ -359,6 +359,13 @@ async fn release_one(s: &AppState, id: &str, now: DateTime<Utc>) -> Result<bool>
         wake_sender(s, &a.id);
         return Ok(false);
     }
+    if let Some(community) = &c.community_id {
+        if crate::community_review::cloud_enabled(&mut tx, community).await? {
+            terminal(&mut tx, id, "failed", None).await?;
+            tx.commit().await?;
+            return Ok(false);
+        }
+    }
     let members = chat_members(&mut tx, &c.id).await?;
     let hidden = match chat_hidden(&mut tx, &c, &a.id, &members, true).await {
         Ok(hidden) => hidden,
@@ -395,6 +402,24 @@ async fn release_one(s: &AppState, id: &str, now: DateTime<Utc>) -> Result<bool>
             .await?;
         tx.commit().await?;
         return Ok(false);
+    }
+    if let Some(community) = &c.community_id {
+        if let Err(e) = crate::community_review::reserve_media(
+            &mut tx,
+            community,
+            &a.id,
+            d.community_media_items.unwrap_or_default(),
+            now,
+        )
+        .await
+        {
+            if matches!(e.status.as_u16(), 403 | 422 | 429) {
+                terminal(&mut tx, id, "failed", None).await?;
+                tx.commit().await?;
+                return Ok(false);
+            }
+            return Err(e);
+        }
     }
     let message_id = validate_chat_packet(s, &a, &c.id, &d)?;
     let request_hash = digest(&serde_json::to_value(&d).expect("chat JSON"));

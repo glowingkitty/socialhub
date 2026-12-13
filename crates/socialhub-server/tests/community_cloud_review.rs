@@ -1,0 +1,106 @@
+mod common;
+use common::*;
+use serde_json::json;
+
+#[test]
+fn cloud_reviews_only_consented_content_and_persists_aggregates() {
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.community_cloud_review = true;
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
+    let mut owner = s.user_adapter("cloud-owner", false, "mls-rs");
+    owner.publish_device().unwrap();
+    let mut member = s.user_adapter("cloud-member", false, "mls-rs");
+    member.publish_device().unwrap();
+    let community = owner.community_create("Film club", None).unwrap();
+    let channel = owner
+        .create_community_channel(&community, "General", &[])
+        .unwrap();
+    let endpoint = format!("/chats/{channel}/community-cloud-check");
+    let payload =
+        json!({"version":0,"packet_digest":"a".repeat(64),"text":"transient-cloud-test-marker"});
+    assert_eq!(
+        owner.community(&community).unwrap()["moderation"]["tier"],
+        "on_device_only"
+    );
+    fail(owner.post_json(&endpoint, payload.clone()), "404");
+    owner.send_chat(&channel, "Local phase").unwrap();
+    let off = json!({"tier":"off","version":0});
+    assert_eq!(
+        owner.community_review_policy(&community, &off).unwrap()["tier"],
+        "off"
+    );
+    fail(owner.post_json(&endpoint, payload.clone()), "404");
+    let rules = json!({"tier":"cloud_review","scope":"images","rules":"Follow the film club rules.","version":1});
+    let policy = owner.community_review_policy(&community, &rules).unwrap();
+    let version = policy["version"].as_i64().unwrap();
+    fail(
+        member.community_join(&community, &[]),
+        "community_cloud_acknowledgment_required",
+    );
+    member
+        .community_join_with_review(&community, &[], Some(version))
+        .unwrap();
+    assert_eq!(
+        member.community(&community).unwrap()["moderation"]["acknowledged"],
+        true
+    );
+    fail(
+        owner.send_chat(&channel, "First ask"),
+        "community_cloud_acknowledgment_required",
+    );
+    owner
+        .acknowledge_community_review(&community, version)
+        .unwrap();
+    let mut payload = payload;
+    payload["version"] = json!(version);
+    fail(
+        owner.post_json(&endpoint, payload.clone()),
+        "invalid_community_cloud_submission",
+    );
+    owner
+        .send_chat(&channel, "Image-only captions stay private")
+        .unwrap();
+
+    let rules = json!({"tier":"cloud_review","scope":"images_and_text","rules":"Follow the film club rules.","version":version});
+    let version = owner.community_review_policy(&community, &rules).unwrap()["version"]
+        .as_i64()
+        .unwrap();
+    fail(
+        owner.send_chat(&channel, "Scope changed"),
+        "community_cloud_acknowledgment_required",
+    );
+    owner
+        .acknowledge_community_review(&community, version)
+        .unwrap();
+    fail(
+        owner.send_chat(&channel, "mock-community-block private marker"),
+        "community_cloud_blocked",
+    );
+    owner
+        .send_chat(&channel, "transient-cloud-test-marker")
+        .unwrap();
+    let totals = s.json(&format!("SELECT jsonb_agg(to_jsonb(c) ORDER BY category) FROM community_cloud_cost c WHERE community_id='{community}'"));
+    assert_eq!(totals.as_array().unwrap().len(), 2);
+    for row in totals.as_array().unwrap() {
+        assert_eq!(row["checks"], 1);
+        assert_eq!(row["kind"], "text");
+        assert_eq!(row["model"], "mock");
+    }
+    let stored = s.json(&format!(
+        "SELECT jsonb_agg(to_jsonb(m)) FROM chat_messages m WHERE conversation_id='{channel}'"
+    ));
+    assert!(!stored.to_string().contains("transient-cloud-test-marker"));
+    assert!(!stored.to_string().contains("mock-community-block"));
+    assert!(!totals.to_string().contains("transient-cloud-test-marker"));
+    // The full allowance includes both successful and blocked billable checks.
+    payload["version"] = json!(version);
+    for _ in 0..8 {
+        assert!(owner.post_json(&endpoint, payload.clone()).unwrap()["receipt"].is_string());
+    }
+    fail(
+        owner.post_json(&endpoint, payload),
+        "community_cloud_rate_limited",
+    );
+}

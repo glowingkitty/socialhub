@@ -110,10 +110,121 @@ impl<T: Transport> Client<T> {
     /// Join: `{state: "member"}` at once in an open community, else `{state: "pending",
     /// request_id}`. `409 community_full` when it is full; a member gets `member` even then.
     pub fn community_join(&mut self, id: &str, answers: &[String]) -> Result<Value> {
+        self.community_join_with_review(id, answers, None)
+    }
+
+    pub fn community_join_with_review(
+        &mut self,
+        id: &str,
+        answers: &[String],
+        version: Option<i64>,
+    ) -> Result<Value> {
         self.post_json(
             &format!("/communities/{id}/join"),
-            json!({"answers":answers}),
+            json!({"answers":answers,"cloud_review_version":version}),
         )
+    }
+
+    pub fn community_review_policy(&mut self, id: &str, policy: &Value) -> Result<Value> {
+        self.call(
+            "PUT",
+            &format!("/communities/{id}/moderation"),
+            Some(policy.clone()),
+            BTreeMap::new(),
+        )
+    }
+
+    pub fn acknowledge_community_review(&mut self, id: &str, version: i64) -> Result<Value> {
+        self.post_json(
+            &format!("/communities/{id}/moderation/acknowledge"),
+            json!({"version":version}),
+        )
+    }
+
+    pub(crate) fn review_community_message(
+        &mut self,
+        chat: &str,
+        info: &Value,
+        body: &Value,
+        packet: &Value,
+    ) -> Result<Option<Value>> {
+        let policy = &info["community_moderation"];
+        if policy["tier"] != "cloud_review" {
+            return Ok(None);
+        }
+        ensure!(
+            policy["acknowledged"] == true,
+            "409: community_cloud_acknowledgment_required"
+        );
+        ensure!(
+            policy["cloud_available"] == true,
+            "503: community_cloud_unavailable"
+        );
+        let text = if policy["scope"] == "images_and_text"
+            && [
+                "sticker",
+                "system",
+                "call",
+                "call_summary",
+                "call_transcript",
+                "attachment",
+            ]
+            .iter()
+            .all(|key| body[*key].is_null())
+        {
+            if body["control"]["kind"] == "edit" {
+                body["control"]["text"].as_str()
+            } else if body["control"].is_null() {
+                body["text"].as_str()
+            } else {
+                None
+            }
+            .filter(|value| !value.trim().is_empty())
+        } else {
+            None
+        };
+        let mut images = Vec::new();
+        if let Some(media) = body["media"].as_array() {
+            for item in media.iter().filter(|item| item["kind"] == "image") {
+                let bytes = self.download_file(&item["file"])?;
+                let reader =
+                    image::ImageReader::new(std::io::Cursor::new(&bytes)).with_guessed_format()?;
+                ensure!(
+                    matches!(
+                        reader.format(),
+                        Some(
+                            image::ImageFormat::Jpeg
+                                | image::ImageFormat::Png
+                                | image::ImageFormat::WebP
+                        )
+                    ),
+                    "invalid_community_cloud_image"
+                );
+                let (w, h) = reader.into_dimensions()?;
+                ensure!(w.max(h) <= 2560, "invalid_community_cloud_image");
+                let reduced = image::load_from_memory(&bytes)?
+                    .thumbnail(1280, 1280)
+                    .to_rgba8();
+                let mut flat = image::RgbaImage::from_pixel(
+                    reduced.width(),
+                    reduced.height(),
+                    image::Rgba([127, 127, 127, 255]),
+                );
+                image::imageops::overlay(&mut flat, &reduced, 0, 0);
+                let mut jpeg = Vec::new();
+                image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 83)
+                    .encode_image(&image::DynamicImage::ImageRgba8(flat).to_rgb8())?;
+                images.push(STANDARD.encode(jpeg));
+            }
+        }
+        let response = self.post_json(&format!("/chats/{chat}/community-cloud-check"), json!({
+            "version":policy["version"],"packet_digest":crate::digest(packet)?,"text":text,"images":images
+        }))?;
+        ensure!(
+            response["receipt"].is_string(),
+            "invalid_community_review_receipt"
+        );
+        Ok(Some(response["receipt"].clone()))
     }
     pub fn community_leave(&mut self, id: &str) -> Result<Value> {
         self.post_json(&format!("/communities/{id}/leave"), json!({}))

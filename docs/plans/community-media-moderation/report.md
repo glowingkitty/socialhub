@@ -1,6 +1,6 @@
 # Community and group chat media moderation
 
-**Marco’s decision.** Community admins can choose Off, free On-device only, or opt-in Cloud review. On-device only is the default. Cloud review is free with a small cap in beta and becomes a paid add-on for the community owner. This is a planning update.
+**Marco’s decision.** Community admins can choose Off, free On-device only, or opt-in Cloud review. On-device only is the default. Cloud review is free and capped during beta. Marco selected Jev for cloud decisions and deferred package billing.
 
 | Tier | What members get |
 | --- | --- |
@@ -60,15 +60,6 @@ The proposed flow submits only eligible new content to a review service before r
 
 Use a swappable provider adapter with versioned rules, bounded requests and a common decision format. A later self-hosted model on an EU server is a target for weeks or months, subject to quality and operational readiness. The service would still read the selected content. Before any beta, obtain counsel review of lawful basis, potentially sensitive data, notice, assessment, processor terms, retention, transfers and applicable reporting duties. [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng/) · [Digital Services Act](https://eur-lex.europa.eu/eli/reg/2022/2065/oj/eng/)
 
-## Cloud package estimates
+## Cloud beta costs
 
-Illustrative model cost using Claude Haiku 4.5 list rates of **$1 per million input tokens and $5 per million output tokens**. At 600 text/input tokens and 100 output tokens, one text check is **$0.0011**. A 1000 × 1000 image adds about 1,300 tokens, making one image check **$0.0024**. This assumes one call per item, a bounded rule prompt and structured output. It excludes retries, human review, hosting, storage, taxes and payment fees. The prices below are provisional owner-facing examples. [Provider pricing](https://platform.claude.com/docs/en/about-claude/pricing) · [Image token calculation](https://platform.claude.com/docs/en/build-with-claude/vision)
-
-| Owner package | Hard monthly check cap | Model cost at cap (70% images / all images) | Illustrative owner price per month |
-| --- | ---: | ---: | ---: |
-| Free beta | 250 | $0.50 / $0.60 | $0 |
-| Up to 50 members | 1,000 | $2.01 / $2.40 | $9 |
-| Up to 200 members | 4,000 | $8.04 / $9.60 | $29 |
-| Up to 500 members | 10,000 | $20.10 / $24.00 | $69 |
-
-Use both a hard check cap and spending reservations. In beta, measure usage, actual billed costs and reviewer workload before setting package prices. Use the same evaluation and usage measurements to decide when EU self-hosting is viable.
+Use direct TypeSafe Jev. TypeSafe lists $0.042 per million input tokens and free output tokens. Aggregate provider-reported usage by UTC date, community, check type, model and verdict category. A request without reported usage must be visible as unpriced. Discard request content and the raw provider response after the decision. [TypeSafe pricing](https://typesafe.ai/pricing) · [TypeSafe data retention](https://help.typesafe.ai/articles/5974925716-how-is-submitted-data-used-or-retained)

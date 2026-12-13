@@ -62,6 +62,13 @@ enum Command {
         /// Account id.
         account: String,
     },
+    /// Aggregate community cloud review usage and cost by UTC day.
+    CommunityCloudCosts {
+        #[arg(long)]
+        community: Option<String>,
+        #[arg(long)]
+        since: chrono::NaiveDate,
+    },
     /// State of the check providers (Sightengine, Jev, CSAM lookups); `--probe` asks them now.
     Providers {
         #[arg(long)]
@@ -528,6 +535,14 @@ async fn main() -> anyhow::Result<()> {
                     .await
                     .map_err(|e| anyhow::anyhow!(e.detail))?
             )
+        }
+        Command::CommunityCloudCosts { community, since } => {
+            for row in
+                socialhub_server::community_review::cost_report(&state, community.as_deref(), since)
+                    .await?
+            {
+                println!("{row}");
+            }
         }
         Command::Providers { probe } => println!(
             "{}",

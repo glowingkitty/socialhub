@@ -15,6 +15,7 @@ mod chat_media_retirement;
 pub mod community;
 pub mod community_catalog;
 pub mod community_quorum;
+pub mod community_review;
 mod connection_codes;
 mod contact_buckets;
 mod contact_discovery;
