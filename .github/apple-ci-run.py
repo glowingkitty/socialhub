@@ -8,6 +8,7 @@ import sys
 
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
+        "CommunityReviewUITests/testCommunityReviewDisclosureAndSave",
         "ChatsUITests/testComposerDocksToTheSoftwareKeyboard",
         "CrosspostUITests/testOwnPostDetailsShowsAccountPlatformOpenAndUnfinishedDelivery",
         "LoginFormUITests/testProfileImageOpensLoginAndBackKeepsDraft",
@@ -19,6 +20,7 @@ EARLY_UI_TESTS = {
         "ChatMediaUITests/testMessageActionsReplyPinAndScreenshot",
     ],
     "SocialHubMacUITests": [
+        "CommunityReviewUITests/testCommunityReviewDisclosureAndSave",
         "ProfileSheetLoginUITests/testProfileImageOpensLoginAndBackKeepsDraft",
         "AddContactUITests/testPeoplePlusOpensTheContactSheetDirectly",
     ],

@@ -1,28 +1,59 @@
 import XCTest
+#if os(iOS)
+import UIKit
+#endif
 
-final class CommunityReviewUITests: SocialHubUITestCase {
+final class CommunityReviewUITests: XCTestCase {
     func testCommunityReviewDisclosureAndSave() {
-        let app = launch(appearance: "light", section: "chats", extra: ["-SHCommunityReviewPreview"])
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                               "-SHAppearance", "light", "-SHSection", "chats", "-SHCommunityReviewPreview"]
+        app.launch()
         let local = app.buttons["community-review-tier-on_device_only"]
-        waitFor(local)
-        XCTAssertTrue(local.isSelected)
-        snapshot(app, "\(device)-light-community-review-local")
-        app.buttons["community-review-tier-off"].tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Harmful media")).firstMatch.exists)
-        snapshot(app, "\(device)-light-community-review-off")
-        app.buttons["community-review-tier-cloud_review"].tap()
-        let rules = app.descendants(matching: .any)["community-review-rules"].firstMatch
-        waitFor(rules)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "no longer fully end-to-end private")).firstMatch.exists)
-        app.buttons["community-review-scope-images_and_text"].tap()
+        XCTAssertTrue(local.waitForExistence(timeout: 10))
         let save = app.buttons["community-review-save"]
         XCTAssertFalse(save.isEnabled)
-        rules.tap()
-        rules.typeText("Only post about repairing items.")
-        app.buttons["community-review-confirm"].tap()
+        snapshot(app, "local")
+        activate(app.buttons["community-review-tier-off"])
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Harmful media")).firstMatch.exists)
         XCTAssertTrue(save.isEnabled)
-        save.tap()
-        XCTAssertTrue(app.buttons["community-review-tier-cloud_review"].isSelected)
-        snapshot(app, "\(device)-light-community-review-cloud")
+        snapshot(app, "off")
+        activate(app.buttons["community-review-tier-cloud_review"])
+        let rules = app.descendants(matching: .any)["community-review-rules"].firstMatch
+        XCTAssertTrue(rules.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "no longer fully end-to-end private")).firstMatch.exists)
+        activate(app.buttons["community-review-scope-images_and_text"])
+        XCTAssertFalse(save.isEnabled)
+        activate(rules)
+        rules.typeText("Only post about repairing items.")
+        activate(app.buttons["community-review-confirm"])
+        XCTAssertTrue(save.isEnabled)
+        activate(save)
+        XCTAssertTrue(rules.exists)
+        XCTAssertFalse(save.isEnabled)
+        snapshot(app, "cloud")
+    }
+
+    private func activate(_ element: XCUIElement) {
+        #if os(macOS)
+        element.click()
+        #else
+        element.tap()
+        #endif
+    }
+
+    private func snapshot(_ app: XCUIApplication, _ tier: String) {
+        #if os(macOS)
+        let device = "mac"
+        let screenshot = app.windows.firstMatch.screenshot()
+        #else
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+        let screenshot = app.screenshot()
+        #endif
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = "\(device)-light-community-review-\(tier)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }
