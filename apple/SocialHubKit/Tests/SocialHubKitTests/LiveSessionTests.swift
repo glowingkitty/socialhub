@@ -592,7 +592,9 @@ final class LiveSessionTests: XCTestCase {
                               "interests": draft["interests"], "own": true, "saved": false]
         bridge.stubs["space_create"] = ["space": row]
         let created = try await session.writeSpace(draft)
-        XCTAssertEqual(bridge.args(of: "space_create"), draft)
+        var expectedCreate = draft
+        expectedCreate["save_to_account"] = .bool(true)
+        XCTAssertEqual(bridge.args(of: "space_create"), expectedCreate)
         XCTAssertEqual(created.id, "space-1")
         XCTAssertEqual(created.address, "10 Canal Road")
         XCTAssertEqual(created.interests, ["repair"])
