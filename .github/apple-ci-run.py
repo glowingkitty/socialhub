@@ -9,6 +9,8 @@ import sys
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
         "CommunityReviewUITests/testCommunityReviewDisclosureAndSave",
+        "ProfileSectionsUITests/testContentPagingAndSwitcherScrub",
+        "DetailNavigationUITests/testEdgeSwipeBackFromAProfileToItsSection",
         "ChatsUITests/testComposerDocksToTheSoftwareKeyboard",
         "CrosspostUITests/testOwnPostDetailsShowsAccountPlatformOpenAndUnfinishedDelivery",
         "LoginFormUITests/testProfileImageOpensLoginAndBackKeepsDraft",
