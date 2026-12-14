@@ -448,6 +448,7 @@ manual_options() { # $1 label (iOS|macOS) -> path of the manual ExportOptions pl
   local extension="<key>dev.socialhub.app.notifications</key><string>SocialHub Notifications $1 App Store release $build</string>"
   # The Share Extension (docs/specs/share-extension.md) has its own App ID with the App Group.
   extension+="<key>dev.socialhub.app.share</key><string>SocialHub Share $1 App Store release $build</string>"
+  extension+="<key>dev.socialhub.app.widgets</key><string>SocialHub Widgets $1 App Store release $build</string>"
   if [[ "$1" == iOS && -n "${watch_app:-}" ]]; then
     watch="<key>dev.socialhub.app.watchkitapp</key><string>SocialHub watchOS App Store release $build</string>"
   fi
@@ -486,6 +487,9 @@ export_upload() { # $1 archive name, $2 label
       SOCIALHUB_RELEASE_BUILD="$build" apple/build/asc-release-profiles --bundle-id dev.socialhub.app.share \
         --register --name "SocialHub Share" >> "$out/asc-release-profiles.log" 2>&1 \
         || { sed 's/^/[testflight]   /' "$out/asc-release-profiles.log" | tail -5; die "could not refresh the share extension's release profiles (see $out/asc-release-profiles.log)"; }
+      SOCIALHUB_RELEASE_BUILD="$build" apple/build/asc-release-profiles --bundle-id dev.socialhub.app.widgets \
+        --register --name "SocialHub Widgets" >> "$out/asc-release-profiles.log" 2>&1 \
+        || { sed 's/^/[testflight]   /' "$out/asc-release-profiles.log" | tail -5; die "could not refresh the widget extension's release profiles (see $out/asc-release-profiles.log)"; }
       manual_profiles=1
     fi
     if [[ "$2" == iOS && -n "${watch_app:-}" && "$manual_watch_profile" == 0 ]]; then
