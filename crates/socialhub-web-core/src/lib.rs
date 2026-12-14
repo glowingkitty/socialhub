@@ -2578,6 +2578,28 @@ impl<T: Transport + Clone> Session<T> {
             }
             // What is left of the plan's posting quotas, for the composer's quota line.
             "post_quota" => self.authed(|c| c.post_quota())?,
+            // Paid plans (docs/specs/subscriptions.md "Payments"): the plan, its subscription and
+            // the catalog; every client may read them.
+            "billing_status" => self.authed(|c| c.get("/me/billing"))?,
+            // Checkout and the Stripe portal only from the web app: the Apple apps show the plan
+            // read-only until the owner decides on Apple's payment rules.
+            "billing_checkout" | "billing_portal" | "billing_return" if self.platform != "web" => {
+                bail!("billing_not_in_app")
+            }
+            "billing_checkout" => {
+                let body = json!({"plan": arg(args, "plan")?, "interval": arg(args, "interval")?});
+                self.authed(|c| c.post_json("/billing/checkout", body.clone()))?
+            }
+            "billing_portal" => self.authed(|c| c.post_json("/billing/portal", json!({})))?,
+            // Back from Checkout (`session_id` in the return URL).
+            "billing_return" => {
+                let session = arg(args, "session")?.to_owned();
+                ensure!(
+                    session.starts_with("cs_") && session.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'),
+                    "invalid_session"
+                );
+                self.authed(|c| c.get(&format!("/billing/checkout/{session}")))?
+            }
             "post" => {
                 let text = arg(args, "text")?.to_owned();
                 let audience = arg(args, "audience")?.to_owned();

@@ -169,11 +169,10 @@ struct Row {
     current_period_end: DateTime<Utc>,
     cancel_at_period_end: bool,
     last_payment: Option<String>,
-    event_created: i64,
 }
 async fn rows(c: &mut PgConnection, account: &str) -> Result<Vec<Row>> {
     Ok(sqlx::query_as(
-        "SELECT subscription_id,plan,billing_interval,status,anchor,current_period_end,cancel_at_period_end,last_payment,event_created
+        "SELECT subscription_id,plan,billing_interval,status,anchor,current_period_end,cancel_at_period_end,last_payment
            FROM billing_subscriptions WHERE account_id=$1 ORDER BY current_period_end DESC",
     )
     .bind(account)
