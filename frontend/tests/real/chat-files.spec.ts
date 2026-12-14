@@ -393,16 +393,14 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
     // A PDF is summarised only on request; the summary is shared end-to-end encrypted with the chat.
     const sent = messages(page).locator('.chat-message-row').filter({ has: page.locator('[data-pdf-preview]') }).last();
     await expect(sent).toHaveAttribute('data-message-id', /.+/, { timeout: 60_000 });
-    // Once uploaded: the row is redrawn when the upload finishes, which would close an open menu.
-    await expect(sent.locator('.message-status.sending')).toHaveCount(0, { timeout: 60_000 });
-    const box = (await sent.boundingBox())!;
-    console.log('SUMMARY-DEBUG', JSON.stringify(await page.evaluate(({ x, y }) => ({
-      open: [...document.querySelectorAll('dialog[open], .chat-action-layer')].map((e) => `${e.tagName}.${e.className}|${e.getAttribute('aria-label')}`),
-      hit: (() => { const e = document.elementFromPoint(x, y); return e ? `${e.tagName}.${e.className}` : null; })(),
-    }), { x: box.x + box.width / 2, y: Math.min(box.y + box.height / 2, 700) })), JSON.stringify(box));
-    await sent.click({ button: 'right' });
-    console.log('SUMMARY-DEBUG after', await page.locator('.chat-message-menu').count(), JSON.stringify(await page.locator('.chat-message-menu [data-action]').allTextContents()));
-    await page.locator('.chat-message-menu').getByRole('button', { name: 'Summarize' }).click();
+    // While the files upload, the menu offers only Delete: open it again until Summarize is there.
+    const menu = page.locator('.chat-message-menu');
+    await expect(async () => {
+      if (await menu.count()) await page.keyboard.press('Escape');
+      await sent.click({ button: 'right' });
+      await expect(menu.getByRole('button', { name: 'Summarize' })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 90_000 });
+    await menu.getByRole('button', { name: 'Summarize' }).click();
     await expect(sent).toContainText('The synthetic workshop starts at ten.', { timeout: 60_000 });
     caption.endStep('Summarize the PDF on this device; the summary goes to the chat, encrypted.');
     await recipient.goto('/#chats');
