@@ -75,7 +75,7 @@ explain() { # plain-language hints for known failures in a log
   grep -qiE "No signing certificate|No certificate for team|doesn't have a .*certificate" "$f" \
     && say "hint: no usable signing certificate: the API key needs the Admin role (or Xcode Cloud-managed certificate access) to create one, or sign in to Xcode once"
   if grep -qiE "error:.*(provisioning profile|entitlements).*com\.apple\.security\.application-groups" "$f"; then
-    say "hint: assign group.dev.socialhub.app.notifications to dev.socialhub.app and dev.socialhub.app.notifications in Apple Developer, then regenerate both iOS provisioning profiles"
+    say "hint: assign group.dev.socialhub.app.notifications to dev.socialhub.app, dev.socialhub.app.notifications and dev.socialhub.app.share in Apple Developer, then regenerate their iOS provisioning profiles"
   elif grep -qiE "error:.*(No profiles for|provisioning profile|doesn't (include|support) the .* capability|Automatic signing is (unable|disabled))" "$f"; then
     say "hint: provisioning/capability problem: check the affected App ID and capability in Apple Developer, then regenerate its provisioning profile"
   fi
@@ -444,6 +444,8 @@ manual_options() { # $1 label (iOS|macOS) -> path of the manual ExportOptions pl
   [[ "$1" == macOS ]] && installer="<key>installerSigningCertificate</key><string>3rd Party Mac Developer Installer</string>"
   # The Notification Service Extension (docs/specs/push-notifications.md) has its own App ID.
   local extension="<key>dev.socialhub.app.notifications</key><string>SocialHub Notifications $1 App Store release $build</string>"
+  # The Share Extension (docs/specs/share-extension.md) has its own App ID with the App Group.
+  extension+="<key>dev.socialhub.app.share</key><string>SocialHub Share $1 App Store release $build</string>"
   if [[ "$1" == iOS && -n "${watch_app:-}" ]]; then
     watch="<key>dev.socialhub.app.watchkitapp</key><string>SocialHub watchOS App Store release $build</string>"
   fi
@@ -479,6 +481,9 @@ export_upload() { # $1 archive name, $2 label
       SOCIALHUB_RELEASE_BUILD="$build" apple/build/asc-release-profiles --bundle-id dev.socialhub.app.notifications \
         --register --name "SocialHub Notifications" >> "$out/asc-release-profiles.log" 2>&1 \
         || { sed 's/^/[testflight]   /' "$out/asc-release-profiles.log" | tail -5; die "could not refresh the notification extension's release profiles (see $out/asc-release-profiles.log)"; }
+      SOCIALHUB_RELEASE_BUILD="$build" apple/build/asc-release-profiles --bundle-id dev.socialhub.app.share \
+        --register --name "SocialHub Share" >> "$out/asc-release-profiles.log" 2>&1 \
+        || { sed 's/^/[testflight]   /' "$out/asc-release-profiles.log" | tail -5; die "could not refresh the share extension's release profiles (see $out/asc-release-profiles.log)"; }
       manual_profiles=1
     fi
     if [[ "$2" == iOS && -n "${watch_app:-}" && "$manual_watch_profile" == 0 ]]; then
