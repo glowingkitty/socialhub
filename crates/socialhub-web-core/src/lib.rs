@@ -2581,10 +2581,23 @@ impl<T: Transport + Clone> Session<T> {
             // Paid plans (docs/specs/subscriptions.md "Payments"): the plan, its subscription and
             // the catalog; every client may read them.
             "billing_status" => self.authed(|c| c.get("/me/billing"))?,
-            // Checkout and the Stripe portal only from the web app: the Apple apps show the plan
-            // read-only until the owner decides on Apple's payment rules.
+            // Stripe (Checkout, the portal) only from the web app; the Apple apps sell through
+            // In-App Purchase instead (owner decision, 14 Dec 2026).
             "billing_checkout" | "billing_portal" | "billing_return" if self.platform != "web" => {
                 bail!("billing_not_in_app")
+            }
+            "billing_apple_transaction" if self.platform == "web" => bail!("billing_not_on_web"),
+            // A StoreKit 2 transaction (JWS) after a purchase, a restore or an update: the
+            // server verifies it with Apple and applies the plan; returns the billing status.
+            "billing_apple_transaction" => {
+                let jws = arg(args, "signed_transaction")?.to_owned();
+                ensure!(jws.len() <= 64 * 1024 && jws.split('.').count() == 3, "invalid_transaction");
+                let body = json!({"signed_transaction": jws});
+                self.authed(|c| c.post_json("/billing/apple/transactions", body.clone()))?
+            }
+            // The launch promo's welcome note was shown (once, for every device).
+            "billing_welcome_seen" => {
+                self.authed(|c| c.post_json("/me/billing/welcome-seen", json!({})))?
             }
             "billing_checkout" => {
                 let body = json!({"plan": arg(args, "plan")?, "interval": arg(args, "interval")?});
