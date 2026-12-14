@@ -17,6 +17,8 @@ use std::collections::BTreeSet;
 
 /// Largest image the server decrypts for a check (bigger images are checked by preview).
 const MAX_CHECKED_IMAGE: u64 = 20 * 1024 * 1024;
+/// Keyframes a public video may carry (the apps send 4).
+pub const MAX_KEYFRAMES: usize = 4;
 /// Images per model call (TypeSafe accepts at most 4).
 const IMAGES_PER_CALL: usize = 4;
 
@@ -138,7 +140,7 @@ pub(crate) async fn validate_public_documents(state: &AppState, media: &Value) -
 
 /// Public media: up to eight photos or one video, each a plaintext manifest (the key is
 /// public like the text), exactly matching the referenced uploads. A video brings a poster
-/// frame and up to eight keyframes, all images, so it can be checked without decoding video.
+/// frame and up to four keyframes, all images, so it can be checked without decoding video.
 pub fn valid_public_media(media: &Value, refs: &[String]) -> bool {
     valid_public_media_kind(media, refs, 8, false, true, true)
 }
@@ -207,7 +209,9 @@ fn valid_public_media_kind(
             return false;
         }
         let keyframes = m["keyframes"].as_array().map(Vec::len).unwrap_or(0);
-        if video && (!m["preview"].is_object() || keyframes > 8) {
+        // Clients send four keyframes; each is checked at Sightengine, so more would raise a
+        // video's cost (docs/specs/subscriptions.md "Unit costs").
+        if video && (!m["preview"].is_object() || keyframes > MAX_KEYFRAMES) {
             return false;
         }
         if !video && !m["keyframes"].is_null() {

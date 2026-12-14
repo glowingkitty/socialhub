@@ -629,6 +629,8 @@ async fn create(
         }
         return Ok(Json(json!({"id":d.id})));
     }
+    // Hosting a community needs Plus or higher; joining stays free (owner decision, 14 Dec 2026).
+    crate::quota::require_publishing(&mut tx, &s, &a, "community").await?;
     limits::check(
         &s,
         &[Subject {

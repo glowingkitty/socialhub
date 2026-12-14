@@ -1,12 +1,50 @@
 # Subscriptions and posting limits
 
-Status: **14 Dec 2026. Limits and the launch promo are implemented (section 0) with the tier
-table's numbers (section 3). Prices are decided (owner, 14 Dec 2026) and paid plans run through
-Stripe as merchant of record, sandbox only (section 7). The Apple apps show the plan read-only
-until Apple payments are decided ([apple-payments.md](../reports/apple-payments.md)).** Posting stays free for
-every signed-up account; guests cannot post; the tiers decide limits only. Prices were checked
-on 2026-11-28 (sources at the end). USD amounts are converted at an assumed $1 = €0.86. Amounts
-are excl. VAT unless they say otherwise.
+Status: **14 Dec 2026, owner's final decisions (they replace every earlier price and the "posting
+is free" rule).** Free accounts chat, sync contacts, read, join events and join communities;
+publishing (posts, events, projects) and hosting communities need Plus or higher. Paid plans run
+through Stripe as merchant of record on the web and through Apple In-App Purchase in the iOS,
+iPadOS and macOS apps, with one shared entitlement on the server (section 7). Sandbox only until
+production exists. Prices were checked on 2026-11-28 and 2026-12-14 (sources at the end). USD
+amounts are converted at an assumed $1 = €0.86. Amounts are excl. VAT unless they say otherwise.
+
+### Owner decisions, 14 Dec 2026
+
+**What's free and what's paid: the line is joining vs publishing.**
+
+| | Without account (guest) | Free account | Plus, Pro, Max |
+| --- | --- | --- | --- |
+| 1:1 text chat | ✓ | ✓ | ✓ |
+| Chat with images and files (stored on the server for a limited time, like Signal), group chats | – | ✓ | ✓ |
+| Contact book synced across devices, on-device features (transcription, …) | – | ✓ | ✓ |
+| Reading posts, joining events, joining communities | – | ✓ | ✓ |
+| Replying to posts (text) | – | ✓ (100 a month) | ✓ |
+| **Publishing** public, Met and close-friends posts | – | – | ✓ (tier limits, section 3) |
+| **Creating** events and projects | – | – | ✓ unlimited (anti-spam: 10 new a day each) |
+| **Hosting** (creating) communities | – | – | ✓ |
+| Event planning horizon | – | – | Plus 3 months ahead; Pro and Max 12 months |
+
+**Prices** (gross, VAT included; yearly = two months free):
+
+| | Web (Stripe, merchant of record) | Apps (Apple In-App Purchase) |
+| --- | --- | --- |
+| Plus | €3 a month, €30 a year | €2.99 a month, €29.99 a year |
+| Pro | €5 a month, €50 a year | €4.99 a month, €49.99 a year |
+| Max | €10 a month, €100 a year | €9.99 a month, €99.99 a year |
+
+**Cost rule**: at full use of every included limit, variable costs (moderation, storage,
+bandwidth, checks) stay at or below **57 % of net revenue** (after VAT, the payment provider's
+fees and Apple's commission), monthly and yearly, on both payment paths; at least 43 % is left
+for servers and profit. Section 3 has the table.
+
+**Apple** (decided 14 Dec 2026): the apps sell the same tiers as auto-renewing subscriptions in
+one subscription group (StoreKit 2). Under the EU terms since 1 Oct 2026 an IAP renewal costs 15 %,
+the same as a link-out (alternative processing 20 %), so a link-out saves nothing. Someone who
+pays on the web sees "Manage on the web" in the app and is offered no purchase there; someone who
+pays in the app sees "Manage in the App Store" on the web.
+
+**Nothing is ever deleted** when a plan ends (promo, cancel, downgrade, failed renewal): published
+posts, events and projects stay. Only new publishing is blocked above the plan's limits.
 
 ## 0. What is implemented
 
@@ -150,65 +188,81 @@ than moderation.
 - Replies count as posts of their audience. Text-only private posts are effectively unlimited:
   the cap only stops scripted floods.
 
-## 3. Tiers (limits implemented; prices decided 14 Dec 2026)
+## 3. Tiers and the cost table (decided 14 Dec 2026)
 
-**Owner decision, 14 Dec 2026:** Free €0, Plus €2, Pro €5, Max €10 a month, gross (VAT
-included), with the limits below. Posting stays free on every tier; the tiers only set limits.
-**Yearly plans** for each paid tier: two months free, **Plus €20, Pro €50, Max €100 a year**
-(the default in `SOCIALHUB_BILLING`; to be confirmed by Marco).
+### Limits
 
-Gross prices include VAT. The margin uses German 19 % VAT and Stripe Managed Payments (Stripe as
-merchant of record: 3.5 % of the gross amount) on top of standard EEA cards (1.5 % + €0.25) and
-Stripe Billing (0.7 %). "Cost at full use" assumes every limit is used, the storage
-cap is full and media are viewed as above, and it includes the fixed share.
-
-| | **Free** | **Plus €2** | **Pro €5** | **Max €10** |
+| | **Free** | **Plus** | **Pro** | **Max** |
 | --- | --- | --- | --- | --- |
-| Public posts / month (per day) | 100 (10) | 300 (20) | 1,000 (50) | 2,000 (100) |
-| Public media units / month (per day) | 20 (5) | 50 (10) | 120 (25) | 250 (50) |
-| Met + close-friends posts / month | 300 | 1,000 | 3,000 | 6,000 |
-| Private media items / month (per day) | 150 (30) | 600 (60) | 2,000 (150) | 5,000 (300) |
-| Videos / month (per day), PROPOSED 29 Nov 2026 | 2 (1) | 5 (2) | 15 (3) | 40 (5) |
-| Video minutes / month | 10 | 30 | 120 | 300 |
-| Upload size / month | 1 GB | 5 GB | 20 GB | 50 GB |
-| Storage cap | 5 GB | 25 GB | 75 GB | 200 GB |
-| Net after VAT | €0 | €1.68 | €4.20 | €8.40 |
-| Stripe fees (Managed Payments + card + Billing) | – | €0.36 | €0.54 | €0.82 |
-| **Net revenue** | €0 | **€1.32** | **€3.66** | **€7.58** |
-| Moderation at full use | €0.30 | €0.75 | €1.83 | €3.80 |
-| Storage at cap | €0.07 | €0.33 | €0.98 | €2.60 |
-| Bandwidth + fixed share | €0.06 | €0.10 | €0.15 | €0.30 |
-| **Cost at full use** | **€0.43** | **€1.18** | **€2.96** | **€6.70** |
-| **Margin at full use** | **−€0.43** | **+€0.14 (11 %)** | **+€0.70 (19 %)** | **+€0.88 (12 %)** |
-| Margin, typical use (€0.22) | −€0.22 | +€1.10 | +€3.44 | +€7.36 |
+| Public posts / month (per day) | replies only: 100 (10) | 300 (20) | 1,000 (50) | 2,000 (100) |
+| Public photos / month (per day) | – | 30 (10) | 50 (15) | 110 (30) |
+| Met + close-friends posts / month | replies only: 300 | 1,000 | 3,000 | 6,000 |
+| Private photos and videos / month (per day) | – | 600 (60) | 2,000 (150) | 5,000 (300) |
+| Videos / month (per day), public and private | – | 3 (1) | 5 (2) | 10 (3) |
+| Video minutes / month | – | 9 | 15 | 30 |
+| Events and projects | join only | unlimited, 10 new a day each | same | same |
+| Event planning horizon | – | 3 months | 12 months | 12 months |
+| Communities | join | create and host | same | same |
+| Public profile image checks / month (per day) | 4 (2) | 4 (2) | 4 (2) | 4 (2) |
+| Upload / month (chat attachments included) | 1 GB | 3 GB | 6 GB | 15 GB |
+| Storage cap (everything stored: post media, profile images, chat attachments) | 2 GB | 10 GB | 20 GB | 40 GB |
 
-Yearly (two months free): Plus €20 nets ≈ €15.42 a year after VAT and fees (≈ €1.29 a month),
-Pro €50 ≈ €38.84 (≈ €3.24), Max €100 ≈ €78.03 (≈ €6.50); the €0.25 card fee is paid once a year.
+Earlier numbers (28 Nov 2026) gave Max 40 videos and 250 photos a month, which lost money at full
+use (≈ −€1.41 a month); the table above replaces them. Events and projects no longer count as
+posts; their cover photos and videos count as public media.
 
-**Videos with their own allowance (PROPOSED, needs the owner's confirmation).** A public video
-costs ≈ €0.066 to check (Sightengine, 5 images). Counted on top of the photo units, a month of
-public videos at the cap adds ≈ €0.13 (Free), €0.33 (Plus), €0.99 (Pro) and €2.64 (Max), so
-the cost at full use becomes ≈ €0.56 / €1.51 / €3.95 / €9.34 and the full-use margin of Plus,
-Pro and Max turns slightly negative (−€0.12 / −€0.11 / −€1.41). Typical use stays profitable
-(a typical month has one public video). Options if full use matters: fewer public videos per
-month, or checking a video's poster and one keyframe only (§5, 30 → 15 ops per video).
+### Unit costs (re-checked in the code, 14 Dec 2026)
+
+| What | Cost | From |
+| --- | --- | --- |
+| Public text (post, reply, event, project) | €0.0001 | one Jev call |
+| Public photo | €0.0144 | Jev ≈ 38k tokens (€0.0014) + Sightengine `nudity-2.1,genai` on one variant, 6 ops (€0.013) |
+| Public video | €0.066 | poster + 4 keyframes: 5 × 6 Sightengine ops + Jev. The server now refuses more than 4 keyframes (it allowed 8, which would cost €0.115) |
+| Upload-time AI pre-check (`/media/ai-check`) | counted as the photo or video it checks | it takes the item from the public quota at once; posting that item later is not counted again |
+| Public audio clip | ≈ €0 | transcribed on the server's own CPU (Whistle), text checked like a post |
+| Public profile image check | €0.016 | Jev + Sightengine `genai,nudity-2.1` |
+| Private profile pictures, backgrounds, group photos | €0 | checked on the device only |
+| Met and close-friends media | storage only | end-to-end encrypted, never checked |
+| Storage | €0.013 per GB-month | Hetzner Object Storage × 2 for an offsite copy |
+| Bandwidth | €0.001 per GB | assumed: each uploaded GB is downloaded 10 times |
+
+### Cost at full use and net revenue (per month)
+
+Full use = every monthly limit above used, the storage cap full, events and projects at their
+anti-spam caps (600 a month), every video public. Net = gross ÷ 1.19 (German VAT) minus fees:
+Stripe Managed Payments 3.5 % + EEA card 1.5 % + €0.25 + Billing 0.7 %; Apple 15 % of the price
+without VAT (Small Business Program, and auto-renewals after year one).
+
+| | Free | Plus | Pro | Max |
+| --- | --- | --- | --- | --- |
+| Public text (posts + events + projects) | €0.01 | €0.09 | €0.16 | €0.26 |
+| Public photos | – | €0.43 | €0.72 | €1.58 |
+| Videos | – | €0.20 | €0.33 | €0.66 |
+| Profile image checks | €0.06 | €0.06 | €0.06 | €0.06 |
+| Storage at the cap | €0.03 | €0.13 | €0.26 | €0.52 |
+| Bandwidth | €0.01 | €0.03 | €0.06 | €0.15 |
+| **Cost at full use** | **€0.11** | **€0.94** | **€1.59** | **€3.24** |
+| Net, web monthly (€3 / €5 / €10) | – | €2.10 (45 %) | €3.67 (43 %) | €7.58 (43 %) |
+| Net, web yearly (€30 / €50 / €100), per month | – | €1.94 (49 %) | €3.24 (49 %) | €6.51 (50 %) |
+| Net, app monthly (€2.99 / €4.99 / €9.99) | – | €2.14 (44 %) | €3.56 (45 %) | €7.14 (45 %) |
+| Net, app yearly (€29.99 / €49.99 / €99.99), per month | – | €1.79 (53 %) | €2.98 (54 %) | €5.95 (54 %) |
+
+The percentage is the cost at full use as a share of net; every paid case is below 57 %. The
+tightest case is the app's yearly plan. Typical use (section 1) costs ≈ €0.20 a month. Not in the
+variable costs: the server and database (≈ €0.05 per active account at 1,000 accounts), which come
+out of the remaining 43 %. A Free account costs at most ≈ €0.11 a month (chat attachments expire;
+replies are text only).
 
 Notes:
 
-- **Free** is capped so that the worst case stays below €0.50 per account and month. 1,000
-  heavy free accounts cost Marco at most ≈ €430/month; 1,000 typical ones cost ≈ €220. Guests
-  (no email) cannot post publicly and keep their existing lower limits.
-- **€2 is fee-heavy**: the €0.25 fixed fee plus percentages take 17 % of net. Proposed fixes, in
-  order: an **annual plan at €20/year** (fees ≈ €0.69 a year instead of €3.53, net ≈ €16.12,
-  equal to €1.34/month); SEPA Direct Debit is a flat €0.35 and therefore worse for €2. Premium
-  or non-EEA cards (2.8–3.15 % + €0.25) cut the €2 margin to ≈ €0.18 at full use.
-- **VAT** (decided 14 Dec 2026): Stripe is the merchant of record ("Managed payments"), so Stripe
-  sells to the customer, charges and remits VAT in every country, and handles fraud and
-  disputes. No separate Stripe Tax and no invoicing product. The buyer's VAT rate (17–27 % in
-  the EU) shifts net by up to ±€0.10 on €2; the table uses 19 %.
-- Over-limit behaviour: the composer shows the remaining quota. Uploads over a limit are
-  refused before upload (a new error `quota_exceeded`, with the reset date). Nothing is ever
-  deleted. On a downgrade, existing media stay; only new uploads count against the lower cap.
+- Premium and non-EEA cards (2.8–3.15 % + €0.25) lower the web nets by ≈ €0.05 at €3. Apple's
+  standard 30 % (outside the Small Business Program, first year) would put the app's yearly Plus
+  at ≈ 76 %: enrol in the program before launch (section 7, App Store Connect).
+- VAT: Stripe (merchant of record) and Apple (commissionaire) charge and remit VAT. Rates of
+  17–27 % move the nets by a few cents; the table uses 19 %.
+- Over a limit: the composer shows what is left; the server refuses with 429 `quota_<metric>` and
+  the reset date. A Free account trying to publish gets 402 `plan_required` and the upgrade sheet
+  (section 7, "Clients"). Nothing is deleted on a downgrade.
 
 ## 4. Levers if moderation costs run high
 
@@ -227,36 +281,36 @@ Notes:
    (≈ 26K) or use ≤ 1024 px renditions before real traffic. This does not change cost, but
    failed calls leave posts pending.
 
-## 5. Launch promo (implemented, see section 0)
+## 5. Launch promo (decided 14 Dec 2026)
 
-- The **first 100 accounts** (email-verified signups, guests and staff excluded) get the
-  **Plus (€2) tier free for their first month**: 30 days from verification.
-- Afterwards they fall back to **Free**. Implemented (14 Dec 2026): when the 30 days end, Settings
-  → Plan offers Plus at the normal price ("Your launch gift has ended. Keep Plus for €2 a month.
-  Nothing is charged unless you choose it."). No card was ever taken, so nothing renews by
-  itself; choosing the offer opens a normal Checkout.
-- After the fall-back, media above the Free limits stay readable. Only new uploads are blocked
-  until the account is back under the Free cap or pays.
-- Implemented (owner decision 28 Nov 2026: no extra personal data): `promo_grants` keeps only
-  the account id, the grant time and the expiry, granted in the signup transaction with an
-  atomic counter (`UPDATE … WHERE granted < 100`). There is no per-email or per-device check;
-  the counter is never decremented, so deleting and re-registering cannot raise the total above
-  100. "Staff excluded" is not implemented (no staff flag exists). The composer shows "Plus until
-  <date>, a launch gift."
-- Cost to Marco: at most 100 × €1.18 ≈ **€118** at full use; ≈ €22 for typical use.
+- The **first 100 email-verified accounts get Plus free for their first month**, including those
+  who signed up before 14 Dec 2026: on deployment, accounts that already used up the old promo
+  (when posting was still free) and further verified accounts in signup order, up to 100 in
+  total, get 30 days from that moment; later signups get 30 days from verification. Guests are
+  excluded; the counter is never decremented (deleting and signing up again cannot exceed 100).
+- **Welcome note**, shown once (on the first device that opens the app afterwards): "As one of
+  the first 100, you get Plus free for a month: post, create events, host a community.
+  Afterwards it's €3 a month." (Apple: the App Store price.) Stored as `promo_grants.welcomed_at`.
+- **Reminder** about 7 days before the end: an email (account language) and a note in Settings →
+  Billing. `promo_grants.reminded_at` keeps it to one.
+- **No card is ever taken**, so nothing renews by itself. At the end the account falls back to
+  Free with no charge, and Settings → Billing offers Plus at the normal price.
+- Everything created stays: published posts and events remain. Recurring event series (not built
+  yet, [events-projects.md](events-projects.md)) will stop adding new dates while the organiser
+  has no paid plan, tell the organiser, and resume when they subscribe again.
+- Implementation: `promo_grants` (account, grant, expiry, `welcomed_at`, `reminded_at`); no
+  extra personal data.
+- Cost to Marco: at most 100 × €0.94 ≈ **€94** at full use; ≈ €20 for typical use.
 
 ## 6. Open questions for Marco
 
-1. ~~Tier names and prices~~ decided 14 Dec 2026 (Free / Plus €2 / Pro €5 / Max €10).
-2. Free tier budget: is a worst case of ≈ €0.43 per account and month acceptable?
-3. **Yearly prices**: confirm two months free (Plus €20, Pro €50, Max €100 a year).
-   ~~Merchant of record~~ decided: Stripe Managed Payments.
-4. ~~VAT status~~ handled by Stripe as merchant of record.
-5. Should private media count against tiers at all, beyond storage? It costs only storage.
-6. **Apple payments**: In-App Purchase with the Small Business Program (recommended), or keep
-   the apps read-only ([apple-payments.md](../reports/apple-payments.md)).
+1. ~~Prices, yearly plans, merchant of record, VAT, Apple payments~~ decided 14 Dec 2026.
+2. Replies on Free: text replies stay free (100 public and 300 Met/close-friends a month)
+   so Free accounts can take part in conversations. Confirm, or make replies paid too.
+3. Profile image checks: 4 a month on every plan (each costs ≈ €0.016). Enough?
+4. Should private media count against tiers at all, beyond storage? It costs only storage.
 
-## 7. Payments (Stripe, implemented 14 Dec 2026, sandbox only)
+## 7. Payments (Stripe on the web, Apple in the apps; sandbox only)
 
 Owner decisions (14 Dec 2026): Stripe is the **merchant of record** ("Managed payments" chosen in
 the dashboard of the Stripe account "SocialHub" under Marco's personal organization, separate
@@ -288,7 +342,7 @@ Stripe's page, and no email is sent to Stripe from here.
 - Checks that the webhook endpoint exists with the events below (`--create-webhook
   --secret-file FILE` creates it and writes its signing secret to a new mode-600 file).
 
-Prices come from `SOCIALHUB_BILLING` (`{"prices":{"plus":{"month":200,"year":2000},…},
+Prices come from `SOCIALHUB_BILLING` (`{"prices":{"plus":{"month":300,"year":3000},…},
 "currency":"eur","tax_code":"txcd_10103000","managed_payments":true}`), API version
 `2026-04-22.dahlia` on every request.
 
@@ -302,6 +356,9 @@ Prices come from `SOCIALHUB_BILLING` (`{"prices":{"plus":{"month":200,"year":200
 | `GET /billing/checkout/{cs_…}` | The return from Checkout: reads the session and its subscription from Stripe and applies it at once (only for the account that started it), so the plan shows before the webhook |
 | `POST /billing/portal` | A Customer Portal session (payment method, invoices, change, cancel); 409 `no_subscription` |
 | `POST /billing/webhook` | Stripe's events, see below |
+| `POST /billing/apple/transactions {signed_transaction}` | The app sends a StoreKit 2 transaction (JWS) after a purchase, a restore or a `Transaction.updates` event; verified and applied for the signed-in account (section "Apple") |
+| `POST /billing/apple/notifications` | App Store Server Notifications V2 (`signedPayload`), no account |
+| `POST /me/billing/welcome-seen` | The launch-promo welcome note was shown |
 
 Without keys every payment route answers 503 `billing_unavailable`; plans and status still show.
 Return URLs: `<web>/?settings=plan&checkout=success&session_id={CHECKOUT_SESSION_ID}`,
@@ -333,6 +390,40 @@ a failure answers 500 and Stripe retries.
   event for an erased account queues the cancellation instead of applying. Stripe keeps its own
   records as merchant of record.
 
+### Apple In-App Purchase (server)
+
+- **Products**, one subscription group "SocialHub plans" (levels: Max 1, Pro 2, Plus 3):
+  `dev.socialhub.app.plus.month`, `….plus.year`, `….pro.month`, `….pro.year`, `….max.month`,
+  `….max.year` (`<bundle id>.<plan>.<interval>`). Prices: €2.99 / €4.99 / €9.99 a month and
+  €29.99 / €49.99 / €99.99 a year, Apple's generated local prices elsewhere.
+- **Account link**: the app passes the account id (a UUID) as `appAccountToken` to
+  `Product.purchase`; Apple returns it in every transaction and notification.
+- **Verification**: every JWS (transaction, renewal info, notification) is checked against the
+  Apple Root CA G3 (`certificates/apple_root_ca_g3.pem`): the `x5c` chain (leaf, intermediate,
+  root, Apple's marker extensions), then the ES256 signature, then the bundle id and the
+  environment (`Sandbox` on staging; production accepts only `Production`). With the App Store
+  Server API key configured, the server also reads the subscription's current status
+  (`GET /inApps/v1/subscriptions/{originalTransactionId}`, a JWT signed with the `.p8` key) so a
+  transaction the app sent is checked against Apple's own record.
+- **State** (stored in `billing_subscriptions` with `source = 'apple'`, the id is the
+  `originalTransactionId`), from the newest transaction and renewal info:
+  - revoked (`revocationDate`: refund, Family Sharing revoked) → `canceled`, no plan;
+  - `expiresDate` in the future → `active` (upgrades take effect at once with a new
+    transaction; a downgrade shows as `autoRenewProductId` and applies at the next renewal);
+  - expired but in the billing grace period (`gracePeriodExpiresDate`) → `past_due`, still
+    entitled, "Update your payment method";
+  - expired and in billing retry without grace → `unpaid`, not entitled;
+  - otherwise `canceled`. `autoRenewStatus = 0` → ends at the period's end.
+  Notifications older than the stored one (`signedDate`) are skipped; each `notificationUUID`
+  is handled once (`billing_events`).
+- **One entitlement**: `accounts.plan` is the highest plan of any entitled subscription, Stripe
+  or Apple; `GET /me/billing` names its `source`. A Stripe Checkout is refused (409
+  `subscribed_in_app`) while an Apple subscription is entitled, and the app offers no purchase
+  while a Stripe subscription is (`subscription.source = "stripe"`).
+- Refunds and revocations end the plan at once; nothing is deleted.
+
+### Billing months
+
 ### Billing months
 
 With an entitled subscription, quota months (`quota_usage` `m` rows) start at the monthly
@@ -344,18 +435,23 @@ subscription has ended).
 
 ### Clients
 
-- **Web** (Settings → Plan, `PlansSettings.tsx`): the current plan and its status line, the
-  promo offer, a monthly/yearly toggle ("2 months free"), the four tiers with gross prices and
-  limits, Choose/Switch buttons (Checkout or the confirm page), Manage subscription (portal),
-  "See what's left this month" (`post_quota`), and the notes "Posting is free on every plan" and
-  "Prices include VAT; Stripe sells the subscription as the merchant of record". The return from
-  Stripe opens the page (`?settings=plan`) and confirms the result.
-- **Apple** (`PlansView.swift`): the same page **read-only**: plan, status line, tier limits and
-  what is left; no prices, toggle, offer or buttons, and nothing pointing to the web (Apple
-  guideline 3.1.3; see the report). The core refuses `billing_checkout`, `billing_portal` and
-  `billing_return` outside the web build.
+- **Upgrade sheet, in context only** (web `UpgradeSheet.tsx`, Apple `UpgradeSheet.swift`): when a
+  Free account taps Post with a public audience, Create event, Create project or Create
+  community (or the server answers 402 `plan_required`), a bottom sheet over the blurred app
+  explains what Plus includes and why it costs money ("Every public photo and video is checked
+  for safety, and everything is stored and served from our servers. No ads, no selling data:
+  your plan pays for it."), with a monthly/yearly choice and Continue. Web: Continue opens Stripe
+  Checkout. Apps: Continue starts the StoreKit purchase with Apple's localized price. No
+  banners, no nagging elsewhere.
+- **Settings → Billing** (web `PlansSettings.tsx`, Apple `PlansView.swift`): the current plan and
+  its status, the promo welcome and reminder, usage against the limits, monthly/yearly toggle,
+  the four tiers with prices and limits, Choose/Switch, and Manage: web → the Stripe Customer
+  Portal (payment method, cancel, invoices); apps → Apple's subscription sheet
+  (`manageSubscriptionsSheet`) and Restore purchases. Paid elsewhere: the app shows "Manage on
+  the web" (text, no link or price), the web shows "Manage in the App Store".
 - Core ops: `billing_status`, `billing_checkout {plan, interval}`, `billing_portal`,
-  `billing_return {session}`.
+  `billing_return {session}` (web only), `billing_apple_transaction {signed_transaction}`
+  (apps only), `billing_welcome_seen`.
 
 ### Testing
 
@@ -369,18 +465,23 @@ subscription has ended).
   4242 4242 4242 4242 (success), 4000 0000 0000 0002 (decline), 4000 0000 0000 0341 (attaches,
   renewal fails), cancel, upgrade and downgrade through the portal.
 
-### Setup on staging (Marco)
+### Setup (Marco)
 
-1. Stripe dashboard, **sandbox** of the "SocialHub" account → Developers → API keys: the secret
-   key (`sk_test_…`) and the publishable key (`pk_test_…`).
-2. Developers → Webhooks → Add endpoint: `https://socialhub-api.glowingkitty.com/api/billing/webhook`,
-   API version `2026-04-22.dahlia`, events `checkout.session.completed`,
-   `checkout.session.async_payment_succeeded`, `customer.subscription.created`,
-   `customer.subscription.updated`, `customer.subscription.deleted`,
-   `customer.subscription.paused`, `invoice.paid`, `invoice.payment_failed`; copy its signing
-   secret (`whsec_…`).
-3. Vault KV `socialhub/staging`: `stripe_secret_key`, `stripe_publishable_key`,
-   `stripe_webhook_secret`. Then a staging deploy and `scripts/staging.sh … billing-setup`.
+Secrets never go into chats, voice messages or git; paste them only into Vault on the dev server.
+Sandbox keys live in Vault KV `socialhub/staging`, production keys in `socialhub/production`
+(same key names, read only by the production VM's own Vault policy; the staging token cannot
+read it). `docs/handovers/2026-12-14-payments-setup.md` has the exact commands and where each
+value is found.
+
+1. Stripe (SocialHub's own account, never OpenMates'): sandbox API keys and a webhook endpoint
+   `https://socialhub-api.glowingkitty.com/api/billing/webhook` with the events listed above.
+2. App Store Connect: Paid Apps agreement, banking and tax; Small Business Program; the
+   subscription group and six products above; an App Store Server API key (In-App Purchase);
+   the sandbox notification URL `https://socialhub-api.glowingkitty.com/api/billing/apple/notifications`
+   (Version 2).
+3. Vault keys: `stripe_secret_key`, `stripe_publishable_key`, `stripe_webhook_secret`,
+   `apple_iap_key_id`, `apple_iap_issuer_id`, `apple_iap_private_key` (the `.p8`, base64).
+   Then a staging deploy and `scripts/staging.sh … billing-setup`.
 
 ## Sources (accessed 2026-11-28)
 

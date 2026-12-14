@@ -7,6 +7,7 @@
 //! (subscribe, or change plan through the portal's confirm page), `GET
 //! /billing/checkout/{session}` (return from Checkout), `POST /billing/portal` and
 //! `POST /billing/webhook`.
+pub mod apple;
 pub mod machine;
 pub mod setup;
 pub mod stripe;
@@ -43,6 +44,8 @@ pub struct BillingSettings {
     pub tax_code: String,
     /// Stripe as merchant of record (`managed_payments[enabled]` on Checkout).
     pub managed_payments: bool,
+    /// The apps' In-App Purchase products.
+    pub apple: apple::AppleSettings,
 }
 impl Default for BillingSettings {
     fn default() -> Self {
@@ -51,6 +54,7 @@ impl Default for BillingSettings {
             currency: "eur".into(),
             tax_code: "txcd_10103000".into(),
             managed_payments: true,
+            apple: apple::AppleSettings::default(),
         }
     }
 }
@@ -68,15 +72,16 @@ pub struct Prices {
     pub max: PlanPrice,
 }
 impl Default for Prices {
-    /// Owner decision, 14 Dec 2026: €2 / €5 / €10 a month; yearly is two months free
-    /// (proposed default, to be confirmed).
+    /// Owner decision, 14 Dec 2026 (final): €3 / €5 / €10 a month, yearly two months free
+    /// (€30 / €50 / €100). The apps sell at Apple's nearest price points (€2.99 …), set in App
+    /// Store Connect.
     fn default() -> Self {
         let p = |month| PlanPrice {
             month,
             year: month * 10,
         };
         Self {
-            plus: p(200),
+            plus: p(300),
             pro: p(500),
             max: p(1000),
         }
@@ -106,6 +111,9 @@ pub fn router() -> Router<AppState> {
         .route("/billing/checkout/{session}", get(checkout_return))
         .route("/billing/portal", post(portal))
         .route("/billing/webhook", post(webhook))
+        .route("/billing/apple/transactions", post(apple::transaction))
+        .route("/billing/apple/notifications", post(apple::notification))
+        .route("/me/billing/welcome-seen", post(welcome_seen))
         .route("/development/billing/customer", post(development_customer))
 }
 
@@ -187,6 +195,7 @@ async fn plans_route(State(s): State<AppState>) -> Json<Value> {
 #[derive(sqlx::FromRow)]
 struct Row {
     subscription_id: String,
+    source: String,
     plan: String,
     billing_interval: String,
     status: String,
@@ -197,7 +206,7 @@ struct Row {
 }
 async fn rows(c: &mut PgConnection, account: &str) -> Result<Vec<Row>> {
     Ok(sqlx::query_as(
-        "SELECT subscription_id,plan,billing_interval,status,anchor,current_period_end,cancel_at_period_end,last_payment
+        "SELECT subscription_id,source,plan,billing_interval,status,anchor,current_period_end,cancel_at_period_end,last_payment
            FROM billing_subscriptions WHERE account_id=$1 ORDER BY current_period_end DESC",
     )
     .bind(account)
@@ -244,6 +253,18 @@ pub async fn status(c: &mut PgConnection, s: &AppState, a: &Account) -> Result<V
         Some(r) => machine::anniversary_month(r.anchor, now),
         None => (now, crate::quota::calendar_month_end(now)),
     };
+    let grant: Option<(Option<DateTime<Utc>>,)> = sqlx::query_as(
+        "SELECT welcomed_at FROM promo_grants WHERE account_id=$1 AND expires_at>$2",
+    )
+    .bind(&a.id)
+    .bind(now)
+    .fetch_optional(&mut *c)
+    .await?;
+    // The one-time welcome note of the launch promo, and the reminder in its last 7 days.
+    let welcome = matches!(grant, Some((None,))) && !paying;
+    let promo_ending =
+        promo_until.is_some_and(|end| end - now <= chrono::Duration::days(7)) && !paying;
+    let entitled = decisive(&rows);
     let has_customer: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM billing_customers WHERE account_id=$1)")
             .bind(&a.id)
@@ -252,9 +273,17 @@ pub async fn status(c: &mut PgConnection, s: &AppState, a: &Account) -> Result<V
     Ok(json!({
         "available": available(s),
         "plan": plan.name(),
+        "publishes": plan.publishes(),
         "own_plan": Plan::from_column(&a.plan).name(),
         "promo_until": promo_until.map(|t| t.to_rfc3339()),
+        "welcome": welcome,
+        "promo_ending": promo_ending,
+        // Where the paying subscription was bought: the other side offers no purchase and
+        // points to it ("Manage on the web" / "Manage in the App Store").
+        "source": entitled.map(|r| r.source.as_str()),
+        "apple": {"products": s.settings.billing.apple.products()},
         "subscription": sub.map(|r| json!({
+            "source": r.source,
             "plan": r.plan, "interval": r.billing_interval, "status": r.status,
             "entitled": machine::entitled(&r.status),
             "current_period_end": r.current_period_end.to_rfc3339(),
@@ -271,6 +300,19 @@ async fn mine(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
     Ok(Json(status(&mut c, &s, &a).await?))
+}
+
+/// `POST /me/billing/welcome-seen`: the launch promo's welcome note was shown (once, on any
+/// device).
+async fn welcome_seen(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    sqlx::query(
+        "UPDATE promo_grants SET welcomed_at=now() WHERE account_id=$1 AND welcomed_at IS NULL",
+    )
+    .bind(&a.id)
+    .execute(&s.pool)
+    .await?;
+    Ok(Json(json!({"ok": true})))
 }
 
 #[derive(Deserialize)]
@@ -345,6 +387,11 @@ async fn checkout(
     let customer = customer_of(&mut c, &a.id).await?;
     drop(c);
     if let Some(current) = decisive(&rows) {
+        if current.source == "apple" {
+            // One subscription per person: it is changed where it was bought (owner decision,
+            // 14 Dec 2026). The web shows "Manage in the App Store".
+            return Err(ApiError::new(409, "subscribed_in_app"));
+        }
         if current.plan == plan.name() && current.billing_interval == d.interval {
             return Err(ApiError::new(409, "already_subscribed"));
         }
@@ -532,8 +579,8 @@ async fn link_customer(c: &mut PgConnection, account: &str, customer: &str) -> R
     Ok(())
 }
 
-/// Set `accounts.plan` from the account's subscriptions.
-async fn recompute(c: &mut PgConnection, account: &str) -> Result<Plan> {
+/// Set `accounts.plan` from the account's subscriptions (Stripe and Apple alike).
+pub(crate) async fn recompute(c: &mut PgConnection, account: &str) -> Result<Plan> {
     let rows = rows(c, account).await?;
     let plan = machine::plan_of(
         rows.iter()
@@ -726,8 +773,9 @@ pub async fn maintain(s: &AppState) -> Result<Value> {
     sqlx::query("DELETE FROM billing_events WHERE received_at < now() - interval '60 days'")
         .execute(&s.pool)
         .await?;
+    let reminded = remind_promo_endings(s).await?;
     let Some(stripe) = client(s) else {
-        return Ok(json!({"cancelled": 0}));
+        return Ok(json!({"cancelled": 0, "promo_reminders": reminded}));
     };
     let due: Vec<String> = sqlx::query_scalar(
         "SELECT subscription_id FROM billing_cancellations WHERE next_attempt_at<=now() ORDER BY next_attempt_at LIMIT 20",
@@ -760,13 +808,75 @@ pub async fn maintain(s: &AppState) -> Result<Value> {
     Ok(json!({"cancelled": cancelled}))
 }
 
+/// About 7 days before a launch promo ends, one email (owner decision, 14 Dec 2026): what
+/// happens, that nothing is charged, and the price of Plus. Not for accounts that already pay.
+async fn remind_promo_endings(s: &AppState) -> Result<u64> {
+    let due: Vec<(String, String, Option<String>, DateTime<Utc>)> = sqlx::query_as(
+        "SELECT a.id, a.email, a.language, g.expires_at FROM promo_grants g JOIN accounts a ON a.id=g.account_id
+          WHERE g.reminded_at IS NULL AND a.email IS NOT NULL
+            AND g.expires_at > $1 AND g.expires_at <= $1 + interval '7 days'
+            AND NOT EXISTS (SELECT 1 FROM billing_subscriptions b WHERE b.account_id=a.id
+                            AND b.status IN ('active','trialing','past_due'))
+          ORDER BY g.expires_at LIMIT 50",
+    )
+    .bind(s.now())
+    .fetch_all(&s.pool)
+    .await?;
+    let mut sent = 0;
+    for (account, email, language, ends) in due {
+        // Claim first, so a slow mail provider cannot make two workers send it twice.
+        let claimed = sqlx::query(
+            "UPDATE promo_grants SET reminded_at=now() WHERE account_id=$1 AND reminded_at IS NULL",
+        )
+        .bind(&account)
+        .execute(&s.pool)
+        .await?
+        .rows_affected();
+        if claimed == 0 {
+            continue;
+        }
+        let lang = language.as_deref().map_or("en", crate::i18n::normalize);
+        let (date, price) = promo_words(lang, ends, s.settings.billing.prices.plus.month);
+        let args = [
+            ("product", s.settings.product_name.as_str()),
+            ("date", date.as_str()),
+            ("price", price.as_str()),
+        ];
+        let subject = crate::i18n::t(lang, "email.promoEndingSubject", &args);
+        let body = crate::i18n::t(lang, "email.promoEndingBody", &args);
+        let id = crate::security::uid();
+        let mailbox =
+            json!({"email": email, "subject": subject, "body": body, "kind": "promo_ending"});
+        match crate::api::deliver_email(s, &email, &subject, &body, &id, mailbox).await {
+            Ok(()) => sent += 1,
+            Err(e) => eprintln!("billing: promo reminder email failed: {}", e.detail),
+        }
+    }
+    Ok(sent)
+}
+/// The end date and the monthly Plus price as the email's language writes them.
+fn promo_words(lang: &str, ends: DateTime<Utc>, cents: u64) -> (String, String) {
+    let amount = if cents % 100 == 0 {
+        format!("{}", cents / 100)
+    } else {
+        format!("{}.{:02}", cents / 100, cents % 100)
+    };
+    match lang {
+        "de" => (
+            ends.format("%d.%m.%Y").to_string(),
+            format!("{} €", amount.replace('.', ",")),
+        ),
+        _ => (ends.format("%-d %b %Y").to_string(), format!("€{amount}")),
+    }
+}
+
 /// Account erasure (privacy.rs): queue the account's live subscriptions for cancellation. The
 /// billing rows themselves go with the account.
 pub async fn on_erase(c: &mut PgConnection, account: &str) -> Result<()> {
     sqlx::query(
         "INSERT INTO billing_cancellations(subscription_id)
          SELECT subscription_id FROM billing_subscriptions
-          WHERE account_id=$1 AND status NOT IN ('canceled','incomplete_expired')
+          WHERE account_id=$1 AND source='stripe' AND status NOT IN ('canceled','incomplete_expired')
          ON CONFLICT DO NOTHING",
     )
     .bind(account)

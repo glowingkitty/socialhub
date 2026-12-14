@@ -99,6 +99,14 @@ pub struct Settings {
     pub stripe_webhook_secret: Option<String>,
     /// Stripe's API base (`SOCIALHUB_STRIPE_API_BASE`); tests point it at a local stand-in.
     pub stripe_api_base: String,
+    /// App Store Server API key (In-App Purchase) from Vault (`apple_iap_key_id`,
+    /// `apple_iap_issuer_id`, `apple_iap_private_key`: the `.p8` as PEM or base64). Optional:
+    /// without it, signed transactions are still verified against Apple's root certificate.
+    pub apple_iap_key_id: Option<String>,
+    pub apple_iap_issuer_id: Option<String>,
+    pub apple_iap_private_key: Option<String>,
+    /// The App Store Server API (tests point it at a stand-in; development only).
+    pub apple_iap_api_base: Option<String>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -158,6 +166,10 @@ impl Default for Settings {
             stripe_publishable_key: None,
             stripe_webhook_secret: None,
             stripe_api_base: "https://api.stripe.com".into(),
+            apple_iap_key_id: None,
+            apple_iap_issuer_id: None,
+            apple_iap_private_key: None,
+            apple_iap_api_base: None,
         }
     }
 }
@@ -218,6 +230,10 @@ impl Settings {
         s.stripe_secret_key = env("SOCIALHUB_STRIPE_SECRET_KEY");
         s.stripe_publishable_key = env("SOCIALHUB_STRIPE_PUBLISHABLE_KEY");
         s.stripe_webhook_secret = env("SOCIALHUB_STRIPE_WEBHOOK_SECRET");
+        s.apple_iap_key_id = env("SOCIALHUB_APPLE_IAP_KEY_ID");
+        s.apple_iap_issuer_id = env("SOCIALHUB_APPLE_IAP_ISSUER_ID");
+        s.apple_iap_private_key = env("SOCIALHUB_APPLE_IAP_PRIVATE_KEY");
+        s.apple_iap_api_base = env("SOCIALHUB_APPLE_IAP_API_BASE");
         if let Some(base) = env("SOCIALHUB_STRIPE_API_BASE") {
             s.stripe_api_base = base;
         }

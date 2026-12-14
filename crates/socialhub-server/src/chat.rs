@@ -2155,6 +2155,7 @@ async fn attachment_create(
             return Err(ApiError::new(429, "daily_upload_limit"));
         }
         if d.purpose == "chat" {
+            crate::quota::check_storage(&mut tx, &s, &a, d.size as u64).await?;
             crate::quota::charge(
                 &mut tx,
                 &s,

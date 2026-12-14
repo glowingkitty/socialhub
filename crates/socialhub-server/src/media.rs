@@ -318,7 +318,9 @@ async fn create(
     if used + d.size > daily_upload_allowance(&a) {
         return Err(ApiError::new(429, "daily_upload_limit"));
     }
-    // The plan's monthly upload quota (docs/specs/subscriptions.md), on top of the daily cap.
+    // The plan's storage cap and monthly upload quota (docs/specs/subscriptions.md), on top of
+    // the daily cap.
+    crate::quota::check_storage(&mut tx, &s, &a, d.size as u64).await?;
     crate::quota::charge(
         &mut tx,
         &s,
@@ -586,6 +588,14 @@ async fn ai_check(
         "ai_check_rate_limited",
     )
     .await?;
+    // The check costs what checking the item at posting costs: it takes the item from the
+    // public quota now (Free has none: 402 plan_required), and posting won't count it again.
+    {
+        let mut tx = s.pool.begin().await?;
+        crate::quota::require_publishing(&mut tx, &s, &a, "post").await?;
+        crate::quota::prepay_check(&mut tx, &s, &a, &d.manifest).await?;
+        tx.commit().await?;
+    }
     let result = crate::moderation_flow::ai_check_item(&s, &a.id, &d.manifest).await?;
     Ok(Json(result.unwrap_or_else(|| json!({"ai": null}))))
 }

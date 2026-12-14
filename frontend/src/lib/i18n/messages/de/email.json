@@ -30,5 +30,7 @@
   "noticeDecisionActioned": "Wir haben deinen Antrag geprüft und Maßnahmen ergriffen.",
   "noticeDecisionDismissed": "Wir haben deinen Antrag geprüft und entschieden, den Inhalt nicht zu entfernen.",
   "noticeDecisionWhy": "Begründung: {note}",
-  "noticeDecisionBody": "{outcome}\n\nReferenz: {id}\n\nWenn du nicht einverstanden bist, antworte auf diese E-Mail oder wende dich an eine außergerichtliche Streitbeilegungsstelle nach dem Digital Services Act der EU (Art. 21) oder an ein Gericht.\n"
+  "noticeDecisionBody": "{outcome}\n\nReferenz: {id}\n\nWenn du nicht einverstanden bist, antworte auf diese E-Mail oder wende dich an eine außergerichtliche Streitbeilegungsstelle nach dem Digital Services Act der EU (Art. 21) oder an ein Gericht.\n",
+  "promoEndingSubject": "Dein Gratismonat {product} Plus endet am {date}",
+  "promoEndingBody": "Hallo,\n\ndein Gratismonat {product} Plus, ein Geschenk für unsere ersten 100 Mitglieder, endet am {date}.\n\nDanach ist dein Konto wieder Free: Chats, Kontakte und alles, was du veröffentlicht hast, bleiben. Es wird nichts abgebucht, weil wir nie nach Zahlungsdaten gefragt haben.\n\nWenn du weiter posten, Events erstellen und Communities leiten willst, wähle einen Plan unter Einstellungen → Abo (Plus kostet {price} im Monat)."
 }

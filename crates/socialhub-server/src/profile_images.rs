@@ -281,6 +281,12 @@ async fn check(
             return Err(ApiError::new(503, "image_check_unavailable"));
         }
     }
+    // Each check calls paid providers (≈ €0.016): a small monthly allowance on every plan
+    // (docs/specs/subscriptions.md "Limits").
+    {
+        let mut c = s.pool.acquire().await?;
+        crate::quota::charge(&mut c, &s, &a, &[(crate::limits::Metric::ProfileChecks, 1)]).await?;
+    }
     // 2. Community guidelines (Jev): a profile image is never held for later review. Jev also
     //    reads the photo (AI-generated, explicit, a clear face): the fallback for step 3.
     let verdict = match crate::moderation_flow::check(&s, "profile_image", "", images.clone()).await

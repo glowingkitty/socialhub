@@ -30,5 +30,7 @@
   "noticeDecisionActioned": "We reviewed your request and acted on it.",
   "noticeDecisionDismissed": "We reviewed your request and decided not to remove the content.",
   "noticeDecisionWhy": "Why: {note}",
-  "noticeDecisionBody": "{outcome}\n\nReference: {id}\n\nIf you disagree, reply to this email or contact a dispute settlement body under the EU Digital Services Act (Art. 21), or a court.\n"
+  "noticeDecisionBody": "{outcome}\n\nReference: {id}\n\nIf you disagree, reply to this email or contact a dispute settlement body under the EU Digital Services Act (Art. 21), or a court.\n",
+  "promoEndingSubject": "Your free month of {product} Plus ends on {date}",
+  "promoEndingBody": "Hi,\n\nyour free month of {product} Plus, a gift for our first 100 members, ends on {date}.\n\nAfterwards your account goes back to Free: chats, contacts and everything you published stay. Nothing is charged, because we never asked for payment details.\n\nTo keep posting, creating events and hosting communities, choose a plan in Settings → Billing (Plus is {price} a month)."
 }

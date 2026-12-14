@@ -121,6 +121,11 @@ pub async fn charge(
             .fetch_one(&mut *c)
             .await?;
             if let Some(limit) = limit.filter(|l| q.enabled && used as u64 > *l) {
+                if limit == 0 && !plan.publishes() {
+                    // Free has none of this at all (photos, videos): the upgrade sheet, not a
+                    // "come back tomorrow".
+                    return Err(plan_required(metric.name()));
+                }
                 let before = (used as u64).saturating_sub(amount);
                 return Err(ApiError::new(429, metric.code())
                     .retry_after((end - now).num_seconds().max(1) as u64)
@@ -129,6 +134,134 @@ pub async fn charge(
                         "left": limit.saturating_sub(before), "resets_at": end.to_rfc3339(),
                     })));
             }
+        }
+    }
+    Ok(())
+}
+
+/// 402 `plan_required`: publishing needs Plus or higher (docs/specs/subscriptions.md, owner
+/// decisions 14 Dec 2026). The clients open the upgrade sheet for it.
+pub fn plan_required(what: &str) -> ApiError {
+    ApiError::new(402, "plan_required").with(json!({"needs": "plus", "for": what}))
+}
+
+/// Refuse publishing (`what`: post, event, project, community) for a plan that cannot publish,
+/// when quotas are enforced. Returns the plan in force.
+pub async fn require_publishing(
+    c: &mut PgConnection,
+    s: &AppState,
+    a: &Account,
+    what: &str,
+) -> Result<Plan> {
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    let (plan, _) = effective_plan(c, s, a).await?;
+    if s.settings.limits.quotas.enabled && !plan.publishes() {
+        return Err(plan_required(what));
+    }
+    Ok(plan)
+}
+
+/// Bytes the account stores now: media objects and chat attachments that have not expired.
+pub async fn stored_bytes(c: &mut PgConnection, account: &str) -> Result<u64> {
+    let used: Option<i64> = sqlx::query_scalar(
+        "SELECT ((SELECT COALESCE(SUM(size),0) FROM media_objects WHERE owner_id=$1 AND status<>'expired')
+               + (SELECT COALESCE(SUM(size),0) FROM attachments WHERE owner_id=$1 AND status<>'expired'))::BIGINT",
+    )
+    .bind(account)
+    .fetch_one(&mut *c)
+    .await?;
+    Ok(used.unwrap_or(0).max(0) as u64)
+}
+
+/// Refuse an upload of `adding` bytes that would take the account over its plan's storage cap
+/// (429 `quota_storage`; nothing is deleted, freeing space or a higher plan lets it through).
+pub async fn check_storage(
+    c: &mut PgConnection,
+    s: &AppState,
+    a: &Account,
+    adding: u64,
+) -> Result<()> {
+    let q = &s.settings.limits.quotas;
+    let (plan, _) = effective_plan(c, s, a).await?;
+    let Some(cap) = q.plan(plan).storage_bytes else {
+        return Ok(());
+    };
+    let used = stored_bytes(c, &a.id).await?;
+    if q.enabled && used.saturating_add(adding) > cap {
+        return Err(ApiError::new(429, "quota_storage").with(json!({
+            "plan": plan.name(), "limit": cap, "used": used, "left": cap.saturating_sub(used),
+        })));
+    }
+    Ok(())
+}
+
+/// The upload-time AI check (`POST /media/ai-check`) of a public draft's item costs as much as
+/// checking it at posting, so it takes the item from the public quota at once (a photo's units,
+/// or one video) and remembers the object in `quota_prepaid`. Checking the same object again is
+/// free. Returns false when it was already counted.
+pub async fn prepay_check(
+    c: &mut PgConnection,
+    s: &AppState,
+    a: &Account,
+    manifest: &Value,
+) -> Result<bool> {
+    let Some(object) = manifest["object_id"].as_str() else {
+        return Ok(false);
+    };
+    let video = manifest["mime"]
+        .as_str()
+        .is_some_and(|t| t.starts_with("video/"));
+    let (metric, amount) = if video {
+        (Metric::Videos, 1)
+    } else {
+        (Metric::PublicMedia, s.settings.limits.quotas.photo_units)
+    };
+    let fresh = sqlx::query(
+        "INSERT INTO quota_prepaid(object_id,account_id,metric,amount) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",
+    )
+    .bind(object)
+    .bind(&a.id)
+    .bind(metric.name())
+    .bind(amount as i64)
+    .execute(&mut *c)
+    .await?
+    .rows_affected()
+        == 1;
+    if fresh {
+        charge(c, s, a, &[(metric, amount)]).await?;
+    }
+    Ok(fresh)
+}
+
+/// At posting: items of the public payload already counted by `prepay_check` are taken off
+/// `usage` (and their prepaid rows used up).
+pub async fn take_prepaid(
+    c: &mut PgConnection,
+    account: &str,
+    payload: &Value,
+    usage: &mut [(Metric, u64)],
+) -> Result<()> {
+    let ids: Vec<String> = payload["media"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["object_id"].as_str().map(str::to_owned))
+        .collect();
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let taken: Vec<(String, i64)> = sqlx::query_as(
+        "DELETE FROM quota_prepaid WHERE account_id=$1 AND object_id=ANY($2) RETURNING metric,amount",
+    )
+    .bind(account)
+    .bind(&ids)
+    .fetch_all(&mut *c)
+    .await?;
+    for (metric, amount) in taken {
+        if let Some(entry) = usage.iter_mut().find(|(m, _)| m.name() == metric) {
+            entry.1 = entry.1.saturating_sub(amount.max(0) as u64);
         }
     }
     Ok(())
@@ -168,8 +301,13 @@ pub async fn status(c: &mut PgConnection, s: &AppState, a: &Account) -> Result<V
             json!({"month": entry(month, "m", p.month_end), "day": entry(day, "d", p.day_end)}),
         );
     }
+    let stored = stored_bytes(c, &a.id).await?;
     Ok(json!({
         "plan": plan.name(),
+        "publishes": plan.publishes(),
+        "storage": {"limit": quota.storage_bytes, "used": stored,
+                    "left": quota.storage_bytes.map(|l| l.saturating_sub(stored))},
+        "event_days": quota.event_days,
         "own_plan": crate::limits::Plan::from_column(&a.plan).name(),
         "promo_until": promo_until.map(|t| t.to_rfc3339()),
         "enforced": q.enabled,

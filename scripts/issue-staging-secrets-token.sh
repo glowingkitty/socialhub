@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# Vault administrator bootstrap for the SocialHub staging writer on the dev server.
+# Vault administrator bootstrap for a SocialHub secrets writer on the dev server:
+#   scripts/issue-staging-secrets-token.sh              # staging writer (patch socialhub/staging)
+#   scripts/issue-staging-secrets-token.sh production   # production writer: write-only, cannot read
+
 set +x
 set -euo pipefail
 umask 077
 ulimit -c 0
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-config="$HOME/.config/socialhub-staging"
+environment="${1:-staging}"
+[[ $environment == staging || $environment == production ]] || { echo 'usage: scripts/issue-staging-secrets-token.sh [staging|production]' >&2; exit 2; }
+config="$HOME/.config/socialhub-$environment"
 token_file="$config/vault-write-token"
 vault_container="${SOCIALHUB_VAULT_CONTAINER:-vault}"
 
@@ -54,14 +59,19 @@ VAULT_TOKEN="$(vault_admin operator generate-root -decode=- -otp="$otp" <<< "$en
 export VAULT_TOKEN
 unset attempt otp result encoded
 
-vault_admin policy write socialhub-staging-write - < "$root/infra/staging/vault-write-policy.hcl" >/dev/null 2>&1 ||
-  die 'Could not install the staging write policy.'
+vault_admin policy write "socialhub-$environment-write" - < "$root/infra/$environment/vault-write-policy.hcl" >/dev/null 2>&1 ||
+  die "Could not install the $environment write policy."
+if [[ $environment == production ]]; then
+  # The read policy is for the future production VM only; installing it issues no token.
+  vault_admin policy write socialhub-production - < "$root/infra/production/vault-policy.hcl" >/dev/null 2>&1 ||
+    die 'Could not install the production read policy.'
+fi
 tmp="$(mktemp "$config/.vault-write-token.XXXXXXXX")"
-vault_admin token create -orphan -no-default-policy -policy=socialhub-staging-write -period=768h \
-  -display-name=socialhub-staging-writer -format=json 2>/dev/null |
+vault_admin token create -orphan -no-default-policy -policy="socialhub-$environment-write" -period=768h \
+  -display-name="socialhub-$environment-writer" -format=json 2>/dev/null |
   jq -er '.auth.client_token | select(type == "string" and length > 0)' > "$tmp" ||
-  die 'Could not issue the staging write token.'
+  die "Could not issue the $environment write token."
 vault_admin token revoke -self >/dev/null 2>&1 || die 'Vault did not confirm temporary root token revocation.'
 unset VAULT_TOKEN
 ln -- "$tmp" "$token_file"
-printf 'Issued the scoped SocialHub staging write token.\n'
+printf 'Issued the scoped SocialHub %s write token.\n' "$environment"

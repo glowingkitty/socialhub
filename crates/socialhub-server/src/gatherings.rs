@@ -565,6 +565,24 @@ pub async fn with_place(c: &mut PgConnection, id: &str, payload: &Value) -> Resu
     Ok(out)
 }
 
+/// The plan's planning horizon (owner decision, 14 Dec 2026: Plus 3 months, Pro and Max 12):
+/// a public event may not start later than that. 402 `plan_horizon` names the days allowed.
+/// Private events are encrypted, so their apps enforce it.
+pub fn within_horizon(s: &AppState, plan: crate::limits::Plan, payload: &Value) -> Result<()> {
+    let q = &s.settings.limits.quotas;
+    let Some(days) = q.plan(plan).event_days.filter(|_| q.enabled) else {
+        return Ok(());
+    };
+    let starts = payload["starts_at"]
+        .as_str()
+        .and_then(|t| DateTime::parse_from_rfc3339(t).ok())
+        .map(|t| t.with_timezone(&Utc));
+    if starts.is_some_and(|t| t > s.now() + Duration::days(days as i64)) {
+        return Err(ApiError::new(402, "plan_horizon").with(json!({"days": days})));
+    }
+    Ok(())
+}
+
 /// Check an event's time and place (`now` for "not over yet").
 /// `now: None` skips the "not over, not too far ahead" rule (re-indexing a stored revision).
 pub fn event_when(payload: &Value, now: Option<DateTime<Utc>>) -> Result<When> {
@@ -1930,6 +1948,12 @@ async fn item_update(
             return Err(ApiError::invalid("invalid_public_post"));
         }
         valid_public(&old.kind, &d.payload, &d.media_refs)?;
+        if old.kind == "event" {
+            // An organiser whose plan ended may still fix their events (nothing is taken
+            // away), within the Plus horizon.
+            let (plan, _) = crate::quota::effective_plan(&mut tx, &s, &a).await?;
+            crate::gatherings::within_horizon(&s, plan.max(crate::limits::Plan::Plus), &d.payload)?;
+        }
     } else if hd["epoch_id"].is_null() {
         if old.epoch_id.is_some() || old.kind != "event" {
             return Err(ApiError::new(403, "wrong_audience"));

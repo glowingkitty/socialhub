@@ -1808,9 +1808,30 @@ async fn post_create(
         // A met or close-friends post keeps the label inside its encrypted body.
         return Err(ApiError::invalid("paid_partnership_in_body"));
     }
+    // Publishing (root posts, events, projects) needs Plus or higher; Free accounts may reply
+    // (docs/specs/subscriptions.md, owner decisions 14 Dec 2026).
+    let public = h["visibility"] == "public";
+    if kind != "post" || h["parent_id"].as_str().is_none() {
+        let plan = crate::quota::require_publishing(&mut tx, &s, &a, kind).await?;
+        if kind == "event" && public {
+            crate::gatherings::within_horizon(&s, plan, &d.payload)?;
+        }
+    }
     // Monthly and daily quotas of the account's plan; rolled back with the transaction if the
-    // post fails later.
-    let usage = post_usage(&d, h["visibility"] == "public", &s.settings.limits.quotas);
+    // post fails later. Events and projects are unlimited (an anti-spam cap below); only their
+    // media count. Media already counted by the upload-time AI check are not counted again.
+    let mut usage = post_usage(&d, public, &s.settings.limits.quotas);
+    if kind != "post" {
+        usage.retain(|(m, _)| {
+            !matches!(
+                m,
+                crate::limits::Metric::PublicPosts | crate::limits::Metric::PrivatePosts
+            )
+        });
+    }
+    if public {
+        crate::quota::take_prepaid(&mut tx, &a.id, &d.payload, &mut usage).await?;
+    }
     crate::quota::charge(&mut tx, &s, &a, &usage).await?;
     let tier = s.settings.limits.tier(&a);
     let (scope, window, code) = match kind {
