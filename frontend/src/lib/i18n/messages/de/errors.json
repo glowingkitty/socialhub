@@ -104,5 +104,10 @@
   "documentTooLarge": "Dokumente dürfen höchstens 10 MB groß sein.",
   "billingOverdue": "Deine letzte Zahlung ist noch offen. Öffne „Abo verwalten“, um sie zuerst zu begleichen.",
   "billingProvider": "Stripe hat nicht geantwortet. Bitte versuch es gleich noch mal.",
-  "billingAlready": "Das ist schon dein Tarif."
+  "billingAlready": "Das ist schon dein Tarif.",
+  "planRequired": "Veröffentlichen gehört zu Plus.",
+  "subscribedInApp": "Dein Abo wurde im App Store gekauft. Ändere es dort.",
+  "planHorizon": "Mit deinem Abo planst du Events bis zu {days} Tage im Voraus.",
+  "quotaStorage": "Dein Speicher ist voll. Lösch etwas oder wähle ein größeres Abo.",
+  "quotaProfileChecks": "Du hast die Profilbild-Prüfungen für diesen Monat aufgebraucht."
 }

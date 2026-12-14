@@ -856,7 +856,7 @@ async fn remind_promo_endings(s: &AppState) -> Result<u64> {
 }
 /// The end date and the monthly Plus price as the email's language writes them.
 fn promo_words(lang: &str, ends: DateTime<Utc>, cents: u64) -> (String, String) {
-    let amount = if cents % 100 == 0 {
+    let amount = if cents.is_multiple_of(100) {
         format!("{}", cents / 100)
     } else {
         format!("{}.{:02}", cents / 100, cents % 100)

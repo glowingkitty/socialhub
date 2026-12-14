@@ -104,5 +104,10 @@
   "documentTooLarge": "Documents can be up to 10 MB.",
   "billingOverdue": "Your last payment is still open. Open “Manage subscription” to pay it first.",
   "billingProvider": "Stripe didn’t answer. Please try again in a moment.",
-  "billingAlready": "That’s already your plan."
+  "billingAlready": "That’s already your plan.",
+  "planRequired": "Publishing needs Plus.",
+  "subscribedInApp": "Your plan was bought in the App Store. Change it there.",
+  "planHorizon": "Your plan lets you plan events up to {days} days ahead.",
+  "quotaStorage": "Your storage is full. Delete something or choose a bigger plan.",
+  "quotaProfileChecks": "You've used this month's profile photo checks."
 }
