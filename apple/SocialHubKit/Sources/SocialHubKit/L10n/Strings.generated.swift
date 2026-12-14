@@ -3268,6 +3268,12 @@ extension L10n {
         public static var alreadyConnected: String { L10n.string("errors.alreadyConnected", "You’re already connected.") }
         /// The attachment is larger than 4 MiB.
         public static var attachmentTooLarge: String { L10n.string("errors.attachmentTooLarge", "The attachment is larger than 4 MiB.") }
+        /// That’s already your plan.
+        public static var billingAlready: String { L10n.string("errors.billingAlready", "That’s already your plan.") }
+        /// Your last payment is still open. Open “Manage subscription” to pay it first.
+        public static var billingOverdue: String { L10n.string("errors.billingOverdue", "Your last payment is still open. Open “Manage subscription” to pay it first.") }
+        /// Stripe didn’t answer. Please try again in a moment.
+        public static var billingProvider: String { L10n.string("errors.billingProvider", "Stripe didn’t answer. Please try again in a moment.") }
         /// This browser’s local storage is unavailable.
         public static var browserStorageUnavailable: String { L10n.string("errors.browserStorageUnavailable", "This browser’s local storage is unavailable.") }
         /// Calls need everyone in this chat on the current app version. Ask them to update, then try again.
@@ -9756,6 +9762,8 @@ extension L10n {
         public static var groupLegal: String { L10n.string("settings.groupLegal", "Legal") }
         /// Notifications and reminders
         public static var groupNotifications: String { L10n.string("settings.groupNotifications", "Notifications and reminders") }
+        /// Plan
+        public static var groupPlan: String { L10n.string("settings.groupPlan", "Plan") }
         /// Privacy and security
         public static var groupPrivacy: String { L10n.string("settings.groupPrivacy", "Privacy and security") }
         /// Request removal of content
@@ -9858,6 +9866,112 @@ extension L10n {
         public static var pin: String { L10n.string("settings.pin", "PIN") }
         /// The PINs don’t match.
         public static var pinsDiffer: String { L10n.string("settings.pinsDiffer", "The PINs don’t match.") }
+        /// Free
+        public static var planFree: String { L10n.string("settings.planFree", "Free") }
+        /// Max
+        public static var planMax: String { L10n.string("settings.planMax", "Max") }
+        /// Plus
+        public static var planPlus: String { L10n.string("settings.planPlus", "Plus") }
+        /// Pro
+        public static var planPro: String { L10n.string("settings.planPro", "Pro") }
+        /// Billing period
+        public static var plansBilling: String { L10n.string("settings.plansBilling", "Billing period") }
+        /// Your plan is up to date.
+        public static var plansChangeDone: String { L10n.string("settings.plansChangeDone", "Your plan is up to date.") }
+        /// Checkout cancelled. Nothing was charged.
+        public static var plansCheckoutCancelled: String { L10n.string("settings.plansCheckoutCancelled", "Checkout cancelled. Nothing was charged.") }
+        /// Welcome to {plan}! Your new limits apply now.
+        public static func plansCheckoutDone(plan: String) -> String { L10n.format("settings.plansCheckoutDone", "Welcome to %1$@! Your new limits apply now.", [L10n.Arg.string(plan)]) }
+        /// Thanks! Your plan switches as soon as Stripe confirms the payment.
+        public static var plansCheckoutPending: String { L10n.string("settings.plansCheckoutPending", "Thanks! Your plan switches as soon as Stripe confirms the payment.") }
+        /// Choose {plan}
+        public static func plansChoose(plan: String) -> String { L10n.format("settings.plansChoose", "Choose %1$@", [L10n.Arg.string(plan)]) }
+        /// Compare plans
+        public static var plansCompare: String { L10n.string("settings.plansCompare", "Compare plans") }
+        /// You’re on {plan}
+        public static func plansCurrent(plan: String) -> String { L10n.format("settings.plansCurrent", "You’re on %1$@", [L10n.Arg.string(plan)]) }
+        /// Ends on {date}. You keep it until then.
+        public static func plansEnds(date: String) -> String { L10n.format("settings.plansEnds", "Ends on %1$@. You keep it until then.", [L10n.Arg.string(date)]) }
+        /// That didn’t work. Please try again.
+        public static var plansError: String { L10n.string("settings.plansError", "That didn’t work. Please try again.") }
+        /// {amount} GB a month
+        public static func plansGibPerMonth(amount: String) -> String { L10n.format("settings.plansGibPerMonth", "%1$@ GB a month", [L10n.Arg.string(amount)]) }
+        /// Launch gift until {date}
+        public static func plansGiftUntil(date: String) -> String { L10n.format("settings.plansGiftUntil", "Launch gift until %1$@", [L10n.Arg.string(date)]) }
+        /// Hide what’s left
+        public static var plansHideLeft: String { L10n.string("settings.plansHideLeft", "Hide what’s left") }
+        /// {left} of {limit} left
+        public static func plansLeftOf(left: String, limit: String) -> String { L10n.format("settings.plansLeftOf", "%1$@ of %2$@ left", [L10n.Arg.string(left), L10n.Arg.string(limit)]) }
+        /// Left until {date}
+        public static func plansLeftTitle(date: String) -> String { L10n.format("settings.plansLeftTitle", "Left until %1$@", [L10n.Arg.string(date)]) }
+        /// Private photos and videos
+        public static var plansLimitPrivateMedia: String { L10n.string("settings.plansLimitPrivateMedia", "Private photos and videos") }
+        /// Met and close-friends posts
+        public static var plansLimitPrivatePosts: String { L10n.string("settings.plansLimitPrivatePosts", "Met and close-friends posts") }
+        /// Public photos
+        public static var plansLimitPublicMedia: String { L10n.string("settings.plansLimitPublicMedia", "Public photos") }
+        /// Public posts
+        public static var plansLimitPublicPosts: String { L10n.string("settings.plansLimitPublicPosts", "Public posts") }
+        /// Uploads
+        public static var plansLimitUploadBytes: String { L10n.string("settings.plansLimitUploadBytes", "Uploads") }
+        /// Video minutes
+        public static var plansLimitVideoMinutes: String { L10n.string("settings.plansLimitVideoMinutes", "Video minutes") }
+        /// Videos
+        public static var plansLimitVideos: String { L10n.string("settings.plansLimitVideos", "Videos") }
+        /// Loading plans…
+        public static var plansLoading: String { L10n.string("settings.plansLoading", "Loading plans…") }
+        /// Manage subscription
+        public static var plansManage: String { L10n.string("settings.plansManage", "Manage subscription") }
+        /// Payment method, invoices and cancelling are on Stripe’s page.
+        public static var plansManageNote: String { L10n.string("settings.plansManageNote", "Payment method, invoices and cancelling are on Stripe’s page.") }
+        /// {month} ({day} a day)
+        public static func plansMonthAndDay(month: String, day: String) -> String { L10n.format("settings.plansMonthAndDay", "%1$@ (%2$@ a day)", [L10n.Arg.string(month), L10n.Arg.string(day)]) }
+        /// Monthly
+        public static var plansMonthly: String { L10n.string("settings.plansMonthly", "Monthly") }
+        /// {count, plural, one {# month free} other {# months free}}
+        public static func plansMonthsFree(count: Int) -> String { L10n.plural("settings.plansMonthsFree", count: count, english: L10n.Forms(one: "%1$lld month free", other: "%1$lld months free"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// No limit
+        public static var plansNoLimit: String { L10n.string("settings.plansNoLimit", "No limit") }
+        /// Keep Plus for {price} a month. Nothing is charged unless you choose it.
+        public static func plansOfferBody(price: String) -> String { L10n.format("settings.plansOfferBody", "Keep Plus for %1$@ a month. Nothing is charged unless you choose it.", [L10n.Arg.string(price)]) }
+        /// Get Plus
+        public static var plansOfferButton: String { L10n.string("settings.plansOfferButton", "Get Plus") }
+        /// Your launch gift has ended
+        public static var plansOfferTitle: String { L10n.string("settings.plansOfferTitle", "Your launch gift has ended") }
+        /// Opening Stripe…
+        public static var plansOpening: String { L10n.string("settings.plansOpening", "Opening Stripe…") }
+        /// Your last payment didn’t go through. Update your payment method to keep your plan.
+        public static var plansPaymentFailed: String { L10n.string("settings.plansPaymentFailed", "Your last payment didn’t go through. Update your payment method to keep your plan.") }
+        /// {amount} a day
+        public static func plansPerDay(amount: String) -> String { L10n.format("settings.plansPerDay", "%1$@ a day", [L10n.Arg.string(amount)]) }
+        /// {amount} a month
+        public static func plansPerMonth(amount: String) -> String { L10n.format("settings.plansPerMonth", "%1$@ a month", [L10n.Arg.string(amount)]) }
+        /// Posting is free on every plan. Plans only change how much you can post and upload.
+        public static var plansPostingFree: String { L10n.string("settings.plansPostingFree", "Posting is free on every plan. Plans only change how much you can post and upload.") }
+        /// {price} a month
+        public static func plansPriceMonth(price: String) -> String { L10n.format("settings.plansPriceMonth", "%1$@ a month", [L10n.Arg.string(price)]) }
+        /// {price} a year
+        public static func plansPriceYear(price: String) -> String { L10n.format("settings.plansPriceYear", "%1$@ a year", [L10n.Arg.string(price)]) }
+        /// {price} a month, billed yearly
+        public static func plansPriceYearPerMonth(price: String) -> String { L10n.format("settings.plansPriceYearPerMonth", "%1$@ a month, billed yearly", [L10n.Arg.string(price)]) }
+        /// Your plan and its limits.
+        public static var plansReadOnly: String { L10n.string("settings.plansReadOnly", "Your plan and its limits.") }
+        /// Renews monthly on {date}
+        public static func plansRenewsMonthly(date: String) -> String { L10n.format("settings.plansRenewsMonthly", "Renews monthly on %1$@", [L10n.Arg.string(date)]) }
+        /// Renews yearly on {date}
+        public static func plansRenewsYearly(date: String) -> String { L10n.format("settings.plansRenewsYearly", "Renews yearly on %1$@", [L10n.Arg.string(date)]) }
+        /// See what’s left this month
+        public static var plansSeeLeft: String { L10n.string("settings.plansSeeLeft", "See what’s left this month") }
+        /// Switch to {plan}
+        public static func plansSwitch(plan: String) -> String { L10n.format("settings.plansSwitch", "Switch to %1$@", [L10n.Arg.string(plan)]) }
+        /// Paid plans aren’t open yet. Here’s what each plan will allow.
+        public static var plansUnavailable: String { L10n.string("settings.plansUnavailable", "Paid plans aren’t open yet. Here’s what each plan will allow.") }
+        /// Prices include VAT. Stripe sells the subscription for us as the merchant of record, handles VAT and payment, and may show your local currency at checkout.
+        public static var plansVatNote: String { L10n.string("settings.plansVatNote", "Prices include VAT. Stripe sells the subscription for us as the merchant of record, handles VAT and payment, and may show your local currency at checkout.") }
+        /// Yearly
+        public static var plansYearly: String { L10n.string("settings.plansYearly", "Yearly") }
+        /// Your plan
+        public static var plansYourPlan: String { L10n.string("settings.plansYourPlan", "Your plan") }
         /// {count, plural, one {# person} other {# people}}
         public static func populationCount(count: Int) -> String { L10n.plural("settings.populationCount", count: count, english: L10n.Forms(one: "%1$lld person", other: "%1$lld people"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Profile verified

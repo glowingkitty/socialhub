@@ -4,6 +4,7 @@ import { setContactBackground } from "../demo";
 import { deleteContact, demo, saveContact, saveDemo } from "../demo";
 import { putPhoto } from "../photo-store";
 import { fixtureQuota } from "../post-quota";
+import { fixtureBilling } from "../billing";
 import { curatedFor, demoTagCheck, normalizeTag, splitInterests } from "../interests";
 import { shareUrl } from "../share-link";
 import { profileLinkUrl } from "../profile-link";
@@ -37,6 +38,13 @@ import { fixtureProfilePictures } from "../profile-pictures";
 const demoInvite = { version: 1, email: true };
 export const fixtureBackend: Backend = {
   mode: "fixtures",
+  // The demo shows the plans; paying needs an account on the real backend.
+  billing: {
+    status: async () => fixtureBilling(),
+    checkout: async () => { throw new Error("billing_unavailable"); },
+    portal: async () => { throw new Error("billing_unavailable"); },
+    finish: async () => fixtureBilling(),
+  },
   security: demoSecurity,
   history: demoHistory,
   appLockPin: demoAppLockPin,

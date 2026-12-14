@@ -1130,6 +1130,10 @@ STATES.push(
     measure: [".settings-groups", ".settings-row", ".settings-row .settings-icon"] },
   { id: "settings-legal", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("legal")],
     measure: [".settings-back", ".settings-title", ".menu-legal a"] },
+  // Settings → Plan (14 Dec 2026): the Apple page is read-only (no prices or buy buttons;
+  // native PlansUITests); compare the current-plan card and the tier limits.
+  { id: "settings-plan", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("plan")],
+    measure: [".settings-back", ".settings-title", ".plans-current", ".plans-tier"] },
   { id: "settings-appearance", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("appearance")],
     measure: [".settings-back", ".settings-title", ".settings-page select"] },
   { id: "settings-language-german", hash: "people", devices: composerDevices, explicit: true, fresh: true,

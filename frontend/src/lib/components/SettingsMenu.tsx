@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./SettingsMenu.css";
 import { t } from "#lib/i18n";
 
-export type SettingsIconName = "account" | "privacy" | "security" | "notifications" | "connected" | "appearance" | "storage" | "backups" | "data" | "legal" | "removal" | "about" | "delete";
+export type SettingsIconName = "account" | "plan" | "privacy" | "security" | "notifications" | "connected" | "appearance" | "storage" | "backups" | "data" | "legal" | "removal" | "about" | "delete";
 
 export interface SettingsGroup {
   id: string;
@@ -25,6 +25,8 @@ export interface SettingsGroup {
 const ICON_PATHS: Record<SettingsIconName, string> = {
   // A clock with an arrow running back round it: history you can bring back.
   backups: "M4 12a8 8 0 1 0 2.4-5.7M4 4.5v3.8h3.8M12 8v4.5l3 2",
+  // A star: the plan and its limits.
+  plan: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c.8-3.4 3.6-5.5 7-5.5s6.2 2.1 7 5.5",
   privacy: "M7 10V7.5a5 5 0 0 1 10 0V10M6 10h12v10H6zM12 14v2.5",
   security: "M12 3.5 5 6.5v5c0 4.3 2.9 7.9 7 9 4.1-1.1 7-4.7 7-9v-5zM9 12l2 2 4-4",

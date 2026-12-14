@@ -101,5 +101,8 @@
   "publicPostsUnavailable": "Public posts couldn’t load.",
   "profileLinksLiveOnly": "Profile links open in the live app.",
   "tagNotAllowed": "This tag can’t be used on SocialHub.",
-  "documentTooLarge": "Documents can be up to 10 MB."
+  "documentTooLarge": "Documents can be up to 10 MB.",
+  "billingOverdue": "Your last payment is still open. Open “Manage subscription” to pay it first.",
+  "billingProvider": "Stripe didn’t answer. Please try again in a moment.",
+  "billingAlready": "That’s already your plan."
 }

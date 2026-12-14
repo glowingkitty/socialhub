@@ -81,6 +81,11 @@ const FRIENDLY: Record<string, PlainMessageKey> = {
   pairing_needs_link: "errors.pairingNeedsLink",
   profile_required: "errors.profileRequired",
   transport_failed: "errors.transportFailed",
+  // Paid plans (billing).
+  billing_unavailable: "settings.plansUnavailable",
+  billing_provider_error: "errors.billingProvider",
+  payment_overdue: "errors.billingOverdue",
+  already_subscribed: "errors.billingAlready",
 };
 
 export function errorCode(error: unknown): string {

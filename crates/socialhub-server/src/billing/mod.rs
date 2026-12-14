@@ -106,6 +106,31 @@ pub fn router() -> Router<AppState> {
         .route("/billing/checkout/{session}", get(checkout_return))
         .route("/billing/portal", post(portal))
         .route("/billing/webhook", post(webhook))
+        .route("/development/billing/customer", post(development_customer))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DevelopmentCustomer {
+    customer: String,
+}
+/// Development only (the sandbox end-to-end run): use a customer the test made at Stripe (with a
+/// test clock, to simulate renewals) for this account's next Checkout.
+async fn development_customer(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    crate::api::ApiJson(d): crate::api::ApiJson<DevelopmentCustomer>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    if !(s.settings.development && s.settings.allow_development_fixtures) {
+        return Err(ApiError::unavailable());
+    }
+    if !d.customer.starts_with("cus_") || d.customer.len() > 64 {
+        return Err(ApiError::invalid("invalid_customer"));
+    }
+    let mut c = s.pool.acquire().await?;
+    link_customer(&mut c, &a.id, &d.customer).await?;
+    Ok(Json(json!({"development_only": true})))
 }
 
 /// The Stripe client, when a secret key is configured.

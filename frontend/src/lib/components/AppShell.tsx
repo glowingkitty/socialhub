@@ -100,6 +100,7 @@ import StorageAndData from "./StorageAndData";
 import ChatHistorySettings from "./ChatHistorySettings";
 import BufferSettings from "./BufferSettings";
 import ModerationStatus from "./ModerationStatus";
+import { PlansPage } from "./PlansSettings";
 import { startModerationNotices } from "#lib/moderation-notices";
 import { openAccountSheet } from "#lib/backend/account-sheet";
 import ProfilePage from "#lib/pages/ProfilePage";
@@ -278,11 +279,12 @@ export default function AppShell({
   // `/?settings=security` (a security alert, docs/specs/account-security.md): Settings → Security.
   const settingsLink = page.url.searchParams.get("settings");
   useEffect(() => {
-    if (settingsLink !== "security") return;
+    if (settingsLink !== "security" && settingsLink !== "plan") return;
     const url = new URL(window.location.href);
     url.searchParams.delete("settings");
     window.history.replaceState(window.history.state, "", url);
-    state.settingsGroup = "security";
+    // `plan`: back from Stripe Checkout or the portal (PlansPage reads the rest of the query).
+    state.settingsGroup = settingsLink;
     state.menuOpen = true;
   }, [settingsLink]);
 
@@ -790,6 +792,11 @@ export default function AppShell({
                       onClick={() => setModeration(true)}>{t("settings.moderationStatus")}</button> : null}
                   </>}</SettingsSubpage>,
                 },
+                // Paid plans (docs/specs/subscriptions.md "Payments"): accounts only.
+                ...(backend().billing ? [{
+                  id: "plan", label: t("settings.groupPlan"), icon: "plan" as const,
+                  content: <PlansPage />,
+                }] : []),
                 {
                   id: "privacy", label: t("settings.groupPrivacy"), icon: "privacy",
                   content: <SettingsSubpage>{(diagnostics, setDiagnostics) => diagnostics ? <>

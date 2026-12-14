@@ -24,7 +24,9 @@ case "${2:-}" in
   # Operator check after an APNs change: the test push to one account's Apple devices.
   push-test) command=(run --rm --no-deps server push-test "${@:3}") ;;
   community-cloud-costs) command=(run --rm -T --no-deps server community-cloud-costs "${@:3}") ;;
-  *) echo "usage: scripts/staging.sh CONFIG check|up|build|migrate|deploy|signup-access|erase-test-account|sweep-test-accounts|catalog-import|push-test|community-cloud-costs" >&2; exit 2 ;;
+  # Paid plans: create/update the Stripe sandbox catalog and check the webhook endpoint.
+  billing-setup) command=(run --rm -T --no-deps server billing-setup "${@:3}") ;;
+  *) echo "usage: scripts/staging.sh CONFIG check|up|build|migrate|deploy|signup-access|erase-test-account|sweep-test-accounts|catalog-import|push-test|community-cloud-costs|billing-setup" >&2; exit 2 ;;
 esac
 token_file="${SOCIALHUB_VAULT_TOKEN_FILE:?set SOCIALHUB_VAULT_TOKEN_FILE to a scoped Vault token file}"
 vault_container="${SOCIALHUB_VAULT_CONTAINER:-vault}"
@@ -73,7 +75,12 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
       SOCIALHUB_TELEGRAM_BOT_TOKEN: "telegram_bot_token",
       SOCIALHUB_APNS_KEY_ID: "apns_key_id",
       SOCIALHUB_APNS_TEAM_ID: "apns_team_id",
-      SOCIALHUB_TEST_ACCOUNT_SECRET: "test_account_secret"
+      SOCIALHUB_TEST_ACCOUNT_SECRET: "test_account_secret",
+      # Paid plans (docs/specs/subscriptions.md "Payments"): Stripe SANDBOX keys only; the server
+      # refuses live keys. Without the secret key and the webhook secret, payments stay off.
+      SOCIALHUB_STRIPE_SECRET_KEY: "stripe_secret_key",
+      SOCIALHUB_STRIPE_PUBLISHABLE_KEY: "stripe_publishable_key",
+      SOCIALHUB_STRIPE_WEBHOOK_SECRET: "stripe_webhook_secret"
     } | to_entries[]
     | .key as $name | $data[.value] as $value
     | select(($value | type) == "string" and ($value | length) > 0
@@ -110,5 +117,5 @@ if [[ -n "$apns_ref" ]] && ! grep -q '^SOCIALHUB_APNS_KEY=' "$secrets"; then
   unset apns_pem
 fi
 
-unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_IDENTIFIER_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY SOCIALHUB_SIGHTENGINE_API_USER SOCIALHUB_SIGHTENGINE_API_SECRET SOCIALHUB_ARACHNID_USER SOCIALHUB_ARACHNID_TOKEN SOCIALHUB_TELEGRAM_BOT_TOKEN SOCIALHUB_APNS_KEY SOCIALHUB_APNS_KEY_ID SOCIALHUB_APNS_TEAM_ID SOCIALHUB_TEST_ACCOUNT_SECRET SOCIALHUB_APP_REVIEW_CODE_HASH SOCIALHUB_APP_REVIEW_PASSWORD SOCIALHUB_DIAGNOSTIC_DISCORD_WEBHOOK
+unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_IDENTIFIER_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY SOCIALHUB_SIGHTENGINE_API_USER SOCIALHUB_SIGHTENGINE_API_SECRET SOCIALHUB_ARACHNID_USER SOCIALHUB_ARACHNID_TOKEN SOCIALHUB_TELEGRAM_BOT_TOKEN SOCIALHUB_APNS_KEY SOCIALHUB_APNS_KEY_ID SOCIALHUB_APNS_TEAM_ID SOCIALHUB_TEST_ACCOUNT_SECRET SOCIALHUB_APP_REVIEW_CODE_HASH SOCIALHUB_APP_REVIEW_PASSWORD SOCIALHUB_DIAGNOSTIC_DISCORD_WEBHOOK SOCIALHUB_STRIPE_SECRET_KEY SOCIALHUB_STRIPE_PUBLISHABLE_KEY SOCIALHUB_STRIPE_WEBHOOK_SECRET
 docker compose --env-file "$config" --env-file "$secrets" -f "$root/compose.staging.yaml" "${command[@]}"

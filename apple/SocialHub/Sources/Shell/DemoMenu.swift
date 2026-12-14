@@ -137,7 +137,8 @@ struct DemoMenu: View {
                     closeButton
                 }
                 VStack(spacing: 0) {
-                    ForEach(SettingsGroup.allCases) { item in
+                    // Plan: accounts and the demo; live guests have no plan (web: no `billing`).
+                    ForEach(SettingsGroup.allCases.filter { $0 != .plan || !model.guest.isLive || signedIn }) { item in
                         groupRow(item, last: item == SettingsGroup.allCases.last)
                     }
                 }
@@ -194,6 +195,8 @@ struct DemoMenu: View {
         switch group {
         case .reportProblem:
             ProblemReportView()
+        case .plan:
+            PlansView()
         case .account where moderation:
             VStack(alignment: .leading, spacing: 14) {
                 Button { animate(reduced, Motion.page(reduced:)) { moderation = false } } label: {

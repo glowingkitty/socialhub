@@ -20,10 +20,12 @@ use std::{
 
 const WHSEC: &str = "whsec_test_secret";
 
+/// One request to the stand-in: method, path and form fields.
+type Call = (String, String, Vec<(String, String)>);
 /// What the stand-in was asked, and what it answers for sessions and subscriptions.
 #[derive(Default)]
 struct Calls {
-    log: Vec<(String, String, Vec<(String, String)>)>,
+    log: Vec<Call>,
     sessions: HashMap<String, Value>,
     subscriptions: HashMap<String, Value>,
 }

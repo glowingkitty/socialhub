@@ -8,7 +8,7 @@ import Foundation
 
 public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
     case reportProblem = "report-problem"
-    case account, privacy, security, notifications, connected, appearance, storage, backups, data, legal, removal, about, delete
+    case account, plan, privacy, security, notifications, connected, appearance, storage, backups, data, legal, removal, about, delete
 
     public var id: String { rawValue }
 
@@ -16,6 +16,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .reportProblem: L10n.Settings.reportProblem
         case .account: L10n.Settings.groupAccount
+        case .plan: L10n.Settings.groupPlan
         case .privacy: L10n.Settings.groupPrivacy
         case .security: L10n.Settings.groupSecurity
         case .notifications: L10n.Settings.groupNotifications
@@ -37,6 +38,8 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
     /// Original 24×24 line icons (stroke, round caps), identical to the web's `ICON_PATHS`.
     public var iconPath: String {
         switch self {
+        // A star: the plan and its limits (web SettingsMenu.tsx `plan`).
+        case .plan: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"
         case .account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c.8-3.4 3.6-5.5 7-5.5s6.2 2.1 7 5.5"
         case .privacy: "M7 10V7.5a5 5 0 0 1 10 0V10M6 10h12v10H6zM12 14v2.5"
         case .security: "M12 3.5 5 6.5v5c0 4.3 2.9 7.9 7 9 4.1-1.1 7-4.7 7-9v-5zM9 12l2 2 4-4"

@@ -56,6 +56,7 @@ import { discardVoiceDrafts } from "../voice-session";
 import { dropPush } from "../web-push";
 import type { PushTestWire } from "../push-test";
 import { videoMinutes, type PostQuota } from "../post-quota";
+import type { BillingInterval, BillingStatus, PaidPlan } from "../billing";
 import { shareUrl } from "../share-link";
 import { inviteUrl } from "../invite-link";
 import { profileLinkUrl } from "../profile-link";
@@ -2275,6 +2276,16 @@ const realBackend: Backend = {
   }),
   mode: "real",
   reminders,
+  // Paid plans for email accounts (guests have no plan to buy).
+  get billing() {
+    if (session.phase !== "signed_in" || session.status?.anonymous) return undefined;
+    return {
+      status: () => core<BillingStatus>("billing_status"),
+      checkout: (plan: PaidPlan, interval: BillingInterval) => core<{ url: string; kind: "checkout" | "change" }>("billing_checkout", { plan, interval }),
+      portal: () => core<{ url: string }>("billing_portal"),
+      finish: (session: string) => core<BillingStatus>("billing_return", { session }),
+    };
+  },
   get savedWhere() { return session.phase === "signed_in" ? "to your account" : "in this browser"; },
   get deletedWhere() { return session.phase === "signed_in" ? "from your account" : "from this browser"; },
   get privacy() { return privacy; },

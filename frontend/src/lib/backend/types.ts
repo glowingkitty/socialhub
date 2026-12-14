@@ -700,6 +700,15 @@ export interface Backend {
   readAiProvenance?(file: Blob, signal?: AbortSignal): Promise<import("./media-provenance").AiProvenance | undefined>;
   messageSchedules?: (chat: string) => import("../scheduled-messages").MessageSchedules;
   mode: BackendMode;
+  /** Paid plans (docs/specs/subscriptions.md "Payments"): status and catalog; Checkout and the
+   * Stripe portal are redirects (web only). */
+  billing?: {
+    status(): Promise<import("../billing").BillingStatus | null>;
+    checkout(plan: import("../billing").PaidPlan, interval: import("../billing").BillingInterval): Promise<{ url: string; kind: "checkout" | "change" }>;
+    portal(): Promise<{ url: string }>;
+    /** Back from Checkout: Stripe's session id from the return URL. */
+    finish(session: string): Promise<import("../billing").BillingStatus>;
+  };
   /** The public People directory (accounts; guests and visitors use the public endpoint). */
   directory?: {
     page(near: string | undefined, offset: number): Promise<import("../public-directory").DirectoryPage>;

@@ -63,6 +63,12 @@ x-app: &app
     SOCIALHUB_APNS_KEY: "${SOCIALHUB_APNS_KEY:-}"
     SOCIALHUB_APNS_KEY_ID: "${SOCIALHUB_APNS_KEY_ID:-}"
     SOCIALHUB_APNS_TEAM_ID: "${SOCIALHUB_APNS_TEAM_ID:-}"
+    # Paid plans (docs/specs/subscriptions.md "Payments"): Stripe sandbox keys from Vault
+    # (stripe_secret_key, stripe_publishable_key, stripe_webhook_secret); unset: payments off.
+    SOCIALHUB_STRIPE_SECRET_KEY: "${SOCIALHUB_STRIPE_SECRET_KEY:-}"
+    SOCIALHUB_STRIPE_PUBLISHABLE_KEY: "${SOCIALHUB_STRIPE_PUBLISHABLE_KEY:-}"
+    SOCIALHUB_STRIPE_WEBHOOK_SECRET: "${SOCIALHUB_STRIPE_WEBHOOK_SECRET:-}"
+    SOCIALHUB_BILLING: "${SOCIALHUB_BILLING:-}"
 
 services:
   postgres:
