@@ -7,6 +7,8 @@ import UIKit
 
 extension EnvironmentValues {
     @Entry var chatTextSelection: String? = nil
+    /// The message whose long-press menu is open: its lifted copy replaces it until the menu closes.
+    @Entry var chatMenuMessage: String? = nil
 }
 
 /// The system's selectable text view supplies word handles and the Copy edit menu on touch.

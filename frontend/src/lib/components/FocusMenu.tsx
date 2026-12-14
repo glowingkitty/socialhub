@@ -31,6 +31,7 @@ function visibleArea(): Box {
 function previewCopy(source: HTMLElement, width: number): HTMLElement {
   const copy = source.cloneNode(true) as HTMLElement;
   copy.inert = true;
+  copy.style.removeProperty("visibility");
   copy.style.width = `${width}px`;
   copy.style.margin = "0";
   for (const element of [copy, ...copy.querySelectorAll<HTMLElement>("[id]")]) element.removeAttribute("id");
@@ -140,6 +141,9 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
       node.style.top = `${top}px`;
       node.style.transformOrigin = `${end ? "right" : "left"} ${below ? "top" : "bottom"}`;
     }
+    // The lifted copy replaces the original while the menu is open (no blurred duplicate behind it).
+    const original = messageAnchor ? messageAnchor.bubble.closest<HTMLElement>(".message-row") ?? messageAnchor.bubble : null;
+    original?.style.setProperty("visibility", "hidden");
     place();
     node.querySelector<HTMLElement>("[data-autofocus], [role=menuitem]:not(:disabled), button:not(:disabled)")?.focus({ preventScroll: true });
     // The menu can grow (the emoji search): keep it on screen.
@@ -151,6 +155,7 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
     const scrolled = (event: Event) => { if (!(event.target instanceof Node && node.contains(event.target))) place(); };
     if (messageAnchor) window.addEventListener("scroll", scrolled, true);
     return () => {
+      original?.style.removeProperty("visibility");
       observer.disconnect();
       window.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("resize", place);

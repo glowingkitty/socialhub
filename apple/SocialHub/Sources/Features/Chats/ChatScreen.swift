@@ -127,6 +127,7 @@ struct ChatScreen: View {
             }
         }
         .environment(\.chatTextSelection, textSelection)
+        .environment(\.chatMenuMessage, focusedMessage)
         .animation(Motion.small(reduced: reduced), value: controls)
     }
 
@@ -149,7 +150,8 @@ struct ChatScreen: View {
         return AnyView(MessageBubble(message: message, own: own,
                                      authorName: groupSender ? chatSenderName(model.person(message.authorId)) : nil,
                                      authorColorSlot: groupSender ? chatSenderColors(chat)[message.authorId] : nil,
-                                     maxWidth: width + 1, chat: chat, playInlineVideo: false, quote: quote))
+                                     maxWidth: width + 1, chat: chat, playInlineVideo: false, quote: quote)
+            .environment(\.chatMenuMessage, nil))
     }
 
     private func messageControls(_ panel: MessageControlPanel, chat: Conversation, anchor: CGRect? = nil,
@@ -1340,6 +1342,7 @@ struct ChatSenderAvatar: View {
 /// One message: a bubble with the time, or a sticker standing on its own.
 struct MessageBubble: View {
     @Environment(\.chatTextSelection) private var textSelection
+    @Environment(\.chatMenuMessage) private var menuMessage
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     let message: Message
@@ -1398,6 +1401,7 @@ struct MessageBubble: View {
                 .frame(maxWidth: maxWidth, alignment: own ? .trailing : .leading)
             if !own { Spacer(minLength: 0) }
         }
+        .opacity(menuMessage == message.id ? 0 : 1)
         .environment(\.openURL, OpenURLAction { url in
             // "@Name" runs are links to socialhub-mention://space/<id> (see `messageText`).
             if url.scheme == Self.mentionScheme {
