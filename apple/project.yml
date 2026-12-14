@@ -65,7 +65,7 @@ targets:
     sources:
       - path: SocialHub/Sources
       - path: SocialHub/Resources
-        excludes: ["Legal/**", "FaceModels/**"]
+        excludes: ["Legal/**", "FaceModels/**", "SocialHub.storekit"]
       # Terms of Use and Privacy Policy (copied from docs/legal by scripts/sync-legal.sh),
       # bundled as Legal/<name>.md for LegalDocumentView.
       - path: SocialHub/Resources/Legal
@@ -319,7 +319,7 @@ targets:
     sources:
       - path: SocialHub/Sources
       - path: SocialHub/Resources
-        excludes: ["Legal/**", "FaceModels/**"]
+        excludes: ["Legal/**", "FaceModels/**", "SocialHub.storekit"]
       # Terms of Use and Privacy Policy (copied from docs/legal by scripts/sync-legal.sh),
       # bundled as Legal/<name>.md for LegalDocumentView.
       - path: SocialHub/Resources/Legal
@@ -834,6 +834,9 @@ schemes:
           parallelizable: false
     run:
       config: Debug
+      # StoreKit testing in Xcode: the six plan products in one subscription group, EUR
+      # (docs/specs/subscriptions.md "Apple In-App Purchase"). TestFlight uses the sandbox.
+      storeKitConfiguration: SocialHub/Resources/SocialHub.storekit
   SocialHubWatch:
     build:
       targets:
@@ -858,3 +861,6 @@ schemes:
           parallelizable: false
     run:
       config: Debug
+      # StoreKit testing in Xcode: the six plan products in one subscription group, EUR
+      # (docs/specs/subscriptions.md "Apple In-App Purchase"). TestFlight uses the sandbox.
+      storeKitConfiguration: SocialHub/Resources/SocialHub.storekit

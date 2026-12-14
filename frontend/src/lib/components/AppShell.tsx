@@ -101,6 +101,7 @@ import ChatHistorySettings from "./ChatHistorySettings";
 import BufferSettings from "./BufferSettings";
 import ModerationStatus from "./ModerationStatus";
 import { PlansPage } from "./PlansSettings";
+import { UpgradeHost } from "./UpgradeSheet";
 import { startModerationNotices } from "#lib/moderation-notices";
 import { openAccountSheet } from "#lib/backend/account-sheet";
 import ProfilePage from "#lib/pages/ProfilePage";
@@ -792,9 +793,10 @@ export default function AppShell({
                       onClick={() => setModeration(true)}>{t("settings.moderationStatus")}</button> : null}
                   </>}</SettingsSubpage>,
                 },
-                // Paid plans (docs/specs/subscriptions.md "Payments"): accounts only.
+                // Billing (docs/specs/subscriptions.md "Payments"): accounts only. The id stays
+                // `plan`: Stripe's return URLs open `?settings=plan`.
                 ...(backend().billing ? [{
-                  id: "plan", label: t("settings.groupPlan"), icon: "plan" as const,
+                  id: "plan", label: t("billing.groupBilling"), icon: "plan" as const,
                   content: <PlansPage />,
                 }] : []),
                 {
@@ -1372,6 +1374,9 @@ export default function AppShell({
           </aside>
         </>
       ) : null}
+      {/* Paid plans: the upgrade sheet where a Free account tries to publish, and the launch
+          promo's one-time welcome note (docs/specs/subscriptions.md). */}
+      <UpgradeHost account={signedIn ? demo.me.id : null} />
       {state.composingEvent ? (
         <EventComposer onClose={() => (state.composingEvent = false)}
           onSaved={(id) => openPanel({ kind: "event", id })} />

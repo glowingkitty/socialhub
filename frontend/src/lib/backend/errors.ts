@@ -86,6 +86,10 @@ const FRIENDLY: Record<string, PlainMessageKey> = {
   billing_provider_error: "errors.billingProvider",
   payment_overdue: "errors.billingOverdue",
   already_subscribed: "errors.billingAlready",
+  subscribed_in_app: "errors.subscribedInApp",
+  plan_required: "errors.planRequired",
+  quota_storage: "errors.quotaStorage",
+  quota_profile_checks: "errors.quotaProfileChecks",
 };
 
 export function errorCode(error: unknown): string {
@@ -95,6 +99,14 @@ export function errorCode(error: unknown): string {
 
 export function friendlyError(error: unknown, fallback = t("errors.fallback")): string {
   const code = errorCode(error);
+  // How far ahead the plan lets events start (402 plan_horizon, with its days when the core passes them).
+  if (code.includes("plan_horizon")) return t("errors.planHorizon", { days: horizonDays(error) ?? 92 });
   for (const [key, text] of Object.entries(FRIENDLY)) if (code.includes(key)) return t(text);
   return fallback;
+}
+
+/** The days a 402 `plan_horizon` names, when the error text carries them. */
+export function horizonDays(error: unknown): number | null {
+  const match = /"?days"?\s*[:=]\s*(\d+)/.exec(error instanceof Error ? error.message : String(error));
+  return match ? Number(match[1]) : null;
 }

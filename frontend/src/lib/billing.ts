@@ -1,6 +1,6 @@
 /**
  * Paid plans (`billing_status`, `GET /me/billing`; docs/specs/subscriptions.md "Payments"): the
- * account's plan, its Stripe subscription and the tier catalog, as Settings → Plan shows them.
+ * account's plan, its Stripe subscription and the tier catalog, as Settings → Billing shows them.
  * The server decides the plan from verified Stripe webhooks; this only words what it reports.
  * Checkout and the Customer Portal are Stripe's own pages (redirects); nothing about payment
  * methods passes through this app. The Apple app shows the same page read-only.
@@ -11,11 +11,17 @@ import { formatNumber, locale } from "./i18n/format";
 
 export type BillingInterval = "month" | "year";
 export type PaidPlan = Exclude<QuotaPlan, "free">;
+/** Every counted allowance of a plan: the publishing quotas and the profile photo checks. */
+export type UsageName = QuotaName | "profile_checks";
 export interface CatalogPlan {
   id: QuotaPlan;
   /** Gross prices (VAT included) in cents of the catalog currency. */
   price: { month: number; year: number };
-  limits: Record<QuotaName, { month: number | null; day: number | null }>;
+  limits: Record<QuotaName, { month: number | null; day: number | null }> & { profile_checks?: { month: number | null; day: number | null } };
+  /** Everything the plan may store at once (bytes), when the server's catalog names it. */
+  storage_bytes?: number | null;
+  /** How far ahead an event may start (days), when the catalog names it. */
+  event_days?: number | null;
 }
 export interface BillingCatalog {
   /** Payments can start (Stripe keys configured). */
@@ -25,6 +31,8 @@ export interface BillingCatalog {
   plans: CatalogPlan[];
 }
 export interface BillingSubscription {
+  /** Where it was bought: Stripe on the web or Apple in the apps. */
+  source?: "stripe" | "apple";
   plan: PaidPlan;
   interval: BillingInterval;
   /** Stripe's status: active, trialing, past_due, canceled, unpaid, incomplete… */
@@ -38,8 +46,17 @@ export interface BillingStatus {
   available: boolean;
   /** The plan in force (a launch gift counts). */
   plan: QuotaPlan;
+  /** The plan in force may publish (root posts, events, projects, communities): Plus and higher. */
+  publishes: boolean;
   own_plan: QuotaPlan;
   promo_until: string | null;
+  /** Show the launch promo's one-time welcome note (then `welcomeSeen()`). */
+  welcome: boolean;
+  /** The launch promo ends within 7 days. */
+  promo_ending: boolean;
+  /** Where the paying subscription was bought; the other side offers no purchase. */
+  source: "stripe" | "apple" | null;
+  apple?: { products: unknown[] };
   subscription: BillingSubscription | null;
   quota_month_ends_at: string;
   /** The Stripe portal can open (a customer exists). */
@@ -50,6 +67,9 @@ export interface BillingStatus {
   /** Only on the return from Checkout: complete, open or expired. */
   checkout?: string;
 }
+
+/** Apple's page for changing or cancelling App Store subscriptions. */
+export const APP_STORE_SUBSCRIPTIONS = "https://apps.apple.com/account/subscriptions";
 
 export const PLAN_ORDER: QuotaPlan[] = ["free", "plus", "pro", "max"];
 
@@ -99,25 +119,68 @@ export function limitText(limit: { month: number | null; day: number | null }, u
   return limit.day == null ? month : t("settings.plansMonthAndDay", { month, day: n(limit.day) });
 }
 
-/** The demo's plan page: Free, payments not open (no account to pay with). */
-export function fixtureBilling(): BillingStatus {
+/**
+ * The server's defaults (`limits.rs`) for what the catalog may not list per plan yet: storage
+ * cap and event planning horizon. The catalog's own numbers win when present.
+ */
+const PLAN_EXTRAS: Record<QuotaPlan, { storage: number; eventDays: number | null }> = {
+  free: { storage: 2 * 1024 ** 3, eventDays: null },
+  plus: { storage: 10 * 1024 ** 3, eventDays: 92 },
+  pro: { storage: 20 * 1024 ** 3, eventDays: 366 },
+  max: { storage: 40 * 1024 ** 3, eventDays: 366 },
+};
+export function storageCap(plan: CatalogPlan) {
+  return plan.storage_bytes ?? PLAN_EXTRAS[plan.id].storage;
+}
+/** The event planning horizon in whole months (92 days → 3, 366 → 12); null: no events. */
+export function horizonMonths(plan: CatalogPlan) {
+  const days = plan.event_days ?? PLAN_EXTRAS[plan.id].eventDays;
+  return plan.id === "free" || !days ? null : Math.max(1, Math.round(days / 30.5));
+}
+
+/** Demo states the fixture backend can show (`?demo-plan=free|promo-ending`, kept for the tab). */
+export type DemoPlan = "promo" | "free" | "promo-ending";
+export function demoPlan(): DemoPlan {
+  if (typeof window === "undefined") return "promo";
+  const key = "socialhub.demo-plan";
+  const asked = new URLSearchParams(window.location.search).get("demo-plan");
+  try {
+    if (asked) sessionStorage.setItem(key, asked);
+    const kept = asked ?? sessionStorage.getItem(key);
+    return kept === "free" || kept === "promo-ending" ? kept : "promo";
+  } catch {
+    return asked === "free" || asked === "promo-ending" ? asked : "promo";
+  }
+}
+
+/**
+ * The demo's billing page. Default: Plus on the launch promo, so the demo can publish. `free`:
+ * a Free account (publishing opens the upgrade sheet); `promo-ending`: the promo's last week.
+ * Payments are not open (no account to pay with).
+ */
+export function fixtureBilling(state: DemoPlan = "promo", now = new Date()): BillingStatus {
   const per = (month: number | null, day: number | null) => ({ month, day });
   const gib = 1024 ** 3;
   const limits = (p: number[], m: number[], priv: number, items: number[], v: number[], min: number, up: number) => ({
     public_posts: per(p[0], p[1]), public_media: per(m[0], m[1]), private_posts: per(priv, null),
     private_media: per(items[0], items[1]), videos: per(v[0], v[1]), video_minutes: per(min, null), upload_bytes: per(up * gib, null),
+    profile_checks: per(4, 2),
   });
+  // docs/specs/subscriptions.md section 3 (owner decisions, 14 Dec 2026).
   const plans: CatalogPlan[] = [
-    { id: "free", price: { month: 0, year: 0 }, limits: limits([100, 10], [20, 5], 300, [150, 30], [2, 1], 10, 1) },
-    { id: "plus", price: { month: 200, year: 2000 }, limits: limits([300, 20], [50, 10], 1000, [600, 60], [5, 2], 30, 5) },
-    { id: "pro", price: { month: 500, year: 5000 }, limits: limits([1000, 50], [120, 25], 3000, [2000, 150], [15, 3], 120, 20) },
-    { id: "max", price: { month: 1000, year: 10000 }, limits: limits([2000, 100], [250, 50], 6000, [5000, 300], [40, 5], 300, 50) },
+    { id: "free", price: { month: 0, year: 0 }, limits: limits([100, 10], [0, 0], 300, [0, 0], [0, 0], 0, 1), storage_bytes: 2 * gib, event_days: null },
+    { id: "plus", price: { month: 300, year: 3000 }, limits: limits([300, 20], [30, 10], 1000, [600, 60], [3, 1], 9, 3), storage_bytes: 10 * gib, event_days: 92 },
+    { id: "pro", price: { month: 500, year: 5000 }, limits: limits([1000, 50], [50, 15], 3000, [2000, 150], [5, 2], 15, 6), storage_bytes: 20 * gib, event_days: 366 },
+    { id: "max", price: { month: 1000, year: 10000 }, limits: limits([2000, 100], [110, 30], 6000, [5000, 300], [10, 3], 30, 15), storage_bytes: 40 * gib, event_days: 366 },
   ];
-  const monthEnd = new Date();
+  const monthEnd = new Date(now);
   monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1, 1);
   monthEnd.setUTCHours(0, 0, 0, 0);
+  const promoDays = state === "promo-ending" ? 5 : 20;
+  const promo = state === "free" ? null : new Date(now.getTime() + promoDays * 86_400_000).toISOString();
   return {
-    available: false, plan: "free", own_plan: "free", promo_until: null, subscription: null,
+    available: false, plan: promo ? "plus" : "free", publishes: !!promo, own_plan: "free", promo_until: promo,
+    welcome: false, promo_ending: state === "promo-ending", source: null, subscription: null,
     quota_month_ends_at: monthEnd.toISOString(), manage: false, offer: null,
     catalog: { available: false, currency: "eur", vat_included: true, plans },
   };

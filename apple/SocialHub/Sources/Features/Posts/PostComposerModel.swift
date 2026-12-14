@@ -1136,6 +1136,8 @@ final class PostComposerModel {
             app.guest.signupOpen = true
             return false
         }
+        // Publishing (any audience) needs Plus; the draft stays (docs/specs/subscriptions.md).
+        if !isPreview, !app.mayPublish(.post) { return false }
         if publicAudio {
             // Settings can reset the decision while this composer stays open: read the device copy
             // again (PublicAudioChoice.save updates it on every change).
@@ -1250,7 +1252,10 @@ final class PostComposerModel {
                 }
             } catch {
                 if ComposerCopy.reloadsStanding(error) { Task { await loadStanding() } }
-                if let name = QuotaCopy.quotaError(error) {
+                if let text = PlanStore.shared.handle(error, reason: .post) {
+                    // 402 `plan_required`: the upgrade sheet opens; the draft stays.
+                    self.error = text
+                } else if let name = QuotaCopy.quotaError(error) {
                     // A plan limit: say which one and when it opens again, from the fresh numbers.
                     let fresh = await loadQuota()
                     self.error = QuotaCopy.limitMessage(name, quota: fresh, hasVideo: hasVideo)

@@ -1,5 +1,6 @@
 // The plan page's model and wording (web billing.ts and tests/flows/plans.spec.ts): parsing
-// `billing_status`, the status line and the limit texts.
+// `billing_status`, the status line and the limit texts; the App Store products, where a plan
+// may be bought, and the upgrade sheet's reasons (docs/specs/subscriptions.md section 7).
 import XCTest
 @testable import SocialHubKit
 
@@ -24,7 +25,7 @@ final class BillingTests: XCTestCase {
     }
 
     func testStatusLinesAndLimitTextsMatchTheWeb() {
-        var status = BillingStatus.fixture()
+        var status = BillingStatus.fixture(demo: "free")
         XCTAssertNil(BillingCopy.statusLine(status) { _ in "x" })
         status.promoUntil = Date()
         XCTAssertEqual(BillingCopy.statusLine(status) { _ in "1 Jan" }, "Launch gift until 1 Jan")
@@ -40,5 +41,122 @@ final class BillingTests: XCTestCase {
         XCTAssertEqual(BillingCopy.limitText(BillingLimit(month: 50 * 1_073_741_824, day: nil), gib: true), "50 GB a month")
         XCTAssertEqual(BillingCopy.limitText(BillingLimit(month: nil, day: nil)), "No limit")
         XCTAssertEqual(BillingStatus.fixture().plans.map(\.id), ["free", "plus", "pro", "max"])
+    }
+
+    func testStatusParsesPublishingThePromoAndTheSource() throws {
+        let json = try JSONValue.parse("""
+        {"available":true,"plan":"plus","publishes":true,"own_plan":"free","promo_until":"2027-01-03T10:00:00Z",
+         "welcome":true,"promo_ending":true,"source":"apple",
+         "apple":{"products":["dev.socialhub.app.plus.month","dev.socialhub.app.plus.year"]},
+         "subscription":{"source":"apple","plan":"pro","interval":"month","status":"active","entitled":true,
+           "current_period_end":"2027-01-14T10:30:00Z","cancel_at_period_end":false,"payment_failed":false},
+         "quota_month_ends_at":"2027-01-14T10:30:00Z","manage":false,"offer":null,
+         "catalog":{"available":true,"currency":"eur","plans":[
+           {"id":"free","price":{"month":0,"year":0},"storage_bytes":2147483648,"event_days":null,
+            "limits":{"public_posts":{"month":100,"day":10},"profile_checks":{"month":4,"day":2}}},
+           {"id":"plus","price":{"month":300,"year":3000},"storage_bytes":10737418240,"event_days":92,
+            "limits":{"public_posts":{"month":300,"day":20}}}]}}
+        """)
+        let status = try XCTUnwrap(BillingStatus(json))
+        XCTAssertTrue(status.publishes)
+        XCTAssertTrue(status.welcome)
+        XCTAssertTrue(status.promoEnding)
+        XCTAssertEqual(status.source, "apple")
+        XCTAssertEqual(status.subscription?.source, "apple")
+        XCTAssertEqual(status.appleProducts, ["dev.socialhub.app.plus.month", "dev.socialhub.app.plus.year"])
+        XCTAssertTrue(status.paidInApp)
+        XCTAssertFalse(status.paidOnWeb)
+        XCTAssertTrue(status.offersPurchase)
+        XCTAssertEqual(status.plans[0].limits[.profileChecks], BillingLimit(month: 4, day: 2))
+        XCTAssertEqual(status.plans[0].storageBytes, 2 * 1_073_741_824)
+        XCTAssertNil(status.plans[0].eventDays)
+        XCTAssertEqual(status.plans[1].eventDays, 92)
+        XCTAssertEqual(BillingCopy.eventsText(status.plans[1]), "Unlimited, up to 3 months ahead")
+        XCTAssertEqual(BillingCopy.eventsText(status.plans[0]), "Join")
+        XCTAssertEqual(BillingCopy.communitiesText(status.plans[1]), "Create and host")
+        XCTAssertEqual(BillingCopy.storageText(status.plans[1].storageBytes), "10 GB")
+
+        // An older server without the new fields: posting stays open, the default products.
+        let old = try XCTUnwrap(BillingStatus(try JSONValue.parse(#"{"plan":"free"}"#)))
+        XCTAssertTrue(old.publishes)
+        XCTAssertNil(old.source)
+        XCTAssertEqual(old.appleProducts, ApplePlans.defaultProducts)
+        XCTAssertFalse(old.welcome)
+    }
+
+    func testPaidOnTheWebOffersNoPurchaseInTheApp() {
+        var status = BillingStatus.fixture(demo: "free")
+        XCTAssertFalse(status.publishes)
+        XCTAssertTrue(status.offersPurchase)
+        status.source = "stripe"
+        XCTAssertTrue(status.paidOnWeb)
+        XCTAssertFalse(status.offersPurchase)
+        XCTAssertFalse(status.paidInApp)
+        // Only the subscription names its source (no top-level `source`).
+        status.source = nil
+        status.subscription = BillingSubscription(source: "stripe", plan: "plus", interval: "year", status: "active", entitled: true,
+                                                  currentPeriodEnd: Date(), cancelAtPeriodEnd: false, paymentFailed: false)
+        XCTAssertFalse(status.offersPurchase)
+        XCTAssertEqual(L10n.Billing.manageOnWeb(plan: BillingCopy.planName("plus")), "You pay for Plus on the web. Manage it there.")
+        status.subscription?.source = "apple"
+        XCTAssertTrue(status.offersPurchase)
+        XCTAssertTrue(status.paidInApp)
+    }
+
+    func testTheDemoPublishesLikeTheWebPromo() {
+        let promo = BillingStatus.fixture()
+        XCTAssertEqual(promo.plan, "plus")
+        XCTAssertTrue(promo.publishes)
+        XCTAssertNotNil(promo.promoUntil)
+        XCTAssertFalse(promo.promoEnding)
+        XCTAssertTrue(BillingStatus.fixture(demo: "promo-ending").promoEnding)
+        XCTAssertEqual(BillingStatus.fixture(demo: "free").plan, "free")
+        XCTAssertEqual(BillingStatus.catalogFixture.map(\.eventDays), [0, 92, 366, 366])
+    }
+
+    func testAppleProductIds() {
+        XCTAssertEqual(ApplePlans.defaultProducts, [
+            "dev.socialhub.app.plus.month", "dev.socialhub.app.plus.year", "dev.socialhub.app.pro.month",
+            "dev.socialhub.app.pro.year", "dev.socialhub.app.max.month", "dev.socialhub.app.max.year",
+        ])
+        XCTAssertEqual(ApplePlans.productId(plan: "pro", interval: "year"), "dev.socialhub.app.pro.year")
+        XCTAssertEqual(ApplePlans.productId(plan: "plus", interval: "month", products: ["x.y.plus.month"]), "x.y.plus.month")
+        XCTAssertEqual(ApplePlans.parse("dev.socialhub.app.max.year")?.plan, "max")
+        XCTAssertEqual(ApplePlans.parse("dev.socialhub.app.max.year")?.interval, "year")
+        XCTAssertNil(ApplePlans.parse("dev.socialhub.app.gold.year"))
+        XCTAssertEqual(BillingCopy.chooseLabel("plus", current: "free"), "Choose Plus")
+        XCTAssertEqual(BillingCopy.chooseLabel("max", current: "plus"), "Switch to Max")
+    }
+
+    func testPlanErrorsOpenTheUpgradeSheet() {
+        XCTAssertEqual(UpgradeReason.from(CoreError("402: plan_required"), fallback: .event), .event)
+        XCTAssertEqual(UpgradeReason.from(CoreError("402: plan_horizon"), fallback: .event), .horizon(days: 92))
+        XCTAssertEqual(UpgradeReason.from(CoreError("402: plan_horizon days=366"), fallback: .event), .horizon(days: 366))
+        XCTAssertNil(UpgradeReason.from(CoreError("429: quota_public_posts"), fallback: .post))
+        XCTAssertEqual(UpgradeReason.horizon(days: 92).plan, "pro")
+        XCTAssertEqual(UpgradeReason.post.plan, "plus")
+        XCTAssertEqual(UpgradeReason.post.title, "Posting needs Plus")
+        XCTAssertEqual(UpgradeReason.community.title, "Hosting a community needs Plus")
+        XCTAssertEqual(CoreErrors.message(CoreError("402: plan_required")), L10n.Errors.planRequired)
+        XCTAssertEqual(CoreErrors.message(CoreError("402: plan_horizon")), L10n.Errors.planHorizon(days: "92"))
+        XCTAssertEqual(CoreErrors.message(CoreError("507: quota_storage")), L10n.Errors.quotaStorage)
+        XCTAssertEqual(CoreErrors.message(CoreError("429: quota_profile_checks")), L10n.Errors.quotaProfileChecks)
+        XCTAssertEqual(CoreErrors.message(CoreError("409: subscribed_in_app")), L10n.Errors.subscribedInApp)
+        XCTAssertEqual(ItemCopy.error(CoreError("402: plan_required")), L10n.Errors.planRequired)
+        XCTAssertEqual(ComposerCopy.failure(CoreError("402: plan_required")), L10n.Errors.planRequired)
+    }
+
+    func testQuotaParsesPublishingStorageAndEventDays() throws {
+        let json = try JSONValue.parse("""
+        {"plan":"free","publishes":false,"storage":{"limit":2147483648,"used":1073741824,"left":1073741824},
+         "event_days":null,"quotas":{"profile_checks":{"month":{"limit":4,"used":1,"left":3,"resets_at":"2027-01-01T00:00:00Z"},"day":null}}}
+        """)
+        let quota = try XCTUnwrap(PostQuota(json))
+        XCTAssertFalse(quota.publishes)
+        XCTAssertEqual(quota.storage, StorageQuota(limit: 2_147_483_648, used: 1_073_741_824, left: 1_073_741_824))
+        XCTAssertNil(quota.eventDays)
+        XCTAssertEqual(quota.quotas[.profileChecks]?.month?.left, 3)
+        XCTAssertEqual(QuotaCopy.limitMessage(.profileChecks, quota: quota), L10n.Errors.quotaProfileChecks)
+        XCTAssertEqual(BillingCopy.limitLabel(.profileChecks), "Public profile photo checks")
     }
 }

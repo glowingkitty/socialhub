@@ -708,6 +708,8 @@ export interface Backend {
     portal(): Promise<{ url: string }>;
     /** Back from Checkout: Stripe's session id from the return URL. */
     finish(session: string): Promise<import("../billing").BillingStatus>;
+    /** The launch promo's welcome note was shown (once, on any device). */
+    welcomeSeen(): Promise<void>;
   };
   /** The public People directory (accounts; guests and visitors use the public endpoint). */
   directory?: {

@@ -450,6 +450,12 @@ pub(super) async fn transaction(
     }
     let mut tx = s.pool.begin().await?;
     store(&mut tx, &sub, Some(&a.id)).await?;
+    // The plan was just recomputed: answer with it, not with the one read at sign-in.
+    let mut a = a;
+    a.plan = sqlx::query_scalar("SELECT plan FROM accounts WHERE id=$1")
+        .bind(&a.id)
+        .fetch_one(&mut *tx)
+        .await?;
     let status = super::status(&mut tx, &s, &a).await?;
     tx.commit().await?;
     Ok(Json(status))

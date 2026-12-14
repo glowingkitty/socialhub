@@ -1,0 +1,84 @@
+// The upgrade sheet, in context only (docs/specs/subscriptions.md "Clients"): a Free account's
+// Create event, Create community and Post open it instead of the creation flow; it explains
+// Plus, offers monthly or yearly at the App Store price and Continue starts the purchase. The
+// horizon variant offers Pro. Also the launch promo's welcome note.
+// Screenshots: <device>-light-upgrade-sheet, -upgrade-sheet-yearly, -billing-welcome (web states
+// `upgrade-sheet`, `upgrade-sheet-yearly`, `billing-welcome` in frontend/scripts/apple-reference.mjs).
+//
+// Web counterparts: frontend/src/lib/components/UpgradeSheet.tsx, PlanWelcomeSheet.tsx,
+// frontend/tests/flows/upgrade.spec.ts
+import XCTest
+
+final class UpgradeSheetUITests: SocialHubUITestCase {
+    private func any(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any)[id].firstMatch
+    }
+
+    func testFreeAccountCreatingAnEventGetsTheUpgradeSheet() {
+        let app = launch(section: "events", extra: ["-SHPlanFree"])
+        app.buttons["add-fab"].tap()
+        waitFor(any(app, "upgrade-sheet"))
+        XCTAssertEqual(app.staticTexts["upgrade-title"].label, "Creating events needs Plus")
+        XCTAssertFalse(any(app, "event-composer").exists)
+        XCTAssertTrue(app.staticTexts["300 public posts and 30 photos a month"].exists)
+        XCTAssertTrue(app.staticTexts["3 videos a month"].exists)
+        XCTAssertTrue(any(app, "upgrade-why").exists)
+        XCTAssertTrue(app.buttons["upgrade-interval-month"].isSelected)
+        XCTAssertTrue(app.buttons["upgrade-continue"].exists)
+        app.buttons["upgrade-close"].tap()
+        XCTAssertTrue(any(app, "upgrade-sheet").waitForNonExistence(timeout: 3))
+    }
+
+    func testFreeAccountPostingGetsTheUpgradeSheetAndKeepsTheDraft() {
+        let app = launch(section: "posts", extra: ["-SHPlanFree", "-SHPostPersistence", UUID().uuidString])
+        let field = any(app, "post-text-input")
+        waitFor(field)
+        typeText(into: field, "Hello from Free")
+        app.buttons["share-post"].firstMatch.tap()
+        waitFor(any(app, "upgrade-sheet"))
+        XCTAssertEqual(app.staticTexts["upgrade-title"].label, "Posting needs Plus")
+        app.buttons["upgrade-close"].tap()
+        XCTAssertTrue(any(app, "upgrade-sheet").waitForNonExistence(timeout: 3))
+        XCTAssertEqual(field.value as? String, "Hello from Free")
+    }
+
+    func testTheDemoOnPlusCreatesWithoutTheSheet() {
+        let app = launch(section: "events")
+        app.buttons["add-fab"].tap()
+        waitFor(any(app, "event-composer"))
+        XCTAssertFalse(any(app, "upgrade-sheet").exists)
+    }
+
+    func testUpgradeSheetStates() {
+        var app = launch(extra: ["-SHUpgradeSheet", "post"])
+        waitFor(any(app, "upgrade-sheet"))
+        snapshot(app, "\(device)-light-upgrade-sheet")
+        app.terminate()
+
+        app = launch(extra: ["-SHUpgradeSheet", "post,yearly"])
+        waitFor(any(app, "upgrade-sheet"))
+        XCTAssertTrue(app.buttons["upgrade-interval-year"].isSelected)
+        snapshot(app, "\(device)-light-upgrade-sheet-yearly")
+        app.terminate()
+
+        app = launch(extra: ["-SHUpgradeSheet", "horizon"])
+        waitFor(any(app, "upgrade-horizon"))
+        XCTAssertEqual(app.staticTexts["upgrade-title"].label, "Plan further ahead with Pro")
+        app.terminate()
+
+        // Paid on the web: no price and no purchase in the sheet either.
+        app = launch(extra: ["-SHUpgradeSheet", "community", "-SHPlanSource", "stripe"])
+        waitFor(any(app, "upgrade-manage-web"))
+        XCTAssertFalse(app.buttons["upgrade-continue"].exists)
+        app.terminate()
+    }
+
+    func testTheWelcomeNoteShowsOnce() {
+        let app = launch(extra: ["-SHBillingWelcome"])
+        waitFor(any(app, "billing-welcome"))
+        XCTAssertEqual(app.staticTexts["billing-welcome-title"].label, "Plus is on us for a month")
+        snapshot(app, "\(device)-light-billing-welcome")
+        app.buttons["billing-welcome-ok"].tap()
+        XCTAssertTrue(any(app, "billing-welcome").waitForNonExistence(timeout: 3))
+    }
+}

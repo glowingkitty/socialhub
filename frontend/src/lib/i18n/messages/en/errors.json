@@ -109,5 +109,6 @@
   "subscribedInApp": "Your plan was bought in the App Store. Change it there.",
   "planHorizon": "Your plan lets you plan events up to {days} days ahead.",
   "quotaStorage": "Your storage is full. Delete something or choose a bigger plan.",
-  "quotaProfileChecks": "You've used this month's profile photo checks."
+  "quotaProfileChecks": "You've used this month's profile photo checks.",
+  "subscriptionOfAnotherAccount": "This App Store subscription belongs to another account."
 }

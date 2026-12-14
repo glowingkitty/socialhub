@@ -103,7 +103,7 @@ struct ChatsScreen: View {
             if chooserOpen {
                 NewChatChooser(close: closeChooser, newGroup: openNewGroup, newCommunity: model.guest.live?.canCreateGroups == true ? {
                     closeChooser()
-                    model.communitySheet = .create(space: nil)
+                    if model.mayPublish(.community) { model.communitySheet = .create(space: nil) }
                 } : nil)
                     .transition(.opacity)
                     .zIndex(2)

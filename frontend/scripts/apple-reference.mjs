@@ -1130,10 +1130,32 @@ STATES.push(
     measure: [".settings-groups", ".settings-row", ".settings-row .settings-icon"] },
   { id: "settings-legal", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("legal")],
     measure: [".settings-back", ".settings-title", ".menu-legal a"] },
-  // Settings → Plan (14 Dec 2026): the Apple page is read-only (no prices or buy buttons;
-  // native PlansUITests); compare the current-plan card and the tier limits.
-  { id: "settings-plan", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("plan")],
-    measure: [".settings-back", ".settings-title", ".plans-current", ".plans-tier"] },
+  // Settings → Billing (14 Dec 2026; the group id stays `plan` for Stripe's return URLs): the
+  // demo's Plus on the launch promo, Free, the promo's last week, usage and the App Store case
+  // (native PlansUITests); compare the current-plan card, usage and the tier limits.
+  { id: "settings-billing", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("plan")],
+    measure: [".settings-back", ".settings-title", ".plans-current", ".plans-usage", ".plans-tier"] },
+  { id: "settings-billing-free", hash: "people", query: { "demo-plan": "free" }, devices: guestSocialDevices, explicit: true, fresh: true,
+    steps: [openSettings, settingsGroup("plan")], measure: [".settings-back", ".settings-title", ".plans-current", ".plans-tier"] },
+  { id: "settings-billing-promo-ending", hash: "people", query: { "demo-plan": "promo-ending" }, devices: guestSocialDevices, explicit: true, fresh: true,
+    steps: [openSettings, settingsGroup("plan")], measure: [".plans-current", ".plans-promo-ending"] },
+  { id: "settings-billing-usage", path: "/dev/preview/PlansSettings", query: { chrome: "0", variant: "usage" }, devices: guestSocialDevices, explicit: true,
+    measure: [".plans-current", ".plans-usage", ".plans-usage-row", ".plans-tier"] },
+  { id: "settings-billing-apple", path: "/dev/preview/PlansSettings", query: { chrome: "0", variant: "apple" }, devices: guestSocialDevices, explicit: true,
+    measure: [".plans-current", "[data-plans-app-store]", ".plans-tier"] },
+  // The upgrade sheet (Free account publishing) and the launch promo's welcome note (native
+  // UpgradeSheetUITests); the bottom sheet over blurred content, its glyphs and the price choice.
+  { id: "upgrade-sheet-post", path: "/dev/preview/UpgradeSheet", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true,
+    measure: ["dialog.upgrade-sheet", ".bottom-sheet-header h2", ".upgrade-includes li", ".upgrade-why", ".upgrade-interval", ".upgrade-continue"] },
+  { id: "upgrade-sheet-yearly", path: "/dev/preview/UpgradeSheet", query: { chrome: "0", variant: "yearly" }, devices: guestSocialDevices, explicit: true,
+    measure: ["dialog.upgrade-sheet", ".upgrade-interval", ".upgrade-saving"] },
+  { id: "upgrade-sheet-horizon", path: "/dev/preview/UpgradeSheet", query: { chrome: "0", variant: "horizon" }, devices: guestSocialDevices, explicit: true,
+    measure: ["dialog.upgrade-sheet", ".bottom-sheet-header h2", ".upgrade-lead", ".upgrade-interval"] },
+  { id: "upgrade-sheet-composer", hash: "posts", query: { "demo-plan": "free" }, devices: composerDevices, explicit: true, fresh: true,
+    steps: [{ fill: '#main-content .post-composer textarea', value: 'My first post' }, { click: '#main-content .post-composer button[type="submit"]', waitFor: "dialog.upgrade-sheet" }],
+    measure: ["dialog.upgrade-sheet", ".bottom-sheet-header h2"] },
+  { id: "plan-welcome", path: "/dev/preview/PlanWelcomeSheet", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true,
+    measure: ["dialog.plan-welcome-sheet", ".bottom-sheet-header h2", ".upgrade-lead", ".upgrade-continue"] },
   { id: "settings-appearance", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("appearance")],
     measure: [".settings-back", ".settings-title", ".settings-page select"] },
   { id: "settings-language-german", hash: "people", devices: composerDevices, explicit: true, fresh: true,

@@ -1,3 +1,5 @@
+import { publishes, upgradeFromError } from "#lib/upgrade";
+import { LiveUpgradeSheet } from "./UpgradeSheet";
 import BottomSheet from "./BottomSheet";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
@@ -85,7 +87,17 @@ function similarCover(item: EventItem) {
   return item.cover ? postMedia({ id: item.id } as Post)[0]?.thumbnail : item.image ? pictureSrc(`event/${item.id}`, item.image) : undefined;
 }
 
-export default function EventComposer({ event, onClose, onSaved, onOpenExisting, preview, prefill }: Props) {
+/**
+ * A Free account can't create events (docs/specs/subscriptions.md): the upgrade sheet opens
+ * instead of the form. Decided once when it opens; editing stays open to everyone.
+ */
+export default function EventComposer(props: Props) {
+  const [upgrade] = useState(() => !props.event && !props.preview && !publishes());
+  if (upgrade) return <LiveUpgradeSheet request={{ kind: "plan", reason: "event" }} onClose={props.onClose} />;
+  return <EventComposerForm {...props} />;
+}
+
+function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, prefill }: Props) {
   useStore();
   useLanguage();
   const id = useId();
@@ -218,6 +230,9 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
       // The first event created asks for notifications in context (docs/specs/notification-permission.md).
       if (!editing) askAt("event");
     } catch (failure) {
+      // 402 plan_required / plan_horizon: the upgrade sheet opens over the form; the draft stays.
+      // Editing an event to start further ahead than the plan allows also gets plan_horizon.
+      if (upgradeFromError(failure, "event")) return;
       setError(itemError(failure));
     } finally {
       setSaving(false);

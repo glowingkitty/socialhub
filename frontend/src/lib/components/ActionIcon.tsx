@@ -22,6 +22,14 @@ const paths = {
   "select-text": <path d="M5 5h14M5 5v3m14-3v3M5 19h14M5 19v-3m14 3v-3M8 9h8m-4 0v6" />,
   summarize: <path d="M10 4.5 11.6 9.4 16.5 11l-4.9 1.6L10 17.5l-1.6-4.9L3.5 11l4.9-1.6L10 4.5Zm8-2 .8 2.2L21 5.5l-2.2.8L18 8.5l-.8-2.2L15 5.5l2.2-.8L18 2.5Z" />,
   more: <path d="M4.5 12h1m6 0h1m6 0h1" />,
+  photo: <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5-9 8" /></>,
+  video: <><rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3" /></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4m8-4v4" /></>,
+  "calendar-year": <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4m8-4v4M7 14h10M7 17h10" /></>,
+  shield: <path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zM9 12l2 2 4-4" />,
+  storage: <><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>,
+  continue: <path d="M5 12h14m-5-5 5 5-5 5" />,
+  external: <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />,
   group: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3M16 5a3 3 0 0 1 0 6m5 9v-3a4 4 0 0 0-3-4" /></>,
 };
 

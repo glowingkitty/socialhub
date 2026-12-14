@@ -1,4 +1,5 @@
 import { PUBLIC_AUDIO_CHANGED, loadPublicAudioChoice, localPublicAudioChoice, savePublicAudioChoice, type PublicAudioChoice } from "#lib/public-audio-choice";
+import { needsUpgrade, upgradeFromError } from "#lib/upgrade";
 import BottomSheet from "./BottomSheet";
 import PostPollEditor, { blankQuestion } from "./PostPollEditor";
 import { insertMention, mentionCandidates, mentionQuery, mentionsInText, projectMention, type MentionCandidate } from "#lib/chat-mentions";
@@ -1301,6 +1302,9 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       guestAccount("signup");
       return;
     }
+    // A Free account publishes nothing (any audience; replies stay free): the upgrade sheet
+    // opens and the draft stays here (docs/specs/subscriptions.md).
+    if (!preview && needsUpgrade("post")) return;
     if (publicAudio && !decision) {
       state.audioNotice = { scheduleAt: scheduleAt ?? null };
       return;
@@ -1403,6 +1407,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     } catch (error) {
       if (!mounted.current) return;
       if (/account_suspended|public_posting_paused/.test(String((error as Error)?.message))) void loadStanding();
+      if (upgradeFromError(error, "post")) return;
       const quota = quotaError(error);
       if (quota) {
         // A plan limit: say which one and when it opens again, from the fresh numbers.

@@ -20,7 +20,14 @@ export interface PostQuota {
   promo_until: string | null;
   enforced: boolean;
   units: { photo: number; video: number };
-  quotas: Record<QuotaName, QuotaMetric>;
+  /** The publishing quotas, plus the public profile photo checks (`profile_checks`). */
+  quotas: Record<QuotaName, QuotaMetric> & { profile_checks?: QuotaMetric };
+  /** The plan may publish (Plus and higher); missing from older servers. */
+  publishes?: boolean;
+  /** Everything stored at once (bytes); `limit` null means no cap. */
+  storage?: { limit: number | null; used: number; left: number | null };
+  /** How far ahead an event may start under this plan, in days. */
+  event_days?: number | null;
 }
 /** What a draft would use. */
 export type QuotaCost = Partial<Record<QuotaName, number>>;

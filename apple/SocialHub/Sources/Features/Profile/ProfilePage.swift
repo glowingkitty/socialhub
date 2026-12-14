@@ -299,6 +299,7 @@ struct ProfilePage: View {
                                   identifier: tab == .events ? "profile-new-event" : "profile-new-project") {
                     model.guest.require(.profile) {
                         if tab == .events && !model.mayComposeGathering() { return }
+                        if !model.mayPublish(tab == .events ? .event : .project) { return }
                         model.itemSheet = tab == .events ? .event(nil) : .project(nil)
                     }
                 }

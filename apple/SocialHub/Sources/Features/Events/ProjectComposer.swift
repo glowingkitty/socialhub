@@ -193,7 +193,7 @@ struct ProjectComposer: View {
                 model.notify(ItemCopy.saved(status: outcome.status, editing: editing, project: true))
                 close()
             } catch {
-                self.error = ItemCopy.error(error)
+                self.error = PlanStore.shared.handle(error, reason: .project) ?? ItemCopy.error(error)
             }
         }
     }

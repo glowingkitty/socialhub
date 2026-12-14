@@ -1,10 +1,13 @@
-// Paid plans (`billing_status`, `GET /me/billing`; docs/specs/subscriptions.md "Payments"): the
-// account's plan, its subscription and the tier limits, shown read-only in Settings → Plan.
-// The app sells nothing and links to no purchase until the owner decides on Apple's payment rules
-// (docs/reports/apple-payments.md); the core refuses `billing_checkout` and `billing_portal` on
-// this platform (`billing_not_in_app`). Same keys and wording as the web.
+// Paid plans (`billing_status`, `GET /me/billing`; docs/specs/subscriptions.md "Owner decisions,
+// 14 Dec 2026", sections 3, 5 and 7): the account's plan, its subscription, the tier limits, the
+// launch promo's welcome and reminder, and the App Store products. The apps sell Plus, Pro and Max
+// through StoreKit 2 (one subscription group); a purchase's signed transaction goes to the server
+// (`billing_apple_transaction`), which verifies it and keeps one entitlement for Stripe and Apple.
+// Someone paying on the web is offered no purchase in the app (`paidOnWeb`). Same keys and wording
+// as the web.
 //
-// Web counterparts: frontend/src/lib/billing.ts, frontend/src/lib/components/PlansSettings.tsx
+// Web counterparts: frontend/src/lib/billing.ts, frontend/src/lib/components/PlansSettings.tsx,
+// frontend/src/lib/components/UpgradeSheet.tsx
 import Foundation
 
 public struct BillingLimit: Equatable, Sendable {
@@ -17,10 +20,21 @@ public struct CatalogPlan: Equatable, Sendable, Identifiable {
     /// "free" | "plus" | "pro" | "max"
     public var id: String
     public var limits: [QuotaName: BillingLimit]
-    public init(id: String, limits: [QuotaName: BillingLimit]) { self.id = id; self.limits = limits }
+    /// Everything stored at once (post media, profile images, chat attachments), in bytes.
+    public var storageBytes: Int?
+    /// How far ahead events may be planned (0: creates none).
+    public var eventDays: Int?
+    public init(id: String, limits: [QuotaName: BillingLimit], storageBytes: Int? = nil, eventDays: Int? = nil) {
+        self.id = id; self.limits = limits; self.storageBytes = storageBytes; self.eventDays = eventDays
+    }
+
+    /// Paid plans publish (posts, events, projects) and host communities; Free reads, chats and joins.
+    public var publishes: Bool { id != "free" }
 }
 
 public struct BillingSubscription: Equatable, Sendable {
+    /// "stripe" (the web) | "apple" (In-App Purchase); nil from an older server.
+    public var source: String?
     public var plan: String
     /// "month" | "year"
     public var interval: String
@@ -29,29 +43,63 @@ public struct BillingSubscription: Equatable, Sendable {
     public var currentPeriodEnd: Date
     public var cancelAtPeriodEnd: Bool
     public var paymentFailed: Bool
+
+    public init(source: String? = nil, plan: String, interval: String, status: String, entitled: Bool,
+                currentPeriodEnd: Date, cancelAtPeriodEnd: Bool, paymentFailed: Bool) {
+        self.source = source; self.plan = plan; self.interval = interval; self.status = status; self.entitled = entitled
+        self.currentPeriodEnd = currentPeriodEnd; self.cancelAtPeriodEnd = cancelAtPeriodEnd; self.paymentFailed = paymentFailed
+    }
 }
 
 public struct BillingStatus: Equatable, Sendable {
+    /// Paid plans are open on this server (the sandbox keys are set).
+    public var available: Bool
     public var plan: String
+    /// The plan in force may publish (posts, events, projects, communities); false opens the
+    /// upgrade sheet instead of those creation flows.
+    public var publishes: Bool
     public var ownPlan: String
     public var promoUntil: Date?
+    /// The launch promo's one-time welcome note is still to be shown (`billing_welcome_seen`).
+    public var welcome: Bool
+    /// The launch promo ends within 7 days (the note on the billing page).
+    public var promoEnding: Bool
+    /// Where the paying subscription was bought: "stripe", "apple" or nil (none).
+    public var source: String?
+    /// The App Store product ids the server accepts (`dev.socialhub.app.<plan>.<interval>`).
+    public var appleProducts: [String]
+    /// A Stripe customer exists (the web's portal); the apps never link to it.
+    public var manage: Bool
     public var subscription: BillingSubscription?
     public var quotaMonthEndsAt: Date
     public var plans: [CatalogPlan]
 
-    public init(plan: String, ownPlan: String, promoUntil: Date?, subscription: BillingSubscription?, quotaMonthEndsAt: Date, plans: [CatalogPlan]) {
-        self.plan = plan; self.ownPlan = ownPlan; self.promoUntil = promoUntil; self.subscription = subscription
+    public init(available: Bool = true, plan: String, publishes: Bool? = nil, ownPlan: String, promoUntil: Date?,
+                welcome: Bool = false, promoEnding: Bool = false, source: String? = nil, appleProducts: [String] = ApplePlans.defaultProducts,
+                manage: Bool = false, subscription: BillingSubscription?, quotaMonthEndsAt: Date, plans: [CatalogPlan]) {
+        self.available = available; self.plan = plan; self.publishes = publishes ?? (plan != "free")
+        self.ownPlan = ownPlan; self.promoUntil = promoUntil; self.welcome = welcome; self.promoEnding = promoEnding
+        self.source = source; self.appleProducts = appleProducts; self.manage = manage; self.subscription = subscription
         self.quotaMonthEndsAt = quotaMonthEndsAt; self.plans = plans
     }
 
     public init?(_ json: JSONValue) {
         guard json.object != nil, let plan = json["plan"].string else { return nil }
         self.plan = plan
+        available = json["available"].bool ?? true
+        publishes = json["publishes"].bool ?? true
         ownPlan = json["own_plan"].string ?? plan
         promoUntil = json["promo_until"].string.flatMap(LivePosts.date)
+        welcome = json["welcome"].bool ?? false
+        promoEnding = json["promo_ending"].bool ?? false
+        source = json["source"].text
+        let products = (json["apple"]["products"].array ?? []).compactMap(\.text)
+        appleProducts = products.isEmpty ? ApplePlans.defaultProducts : products
+        manage = json["manage"].bool ?? false
         let sub = json["subscription"]
         if sub.object != nil, let subPlan = sub["plan"].string {
             subscription = BillingSubscription(
+                source: sub["source"].text,
                 plan: subPlan, interval: sub["interval"].string ?? "month", status: sub["status"].string ?? "",
                 entitled: sub["entitled"].bool ?? false,
                 currentPeriodEnd: sub["current_period_end"].string.flatMap(LivePosts.date) ?? .distantFuture,
@@ -67,32 +115,128 @@ public struct BillingStatus: Equatable, Sendable {
             for name in QuotaName.allCases {
                 limits[name] = BillingLimit(month: item["limits"][name.rawValue]["month"].int, day: item["limits"][name.rawValue]["day"].int)
             }
-            return CatalogPlan(id: id, limits: limits)
+            return CatalogPlan(id: id, limits: limits,
+                               storageBytes: item["storage_bytes"].int ?? item["limits"]["storage"]["month"].int ?? item["storage"].int,
+                               eventDays: item["event_days"].int ?? item["limits"]["event_days"].int)
         }
     }
 
-    /// The demo's page: Free, with the server's default limits (`limits.rs`).
-    public static func fixture(now: Date = Date()) -> BillingStatus {
+    /// Paid on the web (Stripe): the app offers no purchase and shows only "Manage on the web"
+    /// (App Review guideline 3.1.3; docs/specs/subscriptions.md "Apple In-App Purchase").
+    public var paidOnWeb: Bool {
+        source == "stripe" || (source == nil && subscription?.entitled == true && subscription?.source == "stripe")
+    }
+
+    /// The app may sell plans (StoreKit) to this account.
+    public var offersPurchase: Bool { !paidOnWeb }
+
+    /// The App Store subscription to manage in Apple's sheet.
+    public var paidInApp: Bool {
+        source == "apple" || (source == nil && subscription?.entitled == true && subscription?.source == "apple")
+    }
+
+    public func catalogPlan(_ id: String) -> CatalogPlan? { plans.first { $0.id == id } }
+
+    /// The demo's page, like the web's `fixtureBilling` (frontend/src/lib/billing.ts): "promo" (the
+    /// default: Plus from the launch promo for 20 more days, so the demo user publishes),
+    /// "promo-ending" (5 days left, the reminder) or "free" (publishing opens the upgrade sheet).
+    public static func fixture(demo: String = "promo", now: Date = Date()) -> BillingStatus {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let monthStart = utc.date(from: utc.dateComponents([.year, .month], from: now)) ?? now
+        let promo: Date? = demo == "free" ? nil : now.addingTimeInterval(Double(demo == "promo-ending" ? 5 : 20) * 86_400)
+        return BillingStatus(
+            available: false, plan: promo == nil ? "free" : "plus", ownPlan: "free", promoUntil: promo,
+            promoEnding: demo == "promo-ending", subscription: nil,
+            quotaMonthEndsAt: utc.date(byAdding: .month, value: 1, to: monthStart) ?? now,
+            plans: catalogFixture)
+    }
+
+    /// The four tiers as the server ships them (`limits.rs` `Quotas::default`).
+    public static var catalogFixture: [CatalogPlan] {
         let gib = 1_073_741_824
-        func plan(_ id: String, _ p: (Int, Int), _ m: (Int, Int), _ priv: Int, _ items: (Int, Int), _ v: (Int, Int), _ min: Int, _ up: Int) -> CatalogPlan {
+        func plan(_ id: String, _ p: (Int, Int), _ m: (Int, Int), _ priv: Int, _ items: (Int, Int), _ v: (Int, Int),
+                  _ min: Int, _ up: Int, _ stored: Int, _ days: Int) -> CatalogPlan {
             CatalogPlan(id: id, limits: [
                 .publicPosts: .init(month: p.0, day: p.1), .publicMedia: .init(month: m.0, day: m.1),
                 .privatePosts: .init(month: priv, day: nil), .privateMedia: .init(month: items.0, day: items.1),
                 .videos: .init(month: v.0, day: v.1), .videoMinutes: .init(month: min, day: nil), .uploadBytes: .init(month: up * gib, day: nil),
-            ])
+                .profileChecks: .init(month: 4, day: 2),
+            ], storageBytes: stored * gib, eventDays: days)
         }
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")!
-        let monthStart = utc.date(from: utc.dateComponents([.year, .month], from: now)) ?? now
-        return BillingStatus(
-            plan: "free", ownPlan: "free", promoUntil: nil, subscription: nil,
-            quotaMonthEndsAt: utc.date(byAdding: .month, value: 1, to: monthStart) ?? now,
-            plans: [
-                plan("free", (100, 10), (20, 5), 300, (150, 30), (2, 1), 10, 1),
-                plan("plus", (300, 20), (50, 10), 1000, (600, 60), (5, 2), 30, 5),
-                plan("pro", (1000, 50), (120, 25), 3000, (2000, 150), (15, 3), 120, 20),
-                plan("max", (2000, 100), (250, 50), 6000, (5000, 300), (40, 5), 300, 50),
-            ])
+        return [
+            plan("free", (100, 10), (0, 0), 300, (0, 0), (0, 0), 0, 1, 2, 0),
+            plan("plus", (300, 20), (30, 10), 1000, (600, 60), (3, 1), 9, 3, 10, 92),
+            plan("pro", (1000, 50), (50, 15), 3000, (2000, 150), (5, 2), 15, 6, 20, 366),
+            plan("max", (2000, 100), (110, 30), 6000, (5000, 300), (10, 3), 30, 15, 40, 366),
+        ]
+    }
+}
+
+/// The App Store side of the plans (docs/specs/subscriptions.md "Apple In-App Purchase"): one
+/// subscription group, product ids `<bundle id>.<plan>.<interval>`.
+public enum ApplePlans {
+    public static let paidPlans = ["plus", "pro", "max"]
+    public static let intervals = ["month", "year"]
+    public static let bundlePrefix = "dev.socialhub.app"
+    public static var defaultProducts: [String] {
+        paidPlans.flatMap { plan in intervals.map { "\(bundlePrefix).\(plan).\($0)" } }
+    }
+
+    /// The product for a plan and interval among the server's list (falls back to the default id).
+    public static func productId(plan: String, interval: String, products: [String] = defaultProducts) -> String {
+        products.first { $0.hasSuffix(".\(plan).\(interval)") } ?? "\(bundlePrefix).\(plan).\(interval)" // i18n-ignore: product id
+    }
+
+    /// (plan, interval) of a product id; nil for anything else.
+    public static func parse(_ productId: String) -> (plan: String, interval: String)? {
+        let parts = productId.split(separator: ".").map(String.init)
+        guard parts.count >= 2, paidPlans.contains(parts[parts.count - 2]), intervals.contains(parts[parts.count - 1]) else { return nil }
+        return (parts[parts.count - 2], parts[parts.count - 1])
+    }
+}
+
+/// Why the upgrade sheet opened (web UpgradeSheet.tsx `reason`): the title and the plan it offers.
+public enum UpgradeReason: Equatable, Sendable {
+    case post, event, project, community, general
+    /// 402 `plan_horizon`: the event starts later than the plan allows; Pro plans 12 months ahead.
+    case horizon(days: Int)
+
+    /// Plus's planning horizon (`limits.rs`: 92 days), for a `plan_horizon` without its days.
+    public static let plusHorizonDays = 92
+
+    public var title: String {
+        switch self {
+        case .post: L10n.Billing.upgradeReasonPost
+        case .event: L10n.Billing.upgradeReasonEvent
+        case .project: L10n.Billing.upgradeReasonProject
+        case .community: L10n.Billing.upgradeReasonCommunity
+        case .general: L10n.Billing.upgradeTitle
+        case .horizon: L10n.Billing.horizonTitle
+        }
+    }
+
+    /// The plan Continue buys.
+    public var plan: String {
+        if case .horizon = self { return "pro" }
+        return "plus"
+    }
+
+    public var isHorizon: Bool {
+        if case .horizon = self { return true }
+        return false
+    }
+
+    /// The sheet for a server answer: 402 `plan_required` → `fallback`, 402 `plan_horizon`
+    /// (its `days` when the message carries them) → `.horizon`; nil for any other error.
+    public static func from(_ error: Error, fallback: UpgradeReason) -> UpgradeReason? {
+        let raw = (error as? CoreError)?.raw ?? String(describing: error)
+        if let range = raw.range(of: "plan_horizon") {
+            let digits = raw[range.upperBound...].drop { !$0.isNumber }.prefix { $0.isNumber }
+            return .horizon(days: Int(digits) ?? plusHorizonDays)
+        }
+        if raw.contains("plan_required") { return fallback }
+        return nil
     }
 }
 
@@ -115,6 +259,7 @@ public enum BillingCopy {
         case .videos: L10n.Settings.plansLimitVideos
         case .videoMinutes: L10n.Settings.plansLimitVideoMinutes
         case .uploadBytes: L10n.Settings.plansLimitUploadBytes
+        case .profileChecks: L10n.Billing.limitProfileChecks
         }
     }
 
@@ -126,6 +271,33 @@ public enum BillingCopy {
         let monthText = gib ? L10n.Settings.plansGibPerMonth(amount: n(month)) : L10n.Settings.plansPerMonth(amount: n(month))
         guard let day = limit.day else { return monthText }
         return L10n.Settings.plansMonthAndDay(month: monthText, day: n(day))
+    }
+
+    /// "–" for an allowance of nothing (Free's photos and videos), else `limitText`.
+    public static func tierLimitText(_ name: QuotaName, _ limit: BillingLimit?) -> String {
+        if let limit, limit.month == 0 { return "–" } // i18n-ignore: a dash for none
+        return limitText(limit, gib: name == .uploadBytes)
+    }
+
+    /// "10 GB" (storage cap).
+    public static func storageText(_ bytes: Int?) -> String {
+        guard let bytes else { return L10n.Settings.plansNoLimit }
+        return QuotaCopy.bytes(bytes)
+    }
+
+    /// Events and projects: "Unlimited, up to 3 months ahead" or "Join" for Free.
+    public static func eventsText(_ plan: CatalogPlan) -> String {
+        guard plan.publishes, let days = plan.eventDays, days > 0 else { return L10n.Billing.limitCommunitiesJoin }
+        return L10n.Billing.limitEventsValue(months: max(1, Int((Double(days) / 30.5).rounded())))
+    }
+
+    public static func communitiesText(_ plan: CatalogPlan) -> String {
+        plan.publishes ? L10n.Billing.limitCommunitiesHost : L10n.Billing.limitCommunitiesJoin
+    }
+
+    /// The plan's purchase button: "Choose Plus" from Free, "Switch to Pro" from a paid plan.
+    public static func chooseLabel(_ plan: String, current: String) -> String {
+        current == "free" ? L10n.Settings.plansChoose(plan: planName(plan)) : L10n.Settings.plansSwitch(plan: planName(plan))
     }
 
     /// How the subscription stands, in one line (web `statusLine`).
@@ -147,5 +319,19 @@ extension LiveSession {
     public func billingStatus() async throws -> BillingStatus? {
         guard phase == .signedIn else { return nil }
         return BillingStatus(try await call("billing_status"))
+    }
+
+    /// Hands an App Store purchase to the server (`billing_apple_transaction`): the transaction's
+    /// JWS, which the server verifies against Apple's root and records; returns the new status.
+    /// 409 `subscription_of_another_account`: the App Store subscription belongs to another account.
+    public func submitAppleTransaction(_ jws: String) async throws -> BillingStatus? {
+        guard phase == .signedIn else { throw CoreError.accountRequired }
+        return BillingStatus(try await call("billing_apple_transaction", ["signed_transaction": .string(jws)]))
+    }
+
+    /// The launch promo's welcome note was shown (`billing_welcome_seen`): once per account.
+    public func billingWelcomeSeen() async throws {
+        guard phase == .signedIn else { return }
+        _ = try await call("billing_welcome_seen")
     }
 }

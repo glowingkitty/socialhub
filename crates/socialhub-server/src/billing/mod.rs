@@ -177,7 +177,11 @@ pub fn plans(s: &AppState) -> Value {
                 .into_iter()
                 .map(|m| (m.name().to_owned(), allowance(quota.get(m))))
                 .collect();
-            json!({"id": plan.name(), "price": {"month": price.month, "year": price.year}, "limits": limits})
+            json!({
+                "id": plan.name(), "price": {"month": price.month, "year": price.year},
+                "limits": limits, "publishes": plan.publishes(),
+                "storage_bytes": quota.storage_bytes, "event_days": quota.event_days,
+            })
         })
         .collect();
     json!({

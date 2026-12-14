@@ -1,21 +1,24 @@
 /**
- * Settings → Plan (docs/specs/subscriptions.md "Payments"): the current plan and how it stands,
- * the launch gift's Plus offer, a monthly/yearly toggle, the four tiers side by side with their
- * prices and limits, and what is left of this quota month. Choosing a paid plan opens Stripe
- * Checkout (subscribe) or Stripe's confirm page (switch); "Manage subscription" opens the Stripe
- * portal. Posting stays free on every tier. The Apple app shows the same page read-only
- * (`PlansView.swift`): no prices to buy and no buttons until Apple payments are decided.
+ * Settings → Billing (docs/specs/subscriptions.md "Owner decisions, 14 Dec 2026", "Payments"):
+ * the current plan and how it stands, the launch promo's last-week note, the launch gift's Plus
+ * offer, what this month used against the plan's limits, a monthly/yearly toggle and the four
+ * tiers with their prices and limits. Free accounts chat, read and join; publishing needs Plus.
+ * Choosing a paid plan opens Stripe Checkout (subscribe) or Stripe's confirm page (switch);
+ * "Manage subscription" opens the Stripe portal. A plan bought in the App Store is managed there:
+ * no buttons to buy here, a link to Apple's subscriptions page instead. Native: `PlansView.swift`.
  */
 import { useEffect, useState } from "react";
 import { t } from "#lib/i18n";
-import { formatDate } from "#lib/i18n/format";
+import { formatDate, formatNumber } from "#lib/i18n/format";
 import { backend } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
 import {
-  limitText, money, monthsFree, planName, PLAN_ORDER, statusLine,
-  type BillingInterval, type BillingStatus, type CatalogPlan, type PaidPlan,
+  APP_STORE_SUBSCRIPTIONS, horizonMonths, limitText, money, monthsFree, planName, PLAN_ORDER, statusLine, storageCap,
+  type BillingInterval, type BillingStatus, type CatalogPlan, type PaidPlan, type UsageName,
 } from "#lib/billing";
-import { QUOTA_NAMES, type PostQuota, type QuotaName } from "#lib/post-quota";
+import { formatBytes, QUOTA_NAMES, type PostQuota, type QuotaName, type QuotaPeriod } from "#lib/post-quota";
+import { billingState } from "#lib/upgrade";
+import ActionIcon from "./ActionIcon";
 import "./PlansSettings.css";
 
 export interface PlansNotice { kind: "ok" | "info" | "error"; text: string }
@@ -29,13 +32,11 @@ export interface PlansSettingsProps {
   notice: PlansNotice | null;
   onChoose: (plan: PaidPlan) => void;
   onManage: () => void;
-  /** What is left this quota month (`post_quota`), when shown. */
+  /** This quota month's usage (`post_quota`); null while it loads or without an account. */
   quota: PostQuota | null;
-  showLeft: boolean;
-  onToggleLeft: () => void;
 }
 
-const LIMIT_LABEL: Record<QuotaName, () => string> = {
+const LIMIT_LABEL: Record<UsageName, () => string> = {
   public_posts: () => t("settings.plansLimitPublicPosts"),
   public_media: () => t("settings.plansLimitPublicMedia"),
   private_posts: () => t("settings.plansLimitPrivatePosts"),
@@ -43,7 +44,11 @@ const LIMIT_LABEL: Record<QuotaName, () => string> = {
   videos: () => t("settings.plansLimitVideos"),
   video_minutes: () => t("settings.plansLimitVideoMinutes"),
   upload_bytes: () => t("settings.plansLimitUploadBytes"),
+  profile_checks: () => t("billing.limitProfileChecks"),
 };
+/** Free publishes nothing: its post numbers count replies only. */
+const REPLIES_ONLY: QuotaName[] = ["public_posts", "private_posts"];
+const NONE = "–"; // i18n-ignore: a dash for "not included"
 const date = (iso: string) => formatDate(iso, { day: "numeric", month: "long", year: "numeric" });
 const rank = (plan: string) => PLAN_ORDER.indexOf(plan as (typeof PLAN_ORDER)[number]);
 
@@ -56,29 +61,74 @@ function priceLines(plan: CatalogPlan, interval: BillingInterval, currency: stri
   };
 }
 
-export default function PlansSettings({ status, interval, onInterval, busy, notice, onChoose, onManage, quota, showLeft, onToggleLeft }: PlansSettingsProps) {
+/** One tier's limits, in the order of docs/specs/subscriptions.md section 3. */
+function tierLimits(plan: CatalogPlan): [string, string, string][] {
+  const free = plan.id === "free";
+  const rows: [string, string, string][] = QUOTA_NAMES.map((name) => {
+    const limit = plan.limits[name];
+    let value = limitText(limit, name === "upload_bytes" ? "gib" : "count");
+    if (free && REPLIES_ONLY.includes(name)) value = `${t("billing.limitPublishNone")} · ${value}`; // i18n-ignore: joins two translated parts
+    else if (limit.month === 0) value = NONE;
+    return [name, LIMIT_LABEL[name](), value];
+  });
+  const months = horizonMonths(plan);
+  rows.push(["events", t("billing.limitEvents"), months ? t("billing.limitEventsValue", { months }) : NONE]);
+  rows.push(["communities", t("billing.limitCommunities"), free ? t("billing.limitCommunitiesJoin") : t("billing.limitCommunitiesHost")]);
+  if (plan.limits.profile_checks) rows.push(["profile_checks", LIMIT_LABEL.profile_checks(), limitText(plan.limits.profile_checks)]);
+  rows.push(["storage", t("billing.limitStorage"), formatBytes(storageCap(plan))]);
+  return rows;
+}
+
+/** This month's usage rows: every metric the plan allows, then storage. */
+function usageRows(quota: PostQuota): { id: string; label: string; used: number; limit: number; text: string }[] {
+  const rows: { id: string; label: string; used: number; limit: number; text: string }[] = [];
+  const names: UsageName[] = [...QUOTA_NAMES, "profile_checks"];
+  for (const name of names) {
+    const month: QuotaPeriod | null | undefined = name === "profile_checks" ? quota.quotas.profile_checks?.month : quota.quotas[name]?.month;
+    if (!month || !month.limit) continue;
+    const n = (v: number) => (name === "upload_bytes" ? formatBytes(v) : formatNumber(v));
+    rows.push({ id: name, label: LIMIT_LABEL[name](), used: month.used, limit: month.limit, text: t("billing.usageOf", { used: n(month.used), limit: n(month.limit) }) });
+  }
+  if (quota.storage?.limit) {
+    const { used, limit } = quota.storage;
+    rows.push({ id: "storage", label: t("billing.limitStorage"), used, limit, text: t("billing.usageOf", { used: formatBytes(used), limit: formatBytes(limit) }) });
+  }
+  return rows;
+}
+
+export default function PlansSettings({ status, interval, onInterval, busy, notice, onChoose, onManage, quota }: PlansSettingsProps) {
   if (!status) return <p className="plans-note" role="status" data-component="PlansSettings">{t("settings.plansLoading")}</p>;
   const { catalog } = status;
   const sub = status.subscription?.entitled ? status.subscription : null;
   const line = statusLine(status, date);
-  const yearlyFree = monthsFree(catalog.plans.find(({ id }) => id === "plus")?.price ?? { month: 0, year: 0 });
   const plus = catalog.plans.find(({ id }) => id === "plus");
+  const yearlyFree = monthsFree(plus?.price ?? { month: 0, year: 0 });
+  const inApp = status.source === "apple";
+  const usage = quota ? usageRows(quota) : [];
   return (
     <section className="plans" aria-labelledby="plans-current" data-component="PlansSettings">
       <div className="plans-current" data-plan={status.plan} data-component="PlansSettings">
         <h3 id="plans-current" data-component="PlansSettings">{t("settings.plansCurrent", { plan: planName(status.plan) })}</h3>
         {line ? <p className={sub?.status === "past_due" ? "plans-warning" : "plans-note"} data-component="PlansSettings">{line}</p> : null}
-        {status.manage ? (
-          <button type="button" className="button outline" onClick={onManage} disabled={busy !== null} aria-busy={busy === "portal" || undefined} data-plans-manage data-component="PlansSettings">
-            {busy === "portal" ? t("settings.plansOpening") : t("settings.plansManage")}
-          </button>
+        {status.promo_ending && status.promo_until ? (
+          <p className="plans-promo-ending" role="status" data-plans-promo-ending data-component="PlansSettings">{t("billing.promoEnding", { date: date(status.promo_until) })}</p>
         ) : null}
-        {status.manage ? <p className="plans-note" data-component="PlansSettings">{t("settings.plansManageNote")}</p> : null}
+        {inApp ? <>
+          <p className="plans-note" data-component="PlansSettings">{t("billing.manageInAppStore", { plan: planName(status.plan) })}</p>
+          <a className="button outline plans-icon-button" href={APP_STORE_SUBSCRIPTIONS} target="_blank" rel="noopener noreferrer" data-plans-app-store data-component="PlansSettings">
+            <ActionIcon name="external" size={18} /><span data-component="PlansSettings">{t("billing.manageInAppStoreAction")}</span>
+          </a>
+        </> : status.manage ? <>
+          <button type="button" className="button outline plans-icon-button" onClick={onManage} disabled={busy !== null} aria-busy={busy === "portal" || undefined} data-plans-manage data-component="PlansSettings">
+            <ActionIcon name="paid" size={18} /><span data-component="PlansSettings">{busy === "portal" ? t("settings.plansOpening") : t("settings.plansManage")}</span>
+          </button>
+          <p className="plans-note" data-component="PlansSettings">{t("settings.plansManageNote")}</p>
+        </> : null}
       </div>
 
       {notice ? <p className={`plans-notice ${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"} data-component="PlansSettings">{notice.text}</p> : null}
 
-      {status.offer && plus ? (
+      {status.offer && plus && !inApp ? (
         <div className="plans-offer" data-plans-offer data-component="PlansSettings">
           <h4 data-component="PlansSettings">{t("settings.plansOfferTitle")}</h4>
           <p data-component="PlansSettings">{t("settings.plansOfferBody", { price: money(plus.price.month, catalog.currency) })}</p>
@@ -90,11 +140,30 @@ export default function PlansSettings({ status, interval, onInterval, busy, noti
         </div>
       ) : null}
 
+      {usage.length ? (
+        <div className="plans-usage" data-plans-usage data-component="PlansSettings">
+          <h4 data-component="PlansSettings">{t("billing.usageTitle")}</h4>
+          <dl className="plans-limits" data-component="PlansSettings">
+            {usage.map((row) => (
+              <div key={row.id} className="plans-usage-row" data-usage={row.id} data-component="PlansSettings">
+                <dt data-component="PlansSettings">{row.label}</dt>
+                <dd data-component="PlansSettings">{row.text}</dd>
+                <meter min={0} max={row.limit} value={Math.min(row.used, row.limit)} high={row.limit * 0.9} aria-label={row.label} data-component="PlansSettings" />
+              </div>
+            ))}
+          </dl>
+          <p className="plans-note" data-component="PlansSettings">{t("settings.plansLeftTitle", { date: date(status.quota_month_ends_at) })}</p>
+        </div>
+      ) : null}
+
       <div className="plans-toggle" role="radiogroup" aria-label={t("settings.plansBilling")} data-component="PlansSettings">
         {(["month", "year"] as const).map((value) => (
           <button key={value} type="button" role="radio" aria-checked={interval === value} className="button outline" data-interval={value}
             onClick={() => onInterval(value)} data-component="PlansSettings">
-            {value === "month" ? t("settings.plansMonthly") : t("settings.plansYearly")}
+            <span className="plans-toggle-label" data-component="PlansSettings">
+              <ActionIcon name={value === "month" ? "calendar" : "calendar-year"} size={16} />
+              {value === "month" ? t("settings.plansMonthly") : t("settings.plansYearly")}
+            </span>
             {value === "year" && yearlyFree > 0 ? <small data-component="PlansSettings">{t("settings.plansMonthsFree", { count: yearlyFree })}</small> : null}
           </button>
         ))}
@@ -117,14 +186,14 @@ export default function PlansSettings({ status, interval, onInterval, busy, noti
               </div>
               <p className="plans-price" data-component="PlansSettings">{price.main}{price.sub ? <small data-component="PlansSettings">{price.sub}</small> : null}</p>
               <dl className="plans-limits" data-component="PlansSettings">
-                {QUOTA_NAMES.map((name) => (
-                  <div key={name} data-component="PlansSettings">
-                    <dt data-component="PlansSettings">{LIMIT_LABEL[name]()}</dt>
-                    <dd data-component="PlansSettings">{limitText(plan.limits[name], name === "upload_bytes" ? "gib" : "count")}</dd>
+                {tierLimits(plan).map(([id, label, value]) => (
+                  <div key={id} data-limit={id} data-component="PlansSettings">
+                    <dt data-component="PlansSettings">{label}</dt>
+                    <dd data-component="PlansSettings">{value}</dd>
                   </div>
                 ))}
               </dl>
-              {action && catalog.available && paid ? (
+              {action && catalog.available && paid && !inApp ? (
                 <button type="button" className={rank(plan.id) > rank(status.plan) ? "button primary" : "button outline"} disabled={busy !== null}
                   aria-busy={busy === plan.id || undefined} onClick={() => onChoose(plan.id as PaidPlan)} data-choose={plan.id} data-component="PlansSettings">
                   {busy === plan.id ? t("settings.plansOpening") : action}
@@ -136,32 +205,8 @@ export default function PlansSettings({ status, interval, onInterval, busy, noti
       </ul>
 
       {!catalog.available ? <p className="plans-note" role="status" data-component="PlansSettings">{t("settings.plansUnavailable")}</p> : null}
-      <p className="plans-note" data-component="PlansSettings">{t("settings.plansPostingFree")}</p>
+      <p className="plans-note" data-component="PlansSettings">{t("billing.upgradeLead")}</p>
       <p className="plans-note" data-component="PlansSettings">{t("settings.plansVatNote")}</p>
-
-      <button type="button" className="button outline plans-left-toggle" aria-expanded={showLeft} onClick={onToggleLeft} data-plans-left data-component="PlansSettings">
-        {showLeft ? t("settings.plansHideLeft") : t("settings.plansSeeLeft")}
-      </button>
-      {showLeft ? (
-        <div className="plans-left" data-component="PlansSettings">
-          <h4 data-component="PlansSettings">{t("settings.plansLeftTitle", { date: date(status.quota_month_ends_at) })}</h4>
-          {!quota ? <p className="plans-note" role="status" data-component="PlansSettings">{t("settings.plansLoading")}</p> : (
-            <dl className="plans-limits" data-component="PlansSettings">
-              {QUOTA_NAMES.map((name) => {
-                const month = quota.quotas[name]?.month;
-                const gib = name === "upload_bytes";
-                const n = (v: number) => (gib ? `${Math.round((v / 1024 ** 3) * 10) / 10} GB` : String(v)); // i18n-ignore: number with unit
-                return (
-                  <div key={name} data-component="PlansSettings">
-                    <dt data-component="PlansSettings">{LIMIT_LABEL[name]()}</dt>
-                    <dd data-component="PlansSettings">{month ? t("settings.plansLeftOf", { left: n(month.left), limit: n(month.limit) }) : t("settings.plansNoLimit")}</dd>
-                  </div>
-                );
-              })}
-            </dl>
-          )}
-        </div>
-      ) : null}
     </section>
   );
 }
@@ -174,7 +219,6 @@ export function PlansPage() {
   const [busy, setBusy] = useState<PaidPlan | "portal" | null>(null);
   const [notice, setNotice] = useState<PlansNotice | null>(null);
   const [quota, setQuota] = useState<PostQuota | null>(null);
-  const [showLeft, setShowLeft] = useState(false);
 
   useEffect(() => {
     if (!api) return;
@@ -189,6 +233,8 @@ export function PlansPage() {
     load.then((next) => {
       if (!live || !next) return;
       setStatus(next);
+      // The rest of the app (the upgrade sheet's gate) follows the fresh status.
+      billingState.status = next;
       if (next.subscription?.interval) setInterval(next.subscription.interval);
       if (checkout === "success") {
         setNotice(next.subscription?.entitled
@@ -201,9 +247,10 @@ export function PlansPage() {
   }, [api]);
 
   useEffect(() => {
-    if (!showLeft || quota) return;
-    void backend().posts.quota?.().then((q) => setQuota(q ?? null)).catch(() => setQuota(null));
-  }, [showLeft, quota]);
+    let live = true;
+    void backend().posts.quota?.().then((q) => live && setQuota(q ?? null)).catch(() => live && setQuota(null));
+    return () => { live = false; };
+  }, []);
 
   if (!api) return null;
   const open = (which: PaidPlan | "portal", request: () => Promise<{ url: string }>) => {
@@ -226,8 +273,6 @@ export function PlansPage() {
       onChoose={(plan) => open(plan, () => api.checkout(plan, status?.offer && plan === "plus" ? "month" : interval))}
       onManage={() => open("portal", () => api.portal())}
       quota={quota}
-      showLeft={showLeft}
-      onToggleLeft={() => setShowLeft((v) => !v)}
     />
   );
 }

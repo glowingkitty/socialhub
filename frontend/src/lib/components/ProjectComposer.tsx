@@ -1,3 +1,5 @@
+import { publishes, upgradeFromError } from "#lib/upgrade";
+import { LiveUpgradeSheet } from "./UpgradeSheet";
 import BottomSheet from "./BottomSheet";
 import { useId, useState, type FormEvent } from "react";
 import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
@@ -26,7 +28,17 @@ interface Props {
  * Create or edit a project: title, description, photos and videos (prepared on this device like
  * posts), optional links and who sees it (everyone, people you've met, close friends).
  */
-export default function ProjectComposer({ project, onClose, onSaved, preview }: Props) {
+/**
+ * A Free account can't create projects (docs/specs/subscriptions.md): the upgrade sheet opens
+ * instead of the form. Decided once when it opens; editing stays open to everyone.
+ */
+export default function ProjectComposer(props: Props) {
+  const [upgrade] = useState(() => !props.project && !props.preview && !publishes());
+  if (upgrade) return <LiveUpgradeSheet request={{ kind: "plan", reason: "project" }} onClose={props.onClose} />;
+  return <ProjectComposerForm {...props} />;
+}
+
+function ProjectComposerForm({ project, onClose, onSaved, preview }: Props) {
   useLanguage();
   const id = useId();
   const [step, setStep] = useState(0);
@@ -76,6 +88,8 @@ export default function ProjectComposer({ project, onClose, onSaved, preview }: 
       onSaved?.(result.id);
       onClose();
     } catch (failure) {
+      // 402 plan_required: the upgrade sheet opens over the form; the draft stays.
+      if (upgradeFromError(failure, "project")) return;
       setError(itemError(failure));
     } finally {
       setSaving(false);

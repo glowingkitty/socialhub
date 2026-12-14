@@ -1,0 +1,156 @@
+{
+  "identifier": "5E1A0C2B-7D3F-4C11-9A6E-50C1A1B0B111",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "DEU",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21590001",
+      "localizations": [],
+      "name": "SocialHub plans",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "2.99",
+          "familyShareable": false,
+          "groupNumber": 3,
+          "internalID": "6700000001",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "SocialHub Plus, billed monthly",
+              "displayName": "Plus monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "dev.socialhub.app.plus.month",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Plus monthly",
+          "subscriptionGroupID": "21590001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "29.99",
+          "familyShareable": false,
+          "groupNumber": 3,
+          "internalID": "6700000002",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "SocialHub Plus, billed yearly",
+              "displayName": "Plus yearly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "dev.socialhub.app.plus.year",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Plus yearly",
+          "subscriptionGroupID": "21590001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "4.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6700000003",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "SocialHub Pro, billed monthly",
+              "displayName": "Pro monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "dev.socialhub.app.pro.month",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Pro monthly",
+          "subscriptionGroupID": "21590001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "49.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6700000004",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "SocialHub Pro, billed yearly",
+              "displayName": "Pro yearly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "dev.socialhub.app.pro.year",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Pro yearly",
+          "subscriptionGroupID": "21590001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "9.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6700000005",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "SocialHub Max, billed monthly",
+              "displayName": "Max monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "dev.socialhub.app.max.month",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Max monthly",
+          "subscriptionGroupID": "21590001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "99.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6700000006",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "SocialHub Max, billed yearly",
+              "displayName": "Max yearly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "dev.socialhub.app.max.year",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Max yearly",
+          "subscriptionGroupID": "21590001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

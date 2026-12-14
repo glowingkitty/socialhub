@@ -16,7 +16,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .reportProblem: L10n.Settings.reportProblem
         case .account: L10n.Settings.groupAccount
-        case .plan: L10n.Settings.groupPlan
+        case .plan: L10n.Billing.groupBilling
         case .privacy: L10n.Settings.groupPrivacy
         case .security: L10n.Settings.groupSecurity
         case .notifications: L10n.Settings.groupNotifications

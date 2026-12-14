@@ -17,6 +17,18 @@ public enum QuotaName: String, CaseIterable, Sendable {
     case videos = "videos"
     case videoMinutes = "video_minutes"
     case uploadBytes = "upload_bytes"
+    /// Public profile photo checks (4 a month, 2 a day on every plan; docs/specs/subscriptions.md).
+    case profileChecks = "profile_checks"
+}
+
+/// The storage cap: everything stored at once (post media, profile images, chat attachments).
+public struct StorageQuota: Equatable, Sendable {
+    public var limit: Int?
+    public var used: Int
+    public var left: Int?
+    public init(limit: Int?, used: Int, left: Int? = nil) {
+        self.limit = limit; self.used = used; self.left = left ?? limit.map { max(0, $0 - used) }
+    }
 }
 
 public struct QuotaPeriod: Equatable, Sendable {
@@ -63,11 +75,18 @@ public struct PostQuota: Equatable, Sendable {
     public var photoUnits: Int
     public var videoUnits: Int
     public var quotas: [QuotaName: QuotaMetric]
+    /// The plan in force may publish (posts, events, projects, communities).
+    public var publishes: Bool
+    public var storage: StorageQuota?
+    /// How far ahead events may be planned (nil: unknown).
+    public var eventDays: Int?
 
     public init(plan: String = "free", ownPlan: String = "free", promoUntil: Date? = nil, enforced: Bool = true,
-                photoUnits: Int = 1, videoUnits: Int = 0, quotas: [QuotaName: QuotaMetric]) {
+                photoUnits: Int = 1, videoUnits: Int = 0, quotas: [QuotaName: QuotaMetric],
+                publishes: Bool = true, storage: StorageQuota? = nil, eventDays: Int? = nil) {
         self.plan = plan; self.ownPlan = ownPlan; self.promoUntil = promoUntil; self.enforced = enforced
         self.photoUnits = photoUnits; self.videoUnits = videoUnits; self.quotas = quotas
+        self.publishes = publishes; self.storage = storage; self.eventDays = eventDays
     }
 
     /// nil for anything that is not a quota object.
@@ -79,6 +98,10 @@ public struct PostQuota: Equatable, Sendable {
         enforced = json["enforced"].bool ?? true
         photoUnits = json["units"]["photo"].int ?? 1
         videoUnits = json["units"]["video"].int ?? 0
+        publishes = json["publishes"].bool ?? true
+        storage = json["storage"].object == nil ? nil
+            : StorageQuota(limit: json["storage"]["limit"].int, used: json["storage"]["used"].int ?? 0, left: json["storage"]["left"].int)
+        eventDays = json["event_days"].int
         var quotas: [QuotaName: QuotaMetric] = [:]
         for name in QuotaName.allCases {
             let metric = json["quotas"][name.rawValue]
@@ -93,6 +116,7 @@ public struct PostQuota: Equatable, Sendable {
     static let free: [QuotaName: (Int?, Int?)] = [
         .publicPosts: (100, 10), .publicMedia: (20, 5), .privatePosts: (300, nil),
         .privateMedia: (150, 30), .videos: (2, 1), .videoMinutes: (10, nil), .uploadBytes: (1_073_741_824, nil),
+        .profileChecks: (4, 2),
     ]
 
     /// The demo's quota: the Free plan, counting the posts made on this device (`isLocal`).
@@ -236,6 +260,8 @@ public enum QuotaCopy {
             return L10n.Composer.quotaLimitVideoMinutes(left: t.left, limit: t.limit, period: period, reset: reset)
         case .uploadBytes:
             return L10n.Composer.quotaLimitUploads(size: bytes(t.limit), period: period, reset: reset)
+        case .profileChecks:
+            return L10n.Errors.quotaProfileChecks
         }
     }
 

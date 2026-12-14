@@ -562,7 +562,7 @@ struct EventComposer: View {
                     NotificationAskFlow.shared.moment(.event)
                 }
             } catch {
-                self.error = ItemCopy.error(error)
+                self.error = PlanStore.shared.handle(error, reason: .event) ?? ItemCopy.error(error)
             }
         }
     }

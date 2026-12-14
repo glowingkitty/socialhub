@@ -314,6 +314,8 @@ public enum ComposerCopy {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
         if raw.contains("public_posting_paused") { return L10n.Composer.errorPublicPaused }
         if raw.contains("account_suspended") { return "" }
+        if raw.contains("plan_required") { return L10n.Errors.planRequired }
+        if raw.contains("quota_storage") { return L10n.Errors.quotaStorage }
         if raw.contains("post_rate_limited") || raw.contains("429") { return L10n.Composer.errorRateLimited }
         if raw.contains("upload") || raw.contains("media") { return L10n.Composer.errorUpload }
         return L10n.Composer.errorShare

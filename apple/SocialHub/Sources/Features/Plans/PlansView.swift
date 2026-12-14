@@ -1,10 +1,11 @@
-// Settings → Plan, read-only (owner rule, 14 Dec 2026): the plan in force and how it stands, the
-// four tiers' limits side by side, and what is left of this quota month. Unlike the web page it
-// shows no prices, no monthly/yearly toggle, no launch-gift offer and no buttons to buy, switch
-// or manage: digital subscriptions inside an Apple app fall under Apple's payment rules, and the
-// owner has not yet chosen between In-App Purchase and a link-out (docs/reports/apple-payments.md).
-// The plan itself (bought on the web) applies here as everywhere. Wording: SocialHubKit
-// Billing.swift `BillingCopy`, the same keys as the web.
+// Settings → Billing (docs/specs/subscriptions.md "Clients"): the plan in force and how it
+// stands, the launch promo's reminder, what was used this quota month against the limits, a
+// monthly/yearly toggle, the four tiers with their App Store prices and limits, Choose/Switch
+// (a StoreKit purchase; switching inside the one subscription group is buying the other
+// product), Manage subscription (Apple's sheet; on the Mac the App Store's subscriptions page)
+// and Restore purchases. Paid on the web: only "Manage on the web" as text, with no link, no price
+// and no purchase (App Review guideline 3.1.3). Wording: SocialHubKit Billing.swift
+// `BillingCopy`, the same keys as the web.
 //
 // Web counterparts: frontend/src/lib/components/PlansSettings.tsx, PlansSettings.css,
 // frontend/src/lib/billing.ts, frontend/tests/flows/plans.spec.ts
@@ -14,13 +15,17 @@ import SocialHubKit
 struct PlansView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    @Environment(\.openURL) private var openURL
     /// UI tests and previews: a fixed status (nil loads the account's or the demo's).
     var fixed: BillingStatus? = nil
 
-    @State private var status: BillingStatus?
     @State private var quota: PostQuota?
     @State private var failed = false
-    @State private var showLeft = false
+    @State private var interval = "month"
+    @State private var managing = false
+
+    private var store: PlanStore { PlanStore.shared }
+    private var status: BillingStatus? { fixed ?? store.status }
 
     var body: some View {
         Group {
@@ -33,16 +38,19 @@ struct PlansView: View {
             }
         }
         .task { await load() }
+        #if os(iOS)
+        .manageSubscriptionsSheet(isPresented: $managing)
+        .onChange(of: managing) { _, open in if !open { Task { await store.refreshQuietly() } } }
+        #endif
         .accessibilityIdentifier("plans")
     }
 
     private func load() async {
-        if let fixed { status = fixed; return }
-        if model.livePostsActive, let live = model.guest.live {
-            do { status = try await live.billingStatus() ?? BillingStatus.fixture() } catch { failed = true }
-        } else {
-            status = BillingStatus.fixture()
+        if fixed == nil {
+            do { try await store.refresh() } catch { if store.status == nil { failed = true } }
         }
+        if let sub = status?.subscription, sub.entitled { interval = sub.interval }
+        await loadQuota()
     }
 
     private func loadQuota() async {
@@ -70,12 +78,19 @@ struct PlansView: View {
         .accessibilityElement(children: .combine)
     }
 
+    private func card<Content: View>(soft: Bool = true, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8, content: content)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(soft ? theme.surfaceSoft : theme.surface))
+    }
+
     @ViewBuilder
     private func content(_ status: BillingStatus) -> some View {
         let line = BillingCopy.statusLine(status, date: date)
         let pastDue = status.subscription?.entitled == true && status.subscription?.status == "past_due"
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
+            card {
                 Text(L10n.Settings.plansCurrent(plan: BillingCopy.planName(status.plan)))
                     .font(.lexend(16.8, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("plans-current")
@@ -83,76 +98,202 @@ struct PlansView: View {
                     Text(line).font(.lexend(12.8))
                         .foregroundStyle(pastDue ? Color.hex(0xB3261E) : theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("plans-status")
                 }
-                note(L10n.Settings.plansReadOnly)
+                if status.promoEnding, let until = status.promoUntil {
+                    Text(L10n.Billing.promoEnding(date: date(until))).font(.lexend(12.8)).foregroundStyle(theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("plans-promo-ending")
+                }
+                if status.paidOnWeb {
+                    // Paid on the web: text only (no link, no price, no purchase).
+                    Text(L10n.Billing.manageOnWeb(plan: BillingCopy.planName(status.subscription?.plan ?? status.plan)))
+                        .font(.lexend(12.8)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("plans-manage-web")
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
+
+            usage(status)
+
+            if status.offersPurchase {
+                intervalToggle
+                if store.productsFailed {
+                    note(L10n.Billing.appStoreUnavailable).accessibilityIdentifier("plans-store-unavailable")
+                }
+            }
 
             Text(L10n.Settings.plansCompare).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             ForEach(status.plans) { plan in
-                let current = status.plan == plan.id
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text(BillingCopy.planName(plan.id)).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
-                        Spacer()
-                        if current {
-                            Text(L10n.Settings.plansYourPlan).font(.lexend(11.2, .semibold)).foregroundStyle(theme.accent)
-                                .padding(.horizontal, 8).padding(.vertical, 2)
-                                .background(Capsule().fill(theme.accent.opacity(0.14)))
-                        }
-                    }
-                    ForEach(QuotaName.allCases, id: \.self) { name in
-                        row(BillingCopy.limitLabel(name), BillingCopy.limitText(plan.limits[name], gib: name == .uploadBytes))
-                    }
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surface))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(current ? theme.accent : theme.line, lineWidth: current ? 2 : 1))
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("plans-tier-\(plan.id)")
+                tier(plan, status: status)
             }
 
-            note(L10n.Settings.plansPostingFree)
-
-            Button {
-                showLeft.toggle()
-                if showLeft && quota == nil { Task { await loadQuota() } }
-            } label: {
-                Text(showLeft ? L10n.Settings.plansHideLeft : L10n.Settings.plansSeeLeft)
-                    .font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
-                    .padding(.horizontal, 14).frame(minHeight: 40)
-                    .background(Capsule().strokeBorder(theme.line, lineWidth: 1))
-            }
-            .buttonStyle(.pressable)
-            .accessibilityIdentifier("plans-left-toggle")
-
-            if showLeft {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.Settings.plansLeftTitle(date: date(status.quotaMonthEndsAt)))
-                        .font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
-                    if let quota {
-                        ForEach(QuotaName.allCases, id: \.self) { name in
-                            let gib = name == .uploadBytes
-                            let n: (Int) -> String = { gib ? "\(L10nFormat.number(Double($0) / 1_073_741_824, fractionDigits: 1)) GB" : L10nFormat.number($0) } // i18n-ignore: number with unit
-                            if let month = quota.quotas[name]?.month {
-                                row(BillingCopy.limitLabel(name), L10n.Settings.plansLeftOf(left: n(month.left), limit: n(month.limit)))
-                            } else {
-                                row(BillingCopy.limitLabel(name), L10n.Settings.plansNoLimit)
-                            }
-                        }
-                    } else {
-                        note(L10n.Settings.plansLoading)
-                    }
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
-                .accessibilityIdentifier("plans-left")
+            if status.offersPurchase {
+                actions(status)
             }
         }
+    }
+
+    // MARK: Usage
+
+    /// What was used this quota month against the plan's limits (web `.plans-usage`).
+    private func usage(_ status: BillingStatus) -> some View {
+        card {
+            Text(L10n.Billing.usageTitle).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+            note(L10n.Settings.plansLeftTitle(date: date(status.quotaMonthEndsAt)))
+            if let quota {
+                ForEach(QuotaName.allCases, id: \.self) { name in
+                    if let month = quota.quotas[name]?.month, month.limit > 0 {
+                        let n: (Int) -> String = { name == .uploadBytes ? QuotaCopy.bytes($0) : L10nFormat.number($0) }
+                        row(BillingCopy.limitLabel(name), L10n.Billing.usageOf(used: n(month.used), limit: n(month.limit)))
+                    }
+                }
+                if let storage = quota.storage, let limit = storage.limit {
+                    row(L10n.Billing.limitStorage, L10n.Billing.usageOf(used: QuotaCopy.bytes(storage.used), limit: QuotaCopy.bytes(limit)))
+                }
+            } else {
+                note(L10n.Settings.plansLoading)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("plans-usage")
+    }
+
+    // MARK: Tiers
+
+    private var intervalToggle: some View {
+        HStack(spacing: 8) {
+            intervalButton("month", symbol: "calendar", title: L10n.Billing.intervalMonth)
+            intervalButton("year", symbol: "calendar.badge.clock", title: L10n.Billing.intervalYear)
+            Text(L10n.Billing.yearlySaving).font(.lexend(11.2, .semibold)).foregroundStyle(theme.accent)
+                .padding(.horizontal, 8).padding(.vertical, 2)
+                .background(Capsule().fill(theme.accent.opacity(0.14)))
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.Settings.plansBilling)
+        .accessibilityIdentifier("plans-interval")
+    }
+
+    private func intervalButton(_ value: String, symbol: String, title: String) -> some View {
+        let selected = interval == value
+        return Button {
+            withAnimation(Motion.fade) { interval = value }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 14, weight: .medium)).accessibilityHidden(true)
+                Text(title).font(.lexend(13.6, .semibold))
+            }
+            .foregroundStyle(selected ? theme.inverse : theme.ink)
+            .padding(.horizontal, 14).frame(minHeight: 40)
+            .background(Capsule().fill(selected ? theme.accent : theme.surfaceSoft))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("plans-interval-\(value)")
+    }
+
+    private func tier(_ plan: CatalogPlan, status: BillingStatus) -> some View {
+        let current = status.plan == plan.id
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(BillingCopy.planName(plan.id)).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                Spacer()
+                if current {
+                    Text(L10n.Settings.plansYourPlan).font(.lexend(11.2, .semibold)).foregroundStyle(theme.accent)
+                        .padding(.horizontal, 8).padding(.vertical, 2)
+                        .background(Capsule().fill(theme.accent.opacity(0.14)))
+                }
+            }
+            if status.offersPurchase, plan.publishes, let price = store.priceText(plan: plan.id, interval: interval) {
+                Text(price).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink).monospacedDigit()
+                    .accessibilityIdentifier("plans-price-\(plan.id)")
+            }
+            ForEach(QuotaName.allCases, id: \.self) { name in
+                row(BillingCopy.limitLabel(name), BillingCopy.tierLimitText(name, plan.limits[name]))
+            }
+            if plan.storageBytes != nil {
+                row(L10n.Billing.limitStorage, BillingCopy.storageText(plan.storageBytes))
+            }
+            row(L10n.Billing.limitEvents, BillingCopy.eventsText(plan))
+            row(L10n.Billing.limitCommunities, BillingCopy.communitiesText(plan))
+            if status.offersPurchase, plan.publishes, !isCurrent(plan.id, status: status) {
+                chooseButton(plan.id, status: status)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .strokeBorder(current ? theme.accent : theme.line, lineWidth: current ? 2 : 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("plans-tier-\(plan.id)")
+    }
+
+    /// The App Store subscription in force for this plan and interval (nothing to buy).
+    private func isCurrent(_ plan: String, status: BillingStatus) -> Bool {
+        guard let sub = status.subscription, sub.entitled, sub.plan == plan else { return false }
+        return sub.interval == interval
+    }
+
+    private func chooseButton(_ plan: String, status: BillingStatus) -> some View {
+        let buying = store.busy == ApplePlans.productId(plan: plan, interval: interval, products: status.appleProducts)
+        let paid = status.subscription?.entitled == true ? status.subscription?.plan ?? status.plan : status.ownPlan
+        return Button {
+            Task {
+                if await store.purchase(plan: plan, interval: interval) { await loadQuota() }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                if buying {
+                    ProgressView().controlSize(.small).tint(theme.inverse)
+                } else {
+                    Image(systemName: paid == "free" ? "plus.circle" : "arrow.left.arrow.right.circle")
+                        .font(.system(size: 16, weight: .medium)).accessibilityHidden(true)
+                }
+                Text(BillingCopy.chooseLabel(plan, current: paid)).font(.lexend(13.6, .semibold))
+            }
+            .foregroundStyle(theme.inverse)
+            .padding(.horizontal, 16).frame(minHeight: 42)
+            .background(Capsule().fill(theme.accent))
+        }
+        .buttonStyle(.pressable)
+        .disabled(store.busy != nil)
+        .accessibilityIdentifier("plans-choose-\(plan)")
+    }
+
+    // MARK: Manage and restore
+
+    private func actions(_ status: BillingStatus) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if status.paidInApp {
+                actionButton(L10n.Billing.manageInApp, symbol: "creditcard", identifier: "plans-manage") {
+                    #if os(iOS)
+                    managing = true
+                    #else
+                    if let url = URL(string: "https://apps.apple.com/account/subscriptions") { openURL(url) }
+                    #endif
+                }
+            }
+            actionButton(L10n.Billing.restorePurchases, symbol: "arrow.clockwise", identifier: "plans-restore") {
+                Task {
+                    await store.restore()
+                    await loadQuota()
+                }
+            }
+            .disabled(store.busy != nil)
+        }
+    }
+
+    private func actionButton(_ title: String, symbol: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).font(.system(size: 15, weight: .medium)).accessibilityHidden(true)
+                Text(title).font(.lexend(13.6, .semibold))
+            }
+            .foregroundStyle(theme.ink)
+            .padding(.horizontal, 14).frame(minHeight: 40)
+            .background(Capsule().strokeBorder(theme.line, lineWidth: 1))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityIdentifier(identifier)
     }
 }

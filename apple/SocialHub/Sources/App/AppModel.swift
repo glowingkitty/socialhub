@@ -606,6 +606,8 @@ final class AppModel: DemoStateHolder {
         if section == .events || section == .spaces {
             guard mayComposeGathering() else { return }
         }
+        // Creating events needs Plus (docs/specs/subscriptions.md); spaces stay free.
+        if section == .events, !mayPublish(.event) { return }
         pendingAdd = section
     }
 

@@ -1,5 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import BottomSheet from "./BottomSheet";
+import { publishes, upgradeFromError } from "#lib/upgrade";
+import { LiveUpgradeSheet } from "./UpgradeSheet";
 import { friendlyError } from "#lib/backend/errors";
 import type { CommunityDraft, GroupPhoto } from "#lib/backend/types";
 import { prepareProfilePhoto } from "#lib/demo-post-media";
@@ -17,7 +19,17 @@ interface Props {
   onClose: () => void;
 }
 
-export default function CommunityCreateSheet({ spaces, initialSpace, onCreate, onCreated, onClose }: Props) {
+/**
+ * Hosting a community needs Plus (docs/specs/subscriptions.md): a Free account gets the upgrade
+ * sheet instead of the form (decided once when it opens).
+ */
+export default function CommunityCreateSheet(props: Props) {
+  const [upgrade] = useState(() => !publishes());
+  if (upgrade) return <LiveUpgradeSheet request={{ kind: "plan", reason: "community" }} onClose={props.onClose} />;
+  return <CommunityCreateForm {...props} />;
+}
+
+function CommunityCreateForm({ spaces, initialSpace, onCreate, onCreated, onClose }: Props) {
   useLanguage();
   const heading = useId();
   const [id] = useState(() => crypto.randomUUID());
@@ -58,8 +70,10 @@ export default function CommunityCreateSheet({ spaces, initialSpace, onCreate, o
         ...(initialSpace && linked.includes(initialSpace) ? { space_id: initialSpace } : {}),
       }, photo));
     } catch (failure) {
-      setError(friendlyError(failure, t("groups.communityCreateError")));
       setBusy(false);
+      // 402 plan_required: the upgrade sheet opens over the form; what was typed stays.
+      if (upgradeFromError(failure, "community")) return;
+      setError(friendlyError(failure, t("groups.communityCreateError")));
     }
   }
 

@@ -211,6 +211,37 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   the Privacy switch hides it; screenshots `chat-last-seen`, `settings-last-seen`). Watch: not
   shown (its chat screen has no name header). Parity: same rules, texts, places and setting;
   no differences beyond platform conventions.
+- Paid plans in the app (14 Dec 2026; docs/specs/subscriptions.md "Owner decisions, 14 Dec 2026",
+  sections 5 and 7): StoreKit 2 In-App Purchase of Plus, Pro and Max, monthly and yearly, in one
+  subscription group (`Features/Plans/Store.swift` `PlanStore`). A purchase passes the signed-in
+  account id (`CoreStatus.accountId`, a UUID) as `appAccountToken`; every verified transaction's JWS
+  goes to `billing_apple_transaction`, then is finished (409 `subscription_of_another_account` is
+  finished too; other failures stay unfinished and come back through `Transaction.updates`, which
+  runs from launch). Restore purchases = `AppStore.sync()` plus every current entitlement. Settings →
+  Billing (`PlansView`): plan and status, the promo reminder, usage this month, monthly/yearly, the
+  tiers with StoreKit `displayPrice` and limits (storage, events horizon, communities), Choose/Switch,
+  Manage subscription (`manageSubscriptionsSheet`; Mac: apps.apple.com/account/subscriptions) and
+  Restore purchases; paid on the web only the text "Manage on the web". The upgrade sheet
+  (`UpgradeSheet.swift`, bottom sheet) opens instead of Post, Create event (Events and profile),
+  Create project (profile) and Create community (Chats chooser, space page) while `publishes` is
+  false, and when a create call answers 402 `plan_required` / `plan_horizon` (horizon variant
+  offering Pro); the launch promo's welcome note once (`billing_welcome_seen`). The demo is on Plus
+  through the launch promo like the web (`-SHPlanFree`, `-SHPlanPromoEnding`, `-SHPlanSource
+  stripe|apple`, `-SHUpgradeSheet <reason>[,yearly]`, `-SHBillingWelcome` for tests). StoreKit
+  testing: `SocialHub/Resources/SocialHub.storekit` (EUR, levels Max 1, Pro 2, Plus 3) on the iOS
+  and macOS schemes' Run action. Kit tests `BillingTests` (new status fields, paid-on-web and
+  paid-in-app rules, product ids, the demo states, plan errors, `post_quota`'s publishes, storage,
+  event days and profile checks). UI tests `PlansUITests` (screenshot `settings-plan`, promo
+  reminder, paid on the web shows no purchase, paid in the app offers Manage) and
+  `UpgradeSheetUITests` (Free create event and post open the sheet and keep the draft, the demo on
+  Plus creates directly, screenshots `upgrade-sheet`, `upgrade-sheet-yearly`, `billing-welcome`, the
+  horizon and paid-on-the-web variants). Not written: a UI test of a completed sandbox purchase
+  (needs a signed-in live account and the StoreKit configuration on the test action).
+  Parity, allowed exceptions: prices come from the App Store (€2.99 / €29.99 where the web shows
+  €3 / €30); "Manage on the web" is text only, with no link or price (App Review 3.1.3); Restore
+  purchases is app-only; Manage subscription opens Apple's subscription sheet (Mac: the App Store's
+  subscriptions page) instead of the Stripe portal. Until StoreKit answers, prices are left out
+  (the welcome note shows "…").
 
 - AI summaries shared with the chat (Marco, 14 Dec 2026; docs/specs/voice-transcription.md
   "Summaries"): one paragraph (voice 1–2 sentences, 1–3 when long; calls 2–4; PDFs 1–3), checked by

@@ -1792,6 +1792,7 @@ export interface MessageParams {
   "errors.signupFull": undefined;
   "errors.storyItemNotPublic": undefined;
   "errors.subscribedInApp": undefined;
+  "errors.subscriptionOfAnotherAccount": undefined;
   "errors.tagNotAllowed": undefined;
   "errors.tooManyAccounts": undefined;
   "errors.tooManyAttempts": undefined;

@@ -109,5 +109,6 @@
   "subscribedInApp": "Dein Abo wurde im App Store gekauft. Ändere es dort.",
   "planHorizon": "Mit deinem Abo planst du Events bis zu {days} Tage im Voraus.",
   "quotaStorage": "Dein Speicher ist voll. Lösch etwas oder wähle ein größeres Abo.",
-  "quotaProfileChecks": "Du hast die Profilbild-Prüfungen für diesen Monat aufgebraucht."
+  "quotaProfileChecks": "Du hast die Profilbild-Prüfungen für diesen Monat aufgebraucht.",
+  "subscriptionOfAnotherAccount": "Dieses App-Store-Abo gehört zu einem anderen Konto."
 }

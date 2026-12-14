@@ -109,7 +109,7 @@ struct SpaceDetailScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
             case .communities:
-                SpaceCommunitiesView(space: space.id, create: { model.communitySheet = .create(space: space.id) },
+                SpaceCommunitiesView(space: space.id, create: { if model.mayPublish(.community) { model.communitySheet = .create(space: space.id) } },
                                      open: { model.communitySheet = .detail($0) })
                     .id(model.communityRevision)
             }

@@ -31371,6 +31371,23 @@
         }
       }
     },
+    "errors.subscriptionOfAnotherAccount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This App Store subscription belongs to another account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses App-Store-Abo gehört zu einem anderen Konto."
+          }
+        }
+      }
+    },
     "errors.tagNotAllowed": {
       "extractionState": "manual",
       "localizations": {

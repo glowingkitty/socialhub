@@ -3549,6 +3549,8 @@ extension L10n {
         public static var storyItemNotPublic: String { L10n.string("errors.storyItemNotPublic", "Only your public projects and public posts can be shown to everyone. Choose People you’ve met for this one.") }
         /// Your plan was bought in the App Store. Change it there.
         public static var subscribedInApp: String { L10n.string("errors.subscribedInApp", "Your plan was bought in the App Store. Change it there.") }
+        /// This App Store subscription belongs to another account.
+        public static var subscriptionOfAnotherAccount: String { L10n.string("errors.subscriptionOfAnotherAccount", "This App Store subscription belongs to another account.") }
         /// This tag can’t be used on SocialHub.
         public static var tagNotAllowed: String { L10n.string("errors.tagNotAllowed", "This tag can’t be used on SocialHub.") }
         /// You can save up to 50 ways to reach you.

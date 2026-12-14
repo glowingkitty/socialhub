@@ -69,6 +69,13 @@ public enum CoreErrors {
         ("invalid_interest", L10n.Errors.invalidInterest),
         ("interest_check_required", L10n.Errors.interestCheckRequired),
         ("public_posting_paused", L10n.Errors.publicPostingPaused),
+        // Paid plans (docs/specs/subscriptions.md): publishing needs Plus, the storage cap, the
+        // profile photo checks, and a plan bought elsewhere.
+        ("plan_required", L10n.Errors.planRequired),
+        ("quota_storage", L10n.Errors.quotaStorage),
+        ("quota_profile_checks", L10n.Errors.quotaProfileChecks),
+        ("subscribed_in_app", L10n.Errors.subscribedInApp),
+        ("subscription_of_another_account", L10n.Billing.purchaseFailed),
         // About me on the own profile: the public text and links (docs/specs/private-profile.md).
         ("about_guidelines", L10n.Errors.aboutGuidelines),
         ("about_check_unavailable", L10n.Errors.aboutCheckUnavailable),
@@ -152,6 +159,10 @@ public enum CoreErrors {
 
     public static func message(_ error: Error, fallback: String = CoreErrors.fallback) -> String {
         let code = code(error)
+        // 402 `plan_horizon` names the days the plan allows (Plus: 92) when the message has them.
+        if case .horizon(let days) = UpgradeReason.from(error, fallback: .general) {
+            return L10n.Errors.planHorizon(days: L10nFormat.number(days))
+        }
         return friendly.first { code.contains($0.0) }?.1 ?? fallback
     }
 

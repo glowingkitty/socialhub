@@ -118,7 +118,8 @@ struct CommunityCreateView: View {
                 model.mirrorLive()
                 created(community)
             } catch {
-                self.error = CoreErrors.message(error, fallback: L10n.Groups.communityCreateError)
+                self.error = PlanStore.shared.handle(error, reason: .community)
+                    ?? CoreErrors.message(error, fallback: L10n.Groups.communityCreateError)
             }
         }
     }

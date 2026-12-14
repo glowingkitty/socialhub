@@ -301,6 +301,13 @@ struct RootView: View {
                 }
             }
             .modifier(DiagnosticTriggers())
+            // Paid plans (Features/Plans): the upgrade sheet and the launch promo's welcome note
+            // over the whole app; StoreKit's transaction listener from launch.
+            .overlay { PlanSheetsLayer() }
+            .task(id: "\(model.livePostsActive)\(model.guest.live?.isSignedIn == true)") {
+                PlanStore.shared.start(model)
+                await PlanStore.shared.refreshQuietly()
+            }
             // App lock (Features/Security/AppLock.swift): over everything, off by default.
             .overlay {
                 if model.appLock.locked {
