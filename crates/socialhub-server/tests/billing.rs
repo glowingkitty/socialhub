@@ -1034,7 +1034,7 @@ fn apple_purchases_set_the_same_plan_and_follow_app_store_notifications() {
         None,
         json!({"signedPayload": "a.b.c"}),
     );
-    assert_eq!(r.status(), 400);
+    assert_eq!(r.status(), 422);
     // Only the original transaction id and the plan are kept: no Apple ID, no receipt.
     assert_eq!(
         s.count("SELECT count(*) FROM billing_subscriptions WHERE source='apple' AND subscription_id='2000000777' AND customer_id='apple'"),
