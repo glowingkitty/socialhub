@@ -6,7 +6,7 @@ final class SettingsGroupsTests: XCTestCase {
     func testGroupsAndOrderMatchTheWeb() {
         XCTAssertEqual(SettingsGroup.allCases.map(\.label), [
             "Report a problem",
-            "Account and profile", "Privacy and security", "Security", "Notifications and reminders", "Connected accounts", "Appearance",
+            "Account and profile", "Billing", "Privacy and security", "Security", "Notifications and reminders", "Connected accounts", "Appearance",
             "Storage & data", "Backups", "Data: export and import", "Legal", "Request removal of content", "About", "Delete account",
         ])
         XCTAssertEqual(SettingsGroup.allCases.filter(\.actsAtOnce), [.delete])
