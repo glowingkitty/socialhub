@@ -1,13 +1,16 @@
 # Selling SocialHub plans in the Apple apps: options and costs
 
-Status: **14 Dec 2026, research for the owner's decision.** Until Marco decides, the iOS, iPadOS
-and macOS apps show the plan and its limits **read-only** (Settings → Plan): no prices, no
-buttons to buy, switch or manage, and no link or text pointing to the web. A plan bought on the
-web applies in the apps as everywhere (it only raises posting and upload limits). The shared core
-refuses `billing_checkout` and `billing_portal` on the Apple platform (`billing_not_in_app`).
-
-All sources accessed 2026-12-14. ⚠ marks points that need confirmation (Apple Developer Support
-or the agreement text).
+Status: **decided 14 Dec 2026 (owner): the iOS, iPadOS and macOS apps sell the plans through
+Apple In-App Purchase (StoreKit 2, one subscription group); the web keeps Stripe.** Reason: under
+the EU terms since 1 Oct 2026 an IAP auto-renewal costs 15 % (Small Business Program, and every
+renewal after a subscriber's first year), a link-out also 15 % and alternative processing 20 %,
+so a link-out saves nothing. Implementation: docs/specs/subscriptions.md section 7 "Apple In-App
+Purchase"; setup steps: docs/handovers/2026-12-14-payments-setup.md. One subscription per
+person: a web subscriber sees "Manage on the web" in the app (no purchase offered), an App Store
+subscriber sees "Manage in the App Store" on the web. The research below (accessed 2026-12-14)
+stays as the background; prices are now €2.99 / €4.99 / €9.99 a month and €29.99 / €49.99 /
+€99.99 a year in the apps (web: €3 / €5 / €10, €30 / €50 / €100). ⚠ marks points that need
+confirmation.
 
 ## Recommendation
 

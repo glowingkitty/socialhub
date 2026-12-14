@@ -481,7 +481,7 @@ value is found.
    (Version 2).
 3. Vault keys: `stripe_secret_key`, `stripe_publishable_key`, `stripe_webhook_secret`,
    `apple_iap_key_id`, `apple_iap_issuer_id`, `apple_iap_private_key` (the `.p8`, base64).
-   Then a staging deploy and `scripts/staging.sh … billing-setup`.
+   Then a staging deploy and `scripts/staging.sh ~/.config/socialhub-staging/staging.env billing-setup`.
 
 ## Sources (accessed 2026-11-28)
 
