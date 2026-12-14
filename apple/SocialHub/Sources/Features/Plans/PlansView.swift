@@ -10,6 +10,7 @@
 // Web counterparts: frontend/src/lib/components/PlansSettings.tsx, PlansSettings.css,
 // frontend/src/lib/billing.ts, frontend/tests/flows/plans.spec.ts
 import SwiftUI
+import StoreKit
 import SocialHubKit
 
 struct PlansView: View {

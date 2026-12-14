@@ -419,6 +419,7 @@ extension SettingsGroup {
         case .security: L10n.Settings.groupSecurity
         case .notifications: L10n.Settings.groupNotifications
         case .connected: L10n.Settings.groupConnected
+        case .plan: L10n.Billing.groupBilling
         case .appearance: L10n.Settings.groupAppearance
         case .data: L10n.Settings.groupData
         case .storage: L10n.Settings.groupStorage
