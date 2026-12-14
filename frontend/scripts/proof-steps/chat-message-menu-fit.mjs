@@ -15,11 +15,14 @@ export default async function steps(page, { device, caption, checkpoint }) {
     await target.scrollIntoViewIfNeeded();
     if (touch) {
       const box = await target.boundingBox();
-      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + 20, y: box.y + 14 }] });
+      // A bubble taller than the screen: touch a visible part of it.
+      const y = Math.min(Math.max(box.y + 14, 160), box.y + box.height - 14);
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + 20, y }] });
       await menu.waitFor();
       await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     } else {
-      await target.click({ button: "right", position: { x: 20, y: 14 } });
+      const box = await target.boundingBox();
+      await page.mouse.click(box.x + 20, Math.min(Math.max(box.y + 14, 160), box.y + box.height - 14), { button: "right" });
     }
     await menu.waitFor();
   }
