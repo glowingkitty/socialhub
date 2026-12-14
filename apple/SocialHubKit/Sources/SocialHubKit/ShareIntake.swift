@@ -126,7 +126,7 @@ public enum ShareIntake {
     /// At most this many files per share (the share sheet's activation rule says the same).
     public static let maxFiles = 10
     /// Larger files are refused in the extension (the app's upload queue sends the rest).
-    public static let maxFileBytes = 2 * 1024 * 1024 * 1024
+    public static let maxFileBytes = Int(clamping: Int64(2) * 1024 * 1024 * 1024) // 32-bit (watchOS) safe
 
     /// The kind of a file from the type identifiers it was offered as, else its extension.
     public static func kind(typeIdentifiers: [String], name: String) -> SharedItemKind {
