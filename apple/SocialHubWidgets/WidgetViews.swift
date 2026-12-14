@@ -41,7 +41,7 @@ struct WidgetAvatar: View {
             if redaction.contains(.privacy) || redaction.contains(.placeholder) {
                 Circle().fill(Color.secondary.opacity(0.3))
             } else if let image = Self.image(picture) {
-                image.resizable().scaledToFill().widgetAccentedRenderingMode(.desaturated)
+                image.resizable().widgetAccentedRenderingMode(.desaturated).scaledToFill()
             } else {
                 let colors = DemoMedia.avatarColors(seed)
                 LinearGradient(colors: [Color.hex(colors.0), Color.hex(colors.1)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -399,7 +399,7 @@ private struct PostThumbnail: View {
             if redaction.contains(.privacy) {
                 theme.surfaceStrong
             } else {
-                image.resizable().scaledToFill().widgetAccentedRenderingMode(.desaturated)
+                image.resizable().widgetAccentedRenderingMode(.desaturated).scaledToFill()
             }
         }
         .frame(width: size, height: size)
@@ -424,7 +424,7 @@ private struct SmallPost: View {
         let photo = redaction.contains(.privacy) ? nil : WidgetAvatar.image(post.thumbnail)
         ZStack(alignment: .bottomLeading) {
             if let photo {
-                photo.resizable().scaledToFill().widgetAccentedRenderingMode(.desaturated)
+                photo.resizable().widgetAccentedRenderingMode(.desaturated).scaledToFill()
                     .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
                 LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
             }
