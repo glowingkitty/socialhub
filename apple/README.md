@@ -277,8 +277,8 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   crashes on an existing MainActor test before it reaches them), `ContactShortcutsUITests`
   (iPhone/iPad: link → profile, `/message` → chat, call links and unknown ids do nothing, Privacy
   text; screenshots `contact-link-profile`, `contact-link-chat`, `spotlight-contacts`) and
-  `SocialHubMacUITests/SpotlightSettingsUITests` (Mac setting and link; `mac-light-spotlight-contacts`,
-  `mac-light-contact-link-profile`). Not testable in XCUITest and still unverified on a device:
+  `SocialHubMacUITests/SpotlightSettingsUITests` (Mac setting; `mac-light-spotlight-contacts`; the
+  Mac link check was dropped because `XCUIApplication.open(_:)` starts a second app instance on macOS). Not testable in XCUITest and still unverified on a device:
   Spotlight showing a contact with its thumbnail, Siri/Spotlight Message and Call through the App
   Shortcuts, and iOS suggestions from the donated interactions. Parity: native-only system
   integration with no web counterpart (the Privacy setting exists on Apple only, iPhone, iPad and

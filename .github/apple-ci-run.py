@@ -44,7 +44,6 @@ EARLY_UI_TESTS = {
     ],
     "SocialHubMacUITests": [
         "SpotlightSettingsUITests/testSpotlightSettingOnMac",
-        "SpotlightSettingsUITests/testContactLinkOpensTheProfileOnMac",
         "ChatPDFUITests/testPDFPreviewOpensAndPages",
         "ChatMessageMenuUITests/testHeartTogglesAndTheMenuCanBeDismissedRepeatedly",
         "ChatMessageMenuUITests/testMessageMenuActionsAndSelection",

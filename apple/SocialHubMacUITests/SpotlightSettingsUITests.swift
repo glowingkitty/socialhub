@@ -37,13 +37,6 @@ final class SpotlightSettingsUITests: XCTestCase {
         XCTAssertEqual(setting.value as? String, "Off")
     }
 
-    func testContactLinkOpensTheProfileOnMac() throws {
-        let app = launch()
-        XCTAssertTrue(app.buttons["open-menu"].waitForExistence(timeout: 5))
-        app.open(try XCTUnwrap(URL(string: "socialhub://contact/lena")))
-        let profile = app.descendants(matching: .any)["person-profile"].firstMatch
-        XCTAssertTrue(profile.waitForExistence(timeout: 10), "windows: \(app.windows.count)")
-        XCTAssertEqual(app.windows.count, 1, "the link reuses the open window")
-        capture(app, "contact-link-profile")
-    }
+    // The contact deep link is checked on iPhone and iPad (ContactShortcutsUITests): on the Mac,
+    // XCUIApplication.open(_:) starts a second app instance, so it cannot reach the window under test.
 }
