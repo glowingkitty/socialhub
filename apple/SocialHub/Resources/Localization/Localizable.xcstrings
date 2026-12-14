@@ -19855,23 +19855,6 @@
         }
       }
     },
-    "chats.skipVoicePauses": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skip pauses"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pausen überspringen"
-          }
-        }
-      }
-    },
     "chats.slideToCancel": {
       "extractionState": "manual",
       "localizations": {
@@ -20473,6 +20456,42 @@
         }
       }
     },
+    "chats.transcribedOnDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribed on device:"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf dem Gerät transkribiert:"
+          }
+        }
+      },
+      "comment": "Small grey label above a voice message's automatic transcript; ends with a colon, the text follows"
+    },
+    "chats.transcribedOnDeviceHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Made automatically on the device. It may contain mistakes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch auf dem Gerät erstellt. Kann Fehler enthalten."
+          }
+        }
+      },
+      "comment": "Tooltip of that label: the transcript was made automatically and can be wrong"
+    },
     "chats.transcribingHere": {
       "extractionState": "manual",
       "localizations": {
@@ -20822,22 +20841,23 @@
         }
       }
     },
-    "chats.voiceOriginalPauses": {
+    "chats.voiceOriginalChosen": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original pauses"
+            "value": "Original length %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Originalpausen"
+            "value": "Originallänge %1$@"
           }
         }
-      }
+      },
+      "comment": "Shown when the original was chosen; from is a clock value"
     },
     "chats.voicePaused": {
       "extractionState": "manual",
@@ -20870,23 +20890,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pausiert: Mikrofon unterbrochen"
-          }
-        }
-      }
-    },
-    "chats.voicePausesSkipped": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pauses skipped"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pausen übersprungen"
           }
         }
       }
@@ -20942,6 +20945,96 @@
           }
         }
       }
+    },
+    "chats.voiceSendOriginal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send original"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original senden"
+          }
+        }
+      },
+      "comment": "Button: send the recording without shortening its pauses"
+    },
+    "chats.voiceSendShortened": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send shortened"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gekürzt senden"
+          }
+        }
+      },
+      "comment": "Button: go back to the shortened recording"
+    },
+    "chats.voiceShortened": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortened from %1$@ to %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gekürzt von %1$@ auf %2$@"
+          }
+        }
+      },
+      "comment": "Under the voice recording before sending: from/to are clock values like 1:12 and 0:58"
+    },
+    "chats.voiceShortenedHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Long pauses without speech were shortened on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lange Pausen ohne Sprache wurden auf diesem Gerät gekürzt."
+          }
+        }
+      },
+      "comment": "Tooltip explaining what was shortened"
+    },
+    "chats.voiceShortening": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking for long pauses…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lange Pausen werden gesucht…"
+          }
+        }
+      },
+      "comment": "Status while the recording's pauses are analysed after Stop"
     },
     "chats.voiceTimeLeft": {
       "extractionState": "manual",
@@ -87438,6 +87531,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desert Ant-Fotomoderation"
+          }
+        }
+      }
+    },
+    "settings.modelVad": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silero voice pause detection"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silero-Spracherkennung für Pausen"
           }
         }
       }

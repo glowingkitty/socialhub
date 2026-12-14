@@ -791,10 +791,12 @@ struct MessageComposer: View {
         }
     }
 
-    /// Release (or Send while locked): stop, then send the recording at once.
-    private func stopAndSend() async {
+    /// Release (or Send while locked): stop, then send the recording at once. `reviewShortened`:
+    /// when long pauses were shortened, keep the preview instead (web: MessageComposer `send`).
+    private func stopAndSend(reviewShortened: Bool = false) async {
         resetPreviewPlayback()
         guard let voiceSession, let id = voiceChat?.id, let preview = await voiceSession.stop(), let onSendVoice else { return }
+        if reviewShortened, preview.pauses != nil { return }
         onSendVoice(preview.upload)
         voiceSession.clearPreview(id)
     }
@@ -816,6 +818,10 @@ struct MessageComposer: View {
                         .accessibilityIdentifier("voice-recovered")
                 }
             } else if let live {
+                if live.phase == .finishing {
+                    Text(L10n.Chats.voiceShortening).font(.lexend(11, .semibold)).foregroundStyle(theme.muted)
+                        .accessibilityIdentifier("voice-shortening")
+                }
                 let paused = live.phase == .paused
                 Circle().fill(Color.hex(0xc0392b)).frame(width: 9, height: 9).opacity(paused ? 0.45 : 1).accessibilityHidden(true)
                 if paused { previewPlayButton }
@@ -846,10 +852,38 @@ struct MessageComposer: View {
             }
         }
         .padding(.horizontal, 5).frame(minHeight: 44)
+        .safeAreaInset(edge: .bottom, spacing: 0) { shortenedNote }
         .background(RoundedRectangle(cornerRadius: 20.8, style: .continuous).fill(theme.surfaceSoft))
         .overlay(RoundedRectangle(cornerRadius: 20.8, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("voice-strip")
+    }
+
+    /// Long pauses were shortened on this device before sending (VoicePauseShortener): the lengths
+    /// and the switch to the original, on their own line under the preview (web `.voice-shortened`).
+    @ViewBuilder private var shortenedNote: some View {
+        if voice != nil, let id = voiceChat?.id, let pauses = preview?.pauses {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(pauses.useOriginal ? L10n.Chats.voiceOriginalChosen(from: ChatMediaLogic.clock(pauses.from))
+                     : L10n.Chats.voiceShortened(from: ChatMediaLogic.clock(pauses.from), to: ChatMediaLogic.clock(pauses.to)))
+                    .font(.lexend(11.5)).foregroundStyle(theme.muted)
+                    .help(L10n.Chats.voiceShortenedHint)
+                    .accessibilityHint(L10n.Chats.voiceShortenedHint)
+                    .accessibilityIdentifier("voice-shortened")
+                Button {
+                    resetPreviewPlayback()
+                    voiceSession?.chooseOriginal(id, !pauses.useOriginal)
+                } label: {
+                    Text(pauses.useOriginal ? L10n.Chats.voiceSendShortened : L10n.Chats.voiceSendOriginal)
+                        .font(.lexend(11.5, .semibold)).foregroundStyle(theme.accent)
+                        .frame(minHeight: 28)
+                }
+                .buttonStyle(.pressableFlat)
+                .accessibilityIdentifier("voice-send-original")
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, 46).padding(.trailing, 8).padding(.bottom, 4)
+        }
     }
 
     private var previewPlayButton: some View {
@@ -1128,7 +1162,9 @@ struct MessageComposer: View {
             return
         }
         if !holding, live?.phase == .recording || live?.phase == .paused {
-            Task { await stopAndSend() }
+            // Send while locked: unless long pauses were shortened, then the preview stays for a
+            // look ("Shortened from 1:12 to 0:58 · Send original") and the next Send sends it.
+            Task { await stopAndSend(reviewShortened: true) }
             return
         }
         if let onSendMedia, mediaItems.isEmpty, !fileItems.isEmpty {

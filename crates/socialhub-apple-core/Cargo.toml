@@ -25,3 +25,5 @@ socialhub-client-core = { path = "../socialhub-client-core", features = ["native
 socialhub-signal-import-bridge = { path = "../socialhub-signal-import-bridge" }
 # On-device face match for profile verification (same crate and model as the web WASM).
 socialhub-face = { path = "../socialhub-face" }
+# Voice pauses before sending (same detector and model as the web WASM; the model is compiled in).
+socialhub-vad = { path = "../socialhub-vad", features = ["embed-model"] }

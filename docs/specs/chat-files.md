@@ -52,13 +52,44 @@ Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
     summary with a sparkle and “Show full message”. “Show summary” returns to the summary.
     Without a transcript the web offers “Transcribe here” under received voice messages
     (voice-transcription.md “Web”).
-- **Skip long pauses.** Opening a voice message for playback analyses the decrypted recording on this
-  device. Pauses longer than 1.5 seconds are reduced to 0.5 seconds. The shortened duration and
-  waveform appear in the player. Select **Pauses skipped** to switch to **Original pauses** from the
-  same point in the recording. The player pauses when switching. The original attachment is used for
-  sharing and transcription. Playback progress maps to original word times for highlighting.
-  The encrypted local cache contains only versioned cut ranges. Expiring and view-once messages
-  use an in-memory map. Audio stays on the device for analysis and playback.
+  - The transcript starts with a small grey label, **“Transcribed on device:”** (German “Auf dem
+    Gerät transkribiert:”), whose hint says it was made automatically and may contain mistakes
+    (Marco, 14 Dec 2026; web `.cf-transcript-label`, Apple `voice-transcript-label`).
+- **Pauses** (Marco, 13–14 Dec 2026). Long stretches in which nobody **speaks** are shortened on
+  the **sender's** device when the recording is finished, before it is sent, so the upload and the
+  download are smaller and listeners don't sit through silence. "Nobody speaks" includes background
+  noise, hum, traffic or music without a voice: voice activity detection decides, not loudness.
+  - Detector: Silero VAD (MIT, `silero_vad_16k_op15.onnx` at upstream commit 446da2ad, 1.25 MB,
+    SHA-256 pinned) run by tract in the shared Rust crate `crates/socialhub-vad`, on a 16 kHz mono
+    copy. Speech starts at probability 0.5 and ends below 0.35; voices shorter than 0.25 s are
+    ignored; every stretch of speech keeps 0.3 s of padding on each side so words are never clipped.
+  - Rule: a gap between speech longer than **1.5 s** keeps **0.5 s** (a quarter second on each
+    side; at the start and end of the recording the half second next to the speech). Shorter pauses
+    are untouched. A recording without any detected speech, or that would save less than 1 s, is
+    sent unchanged. Constants: `socialhub_vad::{MINIMUM_PAUSE, RETAINED_PAUSE, SPEECH_PAD_SECONDS}`.
+  - The cut keeps the recording's own sample rate and channels, fades 12 ms at each join and
+    encodes again in the recording's own format: web AAC in MP4 or Opus in WebM with WebCodecs
+    (`mediabunny`); Apple AAC in MP4 with AVFoundation. Web: `frontend/src/lib/voice-pauses.ts`
+    (detector in `voice-pauses.worker.ts`); Apple: `VoicePauseShortener.swift` with the kit's
+    `VoicePauses` and the core's `sh_voice_pause_cuts`.
+  - After Stop the strip shows “Checking for long pauses…” (at most 15 s, then the original).
+    When something was cut, the preview says **“Shortened from 1:12 to 0:58”** with **“Send
+    original”** (then “Original length 1:12” and “Send shortened”). Send while recording stops at
+    this preview when something was cut; the next Send sends. Hold-and-release sends the shortened
+    recording at once. A draft restored after a closed app is shortened the same way.
+  - The transcript is made from the version that is sent (Apple sender: `TranscriptStore` keys it
+    by the bytes, so choosing the original transcribes that one), and word timings are measured on
+    the received file, so highlighting stays aligned with what plays.
+  - Receivers play the file as it arrived: no analysis, chip or toggle (the first version skipped
+    pauses on the receiving device with a loudness threshold, which background noise defeated; it
+    was removed on 14 Dec 2026).
+  - Model delivery: web downloads it once from SocialHub's own origin (`models/vad/`, Cache API,
+    hash checked, listed in Settings → Storage as “Silero voice pause detection”); the Apple apps
+    have it compiled into the core (`apple/scripts/build-core.sh`), so they never download it.
+    Without WebCodecs audio encoding (older Safari) or the model, the web sends the original.
+  - Tests: `crates/socialhub-vad/tests/noisy_speech.rs` and
+    `frontend/tests/quality/voice-pauses.spec.ts` mix pinned synthetic speech clips with pink
+    noise, mains hum and a fan whine and long noise-only gaps (`scripts/e2b.sh vad`).
 
 - **Guests**: voice messages count as files; guests receive and play them but can't send any
   (the microphone shows "Create an account to send files", like the attach button; the core and

@@ -299,13 +299,9 @@ export const STATES = [
     measure: [".bubble", ".speech-progress [data-spoken]"] },
   { id: "chat-read-aloud-complete", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "older" },
     devices: composerDevices, explicit: true, measure: [".bubble", ".bubble p"] },
-  ...[false, true].map((original) => ({
-    id: original ? "chat-voice-original-pauses" : "chat-voice-pauses-skipped",
-    path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "pauses" },
-    devices: composerDevices, explicit: true,
-    steps: [{ click: ".cf-play", waitFor: ".cf-silence" }, { click: original ? ".cf-silence" : ".cf-play" }],
-    measure: [".cf-time", ".cf-wave", ".cf-silence"],
-  })),
+  // "Transcribed on device:" above a voice message's transcript (Apple `voice-transcript-label`).
+  { id: "chat-voice-transcript-label", path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "pauses" },
+    devices: composerDevices, explicit: true, measure: [".cf-transcript-label", ".cf-transcript"] },
   { id: "chat-voice-progress", path: "/dev/preview/ChatFiles", query: { chrome: "0" },
     devices: composerDevices, explicit: true, steps: [{ click: ".cf-play", waitFor: "[data-spoken]" }],
     measure: [".cf-transcript", "[data-spoken]"] },

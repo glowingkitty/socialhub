@@ -68,6 +68,19 @@ final class FFICore: CoreBridge, @unchecked Sendable {
     }
 
     #if !os(watchOS)
+    /// Where nobody speaks in 16 kHz mono `samples` (crates/socialhub-vad through `sh_voice_pause_cuts`;
+    /// docs/specs/chat-files.md "Pauses"). Runs on the calling thread: call it off the main actor.
+    static func voicePauses(_ samples: [Float]) throws -> VoicePauses {
+        let result = try samples.withUnsafeBufferPointer { buffer in
+            try unwrap(sh_voice_pause_cuts(buffer.baseAddress, buffer.count))
+        }
+        guard let duration = result["duration"].double, let pairs = result["cuts"].array else { throw CoreError("voice_pauses_invalid") }
+        return VoicePauses(duration: duration, cuts: pairs.compactMap { pair in
+            guard let start = pair.array?.first?.double, let end = pair.array?.last?.double else { return nil }
+            return VoicePauses.Cut(start: start, end: end)
+        })
+    }
+
     static func fetchLinkPreview(_ address: URL) async throws -> ChatLinkPreview? {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<ChatLinkPreview?, Error>) in
             // A third-party site can be slow. Its fetch never queues behind chat operations

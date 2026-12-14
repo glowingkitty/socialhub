@@ -154,6 +154,12 @@ None is incompatible with AGPL-3.0. These need attention:
 ## Added 11 Dec 2026 (rough browser transcripts)
 - `whistle-rust` (crate `socialhub-whistle`, web WASM, and natively in the server for the public audio check; git dependency pinned to commit
   `8ade7ab`): **Apache-2.0**, a Rust translation of Cactus Compute's Apache-2.0 Whistle model code.
+- Silero VAD model `silero_vad_16k_op15.onnx` (snakers4/silero-vad, commit `446da2a`, SHA-256
+  pinned): **MIT**, compatible. Used for pause shortening in voice messages (crate `socialhub-vad`,
+  tract-onnx, MIT/Apache-2.0). Fetched at build time into the web bundle
+  (`frontend/scripts/fetch-vad-model.mjs`) and compiled into the Apple core
+  (`apple/scripts/build-core.sh`); never committed. Shipping it requires the MIT notice
+  "Copyright (c) 2020-present Silero Team" in the acknowledgements.
 - Whistle weights `whistle.cact` (Hugging Face `Cactus-Compute/whistle`, revision `7411187`,
   16.9 MB): **Apache-2.0**, Copyright Cactus Compute, Inc.; fetched at build time and served from
   our origin (`frontend/scripts/fetch-whistle-model.mjs`, SHA-256 pinned), not committed. Shipping

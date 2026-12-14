@@ -13,6 +13,11 @@ export const smallModels = {
     path: "models/private-photo/moderator.tflite",
     sha256: "e507ed5fb0d95ede016c2dc45feb6bb34e1251d80999483332d13df66ea0f3e4",
   },
+  // Voice pauses before sending (crates/socialhub-vad): Silero VAD, MIT, 1.25 MB.
+  vad: {
+    path: "models/vad/silero_vad_16k_op15.onnx",
+    sha256: "59892301a48e373121ff29ef512598b4e5ff7ebba1a461e05d490fb3c21b354b",
+  },
   yunet: {
     path: "models/face/face_detection_yunet_2023mar.onnx",
     sha256: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",

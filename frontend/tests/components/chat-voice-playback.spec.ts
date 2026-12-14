@@ -139,32 +139,21 @@ test('the sparkle summary toggles to the full transcript and back with the keybo
   await expect(transcript).toHaveCount(0);
 });
 
-test('shortens a long pause, preserves the short one and can replay the original', async ({ page }) => {
+// Pauses are shortened on the sender's device before sending (docs/specs/chat-files.md "Pauses"):
+// a received voice message plays exactly as it arrived, with no receiver-side skipping or chip.
+test('a received voice message with long gaps plays at its own length without a pauses chip', async ({ page }) => {
   await preview(page, 'ChatFiles', 'pauses');
   const audio = page.locator('.cf-voice audio');
-  const pauseSetting = page.getByRole('button', { name: 'Skip pauses' });
   const position = page.getByRole('slider', { name: 'Voice message position' });
-  const duration = () => audio.evaluate((element: HTMLAudioElement) => element.duration);
-
   await page.getByRole('button', { name: 'Play voice message' }).click();
-  await expect(pauseSetting).toHaveAttribute('aria-pressed', 'true');
   await expect(audio).toHaveJSProperty('paused', false);
-  await expect.poll(duration).toBeCloseTo(4.5, 1);
-  await expect(position).toHaveAttribute('aria-valuemax', '5');
-  await page.getByRole('button', { name: 'Playback speed 1×' }).click();
-  await expect(audio).toHaveJSProperty('playbackRate', 1.5);
-
-  await pauseSetting.press('Enter');
-  await expect(pauseSetting).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(duration).toBeCloseTo(10, 2);
+  await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.duration)).toBeCloseTo(10, 1);
   await expect(position).toHaveAttribute('aria-valuemax', '10');
-  await position.press('Home');
-  await page.getByRole('button', { name: 'Play voice message' }).click();
-  await expect(audio).toHaveJSProperty('playbackRate', 1.5);
-  await expect(audio).toHaveJSProperty('paused', false);
+  await expect(page.getByRole('button', { name: /pauses/i })).toHaveCount(0);
+  await expect(page.getByText('Pauses skipped')).toHaveCount(0);
 });
 
-test('word highlighting follows original word times after the long pause is skipped', async ({ page }) => {
+test('word highlighting follows the voice message file times', async ({ page }) => {
   await page.addInitScript(() => {
     window.__socialhubRoughTranscript = async () => ({
       text: 'One Two Three',
@@ -183,12 +172,26 @@ test('word highlighting follows original word times after the long pause is skip
   const third = transcript.getByText('Three', { exact: true });
   const ink = await second.evaluate((word) => getComputedStyle(word).color);
   await page.getByRole('button', { name: 'Play voice message' }).click();
-  await expect(page.getByRole('button', { name: 'Skip pauses' })).toHaveAttribute('aria-pressed', 'true');
   await expect(second).not.toHaveCSS('color', ink);
   const waveform = page.getByRole('slider', { name: 'Voice message position' });
   const box = (await waveform.boundingBox())!;
-  // Two ends at 7.9 on the original timeline, 2.4 on the shortened one.
-  await page.mouse.click(box.x + box.width * (2.6 / 4.5), box.y + box.height / 2);
+  // 8.2 s of 10: Two (ends 7.9) is spoken, Three (from 9) not yet.
+  await page.mouse.click(box.x + box.width * 0.82, box.y + box.height / 2);
   await expect(second).toHaveCSS('color', ink);
   await expect(third).not.toHaveCSS('color', ink);
+});
+
+test('a voice message transcript is labelled as made on the device', async ({ page }) => {
+  await preview(page, 'ChatFiles', 'pauses');
+  const label = page.locator('.cf-voice .cf-transcript-label');
+  await expect(label).toHaveText('Transcribed on device:');
+  await expect(label).toHaveAttribute('title', 'Made automatically on the device. It may contain mistakes.');
+  const [labelBox, textBox] = [await label.boundingBox(), await page.getByLabel('Transcript').boundingBox()];
+  expect(labelBox!.y + labelBox!.height).toBeLessThanOrEqual(textBox!.y + 1);
+  // Grey: the label is lighter than the transcript text itself.
+  const colours = await page.evaluate(() => [
+    getComputedStyle(document.querySelector('.cf-transcript-label')!).color,
+    getComputedStyle(document.querySelector('.cf-transcript > p')!).color,
+  ]);
+  expect(colours[0]).not.toBe(colours[1]);
 });

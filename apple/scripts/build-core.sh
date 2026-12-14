@@ -43,6 +43,19 @@ export IPHONEOS_DEPLOYMENT_TARGET=18.0 MACOSX_DEPLOYMENT_TARGET=15.0 WATCHOS_DEP
 # generic instantiation in two objects of one crate, and Xcode 27's macOS linker rejects them
 # ("1439 duplicate symbols", TestFlight build 202612141254).
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
+# Voice pauses before sending (crates/socialhub-vad): the pinned Silero VAD model (MIT, 1.25 MB) is
+# compiled into the core, so the app never downloads it. Same file and SHA-256 as the web
+# (frontend/scripts/fetch-vad-model.mjs, socialhub_vad::MODEL_SHA256).
+vad_model="$build/silero_vad_16k_op15.onnx"
+vad_sha=59892301a48e373121ff29ef512598b4e5ff7ebba1a461e05d490fb3c21b354b
+if [[ ! -f "$vad_model" || "$(shasum -a 256 "$vad_model" | awk '{print $1}')" != "$vad_sha" ]]; then
+  curl -fsSL --retry 3 -o "$vad_model.part" \
+    https://raw.githubusercontent.com/snakers4/silero-vad/446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4/src/silero_vad/data/silero_vad_16k_op15.onnx
+  [[ "$(shasum -a 256 "$vad_model.part" | awk '{print $1}')" == "$vad_sha" ]] \
+    || { rm -f "$vad_model.part"; echo "build-core: voice pause model SHA-256 mismatch" >&2; exit 1; }
+  mv "$vad_model.part" "$vad_model"
+fi
+export SOCIALHUB_VAD_MODEL="$vad_model"
 name=libsocialhub_apple_core.a
 slices="$build/slices"
 mkdir -p "$slices" "$build/simulator" "$build/macos" "$build/device" "$build/watch" "$build/watch-simulator"

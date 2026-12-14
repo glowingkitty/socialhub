@@ -18,7 +18,7 @@ final class VoicePlaybackModel {
     private var finish: VoicePlayerFinish?
     private var starting: Task<Void, Never>?
     private struct Prepared: Sendable {
-        let audio: VoicePausePlayback.Audio
+        let audio: Data
         let attachment: ChatMedia
     }
     private var preparing: Task<Prepared, Error>?
@@ -115,8 +115,8 @@ final class VoicePlaybackModel {
             throw URLError(.resourceUnavailable)
         }
         let data = try await model.chatMediaData(latest, message, index: slot.index, part: .full)
-        let audio = try await VoicePausePlayback.shared.prepare(data, slot: slot, keep: message.details?.expiry == nil)
-        return Prepared(audio: audio, attachment: attachment)
+        // Long pauses were already shortened on the sender's device (docs/specs/chat-files.md "Pauses").
+        return Prepared(audio: data, attachment: attachment)
     }
 
     private func start(_ slot: VoiceSlot, in chat: Conversation, model: AppModel, at time: Double, automatic: Bool) {
@@ -146,9 +146,7 @@ final class VoicePlaybackModel {
                 }
                 try Task.checkCancellation()
                 guard self.generation == id, self.current == slot else { return }
-                let skip = VoicePausePlayback.shared.skips(slot)
-                let map = skip ? audio.audio.info?.map ?? VoiceSilence() : VoiceSilence()
-                let ready = try AVAudioPlayer(data: audio.audio.source(skip: skip))
+                let ready = try AVAudioPlayer(data: audio.audio)
                 let delegate = VoicePlayerFinish()
                 delegate.done = { [weak self, weak model] succeeded in
                     guard let self, self.generation == id, self.current == slot else { return }
@@ -164,7 +162,7 @@ final class VoicePlaybackModel {
                 ready.delegate = delegate
                 ready.enableRate = true
                 ready.rate = self.rates[slot] ?? 1
-                ready.currentTime = min(map.compactTime(time), ready.duration)
+                ready.currentTime = min(time, ready.duration)
                 if !self.requestedSession {
                     self.requestedSession = true
                     try await AudioSessionGate.activate(.voice)
@@ -183,7 +181,7 @@ final class VoicePlaybackModel {
                     self.preparing = Task { try await self.load(next, chat: chat, model: model, automatic: true) }
                 }
                 self.monitor(ready, slot: slot, attachment: audio.attachment, model: model)
-                await TranscriptStore.shared.prepareTiming(message, slot.index, audio: audio.audio.original)
+                await TranscriptStore.shared.prepareTiming(message, slot.index, audio: audio.audio)
             } catch {
                 guard !Task.isCancelled, self.generation == id, self.current == slot else { return }
                 self.stop()

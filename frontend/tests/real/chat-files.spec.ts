@@ -105,29 +105,51 @@ test('a paused voice message resumes and plays for the recipient', async ({ page
   }
 });
 
-test('a recipient shortens long voice pauses after local decryption', async ({ page, browser }) => {
+test('the sender shortens a long noisy pause before sending, and the recipient gets the shorter file', async ({ page, browser, browserName }) => {
+  test.setTimeout(240_000);
+  // Linux Chromium: WebCodecs Opus. Firefox and WebKit in E2B cannot encode audio again.
+  test.skip(browserName !== 'chromium', 'WebCodecs audio encoding in the test browsers: Chromium');
+  const speechFile = process.env.SOCIALHUB_PROOF_SPEECH;
+  test.skip(!speechFile, 'Needs the synthetic speech clip (scripts/e2b/suite.sh proof_speech)');
+  const speech = (await readFile(speechFile!)).toString('base64');
   const sender = account('voicelongpause');
-  const recipient = account('voiceskips');
+  const recipient = account('voiceshorter');
   const other = await browser.newContext();
   try {
-    await page.addInitScript(() => {
+    await page.addInitScript((speech) => {
+      // Linux Chromium records AAC but encodes only Opus: record WebM/Opus here.
+      const supported = MediaRecorder.isTypeSupported.bind(MediaRecorder);
+      MediaRecorder.isTypeSupported = (type: string) => !type.startsWith('audio/mp4') && supported(type);
+      // The microphone: speech, 6 s of fan noise and hum without speech, the speech again, all
+      // over the same background noise (docs/specs/chat-files.md "Pauses").
       navigator.mediaDevices.getUserMedia = async () => {
         const context = new AudioContext();
         const stream = context.createMediaStreamDestination();
-        const start = context.currentTime;
-        for (const [from, to, frequency] of [[0, 1, 200], [7, 8, 320], [9, 10, 440]]) {
-          const tone = context.createOscillator();
-          const gain = context.createGain();
-          tone.frequency.value = frequency;
-          gain.gain.value = 0.2;
-          tone.connect(gain).connect(stream);
-          tone.start(start + from);
-          tone.stop(start + to);
+        const bytes = Uint8Array.from(atob(speech), (c) => c.charCodeAt(0));
+        const clip = await context.decodeAudioData(bytes.buffer);
+        const noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+        const data = noise.getChannelData(0);
+        let pink = 0;
+        for (let i = 0; i < data.length; i += 1) {
+          pink = 0.97 * pink + 0.03 * (Math.random() * 2 - 1);
+          data[i] = 0.25 * pink + 0.01 * Math.sin((2 * Math.PI * 50 * i) / context.sampleRate);
+        }
+        const bed = context.createBufferSource();
+        bed.buffer = noise;
+        bed.loop = true;
+        bed.connect(stream);
+        bed.start();
+        const start = context.currentTime + 0.3;
+        for (const at of [0, clip.duration + 6]) {
+          const voice = context.createBufferSource();
+          voice.buffer = clip;
+          voice.connect(stream);
+          voice.start(start + at);
         }
         await context.resume();
         return stream.stream;
       };
-    });
+    }, speech);
     const peer = await other.newPage();
     await signUp(page, sender);
     await signUp(peer, recipient);
@@ -141,19 +163,27 @@ test('a recipient shortens long voice pauses after local decryption', async ({ p
     await page.getByRole('button', { name: 'Start a new chat' }).click();
     await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(recipient.username) }).click();
     await messages(page).waitFor();
-    await record(page, 10);
+    await handsFree(page);
+    await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(13_500);
+    // Send while recording stops at the preview: the long pause was found and shortened.
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    const note = page.locator('.voice-shortened [role=status]');
+    await expect(note).toHaveText(/^Shortened from 0:1\d to 0:0\d$/, { timeout: 30_000 });
+    await expect(page.locator('.voice-shortened-switch')).toHaveText('Send original');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(messages(page).locator('.cf-upload')).toHaveCount(0, { timeout: 60_000 });
 
     await peer.goto('/#chats');
     await opened(peer);
     await peer.getByRole('button', { name: new RegExp(`^Open conversation with ${sender.username}`) }).first().click();
     const voice = messages(peer).locator('.cf-voice').last();
     await voice.getByRole('button', { name: 'Play voice message' }).click({ timeout: 60_000 });
-    const setting = voice.getByRole('button', { name: 'Skip pauses' });
     const duration = () => voice.locator('audio').evaluate((audio: HTMLAudioElement) => audio.duration);
-    await expect(setting).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(duration).toBeLessThan(5.5);
-    await setting.click();
-    await expect.poll(duration).toBeGreaterThan(9.5);
+    await expect.poll(duration, { timeout: 15_000 }).toBeGreaterThan(6);
+    expect(await duration()).toBeLessThan(10.5);
+    // The recipient plays what arrived: no pause skipping on this side.
+    await expect(voice.getByRole('button', { name: /pauses/i })).toHaveCount(0);
   } finally {
     await other.close();
   }

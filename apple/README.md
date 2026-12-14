@@ -261,7 +261,7 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   it stays sealed on this device (`MessageSummaryStore`) and goes out on the next view. Kit tests
   `MessageSummariesTests` (record parsing, first wins unless made again, not a timeline entry or the
   chat list excerpt, a call summary made again replaces the first), `VoiceSummaryTests` (shared
-  vectors, prompt), `VoiceSilenceTests` (pauses holding words are not skipped). UI test
+  vectors, prompt). UI test
   `TranscriptionUITests.testLongTextIsSummarisedOnRequestFromTheMessageMenu` (screenshots
   `chat-text-summary`, `chat-text-summary-full`); `CallTranscriptionUITests` checks the paragraph.
   Not written: a UI test for the PDF summary progress (needs a PDF fixture in the demo chat).
@@ -5054,16 +5054,25 @@ registered handler and browsers use the Google Maps universal link. The second
 button is Apple Maps on Apple platforms and OpenStreetMap in other browsers.
 
 
-### Voice messages with long pauses
+### Voice messages: long pauses shortened before sending; transcript label (14 Dec 2026)
 
-Web reference states `chat-voice-pauses-skipped` and `chat-voice-original-pauses` use the same
-synthetic 10-second recording as the Apple flow. Both keep half a second of the six-second gap,
-keep the one-second gap, show the shortened waveform and duration, and pause at the same source
-position when switching. Apple applies the same source and original-time transcript mapping to
-voice clips in the native read-aloud queue. Browser text read-aloud still plays a single text
-message, an existing parity defect independent of the pause map.
+Replaces the receiver-side pause skipping of 13 Dec (loudness threshold, defeated by background
+noise; Marco's test). Now the sender's device finds where nobody speaks with Silero VAD in the
+shared Rust core (`crates/socialhub-vad`, C entry `sh_voice_pause_cuts`, model compiled in by
+`apple/scripts/build-core.sh`), shortens gaps over 1.5 s to 0.5 s, re-encodes AAC with AVFoundation
+(`VoicePauseShortener.swift`, kit `VoicePauses`) and sends the shorter file. The preview shows
+"Shortened from 1:12 to 0:58" with "Send original" (`VoiceSession.Preview.pauses`,
+`MessageComposer.shortenedNote`); Send while recording stops at that preview when something was
+cut, hold-and-release sends the shortened file. Receivers play the file as it arrived (no chip,
+no pause map in `VoicePlaybackModel` or the read-aloud queue). Voice transcripts start with the grey
+label "Transcribed on device:" (`voice-transcript-label`). Web: `voice-pauses.ts`,
+`MessageComposer.tsx`, `ChatFiles.tsx` `.cf-transcript-label`.
 
-Written but unrun on Apple devices: `VoiceSilenceTests` and
-`VoicePlaybackUITests.testLongPauseIsShortenedAndOriginalCanBeRestored` (named screenshots for
-both player states). Pending web changes: compare the running Apple screens with the matching web
-reference captures and verify lock-screen playback and the read-aloud transition with a long gap.
+Parity differences (allowed): model delivery (web downloads 1.25 MB once and lists it in Settings →
+Storage, browser storage; Apple ships it inside the app); encoder (web WebCodecs keeps the
+recording's AAC/MP4 or Opus/WebM and sends the original where the browser can't encode AAC; Apple
+AVFoundation AAC). Kit tests `VoicePausesTests`; UI tests
+`VoicePlaybackUITests.testSendStopsAtTheShortenedPreviewAndCanSendTheOriginal`,
+`testReleaseSendsTheShortenedRecording` (screenshot `voice-shortened-preview`) and the label check in
+`TranscriptionUITests.testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically`
+(screenshot `chat-voice-transcript-label`, web reference `chat-voice-transcript-label`).

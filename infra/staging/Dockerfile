@@ -29,7 +29,7 @@ COPY frontend/src/lib/interests/catalog.json frontend/src/lib/interests/catalog.
 COPY frontend/src/lib/story-prompts.json frontend/src/lib/story-prompts.json
 # The server embeds its email and push texts per language (crates/socialhub-server/build.rs).
 COPY frontend/src/lib/i18n/messages/ frontend/src/lib/i18n/messages/
-COPY scripts/cargo.sh scripts/build-web-core.sh scripts/build-signal-import.sh scripts/build-face.sh scripts/build-whistle.sh scripts/pack-face-model.sh scripts/
+COPY scripts/cargo.sh scripts/build-web-core.sh scripts/build-signal-import.sh scripts/build-face.sh scripts/build-whistle.sh scripts/build-vad.sh scripts/pack-face-model.sh scripts/
 RUN set -eu; triple="$(cat /target-triple)"; \
     if [ "$TARGETARCH" != "$BUILDARCH" ]; then \
       gnu="$(echo "$triple" | sed 's/-unknown//')"; upper="$(echo "$triple" | tr 'a-z-' 'A-Z_')"; \
@@ -47,7 +47,8 @@ RUN version="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""
     && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-web-core.sh \
     && scripts/build-signal-import.sh \
     && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-face.sh \
-    && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-whistle.sh
+    && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-whistle.sh \
+    && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-vad.sh
 
 # The server's own check of public post audio uses the web's Whistle model (Apache-2.0,
 # Cactus Compute), pinned like frontend/scripts/fetch-whistle-model.mjs and hash-checked here and
@@ -89,8 +90,10 @@ COPY --from=rust-build /src/frontend/src/lib/verification/generated/ ./src/lib/v
 COPY --from=rust-build /src/frontend/static/models/face/ ./static/models/face/
 # Rough browser transcripts: the Whistle WASM; its SHA-256 pinned model is fetched below.
 COPY --from=rust-build /src/frontend/src/lib/whistle/generated/ ./src/lib/whistle/generated/
-COPY frontend/scripts/fetch-face-models.mjs frontend/scripts/fetch-whistle-model.mjs frontend/scripts/fetch-profile-photo-models.mjs frontend/scripts/check-gathering-release.mjs scripts/
-RUN node scripts/fetch-face-models.mjs --real && node scripts/fetch-whistle-model.mjs && node scripts/fetch-profile-photo-models.mjs
+# Voice pauses before sending: the VAD WASM (scripts/build-vad.sh); its pinned model is fetched below.
+COPY --from=rust-build /src/frontend/src/lib/voice-pauses-wasm/generated/ ./src/lib/voice-pauses-wasm/generated/
+COPY frontend/scripts/fetch-face-models.mjs frontend/scripts/fetch-whistle-model.mjs frontend/scripts/fetch-vad-model.mjs frontend/scripts/fetch-profile-photo-models.mjs frontend/scripts/check-gathering-release.mjs scripts/
+RUN node scripts/fetch-face-models.mjs --real && node scripts/fetch-whistle-model.mjs && node scripts/fetch-vad-model.mjs && node scripts/fetch-profile-photo-models.mjs
 ARG SOCIALHUB_ORIGIN
 ARG SOCIALHUB_PUBLIC_API_URL
 ARG VITE_DESERT_ANT_API_KEY

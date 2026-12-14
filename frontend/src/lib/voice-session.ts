@@ -36,10 +36,16 @@ export interface VoiceLive {
   playbackUrl?: string;
 }
 export interface VoicePreview {
+  /** What Send sends: the shortened recording, or the original when chosen or nothing was cut. */
   prepared: PreparedChatFile;
   url: string;
   /** Restored from a draft after the page was closed or reloaded. */
   recovered?: boolean;
+  /**
+   * Long pauses were shortened on this device (voice-pauses.ts): both versions, so "Send original"
+   * can switch back. `useOriginal`: the original is what will be sent.
+   */
+  pauses?: { original: PreparedChatFile; shortened: PreparedChatFile; from: number; to: number; useOriginal: boolean; urls: [shortened: string, original: string] };
 }
 export interface VoiceBlock {
   /** What waits: a call, or a recording in another chat. */
@@ -235,8 +241,10 @@ export async function stopRecording(): Promise<VoicePreview | null> {
   try {
     const prepared = await current.stop();
     if (recording !== current) return null;
+    // Long pauses are shortened before the recording is shown or sent (the phase stays "finishing").
+    const preview = await withShortenedPauses(prepared);
+    if (recording !== current) { releasePreview(preview); return null; }
     endLive();
-    const preview = { prepared, url: URL.createObjectURL(prepared.file) };
     setPreview(live.chatId, preview);
     void saveDraft({ chatId: live.chatId, title: live.title, mime: prepared.mime ?? current.mime, elapsed: prepared.duration ?? 0, chunks: [prepared.file], complete: true });
     return preview;
@@ -259,10 +267,40 @@ export function cancelRecording() {
   void dropDraft(live.chatId);
 }
 
+/** Longest wait for shortening after Stop (the first one loads a ~3 MB detector); then the original. */
+const SHORTEN_WAIT_MS = 15_000;
+
+async function withShortenedPauses(prepared: PreparedChatFile, recovered?: boolean): Promise<VoicePreview> {
+  const { shortenVoice } = await import("./voice-pauses");
+  const shortened = await Promise.race([shortenVoice(prepared), new Promise<null>((resolve) => setTimeout(resolve, SHORTEN_WAIT_MS, null))]);
+  if (!shortened) return { prepared, url: URL.createObjectURL(prepared.file), ...(recovered ? { recovered } : {}) };
+  const urls: [string, string] = [URL.createObjectURL(shortened.prepared.file), URL.createObjectURL(prepared.file)];
+  return {
+    prepared: shortened.prepared, url: urls[0], ...(recovered ? { recovered } : {}),
+    pauses: { original: prepared, shortened: shortened.prepared, from: shortened.from, to: shortened.to, useOriginal: false, urls },
+  };
+}
+
+function releasePreview(preview: VoicePreview) {
+  for (const url of preview.pauses?.urls ?? [preview.url]) URL.revokeObjectURL(url);
+}
+
+/** "Send original" / "Send shortened": which version of this chat's recording Send sends. */
+export function chooseOriginalVoice(chatId: string, useOriginal: boolean) {
+  const preview = state.previews[chatId];
+  const pauses = preview?.pauses;
+  if (!pauses || pauses.useOriginal === useOriginal) return;
+  setPreview(chatId, {
+    ...preview, prepared: useOriginal ? pauses.original : pauses.shortened, url: pauses.urls[useOriginal ? 1 : 0],
+    pauses: { ...pauses, useOriginal },
+  });
+}
+
 function setPreview(chatId: string, preview: VoicePreview | null) {
   const previews = { ...state.previews };
   const old = previews[chatId];
-  if (old && old.url !== preview?.url) URL.revokeObjectURL(old.url);
+  if (old && old.pauses && old.pauses.urls !== preview?.pauses?.urls) releasePreview(old);
+  else if (old && !old.pauses && old.url !== preview?.url) URL.revokeObjectURL(old.url);
   if (preview) previews[chatId] = preview;
   else delete previews[chatId];
   set({ previews });
@@ -289,7 +327,9 @@ export async function restoreVoiceDraft(chatId: string) {
     if (!draft?.chunks?.length || state.live?.chatId === chatId || state.previews[chatId]) return;
     try {
       const prepared = await prepareVoice(draft.chunks, draft.mime, draft.elapsed);
-      setPreview(chatId, { prepared, url: URL.createObjectURL(prepared.file), recovered: !draft.complete });
+      const preview = await withShortenedPauses(prepared, !draft.complete);
+      if (state.live?.chatId === chatId || state.previews[chatId]) { releasePreview(preview); return; }
+      setPreview(chatId, preview);
     } catch {
       void dropDraft(chatId);
       notify(t("voice.recoverFailed"));

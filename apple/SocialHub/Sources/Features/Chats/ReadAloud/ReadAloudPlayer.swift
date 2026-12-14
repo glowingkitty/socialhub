@@ -48,7 +48,7 @@ final class ReadAloudPlayer {
     private var playbackTask: Task<Void, Never>?
     private var player: AVAudioPlayer?
     private var finish: VoicePlayerFinish?
-    private var prepared: Task<VoicePausePlayback.Audio?, Error>?
+    private var prepared: Task<Data?, Error>?
     private var request: Request?
     private var clips: [ReadAloud.Clip] = []
     private var voices: [String: ReadAloud.Voice] = [:]
@@ -312,7 +312,7 @@ final class ReadAloudPlayer {
         request?.message(clip.messageID).map { clip.matches($0) } == true
     }
 
-    private func prepare(_ clip: ReadAloud.Clip, directory: URL, request: Request) -> Task<VoicePausePlayback.Audio?, Error> {
+    private func prepare(_ clip: ReadAloud.Clip, directory: URL, request: Request) -> Task<Data?, Error> {
         let voice = voices[clip.authorID] ?? .fallback
         return Task {
             try Task.checkCancellation()
@@ -323,16 +323,15 @@ final class ReadAloudPlayer {
                 #if DEBUG
                 if Self.testPlayback {
                     data = try ReadAloudRuntime.testClip()
-                    return VoicePausePlayback.Audio(original: data, compact: nil, info: nil)
+                    return data
                 }
                 #endif
                 data = try await runtime.synthesize(text, voice: voice, from: directory)
-                return VoicePausePlayback.Audio(original: data, compact: nil, info: nil)
+                return data
             case .voice(let attachment):
                 // The existing loader enforces media consent, expiry and availability.
-                guard let data = try? await request.voiceData(message, attachment) else { return nil }
-                let slot = VoiceSlot(chatId: request.chat, messageId: message.id, index: attachment)
-                return try await VoicePausePlayback.shared.prepare(data, slot: slot, keep: message.details?.expiry == nil)
+                // Long pauses were already shortened on the sender's device (docs/specs/chat-files.md "Pauses").
+                return try? await request.voiceData(message, attachment)
             }
         }
     }
@@ -374,10 +373,8 @@ final class ReadAloudPlayer {
                     prepared = nil
                     guard let data, available(clip) else { continue }
                     let slot = currentVoice
-                    let skip = slot.map { VoicePausePlayback.shared.skips($0) } ?? false
-                    let map = skip ? data.info?.map ?? VoiceSilence() : VoiceSilence()
-                    let report = progressReporter(for: clip, chat: request.chat, map: map)
-                    let ready = try AVAudioPlayer(data: data.source(skip: skip))
+                    let report = progressReporter(for: clip, chat: request.chat)
+                    let ready = try AVAudioPlayer(data: data)
                     if let slot {
                         ready.enableRate = true
                         ready.rate = VoicePlaybackModel.shared.rate(for: slot)
@@ -389,10 +386,9 @@ final class ReadAloudPlayer {
                     if position + 1 < clips.count {
                         prepared = prepare(clips[position + 1], directory: directory, request: request)
                     }
-                    // Keep the transcription input on the original timeline for this clip.
                     let timings = slot.flatMap { slot in
                         request.message(slot.messageId).map { message in
-                            Task<Void, Never> { await TranscriptStore.shared.prepareTiming(message, slot.index, audio: data.original) }
+                            Task<Void, Never> { await TranscriptStore.shared.prepareTiming(message, slot.index, audio: data) }
                         }
                     }
                     // Register completion before starting the player even for very short recordings.
@@ -469,7 +465,7 @@ final class ReadAloudPlayer {
         return result
     }
 
-    private func progressReporter(for clip: ReadAloud.Clip, chat: String, map: VoiceSilence) -> (Double, Double) -> Void {
+    private func progressReporter(for clip: ReadAloud.Clip, chat: String) -> (Double, Double) -> Void {
         switch (clip.source, clip.content) {
         case (.speech(let part), .speech(let text)):
             let prior = spoken[clip.messageID]?.offset ?? 0
@@ -486,9 +482,8 @@ final class ReadAloudPlayer {
         case (.voice(let index), _):
             let slot = VoiceSlot(chatId: chat, messageId: clip.messageID, index: index)
             return { [weak self] time, _ in
-                let original = map.originalTime(time)
-                guard let self, voiceTimes[slot] != original else { return }
-                voiceTimes[slot] = original
+                guard let self, voiceTimes[slot] != time else { return }
+                voiceTimes[slot] = time
             }
         default:
             return { _, _ in }

@@ -44,6 +44,12 @@ final class TranscriptionUITests: SocialHubUITestCase {
         // The seeded received voice message has no transcript; it appears without any tap.
         let received = transcripts(app).matching(NSPredicate(format: "label == %@", receivedText)).firstMatch
         waitFor(received, timeout: 30)
+        // A small grey label says the text is an automatic transcript (Marco, 14 Dec 2026).
+        let label = app.staticTexts.matching(identifier: "voice-transcript-label").firstMatch
+        XCTAssertTrue(label.exists)
+        XCTAssertEqual(label.label, "Transcribed on device:")
+        XCTAssertLessThanOrEqual(label.frame.maxY, received.frame.minY + 1)
+        snapshot(app, "\(device)-light-chat-voice-transcript-label")
         XCTAssertFalse(app.buttons["voice-transcribe"].exists)
         XCTAssertFalse(app.buttons["summary-full-message"].exists)
         XCTAssertFalse(app.buttons["Show more"].exists)

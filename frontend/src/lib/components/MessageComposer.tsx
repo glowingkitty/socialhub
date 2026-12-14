@@ -19,7 +19,7 @@ import { canFetchLinkPreview, fetchLinkPreview, standaloneChatLink } from "#lib/
 import { ownMessageSticker } from "#lib/sticker-library";
 import { chatFileSizeError, MAX_VOICE_SECONDS, VOICE_WARN_SECONDS, type PreparedChatFile } from "#lib/chat-files";
 import {
-  cancelRecording, clearPreview, pauseRecording, restoreVoiceDraft, resumeRecording, showingChat, startRecording, stopRecording, useVoice,
+  cancelRecording, chooseOriginalVoice, clearPreview, pauseRecording, restoreVoiceDraft, resumeRecording, showingChat, startRecording, stopRecording, useVoice,
   voiceState, type VoiceLive, type VoicePreview,
 } from "#lib/voice-session";
 import { holdOffset, holdOutcome, isTap, HOLD_CANCEL_PX, HOLD_LOCK_PX } from "#lib/voice-hold";
@@ -449,11 +449,13 @@ export default function MessageComposer(props: Props) {
       await sendVoice(voice);
       return;
     }
-    // Locked (hands-free): Send stops and sends in one step.
+    // Locked (hands-free): Send stops and sends in one step, unless long pauses were shortened:
+    // then the preview stays for a look ("Shortened from 1:12 to 0:58 · Send original") and the
+    // next Send sends it (Marco, 14 Dec 2026).
     if (voice && (voice.phase === "recording" || voice.phase === "paused") && onSendVoice) {
       previewAudio.current?.pause();
       const preview = await stopRecording();
-      if (preview) await sendVoice(preview);
+      if (preview && !preview.pauses) await sendVoice(preview);
       return;
     }
     const text = [
@@ -877,7 +879,7 @@ export default function MessageComposer(props: Props) {
             <span className="sr-only" role="status">{t("chats.recordingStatus")}</span>
           </div>
         ) : voice ? (
-          <div className="voice-strip" data-phase={voice.phase} data-component="MessageComposer">
+          <div className="voice-strip" data-phase={voice.phase} data-shortened={(voice.phase === "preview" && !!voice.pauses) || undefined} data-component="MessageComposer">
             <button type="button" className="voice-cancel" aria-label={voice.phase === "preview" ? t("chats.a11yDeleteRecording") : t("chats.a11yCancelRecording")}
               onClick={discardVoice} data-component="MessageComposer">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2m-6 0 1 12h6l1-12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -890,6 +892,22 @@ export default function MessageComposer(props: Props) {
                 </span>
                 <span className="voice-time" data-component="MessageComposer">{mediaClock(voice.prepared.duration ?? 0)}</span>
                 {voice.recovered ? <span className="voice-recovered" role="status" data-component="MessageComposer">{t("chats.voiceRecovered")}</span> : null}
+                {/* Long pauses were shortened on this device before sending (voice-pauses.ts). */}
+                {voice.pauses ? (
+                  <span className="voice-shortened" data-component="MessageComposer">
+                    <span title={t("chats.voiceShortenedHint")} role="status" data-component="MessageComposer">
+                      {voice.pauses.useOriginal ? t("chats.voiceOriginalChosen", { from: mediaClock(voice.pauses.from) })
+                        : t("chats.voiceShortened", { from: mediaClock(voice.pauses.from), to: mediaClock(voice.pauses.to) })}
+                    </span>
+                    <button type="button" className="voice-shortened-switch" onClick={() => {
+                      previewAudio.current?.pause();
+                      setPreviewPlaying(false);
+                      if (voiceChatId) chooseOriginalVoice(voiceChatId, !voice.pauses?.useOriginal);
+                    }} data-component="MessageComposer">
+                      {voice.pauses.useOriginal ? t("chats.voiceSendShortened") : t("chats.voiceSendOriginal")}
+                    </button>
+                  </span>
+                ) : null}
               </>
             ) : (
               <>
@@ -900,6 +918,7 @@ export default function MessageComposer(props: Props) {
                   {voice.levels.map((level, i) => <span key={i} style={{ height: `${12 + level * 88}%` }} />)}
                 </span>
                 <VoiceTimer elapsed={voice.elapsed} />
+                {voice.phase === "finishing" ? <span className="voice-recovered" role="status" data-component="MessageComposer">{t("chats.voiceShortening")}</span> : null}
                 {voice.phase === "recording" || voice.phase === "paused" ? (
                   <button type="button" className="voice-pause" aria-label={voice.phase === "paused" ? t("chats.a11yResumeRecording") : t("chats.a11yPauseRecording")}
                     onClick={voice.phase === "paused" ? () => { previewAudio.current?.pause(); setPreviewPlaying(false); resumeRecording(); } : pauseRecording} data-component="MessageComposer">

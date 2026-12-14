@@ -100,7 +100,16 @@ export async function signUp(page: Page, a: Account) {
  * username). By default the username is used, so specs that look people up by username still
  * work. Both photos and the interests step are skipped.
  */
+const planWelcomeHandled = new WeakSet<Page>();
 export async function skipProfilePhotos(page: Page, privateName: string) {
+  // The launch promo's one-time welcome note (PlanWelcomeSheet) can open over the signup steps:
+  // close it with "Got it" whenever it is in the way.
+  if (!planWelcomeHandled.has(page)) {
+    planWelcomeHandled.add(page);
+    await page.addLocatorHandler(page.locator('[data-component="PlanWelcomeSheet"].plan-welcome-sheet'), async (sheet) => {
+      await sheet.locator('.upgrade-continue').click();
+    });
+  }
   await fillPrivateName(page, privateName);
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();

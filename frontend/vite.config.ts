@@ -71,6 +71,10 @@ export default defineConfig(({ mode }) => {
   const whistleDir = fileURLToPath(new URL("./src/lib/whistle/generated/", import.meta.url));
   const whistle = existsSync(`${whistleDir}socialhub_whistle.js`);
   const whistleStub = fileURLToPath(new URL("./src/lib/whistle/whistle-stub.ts", import.meta.url));
+  // Voice pauses before sending (scripts/build-vad.sh): builds without it send the original.
+  const vadDir = fileURLToPath(new URL("./src/lib/voice-pauses-wasm/generated/", import.meta.url));
+  const vad = existsSync(`${vadDir}socialhub_vad.js`);
+  const vadStub = fileURLToPath(new URL("./src/lib/voice-pauses-wasm/stub.ts", import.meta.url));
   return {
   plugins: [optionalMediabunny(), idleShutdown(), react(), ...(real ? [pwaBuild()] : [])],
   resolve: {
@@ -85,6 +89,8 @@ export default defineConfig(({ mode }) => {
       { find: /^socialhub-face-wasm$/, replacement: face ? `${faceDir}socialhub_face.js` : faceStub },
       { find: /^socialhub-whistle-wasm$/, replacement: whistle ? `${whistleDir}socialhub_whistle.js` : whistleStub },
       { find: /^socialhub-whistle-wasm-binary\?url$/, replacement: whistle ? `${whistleDir}socialhub_whistle_bg.wasm?url` : `${whistleStub}?url` },
+      { find: /^socialhub-vad-wasm$/, replacement: vad ? `${vadDir}socialhub_vad.js` : vadStub },
+      { find: /^socialhub-vad-wasm-binary\?url$/, replacement: vad ? `${vadDir}socialhub_vad_bg.wasm?url` : `${vadStub}?url` },
       { find: /^socialhub-face-wasm-binary\?url$/, replacement: face ? `${faceDir}socialhub_face_bg.wasm?url` : `${faceStub}?url` },
     ],
   },

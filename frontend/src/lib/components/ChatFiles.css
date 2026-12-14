@@ -80,19 +80,6 @@
   background: color-mix(in srgb, var(--ink) 9%, transparent);
   color: var(--ink);
 }
-.cf-silence[data-component="ChatFiles"] {
-  grid-column: 1 / -1;
-  justify-self: start;
-  min-height: 1.6rem;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  background: color-mix(in srgb, var(--ink) 9%, transparent);
-  color: var(--ink);
-}
-.cf-silence[data-component="ChatFiles"][aria-pressed="true"] {
-  color: var(--accent);
-}
 .cf-voice-message[data-component="ChatFiles"] {
   grid-column: 1 / -1;
   min-width: 0;
@@ -110,6 +97,13 @@
 .cf-voice-message[data-component="ChatFiles"] .cf-transcript {
   font-size: var(--chat-message-font, var(--font-body));
   line-height: var(--chat-message-line-height, 1.4);
+}
+/* "Transcribed on device:" above a voice message's text: small, grey, never selected with it. */
+.cf-transcript-label[data-component="ChatFiles"] {
+  font-size: 0.7rem;
+  line-height: 1.3;
+  color: var(--muted);
+  user-select: none;
 }
 /* Post audio keeps its two-line transcript preview. */
 .cf-transcript[data-component="ChatFiles"] > p {

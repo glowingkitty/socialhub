@@ -28,9 +28,21 @@ final class VoiceSession {
         var interrupted = false
     }
     struct Preview: Equatable {
+        /// What Send sends: the shortened recording, or the original when chosen or nothing was cut.
         var upload: ChatFileUpload
         /// Restored from a draft after the app was closed mid-recording.
         var recovered: Bool
+        /// Long pauses were shortened on this device (VoicePauseShortener): both versions, so
+        /// "Send original" can switch back (web `VoicePreview.pauses`).
+        var pauses: Pauses? = nil
+
+        struct Pauses: Equatable {
+            var original: ChatFileUpload
+            var shortened: ChatFileUpload
+            var from: Double
+            var to: Double
+            var useOriginal = false
+        }
     }
 
     private(set) var live: Live?
@@ -238,10 +250,12 @@ final class VoiceSession {
             let upload: ChatFileUpload
             if let prepared { upload = prepared } else { upload = try await source.stop() }
             guard self.source === source else { return nil }
+            // Long pauses are shortened before the recording is shown or sent (still "finishing").
+            let preview = await Self.withShortenedPauses(upload, recovered: false)
+            guard self.source === source else { return nil }
             endLive()
-            let preview = Preview(upload: upload, recovered: false)
             previews[current.chatId] = preview
-            onRecorded(current.chatId, upload)
+            onRecorded(current.chatId, preview.upload)
             writeMeta(.init(chatId: current.chatId, title: current.title, complete: true, elapsed: upload.duration ?? current.elapsed))
             return preview
         } catch {
@@ -251,6 +265,33 @@ final class VoiceSession {
             notify(L10n.Voice.prepareFailed)
             return nil
         }
+    }
+
+    /// Longest wait for shortening after Stop; then the original.
+    private static let shortenWait: Duration = .seconds(15)
+
+    private static func withShortenedPauses(_ upload: ChatFileUpload, recovered: Bool) async -> Preview {
+        let shortened = await withTaskGroup(of: VoicePauseShortener.Shortened?.self) { group in
+            group.addTask { await VoicePauseShortener.shorten(upload) }
+            group.addTask { try? await Task.sleep(for: shortenWait); return nil }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        guard let shortened else { return Preview(upload: upload, recovered: recovered) }
+        return Preview(upload: shortened.upload, recovered: recovered,
+                       pauses: .init(original: upload, shortened: shortened.upload, from: shortened.from, to: shortened.to))
+    }
+
+    /// "Send original" / "Send shortened": which version of this chat's recording Send sends.
+    func chooseOriginal(_ chatId: String, _ useOriginal: Bool) {
+        guard var preview = previews[chatId], var pauses = preview.pauses, pauses.useOriginal != useOriginal else { return }
+        pauses.useOriginal = useOriginal
+        preview.upload = useOriginal ? pauses.original : pauses.shortened
+        preview.pauses = pauses
+        previews[chatId] = preview
+        // The sender's transcript is made per version (TranscriptStore keys it by the bytes).
+        onRecorded(chatId, preview.upload)
     }
 
     /// Cancel: the recording is discarded (nothing kept).
@@ -286,9 +327,10 @@ final class VoiceSession {
             defer { restoring.remove(chatId) }
             do {
                 let upload = try await Task.detached { try VoiceRecorder.prepare(audio, fallback: meta.elapsed) }.value
+                let preview = await Self.withShortenedPauses(upload, recovered: !meta.complete)
                 guard live?.chatId != chatId, previews[chatId] == nil else { return }
-                previews[chatId] = Preview(upload: upload, recovered: !meta.complete)
-                onRecorded(chatId, upload)
+                previews[chatId] = preview
+                onRecorded(chatId, preview.upload)
             } catch {
                 dropDraft(chatId)
                 notify(VoiceSessionLogic.unrecoverable)

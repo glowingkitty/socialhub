@@ -298,9 +298,6 @@
   "a11yPauseVoice": "Pause voice message",
   "a11yPlayVoice": "Play voice message",
   "a11yVoicePosition": "Voice message position",
-  "skipVoicePauses": "Skip pauses",
-  "voicePausesSkipped": "Pauses skipped",
-  "voiceOriginalPauses": "Original pauses",
   "voicePositionValue": "{time} of {duration}",
   "a11yPlaybackSpeed": "Playback speed {speed}×",
   "transcribingHere": "Transcribing…",
@@ -543,5 +540,13 @@
   "photoRevealBeforeSharing": "Reveal the photo before sharing it.",
   "playingMuted": "Playing muted",
   "actionSummarize": "Summarize",
-  "actionSummarizeAgain": "Summarize again"
+  "actionSummarizeAgain": "Summarize again",
+  "transcribedOnDevice": "Transcribed on device:",
+  "transcribedOnDeviceHint": "Made automatically on the device. It may contain mistakes.",
+  "voiceShortened": "Shortened from {from} to {to}",
+  "voiceShortenedHint": "Long pauses without speech were shortened on this device.",
+  "voiceSendOriginal": "Send original",
+  "voiceSendShortened": "Send shortened",
+  "voiceOriginalChosen": "Original length {from}",
+  "voiceShortening": "Checking for long pauses…"
 }

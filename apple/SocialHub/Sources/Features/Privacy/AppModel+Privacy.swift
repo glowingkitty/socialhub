@@ -85,7 +85,9 @@ extension AppModel {
         voice.discardAll()
         VoicePlaybackModel.shared.stopAll()
         ReadAloudPlayer.shared.stop()
-        await VoicePausePlayback.shared.clear()
+        // Left by the receiver-side pause skipping of 13 Dec 2026 (removed): its sealed cut ranges and key.
+        SealedChatListVault(file: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("SocialHubVoicePauses", isDirectory: true), service: "dev.socialhub.voice-pause-map").clear()
         MessageSummaryStore.shared.clear()
         TranscriptStore.shared.clearNotices()
         clearChatListCache()

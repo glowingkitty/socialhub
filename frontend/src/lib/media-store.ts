@@ -14,8 +14,6 @@
  * Every IndexedDB access is wrapped: without IndexedDB (private windows, blocked storage, an
  * evicted database) the app works as before, loading from the server each time.
  */
-import type { VoiceSlot } from "./voice-playback";
-import type { SilenceCut } from "./voice-silence";
 
 export type StoredPart = "thumb" | "feed" | "full";
 
@@ -153,36 +151,9 @@ export async function getMedia(chat: string, message: string, index: number, par
   }
 }
 
-// These derived timings follow the media vault lifecycle, without counting as downloaded audio.
+// Small derived notes follow the media vault lifecycle, without counting as downloaded audio.
 type VoiceMapRow = Pick<Row, "iv" | "sealed">;
-const voiceMapId = (slot: VoiceSlot) => partKey(slot.chatId, slot.messageId, slot.index, "silence-v1");
-const mapContext = (slot: VoiceSlot, digest: string) => new TextEncoder().encode(`${voiceMapId(slot)}:${digest}`);
-
-export async function getVoiceSilenceMap(slot: VoiceSlot, digest: string): Promise<SilenceCut[] | undefined> {
-  if (!mediaStoreAvailable()) return;
-  try {
-    const row = await run<VoiceMapRow | undefined>([VOICE_MAPS], "readonly", (t) => t.objectStore(VOICE_MAPS).get(voiceMapId(slot)));
-    if (!row) return;
-    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: row.iv, additionalData: mapContext(slot, digest) }, await key(), row.sealed);
-    return JSON.parse(new TextDecoder().decode(plain));
-  } catch {
-    return undefined;
-  }
-}
-
-export async function putVoiceSilenceMap(slot: VoiceSlot, digest: string, cuts: SilenceCut[]) {
-  if (!mediaStoreAvailable()) return;
-  try {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: mapContext(slot, digest) },
-      await key(), new TextEncoder().encode(JSON.stringify(cuts)));
-    await run([VOICE_MAPS], "readwrite", (t) => { t.objectStore(VOICE_MAPS).put({ iv, sealed }, voiceMapId(slot)); });
-  } catch {
-    // When storage is unavailable, analysis can still be used by the current player.
-  }
-}
-
-/** Small derived text (an on-device summary), sealed like the voice maps and deleted with them. `context` binds it to its source. */
+/** Small derived text (an on-device summary), sealed and deleted with the chat's media. `context` binds it to its source. */
 export async function getSealedNote(id: string, context: string): Promise<string | undefined> {
   if (!mediaStoreAvailable()) return;
   try {
@@ -208,7 +179,7 @@ export async function putSealedNote(id: string, context: string, text: string) {
   }
 }
 
-export async function deleteVoiceSilenceMaps(chat: string, message?: string) {
+export async function deleteSealedNotes(chat: string, message?: string) {
   if (!mediaStoreAvailable()) return;
   const prefix = message ? `${chat}/${message}/` : `${chat}/`;
   await run([VOICE_MAPS], "readwrite", (t) => {
@@ -275,7 +246,7 @@ export async function deleteStoredItem(chat: string, message: string, index: num
 
 /** Delete every kept photo of one chat from this browser only. */
 export async function deleteStoredChat(chat: string) {
-  await deleteVoiceSilenceMaps(chat);
+  await deleteSealedNotes(chat);
   await remove((await metas(chat)).map(({ key }) => key));
 }
 

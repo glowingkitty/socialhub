@@ -298,9 +298,6 @@
   "a11yPauseVoice": "Sprachnachricht pausieren",
   "a11yPlayVoice": "Sprachnachricht abspielen",
   "a11yVoicePosition": "Position in der Sprachnachricht",
-  "skipVoicePauses": "Pausen überspringen",
-  "voicePausesSkipped": "Pausen übersprungen",
-  "voiceOriginalPauses": "Originalpausen",
   "voicePositionValue": "{time} von {duration}",
   "a11yPlaybackSpeed": "Wiedergabegeschwindigkeit {speed}×",
   "transcribingHere": "Wird transkribiert…",
@@ -543,5 +540,13 @@
   "photoRevealBeforeSharing": "Zeig das Foto an, bevor du es teilst.",
   "playingMuted": "Wiedergabe ohne Ton",
   "actionSummarize": "Zusammenfassen",
-  "actionSummarizeAgain": "Neu zusammenfassen"
+  "actionSummarizeAgain": "Neu zusammenfassen",
+  "transcribedOnDevice": "Auf dem Gerät transkribiert:",
+  "transcribedOnDeviceHint": "Automatisch auf dem Gerät erstellt. Kann Fehler enthalten.",
+  "voiceShortened": "Gekürzt von {from} auf {to}",
+  "voiceShortenedHint": "Lange Pausen ohne Sprache wurden auf diesem Gerät gekürzt.",
+  "voiceSendOriginal": "Original senden",
+  "voiceSendShortened": "Gekürzt senden",
+  "voiceOriginalChosen": "Originallänge {from}",
+  "voiceShortening": "Lange Pausen werden gesucht…"
 }

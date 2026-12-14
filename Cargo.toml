@@ -13,6 +13,7 @@ members = [
     "crates/socialhub-apple-core",
     "crates/socialhub-face",
     "crates/socialhub-whistle",
+    "crates/socialhub-vad",
 ]
 default-members = ["crates/socialhub-crypto", "crates/socialhub-media-meta", "crates/socialhub-client-core", "crates/socialhub-cli", "crates/socialhub-server", "crates/socialhub-tui"]
 resolver = "2"
@@ -47,3 +48,16 @@ opt-level = 3
 lto = "fat"
 codegen-units = 1
 panic = "abort"
+
+# Voice pauses before sending (scripts/build-vad.sh): tract plus a 1.25 MB model, loaded only when
+# a voice message is finished.
+[profile.vad-wasm]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+[profile.vad-wasm.package.tract-linalg]
+opt-level = 3
+[profile.vad-wasm.package.tract-core]
+opt-level = 3

@@ -7,6 +7,7 @@ const labels = {
   whistle: "settings.modelWhistle",
   face: "settings.modelFace",
   moderator: "settings.modelModerator",
+  vad: "settings.modelVad",
   yunet: "settings.modelYuNet",
 } as const;
 const ids = Object.keys(smallModels) as SmallModel[];

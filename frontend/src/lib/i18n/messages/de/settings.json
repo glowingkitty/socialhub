@@ -234,6 +234,7 @@
   "modelWhistle": "Whistle-Transkription",
   "modelFace": "Desert Ant-Gesichtserkennung",
   "modelModerator": "Desert Ant-Fotomoderation",
+  "modelVad": "Silero-Spracherkennung für Pausen",
   "modelYuNet": "YuNet-Gesichtserkennung",
   "downloadedModelSize": "{size} MB",
   "deleteModelNamed": "{model} löschen",

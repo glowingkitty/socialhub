@@ -126,7 +126,7 @@ struct VoiceMessageView: View {
     private var playing: Bool { playback.current == slot || playingInConversation }
     private var conversationTime: Double? {
         guard playingInConversation, let elapsed = ReadAloudPlayer.shared.voiceTimes[slot], elapsed.isFinite else { return nil }
-        return map.compactTime(elapsed)
+        return elapsed
     }
     @State private var time: TimeInterval = 0
     @State private var transcriptTime: TimeInterval?
@@ -141,26 +141,14 @@ struct VoiceMessageView: View {
     private var playback: VoicePlaybackModel { VoicePlaybackModel.shared }
     private var slot: VoiceSlot { VoiceSlot(chatId: chat.id, messageId: message.id, index: index) }
 
-    private var pauses: VoicePausePlayback { .shared }
-    private var skipPauses: Bool { pauses.skips(slot) }
-    private var info: VoicePausePlayback.Info? { pauses.info(for: slot) }
-    private var map: VoiceSilence { skipPauses ? info?.map ?? VoiceSilence() : VoiceSilence() }
-    private var originalDuration: Double { info?.duration ?? item.duration ?? 0 }
-    private var duration: Double { max(map.compactTime(originalDuration), 0.1) }
-    private var displayTime: Double { map.compactTime(time) }
-    private var bars: [Int] {
-        if skipPauses, let info, !info.bars.isEmpty { return info.bars }
-        return (item.waveform?.isEmpty == false ? item.waveform : nil) ?? Array(repeating: 40, count: 48)
-    }
+    /// Long pauses were already shortened on the sender's device (docs/specs/chat-files.md "Pauses"):
+    /// the file plays as it arrived.
+    private var originalDuration: Double { item.duration ?? 0 }
+    private var duration: Double { max(originalDuration, 0.1) }
+    private var displayTime: Double { time }
+    private var bars: [Int] { (item.waveform?.isEmpty == false ? item.waveform : nil) ?? Array(repeating: 40, count: 48) }
     private var received: Bool { message.authorId != "me" }
     private var store: TranscriptStore { TranscriptStore.shared }
-    /// The "pauses" hold words the transcript heard (quiet speaker audio): no skipping, the real length (web `cutsCoverSpeech`).
-    private var speechCovered: Bool {
-        guard let info, let found = model.transcript(for: message, index: index) else { return false }
-        let text = found.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let words = store.words(message.id, index).map { (start: $0.start, end: $0.end) }
-        return info.map.coversSpeech(duration: info.duration, words: words, wordCount: text.split(whereSeparator: \.isWhitespace).count)
-    }
     private var itemKey: String { MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index) }
     /// An unknown sender's voice message that isn't here yet: a download button, no autoload.
     private var needsTap: Bool {
@@ -211,24 +199,9 @@ struct VoiceMessageView: View {
                     .accessibilityLabel(L10n.Chats.a11yPlaybackSpeed(speed: L10nFormat.number(Double(speed))))
                     .accessibilityIdentifier("voice-speed")
                 }
-                if let info, !info.map.cuts.isEmpty, !speechCovered {
-                    Button(action: switchPauses) {
-                        Text(skipPauses ? L10n.Chats.voicePausesSkipped : L10n.Chats.voiceOriginalPauses)
-                            .font(.lexend(11.2))
-                            .foregroundStyle(skipPauses ? theme.accent : theme.ink)
-                            .padding(.horizontal, 8)
-                            .frame(minHeight: 26)
-                            .background(Capsule().fill(theme.ink.opacity(0.09)))
-                    }
-                    .buttonStyle(.pressableFlat)
-                    .accessibilityLabel(L10n.Chats.skipVoicePauses)
-                    .accessibilityValue(skipPauses ? L10n.Chats.voicePausesSkipped : L10n.Chats.voiceOriginalPauses)
-                    .accessibilityIdentifier("voice-skip-pauses")
-                }
                 if !requireOpen { transcript }
             }
         }
-        .onChange(of: speechCovered, initial: true) { _, covered in pauses.setSpeech(slot, covered: covered) }
         .task(id: needsTap) {
             guard received, !CommunityReviewPolicy.protects(chat, message), !needsTap, !expired, syncState == nil else { return }
             model.ensureTranscript(for: message, index: index)
@@ -237,7 +210,7 @@ struct VoiceMessageView: View {
         // the player's delegate: AVAudioPlayer puts currentTime back to 0 when it finishes.
         .onReceive(tick) { _ in
             guard let player, playing, player.isPlaying else { return }
-            time = map.originalTime(player.currentTime)
+            time = player.currentTime
             transcriptTime = time
         }
         .onChange(of: playback.lastFinished) { _, finished in
@@ -317,6 +290,13 @@ struct VoiceMessageView: View {
 
     private func transcriptText(_ text: String, spoken: Int?, rough: Bool, selecting: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
+            // Small grey label, so nobody takes the automatic text for what the sender typed
+            // (Marco, 14 Dec 2026; web `.cf-transcript-label`).
+            Text(L10n.Chats.transcribedOnDevice)
+                .font(.lexend(11.2)).foregroundStyle(theme.muted)
+                .accessibilityHint(L10n.Chats.transcribedOnDeviceHint)
+                .help(L10n.Chats.transcribedOnDeviceHint)
+                .accessibilityIdentifier("voice-transcript-label")
             if selecting {
                 ChatSelectableText(text: text, identifier: "selected-voice-transcript")
             } else {
@@ -338,7 +318,7 @@ struct VoiceMessageView: View {
         if playingInConversation {
             ReadAloudPlayer.shared.stop()
         } else if playback.current == slot {
-            if let player { time = map.originalTime(player.currentTime) }
+            if let player { time = player.currentTime }
             transcriptTime = time
             playback.paused(slot)
         } else {
@@ -346,24 +326,10 @@ struct VoiceMessageView: View {
         }
     }
 
-    private func switchPauses() {
-        if playingInConversation {
-            if let original = ReadAloudPlayer.shared.voiceTimes[slot], original.isFinite { time = original }
-            ReadAloudPlayer.shared.stop()
-            ReadAloudPlayer.shared.forgetVoiceTime(slot)
-        } else if playback.current == slot {
-            if let player { time = map.originalTime(player.currentTime) }
-            playback.paused(slot)
-        }
-        transcriptTime = time
-        pauses.toggle(slot)
-    }
-
     private func seek(_ seconds: Double) {
-        let compact = max(0, min(duration, seconds))
-        time = map.originalTime(compact)
+        time = max(0, min(duration, seconds))
         transcriptTime = time
-        playback.seek(compact, in: slot)
+        playback.seek(time, in: slot)
     }
 
 }

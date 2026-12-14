@@ -658,6 +658,35 @@ pub unsafe extern "C" fn sh_bytes_free(bytes: *mut u8, len: usize) {
     }
 }
 
+/// Voice pauses (docs/specs/chat-files.md "Pauses"): the detector, loaded once from the model
+/// compiled into this library.
+#[cfg(not(target_os = "watchos"))]
+static VOICE_PAUSES: std::sync::OnceLock<std::result::Result<socialhub_vad::Detector, String>> =
+    std::sync::OnceLock::new();
+
+/// Where nobody speaks in a voice message: `samples` are 16 kHz mono floats. Returns the envelope
+/// `{"ok":true,"result":{"duration","shortened","speech":[[s,e]…],"cuts":[[s,e]…]}}` (seconds) or
+/// `{"ok":false,"error":"voice_pauses_unavailable"|…}`; free with `sh_string_free`. Only times
+/// leave this call.
+///
+/// # Safety
+/// `samples` must point to `len` floats.
+#[no_mangle]
+#[cfg(not(target_os = "watchos"))]
+pub unsafe extern "C" fn sh_voice_pause_cuts(samples: *const f32, len: usize) -> *mut c_char {
+    guarded(|| {
+        anyhow::ensure!(!samples.is_null() && len > 0, "invalid_samples");
+        let detector = VOICE_PAUSES
+            .get_or_init(|| {
+                let model = socialhub_vad::embedded_model().ok_or("voice_pauses_unavailable")?;
+                socialhub_vad::Detector::new(model).map_err(|e| e.to_string())
+            })
+            .as_ref()
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+        socialhub_vad::analyse(detector, std::slice::from_raw_parts(samples, len))
+    })
+}
+
 /// Loaded face matchers by model path (loading takes about half a second; keep it for retries).
 #[cfg(not(target_os = "watchos"))]
 static FACE_MATCHERS: std::sync::Mutex<Vec<(String, std::sync::Arc<socialhub_face::Matcher>)>> =

@@ -36,6 +36,16 @@ proof_speech() {
   curl -fsSL -o "$SOCIALHUB_PROOF_SPEECH" \
     https://raw.githubusercontent.com/larsbrubaker/whistle-rust/8ade7ab7920183dfa145bf7f04d9685ab6c839d8/test-data/clips/en_samantha.wav
 }
+vad_fixtures() {
+  # Voice pauses (crates/socialhub-vad): the pinned model and two synthetic speech clips; the
+  # noisy recordings are mixed from them in the tests. Never committed.
+  proof_speech
+  export SOCIALHUB_PROOF_SPEECH_2=/tmp/proof-speech-2.wav
+  curl -fsSL -o "$SOCIALHUB_PROOF_SPEECH_2" \
+    https://raw.githubusercontent.com/larsbrubaker/whistle-rust/8ade7ab7920183dfa145bf7f04d9685ab6c839d8/test-data/clips/en_daniel.wav
+  (cd frontend && node scripts/fetch-vad-model.mjs)
+  export SOCIALHUB_VAD_MODEL="$root/frontend/static/models/vad/silero_vad_16k_op15.onnx" SOCIALHUB_VAD_REQUIRED=1
+}
 frontend_deps() {
   [[ -d frontend/node_modules ]] && return 0
   step "pnpm install"
@@ -123,9 +133,11 @@ run_suite() {
       cargo check --locked -p socialhub-client-core --no-default-features --target wasm32-unknown-unknown
       cargo clippy --locked -p socialhub-web-core --target wasm32-unknown-unknown -- -D warnings
       cargo clippy --locked -p socialhub-whistle --target wasm32-unknown-unknown -- -D warnings
+      cargo clippy --locked -p socialhub-vad --target wasm32-unknown-unknown -- -D warnings
       step "node --check"; node --check web/client.js && node --check web/app.js && node --check tests/browser-parity.mjs ;;
     rust-test)
       rust_toolchain; wasm_bindgen
+      step "voice pause fixtures"; vad_fixtures
       services  # before browsers: both use apt, which takes a lock
       browsers chromium firefox webkit
       step "crypto WASM"; scripts/build-crypto.sh
@@ -151,6 +163,7 @@ run_suite() {
       else
         step "face-match WASM (profile verification)"; scripts/build-face.sh
         step "Whistle WASM (rough browser transcripts)"; scripts/build-whistle.sh
+        step "VAD WASM (voice pauses)"; scripts/build-vad.sh
         browsers chromium firefox webkit
       fi
       step "Caddy (loopback in E2B)"
@@ -166,6 +179,7 @@ run_suite() {
         if [[ "${SOCIALHUB_PWA_TEST:-}" != 1 ]]; then
           node scripts/fetch-face-models.mjs --real
           node scripts/fetch-whistle-model.mjs
+          node scripts/fetch-vad-model.mjs
           node scripts/fetch-profile-photo-models.mjs
         fi
         export VITE_BACKEND_MODE=real VITE_SOCIALHUB_TEST=1 VITE_SOCIALHUB_API_URL=http://localhost:5188/api
@@ -183,9 +197,8 @@ run_suite() {
         node frontend/scripts/check-pwa-release.mjs "$SOCIALHUB_ORIGIN" frontend/build-real
       fi
       step "Playwright (real backend)"
-      if [[ "${SOCIALHUB_EXPORT_PROOF:-}" == 1 && " $* " == *" tests/real/post-audio.spec.ts "* ]]; then
-        proof_speech
-      fi
+      # Real speech for the fake microphone (post audio proof; voice pauses in chat-files.spec.ts).
+      proof_speech
       local result=0
       pn exec playwright test -c playwright.real.config.ts "$@" || result=$?
       if [[ $result -ne 0 ]]; then
@@ -271,6 +284,13 @@ run_suite() {
         (cd frontend && node scripts/fetch-whistle-model.mjs)
         proof_speech
       fi
+      if [[ " $* " == *"proof-steps/voice-pauses.mjs"* ]]; then
+        # Voice pauses proof: the VAD WASM, its pinned model and the synthetic speech clip.
+        step "VAD WASM, model and speech clip"
+        scripts/build-vad.sh
+        (cd frontend && node scripts/fetch-vad-model.mjs)
+        proof_speech
+      fi
       browsers chromium webkit
       step "ffmpeg"
       command -v ffmpeg >/dev/null || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg >/dev/null
@@ -291,6 +311,14 @@ run_suite() {
         export_out_dir
       fi
       return "$result" ;;
+    vad)
+      # Voice pauses before sending: the VAD crate's tests and the browser pipeline (worker, cut,
+      # encoder) with the real model on noisy speech fixtures.
+      rust_toolchain; wasm_bindgen; vad_fixtures
+      step "cargo test -p socialhub-vad"; RUST_BACKTRACE=1 cargo test --locked -p socialhub-vad -- --nocapture
+      step "VAD WASM"; scripts/build-vad.sh
+      [[ $# -gt 0 ]] || set -- tests/quality/voice-pauses.spec.ts --project=laptop
+      playwright_specs skip "$@" ;;
     shell)
       [[ "${1:-}" == -- ]] && shift
       [[ $# -gt 0 ]] || { echo "shell: supply a command after --" >&2; return 2; }

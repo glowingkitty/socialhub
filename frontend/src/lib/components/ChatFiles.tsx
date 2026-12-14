@@ -21,10 +21,8 @@ import { allowMedia, mediaPolicy } from "#lib/media-sync";
 import { fileKind, fitBars, formatBytes, isPdf, riskyFile, riskyWarning } from "#lib/chat-files";
 import { notify } from "#lib/demo";
 import { ended, paused as pausedNow, playing as playingNow, sameSlot, useVoicePlayback, type VoiceSlot } from "#lib/voice-playback";
-import { prepareVoiceSilence } from "#lib/voice-silence-audio";
 import { cancelSummary, loadSummary, runSummary, shareTo, summaryKey, useSharedSummary, useSummary, useSummaryRequest } from "#lib/summaries";
 import { summaryParagraph } from "#lib/message-summary";
-import { compactVoiceTime, cutsCoverSpeech, originalVoiceTime, type SilenceCut } from "#lib/voice-silence";
 import { prepareVoiceTiming, transcribeHere, useRoughState, useVoiceTimings, useVoiceTranscript } from "#lib/voice-transcripts";
 import MessageSummary, { SummaryProgress, summaryNote } from "./MessageSummary";
 import { errorCode, friendlyError } from "#lib/backend/errors";
@@ -49,7 +47,6 @@ interface Props {
 type TranscriptWord = import("#lib/whistle/engine").TranscriptWord;
 
 const SPEEDS = [1, 1.5, 2];
-const NO_CUTS: readonly SilenceCut[] = [];
 
 export function VoiceBars({ bars }: { bars: readonly number[] }) {
   const row = (layer: "base" | "played") => (
@@ -69,11 +66,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
   const [transcriptTime, setTranscriptTime] = useState<number>();
   const [speed, setSpeed] = useState(1);
   const [wanted, setWanted] = useState(false);
-  const [original, setOriginal] = useState(false);
   const position = useRef(0);
-  const [prepared, setPrepared] = useState<{
-    source: string; url?: string; cuts: SilenceCut[]; originalDuration: number; bars?: number[];
-  }>();
 
   const slot: VoiceSlot = { chatId: chat.id, messageId: message.id, index };
   const playback = useVoicePlayback();
@@ -86,35 +79,12 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
   // The audio is decrypted when you first press play (the waveform is already in the message).
   const source = wanted ? chatMediaUrl(chat, message, index, "full") : null;
   const sourceUrl = source?.url;
-  const ready = prepared?.source === sourceUrl ? prepared : undefined;
-  const analysing = !!sourceUrl && !ready;
-  const originalDuration = ready?.originalDuration ?? item.duration ?? 0;
-  // Pauses that hold words the transcript heard are not pauses: then no skipping, and the real length.
-  const speech = !!ready && cutsCoverSpeech(ready.cuts, ready.originalDuration, timings,
-    transcript?.text.trim() ? transcript.text.trim().split(/\s+/u).length : 0);
-  const skippable = !!ready?.cuts.length && !speech;
-  const cuts = original || !skippable ? NO_CUTS : ready.cuts;
-  const playerUrl = ready ? (!original && skippable && ready.url ? ready.url : sourceUrl) : undefined;
-  const duration = compactVoiceTime(originalDuration, cuts);
-  const displayTime = compactVoiceTime(time, cuts);
+  // Long pauses were already shortened on the sender's device before it was sent
+  // (docs/specs/chat-files.md "Pauses"): the file plays as it is.
+  const playerUrl = sourceUrl;
+  const duration = item.duration ?? 0;
+  const displayTime = time;
 
-  useEffect(() => {
-    if (!sourceUrl) return;
-    const controller = new AbortController();
-    let compactUrl: string | undefined;
-    void prepareVoiceSilence(sourceUrl, { chatId: chat.id, messageId: message.id, index }, !message.expiry, controller.signal)
-      .then(({ wav, ...result }) => {
-        if (controller.signal.aborted) return;
-        compactUrl = wav ? URL.createObjectURL(new Blob([wav], { type: "audio/wav" })) : undefined;
-        setPrepared({ ...result, source: sourceUrl, url: compactUrl });
-      }).catch(() => {
-        if (!controller.signal.aborted) setPrepared({ source: sourceUrl, cuts: [], originalDuration: item.duration ?? 0 });
-      });
-    return () => {
-      controller.abort();
-      if (compactUrl) URL.revokeObjectURL(compactUrl);
-    };
-  }, [sourceUrl, chat.id, message.id, index, item.duration, !!message.expiry]);
   useEffect(() => {
     if (playing && source?.url && transcript && !timings) void prepareVoiceTiming(chat, message, index, transcript);
   }, [playing, source?.url, transcript, timings]);
@@ -133,7 +103,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const raw = (!original && ready?.bars) || (item.waveform?.length ? item.waveform : Array.from({ length: 48 }, () => 40));
+  const raw = (item.waveform?.length ? item.waveform : Array.from({ length: 48 }, () => 40));
   const bars = fit ? fitBars(raw, fit) : raw;
   const share = duration ? Math.min(1, displayTime / duration) : 0;
 
@@ -167,12 +137,12 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
     let frame = 0;
     const tick = () => {
       const element = audio.current;
-      if (element && !element.paused) setTime(originalVoiceTime(element.currentTime, cuts));
+      if (element && !element.paused) setTime(element.currentTime);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, cuts]);
+  }, [playing]);
   function toggle() {
     if (requireOpen) setAcceptedUnchecked(true);
     if (current) { pausedNow(slot); return; }
@@ -183,23 +153,11 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
     // Keep an already-loaded manual start inside the click's user activation.
     if (audio.current?.src) void audio.current.play().catch(() => pausedNow(slot));
   }
-  function switchPauses() {
-    if (audio.current) {
-      position.current = audio.current.ended ? 0 : originalVoiceTime(audio.current.currentTime, cuts);
-      audio.current.pause();
-    }
-    pausedNow(slot);
-    setPlaying(false);
-    setTime(position.current);
-    setTranscriptTime(position.current);
-    setOriginal((value) => !value);
-  }
   function seek(seconds: number) {
     const value = Math.max(0, Math.min(duration, seconds));
-    const originalTime = originalVoiceTime(value, cuts);
-    position.current = originalTime;
-    setTime(originalTime);
-    setTranscriptTime(originalTime);
+    position.current = value;
+    setTime(value);
+    setTranscriptTime(value);
     if (audio.current?.src) audio.current.currentTime = value;
   }
   function scrub(event: PointerEvent<HTMLDivElement>) {
@@ -224,7 +182,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
       {requireOpen && <span className="cf-time">{t("groups.communityReviewUnchecked")}</span>}
       <button type="button" className="cf-play" aria-label={requireOpen ? t("groups.communityReviewContinue") : tap ? (item.size ? t("chats.a11yDownloadVoiceSize", { size: formatBytes(item.size) }) : t("chats.a11yDownloadVoice")) : current ? t("chats.a11yPauseVoice") : t("chats.a11yPlayVoice")}
         onClick={toggle} data-tap={tap || undefined} data-component="ChatFiles">
-        {wanted && (source?.state === "loading" || analysing) ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
+        {wanted && source?.state === "loading" ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
           : tap ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           : current ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>
           : <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z" /></svg>}
@@ -241,17 +199,11 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
       <button type="button" className="cf-speed" aria-label={t("chats.a11yPlaybackSpeed", { speed: formatNumber(speed) })} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])} data-component="ChatFiles">
         {formatNumber(speed)}×
       </button>
-      {skippable && (
-        <button type="button" className="cf-silence" aria-label={t("chats.skipVoicePauses")} aria-pressed={!original}
-          onClick={switchPauses} data-component="ChatFiles">
-          {t(original ? "chats.voiceOriginalPauses" : "chats.voicePausesSkipped")}
-        </button>
-      )}
       {playerUrl ? (
         <audio key={playerUrl} ref={audio} src={playerUrl} preload="auto"
-          onLoadedMetadata={({ currentTarget }) => { currentTarget.currentTime = compactVoiceTime(position.current, cuts); }}
+          onLoadedMetadata={({ currentTarget }) => { currentTarget.currentTime = position.current; }}
           onPlay={({ currentTarget }) => {
-            if (current) { setPlaying(true); setTranscriptTime(originalVoiceTime(currentTarget.currentTime, cuts)); }
+            if (current) { setPlaying(true); setTranscriptTime(currentTarget.currentTime); }
             else currentTarget.pause();
           }}
           onPause={({ currentTarget }) => {
@@ -263,7 +215,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
           onError={() => pausedNow(slot)}
           onTimeUpdate={({ currentTarget }) => {
             if (!currentTarget.ended) {
-              position.current = originalVoiceTime(currentTarget.currentTime, cuts);
+              position.current = currentTarget.currentTime;
               setTime(position.current);
               setTranscriptTime(position.current);
             }
@@ -275,7 +227,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
             chatId={chat.id} messageId={message.id} part={`voice-${index}`} shared={sharedVoice} auto suppliedSummary={summary}
             followingPlayback={playing} forceFull={selectingText}>
             <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} timings={timings}
-              time={selectingText ? undefined : playing ? time : transcriptTime} duration={originalDuration} full messageSelectable />
+              time={selectingText ? undefined : playing ? time : transcriptTime} duration={duration} full messageSelectable labelled />
           </MessageSummary>
         </div>
       )
@@ -320,7 +272,12 @@ type TranscriptProps = {
   duration?: number; followingPlayback?: boolean;
 };
 
-export function Transcript({ text, lang, rough, timings, time, duration, followingPlayback, full, messageSelectable }: TranscriptProps & { full?: boolean; messageSelectable?: boolean }) {
+/**
+ * `labelled`: a voice message's transcript starts with a small grey "Transcribed on device:", so
+ * nobody takes the automatic text for what the sender typed (Marco, 14 Dec 2026). Apple:
+ * `VoiceTranscriptView`.
+ */
+export function Transcript({ text, lang, rough, timings, time, duration, followingPlayback, full, messageSelectable, labelled }: TranscriptProps & { full?: boolean; messageSelectable?: boolean; labelled?: boolean }) {
   const clean = text.trim();
   const segments = useMemo(() => clean.split(/(\s+)/u), [clean]);
   const aligned = useMemo(() => timings && segments.length === timings.length * 2 - 1
@@ -348,6 +305,7 @@ export function Transcript({ text, lang, rough, timings, time, duration, followi
   }, [text, expanded]);
   return (
     <div className="cf-transcript" data-open={expanded || undefined} data-component="ChatFiles">
+      {labelled ? <small className="cf-transcript-label" title={t("chats.transcribedOnDeviceHint")} data-component="ChatFiles">{t("chats.transcribedOnDevice")}</small> : null}
       <p ref={body} data-message-selectable={messageSelectable || undefined} lang={lang} aria-label={t("chats.a11yTranscript")} data-component="ChatFiles" className={progressive ? "speech-progress" : undefined}>
         {duration !== undefined ? <SpokenText text={clean} through={progressive ? spokenEnd : undefined} />
           : active < 0 ? clean : <>{segments.slice(0, active * 2).join("")}<mark>{segments[active * 2]}</mark>{segments.slice(active * 2 + 1).join("")}</>}

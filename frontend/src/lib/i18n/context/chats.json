@@ -117,5 +117,13 @@
   "a11yRowPinned": "Appended to the chat row label; starts with a comma",
   "a11yRowMuted": "Appended to the chat row label; starts with a comma",
   "a11yRowCall": "Appended to the chat row label; starts with a comma",
-  "newBadge": "Shown in place of the time for a chat with no messages"
+  "newBadge": "Shown in place of the time for a chat with no messages",
+  "transcribedOnDevice": "Small grey label above a voice message's automatic transcript; ends with a colon, the text follows",
+  "transcribedOnDeviceHint": "Tooltip of that label: the transcript was made automatically and can be wrong",
+  "voiceShortened": "Under the voice recording before sending: from/to are clock values like 1:12 and 0:58",
+  "voiceShortenedHint": "Tooltip explaining what was shortened",
+  "voiceSendOriginal": "Button: send the recording without shortening its pauses",
+  "voiceSendShortened": "Button: go back to the shortened recording",
+  "voiceOriginalChosen": "Shown when the original was chosen; from is a clock value",
+  "voiceShortening": "Status while the recording's pauses are analysed after Stop"
 }

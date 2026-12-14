@@ -65,24 +65,44 @@ final class VoicePlaybackUITests: SocialHubUITestCase {
         shot.lifetime = .keepAlways
         add(shot)
     }
-    func testLongPauseIsShortenedAndOriginalCanBeRestored() {
+    /// Long pauses are shortened on the sender's device before sending (docs/specs/chat-files.md
+    /// "Pauses"). `-SHTestVoicePauses`: the synthetic 10 s recording loses 5.5 s of quiet.
+    func testSendStopsAtTheShortenedPreviewAndCanSendTheOriginal() {
+        let app = launch(section: "chats", extra: ["-SHTestVoice", "-SHTestVoicePauses"])
+        app.buttons["chat-christopher"].tap()
+        waitFor(app.buttons["voice-record"])
+        let count = app.buttons.matching(identifier: "voice-play").count
+        app.buttons["voice-record"].tap()
+        waitFor(app.buttons["voice-pause"])
+        app.buttons["send-message"].tap()
+        let note = app.staticTexts["voice-shortened"]
+        waitFor(note, timeout: 20)
+        XCTAssertTrue(note.label.hasPrefix("Shortened from 0:10 to 0:0"), note.label)
+        snapshot(app, "\(device)-light-voice-shortened-preview")
+        let original = app.buttons["voice-send-original"]
+        XCTAssertEqual(original.label, "Send original")
+        original.tap()
+        XCTAssertTrue(original.wait(for: \.label, toEqual: "Send shortened", timeout: 5))
+        XCTAssertEqual(note.label, "Original length 0:10")
+        app.buttons["send-message"].tap()
+        let play = app.buttons.matching(identifier: "voice-play").element(boundBy: count)
+        waitFor(play, timeout: 30)
+        let waveform = app.descendants(matching: .any).matching(identifier: "voice-waveform").element(boundBy: count)
+        XCTAssertTrue((waveform.value as? String)?.hasSuffix("of 0:10") == true)
+        // A received message plays as it arrived: no pauses chip.
+        XCTAssertFalse(app.buttons["voice-skip-pauses"].exists)
+    }
+
+    func testReleaseSendsTheShortenedRecording() {
         let app = launch(section: "chats", extra: ["-SHTestVoice", "-SHTestVoicePauses"])
         app.buttons["chat-christopher"].tap()
         waitFor(app.buttons["voice-record"])
         let count = app.buttons.matching(identifier: "voice-play").count
         sendVoice(app)
-        let play = app.buttons.matching(identifier: "voice-play").element(boundBy: count)
-        play.tap()
-        let pauses = app.buttons["voice-skip-pauses"]
-        waitFor(pauses)
-        XCTAssertEqual(pauses.value as? String, "Pauses skipped")
         let waveform = app.descendants(matching: .any).matching(identifier: "voice-waveform").element(boundBy: count)
-        XCTAssertTrue((waveform.value as? String)?.hasSuffix("of 0:05") == true)
-        snapshot(app, "\(device)-light-chat-voice-pauses-skipped")
-        pauses.tap()
-        XCTAssertEqual(pauses.value as? String, "Original pauses")
-        XCTAssertTrue((waveform.value as? String)?.hasSuffix("of 0:10") == true)
-        snapshot(app, "\(device)-light-chat-voice-original-pauses")
+        waitFor(waveform, timeout: 30)
+        let value = waveform.value as? String ?? ""
+        XCTAssertTrue(value.hasSuffix("of 0:04") || value.hasSuffix("of 0:05"), value)
     }
 
     #if os(iOS)

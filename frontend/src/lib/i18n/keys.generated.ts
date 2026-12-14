@@ -1118,7 +1118,6 @@ export interface MessageParams {
   "chats.setReminder": undefined;
   "chats.sharePlace": undefined;
   "chats.signUp": undefined;
-  "chats.skipVoicePauses": undefined;
   "chats.slideToCancel": undefined;
   "chats.someone": undefined;
   "chats.soundOff": undefined;
@@ -1154,6 +1153,8 @@ export interface MessageParams {
   "chats.tooManyMedia": { "max": string | number };
   "chats.transcribeHere": undefined;
   "chats.transcribeRetry": undefined;
+  "chats.transcribedOnDevice": undefined;
+  "chats.transcribedOnDeviceHint": undefined;
   "chats.transcribingHere": undefined;
   "chats.tryAgain": undefined;
   "chats.tryAgainError": undefined;
@@ -1173,13 +1174,17 @@ export interface MessageParams {
   "chats.viewProfile": undefined;
   "chats.voiceExpired": undefined;
   "chats.voiceNotHere": undefined;
-  "chats.voiceOriginalPauses": undefined;
+  "chats.voiceOriginalChosen": { "from": string | number };
   "chats.voicePaused": undefined;
   "chats.voicePausedInterrupted": undefined;
-  "chats.voicePausesSkipped": undefined;
   "chats.voicePositionValue": { "time": string | number; "duration": string | number };
   "chats.voiceRecovered": undefined;
   "chats.voiceRequested": undefined;
+  "chats.voiceSendOriginal": undefined;
+  "chats.voiceSendShortened": undefined;
+  "chats.voiceShortened": { "from": string | number; "to": string | number };
+  "chats.voiceShortenedHint": undefined;
+  "chats.voiceShortening": undefined;
   "chats.voiceTimeLeft": { "time": string | number };
   "chats.waitingConfirm": { "name": string | number };
   "chats.welcomeChat": { "name": string | number };
@@ -5046,6 +5051,7 @@ export interface MessageParams {
   "settings.methodPasskey": undefined;
   "settings.modelFace": undefined;
   "settings.modelModerator": undefined;
+  "settings.modelVad": undefined;
   "settings.modelWhistle": undefined;
   "settings.modelYuNet": undefined;
   "settings.moderationStatus": undefined;
