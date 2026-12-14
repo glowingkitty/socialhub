@@ -8,6 +8,8 @@ import sys
 
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
+        "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
+        "ImageCropGestureUITests/testPinchInsideProfileSheetChangesZoomWithoutMovingTheStage",
         "PostComposerUITests/testOpeningPostsFromChatsRendersTheComposerToolbar",
         "ChatsUITests/testNotificationTapOpensExactChatOnColdLaunch",
         "ChatsUITests/testNotificationTapOpensExactChatWhenAppIsAlreadyRunning",
@@ -44,6 +46,7 @@ EARLY_UI_TESTS = {
         "ChatMediaUITests/testMessageActionsReplyPinAndScreenshot",
     ],
     "SocialHubMacUITests": [
+        "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
         "SpotlightSettingsUITests/testSpotlightSettingOnMac",
         "ChatPDFUITests/testPDFPreviewOpensAndPages",
         "ChatMessageMenuUITests/testHeartTogglesAndTheMenuCanBeDismissedRepeatedly",
