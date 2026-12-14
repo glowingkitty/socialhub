@@ -110,7 +110,18 @@ struct ChatTouchHold: UIGestureRecognizerRepresentable {
         recognizer.minimumPressDuration = 0.44
         recognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
         recognizer.isEnabled = enabled
+        recognizer.delegate = context.coordinator
         return recognizer
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    /// Lets the hold run alongside the row's swipe, tap and scroll gestures, so none of them swallows it.
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool { true }
     }
 
     func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {
