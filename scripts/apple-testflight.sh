@@ -395,8 +395,10 @@ if (( ios )); then
     [[ "$(plist "$watch_app/Info.plist" WKRunsIndependentlyOfCompanionApp)" == true ]] ||
       die "the Watch archive is missing its independent installation flag"
     check_info "$watch_app/Info.plist" WKCompanionAppBundleIdentifier WKRunsIndependentlyOfCompanionApp
-    lipo "$watch_app/$(plist "$watch_app/Info.plist" CFBundleExecutable)" -verify_arch arm64 arm64_32 ||
-      die "the Watch executable needs both arm64 and arm64_32 for watchOS 26"
+    # Read the slices with -archs: Xcode 27's lipo refuses -verify_arch with more than one arch.
+    watch_archs=" $(lipo -archs "$watch_app/$(plist "$watch_app/Info.plist" CFBundleExecutable)" 2>/dev/null) "
+    [[ "$watch_archs" == *" arm64 "* && "$watch_archs" == *" arm64_32 "* ]] ||
+      die "the Watch executable needs both arm64 and arm64_32 for watchOS 26 (has:$watch_archs)"
   fi
 fi
 if (( mac )); then
