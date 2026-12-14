@@ -1600,6 +1600,8 @@ struct MessageBubble: View {
         let player = ReadAloudPlayer.shared
         return ReadAloudMessageButton(speaking: controlsPlayback && !player.isPaused, progress: speechDownload, blocked: player.blocked,
                                       error: compact ? nil : player.errorFor(chat: chatID, message: message.id), compact: compact) {
+            // The finger that long-pressed this bubble to open its menu lifts here: not a press.
+            guard menuMessage == nil else { return }
             if speechDownload != nil { player.showDownloadDetails() }
             else if controlsPlayback {
                 if player.isPaused { player.resume() } else { player.stop() }

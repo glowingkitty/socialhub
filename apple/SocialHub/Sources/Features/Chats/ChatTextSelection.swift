@@ -119,11 +119,31 @@ struct ChatTouchHold: UIGestureRecognizerRepresentable {
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
     /// Lets the hold run alongside the row's swipe, tap and scroll gestures, so none of them swallows it.
+    /// Once the hold opens the menu, the same touch is taken from the others (not from scrolling), so
+    /// lifting the finger can't also press a control under it, such as the bubble's read-aloud button.
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        private var others: [WeakRecognizer] = []
+
         func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-        ) -> Bool { true }
+        ) -> Bool {
+            others.removeAll { $0.recognizer == nil || $0.recognizer === other }
+            others.append(WeakRecognizer(recognizer: other))
+            return true
+        }
+
+        func cancelOthers() {
+            for other in others.compactMap(\.recognizer) where !(other is UIPanGestureRecognizer) && other.isEnabled {
+                other.isEnabled = false
+                other.isEnabled = true
+            }
+            others.removeAll()
+        }
+    }
+
+    struct WeakRecognizer {
+        weak var recognizer: UIGestureRecognizer?
     }
 
     func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {
@@ -131,7 +151,9 @@ struct ChatTouchHold: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
-        if recognizer.state == .began { open() }
+        guard recognizer.state == .began else { return }
+        context.coordinator.cancelOthers()
+        open()
     }
 }
 #elseif os(macOS)
