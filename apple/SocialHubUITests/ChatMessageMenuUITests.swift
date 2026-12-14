@@ -167,6 +167,11 @@ final class ChatMessageMenuUITests: XCTestCase {
         point.press(forDuration: 0.62)
         #endif
         XCTAssertTrue(dialog(app).waitForExistence(timeout: 5))
+        let first = app.buttons["message-action-reply"]
+        if first.exists && !first.isHittable {
+            // Diagnostics for CI, where no screenshot comes back: frames of the open menu.
+            print("MESSAGE-MENU-DEBUG window \(app.windows.firstMatch.frame)\n\(dialog(app).debugDescription)")
+        }
         assertNoSystemEditMenu(app)
     }
 

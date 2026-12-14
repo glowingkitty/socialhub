@@ -161,7 +161,10 @@ struct ChatMessageControlSheet: View {
                     }
                     .frame(width: width, height: height)
                     .contentShape(Rectangle())
-                    .position(x: left + width / 2, y: top + height / 2)
+                    // Offset (not position) keeps the buttons' accessibility frames where they are drawn;
+                    // the outer frame has no content shape, so taps beside the card still reach the backdrop.
+                    .offset(x: left, y: top)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             } else {
                 OverlayBackdrop(tint: Color.black.opacity(0.35), close: close)
