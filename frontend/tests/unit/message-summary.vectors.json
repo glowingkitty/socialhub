@@ -1,0 +1,196 @@
+{
+ "note": "Shared by frontend/tests/unit/message-summary.spec.ts and SocialHubKit VoiceSummaryTests; fixtures also feed the on-device model check (apple/scripts/summary-eval.swift).",
+ "eligible": [
+  {
+   "text": "See you at seven at the station, I'll bring the tickets.",
+   "expect": false
+  },
+  {
+   "text": "   \n ",
+   "expect": false
+  },
+  {
+   "text": "Hi Sam, quick update about Saturday. I'm taking the regional train from Leipzig and I'll arrive around half past four, maybe 16:40, at the main station. Wait, I just checked the connections again and the 14:12 is cancelled, so I'll take the next one. That means I'll probably be there around 17:00 instead. Could you pick me up at the north entrance? And please bring the spare bike lock, mine is broken. Thanks, see you then!",
+   "expect": true
+  },
+  {
+   "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+   "expect": true
+  },
+  {
+   "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+   "expect": false
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "expect": true
+  }
+ ],
+ "accept": [
+  {
+   "name": "one complete sentence",
+   "kind": "voice",
+   "source": "Hi Sam, quick update about Saturday. I'm taking the regional train from Leipzig and I'll arrive around half past four, maybe 16:40, at the main station. Wait, I just checked the connections again and the 14:12 is cancelled, so I'll take the next one. That means I'll probably be there around 17:00 instead. Could you pick me up at the north entrance? And please bring the spare bike lock, mine is broken. Thanks, see you then!",
+   "output": "Sam arrives at the main station around 17:00 and asks to be picked up at the north entrance with the spare bike lock.",
+   "expect": "Sam arrives at the main station around 17:00 and asks to be picked up at the north entrance with the spare bike lock."
+  },
+  {
+   "name": "label and spaces are cleaned",
+   "kind": "voice",
+   "source": "Hi Sam, quick update about Saturday. I'm taking the regional train from Leipzig and I'll arrive around half past four, maybe 16:40, at the main station. Wait, I just checked the connections again and the 14:12 is cancelled, so I'll take the next one. That means I'll probably be there around 17:00 instead. Could you pick me up at the north entrance? And please bring the spare bike lock, mine is broken. Thanks, see you then!",
+   "output": "Summary:  Arriving around 17:00.\nPlease bring the spare bike lock to the north entrance. ",
+   "expect": "Arriving around 17:00. Please bring the spare bike lock to the north entrance."
+  },
+  {
+   "name": "bullets are refused",
+   "kind": "voice",
+   "source": "Hi Sam, quick update about Saturday. I'm taking the regional train from Leipzig and I'll arrive around half past four, maybe 16:40, at the main station. Wait, I just checked the connections again and the 14:12 is cancelled, so I'll take the next one. That means I'll probably be there around 17:00 instead. Could you pick me up at the north entrance? And please bring the spare bike lock, mine is broken. Thanks, see you then!",
+   "output": "- Arriving around 17:00.\n- Bring the bike lock.",
+   "expect": null
+  },
+  {
+   "name": "numbered list is refused",
+   "kind": "call",
+   "source": "Lena: Are we still on for Saturday?\nYou: Yes, the market opens at eight, so let's meet at nine at the fountain.\nLena: I'll bring both bikes on the trailer. Can you bring coffee?\nYou: Sure, I'll bring a big thermos. Should we ask Sam?\nLena: He wanted to come, I'll message him tonight.\nYou: Great. Actually, the fountain is a building site now, let's meet at the bakery on the corner instead.\nLena: Fine, nine at the bakery then. I'll tell Sam the same.",
+   "output": "1. Meet at nine.\n2. Lena brings bikes.",
+   "expect": null
+  },
+  {
+   "name": "ellipsis means cut off",
+   "kind": "voice",
+   "source": "Hi Sam, quick update about Saturday. I'm taking the regional train from Leipzig and I'll arrive around half past four, maybe 16:40, at the main station. Wait, I just checked the connections again and the 14:12 is cancelled, so I'll take the next one. That means I'll probably be there around 17:00 instead. Could you pick me up at the north entrance? And please bring the spare bike lock, mine is broken. Thanks, see you then!",
+   "output": "Arriving around 17:00 and asking to be picked up at the north…",
+   "expect": null
+  },
+  {
+   "name": "three dots mean cut off",
+   "kind": "voice",
+   "source": "Hi Sam, quick update about Saturday. I'm taking the regional train from Leipzig and I'll arrive around half past four, maybe 16:40, at the main station. Wait, I just checked the connections again and the 14:12 is cancelled, so I'll take the next one. That means I'll probably be there around 17:00 instead. Could you pick me up at the north entrance? And please bring the spare bike lock, mine is broken. Thanks, see you then!",
+   "output": "Arriving around 17:00, please bring the lock...",
+   "expect": null
+  },
+  {
+   "name": "no final full stop means cut off",
+   "kind": "voice",
+   "source": "Hi Sam, quick update about Saturday. I'm taking the regional train from Leipzig and I'll arrive around half past four, maybe 16:40, at the main station. Wait, I just checked the connections again and the 14:12 is cancelled, so I'll take the next one. That means I'll probably be there around 17:00 instead. Could you pick me up at the north entrance? And please bring the spare bike lock, mine is broken. Thanks, see you then!",
+   "output": "Arriving around 17:00 and asking to be picked up at the north",
+   "expect": null
+  },
+  {
+   "name": "not clearly shorter",
+   "kind": "voice",
+   "source": "Hi Sam, quick update about Saturday. I'm taking the regional train from Leipzig and I'll arrive around half past four, maybe 16:40, at the main station. Wait, I just checked the connections again and the 14:12 is cancelled, so I'll take the next one. That means I'll probably be there around 17:00 instead. Could you pick me up at the north entrance? And please bring the spare bike lock, mine is broken. Thanks, see you then!",
+   "output": "Hi Sam, quick update about Saturday. I'm taking the regional train from Leipzig and I'll arrive around half past four, maybe 16:40, at the main station. Wait, I just checked the connections again and the 14:12 is cancelled, so I'll take the next one. That means I'll probably be there around 17:00 instead. Could you pick me up at the north entrance? And please bring the spare bike lock, mine is broken. Thanks, see you then.",
+   "expect": null
+  },
+  {
+   "name": "too many sentences",
+   "kind": "voice",
+   "source": "Hi Sam, quick update about Saturday. I'm taking the regional train from Leipzig and I'll arrive around half past four, maybe 16:40, at the main station. Wait, I just checked the connections again and the 14:12 is cancelled, so I'll take the next one. That means I'll probably be there around 17:00 instead. Could you pick me up at the north entrance? And please bring the spare bike lock, mine is broken. Thanks, see you then!",
+   "output": "Sam comes. He takes a train. It is late. Pick him up. Bring a lock.",
+   "expect": null
+  },
+  {
+   "name": "German with quotes",
+   "kind": "voice",
+   "source": "Hallo Lena, kurz wegen Samstag. Ich nehme den Regionalzug aus Leipzig und bin so gegen halb fünf, vielleicht 16:40, am Hauptbahnhof. Moment, ich hab gerade nochmal die Verbindungen gecheckt, der Zug um 14:12 fällt aus, also nehme ich den nächsten. Dann bin ich wahrscheinlich erst gegen 17 Uhr da. Kannst du mich am Nordeingang abholen? Und bring bitte das Ersatzschloss fürs Fahrrad mit, meins ist kaputt. Danke, bis dann!",
+   "output": "„Ankunft gegen 17 Uhr am Hauptbahnhof; bitte am Nordeingang abholen und das Ersatzschloss mitbringen.“",
+   "expect": "Ankunft gegen 17 Uhr am Hauptbahnhof; bitte am Nordeingang abholen und das Ersatzschloss mitbringen."
+  },
+  {
+   "name": "call paragraph",
+   "kind": "call",
+   "source": "Lena: Are we still on for Saturday?\nYou: Yes, the market opens at eight, so let's meet at nine at the fountain.\nLena: I'll bring both bikes on the trailer. Can you bring coffee?\nYou: Sure, I'll bring a big thermos. Should we ask Sam?\nLena: He wanted to come, I'll message him tonight.\nYou: Great. Actually, the fountain is a building site now, let's meet at the bakery on the corner instead.\nLena: Fine, nine at the bakery then. I'll tell Sam the same.",
+   "output": "Lena and you meet on Saturday at nine at the corner bakery. Lena brings both bikes, you bring coffee, and Lena asks Sam to join tonight.",
+   "expect": "Lena and you meet on Saturday at nine at the corner bakery. Lena brings both bikes, you bring coffee, and Lena asks Sam to join tonight."
+  }
+ ],
+ "sentences": [
+  {
+   "kind": "voice",
+   "characters": 400,
+   "expect": [
+    1,
+    2
+   ]
+  },
+  {
+   "kind": "voice",
+   "characters": 1500,
+   "expect": [
+    1,
+    3
+   ]
+  },
+  {
+   "kind": "call",
+   "characters": 400,
+   "expect": [
+    2,
+    4
+   ]
+  },
+  {
+   "kind": "document",
+   "characters": 9000,
+   "expect": [
+    1,
+    3
+   ]
+  }
+ ],
+ "fixtures": [
+  {
+   "name": "self-correction (English)",
+   "kind": "voice",
+   "language": "English",
+   "text": "Hi Sam, quick update about Saturday. I'm taking the regional train from Leipzig and I'll arrive around half past four, maybe 16:40, at the main station. Wait, I just checked the connections again and the 14:12 is cancelled, so I'll take the next one. That means I'll probably be there around 17:00 instead. Could you pick me up at the north entrance? And please bring the spare bike lock, mine is broken. Thanks, see you then!",
+   "mustInclude": [
+    "17"
+   ],
+   "mustNotInclude": [
+    "16:30",
+    "16:40",
+    "half past four",
+    "14:12"
+   ]
+  },
+  {
+   "name": "self-correction (German)",
+   "kind": "voice",
+   "language": "German",
+   "text": "Hallo Lena, kurz wegen Samstag. Ich nehme den Regionalzug aus Leipzig und bin so gegen halb fünf, vielleicht 16:40, am Hauptbahnhof. Moment, ich hab gerade nochmal die Verbindungen gecheckt, der Zug um 14:12 fällt aus, also nehme ich den nächsten. Dann bin ich wahrscheinlich erst gegen 17 Uhr da. Kannst du mich am Nordeingang abholen? Und bring bitte das Ersatzschloss fürs Fahrrad mit, meins ist kaputt. Danke, bis dann!",
+   "mustInclude": [
+    "17"
+   ],
+   "mustNotInclude": [
+    "16:30",
+    "16:40",
+    "halb fünf",
+    "14:12"
+   ]
+  },
+  {
+   "name": "long voice message",
+   "kind": "voice",
+   "language": "English",
+   "text": "So, about the repair café next Saturday. We start at ten in the ground-floor room of the community centre, not upstairs like last time, because the lift is being repaired. Omar is bringing the long extension cord and the soldering station. We still need someone with a sewing kit, so if you have one, please bring it. This time we only take battery toys, lamps and simple clothes repairs, no laptops or phones, because last time we ran out of time. Could you make the poster by Wednesday and send it to me so I can print it at work? Oh, and the café part: Mia bakes the cake, and we need two thermos flasks of coffee. I think that's everything. If something changes I'll write in the group.",
+   "mustInclude": [
+    "Saturday"
+   ],
+   "mustNotInclude": []
+  },
+  {
+   "name": "call with a changed place",
+   "kind": "call",
+   "language": "English",
+   "text": "Lena: Are we still on for Saturday?\nYou: Yes, the market opens at eight, so let's meet at nine at the fountain.\nLena: I'll bring both bikes on the trailer. Can you bring coffee?\nYou: Sure, I'll bring a big thermos. Should we ask Sam?\nLena: He wanted to come, I'll message him tonight.\nYou: Great. Actually, the fountain is a building site now, let's meet at the bakery on the corner instead.\nLena: Fine, nine at the bakery then. I'll tell Sam the same.",
+   "mustInclude": [
+    "bakery"
+   ],
+   "mustNotInclude": [
+    "fountain"
+   ]
+  }
+ ]
+}

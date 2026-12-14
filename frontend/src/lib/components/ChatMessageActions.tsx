@@ -8,6 +8,7 @@ import { mediaClock } from "#lib/chat-media";
 import type { Conversation, Message } from "#lib/types";
 import { t, useLanguage } from "#lib/i18n";
 import type { PlainKey } from "#lib/chat-actions";
+import { requestSummary, summaryPartOf, useSharedSummary, useSummary, useSummaryModel } from "#lib/summaries";
 import "./ChatMessageActions.css";
 
 const reactions: [string, PlainKey][] = [
@@ -48,13 +49,22 @@ interface WrapperProps {
   /** Picking your current emoji removes it; another one replaces it (one reaction per person). */
   onReact: (emoji: string) => void;
   onDialog: (kind: Exclude<Dialog, "clear">, emoji?: string) => void;
+  /** The part "Summarize" works on (summaries.ts `messageSummaryPart`); offered only with an on-device model. */
+  summaryPart?: string;
+  /** A summary already shows (one its sender made): the entry reads "Summarize again". */
+  summaryShown?: boolean;
+  /** A call card: the menu holds only Summarize (no reactions, reply or delete for the whole call). */
+  summaryOnly?: boolean;
   children: ReactNode;
 }
 
 /**
  * Touch long press, secondary click and the desktop hover button open the message menu.
  */
-export function ChatMessageActions({ message, checked, selectingText, playing, onSelect, onSelectText, onExitTextSelection, onReply, onCopy, onPin, onReact, onDialog, children }: WrapperProps) {
+export function ChatMessageActions({ message, checked, selectingText, playing, onSelect, onSelectText, onExitTextSelection, onReply, onCopy, onPin, onReact, onDialog, summaryPart, summaryShown, summaryOnly, children }: WrapperProps) {
+  const summaryModel = useSummaryModel();
+  const summary = useSummary(summaryPart);
+  const sharedSummary = useSharedSummary(message.id, summaryPart ? summaryPartOf(summaryPart) : "");
   useLanguage();
   const [menu, setMenu] = useState(false);
   const [voiceText, setVoiceText] = useState(false);
@@ -65,7 +75,7 @@ export function ChatMessageActions({ message, checked, selectingText, playing, o
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   const longPressed = useRef(false);
   const unsent = isUnsent(message);
-  const menuable = checked === undefined && !selectingText;
+  const menuable = checked === undefined && !selectingText && (!summaryOnly || (!!summaryPart && summaryModel));
   useEffect(() => {
     if (!selectingText) return;
     const containsText = (node: EventTarget | Node | null) => {
@@ -97,7 +107,7 @@ export function ChatMessageActions({ message, checked, selectingText, playing, o
   useEffect(() => release, []);
   function open() {
     if (!menuable || document.querySelector("dialog[open], .chat-action-layer")) return;
-    target.current = row.current?.querySelector<HTMLElement>(".bubble, .sticker-message") ?? row.current;
+    target.current = row.current?.querySelector<HTMLElement>(".bubble, .sticker-message, .call-card") ?? row.current;
     setVoiceText(!!row.current?.querySelector(".cf-voice-message"));
     setPicker(false);
     setSearch("");
@@ -105,7 +115,10 @@ export function ChatMessageActions({ message, checked, selectingText, playing, o
   }
   const mine = message.reactions?.filter((reaction) => reaction.mine).map((reaction) => reaction.emoji) ?? [];
   const visible = !message.deleted && !message.expiry;
-  const actions: { id: ActionIconName; label: string; run: () => void; danger?: boolean; disabled?: boolean }[] = [
+  const summarize = summaryPart && summaryModel ? [{ id: "summarize" as const,
+    label: summary.status === "done" || summaryShown || sharedSummary ? t("chats.actionSummarizeAgain") : t("chats.actionSummarize"),
+    run: () => requestSummary(summaryPart), disabled: summary.status === "working" }] : [];
+  const actions: { id: ActionIconName; label: string; run: () => void; danger?: boolean; disabled?: boolean }[] = summaryOnly ? summarize : [
     ...(visible ? [{ id: "reply" as const, label: t("chats.actionReply"), run: onReply }] : []),
     ...(message.text && visible ? [{ id: "copy" as const, label: t("common.copy"), run: onCopy }] : []),
     ...(canEdit(message) ? [{ id: "edit" as const, label: t("common.edit"), run: () => onDialog("edit") }] : []),
@@ -114,6 +127,7 @@ export function ChatMessageActions({ message, checked, selectingText, playing, o
     { id: "delete", label: t("common.delete"), run: () => onDialog("delete"), danger: true },
     { id: "select-text", label: t("chats.actionSelectText"), run: onSelectText, disabled: !visible ||
       (!voiceText && (!message.text.trim() || !!message.sticker || !!message.callTranscript || !!message.callSummary)) },
+    ...summarize,
     { id: "select", label: t("chats.actionSelectMessages"), run: onSelect },
   ];
   return <div ref={row} className="chat-message-row" data-message-id={message.id} data-own={message.authorId === "me"} data-checked={checked}
@@ -173,7 +187,7 @@ export function ChatMessageActions({ message, checked, selectingText, playing, o
     {menuable && <button type="button" className="chat-message-hover-menu" aria-label={t("chats.messageActions")}
       aria-haspopup="dialog" onClick={open}><ActionIcon name="more" /></button>}
     {children}
-    {!!message.reactions?.length && <div className="chat-reactions">
+    {!summaryOnly && !!message.reactions?.length && <div className="chat-reactions">
       {message.reactions.map(({ emoji, people, mine }) => <button key={emoji} type="button"
         aria-label={mine ? t("chats.a11yRemoveYourReaction", { emoji, count: people.length }) : t("chats.a11yReactionCount", { emoji, count: people.length })} aria-pressed={mine}
         onClick={() => mine ? onReact(emoji) : onDialog("reaction", emoji)}>{emoji} {people.length}</button>)}
@@ -184,7 +198,7 @@ export function ChatMessageActions({ message, checked, selectingText, playing, o
         status: unsent ? row.current?.querySelector<HTMLElement>(".message-status") : null }}
       onClose={() => setMenu(false)}>
       {(close) => <>
-        {!unsent && !message.deleted && <div className="focus-menu-reactions chat-quick-reactions" role="group" aria-label={t("chats.a11yReact")}>
+        {!summaryOnly && !unsent && !message.deleted && <div className="focus-menu-reactions chat-quick-reactions" role="group" aria-label={t("chats.a11yReact")}>
           {reactions.map(([emoji, label]) => <button type="button" key={emoji} aria-label={t(label)} aria-pressed={mine.includes(emoji)}
             data-autofocus={emoji === reactions[0][0] || undefined} onClick={() => close(() => onReact(emoji))}>{emoji}</button>)}
           <button type="button" className="chat-more-emoji" aria-label={t("chats.a11yMoreEmoji")} aria-expanded={picker} onClick={() => setPicker(!picker)}>+</button>

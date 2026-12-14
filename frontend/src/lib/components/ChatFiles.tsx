@@ -22,9 +22,11 @@ import { fileKind, fitBars, formatBytes, isPdf, riskyFile, riskyWarning } from "
 import { notify } from "#lib/demo";
 import { ended, paused as pausedNow, playing as playingNow, sameSlot, useVoicePlayback, type VoiceSlot } from "#lib/voice-playback";
 import { prepareVoiceSilence } from "#lib/voice-silence-audio";
-import { compactVoiceTime, originalVoiceTime, type SilenceCut } from "#lib/voice-silence";
+import { cancelSummary, loadSummary, runSummary, shareTo, summaryKey, useSharedSummary, useSummary, useSummaryRequest } from "#lib/summaries";
+import { summaryParagraph } from "#lib/message-summary";
+import { compactVoiceTime, cutsCoverSpeech, originalVoiceTime, type SilenceCut } from "#lib/voice-silence";
 import { prepareVoiceTiming, transcribeHere, useRoughState, useVoiceTimings, useVoiceTranscript } from "#lib/voice-transcripts";
-import MessageSummary from "./MessageSummary";
+import MessageSummary, { SummaryProgress, summaryNote } from "./MessageSummary";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ChatMedia, Conversation, Message } from "#lib/types";
 import { t, useLanguage } from "#lib/i18n";
@@ -80,14 +82,19 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
   const requireOpen = communityMediaProtected(chat, message) && !acceptedUnchecked;
   const transcript = useVoiceTranscript(chat, message, index, item);
   const timings = useVoiceTimings(chat.id, message.id, index, transcript);
+  const sharedVoice = useSharedSummary(message.id, `voice-${index}`);
   // The audio is decrypted when you first press play (the waveform is already in the message).
   const source = wanted ? chatMediaUrl(chat, message, index, "full") : null;
   const sourceUrl = source?.url;
   const ready = prepared?.source === sourceUrl ? prepared : undefined;
   const analysing = !!sourceUrl && !ready;
-  const cuts = original ? NO_CUTS : ready?.cuts ?? NO_CUTS;
-  const playerUrl = ready ? (!original && ready.url ? ready.url : sourceUrl) : undefined;
   const originalDuration = ready?.originalDuration ?? item.duration ?? 0;
+  // Pauses that hold words the transcript heard are not pauses: then no skipping, and the real length.
+  const speech = !!ready && cutsCoverSpeech(ready.cuts, ready.originalDuration, timings,
+    transcript?.text.trim() ? transcript.text.trim().split(/\s+/u).length : 0);
+  const skippable = !!ready?.cuts.length && !speech;
+  const cuts = original || !skippable ? NO_CUTS : ready.cuts;
+  const playerUrl = ready ? (!original && skippable && ready.url ? ready.url : sourceUrl) : undefined;
   const duration = compactVoiceTime(originalDuration, cuts);
   const displayTime = compactVoiceTime(time, cuts);
 
@@ -234,7 +241,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
       <button type="button" className="cf-speed" aria-label={t("chats.a11yPlaybackSpeed", { speed: formatNumber(speed) })} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])} data-component="ChatFiles">
         {formatNumber(speed)}×
       </button>
-      {!!ready?.cuts.length && (
+      {skippable && (
         <button type="button" className="cf-silence" aria-label={t("chats.skipVoicePauses")} aria-pressed={!original}
           onClick={switchPauses} data-component="ChatFiles">
           {t(original ? "chats.voiceOriginalPauses" : "chats.voicePausesSkipped")}
@@ -265,7 +272,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
       {transcript && !requireOpen ? (
         <div className="cf-voice-message" data-component="ChatFiles">
           <MessageSummary key={JSON.stringify([transcript.text, transcript.lang])} text={transcript.text} lang={transcript.lang}
-            longRecording={originalDuration >= 600} suppliedSummary={summary}
+            chatId={chat.id} messageId={message.id} part={`voice-${index}`} shared={sharedVoice} auto suppliedSummary={summary}
             followingPlayback={playing} forceFull={selectingText}>
             <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} timings={timings}
               time={selectingText ? undefined : playing ? time : transcriptTime} duration={originalDuration} full messageSelectable />
@@ -432,14 +439,44 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
         {busy ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
           : <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
       </button>
-      {pdf && !community && !!item.summary?.length && (
-        <div className="cf-document-summary" data-component="ChatFiles">
-          <strong><span aria-hidden="true">✦ </span>{t("voice.summaryTitle")}</strong>
-          <ul>{item.summary.map((bullet, index) => <li key={index}>{bullet}</li>)}</ul>
-        </div>
-      )}
+      {pdf && !community && <DocumentSummary chat={chat} message={message} index={index} legacy={item.summary} />}
       {warning ? <RiskyFileDialog name={name} onCancel={() => setWarning(false)} onConfirm={() => void save()} /> : null}
     </div>
+  );
+}
+
+/**
+ * A PDF's summary: only on request ("Summarize" in the message menu), made on this device from its pages
+ * with real progress, kept sealed in this browser. Older messages may carry one their sender made.
+ */
+function DocumentSummary({ chat, message, index, legacy }: { chat: Conversation; message: Message; index: number; legacy?: readonly string[] }) {
+  const part = `pdf-${index}`;
+  const key = summaryKey(chat.id, message.id, part);
+  const state = useSummary(key);
+  const request = useSummaryRequest(key);
+  const shared = useSharedSummary(message.id, part);
+  const context = { id: `pdf:${message.id}:${index}` };
+  useEffect(() => { void loadSummary(key, context, shareTo(chat.id, { target: message.id, part }, false), !!shared); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!request) return;
+    void runSummary(key, "document", undefined,
+      async (signal, progress) => (await import("#lib/document-preview")).pdfSummaryText(await chatMediaBlob(chat, message, index), signal, progress),
+      { context, share: shareTo(chat.id, { target: message.id, part }, !!shared || !!legacy?.length || state.status === "done") });
+  }, [request]); // eslint-disable-line react-hooks/exhaustive-deps
+  const text = state.status === "done" ? state.text : shared?.text ?? (legacy?.length ? summaryParagraph(legacy) : "");
+  const note = state.status === "done" ? summaryNote("browser") : shared ? summaryNote(shared.model) : null;
+  return (
+    <>
+      {state.status === "working" && <SummaryProgress progress={state.progress} onCancel={() => cancelSummary(key)} />}
+      {text && (
+        <div className="cf-document-summary" data-component="ChatFiles">
+          <strong><span aria-hidden="true">✦ </span>{t("voice.summaryTitle")}</strong>
+          <p>{text}</p>
+          {note && <p className="message-summary-note">{note}</p>}
+        </div>
+      )}
+      {state.status === "failed" && request > 0 && <p className="message-summary-note" role="status">{t("voice.summaryTooShort")}</p>}
+    </>
   );
 }
 

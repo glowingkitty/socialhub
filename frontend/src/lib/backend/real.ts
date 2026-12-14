@@ -1111,7 +1111,8 @@ type ChatMessage = {
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string; group?: boolean } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
   /** A call's summary (core `call_summary_ok`), made on a participant's device. */
-  call_summary?: { call: string; bullets: string[]; model: "apple" | "offline" } | null;
+  call_summary?: { call: string; bullets: string[]; model: "apple" | "offline" | "browser"; again?: boolean } | null;
+  message_summary?: { target: string; part: string; text: string; model: "apple" | "offline" | "browser"; again?: boolean } | null;
   call_transcript?: { call?: string; media: "audio" | "video"; truncated?: boolean; rough?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
   media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; summary?: string[] | null; transcript?: { text?: string; lang?: string | null } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
@@ -1418,7 +1419,9 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
         })),
       },
     } : {}),
-    ...(message.call_summary ? { callSummary: { call: message.call_summary.call, bullets: message.call_summary.bullets, model: message.call_summary.model } } : {}),
+    ...(message.call_summary ? { callSummary: { call: message.call_summary.call, bullets: message.call_summary.bullets, model: message.call_summary.model, ...(message.call_summary.again ? { again: true } : {}) } } : {}),
+    ...(message.message_summary ? { messageSummary: { target: message.message_summary.target, part: message.message_summary.part,
+      text: message.message_summary.text, model: message.message_summary.model, ...(message.message_summary.again ? { again: true } : {}) } } : {}),
 
     // Group events name people by account id; the app uses its own person ids.
     ...(message.system ? { system: { ...message.system, ids: message.system.ids?.map(personId) } } : {}),
@@ -2966,6 +2969,14 @@ const realBackend: Backend = {
       await core("chat_mute", { id, until });
     },
     read: readChat,
+    async shareSummary(chatId, summary) {
+      if ("call" in summary) {
+        await core("call_summary_record", { chat_id: chatId, call_id: summary.call, bullets: [summary.text], model: summary.model, again: summary.again });
+      } else {
+        await core("message_summary_record", { chat_id: chatId, target: summary.target, part: summary.part, text: summary.text, model: summary.model, again: summary.again });
+      }
+      await readChat(chatId);
+    },
     async send(id, text, file, replyTo, preview, mentions, messageId, signal, pictureReply, shared, place) {
       // Files are for accounts only (the server refuses guest uploads as well).
       if (file && session.phase !== "signed_in") throw new Error("account_required");
@@ -3496,7 +3507,7 @@ async function thumbnail(url: string | undefined): Promise<Uint8Array | undefine
 
 /** The last message only, without anything that points at this page's object URLs. */
 function previewMessage(message: Conversation["messages"][number], chatId: string) {
-  const { upload: _upload, sticker, media, linkPreview: _link, reactions: _reactions, callTranscript: _transcript, callSummary: _summary, ...rest } = message;
+  const { upload: _upload, sticker, media, linkPreview: _link, reactions: _reactions, callTranscript: _transcript, callSummary: _summary, messageSummary: _messageSummary, ...rest } = message;
   return {
     ...rest,
     ...(sticker ? { sticker: { ...sticker, src: sticker.pack === "own" ? "" : sticker.src } } : {}),

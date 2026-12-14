@@ -112,9 +112,11 @@ public enum CallCards {
                     if cards[match].summary == nil { cards[match].summary = m }
                     continue
                 }
-                let i = cards.indices.reversed().first { cards[$0].summary == nil && cards[$0].transcript != nil }
-                    ?? newCard(m, media: "audio", group: false)
-                cards[i].summary = m
+                // Else the latest card with a transcript and no summary. A summary never shows on its own (Marco,
+                // 14 Dec 2026): with no call to join (its transcript deleted, or an old standalone one) it is hidden.
+                if let i = cards.indices.reversed().first(where: { cards[$0].summary == nil && cards[$0].transcript != nil }) {
+                    cards[i].summary = m
+                }
             } else {
                 slots.append(.message(m))
             }

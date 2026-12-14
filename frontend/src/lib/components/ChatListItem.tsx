@@ -35,7 +35,8 @@ export default function ChatListItem(props: Props) {
   useStore();
   const { conversation, selected = false, compact = false, pinned = false, muted = false, unanswered = false, inCall = false, onOpen } = props;
   const now = usePostClock();
-  const latest = conversation.messages.at(-1);
+  // A shared AI summary belongs to its message: the list shows the message itself.
+  const latest = [...conversation.messages].reverse().find((message) => !message.messageSummary);
   // A voice message without its own transcript: this account's saved one, once loaded.
   const fallbackTranscript = useListVoiceTranscript(conversation.id, latest);
   // Where you met (your private note, on this device only): a muted "· X-Sign" after the name.

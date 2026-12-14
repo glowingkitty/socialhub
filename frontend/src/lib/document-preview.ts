@@ -93,13 +93,12 @@ function snapshot(canvas: HTMLCanvasElement, rows: string[][], grid: boolean) {
   });
 }
 
-export async function makeDocumentPreview(file: Blob, name: string, mime: string, chat = false): Promise<{ thumbnail: Blob; pages?: number; summary?: string[] } | undefined> {
+export async function makeDocumentPreview(file: Blob, name: string, mime: string, chat = false): Promise<{ thumbnail: Blob; pages?: number } | undefined> {
   const extension = name.split(".").pop()?.toLowerCase();
   const pdf = isPdf(name, mime);
   if (!file.size || file.size > MAX_PREVIEW_SOURCE || (!pdf && !/^(docx|xlsx|csv|tsv|txt|md|markdown|pptx)$/.test(extension ?? ""))) return;
   const canvas = document.createElement("canvas");
   let pages: number | undefined;
-  let summary: string[] | undefined;
   if (pdf) {
     const { loadPdf, renderPdfPage } = await import("./pdf-render");
     const task = loadPdf(await file.arrayBuffer());
@@ -107,28 +106,6 @@ export async function makeDocumentPreview(file: Blob, name: string, mime: string
       const document = await task.promise;
       pages = document.numPages;
       await renderPdfPage(document, 1, canvas, chat ? 960 : 480);
-      if (chat && "Summarizer" in globalThis && pages <= 40) {
-        try {
-          const signal = AbortSignal.timeout(3500);
-          const parts: string[] = [];
-          let length = 0;
-          for (let position = 1; position <= pages && length <= 4_000 && !signal.aborted; position++) {
-            const page = await document.getPage(position);
-            const content = await page.getTextContent();
-            const text = content.items.map((item) => "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "").join("");
-            parts.push(text);
-            length += text.length;
-          }
-          const text = parts.join("\n").trim();
-          if (length <= 4_000 && text.length >= 300 && !signal.aborted) {
-            const { summarizeMessage } = await import("./message-summary");
-            summary = (await summarizeMessage(text, undefined, signal))
-              .map((bullet) => Array.from(bullet).slice(0, 500).join("").trim()).filter(Boolean);
-          }
-        } catch {
-          // A PDF preview still works when local text extraction or summarization fails.
-        }
-      }
     } finally {
       await task.destroy();
     }
@@ -152,7 +129,7 @@ export async function makeDocumentPreview(file: Blob, name: string, mime: string
     snapshot(canvas, rows, extension === "csv" || extension === "tsv" || extension === "xlsx");
   }
   const thumbnail = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
-  return thumbnail ? { thumbnail, pages, summary: summary?.length ? summary : undefined } : undefined;
+  return thumbnail ? { thumbnail, pages } : undefined;
 }
 
 
@@ -189,4 +166,59 @@ async function documentCard(filename: string): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Couldn’t create a document preview.")), "image/jpeg", 0.8);
   });
+}
+
+/** Up to this many pages a PDF is summarised whole; longer ones by their outline and section starts. */
+export const PDF_WHOLE_PAGES = 30;
+const SECTION_START = 1_200;
+
+/**
+ * A PDF's text for its summary ("Summarize" in the message menu), read on this device page by page with
+ * `progress` (0–1). Longer PDFs: the outline's titles and the start of each section (or of each page).
+ */
+export async function pdfSummaryText(file: Blob, signal: AbortSignal, progress: (done: number) => void): Promise<string> {
+  const { loadPdf } = await import("./pdf-render");
+  const task = loadPdf(await file.arrayBuffer());
+  try {
+    const document = await task.promise;
+    const pageText = async (number: number) => {
+      const content = await (await document.getPage(number)).getTextContent();
+      return content.items.map((item) => "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "").join("").replace(/[ \t]+/g, " ").trim();
+    };
+    const pages = document.numPages;
+    const parts: string[] = [];
+    if (pages <= PDF_WHOLE_PAGES) {
+      for (let number = 1; number <= pages; number++) {
+        signal.throwIfAborted();
+        parts.push(await pageText(number));
+        progress(number / pages);
+      }
+      return parts.join("\n\n");
+    }
+    // The outline (table of contents) and the pages its sections start on.
+    const outline = (await document.getOutline().catch(() => null)) ?? [];
+    const sections: { title: string; page: number | null }[] = [];
+    for (const entry of outline.slice(0, 60)) {
+      let page: number | null = null;
+      try {
+        const destination = typeof entry.dest === "string" ? await document.getDestination(entry.dest) : entry.dest;
+        if (destination?.[0]) page = (await document.getPageIndex(destination[0])) + 1;
+      } catch {
+        page = null;
+      }
+      sections.push({ title: entry.title, page });
+    }
+    const starts = sections.some((section) => section.page)
+      ? [...new Set([1, ...sections.flatMap((section) => section.page ? [section.page] : [])])].sort((a, b) => a - b)
+      : Array.from({ length: pages }, (_, i) => i + 1);
+    if (sections.length) parts.push(sections.map((section) => section.title).join("\n"));
+    for (const [done, number] of starts.entries()) {
+      signal.throwIfAborted();
+      parts.push(Array.from(await pageText(number)).slice(0, SECTION_START).join(""));
+      progress((done + 1) / starts.length);
+    }
+    return parts.join("\n\n");
+  } finally {
+    await task.destroy();
+  }
 }

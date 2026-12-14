@@ -171,6 +171,7 @@ impl<T: Transport> Client<T> {
                 "call",
                 "call_summary",
                 "call_transcript",
+                "message_summary",
                 "attachment",
             ]
             .iter()

@@ -367,8 +367,15 @@ dialog.cf-risky[data-component="ChatFiles"] p {
   font-size: 0.8rem;
   overflow-wrap: anywhere;
 }
-.cf-file[data-component="ChatFiles"]:has(.cf-document-summary) {
+.cf-file > .message-summary-progress,
+.cf-file > .message-summary-note {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  min-width: 0;
+  font-size: 0.8rem;
+}
+.cf-file[data-component="ChatFiles"]:has(.cf-document-summary, .message-summary-progress, .message-summary-note) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
 }
-.cf-document-summary ul { margin-block: 0.25rem 0; padding-inline-start: 1.15rem; }
+.cf-document-summary p { margin-block: 0.25rem 0; }

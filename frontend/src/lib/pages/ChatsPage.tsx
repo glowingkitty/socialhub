@@ -36,6 +36,8 @@ import CallIcon from "#lib/components/CallIcons";
 import CallLine from "#lib/components/CallLine";
 import CallCard from "#lib/components/CallCard";
 import { chatEntries } from "#lib/calls/call-card";
+import { messageSummaryPart, SharedSummaries, summaryKey } from "#lib/summaries";
+import { sharedSummaries } from "#lib/message-summary";
 
 import { callInChat, callRunningIn, calls, joinCall, joinableCall, startCall } from "#lib/calls/state";
 import { callLockedReason } from "#lib/calls/met";
@@ -1484,10 +1486,18 @@ export default function ChatsPage({
                     </p>
                   )
                 ) : null}
+                <SharedSummaries.Provider value={sharedSummaries(selected.messages)}>
                 {selected.messages.length ? (
                   chatEntries(selected.messages).map((entry) => {
                     if (entry.kind === "call") {
-                      return <CallCard key={entry.card.id} card={entry.card} otherName={groupChat ? undefined : selected.title} otherAvatar={groupChat ? undefined : chatAvatar(selected)} />;
+                      const card = <CallCard card={entry.card} chatId={selected.id} otherName={groupChat ? undefined : selected.title} otherAvatar={groupChat ? undefined : chatAvatar(selected)} />;
+                      const anchor = entry.card.transcript;
+                      // Only Summarize in a call card's menu, and only with a transcript to summarise.
+                      return anchor ? (
+                        <ChatMessageActions key={entry.card.id} message={anchor} summaryOnly summaryPart={summaryKey(selected.id, entry.card.id, "call")}
+                          summaryShown={!!entry.card.summary} onSelect={() => {}} onSelectText={() => {}} onExitTextSelection={() => {}}
+                          onReply={() => {}} onCopy={() => {}} onPin={() => {}} onReact={() => {}} onDialog={() => {}}>{card}</ChatMessageActions>
+                      ) : <Fragment key={entry.card.id}>{card}</Fragment>;
                     }
                     const message = withPendingReactions(selected.id, entry.message);
                     const hasAuthor = groupChat && message.authorId !== "me";
@@ -1505,6 +1515,8 @@ export default function ChatsPage({
                     {firstUnread === message.id && <div className="chat-unread-divider">{t("chats.actionUnread")}</div>}
                     <ChatMessageActions message={message} playing={playingMessage === message.id} checked={state.checked ? state.checked.includes(message.id) : undefined}
                       selectingText={state.textSelection === message.id}
+                      summaryPart={messageSummaryPart(selected.id, message)}
+                      summaryShown={!!message.media?.some((item) => item.summary?.length)}
                       onSelectText={() => { state.textSelection = message.id; }}
                       onExitTextSelection={exitTextSelection}
                       onSelect={() => toggleSelected(message)}
@@ -1590,6 +1602,7 @@ export default function ChatsPage({
                     </div>
                   </>
                 )}
+                </SharedSummaries.Provider>
               </div>
               {showLatest && <button type="button" className="chat-jump-latest" aria-label={t("chats.a11yJumpToLatest")}
                 aria-controls="chat-messages" onClick={() => {

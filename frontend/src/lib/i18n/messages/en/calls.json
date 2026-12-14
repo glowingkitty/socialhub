@@ -211,5 +211,6 @@
   "summaryWorking": "Summarizing the call on this device…",
   "leaveVoiceMessage": "Leave a voice message",
   "recordVideoMessage": "Record a video message",
-  "videoMessageLimit": "Video message · up to {seconds, number} seconds"
+  "videoMessageLimit": "Video message · up to {seconds, number} seconds",
+  "summaryNoteBrowser": "Made on device by the browser’s built-in model"
 }

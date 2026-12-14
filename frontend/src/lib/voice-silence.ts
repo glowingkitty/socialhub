@@ -62,3 +62,20 @@ export function compactVoiceTime(original: number, cuts: readonly SilenceCut[]):
   }
   return time;
 }
+
+/** Below this many seconds per transcribed word the "pauses" must hold speech (people say at most ~4 words a second). */
+export const SECONDS_PER_WORD = 0.25;
+
+/**
+ * Whether the detected pauses would cut speech the transcript heard: sound too quiet for the level
+ * check (a call or read-aloud from the device's own speaker) is still words. With word timings, any
+ * cut overlapping a word by more than 0.1 s; without them, a compact length too short for the words.
+ * Then the message plays without skipping pauses and shows its real length (Marco, 14 Dec 2026).
+ */
+export function cutsCoverSpeech(cuts: readonly SilenceCut[], duration: number, words: readonly { start: number; end: number }[] | undefined, wordCount: number): boolean {
+  if (!cuts.length || wordCount <= 0) return false;
+  if (words?.length) {
+    return cuts.some(([start, end]) => words.some((word) => Math.min(end, word.end) - Math.max(start, word.start) > 0.1));
+  }
+  return compactVoiceTime(duration, cuts) < wordCount * SECONDS_PER_WORD;
+}

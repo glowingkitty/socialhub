@@ -55,7 +55,7 @@ export function delayLabel(minutes: number | null) {
 /** Someone else wrote last (account chats: the server says so). */
 export function isUnanswered(chat: Conversation) {
   if (chat.waitingSince !== undefined) return chat.waitingSince !== null;
-  const last = chat.messages.at(-1);
+  const last = [...chat.messages].reverse().find((message) => !message.messageSummary);
   return !!last && last.authorId !== "me";
 }
 

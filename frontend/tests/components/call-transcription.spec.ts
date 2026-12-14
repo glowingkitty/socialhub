@@ -94,7 +94,9 @@ test('the call card with a summary: header with start and length, the summary by
   const summary = item.locator('.call-card-summary');
   await expect(summary).toContainText('AI summary of the call');
   await expect(summary.locator('.call-summary-sparkle')).toBeVisible();
-  await expect(summary.locator('li')).toHaveCount(2);
+  // One paragraph, not bullets (Marco, 14 Dec 2026); older two-bullet summaries read as one.
+  await expect(summary.locator('li')).toHaveCount(0);
+  await expect(summary.locator('.call-summary-text')).toHaveCount(1);
   await expect(summary).toContainText('Made on device with Apple Intelligence');
   // No transcript lines and no Download until it is opened.
   const lines = item.locator('.call-transcript-lines li');

@@ -1,0 +1,240 @@
+// On-device summaries per message part (Marco, 14 Dec 2026; SocialHubKit `MessageSummaries` on Apple).
+// Automatic for long voice messages (and calls on the device that transcribed them); for any text
+// message, voice message, call card or PDF on request ("Summarize" in the message menu). Made by the
+// browser's on-device model, then shared end-to-end encrypted with everyone in the chat (core
+// `message_summary_record`), so all their devices show it. Until it is shared (offline) it is kept
+// sealed in this browser (media-store) and sent later. The server only ever sees ciphertext.
+import { createContext, useContext, useSyncExternalStore } from "react";
+import { acceptSummary, LONG_CHARACTERS, type SummaryKind } from "./message-summary";
+import { getSealedNote, putSealedNote } from "./media-store";
+import type { Message, MessageSummaryRecord } from "./types";
+import { backend } from "./backend";
+
+export type SummaryState =
+  | { status: "idle" }
+  | { status: "working"; progress: number | null }
+  | { status: "done"; text: string }
+  | { status: "failed" };
+
+/** `chat/message/part`: part is `text`, `voice-<index>`, `pdf-<index>` or `call`. */
+export const summaryKey = (chat: string, message: string, part: string) => `${chat}/${message}/${part}`;
+
+const IDLE: SummaryState = { status: "idle" };
+const states = new Map<string, SummaryState>();
+const requests = new Map<string, number>();
+const running = new Map<string, AbortController>();
+const listeners = new Set<() => void>();
+const emit = () => { for (const listener of listeners) listener(); };
+function set(key: string, state: SummaryState) {
+  states.set(key, state);
+  emit();
+}
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+
+export function useSummary(key: string | undefined): SummaryState {
+  return useSyncExternalStore(subscribe, () => (key && states.get(key)) || IDLE);
+}
+/** Counts "Summarize" taps for a part: the component holding its text starts the work. */
+export function useSummaryRequest(key: string | undefined): number {
+  return useSyncExternalStore(subscribe, () => (key && requests.get(key)) || 0);
+}
+export function requestSummary(key: string) {
+  requests.set(key, (requests.get(key) ?? 0) + 1);
+  emit();
+}
+const before = new Map<string, SummaryState>();
+/** Stops at once: the earlier summary (if any) shows again; a late answer from the model is dropped. */
+export function cancelSummary(key: string) {
+  const controller = running.get(key);
+  if (!controller) return;
+  controller.abort();
+  running.delete(key);
+  set(key, before.get(key) ?? IDLE);
+}
+
+// The browser's on-device model (Chrome's Summarizer). Checked once; the menu offers Summarize only with it.
+type Options = {
+  type: "tldr"; format: "plain-text"; length: "short" | "medium"; sharedContext?: string;
+  expectedInputLanguages?: string[]; outputLanguage?: string;
+};
+interface Session { summarize(text: string, options: { signal: AbortSignal }): Promise<string>; destroy(): void; inputQuota?: number }
+type API = { availability(options: Options): Promise<string>; create(options: Options & { signal: AbortSignal }): Promise<Session> };
+const api = () => (globalThis as typeof globalThis & { Summarizer?: API }).Summarizer;
+const BASE: Options = { type: "tldr", format: "plain-text", length: "short" };
+
+let available: boolean | undefined;
+let checking: Promise<boolean> | undefined;
+export function summaryModelAvailable(): Promise<boolean> {
+  checking ??= (async () => {
+    try { available = !!api() && await api()!.availability(BASE) === "available"; } catch { available = false; }
+    emit();
+    return available;
+  })();
+  return checking;
+}
+export function useSummaryModel(): boolean {
+  void summaryModelAvailable();
+  return useSyncExternalStore(subscribe, () => available === true);
+}
+
+// i18n-ignore: model context, never displayed
+const CONTEXT: Record<SummaryKind, string> = {
+  voice: "A chat message sent to the reader. Summarise the outcome, not a play-by-play: what is decided, what is asked of the reader (who should do what, and when), and the final time and place. When the speaker corrects or updates something, state only the final version and never mention the earlier one. One plain paragraph of complete sentences, no bullet points, no speaker names.",
+  call: "A call transcript; each line starts with the speaker's name. Summarise the outcome, not a play-by-play: what was decided, any open question or task (who does what, and when), and the final time and place. When someone corrects something during the call, state only the final version. One plain paragraph of complete sentences, not speaker by speaker, no bullet points.",
+  document: "A document shared in a chat. Say what it is and its most important content for the reader, in one plain paragraph of complete sentences, no bullet points.",
+};
+
+/** Pieces of about `size` characters, cut at whitespace. */
+export function summaryChunks(text: string, size = 3_000): string[] {
+  const pieces: string[] = [];
+  let rest = text.trim();
+  while (rest.length > size) {
+    const cut = rest.lastIndexOf(" ", size);
+    const at = cut > size / 2 ? cut : size;
+    pieces.push(rest.slice(0, at).trim());
+    rest = rest.slice(at).trim();
+  }
+  if (rest) pieces.push(rest);
+  return pieces;
+}
+
+/** One summary paragraph, or null (no model, cancelled, or no usable output after one retry). */
+export async function makeSummary(text: string, kind: SummaryKind, lang: string | undefined, signal: AbortSignal,
+  progress: (done: number) => void = () => {}): Promise<string | null> {
+  const model = api();
+  if (!model || !text.trim()) return null;
+  const language = lang?.split("-")[0].toLowerCase();
+  const options: Options = {
+    ...BASE, sharedContext: CONTEXT[kind], length: kind !== "voice" || text.length >= LONG_CHARACTERS ? "medium" : "short",
+    ...(language ? { expectedInputLanguages: [language], outputLanguage: language } : {}),
+  };
+  if (await model.availability(options) !== "available") return null;
+  const session = await model.create({ ...options, signal });
+  try {
+    const pieces = summaryChunks(text);
+    let source = text;
+    if (pieces.length > 1) {
+      // Map: each piece to a few sentences; reduce: the final paragraph from those notes.
+      const notes: string[] = [];
+      for (const [index, piece] of pieces.entries()) {
+        signal.throwIfAborted();
+        notes.push((await session.summarize(piece, { signal })).trim());
+        progress((index + 1) / (pieces.length + 1));
+      }
+      source = notes.join("\n");
+    }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      signal.throwIfAborted();
+      const accepted = acceptSummary(await session.summarize(source, { signal }), text, kind);
+      if (accepted) return accepted;
+    }
+    return null;
+  } finally {
+    session.destroy();
+  }
+}
+
+const digest = async (text: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))),
+  (byte) => byte.toString(16).padStart(2, "0")).join("");
+const noteId = (key: string) => `${key}/summary-v1`;
+
+/** Shares a summary made here with everyone in the chat (null in the demo, which has no server). */
+export type Share = ((text: string) => Promise<void>) | null;
+type Note = { text: string; shared: boolean };
+const readNote = async (key: string, bound: string): Promise<Note | undefined> => {
+  const raw = await getSealedNote(noteId(key), bound).catch(() => undefined);
+  if (!raw) return;
+  try { return JSON.parse(raw) as Note; } catch { return { text: raw, shared: false }; }
+};
+
+/**
+ * A summary made earlier in this browser for exactly this source (`context`: the text itself, hashed,
+ * or for a file that never changes a fixed `{ id }`). One that could not be shared yet (offline) shows
+ * here and is shared now; a shared one shows from the chat instead.
+ */
+export async function loadSummary(key: string, context: string | { id: string }, share: Share = null, sharedExists = false) {
+  if (states.get(key)?.status === "working" || states.get(key)?.status === "done") return;
+  const bound = typeof context === "string" ? await digest(context) : context.id;
+  const note = await readNote(key, bound);
+  if (!note || note.shared || sharedExists || states.get(key)?.status === "working" || states.get(key)?.status === "done") return;
+  set(key, { status: "done", text: note.text });
+  if (share) await publish(key, bound, note.text, share);
+}
+
+async function publish(key: string, bound: string, text: string, share: NonNullable<Share>) {
+  try {
+    await share(text);
+    await putSealedNote(noteId(key), bound, JSON.stringify({ text, shared: true } satisfies Note));
+    // From now on it shows from the chat, like on every other device.
+    if (states.get(key)?.status === "done") set(key, IDLE);
+  } catch {
+    // Offline: it stays here, marked unshared, and goes out the next time this message shows.
+  }
+}
+
+/**
+ * Makes (or remakes, replacing the old one) the summary of a part and shares it with the chat.
+ * `source` gives the text, which may take a while (a PDF's pages) and reports its share of the progress.
+ * `stillWanted`: checked again before sharing, so a device does not resend when another one's
+ * automatic summary arrived meanwhile.
+ */
+export async function runSummary(key: string, kind: SummaryKind, lang: string | undefined,
+  source: (signal: AbortSignal, progress: (done: number) => void) => Promise<string>,
+  options: { context?: { id: string }; share?: Share; stillWanted?: () => boolean } = {}) {
+  running.get(key)?.abort();
+  const controller = new AbortController();
+  running.set(key, controller);
+  const previous = states.get(key);
+  if (previous?.status !== "working") before.set(key, previous?.status === "done" ? previous : IDLE);
+  set(key, { status: "working", progress: null });
+  try {
+    const progress = (value: number) => { if (!controller.signal.aborted) set(key, { status: "working", progress: value }); };
+    const text = await source(controller.signal, (done) => progress(done / 2));
+    const summary = await makeSummary(text, kind, lang, controller.signal, (done) => progress(kind === "document" ? 0.5 + done / 2 : done));
+    if (controller.signal.aborted) return;
+    if (!summary) { set(key, { status: "failed" }); return; }
+    if (options.stillWanted && !options.stillWanted()) { set(key, IDLE); return; }
+    set(key, { status: "done", text: summary });
+    const bound = options.context?.id ?? await digest(text);
+    await putSealedNote(noteId(key), bound, JSON.stringify({ text: summary, shared: false } satisfies Note));
+    if (options.share) await publish(key, bound, summary, options.share);
+  } catch {
+    // Cancelled: cancelSummary already showed the earlier state again.
+    if (!controller.signal.aborted) set(key, { status: "failed" });
+  } finally {
+    if (running.get(key) === controller) running.delete(key);
+  }
+}
+
+/** The part "Summarize" works on: the voice message, else the PDF, else the text. */
+export function messageSummaryPart(chatId: string, message: Message): string | undefined {
+  if (message.deleted || message.expiry || message.sticker || message.callTranscript || message.callSummary) return;
+  const media = message.media ?? [];
+  const voice = media.findIndex((item) => item.kind === "audio");
+  if (voice >= 0) return summaryKey(chatId, message.id, `voice-${voice}`);
+  const pdf = media.findIndex((item) => item.kind === "file" && (item.mime === "application/pdf" || /\.pdf$/iu.test(item.filename ?? "")));
+  if (pdf >= 0) return summaryKey(chatId, message.id, `pdf-${pdf}`);
+  return message.text.trim() ? summaryKey(chatId, message.id, "text") : undefined;
+}
+
+/**
+ * How a summary made here reaches the chat: `target` and `part` for a message, or `{ call }` for a call.
+ * `again`: "Summarize again" (replaces the shown one for everyone). Null without a server (the demo).
+ */
+export function shareTo(chatId: string, to: { target: string; part: string } | { call: string }, again: boolean): Share {
+  const share = backend().chats?.shareSummary;
+  if (!share) return null;
+  return (text) => share(chatId, { ...to, text, model: "browser", again });
+}
+
+/** The part (`text`, `voice-0`, `pdf-0`) of a summary key. */
+export const summaryPartOf = (key: string) => key.slice(key.lastIndexOf("/") + 1);
+
+/** The open chat's shared summaries by `messageId/part` (message-summary.ts `sharedSummaries`). */
+export const SharedSummaries = createContext<ReadonlyMap<string, MessageSummaryRecord>>(new Map());
+export function useSharedSummary(messageId: string, part: string): MessageSummaryRecord | undefined {
+  return useContext(SharedSummaries).get(`${messageId}/${part}`);
+}

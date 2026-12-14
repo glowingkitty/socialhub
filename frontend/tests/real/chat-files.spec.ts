@@ -390,6 +390,13 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
     await expect(composer.getByRole('img', { name: 'Photo preview' })).toBeVisible();
     await composer.getByRole('button', { name: 'Send', exact: true }).click();
     caption.endStep('Send files with previews generated on the sending device.');
+    // A PDF is summarised only on request; the summary is shared end-to-end encrypted with the chat.
+    const sent = messages(page).locator('.chat-message-row').filter({ has: page.locator('[data-pdf-preview]') }).last();
+    await expect(sent).toHaveAttribute('data-message-id', /.+/, { timeout: 60_000 });
+    await sent.click({ button: 'right' });
+    await page.locator('.chat-message-menu').getByRole('button', { name: 'Summarize' }).click();
+    await expect(sent).toContainText('The synthetic workshop starts at ten.', { timeout: 60_000 });
+    caption.endStep('Summarize the PDF on this device; the summary goes to the chat, encrypted.');
     await recipient.goto('/#chats');
     await opened(recipient);
     await recipient.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();

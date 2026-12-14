@@ -1125,6 +1125,8 @@ extension L10n {
         public static var stopSharing: String { L10n.string("calls.stopSharing", "Stop sharing") }
         /// Made on device with Apple Intelligence
         public static var summaryNoteApple: String { L10n.string("calls.summaryNoteApple", "Made on device with Apple Intelligence") }
+        /// Made on device by the browser’s built-in model
+        public static var summaryNoteBrowser: String { L10n.string("calls.summaryNoteBrowser", "Made on device by the browser’s built-in model") }
         /// Made on device with an offline model
         public static var summaryNoteOffline: String { L10n.string("calls.summaryNoteOffline", "Made on device with an offline model") }
         /// AI summary of the call
@@ -1452,6 +1454,10 @@ extension L10n {
         public static var actionSelectMessages: String { L10n.string("chats.actionSelectMessages", "Select messages") }
         /// Select text
         public static var actionSelectText: String { L10n.string("chats.actionSelectText", "Select text") }
+        /// Summarize
+        public static var actionSummarize: String { L10n.string("chats.actionSummarize", "Summarize") }
+        /// Summarize again
+        public static var actionSummarizeAgain: String { L10n.string("chats.actionSummarizeAgain", "Summarize again") }
         /// Unarchive
         public static var actionUnarchive: String { L10n.string("chats.actionUnarchive", "Unarchive") }
         /// Unmute
@@ -11260,12 +11266,18 @@ extension L10n {
         public static var stopRecording: String { L10n.string("voice.stopRecording", "Stop recording") }
         /// Stop speaking
         public static var stopSpeaking: String { L10n.string("voice.stopSpeaking", "Stop speaking") }
+        /// Summarising…
+        public static var summarising: String { L10n.string("voice.summarising", "Summarising…") }
+        /// Summarising… {percent}
+        public static func summaryProgress(percent: String) -> String { L10n.format("voice.summaryProgress", "Summarising… %1$@", [L10n.Arg.string(percent)]) }
         /// Couldn’t summarize · Try again
         public static var summaryRetry: String { L10n.string("voice.summaryRetry", "Couldn’t summarize · Try again") }
         /// Show full message
         public static var summaryShowFull: String { L10n.string("voice.summaryShowFull", "Show full message") }
         /// AI summary
         public static var summaryTitle: String { L10n.string("voice.summaryTitle", "AI summary") }
+        /// No shorter summary possible.
+        public static var summaryTooShort: String { L10n.string("voice.summaryTooShort", "No shorter summary possible.") }
         /// Summarizing on this device…
         public static var summaryWorking: String { L10n.string("voice.summaryWorking", "Summarizing on this device…") }
         /// {time} left

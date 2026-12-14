@@ -16,7 +16,10 @@ import { messageTime } from "#lib/message-presentation";
 import { callDuration } from "#lib/calls/state";
 import { callCardBody, callCardHeaderParts, PREVIEW_LINES, SUMMARY_WAIT_MS, type CallCard as Card } from "#lib/calls/call-card";
 import { clockLabel, saveTranscriptFile, transcriptEntries, transcriptFileName, transcriptFileText } from "#lib/calls/transcript-view";
+import { summaryParagraph } from "#lib/message-summary";
+import { cancelSummary, loadSummary, runSummary, shareTo, summaryKey, useSummary, useSummaryRequest } from "#lib/summaries";
 import CallIcon from "./CallIcons";
+import { SummaryProgress, summaryNote } from "./MessageSummary";
 import "./CallScreen.css";
 import "./CallTranscript.css";
 
@@ -52,7 +55,14 @@ export function callCardTitle(video: boolean, group: boolean) {
   return video ? t("calls.cardVideo") : t("calls.cardVoice");
 }
 
-export default function CallCard({ card, otherName, otherAvatar, now: fixedNow }: { card: Card; otherName?: string; otherAvatar?: string; now?: number }) {
+/** The transcript as "Name: words" lines, for an on-device summary made here ("Summarize" in the card's menu). */
+function transcriptText(entries: ReturnType<typeof transcriptEntries>, otherName?: string) {
+  return entries.map((entry) => `${speakerName(entry.speaker, otherName)}: ${entry.text}`).join("\n");
+}
+
+export default function CallCard({ card, chatId, otherName, otherAvatar, now: fixedNow }: {
+  card: Card; chatId?: string; otherName?: string; otherAvatar?: string; now?: number;
+}) {
   const [open, setOpen] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
   const now = fixedNow ?? clock;
@@ -70,7 +80,21 @@ export default function CallCard({ card, otherName, otherAvatar, now: fixedNow }
   const time = card.startedAt === null ? null : messageTime({ sentAt: new Date(card.startedAt).toISOString(), time: "" }, now);
   const parts = callCardHeaderParts(card, time, callCardTitle, callDuration);
   const header = parts.join(SEPARATOR);
-  const summary = card.summary?.callSummary;
+  // "Summarize again" in the card's menu: made here, then shared with the chat as the call's new summary
+  // (it replaces the earlier one for everyone). Until it is shared (offline) it shows from this device.
+  const key = summaryKey(chatId ?? "", card.id, "call");
+  const local = useSummary(key);
+  const request = useSummaryRequest(key);
+  const source = transcriptText(entries, otherName);
+  const call = transcript?.call;
+  const share = chatId && call ? shareTo(chatId, { call }, true) : null;
+  useEffect(() => { if (chatId && source) void loadSummary(key, source, share, false); }, [key, source]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (request && source) void runSummary(key, "call", undefined, async () => source, { share });
+  }, [request]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shared = card.summary?.callSummary;
+  const summary = local.status === "done" ? { text: local.text, model: "browser" as const }
+    : shared ? { text: summaryParagraph(shared.bullets), model: shared.model } : null;
   const shown = open ? entries : body === "preview" ? entries.slice(0, PREVIEW_LINES) : [];
   const download = () => {
     const started = transcript ? Math.min(...transcript.sections.map((s) => s.startedAt)) : card.startedAt ?? Date.now();
@@ -86,15 +110,17 @@ export default function CallCard({ card, otherName, otherAvatar, now: fixedNow }
         {/* Each part stays on one line ("16 min 57 s" never breaks inside). */}
         <strong>{parts.map((part, i) => <span key={i} className="call-card-part">{i ? SEPARATOR + part : part}</span>)}</strong>
       </p>
+      {local.status === "working" && <SummaryProgress progress={local.progress} onCancel={() => cancelSummary(key)} />}
       {summary ? (
         <div className="call-card-summary">
           <p className="call-transcript-head"><Sparkle /><strong>{t("calls.summaryTitle")}</strong></p>
-          <ul className="call-summary-bullets">{summary.bullets.map((bullet, index) => <li key={index}>{bullet}</li>)}</ul>
-          <p className="call-transcript-note">{summary.model === "apple" ? t("calls.summaryNoteApple") : t("calls.summaryNoteOffline")}</p>
+          <p className="call-summary-text">{summary.text}</p>
+          <p className="call-transcript-note">{summaryNote(summary.model)}</p>
         </div>
-      ) : body === "summarising" ? (
+      ) : local.status === "working" ? null : body === "summarising" ? (
         <p className="call-card-summarising" role="status"><Sparkle />{t("calls.cardSummarising")}</p>
       ) : null}
+      {local.status === "failed" && request > 0 ? <p className="message-summary-note" role="status">{t("voice.summaryTooShort")}</p> : null}
       {shown.length ? (
         <>
           {transcript?.rough ? <p className="call-transcript-note" data-rough="true">{t("calls.transcriptRough")}</p> : null}

@@ -237,6 +237,11 @@ export interface GroupBackend {
   /** Admins: decline a join request. */
   declineJoin(chatId: string, requestId: string): Promise<void>;
 }
+/** A message's part (`text`, `voice-0`, `pdf-0`) or a call's summary, to share with the chat. */
+export type SharedSummaryRecord =
+  | { target: string; part: string; text: string; model: import("../types").SummaryModel; again: boolean }
+  | { call: string; text: string; model: import("../types").SummaryModel; again: boolean };
+
 export interface ChatBackend {
   refresh(): Promise<void>;
   create(personId: string): Promise<string>;
@@ -256,6 +261,11 @@ export interface ChatBackend {
    */
   mute?(id: string, until: string | null): Promise<void>;
   groups?: GroupBackend;
+  /**
+   * Shares an AI summary made on this device with everyone in the chat, end-to-end encrypted
+   * (core `message_summary_record` / `call_summary_record`); then the chat is read again.
+   */
+  shareSummary?(chatId: string, summary: SharedSummaryRecord): Promise<void>;
   read(id: string): Promise<void>;
   /** `messageId`: the local bubble's id (a UUID v4); the sent message keeps it (docs/specs/chat-sending.md). */
   send(id: string, text: string, file?: File, replyTo?: string, preview?: import("../types").LinkPreview, mentions?: import("../types").MessageMention[], messageId?: string, signal?: AbortSignal, pictureReply?: PictureReply,

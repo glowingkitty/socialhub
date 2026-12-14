@@ -182,6 +182,32 @@ export async function putVoiceSilenceMap(slot: VoiceSlot, digest: string, cuts: 
   }
 }
 
+/** Small derived text (an on-device summary), sealed like the voice maps and deleted with them. `context` binds it to its source. */
+export async function getSealedNote(id: string, context: string): Promise<string | undefined> {
+  if (!mediaStoreAvailable()) return;
+  try {
+    const row = await run<VoiceMapRow | undefined>([VOICE_MAPS], "readonly", (t) => t.objectStore(VOICE_MAPS).get(id));
+    if (!row) return;
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: row.iv, additionalData: new TextEncoder().encode(`${id}:${context}`) },
+      await key(), row.sealed);
+    return new TextDecoder().decode(plain);
+  } catch {
+    return undefined;
+  }
+}
+
+export async function putSealedNote(id: string, context: string, text: string) {
+  if (!mediaStoreAvailable()) return;
+  try {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode(`${id}:${context}`) },
+      await key(), new TextEncoder().encode(text));
+    await run([VOICE_MAPS], "readwrite", (t) => { t.objectStore(VOICE_MAPS).put({ iv, sealed }, id); });
+  } catch {
+    // Without storage the summary still shows until the page reloads.
+  }
+}
+
 export async function deleteVoiceSilenceMaps(chat: string, message?: string) {
   if (!mediaStoreAvailable()) return;
   const prefix = message ? `${chat}/${message}/` : `${chat}/`;

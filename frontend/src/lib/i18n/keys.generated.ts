@@ -558,6 +558,7 @@ export interface MessageParams {
   "calls.statusRinging": undefined;
   "calls.stopSharing": undefined;
   "calls.summaryNoteApple": undefined;
+  "calls.summaryNoteBrowser": undefined;
   "calls.summaryNoteOffline": undefined;
   "calls.summaryTitle": undefined;
   "calls.summaryWorking": undefined;
@@ -720,6 +721,8 @@ export interface MessageParams {
   "chats.actionSelect": undefined;
   "chats.actionSelectMessages": undefined;
   "chats.actionSelectText": undefined;
+  "chats.actionSummarize": undefined;
+  "chats.actionSummarizeAgain": undefined;
   "chats.actionUnarchive": undefined;
   "chats.actionUnmute": undefined;
   "chats.actionUnpin": undefined;
@@ -5694,9 +5697,12 @@ export interface MessageParams {
   "voice.startFailed": undefined;
   "voice.stopRecording": undefined;
   "voice.stopSpeaking": undefined;
+  "voice.summarising": undefined;
+  "voice.summaryProgress": { "percent": string | number };
   "voice.summaryRetry": undefined;
   "voice.summaryShowFull": undefined;
   "voice.summaryTitle": undefined;
+  "voice.summaryTooShort": undefined;
   "voice.summaryWorking": undefined;
   "voice.timeLeft": { "time": string | number };
   "voice.transcribingDevice": undefined;

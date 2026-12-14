@@ -1,70 +1,105 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { t } from "#lib/i18n";
-import { summarizeMessage } from "#lib/message-summary";
+import { formatNumber } from "#lib/i18n/format";
+import { isSummaryEligible, summaryParagraph, type SummaryKind } from "#lib/message-summary";
+import { cancelSummary, loadSummary, runSummary, shareTo, summaryKey, useSummary, useSummaryModel, useSummaryRequest } from "#lib/summaries";
+import type { MessageSummaryRecord, SummaryModel } from "#lib/types";
 import "./MessageSummary.css";
 
 type Props = {
+  chatId: string;
+  messageId: string;
+  /** `text`, `voice-0`, `pdf-0`: what is summarised (summaries.ts). */
+  part: string;
+  /** The summary shared in the chat (from any participant's device), if there is one. */
+  shared?: MessageSummaryRecord;
   text: string;
   lang?: string;
-  longRecording?: boolean;
+  kind?: SummaryKind;
+  /** Voice messages above the length threshold summarise by themselves; text only through "Summarize". */
+  auto?: boolean;
   followingPlayback?: boolean;
   forceFull?: boolean;
+  /** Fixture summaries (demo and tests). */
   suppliedSummary?: readonly string[];
   children: ReactNode;
 };
 
-export default function MessageSummary({ text, lang, longRecording, followingPlayback, forceFull, suppliedSummary, children }: Props) {
-  const full = useRef<HTMLDivElement>(null);
-  const [eligible, setEligible] = useState(false);
-  const [generated, setGenerated] = useState<string[]>([]);
+export const Sparkle = () => (
+  <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+    <path fill="currentColor" d="M6 3.5 7.5 8l4.5 1.5-4.5 1.5L6 15.5 4.5 11 0 9.5 4.5 8 6 3.5Zm7-3 1 3 2 1-2 1-1 3-1-3-2-1 2-1Z" />
+  </svg>
+);
+
+/** While a summary is made: a bar (real progress when known), "Summarising…" and Cancel. */
+export function SummaryProgress({ progress, onCancel }: { progress: number | null; onCancel: () => void }) {
+  return (
+    <div className="message-summary-progress" role="status" data-component="MessageSummary">
+      <span className="message-summary-progress-label"><Sparkle />
+        {progress === null ? t("voice.summarising") : t("voice.summaryProgress", { percent: formatNumber(progress, { style: "percent" }) })}</span>
+      <progress max={1} value={progress ?? undefined} aria-label={t("voice.summarising")} />
+      <button type="button" className="message-summary-toggle" onClick={onCancel}>{t("common.cancel")}</button>
+    </div>
+  );
+}
+
+/** "Made on device with Apple Intelligence", with an offline model, or by the browser's model. */
+export function summaryNote(model: SummaryModel) {
+  return model === "apple" ? t("calls.summaryNoteApple") : model === "offline" ? t("calls.summaryNoteOffline") : t("calls.summaryNoteBrowser");
+}
+
+export default function MessageSummary({ chatId, messageId, part, shared, text, lang, kind = "voice", auto, followingPlayback, forceFull, suppliedSummary, children }: Props) {
+  const key = summaryKey(chatId, messageId, part);
+  const state = useSummary(key);
+  const request = useSummaryRequest(key);
+  const model = useSummaryModel();
   const [fullPreference, setFullPreference] = useState<boolean>();
   const showFull = forceFull || (fullPreference ?? followingPlayback ?? false);
   const contentId = useId();
-  const bullets = suppliedSummary ?? generated;
-  const hasSummary = bullets.length > 0;
-  const showingSummary = hasSummary && !showFull;
+  // This device's newest one until it is shared, else the chat's (made on any participant's device).
+  const summary = suppliedSummary?.length ? summaryParagraph(suppliedSummary)
+    : state.status === "done" ? state.text : shared?.text ?? "";
+  const note = state.status === "done" ? summaryNote("browser") : shared && !suppliedSummary ? summaryNote(shared.model) : null;
+  const showingSummary = !!summary && !showFull;
+  const hasShared = useRef(!!shared);
+  hasShared.current = !!shared;
 
   useEffect(() => {
-    if (eligible || longRecording || suppliedSummary || showingSummary || !text.trim()) return;
-    const paragraph = full.current?.querySelector("p");
-    if (!paragraph) return;
-    const measure = () => {
-      const height = parseFloat(getComputedStyle(paragraph).lineHeight);
-      if (paragraph.clientHeight > 5 * height + 1) setEligible(true);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(paragraph);
-    return () => observer.disconnect();
-  }, [eligible, longRecording, suppliedSummary, showingSummary, text]);
-
+    if (text.trim()) void loadSummary(key, text, shareTo(chatId, { target: messageId, part }, false), !!shared);
+  }, [key, text]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if ((!eligible && !longRecording) || suppliedSummary || !text.trim()) return;
-    const controller = new AbortController();
-    void summarizeMessage(text, lang, controller.signal).then((result) => {
-      if (!controller.signal.aborted) setGenerated(result);
-    });
-    return () => controller.abort();
-  }, [eligible, longRecording, suppliedSummary, text, lang]);
+    // Automatic only when nobody in the chat has shared one yet; checked again before sharing.
+    if (!auto || !model || suppliedSummary || shared || !isSummaryEligible(text) || state.status !== "idle") return;
+    void runSummary(key, kind, lang, async () => text,
+      { share: shareTo(chatId, { target: messageId, part }, false), stillWanted: () => !hasShared.current });
+    // Only a new text or a newly available model starts an automatic summary.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, model, key, text]);
+  useEffect(() => {
+    if (!request || !text.trim()) return;
+    setFullPreference(undefined);
+    // "Summarize again" replaces the shown summary for everyone.
+    void runSummary(key, kind, lang, async () => text, { share: shareTo(chatId, { target: messageId, part }, !!shared || state.status === "done") });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request]);
 
   return (
     <div className="message-summary" data-component="MessageSummary">
-      <div id={contentId} ref={full}>
+      {state.status === "working" && <SummaryProgress progress={state.progress} onCancel={() => cancelSummary(key)} />}
+      <div id={contentId}>
         {showingSummary ? (
           <>
             <div className="message-summary-label" role="heading" aria-level={3} data-component="MessageSummary">
-              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                <path fill="currentColor" d="M6 3.5 7.5 8l4.5 1.5-4.5 1.5L6 15.5 4.5 11 0 9.5 4.5 8 6 3.5Zm7-3 1 3 2 1-2 1-1 3-1-3-2-1 2-1Z" />
-              </svg>
+              <Sparkle />
               {t("voice.summaryTitle")}
             </div>
-            <ul lang={lang} data-component="MessageSummary">
-              {bullets.map((bullet) => <li key={bullet} data-component="MessageSummary">{bullet}</li>)}
-            </ul>
+            <p className="message-summary-text" lang={lang} data-component="MessageSummary">{summary}</p>
+            {note && <p className="message-summary-note" data-component="MessageSummary">{note}</p>}
           </>
         ) : children}
       </div>
-      {hasSummary && !forceFull ? (
+      {state.status === "failed" && request > 0 && <p className="message-summary-note" role="status">{t("voice.summaryTooShort")}</p>}
+      {summary && !forceFull ? (
         <button type="button" className="message-summary-toggle" aria-controls={contentId} aria-expanded={showFull}
           onClick={() => setFullPreference(!showFull)} data-component="MessageSummary">
           {showFull ? t("voice.showSummary") : t("voice.summaryShowFull")}

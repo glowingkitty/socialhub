@@ -26,4 +26,15 @@ final class VoiceSilenceTests: XCTestCase {
             XCTAssertEqual(map.compactTime(3), 0.5)
         }
     }
+
+    func testPausesThatHoldTranscribedWordsAreNotSkipped() {
+        // The same numbers as the web's voice-silence.spec.ts.
+        let quiet = VoiceSilence(cuts: [.init(start: 0.75, end: 179.25)])
+        XCTAssertTrue(quiet.coversSpeech(duration: 180, words: [], wordCount: 400))
+        XCTAssertFalse(VoiceSilence(cuts: [.init(start: 3.25, end: 9.75)]).coversSpeech(duration: 20, words: [], wordCount: 30))
+        let words: [(start: Double, end: Double)] = [(0.2, 1.1), (10.1, 10.9)]
+        XCTAssertFalse(VoiceSilence(cuts: [.init(start: 1.5, end: 9.7)]).coversSpeech(duration: 12, words: words, wordCount: 2))
+        XCTAssertTrue(VoiceSilence(cuts: [.init(start: 1.5, end: 10.6)]).coversSpeech(duration: 12, words: words, wordCount: 2))
+        XCTAssertFalse(VoiceSilence().coversSpeech(duration: 12, words: words, wordCount: 2))
+    }
 }

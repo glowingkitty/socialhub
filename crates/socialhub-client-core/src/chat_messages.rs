@@ -84,6 +84,7 @@ fn editable(message: &Value) -> bool {
             "call",
             "call_transcript",
             "call_summary",
+            "message_summary",
             "media",
             "attachment",
             "media_expiry",
@@ -562,7 +563,8 @@ impl<T: Transport> Client<T> {
                 && body["system"].is_null()
                 && body["call"].is_null()
                 && body["call_transcript"].is_null()
-                && body["call_summary"].is_null(),
+                && body["call_summary"].is_null()
+                && body["message_summary"].is_null(),
             "forward_unavailable"
         );
         if body["attachment"].is_object() {

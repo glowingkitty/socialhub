@@ -9824,6 +9824,23 @@
         }
       }
     },
+    "calls.summaryNoteBrowser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Made on device by the browser’s built-in model"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf dem Gerät mit dem eingebauten Modell des Browsers erstellt"
+          }
+        }
+      }
+    },
     "calls.summaryNoteOffline": {
       "extractionState": "manual",
       "localizations": {
@@ -12670,6 +12687,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Text auswählen"
+          }
+        }
+      }
+    },
+    "chats.actionSummarize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarize"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammenfassen"
+          }
+        }
+      }
+    },
+    "chats.actionSummarizeAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarize again"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu zusammenfassen"
           }
         }
       }
@@ -99008,6 +99059,40 @@
         }
       }
     },
+    "voice.summarising": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarising…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird zusammengefasst…"
+          }
+        }
+      }
+    },
+    "voice.summaryProgress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarising… %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird zusammengefasst… %1$@"
+          }
+        }
+      }
+    },
     "voice.summaryRetry": {
       "extractionState": "manual",
       "localizations": {
@@ -99055,6 +99140,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "KI-Zusammenfassung"
+          }
+        }
+      }
+    },
+    "voice.summaryTooShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No shorter summary possible."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine kürzere Zusammenfassung möglich."
           }
         }
       }

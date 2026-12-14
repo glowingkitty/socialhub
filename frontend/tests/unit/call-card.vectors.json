@@ -127,6 +127,19 @@
       "expect": [
         { "card": "started", "started": "started", "ended": "ended", "body": "details", "startedAt": 1797154060000, "seconds": 720, "outgoing": false, "header": "Group video call · 10:41 · 12 min" }
       ]
+    },
+    {
+      "name": "a summary on its own (an old standalone one, or its transcript deleted) is hidden",
+      "now": 1797155000000,
+      "messages": [
+        { "id": "hello", "at": 1797154000000, "text": "Hi" },
+        { "id": "alone", "at": 1797154080000, "summary": { "call": "gone" } },
+        { "id": "after", "at": 1797154090000, "text": "See you" }
+      ],
+      "expect": [
+        { "message": "hello" },
+        { "message": "after" }
+      ]
     }
   ]
 }

@@ -80,4 +80,19 @@ public struct VoiceSilence: Codable, Equatable, Sendable {
         }
         return VoiceSilence(cuts: cuts)
     }
+
+    /// Below this many seconds per transcribed word the "pauses" must hold speech (people say at most ~4 words a second).
+    public static let secondsPerWord = 0.25
+
+    /// Whether the pauses would cut speech the transcript heard: sound too quiet for the level check (a call or
+    /// read-aloud from the device's own speaker) is still words. With word timings, any cut overlapping a word by
+    /// more than 0.1 s; without them, a compact length too short for the words. Then the message plays without
+    /// skipping pauses and shows its real length (Marco, 14 Dec 2026; web `cutsCoverSpeech`).
+    public func coversSpeech(duration: Double, words: [(start: Double, end: Double)], wordCount: Int) -> Bool {
+        guard !cuts.isEmpty, wordCount > 0 else { return false }
+        if !words.isEmpty {
+            return cuts.contains { cut in words.contains { min(cut.end, $0.end) - max(cut.start, $0.start) > 0.1 } }
+        }
+        return compactTime(duration) < Double(wordCount) * Self.secondsPerWord
+    }
 }

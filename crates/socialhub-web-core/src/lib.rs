@@ -1319,6 +1319,14 @@ impl<T: Transport + Clone> Session<T> {
                     } else {
                         Value::Null
                     };
+                    // A message's AI summary (shown on its target message), same rule.
+                    let summary = &message["body"]["message_summary"];
+                    message["message_summary"] =
+                        if socialhub_client_core::message_summaries::message_summary_ok(summary) {
+                            summary.clone()
+                        } else {
+                            Value::Null
+                        };
                     // A sticker: its id and description; the app draws a built-in one from its own
                     // packs. An own-pack sticker carries its artwork as chat attachments: the app
                     // gets which parts exist (bytes via `chatSticker`), never the keys.
@@ -1423,6 +1431,18 @@ impl<T: Transport + Clone> Session<T> {
                     arg(args, "call_id")?,
                     &args["bullets"],
                     arg(args, "model")?,
+                    args["again"] == true,
+                )
+            })?,
+            // A message's AI summary (voice, text or PDF), made on device and shared with the chat.
+            "message_summary_record" => self.authed(|c| {
+                c.message_summary_record(
+                    arg(args, "chat_id")?,
+                    arg(args, "target")?,
+                    arg(args, "part")?,
+                    arg(args, "text")?,
+                    arg(args, "model")?,
+                    args["again"] == true,
                 )
             })?,
             "voip_token" => self.authed(|c| {

@@ -11,6 +11,7 @@ import type { Message } from "#lib/types";
 import ReadAloudApp from "./ReadAloudApp";
 import SpokenText from "./SpokenText";
 import { speakChatText, stopChatSpeech, useChatSpeech } from "#lib/chat-speech";
+import { useSharedSummary } from "#lib/summaries";
 import MessageSummary from "./MessageSummary";
 import StickerMessage from "./StickerMessage";
 import ChatLinkCard from "./ChatLinkCard";
@@ -72,6 +73,7 @@ export default function MessageBubble(props: Props) {
     && !message.media?.some(({ kind }) => kind === "audio");
   const speechOwner = useRef(Symbol("chat speech")).current;
   const playback = useChatSpeech(speechOwner);
+  const sharedText = useSharedSummary(message.id, "text");
   useEffect(() => () => stopChatSpeech(speechOwner), [speechOwner, chatId, message.id, message.text]);
 
   function messageBody() {
@@ -139,7 +141,8 @@ export default function MessageBubble(props: Props) {
             <ChatLinkCard text={message.text} preview={message.linkPreview} />
           ) : (
             chatId && !message.callTranscript && !message.callSummary && !message.expiry ? (
-              <MessageSummary key={message.text} text={message.text} suppliedSummary={props.suppliedSummary} followingPlayback={playback?.playing}>
+              <MessageSummary key={message.text} chatId={chatId} messageId={message.id} part="text" shared={sharedText} text={message.text}
+                suppliedSummary={props.suppliedSummary} followingPlayback={playback?.playing}>
                 {messageBody()}
               </MessageSummary>
             ) : messageBody()

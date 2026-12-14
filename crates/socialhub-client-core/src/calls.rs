@@ -58,11 +58,13 @@ pub const TRANSCRIBE_STATES: &[&str] = &[
 /// Intelligence. Power: 0 low battery, 1 on battery, 2 a Mac or charging.
 pub const MAX_TRANSCRIBE_LEVEL: u64 = 4;
 pub const MAX_TRANSCRIBE_POWER: u64 = 2;
-/// Most bullets in a call summary, and characters per bullet.
+/// Most bullets in a call summary, and characters per bullet. Since 14 Dec 2026 a summary is one
+/// paragraph of 2–4 sentences in its first "bullet"; older ones had several short bullets.
 pub const MAX_SUMMARY_BULLETS: usize = 8;
-pub const MAX_SUMMARY_BULLET_CHARS: usize = 300;
-/// Who made a summary: Apple Intelligence or a downloaded offline model, always on a device.
-pub const SUMMARY_MODELS: &[&str] = &["apple", "offline"];
+pub const MAX_SUMMARY_BULLET_CHARS: usize = 1_200;
+/// Who made a summary: Apple Intelligence, a downloaded offline model or the browser's built-in
+/// model, always on a participant's device.
+pub const SUMMARY_MODELS: &[&str] = &["apple", "offline", "browser"];
 /// Most sections in one call transcript, lines per section and characters per line.
 pub const MAX_TRANSCRIPT_SECTIONS: usize = 20;
 pub const MAX_TRANSCRIPT_LINES: usize = 2000;
@@ -177,14 +179,17 @@ pub fn call_transcript_line(_sections: usize) -> String {
     "Call transcript".to_owned()
 }
 
-/// A call summary message's `call_summary` body: `{call, bullets: [text], model}`, made on a
-/// participant's device from the call's transcript (Apple Intelligence or an offline model) and
-/// sent only inside the end-to-end encrypted chat message. Shown with the AI sparkle.
+/// A call summary message's `call_summary` body: `{call, bullets: [text], model, again?}`, made on
+/// a participant's device from the call's transcript (Apple Intelligence or an offline model) and
+/// sent only inside the end-to-end encrypted chat message. Shown with the AI sparkle. `again`:
+/// made with "Summarize again", it replaces the earlier summary for everyone (the latest wins);
+/// otherwise the first summary of a call wins when several devices raced.
 pub fn call_summary_ok(v: &Value) -> bool {
     v.as_object().is_some_and(|o| {
         o.keys()
-            .all(|k| matches!(k.as_str(), "call" | "bullets" | "model"))
-    }) && short_id(&v["call"], 64)
+            .all(|k| matches!(k.as_str(), "call" | "bullets" | "model" | "again"))
+    }) && (v["again"].is_null() || v["again"].is_boolean())
+        && short_id(&v["call"], 64)
         && v["model"]
             .as_str()
             .is_some_and(|m| SUMMARY_MODELS.contains(&m))
@@ -668,8 +673,12 @@ impl<T: Transport> Client<T> {
         call_id: &str,
         bullets: &Value,
         model: &str,
+        again: bool,
     ) -> Result<Value> {
-        let summary = json!({"call": call_id, "bullets": bullets, "model": model});
+        let mut summary = json!({"call": call_id, "bullets": bullets, "model": model});
+        if again {
+            summary["again"] = json!(true);
+        }
         ensure!(call_summary_ok(&summary), "invalid_call_summary");
         let body = json!({"text": "Call summary", "call_summary": summary});
         self.send_chat_body(chat_id, body)
@@ -830,6 +839,10 @@ mod tests {
     fn summaries() {
         let ok = json!({"call":"c1","bullets":["Workshop Saturday at ten.","Omar brings the cord."],"model":"apple"});
         assert!(call_summary_ok(&ok));
+        let mut again = ok.clone();
+        again["again"] = json!(true);
+        again["model"] = json!("browser");
+        assert!(call_summary_ok(&again));
         type Change = Box<dyn Fn(&mut Value)>;
         let broken: Vec<Change> = vec![
             Box::new(|v| v["bullets"] = json!([])),
@@ -840,6 +853,7 @@ mod tests {
             Box::new(|v| v["model"] = json!("cloud")),
             Box::new(|v| v["call"] = json!("c 1")),
             Box::new(|v| v["transcript"] = json!("…")),
+            Box::new(|v| v["again"] = json!("yes")),
         ];
         for change in broken {
             let mut bad = ok.clone();

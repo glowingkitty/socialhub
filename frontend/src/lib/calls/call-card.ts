@@ -76,12 +76,18 @@ export function chatEntries(messages: Message[]): ChatEntry[] {
       const call = m.callSummary.call;
       // Its call's card; a second summary of the same call (two devices raced) is not shown.
       const match = cards.find((c) => c.transcript?.callTranscript?.call === call);
+      // "Summarize again" replaces it for everyone (the latest wins).
       if (match) {
-        match.summary ??= m;
+        if (!match.summary || m.callSummary.again) match.summary = m;
         continue;
       }
-      const card = [...cards].reverse().find((c) => !c.summary && !!c.transcript) ?? newCard(m, "audio", false);
-      card.summary = m;
+      // Else the latest card with a transcript and no summary. A summary never shows on its own (Marco, 14 Dec 2026):
+      // with no call to join (its transcript deleted, or an old standalone one) it is hidden.
+      const card = [...cards].reverse().find((c) => !c.summary && !!c.transcript);
+      if (card) card.summary = m;
+    } else if (m.messageSummary) {
+      // A shared AI summary shows on its message, never on its own.
+      continue;
     } else {
       entries.push({ kind: "message", message: m });
     }

@@ -33,7 +33,7 @@ final class CallCardsTests: XCTestCase {
         let vectors = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
         let time = vectors["time"].string
         let cases = vectors["cases"].array ?? []
-        XCTAssertEqual(cases.count, 10)
+        XCTAssertEqual(cases.count, 11)
         for c in cases {
             let name = c["name"].string ?? ""
             let now = Date(timeIntervalSince1970: (c["now"].double ?? 0) / 1000)

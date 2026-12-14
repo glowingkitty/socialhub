@@ -211,5 +211,6 @@
   "summaryWorking": "Der Anruf wird auf diesem Gerät zusammengefasst…",
   "leaveVoiceMessage": "Sprachnachricht hinterlassen",
   "recordVideoMessage": "Videonachricht aufnehmen",
-  "videoMessageLimit": "Videonachricht · bis zu {seconds, number} Sekunden"
+  "videoMessageLimit": "Videonachricht · bis zu {seconds, number} Sekunden",
+  "summaryNoteBrowser": "Auf dem Gerät mit dem eingebauten Modell des Browsers erstellt"
 }

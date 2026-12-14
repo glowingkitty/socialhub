@@ -43,6 +43,7 @@ pub mod media_sync;
 pub mod meeting_places;
 pub mod mentions;
 pub mod message_requests;
+pub mod message_summaries;
 pub mod notifications;
 mod scheduled_messages;
 pub mod shared_items;

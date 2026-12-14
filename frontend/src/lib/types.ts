@@ -165,7 +165,15 @@ export interface CallTranscriptRecord { media: "audio" | "video"; sections: Call
  * participant's device from the transcript (Apple Intelligence or an offline model), synced end-to-end
  * encrypted. Shown with the AI sparkle.
  */
-export interface CallSummaryRecord { call: string; bullets: string[]; model: "apple" | "offline" }
+/** Who made an AI summary, always on a participant's device: Apple Intelligence, a downloaded model, the browser's model. */
+export type SummaryModel = "apple" | "offline" | "browser";
+/** `again`: made with "Summarize again"; it replaces the earlier summary for everyone (the latest wins). */
+export interface CallSummaryRecord { call: string; bullets: string[]; model: SummaryModel; again?: boolean }
+/**
+ * An AI summary of another message's part (`text`, `voice-0`, `pdf-0`), shared end-to-end encrypted with
+ * everyone in the chat (core `message_summary_ok`). It shows on its target message, never on its own.
+ */
+export interface MessageSummaryRecord { target: string; part: string; text: string; model: SummaryModel; again?: boolean }
 export type ChatMediaPolicy = { kind: "once" } | { kind: "timed"; seconds: number };
 export interface MessageExpiry {
   policy: ChatMediaPolicy;
@@ -197,7 +205,7 @@ export type SharedItem =
   | { kind: "post"; id: string; audience: "public" | "met" | "close"; author?: string; authorId?: string; createdAt?: string;
     /** Public posts only. */ text?: string; location?: string; mediaCount?: number; mediaKind?: "image" | "video"; ai?: boolean }
   | { kind: "space" | "event" | "project"; id: string; name?: string; startsAt?: string; area?: string };
-export interface Message { place?: import("./chat-place").ChatPlace; /** A post, event, space or project shared into the chat. */ shared?: SharedItem; /** A reply to a profile picture (docs/specs/profile-picture-history.md): its owner and id, not the picture. */ pictureReply?: import("./backend/types").PictureReply; /** Spaces and events named with "@". */ mentions?: MessageMention[]; id: string; /** The first message of an accepted message request (docs/specs/message-requests.md). */ messageRequest?: boolean; sequence?: number; replyTo?: string; linkPreview?: LinkPreview; edited?: boolean; editedAt?: number; deleted?: boolean; pinnedAt?: number; forwarded?: boolean; canEdit?: boolean; canDelete?: boolean; reactions?: MessageReaction[]; expiry?: MessageExpiry; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** A call's history line. */ call?: CallRecord; /** A call's transcript sections (shown instead of the text). */ callTranscript?: CallTranscriptRecord; /** A call's AI summary (shown instead of the text). */ callSummary?: CallSummaryRecord; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; /** Photos and videos. */ media?: ChatMedia[]; /** Only on the sender's device while sending. */ upload?: MessageUpload; /** Disappearing messages (docs/specs/disappearing-messages.md): when this message vanishes on every device (ISO). */ expiresAt?: string; }
+export interface Message { place?: import("./chat-place").ChatPlace; /** A post, event, space or project shared into the chat. */ shared?: SharedItem; /** A reply to a profile picture (docs/specs/profile-picture-history.md): its owner and id, not the picture. */ pictureReply?: import("./backend/types").PictureReply; /** Spaces and events named with "@". */ mentions?: MessageMention[]; id: string; /** The first message of an accepted message request (docs/specs/message-requests.md). */ messageRequest?: boolean; sequence?: number; replyTo?: string; linkPreview?: LinkPreview; edited?: boolean; editedAt?: number; deleted?: boolean; pinnedAt?: number; forwarded?: boolean; canEdit?: boolean; canDelete?: boolean; reactions?: MessageReaction[]; expiry?: MessageExpiry; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** A call's history line. */ call?: CallRecord; /** A call's transcript sections (shown instead of the text). */ callTranscript?: CallTranscriptRecord; /** A call's AI summary (shown instead of the text). */ callSummary?: CallSummaryRecord; /** An AI summary of another message (shown there). */ messageSummary?: MessageSummaryRecord; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; /** Photos and videos. */ media?: ChatMedia[]; /** Only on the sender's device while sending. */ upload?: MessageUpload; /** Disappearing messages (docs/specs/disappearing-messages.md): when this message vanishes on every device (ISO). */ expiresAt?: string; }
 /**
  * A group chat's details (end-to-end encrypted name and photo; members and admins). Absent for
  * one-to-one chats. `photo` is an object URL (accounts) or a demo photo id; none: generated avatar.

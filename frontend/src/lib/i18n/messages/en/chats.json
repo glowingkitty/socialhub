@@ -541,5 +541,7 @@
   "photoProtectionUnavailable": "Photo couldn’t be checked",
   "photoProtectionReveal": "Tap to reveal",
   "photoRevealBeforeSharing": "Reveal the photo before sharing it.",
-  "playingMuted": "Playing muted"
+  "playingMuted": "Playing muted",
+  "actionSummarize": "Summarize",
+  "actionSummarizeAgain": "Summarize again"
 }
