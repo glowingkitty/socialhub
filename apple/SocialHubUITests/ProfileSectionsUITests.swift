@@ -30,6 +30,7 @@ final class ProfileSectionsUITests: SocialHubUITestCase {
             let start = towardLeadingEdge ? right : left
             let end = towardLeadingEdge ? left : right
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+            printTrace(app)
         }
         dragContent(towardLeadingEdge: true)
         expectSelected(second)
@@ -43,9 +44,15 @@ final class ProfileSectionsUITests: SocialHubUITestCase {
         let delta = third.frame.midX - posts.frame.midX
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -delta, dy: 0)),
                     withVelocity: .slow, thenHoldForDuration: 0.3)
+        printTrace(app)
         expectSelected(third)
         XCTAssertEqual(third.frame.midX, bar.frame.midX, accuracy: 3)
         snapshot(app, "\(device)-light-profile-section-scrubbed")
+    }
+
+    private func printTrace(_ app: XCUIApplication) {
+        let trace = app.descendants(matching: .any)["profile-pan-trace"].firstMatch
+        print("PROFILE-PAN-TRACE \(trace.exists ? trace.value as? String ?? "" : "missing")")
     }
 
     private func expectSelected(_ tab: XCUIElement) {
