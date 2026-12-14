@@ -44,7 +44,8 @@ test('Post on a Free account opens the upgrade sheet and keeps the draft', async
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toBeHidden();
   await expect(field).toHaveValue('My first post');
-  await expect(main.locator('[data-pinned-post]')).toHaveCount(0);
+  // Nothing was published (the demo's own pinned post stays the only one).
+  await expect(main.locator('[data-pinned-post]', { hasText: 'My first post' })).toHaveCount(0);
 });
 
 test('Create event on a Free account opens the upgrade sheet instead of the form', async ({ page }) => {

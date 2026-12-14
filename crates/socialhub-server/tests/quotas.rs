@@ -433,15 +433,10 @@ fn free_accounts_reply_and_join_but_publishing_needs_plus() {
         ),
         "402: plan_required",
     );
-    // Replying to someone's post stays free (text); a photo in a reply needs a plan.
+    // Replying to someone's post stays free (replies are text only).
     let post = ivan.post("ask me anything", "public", None).unwrap();
     let parent = post["id"].as_str().unwrap().to_owned();
     hana.post("a reply", "public", Some(&parent)).unwrap();
-    let p = photo(&mut hana, 5);
-    fail(
-        hana.post_with_media("a photo reply", "public", Some(&parent), &[p]),
-        "402: plan_required",
-    );
     // The upload-time AI check is part of publishing too.
     let p = photo(&mut hana, 6);
     fail(

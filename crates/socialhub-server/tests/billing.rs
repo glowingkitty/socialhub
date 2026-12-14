@@ -817,6 +817,8 @@ fn apple_system() -> (System, Shared, apple_pki::Pki) {
         s.stripe_secret_key = Some("sk_test_standin".into());
         s.stripe_webhook_secret = Some(WHSEC.into());
         s.billing.apple.root_pem = Some(root);
+        // Publishing follows the plan here (the harness turns quota enforcement off).
+        s.limits.quotas.enabled = true;
         s.limits.promo.slots = 0;
         s.anonymous_pow_bits = 0;
     });
