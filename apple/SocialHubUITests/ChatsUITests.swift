@@ -100,14 +100,23 @@ final class ChatsUITests: SocialHubUITestCase {
         waitFor(keyboard)
         waitFor(composer)
 
+        // `keyboards` covers only the keys. The suggestion bar (iPhone) and the shortcuts bar (iPad)
+        // sit above them and are part of the keyboard the composer docks to.
+        let bars = ["SystemInputAssistantView", "TypingPredictionView"].map {
+            app.descendants(matching: .any).matching(identifier: $0).firstMatch
+        }
+        let keyboardTop = {
+            bars.filter { $0.exists && !$0.frame.isEmpty }.map(\.frame.minY).reduce(keyboard.frame.minY, min)
+        }
         let docked = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            let gap = keyboard.frame.minY - composer.frame.maxY
-            return (-2...10).contains(gap)
+            (-2...10).contains(keyboardTop() - composer.frame.maxY)
         }, object: nil)
         let result = XCTWaiter.wait(for: [docked], timeout: 3)
         snapshot(app, "\(device)-light-chat-keyboard-docked")
+        // CI keeps only the log: list what is on screen (demo data) to show what fills a gap.
+        if result != .completed { print(app.debugDescription) }
         XCTAssertEqual(result, .completed,
-                       "Keyboard gap: \(keyboard.frame.minY - composer.frame.maxY) pt. Composer \(composer.frame), keyboard \(keyboard.frame).")
+                       "Keyboard gap: \(keyboardTop() - composer.frame.maxY) pt. Composer \(composer.frame), keys \(keyboard.frame), top \(keyboardTop()).")
     }
     #endif
 
