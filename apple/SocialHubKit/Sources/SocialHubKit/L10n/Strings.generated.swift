@@ -7040,6 +7040,12 @@ extension L10n {
         public static var keepAddress: String { L10n.string("people.keepAddress", "Keep current address") }
         /// Keep contact
         public static var keepContact: String { L10n.string("people.keepContact", "Keep contact") }
+        /// Active over a week ago
+        public static var lastSeenOlder: String { L10n.string("people.lastSeenOlder", "Active over a week ago") }
+        /// Active today
+        public static var lastSeenToday: String { L10n.string("people.lastSeenToday", "Active today") }
+        /// Active this week
+        public static var lastSeenWeek: String { L10n.string("people.lastSeenWeek", "Active this week") }
         /// People list
         public static var list: String { L10n.string("people.list", "People list") }
         /// People by city
@@ -8286,6 +8292,12 @@ extension L10n {
         public static var exportTitle: String { L10n.string("privacy.exportTitle", "Export my data") }
         /// Exporting…
         public static var exporting: String { L10n.string("privacy.exporting", "Exporting…") }
+        /// On by default. Only people you’ve met in person see a rough “Active today” or “Active this week” in your chat and on your profile, never an exact time; never strangers or groups. If you turn it off, you won’t see theirs either. It’s end-to-end encrypted: the server can’t read it.
+        public static var lastSeenHelp: String { L10n.string("privacy.lastSeenHelp", "On by default. Only people you’ve met in person see a rough “Active today” or “Active this week” in your chat and on your profile, never an exact time; never strangers or groups. If you turn it off, you won’t see theirs either. It’s end-to-end encrypted: the server can’t read it.") }
+        /// Last active
+        public static var lastSeenTitle: String { L10n.string("privacy.lastSeenTitle", "Last active") }
+        /// Show when I was last active
+        public static var lastSeenToggle: String { L10n.string("privacy.lastSeenToggle", "Show when I was last active") }
         /// Couldn’t load this setting.
         public static var loadSettingFailed: String { L10n.string("privacy.loadSettingFailed", "Couldn’t load this setting.") }
         /// Authenticator app

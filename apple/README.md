@@ -196,6 +196,22 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Rough last seen for people met in person (Marco, 14 Dec 2026; docs/specs/last-seen.md): "Active
+  today" / "Active this week" / "Active over a week ago" under the name in a one-to-one chat header
+  (the button's accessibility value; the name stays its label) and on the person's profile
+  (`profile-last-seen`, under the handle); never in groups, communities or message requests, never on
+  your own profile or for demo filler. Settings → Privacy → Last active ("Show when I was last
+  active", on by default, mutual) sits right after Read receipts (`LastSeenSettingsView`). Live: kit
+  `LastSeen.swift` calls the core's `last_seen` (after reading a one-to-one chat), `last_seen_set`
+  and `last_seen_activity` (from the poll, at most every 5 minutes, signed in only) with the
+  device's time-zone offset; demo: the fixtures' values and a switch in UserDefaults
+  (`socialhub-last-seen-v1`). Kit tests `LastSeenTests` (labels and rules, the demo fixtures and
+  switch, decoding `last_seen`, the session after a 1:1 chat, the switch hiding it, the 5-minute
+  gate); UI test `LastSeenUITests` (Christopher's chat header and profile, a group shows nothing,
+  the Privacy switch hides it; screenshots `chat-last-seen`, `settings-last-seen`). Watch: not
+  shown (its chat screen has no name header). Parity: same rules, texts, places and setting;
+  no differences beyond platform conventions.
+
 - AI summaries shared with the chat (Marco, 14 Dec 2026; docs/specs/voice-transcription.md
   "Summaries"): one paragraph (voice 1–2 sentences, 1–3 when long; calls 2–4; PDFs 1–3), checked by
   the shared rules (`VoiceSummary.accept`, vectors `frontend/tests/unit/message-summary.vectors.json`)

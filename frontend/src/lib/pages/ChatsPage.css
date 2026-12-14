@@ -140,6 +140,19 @@
 .partner.sc-chatspage > img.sc-chatspage {
   flex: none;
 }
+.partner-text.sc-chatspage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.chat-last-seen.sc-chatspage {
+  color: var(--muted);
+  font-size: 0.72rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .chat-log {
   position: relative;
   display: flex;

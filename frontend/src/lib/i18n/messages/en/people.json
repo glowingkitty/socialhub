@@ -175,5 +175,8 @@
   "locationDone": "Done",
   "locationArea": "Area where you're shown: {place}",
   "locationCityPlaceholder": "City or area",
-  "placeWithArea": "{city} {area}"
+  "placeWithArea": "{city} {area}",
+  "lastSeenToday": "Active today",
+  "lastSeenWeek": "Active this week",
+  "lastSeenOlder": "Active over a week ago"
 }

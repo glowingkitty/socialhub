@@ -20,7 +20,7 @@ test('only the chat list and search show where you met', async ({ page }) => {
 
   await christopher.click();
   const header = page.locator('.chat-header').last();
-  await expect(header.locator('.partner')).toHaveText('Christopher');
+  await expect(header.locator('.partner strong')).toHaveText('Christopher');
 
   // Search matches the place: "Garden" finds Lena, not Christopher.
   await page.goto('/#chats');

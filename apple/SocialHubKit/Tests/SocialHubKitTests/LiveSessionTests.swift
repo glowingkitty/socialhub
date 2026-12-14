@@ -21,6 +21,11 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var receipts: [String: JSONValue] = [:]
     var markedRead: [String: Int] = [:]
     var readReceiptDefault = false
+    /// Rough last seen (LastSeenTests): the account's switch, account id → "today"|"week"|"older",
+    /// and how often the app reported use.
+    var lastSeenOn = true
+    var lastSeenPeople: [String: JSONValue] = [:]
+    var lastSeenActivityCalls = 0
     /// `chat_send` puts the message into `messages` like the server does (under its `message_id`).
     var echoSends = true
     /// `password_login` asks for this second step (nil: signed in at once; AccountProtectionTests).
@@ -312,6 +317,14 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 markedRead[args["id"].string ?? ""] = args["through"].int
                 return ["ok": true]
             case "read_receipts_settings": return ["default": .bool(readReceiptDefault), "chats": [:]]
+            case "last_seen":
+                return ["enabled": .bool(lastSeenOn), "people": lastSeenOn ? .object(lastSeenPeople) : [:]]
+            case "last_seen_set":
+                lastSeenOn = args["on"].bool ?? lastSeenOn
+                return ["ok": true]
+            case "last_seen_activity":
+                lastSeenActivityCalls += 1
+                return ["ok": true]
             case "read_receipts_set":
                 if args["scope"].string == "default" { readReceiptDefault = args["on"].bool ?? false }
                 return ["ok": true]

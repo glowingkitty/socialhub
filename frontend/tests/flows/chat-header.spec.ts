@@ -11,13 +11,15 @@ for (const chat of [/^Open conversation with Christopher/, /^Open conversation w
     const box = async (selector: string) => (await header.locator(selector).first().boundingBox())!;
     const back = await box('.back-chat');
     const avatar = await box('.partner > img, .partner > span:first-child');
-    const name = await box('.partner strong');
+    const name = await box('.partner > strong, .partner-text');
     const centre = (b: { y: number; height: number }) => b.y + b.height / 2;
     expect(Math.abs(centre(back) - centre(avatar))).toBeLessThanOrEqual(2);
     expect(Math.abs(centre(name) - centre(avatar))).toBeLessThanOrEqual(2);
     const partner = header.locator('.partner');
     const group = chat.source.includes('Friday');
-    await expect(partner).toHaveText(group ? 'Friday Makers' : 'Christopher');
+    await expect(partner.locator('strong')).toHaveText(group ? 'Friday Makers' : 'Christopher');
+    // Rough last seen under the name: one-to-one chats with someone met in person only.
+    await expect(header.getByTestId('chat-last-seen')).toHaveCount(group ? 0 : 1);
     await expect(header.getByRole('button', { name: 'Chat info' })).toBeVisible();
     await expect(header.locator('.chat-call:not(.chat-more)')).toBeVisible();
     // Left-aligned: the avatar starts right after the back link, not towards the middle.

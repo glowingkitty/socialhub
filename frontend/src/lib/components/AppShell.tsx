@@ -85,6 +85,7 @@ import { ChatPhotoProtectionSetting } from "./ChatPhotoProtection";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
 import ReadReceiptSettings from "./ReadReceiptSettings";
+import LastSeenSettings from "./LastSeenSettings";
 import PublicAudioSetting from "./PublicAudioSetting";
 import ContactDiscoverySettings from "./ContactDiscoverySettings";
 import SecuritySettings from "./SecuritySettings";
@@ -807,6 +808,7 @@ export default function AppShell({
                     <ProfileLinkSettings />
                     <MessageRequestSettings />
                     <ReadReceiptSettings />
+                    <LastSeenSettings />
                     <PublicAudioSetting />
                     {signedIn ? <ContactDiscoverySettings /> : null}
                   </>}</SettingsSubpage>,

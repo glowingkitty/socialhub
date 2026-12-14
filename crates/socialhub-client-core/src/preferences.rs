@@ -9,7 +9,7 @@ use serde_json::{json, Map, Value};
 pub const PREFERENCES: &str = "preferences";
 const ATTEMPTS: usize = 4;
 /// Settings this record may hold (small values only).
-const KEYS: [&str; 7] = [
+const KEYS: [&str; 8] = [
     "hide_ai_media",
     "blocked_people",
     "post_composer_audience",
@@ -17,6 +17,7 @@ const KEYS: [&str; 7] = [
     crate::crosspost::SETTING,
     crate::receipts::SETTING,
     crate::receipts::CHAT_SETTING,
+    crate::last_seen::SETTING,
 ];
 /// At most this many blocked people, each an app person id of bounded length.
 const MAX_BLOCKED: usize = 500;

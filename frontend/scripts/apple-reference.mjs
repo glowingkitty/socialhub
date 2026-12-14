@@ -1157,6 +1157,13 @@ STATES.push(
     devices: guestSocialDevices, explicit: true, measure: [".request-composer", ".request-composer-note"] },
   { id: "request-chat-waiting", path: "/dev/preview/RequestComposer", query: { chrome: "0", variant: "waiting" },
     devices: guestSocialDevices, explicit: true, measure: [".request-composer-note.waiting"] },
+  // Rough last seen (docs/specs/last-seen.md): the one-to-one chat header and the Privacy switch.
+  // Native: LastSeenUITests (chat-last-seen, settings-last-seen).
+  { id: "chat-last-seen", hash: "chats", devices: composerDevices, explicit: true, fresh: true,
+    steps: [{ click: 'role=button[name=/^Open conversation with Christopher/]', waitFor: '[data-testid="chat-last-seen"]' }],
+    measure: [".partner-text", ".chat-last-seen"] },
+  { id: "settings-last-seen", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("privacy")],
+    measure: ['[data-component="LastSeenSettings"]', '[data-component="LastSeenSettings"] .toggle-row', '[data-component="LastSeenSettings"] .note'] },
   { id: "settings-message-requests", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("privacy")],
     measure: [".message-request-settings", ".message-request-settings .toggle-row", ".message-request-settings .note"] },
   { id: "privacy-delete", hash: "people", devices: guestSocialDevices, explicit: true,

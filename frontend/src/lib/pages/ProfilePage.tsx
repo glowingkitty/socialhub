@@ -63,6 +63,7 @@ import ContactImageCrop from "#lib/components/ContactImageCrop";
 import { ImageFileInput } from "#lib/components/ImageUpload";
 import ReportDialog from "#lib/components/ReportDialog";
 import ProfileHeader, { type Relation } from "#lib/components/ProfileHeader";
+import { lastSeenLine } from "#lib/last-seen";
 import ProfilePosts from "#lib/components/ProfilePosts";
 import ViewControls from "#lib/components/ViewControls";
 import { canViewPost } from "#lib/circles";
@@ -759,6 +760,7 @@ export default function ProfilePage({
           contact={contact}
           own={own && !publicProfile && !contact}
           photoConfirmed={shownConfirmation?.state === "verified"}
+          lastSeen={own || contact || publicProfile || guestSample ? null : lastSeenLine(person)}
           photoConfirmation={shownConfirmation ? <PhotoConfirmation
             key={shownConfirmation.prompt ?? personId}
             confirmation={shownConfirmation}

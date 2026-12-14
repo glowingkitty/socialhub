@@ -41,6 +41,7 @@ extension LivePerson {
         person.homeAddressVisibility = homeAddress == nil ? nil : .met
         person.connectedAt = connectedAt
         person.guest = anonymous ? true : nil
+        person.lastSeen = lastSeen
         return person
     }
 }

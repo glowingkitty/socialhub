@@ -32,3 +32,12 @@ export async function openSettings(page: Page, group?: SettingsGroup) {
   }
   return menu;
 }
+
+/** Close Settings completely (phone: Escape steps back one level at a time). */
+export async function closeSettings(page: Page) {
+  const menu = page.getByRole('dialog', { name: 'Settings' });
+  await expect(async () => {
+    if (await menu.isVisible()) await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
+}

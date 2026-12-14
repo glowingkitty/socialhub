@@ -411,6 +411,7 @@ struct ProfilePage: View {
         let name = own ? DisplayName.privateName(person) : person.name
         let background = ProfileBackgrounds.shown(for: person) ?? externalBackground
         return ProfileHeaderView(name: name, handle: own ? DisplayName.ownHandleLine(name: name, handle: person.handle) : nil,
+                          lastSeen: own ? nil : model.lastSeenLine(person),
                           tag: guestPerson(person) ? GroupProfiles.guestTag : nil,
                           photo: person.avatar, personId: person.id,
                           dummy: !own && model.isFiller(person: person),

@@ -46,6 +46,8 @@ interface Props {
   onMessage?: () => void;
   /** A short label under the name, e.g. "Guest" (someone without an account). */
   tag?: string;
+  /** Rough last seen (docs/specs/last-seen.md): "Active today"… for someone met in person. */
+  lastSeen?: string | null;
   /** A message request to them waits for their answer. */
   pendingMessage?: boolean;
   /** Guests: "Sign up to send message requests" instead of "Message". */
@@ -437,6 +439,7 @@ export default function ProfileHeader(props: Props) {
       </h1>
       {props.tag ? <p className="profile-tag" data-profile-tag data-component="ProfileHeader">{props.tag}</p> : null}
       {ownHandle && ownHandle !== name ? <p className="profile-handle" data-profile-handle data-component="ProfileHeader">@{ownHandle}</p> : null}
+      {props.lastSeen ? <p className="profile-last-seen" data-testid="profile-last-seen" data-component="ProfileHeader">{props.lastSeen}</p> : null}
       {lives ? (
         <p className="lives-in" data-component="ProfileHeader">
           {t("profile.livesIn", { place: lives })}

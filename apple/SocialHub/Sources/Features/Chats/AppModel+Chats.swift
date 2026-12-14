@@ -25,6 +25,22 @@ extension AppModel {
         conversation.personIds.first.flatMap { person($0) }
     }
 
+    /// Rough last seen (docs/specs/last-seen.md): the live account's switch, else the demo's.
+    var lastSeenEnabled: Bool { guest.live?.lastSeenEnabled ?? demoLastSeenEnabled }
+
+    /// "Active today" … under a person's name on their profile, or nil (LastSeenLogic.label).
+    func lastSeenLine(_ person: Person?) -> String? {
+        guard let person, !isFiller(person: person) else { return nil }
+        return LastSeenLogic.label(person, enabled: lastSeenEnabled)
+    }
+
+    /// The chat header's line: one-to-one chats with someone met in person only.
+    func chatLastSeen(_ conversation: Conversation) -> String? {
+        let partner = chatPartner(conversation)
+        if let partner, isFiller(person: partner) { return nil }
+        return LastSeenLogic.chatLabel(conversation, partner: partner, enabled: lastSeenEnabled)
+    }
+
     /// Opens a conversation as a detail page. With a page already open (context pane on wide
     /// screens) the pane switches to this chat instead of stacking pages.
     func openChat(_ id: String) {

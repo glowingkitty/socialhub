@@ -168,6 +168,9 @@ struct ProfileHeaderView<Actions: View>: View {
     let name: String
     /// The own profile: "@username" small under the private name (web `data-profile-handle`).
     var handle: String? = nil
+    /// Rough last seen (docs/specs/last-seen.md): "Active today"… for someone met in person
+    /// (web ProfileHeader `lastSeen`, `.profile-last-seen`).
+    var lastSeen: String? = nil
     /// A short label under the name, e.g. "Guest" (someone without an account; web ProfileHeader `tag`).
     var tag: String? = nil
     let photo: String?
@@ -256,6 +259,17 @@ struct ProfileHeaderView<Actions: View>: View {
                     .padding(.bottom, 2)
                     .padding(.horizontal, 24)
                     .accessibilityIdentifier("profile-handle")
+            }
+            if let lastSeen {
+                // Web `.profile-last-seen`: 0.85rem muted, centred, margin -4px 0 8px.
+                Text(lastSeen)
+                    .font(.lexend(13.6))
+                    .foregroundStyle(theme.muted)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, -4)
+                    .padding(.bottom, 2)
+                    .padding(.horizontal, 24)
+                    .accessibilityIdentifier("profile-last-seen")
             }
             if !lives.isEmpty {
                 Text(L10n.Profile.livesIn(place: lives))

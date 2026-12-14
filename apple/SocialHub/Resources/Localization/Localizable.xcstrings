@@ -62148,6 +62148,60 @@
         }
       }
     },
+    "people.lastSeenOlder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active over a week ago"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vor über einer Woche aktiv"
+          }
+        }
+      },
+      "comment": "More than 7 days ago."
+    },
+    "people.lastSeenToday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active today"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heute aktiv"
+          }
+        }
+      },
+      "comment": "Small line under a person's name (chat header, profile): rough last activity, never a time."
+    },
+    "people.lastSeenWeek": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active this week"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Woche aktiv"
+          }
+        }
+      },
+      "comment": "Within the last 7 days."
+    },
     "people.list": {
       "extractionState": "manual",
       "localizations": {
@@ -73218,6 +73272,59 @@
           }
         }
       }
+    },
+    "privacy.lastSeenHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On by default. Only people you’ve met in person see a rough “Active today” or “Active this week” in your chat and on your profile, never an exact time; never strangers or groups. If you turn it off, you won’t see theirs either. It’s end-to-end encrypted: the server can’t read it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standardmäßig an. Nur Leute, die du persönlich getroffen hast, sehen in eurem Chat und auf deinem Profil ungefähr „Heute aktiv“ oder „Diese Woche aktiv“, nie eine genaue Uhrzeit; nie Fremde oder Gruppen. Schaltest du es aus, siehst du es bei anderen auch nicht. Es ist Ende-zu-Ende-verschlüsselt: Der Server kann es nicht lesen."
+          }
+        }
+      }
+    },
+    "privacy.lastSeenTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last active"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuletzt aktiv"
+          }
+        }
+      },
+      "comment": "Settings section title for the rough last-seen indicator."
+    },
+    "privacy.lastSeenToggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show when I was last active"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigen, wann ich zuletzt aktiv war"
+          }
+        }
+      },
+      "comment": "Switch label."
     },
     "privacy.loadSettingFailed": {
       "extractionState": "manual",

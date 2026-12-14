@@ -28,6 +28,7 @@ import { savedVoiceTranscript } from "../voice-transcripts";
 import { chatListOrder, isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
+import { isLastSeen, lastSeenState, timezoneOffset } from "../last-seen";
 import { historySetupDue, NEW_DEVICE_OPS } from "../history-prompt";
 import { t } from "#lib/i18n";
 import type { PlainMessageKey } from "./errors";
@@ -1487,6 +1488,32 @@ async function readChat(id: string) {
     await readDisappearing(id).catch(() => {});
   loadedChats.add(id);
   await readReceipts(chat).catch(() => {});
+  // The sync just opened the other person's record: their rough last seen (one-to-one only).
+  if (!chat.group) await refreshLastSeen().catch(() => {});
+}
+
+/**
+ * Rough last seen (docs/specs/last-seen.md): the core keeps who shows what (people met in person,
+ * decayed on this device's calendar); people get `lastSeen`, nobody's while the switch is off.
+ */
+async function refreshLastSeen() {
+  const view = await core<{ enabled: boolean; people: Record<string, string> }>("last_seen", { offset: timezoneOffset() });
+  if (lastSeenState.enabled !== view.enabled) lastSeenState.enabled = view.enabled;
+  const shown = new Map(Object.entries(view.people ?? {}).map(([id, value]) => [personId(id), value]));
+  for (const person of demo.people) {
+    const value = shown.get(person.id);
+    const next = isLastSeen(value) ? value : undefined;
+    if (person.lastSeen !== next) person.lastSeen = next;
+  }
+}
+/** The app is in use: the core announces a new day to people met in person after a random delay. */
+let lastSeenTick = 0;
+const LAST_SEEN_TICK_MS = 5 * 60_000;
+async function lastSeenActivity() {
+  if (Date.now() - lastSeenTick < LAST_SEEN_TICK_MS) return;
+  lastSeenTick = Date.now();
+  await core("last_seen_activity", { offset: timezoneOffset() });
+  await refreshLastSeen();
 }
 
 interface WireReceipts {
@@ -2067,6 +2094,7 @@ export async function syncNow() {
       if (Object.keys(metAsked.of).some((id) => !demo.people.some((p) => p.id === id && p.connected)))
         void refreshConnections().catch(() => {});
     }
+    void lastSeenActivity().catch(() => {});
     const r = await core<CoreSyncResult>("contacts_sync");
     session.lastSync = new Date().toISOString();
     if (r.pulled || r.pushed || r.pending !== session.pending) await refreshContacts();
@@ -3052,6 +3080,15 @@ const realBackend: Backend = {
         const chat = demo.conversations.find((entry) => entry.id === id);
         if (chat) await readReceipts(chat);
       }
+    },
+    async lastSeenSetting() {
+      const view = await core<{ enabled: boolean }>("last_seen", { offset: timezoneOffset() });
+      lastSeenState.enabled = view.enabled;
+      return view.enabled;
+    },
+    async setLastSeen(on) {
+      await core("last_seen_set", { on });
+      await refreshLastSeen();
     },
     async readReceiptDefault() {
       return (await core<{ default: boolean }>("read_receipts_settings", {})).default;

@@ -133,5 +133,8 @@
   "publicAudioChoseAudio": "Du hast gewählt, Audio mit allen zu teilen.",
   "publicAudioChoseTranscript": "Du hast gewählt, nur das Transkript mit allen zu teilen.",
   "publicAudioUnset": "Du wirst gefragt, wenn du zum ersten Mal Audio mit allen teilst.",
-  "publicAudioAskAgain": "Erneut fragen"
+  "publicAudioAskAgain": "Erneut fragen",
+  "lastSeenTitle": "Zuletzt aktiv",
+  "lastSeenToggle": "Zeigen, wann ich zuletzt aktiv war",
+  "lastSeenHelp": "Standardmäßig an. Nur Leute, die du persönlich getroffen hast, sehen in eurem Chat und auf deinem Profil ungefähr „Heute aktiv“ oder „Diese Woche aktiv“, nie eine genaue Uhrzeit; nie Fremde oder Gruppen. Schaltest du es aus, siehst du es bei anderen auch nicht. Es ist Ende-zu-Ende-verschlüsselt: Der Server kann es nicht lesen."
 }

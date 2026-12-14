@@ -3516,6 +3516,9 @@ export interface MessageParams {
   "people.inviteToSocialHub": undefined;
   "people.keepAddress": undefined;
   "people.keepContact": undefined;
+  "people.lastSeenOlder": undefined;
+  "people.lastSeenToday": undefined;
+  "people.lastSeenWeek": undefined;
   "people.list": undefined;
   "people.listByCity": undefined;
   "people.listTravel": undefined;
@@ -4133,6 +4136,9 @@ export interface MessageParams {
   "privacy.exportStarting": undefined;
   "privacy.exportTitle": undefined;
   "privacy.exporting": undefined;
+  "privacy.lastSeenHelp": undefined;
+  "privacy.lastSeenTitle": undefined;
+  "privacy.lastSeenToggle": undefined;
   "privacy.loadSettingFailed": undefined;
   "privacy.methodAuthenticator": undefined;
   "privacy.methodEmail": undefined;

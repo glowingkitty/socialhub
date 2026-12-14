@@ -157,6 +157,9 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     /// Someone who joined a group by link without an account (the core's person `anonymous`;
     /// web `Person.guest`): their profile is the guest card (GroupProfiles.swift).
     public var guest: Bool? = nil
+    /// Rough last seen (docs/specs/last-seen.md; LastSeen.swift): people met in person only,
+    /// never a time (web `Person.lastSeen`).
+    public var lastSeen: LastSeen? = nil
 
     public var isCloseFriend: Bool { connected && closeFriend == true }
 }

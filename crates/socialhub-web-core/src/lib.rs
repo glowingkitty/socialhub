@@ -1631,6 +1631,15 @@ impl<T: Transport + Clone> Session<T> {
                 c.chat_mark_read(arg(args, "id")?, args["through"].as_u64().context("invalid_through")?)
             })?,
             "read_receipts_settings" => self.authed(|c| Ok(c.read_receipt_settings()))?,
+            // Rough last seen for people met in person (docs/specs/last-seen.md). `offset`: the
+            // device's time zone, minutes east of UTC.
+            "last_seen" => self.authed(|c| Ok(c.last_seen(args["offset"].as_i64().unwrap_or(0))))?,
+            "last_seen_activity" => {
+                self.authed(|c| c.last_seen_activity(args["offset"].as_i64().unwrap_or(0)))?
+            }
+            "last_seen_set" => {
+                self.authed(|c| c.set_last_seen(args["on"].as_bool().context("invalid_setting")?))?
+            }
             "read_receipts_set" => self.authed(|c| {
                 c.set_read_receipts(arg(args, "scope")?, args["id"].as_str(), args["on"].as_bool())
             })?,

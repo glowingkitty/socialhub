@@ -31,6 +31,8 @@ members). The record body:
 - `read_receipts` (one-to-one only): this account's choice for the chat, so the other side knows
   whether both are on. A device publishes `read` only when its own choice and the other person's
   latest record both say on.
+- `active`, `last_seen` (one-to-one only): rough last seen for people met in person, a fixed-length
+  local day and switch ([last-seen.md](last-seen.md)).
 - The body is **signed with the account's key** (other members verify it against the pinned
   identity) and **sealed with the chat's epoch key** (AES-GCM, purpose `chat-receipt`), the same
   key family as the group record. The server can't read positions or choices.

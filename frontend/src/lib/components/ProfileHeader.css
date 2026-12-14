@@ -383,6 +383,7 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
 }
 /* Own profile: @username small under the private name (lib/display-name.ts). */
 .profile-handle[data-component="ProfileHeader"] { margin: -6px 0 8px; color: var(--muted); font-size: 0.85rem; text-align: center; }
+.profile-last-seen[data-component="ProfileHeader"] { margin: -4px 0 8px; color: var(--muted); font-size: 0.85rem; text-align: center; }
 /* Profile background (docs/specs/profile-images.md "Backgrounds"): it fills the visible part of the
    big circle (the header box down to the circle's bottom, cut by the circle), on top of the accent
    colour, which shows while the picture loads. */

@@ -175,5 +175,8 @@
   "locationDone": "Fertig",
   "locationArea": "Bereich, in dem du angezeigt wirst: {place}",
   "locationCityPlaceholder": "Stadt oder Stadtteil",
-  "placeWithArea": "{city} {area}"
+  "placeWithArea": "{city} {area}",
+  "lastSeenToday": "Heute aktiv",
+  "lastSeenWeek": "Diese Woche aktiv",
+  "lastSeenOlder": "Vor über einer Woche aktiv"
 }

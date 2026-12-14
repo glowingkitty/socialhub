@@ -290,6 +290,8 @@ struct DemoMenu: View {
                 MessageRequestSettingsView()
                 // Read receipts default (docs/specs/chat-receipts.md).
                 ReadReceiptSettingsView()
+                // Rough last seen for people met in person, right after Read receipts (docs/specs/last-seen.md).
+                LastSeenSettingsView()
                 // The one-time public audio decision (docs/specs/posting.md "Audio clips").
                 PublicAudioSettingView()
                 if signedIn { ContactDiscoverySettingsView() }

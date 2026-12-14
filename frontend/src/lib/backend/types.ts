@@ -290,6 +290,9 @@ export interface ChatBackend {
    */
   setReadReceipts?(scope: "default" | "chat" | "group", chatId: string | undefined, on: boolean | null): Promise<void>;
   readReceiptDefault?(): Promise<boolean>;
+  /** Rough last seen (docs/specs/last-seen.md): this account's switch, mutual, on by default. */
+  lastSeenSetting?(): Promise<boolean>;
+  setLastSeen?(on: boolean): Promise<void>;
   /**
    * Media sync (docs/specs/media-sync.md): thin wrappers of the core's `media_*` ops. The browser
    * never acknowledges (`media_ack` is for native devices) and never serves requests.

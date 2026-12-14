@@ -271,7 +271,18 @@ export function cliDevice() {
     const result = spawnSync(SEED_FEED, { input: PASSWORD + "\n", env: { ...process.env, SOCIALHUB_SESSION: session }, encoding: "utf8", timeout: 60_000 });
     if (result.status !== 0) throw new Error(result.stderr || String(result.error));
   }
-  return { run, login, session, seedFeed };
+  /** Plain-text output (commands that print a QR code or a link, not JSON). */
+  const text = (args: string[], input: string[] = [PASSWORD]) => {
+    const r = spawnSync(CLI, args, {
+      input: input.map((l) => `${l}\n`).join(''),
+      env: { ...process.env, SOCIALHUB_SESSION: session, SOCIALHUB_API_URL: API_URL },
+      encoding: 'utf8',
+      timeout: 60000,
+    });
+    if (r.status !== 0) throw new Error(`socialhub ${args.join(' ')} failed (${r.status}): ${r.stderr}`);
+    return r.stdout;
+  };
+  return { run, text, login, session, seedFeed };
 }
 
 /** The WASM load timings the core worker reports (`session.timings`, logged on start). */

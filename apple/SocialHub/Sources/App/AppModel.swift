@@ -82,6 +82,12 @@ final class AppModel: DemoStateHolder {
             if !AppLockController.testing { UserDefaults.standard.set(spotlightEnabled, forKey: SpotlightSearch.preferenceKey) }
         }
     }
+    /// Privacy → Last active, demo mode (docs/specs/last-seen.md; LastSeen.swift): on by default,
+    /// kept on this device. Live accounts use the core's synced switch (`LiveSession.lastSeenEnabled`).
+    /// UI tests always start with it on.
+    var demoLastSeenEnabled = AppLockController.testing ? true : LastSeenLogic.demoEnabled() {
+        didSet { if !AppLockController.testing { LastSeenLogic.setDemoEnabled(demoLastSeenEnabled) } }
+    }
     var settings: DemoSettings {
         didSet {
             try? repository.save(settings)

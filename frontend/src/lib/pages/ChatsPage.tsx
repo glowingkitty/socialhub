@@ -48,6 +48,7 @@ import { sectionHref } from "#lib/navigation";
 import { goto, usePage } from "#lib/router";
 import { panels, openPanel, closePanel, historyBackLabel } from "#lib/panels";
 import { demo, ui, notify, personById, saveDemo, startChat } from "#lib/demo";
+import { lastSeenLine } from "#lib/last-seen";
 import type { Person } from "#lib/types";
 import ChatListItem from "#lib/components/ChatListItem";
 import ActionIcon from "#lib/components/ActionIcon";
@@ -711,6 +712,10 @@ export default function ChatsPage({
     lastChatId.current = chatId;
   }, [chatId, remoteChats]);
 
+  // Rough last seen under the name: one-to-one chats with someone met in person only
+  // (docs/specs/last-seen.md); never groups, communities or requests.
+  const headerLastSeen = selected && !isGroup(selected) && !isRequestChat(selected) && !selected.community && selected.personIds.length === 1
+    ? lastSeenLine(personById(selected.personIds[0])) : null;
   const pins = selected?.messages.filter(({ pinnedAt }) => !!pinnedAt).sort((a, b) => b.pinnedAt! - a.pinnedAt!) ?? [];
   const pin = pins[state.pinnedIndex % pins.length];
   const groupChat = !!selected && isGroup(selected);
@@ -1344,7 +1349,8 @@ export default function ChatsPage({
                       panel: `profile:${selected.personIds[0]}`,
                     },
                   })}
-                  aria-label={isGroup(selected) ? t("groups.a11yInfoFor", { name: selected.title }) : undefined}
+                  aria-label={isGroup(selected) ? t("groups.a11yInfoFor", { name: selected.title }) : headerLastSeen ? selected.title : undefined}
+                  aria-describedby={headerLastSeen ? `chat-last-seen-${selected.id}` : undefined}
                   onClick={(e) => {
                     if (isGroup(selected!)) {
                       e.preventDefault();
@@ -1368,7 +1374,12 @@ export default function ChatsPage({
                     alt={""}
                     className={["sc-chatspage"].filter(Boolean).join(" ")}
                   />
-                  <strong className="sc-chatspage">{selected.title}</strong>
+                  {headerLastSeen ? (
+                    <span className="sc-chatspage partner-text">
+                      <strong className="sc-chatspage">{selected.title}</strong>
+                      <small id={`chat-last-seen-${selected.id}`} className="sc-chatspage chat-last-seen" data-testid="chat-last-seen">{headerLastSeen}</small>
+                    </span>
+                  ) : <strong className="sc-chatspage">{selected.title}</strong>}
                 </a>
                 {/* Top right (owner, 5 Dec 2026, like Telegram): "…" opens the chat info page,
                     then the one call button, rightmost (tap: voice, hold: video). */}

@@ -789,6 +789,22 @@ async fn chats(
     .await?
     .into_iter()
     .collect();
+    // 1:1 chats with someone met in person (`calls::met_in_person`; docs/specs/last-seen.md).
+    let met_in_person: BTreeMap<String, bool> = sqlx::query_as::<_, (String, bool)>(
+        "SELECT m.conversation_id, EXISTS(SELECT 1 FROM connections x
+            JOIN connection_requests r ON r.id=x.request_id
+            WHERE x.owner_id=$1 AND x.peer_id=o.account_id AND x.active
+              AND (r.code_expires_at IS NOT NULL OR r.via='chat'))
+         FROM conversation_members m
+         JOIN conversations c ON c.id=m.conversation_id AND c.kind='direct'
+         JOIN conversation_members o ON o.conversation_id=m.conversation_id AND o.account_id<>$1
+         WHERE m.account_id=$1 AND m.active",
+    )
+    .bind(&a.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .into_iter()
+    .collect();
     // When each chat last had activity this account can see (docs/specs/chat-list.md "Order"):
     // the newest delivered application message (sent or received; scheduled ones count once
     // delivered, expired ones and those before a deletion don't), else when the account joined.
@@ -878,6 +894,9 @@ async fn chats(
             if let Some(met) = met.get(&c.id) {
                 v["met"] = json!(met);
             }
+            if let Some(met) = met_in_person.get(&c.id) {
+                v["met_in_person"] = json!(met);
+            }
             if q.details {
                 v["members"] = json!(members.get(&c.id).cloned().unwrap_or_default());
                 v["admins"] = json!(admins.get(&c.id).cloned().unwrap_or_default());
@@ -966,6 +985,10 @@ async fn chat_get(
             v["link"] = json!(link);
         }
         v["met"] = json!(crate::social::connected(&mut conn, &a.id, &other.id).await?);
+        // Met in person (a QR/NFC connection or a confirmed "We've met in person"): what the
+        // server already knows from how the connection was made. Rough last seen goes only to
+        // these people (docs/specs/last-seen.md).
+        v["met_in_person"] = json!(crate::calls::met_in_person(&mut conn, &a.id, &other.id).await?);
     }
     Ok(Json(v))
 }

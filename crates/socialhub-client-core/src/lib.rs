@@ -49,6 +49,7 @@ mod scheduled_messages;
 pub mod shared_items;
 /// Metadata removal and the AI marker for photos and videos (`socialhub-media-meta`).
 pub use socialhub_media_meta as media_meta;
+pub mod last_seen;
 #[cfg(feature = "native")]
 pub mod native;
 pub mod pairing;

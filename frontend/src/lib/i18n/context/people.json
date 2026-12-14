@@ -15,5 +15,8 @@
   "a11yDummySuffix": "Appended to a profile card's accessibility label; starts with a comma",
   "metAt": "Card tagline: the place where you met this contact in person",
   "guestLinkDevice": "Tab: link this device to an existing account",
-  "guestTagline": "Three short lines on the welcome screen (keep the line breaks)"
+  "guestTagline": "Three short lines on the welcome screen (keep the line breaks)",
+  "lastSeenToday": "Small line under a person's name (chat header, profile): rough last activity, never a time.",
+  "lastSeenWeek": "Within the last 7 days.",
+  "lastSeenOlder": "More than 7 days ago."
 }

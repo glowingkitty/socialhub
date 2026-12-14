@@ -93,6 +93,8 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     public var connectedAt: String? = nil
     /// A guest: joined a group by link without an account (the core's person `anonymous`).
     public var anonymous = false
+    /// Rough last seen (`last_seen`; LastSeen.swift): people met in person only, nil while hidden.
+    public var lastSeen: LastSeen? = nil
 }
 
 public struct LiveMessage: Identifiable, Equatable, Sendable {
@@ -299,6 +301,10 @@ public final class LiveSession {
     }
     public internal(set) var openingReadThrough: Int?
     public private(set) var isAppActive = true
+    /// Rough last seen (docs/specs/last-seen.md; LastSeen.swift): this account's switch, mutual,
+    /// on by default, and when the app last reported use (at most every 5 minutes).
+    public internal(set) var lastSeenEnabled = true
+    @ObservationIgnored var lastSeenTick = Date.distantPast
 
     /// The account's feed (web real.ts `refreshFeed`): posts this device could decrypt, newest
     /// first; nil until loaded and for guests (they see the sample posts). See LivePosts.swift.
@@ -830,6 +836,8 @@ public final class LiveSession {
             refreshOwnMediaIfDue()
             // The first poll learns the connections (later: after name changes and accepted requests).
             if !ready { try? await refreshConnections() }
+            // Rough last seen: the app is in use (at most every 5 minutes; LastSeen.swift).
+            if isSignedIn { await lastSeenActivity() }
             let (nextIncoming, nextOutgoing) = try await fetchRequests()
             if let rows = try? await call("connection_acceptance_notices").array, !rows.isEmpty {
                 try? await refreshConnections()
@@ -1538,6 +1546,9 @@ public final class LiveSession {
         }
         if timerChanged { try? await readDisappearing(id) }
         await refreshReceipts(id)
+        // The receipts just opened the other person's record: their rough last seen
+        // (one-to-one only; docs/specs/last-seen.md, LastSeen.swift).
+        if let direct = self.chat(id), direct.group == nil, direct.personIds.count == 1 { try? await refreshLastSeen() }
     }
 
     // MARK: Disappearing messages (docs/specs/disappearing-messages.md; web real.ts `readDisappearing`)

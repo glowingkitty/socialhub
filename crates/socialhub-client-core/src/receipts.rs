@@ -78,6 +78,8 @@ impl<T: Transport> Client<T> {
             let _ = self.current_record(chat, info);
         }
         let _ = self.publish_receipt(chat);
+        // Last seen (last_seen.rs): what the other person shows, after this device's record.
+        self.note_last_seen(chat, info);
     }
 
     /// The private settings (account: synced; guest: this device).
@@ -117,7 +119,7 @@ impl<T: Transport> Client<T> {
     }
 
     /// The chat's receipts, opened and verified (a record that fails is left out).
-    fn opened_receipts(&mut self, chat: &str) -> Vec<Value> {
+    pub(crate) fn opened_receipts(&mut self, chat: &str) -> Vec<Value> {
         let Some(cached) = self.receipts.get(chat).cloned() else {
             return vec![];
         };
@@ -216,11 +218,22 @@ impl<T: Transport> Client<T> {
         } else {
             Value::Null
         };
+        // Last seen rides in every one-to-one record, the same two fields in each
+        // (docs/specs/last-seen.md).
+        let (active, last_seen) = if group {
+            (Value::Null, Value::Null)
+        } else {
+            let (active, on) = self.announced_last_seen(chat, &info);
+            (json!(active), json!(on))
+        };
         let sent = &self.state["receipts_sent"][chat];
         if sent["epoch"] == epoch.as_str()
             && sent["delivered"] == delivered
             && sent["read"] == read
             && sent["read_receipts"] == choice
+            && sent["active"] == active
+            && sent["last_seen"] == last_seen
+            && sent["force"] != true
         {
             return Ok(());
         }
@@ -228,6 +241,8 @@ impl<T: Transport> Client<T> {
             "delivered":delivered,"read":read,"at":(self.wall_clock)()});
         if !group {
             body["read_receipts"] = choice.clone();
+            body["active"] = active.clone();
+            body["last_seen"] = last_seen.clone();
         }
         let record = json!({"body":body,"signature":self.sign(&body,false)?});
         let key = self.archive_key(chat, &epoch)?;
@@ -241,8 +256,8 @@ impl<T: Transport> Client<T> {
             Some(json!({"device_id":self.device_id,"epoch_id":epoch,"envelope":envelope})),
             BTreeMap::new(),
         )?;
-        self.state["receipts_sent"][chat] =
-            json!({"epoch":epoch,"delivered":delivered,"read":read,"read_receipts":choice});
+        self.state["receipts_sent"][chat] = json!({"epoch":epoch,"delivered":delivered,"read":read,"read_receipts":choice,
+                   "active":active,"last_seen":last_seen});
         self.persist()
     }
 
@@ -357,7 +372,7 @@ impl<T: Transport> Client<T> {
                "chats":settings[CHAT_SETTING].as_object().cloned().unwrap_or_default()})
     }
 
-    fn store_receipt_setting(&mut self, key: &str, value: Value) -> Result<()> {
+    pub(crate) fn store_receipt_setting(&mut self, key: &str, value: Value) -> Result<()> {
         if self.is_anonymous() {
             self.state["receipt_settings"][key] = value;
             return self.persist();

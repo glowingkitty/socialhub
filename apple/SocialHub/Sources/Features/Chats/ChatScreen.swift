@@ -673,6 +673,9 @@ struct ChatHeader: View {
     /// "…": the chat info page (ChatInfoView.swift).
     var showInfo: (() -> Void)? = nil
 
+    /// "Active today" … for someone met in person (LastSeen.swift; web ChatsPage `headerLastSeen`).
+    private var lastSeen: String? { model.chatLastSeen(conversation) }
+
     var body: some View {
         // One line, vertically centred: back link, avatar and name, call button.
         HStack(alignment: .center, spacing: 16) {
@@ -697,10 +700,21 @@ struct ChatHeader: View {
                     } else {
                         Avatar(path: nil, size: 41.6)
                     }
-                    Text(conversation.title)
-                        .font(.lexend(14.4, .bold))
-                        .foregroundStyle(theme.ink)
-                        .lineLimit(1)
+                    // Rough last seen under the name (docs/specs/last-seen.md; web `.partner-text`,
+                    // `.chat-last-seen`: 0.72rem muted, one line): one-to-one chats only.
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(conversation.title)
+                            .font(.lexend(14.4, .bold))
+                            .foregroundStyle(theme.ink)
+                            .lineLimit(1)
+                        if let lastSeen {
+                            Text(lastSeen)
+                                .font(.lexend(11.5))
+                                .foregroundStyle(theme.muted)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                    }
                 }
                 .contentShape(Rectangle())
             }
@@ -710,6 +724,8 @@ struct ChatHeader: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(GroupChats.isGroup(conversation) ? L10n.Groups.a11yInfoFor(name: conversation.title) : conversation.title)
             .accessibilityIdentifier(GroupChats.isGroup(conversation) ? "group-info-open" : "view-profile")
+            // The name stays the accessible name; the line describes it (web `aria-describedby`).
+            .accessibilityValue(lastSeen ?? "")
             // Top right (owner, 5 Dec 2026, like Telegram; web ChatsPage): "…" opens the chat
             // info page, then the one call button, rightmost (tap: voice, hold: video).
             if let showInfo, conversation.request == nil {

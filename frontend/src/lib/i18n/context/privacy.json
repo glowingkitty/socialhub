@@ -9,5 +9,7 @@
   "encryptionPhrasePq": "Lower-case form shown after “·” (e.g. “3 members · post-quantum end-to-end encrypted”).",
   "encryptionPhrase": "Lower-case form shown after “·” (e.g. “3 members · end-to-end encrypted”).",
   "protectionPasswordsAccount": "Account name of the password-manager entry that holds the recovery key.",
-  "protectionPasswordsName": "Display name of the password-manager entry (web)."
+  "protectionPasswordsName": "Display name of the password-manager entry (web).",
+  "lastSeenTitle": "Settings section title for the rough last-seen indicator.",
+  "lastSeenToggle": "Switch label."
 }

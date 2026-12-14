@@ -8,13 +8,24 @@ async function swiper(page: Page) {
   const session = await page.context().newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y?: number) =>
     session.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: y!, id: 1 }] });
+  let last = { x: 0, y: 0 };
   return {
     /** Touch at the left edge and drag to `toX` in steps (the finger stays down). */
     async drag(toX: number, y = 420, fromX = 6) {
       await touch('touchStart', fromX, y);
       for (let step = 1; step <= 8; step++) await touch('touchMove', fromX + ((toX - fromX) * step) / 8, y);
+      last = { x: toX, y };
     },
-    release: () => touch('touchEnd'),
+    /**
+     * Lift the finger after resting it: the app reads a release within 100 ms of fast movement
+     * as a flick (releaseVelocity), so a quick release after a fast drag would go back
+     * whatever the distance. Fixed wait on purpose: "the finger stays still for 150 ms".
+     */
+    async release() {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await touch('touchMove', last.x, last.y);
+      await touch('touchEnd');
+    },
   };
 }
 
