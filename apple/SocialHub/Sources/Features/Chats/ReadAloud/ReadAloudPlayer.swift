@@ -392,7 +392,7 @@ final class ReadAloudPlayer {
                     // Keep the transcription input on the original timeline for this clip.
                     let timings = slot.flatMap { slot in
                         request.message(slot.messageId).map { message in
-                            Task { await TranscriptStore.shared.prepareTiming(message, slot.index, audio: data.original) }
+                            Task<Void, Never> { await TranscriptStore.shared.prepareTiming(message, slot.index, audio: data.original) }
                         }
                     }
                     // Register completion before starting the player even for very short recordings.
