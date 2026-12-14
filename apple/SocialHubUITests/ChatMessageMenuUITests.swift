@@ -167,6 +167,15 @@ final class ChatMessageMenuUITests: XCTestCase {
         point.press(forDuration: 0.62)
         #endif
         XCTAssertTrue(dialog(app).waitForExistence(timeout: 5))
+        assertNoSystemEditMenu(app)
+    }
+
+    /// Only our menu opens: no system Copy/Share callout (iOS) or context menu (macOS) beside it.
+    /// Copying lives in our menu; partial selection only through "Select text".
+    private func assertNoSystemEditMenu(_ app: XCUIApplication) {
+        for title in ["Copy", "Share…", "Look Up", "Select All"] {
+            XCTAssertFalse(app.menuItems[title].exists, "system menu item \(title) appeared beside the message menu")
+        }
     }
 
     private func outsidePoint(_ app: XCUIApplication) -> XCUICoordinate {
