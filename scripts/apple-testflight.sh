@@ -288,8 +288,12 @@ settings=(DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CODE_SIGN_STYLE=Automatic CURRENT
   SOCIALHUB_API_URL="$api_url")
 # Voz production key (docs/specs/voice-transcription.md): only when set; redacted from the logs.
 [[ -z "${DESERT_ANT_API_KEY:-}" ]] || settings+=(DESERT_ANT_API_KEY="$DESERT_ANT_API_KEY")
-packages="$HOME/Library/Developer/Xcode/DerivedData/SocialHub-TestFlight/SourcePackages"
-package_args=(-clonedSourcePackagesDirPath "$packages")
+# Build data on the internal disk, whatever Xcode's own DerivedData setting says: on the build Mac
+# that points at an external drive, and when it isn't mounted every xcodebuild fails ("couldn't be
+# saved in the folder Developer", binary target 'onnxruntime' not mapped).
+derived="$HOME/Library/Developer/Xcode/DerivedData/SocialHub-TestFlight"
+packages="$derived/SourcePackages"
+package_args=(-derivedDataPath "$derived" -clonedSourcePackagesDirPath "$packages")
 prepare_onnxruntime() {
   step="6. prepare iOS ONNX Runtime package"
   run_logged packages 'error:|Resolved source packages' \
