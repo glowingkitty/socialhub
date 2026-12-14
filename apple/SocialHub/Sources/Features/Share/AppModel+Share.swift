@@ -177,7 +177,8 @@ extension AppModel {
         let parts = share.chatParts(message: message, hasFiles: !sources.isEmpty || !attachments.isEmpty)
         // Built on this device before anything is sent: the sharing app's title and picture, then
         // the page as this device reads it (LinkPresentation, then the core's reader).
-        let preview = await parts.link.flatMap { link in await LinkCardBuilder.card(for: link, shared: share.sharedLinkPreview) }
+        var preview: ChatLinkPreview?
+        if let link = parts.link { preview = await LinkCardBuilder.card(for: link, shared: share.sharedLinkPreview) }
         select(.chats)
         openChat(chatId)
         if sources.isEmpty && attachments.isEmpty {
