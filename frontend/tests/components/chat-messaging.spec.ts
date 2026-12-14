@@ -77,13 +77,15 @@ test("message actions open by right click with reactions and one icon per action
   const preview = page.getByTestId("chat-menu-preview");
   await expect(preview.getByText("The workshop opens at six.")).toHaveCount(1);
   await expect(preview).toHaveAttribute("aria-hidden", "true");
-  expect((await preview.locator(".bubble").boundingBox())!.y).toBeCloseTo(originalPosition!.y, 0);
+  // The copy moves only as far as needed for the whole menu to fit beside it.
+  const lifted = (await preview.locator(".bubble").boundingBox())!;
+  expect(Math.abs(lifted.y - originalPosition!.y)).toBeLessThan(80);
   expect(await original.boundingBox()).toEqual(originalPosition);
   const reactions = menu.getByRole("group", { name: "React" });
   const actions = menu.getByRole("group", { name: "Actions" }).getByRole("button");
   await expect(actions).toHaveText(["Reply", "Copy", "Edit", "Pin", "Forward", "Delete", "Select text", "Select messages"]);
   const bar = (await reactions.boundingBox())!;
-  const bubble = (await original.boundingBox())!;
+  const bubble = lifted;
   const boxes = await actions.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
   const menuBox = (await menu.locator(".chat-message-menu").boundingBox())!;
   expect(menuBox.y >= bubble.y + bubble.height - 1 || menuBox.y + menuBox.height <= bubble.y + 1).toBe(true);
