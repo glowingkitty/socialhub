@@ -906,7 +906,7 @@ struct ChatMessageLog: View {
                             }
                             .blur(radius: focusedMessage == nil || focusedMessage == transcript?.id ? 0 : 7)
                             #if os(iOS)
-                            .simultaneousGesture(ChatTouchHold(enabled: cardMenu, open: { if let transcript { showActions(transcript) } }))
+                            .gesture(ChatTouchHold(enabled: cardMenu, open: { if let transcript { showActions(transcript) } }))
                             #endif
                             .accessibilityAction(named: Text(L10n.Chats.messageActions)) {
                                 if cardMenu, let transcript { showActions(transcript) }
