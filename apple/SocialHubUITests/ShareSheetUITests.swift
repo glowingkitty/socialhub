@@ -63,10 +63,14 @@ final class ShareSheetUITests: XCTestCase {
         snapshot(app, "share-sheet-post")
         activate(app.buttons["share-continue"])
         XCTAssertTrue(element(app, "post-create-sheet").waitForExistence(timeout: 10))
-        let input = element(app, "post-text-input")
-        XCTAssertTrue(input.waitForExistence(timeout: 5))
-        XCTAssertTrue(((input.value as? String) ?? input.label).contains("Shared photo"))
+        XCTAssertTrue(element(app, "post-text-input").waitForExistence(timeout: 5))
+        // The shared photo is attached; the field's accessibility value is not its text, so the
+        // prefilled caption is checked in the feed after posting.
+        XCTAssertTrue(element(app, "post-media-preview").waitForExistence(timeout: 5))
         snapshot(app, "share-post-composer")
+        app.buttons["share-post"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Shared photo'"))
+            .firstMatch.waitForExistence(timeout: 10))
     }
 
     func testEventLinkOpensPrefilledEvent() {
