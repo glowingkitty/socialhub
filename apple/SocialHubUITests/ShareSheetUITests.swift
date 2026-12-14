@@ -8,10 +8,10 @@ final class ShareSheetUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ fixture: String, section: String = "chats") -> XCUIApplication {
+    private func launch(_ fixture: String, section: String = "chats", extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
-                               "-SHSection", section, "-SHAppearance", "light", "-SHShareFixture", fixture]
+                               "-SHSection", section, "-SHAppearance", "light", "-SHShareFixture", fixture] + extra
         app.launch()
         XCTAssertTrue(element(app, "share-sheet").waitForExistence(timeout: 15))
         return app
@@ -28,17 +28,51 @@ final class ShareSheetUITests: XCTestCase {
         search.typeText("Christ")
         let row = app.buttons["share-chat-christopher"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
+        // No chat chosen yet: no message field or Send.
+        XCTAssertFalse(app.buttons["share-send"].exists)
         activate(row)
+        // Chosen: the message field, the microphone (empty message) and Send are pinned below the list.
         let message = element(app, "share-message")
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["share-voice"].exists)
         activate(message)
         message.typeText("Thought of you")
+        XCTAssertFalse(app.buttons["share-voice"].exists)
         snapshot(app, "share-sheet-chat-selected")
         activate(app.buttons["share-send"])
         XCTAssertTrue(element(app, "share-sheet").waitForNonExistence(timeout: 5))
-        let sent = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "https://example.org/article")).firstMatch
-        XCTAssertTrue(sent.waitForExistence(timeout: 10))
+        // The message, then the link as its own message with the card the sharing app's title made.
+        let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Thought of you")).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 10))
+        let card = app.descendants(matching: .any).matching(identifier: "chat-link-card")
+            .matching(NSPredicate(format: "label CONTAINS %@", "An article worth reading")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
         snapshot(app, "share-chat-sent")
+    }
+
+    func testVoiceMessageFromTheShareSheet() {
+        let app = launch("link", extra: ["-SHTestVoice"])
+        defer { app.terminate() }
+        let search = element(app, "share-search")
+        activate(search)
+        search.typeText("Christ")
+        let row = app.buttons["share-chat-christopher"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        activate(row)
+        let before = app.buttons.matching(identifier: "voice-play").count
+        activate(app.buttons["share-voice"])
+        let recording = element(app, "share-voice-recording")
+        XCTAssertTrue(recording.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["share-voice-cancel"].exists)
+        // At least a second recorded (the synthetic recording needs half a second to count).
+        let ticking = expectation(for: NSPredicate(format: "value CONTAINS %@", "0:01"), evaluatedWith: recording)
+        wait(for: [ticking], timeout: 10)
+        snapshot(app, "share-sheet-voice-recording")
+        activate(app.buttons["share-send"])
+        XCTAssertTrue(element(app, "share-sheet").waitForNonExistence(timeout: 5))
+        let sent = app.buttons.matching(identifier: "voice-play").element(boundBy: before)
+        XCTAssertTrue(sent.waitForExistence(timeout: 20))
+        snapshot(app, "share-chat-voice-sent")
     }
 
     func testSearchWithoutMatches() {
@@ -53,7 +87,7 @@ final class ShareSheetUITests: XCTestCase {
         activate(search)
         search.typeText("zzzz")
         XCTAssertTrue(element(app, "share-no-results").waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["share-send"].isEnabled)
+        XCTAssertFalse(app.buttons["share-send"].exists)
     }
 
     func testPhotoToNewPost() {

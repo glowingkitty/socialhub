@@ -95,11 +95,44 @@
   background: var(--ink);
   color: var(--surface);
 }
-.share-incoming-message { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
-.share-incoming-message textarea { font-size: 1rem; color: var(--ink); resize: vertical; }
+/* Pinned at the bottom once a chat is chosen: message, microphone (empty message) and Send. */
+.share-incoming-sheet .bottom-sheet-footer:has(.share-incoming-compose) { justify-content: stretch; }
+.share-incoming-compose { display: flex; flex: 1; align-items: flex-end; gap: 8px; min-width: 0; }
+.share-incoming-compose textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 7.5em;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 22px;
+  color: var(--ink);
+  background: var(--surface-soft);
+  font-size: 1rem;
+  field-sizing: content;
+  resize: none;
+}
+.share-incoming-round {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--surface-soft);
+  transition: transform 160ms ease;
+}
+.share-incoming-round:active:not(:disabled) { transform: scale(0.94); }
+.share-incoming-recording { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 44px; font-variant-numeric: tabular-nums; }
+.share-incoming-recording i { width: 10px; height: 10px; border-radius: 50%; background: var(--error); animation: share-incoming-pulse 1.2s ease-in-out infinite; }
+.share-incoming-send { flex: none; min-height: 44px; }
+@keyframes share-incoming-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) {
   .share-incoming-choices button,
-  .share-incoming-chat { transition: none; }
+  .share-incoming-chat,
+  .share-incoming-round { transition: none; }
+  .share-incoming-recording i { animation: none; }
 }
 /* The post composer opened from a share (same look as the Posts compose sheet). */
 .share-post-sheet { padding: 1rem 1rem max(1rem, env(safe-area-inset-bottom)); }

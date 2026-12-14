@@ -20,15 +20,50 @@ plain text, up to 10 files. Parsing (`ShareIntake.parse`, web `parseIncomingShar
 One bottom sheet ("Share to SocialHub"), in the app's sheet design and icons, with a preview of
 what is shared and three choices:
 
-1. **Chat**: suggested chats on top (on iPhone and iPad the chat the system's direct-share row
-   suggested, then the most recent ones), the recent chats below, and a search over all 1:1 chats,
-   groups and community channels (`ShareTargetList`). An optional message goes with the share.
-   Sending encrypts and sends like any chat message: text, link and files as attachments.
+1. **Chat** (owner feedback, 14 Dec 2026): **one list** of every 1:1 chat, group and community
+   channel, **most recent message first** (pinning doesn't apply; chats without messages last),
+   with a search on top (`ShareTarget.from`, `ShareTargetList.list`; web `shareTargets`,
+   `shareList`). No separate suggested row; a chat picked in the system's direct-share row starts
+   selected. Each chat shows the picture the app already shows (profile picture or group photo).
+   Once a chat is chosen, the **message field, a microphone and Send stay pinned at the bottom**
+   (above the keyboard); the microphone shows while the message is empty.
+   Sending encrypts and sends like any chat message, in this order: the message and shared text,
+   the link **as its own message with its card** (below), the files, then the voice message.
+   With files, the link goes in their caption instead.
 2. **New post**: opens the post composer prefilled with the text, link and media; the audience is
    chosen there as usual.
 3. **New event** (links only; offered first for event platforms: Luma, Meetup, Resident Advisor,
    Eventbrite, `EventLinks.isEventPage`): opens the event composer as an *external* event with the
    link, and with title, date and place where the page provides them.
+
+### Voice message
+
+The microphone records a voice message to the chosen chat inside the sheet. On Apple the
+extension records AAC with `AVAudioRecorder` straight into the share's folder (a few hundred KB for
+minutes of speech, well inside the extension's memory limit; `NSMicrophoneUsageDescription` on the
+extension, `com.apple.security.device.audio-input` on the Mac). Send hands the file over with the
+share (`ShareDestination.chat(voice:)`); the app prepares it (duration and waveform,
+`VoiceRecorder.prepare`) and sends it as a voice message through the encrypted upload. On the web
+the sheet records with the app's voice session (`voice-session.ts`) and the chat sends it the same
+way. Limit 5 minutes, as in chats. Closing the sheet or choosing another chat discards it.
+
+### Link previews: built on the sender's device
+
+A shared link goes as its own message so its card (title, description, picture; the domain comes
+from the link itself) can show. The card is built on the sender's device before sending and
+travels end-to-end encrypted inside the message; receivers and our server never fetch anything:
+
+- Apple: the extension keeps the title and preview picture the sharing app gives (Safari's page
+  title and image, `NSItemProvider.loadPreviewImage`), made into a 160 px JPEG of at most 8 KB
+  (`LinkThumbnail`). Before sending, the app fills the gaps with LinkPresentation
+  (`LPMetadataProvider`, title and image; it handles redirects and large pages such as YouTube's)
+  and the core's reader (`sh_core_link_preview`, which adds the description) (`LinkCardBuilder`).
+- Web: the sharing app's title, plus what the browser may read from the page. Most sites block
+  that (CORS), so web cards usually have the title and domain only. A relay for that is proposed
+  in `docs/reports/link-previews.md`.
+- Card format: `title` (≤160), `thumbnail` (JPEG ≤160 px, ≤8 KB), `description` (≤240, new),
+  checked again by every client (`link_preview::attached_to`). Older clients ignore the
+  description.
 
 ### Event links: read on the device only
 
@@ -49,7 +84,9 @@ extensions have a ~120 MB memory limit that large videos and the core would not 
 
 1. The app keeps a **share key** (32 random bytes, `ShareKeychain`) in the shared Keychain group
    `dev.socialhub.shared` while signed in, and writes the sendable chats (`ShareTarget`: id, title,
-   kind, community name) sealed with it into the App Group (`ShareInbox.writeTargets`). Sign-out
+   kind, community name, and the picture the app shows as a small JPEG for the 300 most recent)
+   sealed with it into the App Group (`ShareInbox.writeTargets`). The extension has no account
+   database, so these sealed pictures are the only ones it can show. Sign-out
    deletes the key, the chat list and every pending share.
 2. The extension reads the items (files are copied, never loaded into memory), lets the person
    choose, and writes a `ShareRequest` sealed with AES-GCM (key derived by HKDF from the share key)
@@ -74,7 +111,7 @@ The app donates an `INSendMessageIntent` per chat you send in (1:1 chats, groups
 channels; conversation id = chat id, group name for groups and channels; never message text),
 while "Show SocialHub in Spotlight" is on and app lock is off. The extension declares
 `IntentsSupported: INSendMessageIntent`, so those chats appear in the share sheet's top row; picking
-one opens the extension with that chat suggested first. Donations are deleted on sign-out, app lock
+one opens the extension with that chat already selected. Donations are deleted on sign-out, app lock
 and when Spotlight is turned off (as before).
 
 ## Web: share target

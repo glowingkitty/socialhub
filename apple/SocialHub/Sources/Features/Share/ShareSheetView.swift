@@ -1,7 +1,9 @@
 // "Share to SocialHub" (docs/specs/share-extension.md): the bottom sheet of the Share Extension,
 // also shown inside the app for shares handed over without a destination and in UI tests. What is
-// shared on top, then Chat / New post / New event. Chat: suggested and recent chats, a search over
-// every 1:1 chat, group and community channel, and an optional message.
+// shared on top, then Chat / New post / New event. Chat: one list of every 1:1 chat, group and
+// community channel, most recent message first, with a search on top; once a chat is chosen, the
+// message field, a microphone for a voice message and Send stay pinned at the bottom (above the
+// keyboard). Pictures are the ones the app already shows, handed over sealed in the App Group.
 //
 // Compiled into the app and into SocialHubShare: it uses only the theme, type, motion and avatar
 // primitives (no AppModel).
@@ -9,6 +11,11 @@
 // Web counterparts: frontend/src/lib/components/ShareIncomingSheet.tsx and ShareIncomingSheet.css.
 import SwiftUI
 import SocialHubKit
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
 
 enum ShareSheetChoice: String, CaseIterable, Identifiable {
     case chat, post, event
@@ -39,6 +46,8 @@ struct ShareSheetView: View {
     let share: IncomingShare
     let targets: [ShareTarget]
     var suggestedChat: String? = nil
+    /// Where a voice message recorded here goes (the share's folder). Nil: no microphone.
+    var voiceFolder: URL? = nil
     /// Nil: ready. Otherwise a message instead of the choices (signed out, unreadable, …).
     var blocked: String? = nil
     var busy = false
@@ -52,13 +61,15 @@ struct ShareSheetView: View {
     @State private var message = ""
     @State private var visible = false
     @State private var configured = false
+    @State private var voice: ShareVoiceRecorder?
+    @FocusState private var messageFocused: Bool
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .bottom) {
                 Rectangle().fill(.ultraThinMaterial).overlay(Color.black.opacity(0.28))
                     .ignoresSafeArea()
-                    .onTapGesture { if !busy { close() } }
+                    .onTapGesture { if !busy { dismiss() } }
                     .accessibilityHidden(true)
                 sheet
                     .frame(maxWidth: 560)
@@ -77,14 +88,21 @@ struct ShareSheetView: View {
                 configured = true
                 choice = share.isEventPage ? .event : .chat
                 selected = suggestedChat.flatMap { id in targets.contains { $0.id == id } ? id : nil }
+                voice = voiceFolder.map(ShareVoiceRecorder.init(folder:))
             }
             withAnimation(reduced ? .easeOut(duration: 0.14) : .timingCurve(0.215, 0.61, 0.355, 1, duration: 0.26)) { visible = true }
         }
         .onKeyPress(.escape) {
-            if !busy { close() }
+            if !busy { dismiss() }
             return .handled
         }
-        .accessibilityAction(.escape) { if !busy { close() } }
+        .accessibilityAction(.escape) { if !busy { dismiss() } }
+    }
+
+    /// A recording started here never outlives the sheet.
+    private func dismiss() {
+        voice?.cancel()
+        close()
     }
 
     private var sheet: some View {
@@ -95,7 +113,7 @@ struct ShareSheetView: View {
                 Text(L10n.ShareIn.title).font(.lexend(20, .bold)).foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("share-sheet-title")
                 Spacer(minLength: 8)
-                Button(action: close) {
+                Button(action: dismiss) {
                     Image(systemName: "xmark").font(.system(size: 18, weight: .medium)).foregroundStyle(theme.ink)
                         .frame(width: 44, height: 44).background(Circle().fill(theme.surfaceStrong))
                 }
@@ -133,6 +151,10 @@ struct ShareSheetView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
+            if blocked == nil, choice == .chat, selected != nil {
+                Divider()
+                composeBar
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.ShareIn.title)
@@ -232,7 +254,7 @@ struct ShareSheetView: View {
     // MARK: Chat
 
     private var chatPane: some View {
-        let sections = ShareTargetList.sections(targets, suggestedChat: suggestedChat, query: query)
+        let list = ShareTargetList.list(targets, query: query)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(theme.muted).accessibilityHidden(true)
@@ -246,45 +268,83 @@ struct ShareSheetView: View {
             .background(Capsule().fill(theme.surfaceStrong))
             if targets.isEmpty {
                 Text(L10n.ShareIn.noChats).font(.lexend(14.4)).foregroundStyle(theme.muted)
-            } else if !query.trimmingCharacters(in: .whitespaces).isEmpty && sections.recent.isEmpty {
+            } else if list.isEmpty {
                 Text(L10n.ShareIn.noResults(query: query.trimmingCharacters(in: .whitespaces)))
                     .font(.lexend(14.4)).foregroundStyle(theme.muted).accessibilityIdentifier("share-no-results")
             }
-            if !sections.suggested.isEmpty {
-                heading(L10n.ShareIn.suggested)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 14) {
-                        ForEach(sections.suggested) { target in suggestedButton(target) }
-                    }
-                    .padding(.vertical, 2)
-                }
+            LazyVStack(spacing: 4) {
+                ForEach(list) { target in row(target) }
             }
-            if !sections.recent.isEmpty {
-                heading(L10n.ShareIn.recent)
-                VStack(spacing: 4) {
-                    ForEach(sections.recent.prefix(60)) { target in row(target) }
-                }
-            }
-            TextField(L10n.ShareIn.message, text: $message, axis: .vertical)
-                .font(.lexend(15.2)).foregroundStyle(theme.ink)
-                .textFieldStyle(.plain)
-                .lineLimit(1...5)
-                .padding(12)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceStrong))
-                .accessibilityIdentifier("share-message")
-            HStack {
-                Spacer()
-                primary(busy ? L10n.ShareIn.sending : L10n.Common.send, identifier: "share-send", enabled: selected != nil && !busy) {
-                    guard let selected else { return }
-                    let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
-                    finish(.chat(id: selected, message: text.isEmpty ? nil : text))
-                }
-            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(L10n.ShareIn.search)
         }
     }
 
-    private func heading(_ text: String) -> some View {
-        Text(text).font(.lexend(13, .semibold)).foregroundStyle(theme.muted).accessibilityAddTraits(.isHeader)
+    /// Pinned under the list once a chat is chosen: the message (or the running recording), the
+    /// microphone while the message is empty, and Send.
+    private var composeBar: some View {
+        let recording = voice?.recording == true
+        return VStack(alignment: .leading, spacing: 6) {
+            if let problem = voice?.problem {
+                Text(problem).font(.lexend(12.8)).foregroundStyle(theme.muted).accessibilityIdentifier("share-voice-problem")
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                if recording, let voice {
+                    round("trash", label: L10n.Chats.a11yCancelRecording, identifier: "share-voice-cancel") { voice.cancel() }
+                    HStack(spacing: 8) {
+                        Circle().fill(Color.red).frame(width: 10, height: 10).accessibilityHidden(true)
+                        Text(ChatMediaLogic.clock(voice.elapsed)).font(.lexend(15.2, .medium)).monospacedDigit()
+                            .foregroundStyle(theme.ink)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(L10n.Chats.a11yRecordingTime)
+                    .accessibilityValue(ChatMediaLogic.clock(voice.elapsed))
+                    .accessibilityIdentifier("share-voice-recording")
+                } else {
+                    TextField(L10n.ShareIn.message, text: $message, axis: .vertical)
+                        .font(.lexend(15.2)).foregroundStyle(theme.ink)
+                        .textFieldStyle(.plain)
+                        .lineLimit(1...5)
+                        .focused($messageFocused)
+                        .padding(.horizontal, 14).padding(.vertical, 11)
+                        .frame(minHeight: 44)
+                        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(theme.surfaceStrong))
+                        .disabled(busy)
+                        .accessibilityIdentifier("share-message")
+                    if let voice, message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        round("mic.fill", label: L10n.Chats.a11yRecordVoice, identifier: "share-voice") {
+                            messageFocused = false
+                            Task { await voice.start() }
+                        }
+                    }
+                }
+                primary(busy ? L10n.ShareIn.sending : L10n.Common.send, identifier: "share-send", enabled: selected != nil && !busy) {
+                    guard let selected else { return }
+                    let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let recorded = voice?.finish()
+                    finish(.chat(id: selected, message: text.isEmpty ? nil : text, voice: recorded))
+                }
+            }
+        }
+        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 12)
+        .background(theme.page)
+    }
+
+    private func round(_ symbol: String, label: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 18, weight: .medium)).foregroundStyle(theme.ink)
+                .frame(width: 44, height: 44).background(Circle().fill(theme.surfaceStrong))
+        }
+        .buttonStyle(ShareSheetPress())
+        .disabled(busy)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func choose(_ id: String?) {
+        voice?.cancel()
+        selected = id
     }
 
     private func kindLabel(_ target: ShareTarget) -> String {
@@ -295,27 +355,11 @@ struct ShareSheetView: View {
         }
     }
 
-    private func suggestedButton(_ target: ShareTarget) -> some View {
-        let active = selected == target.id
-        return Button { selected = active ? nil : target.id } label: {
-            VStack(spacing: 6) {
-                avatar(target, size: 56, active: active)
-                Text(target.title).font(.lexend(12.8, active ? .semibold : .regular)).foregroundStyle(theme.ink)
-                    .lineLimit(2).multilineTextAlignment(.center).frame(width: 72)
-            }
-        }
-        .buttonStyle(ShareSheetPress())
-        .disabled(busy)
-        .accessibilityLabel(L10n.ShareIn.a11yChat(title: target.title, kind: kindLabel(target)))
-        .accessibilityAddTraits(active ? .isSelected : [])
-        .accessibilityIdentifier("share-suggested-\(target.id)")
-    }
-
     private func row(_ target: ShareTarget) -> some View {
         let active = selected == target.id
-        return Button { selected = active ? nil : target.id } label: {
+        return Button { choose(active ? nil : target.id) } label: {
             HStack(spacing: 12) {
-                avatar(target, size: 40, active: false)
+                avatar(target, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(target.title).font(.lexend(15.2, .medium)).foregroundStyle(theme.ink).lineLimit(1)
                     Text(target.subtitle.map { "\(kindLabel(target)) · \($0)" } ?? kindLabel(target))
@@ -337,9 +381,11 @@ struct ShareSheetView: View {
         .accessibilityIdentifier("share-chat-\(target.id)")
     }
 
-    @ViewBuilder private func avatar(_ target: ShareTarget, size: CGFloat, active: Bool) -> some View {
+    @ViewBuilder private func avatar(_ target: ShareTarget, size: CGFloat) -> some View {
         ZStack {
-            if let person = target.personId {
+            if let picture = target.avatar.flatMap(Self.picture) {
+                picture.resizable().scaledToFill()
+            } else if let person = target.personId {
                 GeneratedAvatarFill(personId: person)
             } else {
                 theme.accentSoft
@@ -349,14 +395,15 @@ struct ShareSheetView: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
-        .overlay(Circle().stroke(active ? theme.accent : Color.clear, lineWidth: 3))
-        .overlay(alignment: .bottomTrailing) {
-            if active {
-                Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(theme.accent)
-                    .background(Circle().fill(theme.page))
-            }
-        }
         .accessibilityHidden(true)
+    }
+
+    private static func picture(_ data: Data) -> Image? {
+        #if canImport(UIKit)
+        UIImage(data: data).map(Image.init(uiImage:))
+        #else
+        NSImage(data: data).map(Image.init(nsImage:))
+        #endif
     }
 
     // MARK: Post and event

@@ -10318,8 +10318,6 @@ extension L10n {
         public static var postHint: String { L10n.string("shareIn.postHint", "Opens the post composer with what you shared. Choose who sees it there.") }
         /// Couldn’t read what you shared. Try again.
         public static var readFailed: String { L10n.string("shareIn.readFailed", "Couldn’t read what you shared. Try again.") }
-        /// Recent chats
-        public static var recent: String { L10n.string("shareIn.recent", "Recent chats") }
         /// Search chats, groups and channels
         public static var search: String { L10n.string("shareIn.search", "Search chats, groups and channels") }
         /// Couldn’t send to {name}. Try again.
@@ -10332,8 +10330,6 @@ extension L10n {
         public static var sharedFromApp: String { L10n.string("shareIn.sharedFromApp", "Shared to SocialHub") }
         /// Open SocialHub and sign in to share.
         public static var signedOut: String { L10n.string("shareIn.signedOut", "Open SocialHub and sign in to share.") }
-        /// Suggested
-        public static var suggested: String { L10n.string("shareIn.suggested", "Suggested") }
         /// Share to SocialHub
         public static var title: String { L10n.string("shareIn.title", "Share to SocialHub") }
         /// Chat

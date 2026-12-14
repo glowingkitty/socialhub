@@ -29,6 +29,7 @@ EARLY_UI_TESTS = {
         "ChatFilesUITests/testPDFCardAndViewer",
         "EventsUITests/testAddEvent",
         "ShareSheetUITests/testLinkToChatWithMessage",
+        "ShareSheetUITests/testVoiceMessageFromTheShareSheet",
         "ShareSheetUITests/testPhotoToNewPost",
         "ShareSheetUITests/testEventLinkOpensPrefilledEvent",
         "ContactShortcutsUITests/testContactLinkOpensTheProfile",

@@ -2,17 +2,48 @@ import Foundation
 
 /// Metadata fetched explicitly on the sender's device. The link still comes from the message.
 public struct ChatLinkPreview: Codable, Hashable, Sendable {
+    public static let maxTitle = 160
+    public static let maxDescription = 240
+
     public var title: String?
     public var thumbnail: String?
+    /// The page's summary, shown under the title (the domain comes from the message's link).
+    public var description: String?
 
     public init?(wire: JSONValue) {
-        title = wire["title"].text
-        thumbnail = wire["thumbnail"].text
-        guard title != nil || thumbnail != nil else { return nil }
+        self.init(title: wire["title"].text, thumbnail: wire["thumbnail"].text, description: wire["description"].text)
+    }
+
+    /// A card built on this device; text is cleaned like the core does (`attached_to`). Nil when
+    /// there is neither a title nor a picture.
+    public init?(title: String?, thumbnail: String?, description: String? = nil) {
+        self.title = title.flatMap { Self.clean($0, max: Self.maxTitle) }
+        self.thumbnail = thumbnail?.isEmpty == false ? thumbnail : nil
+        self.description = description.flatMap { Self.clean($0, max: Self.maxDescription) }
+        guard self.title != nil || self.thumbnail != nil else { return nil }
     }
 
     public var wire: JSONValue {
-        ["title": title.map(JSONValue.string) ?? .null, "thumbnail": thumbnail.map(JSONValue.string) ?? .null]
+        var fields: [String: JSONValue] = ["title": title.map(JSONValue.string) ?? .null,
+                                           "thumbnail": thumbnail.map(JSONValue.string) ?? .null]
+        if let description { fields["description"] = .string(description) }
+        return .object(fields)
+    }
+
+    /// One space between words, no control characters, at most `max` characters.
+    public static func clean(_ text: String, max: Int) -> String? {
+        let words = text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        let cleaned = String(String.UnicodeScalarView(words.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }).prefix(max))
+        return cleaned.isEmpty ? nil : cleaned
+    }
+
+    /// The first card's parts win, the second fills the gaps (the sharing app's title before the page's).
+    public func filled(from other: ChatLinkPreview?) -> ChatLinkPreview {
+        var merged = self
+        merged.title = title ?? other?.title
+        merged.thumbnail = thumbnail ?? other?.thumbnail
+        merged.description = description ?? other?.description
+        return merged
     }
 
     public var thumbnailData: Data? {

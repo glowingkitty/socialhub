@@ -101,7 +101,7 @@ extension AppModel {
 
     // MARK: Pictures (only what this device already has)
 
-    private func widgetChatPicture(_ chat: Conversation) -> Data? {
+    func widgetChatPicture(_ chat: Conversation) -> Data? {
         if GroupChats.isGroup(chat) {
             guard let photo = chat.group?.photo else { return nil }
             return cachedWidgetPicture("group:\(chat.id):\(photo.count)") {

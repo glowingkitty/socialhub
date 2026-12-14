@@ -1,10 +1,13 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { mediaClock } from "#lib/chat-media";
+import type { PreparedChatFile } from "#lib/chat-files";
 import { avatarSrc } from "#lib/media";
 import { personById } from "#lib/demo";
 import { t } from "#lib/i18n";
 import {
-  allowsEvent, composedText, isEventPage, shareItemCount, shareSections, type IncomingShare, type SharedItemKind, type ShareTarget,
+  allowsEvent, composedText, isEventPage, shareItemCount, shareList, type IncomingShare, type SharedItemKind, type ShareTarget,
 } from "#lib/share-intake";
+import { cancelRecording, clearPreview, showingChat, startRecording, stopRecording, useVoice } from "#lib/voice-session";
 import BottomSheet from "./BottomSheet";
 import Icon from "./Icon";
 import ActionIcon from "./ActionIcon";
@@ -14,13 +17,13 @@ export type ShareDestination = "chat" | "post" | "event";
 
 interface Props {
   share: IncomingShare;
-  /** Sendable chats in list order (`shareTargets(chatListOrder(...))`). */
+  /** Sendable chats, most recent message first (`shareTargets`). */
   targets: ShareTarget[];
-  /** A chat to suggest first (none on the web: the browser has no direct-share row). */
+  /** A chat to select at first (none on the web: the browser has no direct-share row). */
   suggestedChat?: string;
   onClose: () => void;
-  /** Send to a chat with the optional message. */
-  onChat: (chatId: string, message: string) => void | Promise<void>;
+  /** Send to a chat with the optional message and voice message. */
+  onChat: (chatId: string, message: string, voice?: PreparedChatFile) => void | Promise<void>;
   onPost: () => void;
   onEvent: () => void;
 }
@@ -43,12 +46,15 @@ function useThumbnails(share: IncomingShare) {
 
 /**
  * "Share to SocialHub": what another app shared (a link, text, photos, videos, PDFs, files) and
- * where it goes: a chat (suggested and recent chats, a search over 1:1 chats, groups and community
- * channels, an optional message), a new post, or a new event from a link
+ * where it goes: a chat (one list of 1:1 chats, groups and community channels, most recent first,
+ * with a search on top; once one is chosen, a message field, a microphone for a voice message and
+ * Send stay at the bottom), a new post, or a new event from a link
  * (docs/specs/share-extension.md). Apple: apple/SocialHub/Sources/Features/Share/ShareSheetView.swift.
  */
+/** Whether the live recording was started from this sheet (so closing it cancels only that one). */
+const voiceRecordingFromSheet = { current: false };
+
 export default function ShareIncomingSheet({ share, targets, suggestedChat, onClose, onChat, onPost, onEvent }: Props) {
-  const id = useId();
   const eventPage = isEventPage(share.url);
   const [destination, setDestination] = useState<ShareDestination>(eventPage ? "event" : "chat");
   const [query, setQuery] = useState("");
@@ -56,14 +62,45 @@ export default function ShareIncomingSheet({ share, targets, suggestedChat, onCl
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const thumbnails = useThumbnails(share);
-  const sections = shareSections(targets, suggestedChat, query);
+  const list = shareList(targets, query);
+  const voices = useVoice();
+  const recording = chosen && voices.live?.chatId === chosen ? voices.live : undefined;
+  const chosenTarget = targets.find((target) => target.id === chosen);
+
+  // The app's recording pill stays hidden while the sheet shows the recording.
+  useEffect(() => (recording ? showingChat(recording.chatId) : undefined), [recording?.chatId]);
+  // A recording started here never outlives the sheet.
+  useEffect(() => () => { if (voiceRecordingFromSheet.current) cancelRecording(); }, []);
+
   const count = shareItemCount(share);
   const text = composedText(share);
 
   async function send() {
     if (!chosen || busy) return;
     setBusy(true);
-    try { await onChat(chosen, message.trim()); } finally { setBusy(false); }
+    try {
+      let voice: PreparedChatFile | undefined;
+      if (recording) {
+        const preview = await stopRecording();
+        voiceRecordingFromSheet.current = false;
+        if (!preview) return;
+        voice = preview.prepared;
+        // Sent from here, not left as the chat's draft.
+        await clearPreview(chosen);
+      }
+      await onChat(chosen, message.trim(), voice);
+    } finally { setBusy(false); }
+  }
+
+  function choose(target: string | undefined) {
+    if (recording) { cancelRecording(); voiceRecordingFromSheet.current = false; }
+    setChosen(target);
+  }
+
+  function record() {
+    if (!chosenTarget || busy) return;
+    voiceRecordingFromSheet.current = true;
+    void startRecording(chosenTarget.id, chosenTarget.title).then((started) => { if (!started) voiceRecordingFromSheet.current = false; });
   }
 
   const chatButton = (target: ShareTarget) => {
@@ -74,9 +111,9 @@ export default function ShareIncomingSheet({ share, targets, suggestedChat, onCl
       <li key={target.id}>
         <button type="button" className="share-incoming-chat" data-chat-id={target.id} aria-pressed={selected}
           aria-label={t("shareIn.a11yChat", { title: target.title, kind })} disabled={busy}
-          onClick={() => setChosen(selected ? undefined : target.id)}>
+          onClick={() => choose(selected ? undefined : target.id)}>
           <span className="share-incoming-avatar" data-kind={target.kind}>
-            {person ? <img src={avatarSrc(person)} alt="" /> : target.kind === "channel" ? <Icon name="chats" width={22} height={22} /> : <ActionIcon name="group" size={22} />}
+            {person ? <img src={avatarSrc(person)} alt="" /> : target.avatar ? <img src={target.avatar} alt="" /> : target.kind === "channel" ? <Icon name="chats" width={22} height={22} /> : <ActionIcon name="group" size={22} />}
             {selected && <b aria-hidden="true"><ActionIcon name="select" size={14} /></b>}
           </span>
           <span className="share-incoming-chat-text">
@@ -95,15 +132,34 @@ export default function ShareIncomingSheet({ share, targets, suggestedChat, onCl
   ];
 
   const footer = destination === "chat"
-    ? <button type="button" className="button share-incoming-send" disabled={!chosen || busy} onClick={() => void send()}>
-        {busy ? t("shareIn.sending") : t("common.send")}
-      </button>
+    ? chosen ? <div className="share-incoming-compose" data-recording={recording ? "" : undefined}>
+        {recording ? <>
+          <button type="button" className="share-incoming-round" aria-label={t("chats.a11yCancelRecording")} disabled={busy}
+            onClick={() => { cancelRecording(); voiceRecordingFromSheet.current = false; }}>
+            <ActionIcon name="delete" size={20} />
+          </button>
+          <span className="share-incoming-recording" role="timer" aria-label={t("chats.a11yRecordingTime")}>
+            <i aria-hidden="true" /> {mediaClock(recording.elapsed)}
+          </span>
+        </> : <textarea rows={1} value={message} disabled={busy} placeholder={t("shareIn.message")} aria-label={t("shareIn.message")}
+            onChange={(event) => setMessage(event.currentTarget.value)} />}
+        {!recording && !message.trim() && <button type="button" className="share-incoming-round share-incoming-mic"
+          aria-label={t("chats.a11yRecordVoice")} disabled={busy} onClick={record}>
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+          </svg>
+        </button>}
+        <button type="button" className="button share-incoming-send" disabled={busy || recording?.phase === "starting"} onClick={() => void send()}>
+          {busy ? t("shareIn.sending") : t("common.send")}
+        </button>
+      </div> : undefined
     : <button type="button" className="button share-incoming-continue" onClick={destination === "post" ? onPost : onEvent}>
         {t("shareIn.openComposer")}
       </button>;
 
   return (
-    <BottomSheet heading={t("shareIn.title")} className="share-incoming-sheet" onClose={onClose} closeDisabled={busy}
+    <BottomSheet heading={t("shareIn.title")} className="share-incoming-sheet" onClose={() => { if (recording) cancelRecording(); onClose(); }} closeDisabled={busy}
       footer={footer} data-component="ShareIncomingSheet">
       <section className="share-incoming-preview" aria-label={t("shareIn.items", { count })}>
         <small>{t("shareIn.items", { count })}</small>
@@ -141,22 +197,9 @@ export default function ShareIncomingSheet({ share, targets, suggestedChat, onCl
             onChange={(event) => setQuery(event.currentTarget.value)} />
         </label>
         {!targets.length ? <p className="share-incoming-note">{t("shareIn.noChats")}</p>
-          : query.trim() && !sections.recent.length ? <p className="share-incoming-note" role="status">{t("shareIn.noResults", { query: query.trim() })}</p>
+          : query.trim() && !list.length ? <p className="share-incoming-note" role="status">{t("shareIn.noResults", { query: query.trim() })}</p>
           : null}
-        {sections.suggested.length > 0 && <>
-          <h3 id={`${id}-suggested`}>{t("shareIn.suggested")}</h3>
-          <ul className="share-incoming-chats" aria-labelledby={`${id}-suggested`}>{sections.suggested.map(chatButton)}</ul>
-        </>}
-        {sections.recent.length > 0 && <>
-          {!query.trim() && <h3 id={`${id}-recent`}>{t("shareIn.recent")}</h3>}
-          <ul className="share-incoming-chats" aria-labelledby={query.trim() ? undefined : `${id}-recent`} aria-label={query.trim() ? t("shareIn.search") : undefined}>
-            {sections.recent.map(chatButton)}
-          </ul>
-        </>}
-        <label className="share-incoming-message">
-          <span>{t("shareIn.message")}</span>
-          <textarea rows={2} value={message} disabled={busy} onChange={(event) => setMessage(event.currentTarget.value)} />
-        </label>
+        {list.length > 0 && <ul className="share-incoming-chats" aria-label={t("shareIn.search")}>{list.map(chatButton)}</ul>}
       </div>}
       {destination === "post" && <div className="share-incoming-pane" data-pane="post">
         <p className="share-incoming-note">{t("shareIn.postHint")}</p>

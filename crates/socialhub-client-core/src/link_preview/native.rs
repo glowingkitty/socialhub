@@ -1,6 +1,6 @@
 //! An explicit, local preview request from a native sender. This client has no account
 //! credentials and is independent of the authenticated SocialHub transport.
-use super::{clean_title, standalone_address, LinkPreview, MAX_THUMBNAIL};
+use super::{clean_description, clean_title, standalone_address, LinkPreview, MAX_THUMBNAIL};
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use image::{codecs::jpeg::JpegEncoder, ImageFormat, ImageReader, Limits};
@@ -102,7 +102,7 @@ fn fetch(url: &Url, types: &[&str], max: usize, timeout: Duration) -> Result<Vec
     Ok(bytes)
 }
 
-fn metadata(html: &str) -> (Option<String>, Option<String>) {
+fn metadata(html: &str) -> (Option<String>, Option<String>, Option<String>) {
     let page = Html::parse_document(html);
     let meta = |key: &str| {
         let selector = Selector::parse(&format!(
@@ -120,11 +120,16 @@ fn metadata(html: &str) -> (Option<String>, Option<String>) {
             let selector = Selector::parse("title").ok()?;
             clean_title(&page.select(&selector).next()?.text().collect::<String>())
         });
+    let description = meta("og:description")
+        .or_else(|| meta("twitter:description"))
+        .or_else(|| meta("description"))
+        .and_then(clean_description);
     (
         title,
         meta("og:image")
             .or_else(|| meta("twitter:image"))
             .map(str::to_owned),
+        description,
     )
 }
 
@@ -159,7 +164,7 @@ pub fn fetch_link_preview(text: &str) -> Result<LinkPreview> {
     let mut url = standalone_address(text).context("preview_unavailable")?;
     url.set_fragment(None);
     let html = fetch(&url, &["text/html"], 512 * 1024, Duration::from_secs(4))?;
-    let (title, image) = metadata(&String::from_utf8_lossy(&html));
+    let (title, image, description) = metadata(&String::from_utf8_lossy(&html));
     let thumbnail = image
         .and_then(|image| url.join(image.trim()).ok())
         .and_then(|image| {
@@ -176,7 +181,11 @@ pub fn fetch_link_preview(text: &str) -> Result<LinkPreview> {
         title.is_some() || thumbnail.is_some(),
         "preview_unavailable"
     );
-    Ok(LinkPreview { title, thumbnail })
+    Ok(LinkPreview {
+        title,
+        thumbnail,
+        description,
+    })
 }
 
 #[cfg(test)]
@@ -187,10 +196,15 @@ mod tests {
     fn metadata_prefers_open_graph_and_does_not_read_scripts() {
         let html = r#"<title>Fallback</title><meta property='og:title' content='A &amp; B'>
             <meta name='twitter:title' content='Social title'><meta property='og:image' content='/card.png'>
+            <meta name='description' content=' Short   summary '>
             <script><meta property='og:title' content='Ignore this'></script>"#;
         assert_eq!(
             metadata(html),
-            (Some("A & B".into()), Some("/card.png".into()))
+            (
+                Some("A & B".into()),
+                Some("/card.png".into()),
+                Some("Short summary".into())
+            )
         );
     }
 

@@ -25,13 +25,13 @@ export default async function (page, { caption, checkpoint }) {
   await sheet.getByRole("searchbox", { name: "Search chats, groups and channels" }).pressSequentially("christ", { delay: 80 });
   await sheet.getByRole("button", { name: /^Christopher, / }).click();
   await sheet.getByRole("textbox", { name: "Add a message (optional)" }).pressSequentially("Look at this", { delay: 60 });
-  caption("Find a chat, add a message.");
+  caption("One list of chats, most recent first. The message and Send stay at the bottom.");
   await checkpoint("chat-selected");
   await page.waitForTimeout(1200);
   await sheet.getByRole("button", { name: "Send", exact: true }).click();
   const log = page.getByRole("region", { name: "Conversation with Christopher", exact: true }).getByRole("log", { name: "Messages" });
-  await expect(log).toContainText("example.org/balcony-tomatoes");
-  caption("It is sent in the chat, end-to-end encrypted.");
+  await expect(log.locator('[data-component="ChatLinkCard"]').last()).toContainText("Balcony tomatoes");
+  caption("The message, then the link with its card, built on this device and end-to-end encrypted.");
   await checkpoint("sent");
   await page.waitForTimeout(1800);
 

@@ -95,6 +95,7 @@ import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, isGroupA
 import ChatMediaGrid from "#lib/components/ChatMediaGrid";
 import ChatMediaViewer from "#lib/components/ChatMediaViewer";
 import { takeChatShare } from "#lib/share-intake";
+import { shareLinkPreview } from "#lib/link-preview";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
 import { makeDocumentPreview } from "#lib/document-preview";
 import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
@@ -689,7 +690,17 @@ export default function ChatsPage({
     const shared = takeChatShare(selected.id);
     if (!shared) return;
     const name = selected.title;
-    void sendFiles(shared.text, shared.files).then(
+    void (async () => {
+      if (shared.text || shared.files.length) await sendFiles(shared.text, shared.files);
+      if (shared.link) {
+        // The card is built on this device: the sharing app's title; without one, what this browser
+        // may read from the page itself (most sites block that; docs/reports/link-previews.md).
+        const fetched = shared.link.preview?.title ? undefined : await shareLinkPreview(shared.link.url);
+        const preview = shared.link.preview || fetched ? { ...fetched, ...shared.link.preview } : undefined;
+        if (remoteChats) sendRemote(shared.link.url, undefined, preview); else send(shared.link.url, undefined, preview);
+      }
+      if (shared.voice) await sendVoice(shared.voice);
+    })().then(
       () => notify(t("shareIn.sentTo", { name })),
       () => notify(t("shareIn.sendFailed", { name })),
     );

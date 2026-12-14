@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import {
   allowsEvent, composedText, isEmptyShare, isEventPage, MAX_SHARE_FILES, parseIncomingShare, shareItemCount, shareKinds,
-  shareSections, shareTargets, type ShareTarget,
+  chatShareParts, shareList, shareTargets,
 } from '../../src/lib/share-intake';
 import type { Conversation } from '../../src/lib/types';
 
@@ -101,18 +101,26 @@ test('targets keep order and skip chats that cannot send', () => {
   expect(targets[2].subtitle).toBe('Berlin Makers');
 });
 
-test('suggested first, then recent; a search covers all', () => {
-  const targets: ShareTarget[] = [
-    ...Array.from({ length: 8 }, (_, index) => ({ id: `c${index + 1}`, title: `Chat ${index + 1}`, kind: 'direct' as const })),
-    { id: 'm', title: 'General', kind: 'channel', subtitle: 'Café Makers' },
-  ];
-  const plain = shareSections(targets);
-  expect(plain.suggested.map(({ id }) => id)).toEqual(['c1', 'c2', 'c3', 'c4']);
-  expect(plain.recent.map(({ id }) => id)).toEqual(['c5', 'c6', 'c7', 'c8', 'm']);
-  const suggested = shareSections(targets, 'c7');
-  expect(suggested.suggested.map(({ id }) => id)).toEqual(['c7', 'c1', 'c2', 'c3']);
-  expect(suggested.recent.some(({ id }) => id === 'c7')).toBe(false);
-  const search = shareSections(targets, 'c7', ' cafe ');
-  expect(search.suggested).toEqual([]);
-  expect(search.recent.map(({ id }) => id)).toEqual(['m']);
+test('one list, most recent message first; a search covers all', () => {
+  const at = { a: 10, b: 30, c: undefined, m: 20 } as Record<string, number | undefined>;
+  const chats = [
+    { id: 'a', title: 'Ana', personIds: ['ana'], unread: 0, messages: [], pinned: true },
+    { id: 'b', title: 'Ben', personIds: ['ben'], unread: 0, messages: [] },
+    { id: 'c', title: 'New chat', personIds: ['cy'], unread: 0, messages: [] },
+    { id: 'm', title: 'General', personIds: [], unread: 0, messages: [], community: { id: 'k', title: 'Café Makers' } },
+    { id: 'g', title: 'Climbers', personIds: ['ana', 'ben'], unread: 0, messages: [], group: { name: 'Climbers', admins: [], creatorId: 'me' } },
+  ] as unknown as Conversation[];
+  const targets = shareTargets(chats, { activity: (chat) => at[chat.id], groupPicture: (chat) => `pic/${chat.id}` });
+  expect(targets.map(({ id }) => id)).toEqual(['b', 'm', 'a', 'c', 'g']);
+  expect(targets.find(({ id }) => id === 'g')?.avatar).toBe('pic/g');
+  expect(shareList(targets).length).toBe(5);
+  expect(shareList(targets, ' cafe ').map(({ id }) => id)).toEqual(['m']);
+});
+
+test('a shared link goes as its own message with the sharing app\'s title', () => {
+  const url = 'https://www.youtube.com/watch?v=abc';
+  expect(chatShareParts({ title: ' A  talk ', text: `Watch ${url}`, url }, ' Look ', false))
+    .toEqual({ text: 'Look\nWatch', link: { url, preview: { title: 'A talk' } } });
+  expect(chatShareParts({ url }, '', false)).toEqual({ text: '', link: { url, preview: undefined } });
+  expect(chatShareParts({ title: 'T', url }, 'Hi', true)).toEqual({ text: `Hi\n${url}`, link: undefined });
 });

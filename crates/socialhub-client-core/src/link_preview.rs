@@ -10,6 +10,7 @@ pub mod native;
 
 pub const MAX_THUMBNAIL: usize = 8 * 1024;
 pub const MAX_TITLE: usize = 160;
+pub const MAX_DESCRIPTION: usize = 240;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct LinkPreview {
@@ -17,6 +18,10 @@ pub struct LinkPreview {
     pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thumbnail: Option<String>,
+    /// The page's summary (og:description), shown under the title. The domain comes from the
+    /// message's own link, never from the card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 pub fn standalone_address(text: &str) -> Option<Url> {
@@ -36,15 +41,23 @@ pub fn standalone_address(text: &str) -> Option<Url> {
 }
 
 pub fn clean_title(title: &str) -> Option<String> {
-    let title: String = title
+    clean_text(title, MAX_TITLE)
+}
+
+pub fn clean_description(text: &str) -> Option<String> {
+    clean_text(text, MAX_DESCRIPTION)
+}
+
+fn clean_text(text: &str, max: usize) -> Option<String> {
+    let text: String = text
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
         .chars()
         .filter(|c| !c.is_control())
-        .take(MAX_TITLE)
+        .take(max)
         .collect();
-    (!title.is_empty()).then_some(title)
+    (!text.is_empty()).then_some(text)
 }
 
 pub fn attached_to(text: &str, value: &Value) -> Option<LinkPreview> {
@@ -66,7 +79,12 @@ pub fn attached_to(text: &str, value: &Value) -> Option<LinkPreview> {
             })
         })
         .map(str::to_owned);
-    (title.is_some() || thumbnail.is_some()).then_some(LinkPreview { title, thumbnail })
+    let description = value["description"].as_str().and_then(clean_description);
+    (title.is_some() || thumbnail.is_some()).then_some(LinkPreview {
+        title,
+        thumbnail,
+        description,
+    })
 }
 
 #[cfg(test)]
@@ -83,6 +101,22 @@ mod tests {
         assert!(attached_to("See https://example.com/checklist", &value).is_none());
         assert!(attached_to("http://example.com/checklist", &value).is_none());
         assert!(attached_to("https://user@example.com", &value).is_none());
+    }
+
+    #[test]
+    fn a_description_is_cleaned_and_needs_a_title_or_thumbnail() {
+        let long = "word ".repeat(100);
+        let preview = attached_to(
+            "https://example.com/a",
+            &json!({"title":"T","description":format!(" Line\none {long}")}),
+        )
+        .unwrap();
+        let description = preview.description.unwrap();
+        assert!(description.starts_with("Line one word"));
+        assert_eq!(description.chars().count(), MAX_DESCRIPTION);
+        assert!(
+            attached_to("https://example.com/a", &json!({"description":"Only this"})).is_none()
+        );
     }
 
     #[test]

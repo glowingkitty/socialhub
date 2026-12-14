@@ -272,7 +272,7 @@ struct RootView: View {
             .overlay {
                 if let incoming = model.inAppShare {
                     ShareSheetView(share: incoming.share, targets: model.shareTargets, suggestedChat: incoming.suggestedChat,
-                                   finish: { model.completeInAppShare($0) }, close: { model.inAppShare = nil })
+                                   voiceFolder: incoming.folder, finish: { model.completeInAppShare($0) }, close: { model.inAppShare = nil })
                         .id(incoming.id)
                         .transition(.opacity)
                 }

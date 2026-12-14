@@ -14,21 +14,27 @@ struct ChatLinkCard: View {
         } else {
             Link(destination: url) { label }
                 .buttonStyle(.pressable)
-                .accessibilityLabel([preview?.title, url.host].compactMap { $0 }.joined(separator: " "))
+                .accessibilityLabel([preview?.title, preview?.description, url.host].compactMap { $0 }.joined(separator: " "))
                 .accessibilityIdentifier("chat-link-card")
         }
     }
 
     private var label: some View {
-        HStack(spacing: 9.6) {
+        // A description makes the card taller: the picture grows with it (web `.chat-link-card:has(...)`).
+        let side: CGFloat = preview?.description == nil ? 41.6 : 57.6
+        return HStack(spacing: 9.6) {
             if let data = preview?.thumbnailData, let image = PlatformImage.image(data) {
-                image.resizable().scaledToFill().frame(width: 41.6, height: 41.6)
+                image.resizable().scaledToFill().frame(width: side, height: side)
                     .clipShape(RoundedRectangle(cornerRadius: 5.6))
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
                 if let title = preview?.title {
                     Text(title).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink).lineLimit(1)
+                }
+                if let description = preview?.description {
+                    Text(description).font(.lexend(12.8)).foregroundStyle(theme.ink).lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(url.host ?? "").font(.lexend(12.5)).foregroundStyle(theme.muted).lineLimit(1)
                     .environment(\.layoutDirection, .leftToRight)

@@ -6,6 +6,11 @@
 import Foundation
 import SocialHubKit
 import UniformTypeIdentifiers
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
 
 enum ShareLoadError: Error {
     case tooLarge(String)
@@ -17,6 +22,7 @@ enum ShareItemLoader {
     static func load(_ items: [NSExtensionItem], into folder: URL) async throws -> IncomingShare {
         var raw: [RawSharedItem] = []
         var title: String?
+        var linkThumbnail: String?
         var index = 0
         for item in items {
             if title == nil {
@@ -27,13 +33,36 @@ enum ShareItemLoader {
                 if let value = try await read(provider, index: index, into: folder) {
                     raw.append(value)
                     index += 1
+                    // A web link's page picture as the sharing app shows it (Safari): the card's
+                    // thumbnail, made here so nothing is fetched for it.
+                    if case .url = value, linkThumbnail == nil { linkThumbnail = await previewThumbnail(provider) }
                 }
             }
         }
         // A text item that equals the title (some hosts send both) is dropped by the parser.
-        let share = ShareIntake.parse(raw, title: title)
+        var share = ShareIntake.parse(raw, title: title)
         guard !share.isEmpty else { throw ShareLoadError.unreadable }
+        if share.url != nil { share.linkThumbnail = linkThumbnail }
         return share
+    }
+
+    /// The provider's preview picture, if the host app offers one within 3 seconds.
+    private static func previewThumbnail(_ provider: NSItemProvider) async -> String? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
+            let once = ResumeOnce(continuation)
+            provider.loadPreviewImage(options: [:]) { item, _ in once.resume(thumbnail(item)) }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3) { once.resume(nil) }
+        }
+    }
+
+    private static func thumbnail(_ item: NSSecureCoding?) -> String? {
+        if let data = item as? Data { return LinkThumbnail.make(data) }
+        #if canImport(UIKit)
+        if let image = (item as? UIImage)?.cgImage { return LinkThumbnail.make(image) }
+        #else
+        if let image = (item as? NSImage)?.cgImage(forProposedRect: nil, context: nil, hints: nil) { return LinkThumbnail.make(image) }
+        #endif
+        return nil
     }
 
     private static func read(_ provider: NSItemProvider, index: Int, into folder: URL) async throws -> RawSharedItem? {
@@ -114,5 +143,21 @@ enum ShareItemLoader {
         try? FileManager.default.removeItem(at: target)
         try FileManager.default.copyItem(at: url, to: target)
         return .file(name: name, typeIdentifiers: types, byteCount: size, path: path)
+    }
+}
+
+/// Resumes a continuation once: whichever of the answer and the time limit comes first.
+private final class ResumeOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<String?, Never>?
+
+    init(_ continuation: CheckedContinuation<String?, Never>) { self.continuation = continuation }
+
+    func resume(_ value: String?) {
+        lock.lock()
+        let waiting = continuation
+        continuation = nil
+        lock.unlock()
+        waiting?.resume(returning: value)
     }
 }

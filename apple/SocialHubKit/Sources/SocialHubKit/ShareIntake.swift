@@ -34,12 +34,17 @@ public struct IncomingShare: Codable, Equatable, Sendable {
     public var text: String?
     public var url: URL?
     public var files: [IncomingShareFile]
+    /// The link's preview picture as the sharing app gave it (Safari's page image), already a
+    /// small JPEG for the card (base64, `ChatLinkPreview.thumbnail`). Made on this device.
+    public var linkThumbnail: String?
 
-    public init(title: String? = nil, text: String? = nil, url: URL? = nil, files: [IncomingShareFile] = []) {
+    public init(title: String? = nil, text: String? = nil, url: URL? = nil, files: [IncomingShareFile] = [],
+                linkThumbnail: String? = nil) {
         self.title = title
         self.text = text
         self.url = url
         self.files = files
+        self.linkThumbnail = linkThumbnail
     }
 
     public var isEmpty: Bool { url == nil && (text ?? "").isEmpty && files.isEmpty }
@@ -69,16 +74,42 @@ public struct IncomingShare: Codable, Equatable, Sendable {
         if let url, !parts.contains(where: { $0.contains(url.absoluteString) }) { parts.append(url.absoluteString) }
         return parts.joined(separator: "\n")
     }
+
+    /// What a share sends to a chat, in order: the person's message and the shared text, the link
+    /// as its own message (so its card shows; web `chatShareParts`), then the files. With files
+    /// the link goes in their caption instead.
+    public func chatParts(message: String?, hasFiles: Bool) -> (text: String, link: URL?) {
+        let message = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard let url, !hasFiles else {
+            return ([message, composedText].filter { !$0.isEmpty }.joined(separator: "\n"), nil)
+        }
+        // Hosts often repeat the link in the text: it goes once, as the card's message.
+        let shared = (text ?? "").replacingOccurrences(of: url.absoluteString, with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return ([message, shared].filter { !$0.isEmpty }.joined(separator: "\n"), url)
+    }
+
+    /// The card the sharing app already gave: its title and preview picture.
+    public var sharedLinkPreview: ChatLinkPreview? {
+        ChatLinkPreview(title: title, thumbnail: linkThumbnail)
+    }
 }
 
 /// Where the person sends a share.
 public enum ShareDestination: Codable, Equatable, Sendable {
-    /// A chat (1:1, group or community channel), with an optional message.
-    case chat(id: String, message: String?)
+    /// A chat (1:1, group or community channel), with an optional message and a voice message
+    /// recorded in the sheet (the file's name in the share's folder).
+    case chat(id: String, message: String?, voice: String? = nil)
     /// The post composer, prefilled; the audience is chosen there.
     case post
     /// The event composer, prefilled from the link (title, date and place read on this device).
     case event
+
+    /// The voice message's file name in the share's folder, if one was recorded.
+    public var voice: String? {
+        if case let .chat(_, _, voice) = self { return voice }
+        return nil
+    }
 }
 
 /// A finished choice in the extension, handed to the app.
@@ -262,7 +293,7 @@ public enum EventLinks {
 // MARK: Chats in the share sheet
 
 /// A chat the share sheet can send to. The app writes these (sealed, ShareInbox) for the
-/// extension; names stay on this device.
+/// extension; names and pictures stay on this device.
 public struct ShareTarget: Codable, Equatable, Sendable, Identifiable {
     public enum Kind: String, Codable, Sendable { case direct, group, channel }
     public var id: String
@@ -272,19 +303,34 @@ public struct ShareTarget: Codable, Equatable, Sendable, Identifiable {
     public var subtitle: String?
     /// The person in a 1:1 chat (generated avatar seed).
     public var personId: String?
+    /// The chat's picture as this device already shows it (a small JPEG): the person's profile
+    /// picture or the group's photo. Nil: the generated avatar.
+    public var avatar: Data?
 
-    public init(id: String, title: String, kind: Kind, subtitle: String? = nil, personId: String? = nil) {
+    public init(id: String, title: String, kind: Kind, subtitle: String? = nil, personId: String? = nil, avatar: Data? = nil) {
         self.id = id
         self.title = title
         self.kind = kind
         self.subtitle = subtitle
         self.personId = personId
+        self.avatar = avatar
     }
 
-    /// The chats in the app's list order (most recent first): only chats this device can send
-    /// to (not enrolling, not pending groups, not requests, not archived).
-    public static func from(_ chats: [Conversation]) -> [ShareTarget] {
-        chats.compactMap { chat in
+    /// Every chat this device can send to (not enrolling, not pending groups, not requests, not
+    /// archived) in one list, most recent message first (pinning doesn't apply here); chats
+    /// without messages come last (web `shareTargets`).
+    public static func from(_ chats: [Conversation], activity: (Conversation) -> Date? = ChatActions.activity) -> [ShareTarget] {
+        let ordered = chats.enumerated().map { ($0.offset, $0.element, activity($0.element)) }
+            .sorted { a, b in
+                switch (a.2, b.2) {
+                case let (x?, y?) where x != y: return x > y
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return a.0 < b.0
+                }
+            }
+            .map(\.1)
+        return ordered.compactMap { chat in
             guard chat.enrolling != true, chat.group?.pending != true, chat.request == nil,
                   chat.archived != true, !chat.personIds.isEmpty || chat.community != nil else { return nil }
             let kind: Kind = chat.community != nil ? .channel : GroupChats.isGroup(chat) ? .group : .direct
@@ -295,27 +341,10 @@ public struct ShareTarget: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
-/// The sheet's chat list: suggested on top (the chat the system suggested, then the most recent
-/// few), the rest as recent; a search covers every chat.
+/// The sheet's one list (web `shareList`): every chat in order, or the ones matching the search.
 public enum ShareTargetList {
-    public static let suggestedCount = 4
-
-    public struct Sections: Equatable, Sendable {
-        public var suggested: [ShareTarget]
-        public var recent: [ShareTarget]
-    }
-
-    public static func sections(_ targets: [ShareTarget], suggestedChat: String? = nil, query: String = "") -> Sections {
+    public static func list(_ targets: [ShareTarget], query: String = "") -> [ShareTarget] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !query.isEmpty {
-            return Sections(suggested: [], recent: targets.filter { SearchText.matches(query, $0.title, $0.subtitle) })
-        }
-        var suggested: [ShareTarget] = []
-        if let suggestedChat, let first = targets.first(where: { $0.id == suggestedChat }) { suggested.append(first) }
-        for target in targets where suggested.count < suggestedCount && !suggested.contains(where: { $0.id == target.id }) {
-            suggested.append(target)
-        }
-        let shown = Set(suggested.map(\.id))
-        return Sections(suggested: suggested, recent: targets.filter { !shown.contains($0.id) })
+        return query.isEmpty ? targets : targets.filter { SearchText.matches(query, $0.title, $0.subtitle) }
     }
 }

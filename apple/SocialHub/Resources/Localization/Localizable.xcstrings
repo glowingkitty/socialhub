@@ -90785,23 +90785,6 @@
         }
       }
     },
-    "shareIn.recent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recent chats"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Letzte Chats"
-          }
-        }
-      }
-    },
     "shareIn.search": {
       "extractionState": "manual",
       "localizations": {
@@ -90900,23 +90883,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Öffne SocialHub und melde dich an, um zu teilen."
-          }
-        }
-      }
-    },
-    "shareIn.suggested": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suggested"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorschläge"
           }
         }
       }

@@ -4,8 +4,6 @@
   "toPost": "New post",
   "toEvent": "New event",
   "a11yDestinations": "Where to share",
-  "suggested": "Suggested",
-  "recent": "Recent chats",
   "search": "Search chats, groups and channels",
   "noResults": "No chats match “{query}”.",
   "noChats": "No chats yet.",

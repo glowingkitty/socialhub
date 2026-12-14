@@ -17,6 +17,7 @@ export default function ChatLinkCard({ text, preview, draft = false }: Props) {
     {image && <img className="chat-link-thumbnail" src={image} alt="" draggable={false} />}
     <span className="chat-link-text">
       {preview?.title && <span className="chat-link-title" dir="auto">{preview.title}</span>}
+      {preview?.description && <span className="chat-link-description" dir="auto">{preview.description}</span>}
       <span className="chat-link-domain" dir="ltr">{url.hostname}</span>
     </span>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

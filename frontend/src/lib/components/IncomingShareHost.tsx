@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { chatListOrder } from "#lib/chat-actions";
+import { chatActivity } from "#lib/chat-actions";
+import { groupAvatar } from "#lib/group-chats";
 import { demo, notify } from "#lib/demo";
 import { t } from "#lib/i18n";
 import { openPanel } from "#lib/panels";
 import { usePage } from "#lib/router";
 import { useStore } from "#lib/store";
 import {
-  composedText, isEmptyShare, queueChatShare, shareTargets, takeCachedShare, type IncomingShare,
+  chatShareParts, composedText, isEmptyShare, queueChatShare, shareTargets, takeCachedShare, type IncomingShare,
 } from "#lib/share-intake";
 import BottomSheet from "./BottomSheet";
 import EventComposer from "./EventComposer";
@@ -51,7 +52,7 @@ export default function IncomingShareHost() {
     }, () => notify(t("shareIn.readFailed")));
   }, [id]);
 
-  const targets = useMemo(() => shareTargets(chatListOrder(demo.conversations)), [share, demo.conversations]);
+  const targets = useMemo(() => shareTargets(demo.conversations, { activity: chatActivity, groupPicture: groupAvatar }), [share, demo.conversations]);
   if (!share) return null;
   const close = () => setShare(undefined);
   const text = composedText(share);
@@ -72,8 +73,10 @@ export default function IncomingShareHost() {
   return (
     <ShareIncomingSheet share={share} targets={targets} onClose={close}
       onPost={() => setStep("post")} onEvent={() => setStep("event")}
-      onChat={(chatId, message) => {
-        queueChatShare(chatId, [message, text].filter(Boolean).join("\n"), share.files.map(({ file }) => file));
+      onChat={(chatId, message, voice) => {
+        const files = share.files.map(({ file }) => file);
+        const parts = chatShareParts(share, message, files.length > 0);
+        queueChatShare({ chatId, text: parts.text, files, link: parts.link, voice });
         close();
         void openPanel({ kind: "chat", id: chatId });
       }} />

@@ -28,19 +28,61 @@ async function share(page: Page, fields: Record<string, string>, files: { name: 
 // A generated 1×1 PNG (no external media).
 const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
-test("a shared link goes to a chat found by search, with a message", async ({ page }) => {
+/** A microphone made of an oscillator, so headless browsers can record (as chat-files.spec.ts). */
+async function fakeMicrophone(page: Page) {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      const dest = ctx.createMediaStreamDestination();
+      osc.frequency.value = 220;
+      osc.connect(dest);
+      osc.start();
+      return dest.stream;
+    };
+  });
+}
+
+test("a shared link goes to a chat found by search, with a message, and arrives with its card", async ({ page }) => {
   const sheet = await share(page, { title: "Balcony tomatoes", url: "https://example.org/balcony-tomatoes" });
   await expect(sheet.getByText("Balcony tomatoes")).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Chat", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // One list (no separate suggested or recent sections); nothing to send before a chat is chosen.
+  await expect(sheet.getByRole("heading", { name: "Suggested" })).toHaveCount(0);
+  await expect(sheet.getByRole("list", { name: "Search chats, groups and channels" })).toHaveCount(1);
+  await expect(sheet.getByRole("button", { name: "Send", exact: true })).toHaveCount(0);
   await sheet.getByRole("searchbox", { name: "Search chats, groups and channels" }).fill("christ");
   await sheet.getByRole("button", { name: /^Christopher, / }).click();
-  await sheet.getByRole("textbox", { name: "Add a message (optional)" }).fill("Look at this");
-  await sheet.getByRole("button", { name: "Send", exact: true }).click();
+  // Chosen: the message, the microphone and Send sit in the sheet's footer.
+  const footer = sheet.locator(".bottom-sheet-footer");
+  await expect(footer.getByRole("button", { name: "Record a voice message" })).toBeVisible();
+  await footer.getByRole("textbox", { name: "Add a message (optional)" }).fill("Look at this");
+  await expect(footer.getByRole("button", { name: "Record a voice message" })).toHaveCount(0);
+  await footer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(sheet).toBeHidden();
   const chat = page.getByRole("region", { name: "Conversation with Christopher", exact: true });
   const log = chat.getByRole("log", { name: "Messages" });
   await expect(log).toContainText("Look at this");
-  await expect(log).toContainText("example.org/balcony-tomatoes");
+  // The link is its own message with the card the sharing app's title made on this device.
+  const card = log.locator('[data-component="ChatLinkCard"]').last();
+  await expect(card).toContainText("Balcony tomatoes");
+  await expect(card).toContainText("example.org");
+});
+
+test("a voice message recorded in the share sheet is sent to the chat", async ({ page }) => {
+  await fakeMicrophone(page);
+  const sheet = await share(page, { title: "Balcony tomatoes", url: "https://example.org/balcony-tomatoes" });
+  await sheet.getByRole("searchbox", { name: "Search chats, groups and channels" }).fill("christ");
+  await sheet.getByRole("button", { name: /^Christopher, / }).click();
+  await sheet.getByRole("button", { name: "Record a voice message" }).click();
+  const timer = sheet.getByRole("timer", { name: "Recording time" });
+  await expect(timer).toHaveText(/0:0[1-9]/, { timeout: 10_000 });
+  await expect(sheet.getByRole("button", { name: "Cancel recording" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(sheet).toBeHidden();
+  const log = page.getByRole("region", { name: "Conversation with Christopher", exact: true }).getByRole("log", { name: "Messages" });
+  await expect(log.locator(".cf-voice").last()).toBeVisible({ timeout: 10_000 });
+  await expect(log.locator('[data-component="ChatLinkCard"]').last()).toContainText("Balcony tomatoes");
 });
 
 test("a search with no match says so", async ({ page }) => {

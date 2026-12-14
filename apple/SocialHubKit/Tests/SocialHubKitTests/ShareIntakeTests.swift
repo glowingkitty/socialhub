@@ -133,18 +133,52 @@ final class ShareIntakeTests: XCTestCase {
         XCTAssertEqual(targets[2].subtitle, "Berlin Makers")
     }
 
-    func testSuggestedFirstThenRecentAndSearchCoversAll() {
-        let targets = (1...8).map { ShareTarget(id: "c\($0)", title: "Chat \($0)", kind: .direct) }
-            + [ShareTarget(id: "m", title: "General", kind: .channel, subtitle: "Café Makers")]
-        let plain = ShareTargetList.sections(targets)
-        XCTAssertEqual(plain.suggested.map(\.id), ["c1", "c2", "c3", "c4"])
-        XCTAssertEqual(plain.recent.map(\.id), ["c5", "c6", "c7", "c8", "m"])
-        let suggested = ShareTargetList.sections(targets, suggestedChat: "c7")
-        XCTAssertEqual(suggested.suggested.map(\.id), ["c7", "c1", "c2", "c3"])
-        XCTAssertFalse(suggested.recent.contains { $0.id == "c7" })
-        let search = ShareTargetList.sections(targets, suggestedChat: "c7", query: " cafe ")
-        XCTAssertEqual(search.suggested, [])
-        XCTAssertEqual(search.recent.map(\.id), ["m"])
+    func testOneListMostRecentFirstAndSearchCoversAll() {
+        let times: [String: Date] = ["a": Date(timeIntervalSince1970: 10), "b": Date(timeIntervalSince1970: 30),
+                                     "m": Date(timeIntervalSince1970: 20)]
+        var pinned = chat("a", "Ana", people: ["ana"])
+        pinned.pinned = true
+        let targets = ShareTarget.from([
+            pinned,
+            chat("b", "Ben", people: ["ben"]),
+            chat("c", "New chat", people: ["cy"]),
+            chat("m", "General", people: [], community: ChatCommunity(id: "k", title: "Café Makers")),
+        ], activity: { times[$0.id] })
+        XCTAssertEqual(targets.map(\.id), ["b", "m", "a", "c"])
+        XCTAssertEqual(ShareTargetList.list(targets).count, 4)
+        XCTAssertEqual(ShareTargetList.list(targets, query: " cafe ").map(\.id), ["m"])
+    }
+
+    // MARK: Links to chats (same cases as the web's share-intake.spec.ts)
+
+    func testASharedLinkGoesAsItsOwnMessageWithTheSharingAppsTitle() {
+        let url = URL(string: "https://www.youtube.com/watch?v=abc")!
+        let share = IncomingShare(title: " A  talk ", text: "Watch \(url.absoluteString)", url: url)
+        let parts = share.chatParts(message: " Look ", hasFiles: false)
+        XCTAssertEqual(parts.text, "Look\nWatch")
+        XCTAssertEqual(parts.link, url)
+        XCTAssertEqual(share.sharedLinkPreview?.title, "A talk")
+        XCTAssertNil(IncomingShare(url: url).sharedLinkPreview)
+        let withFiles = IncomingShare(title: "T", url: url).chatParts(message: "Hi", hasFiles: true)
+        XCTAssertEqual(withFiles.text, "Hi\n\(url.absoluteString)")
+        XCTAssertNil(withFiles.link)
+    }
+
+    func testLinkPreviewCleansTextAndFillsGaps() {
+        let long = String(repeating: "word ", count: 100)
+        let page = ChatLinkPreview(title: "Page title", thumbnail: "abc", description: " Line\none \(long)")!
+        XCTAssertTrue(page.description!.hasPrefix("Line one word"))
+        XCTAssertEqual(page.description!.count, ChatLinkPreview.maxDescription)
+        XCTAssertNil(ChatLinkPreview(title: "  ", thumbnail: nil, description: "Only this"))
+        let merged = ChatLinkPreview(title: "Shared title", thumbnail: nil)!.filled(from: page)
+        XCTAssertEqual(merged.title, "Shared title")
+        XCTAssertEqual(merged.thumbnail, "abc")
+        XCTAssertEqual(ChatLinkPreview(wire: merged.wire)?.description, page.description)
+    }
+
+    func testOldChatDestinationsStillDecode() throws {
+        let old = Data(#"{"chat":{"id":"c1","message":"hi"}}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(ShareDestination.self, from: old), .chat(id: "c1", message: "hi", voice: nil))
     }
 
     #if canImport(CryptoKit)

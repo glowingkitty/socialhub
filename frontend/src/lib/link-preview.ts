@@ -67,9 +67,18 @@ export async function fetchLinkPreview(url: URL, cancellation: AbortSignal): Pro
   const meta = (key: string) => content.querySelector(`meta[property="${key}" i], meta[name="${key}" i]`)?.getAttribute("content")?.trim();
   const found = meta("og:title") || meta("twitter:title") || content.querySelector("title")?.textContent?.trim();
   const title = found ? [...found.replace(/\s+/gu, " ")].slice(0, 160).join("") : undefined;
+  const summary = meta("og:description") || meta("twitter:description") || meta("description");
+  const description = summary ? [...summary.replace(/\s+/gu, " ").trim()].slice(0, 240).join("") || undefined : undefined;
   const image = meta("og:image") || meta("twitter:image");
   const imageUrl = image ? URL.parse(image, url) : undefined;
   const picture = imageUrl ? await previewBytes(imageUrl, 1024 * 1024, /^image\/(?:jpeg|png|webp)$/i, signal)
     .then((blob) => blob && thumbnail(blob)).catch(() => undefined) : undefined;
-  if (!cancellation.aborted && (title || picture)) return { title, thumbnail: picture };
+  if (!cancellation.aborted && (title || picture)) return { title, thumbnail: picture, ...(description ? { description } : {}) };
+}
+
+/** A shared link's card from the page, when this browser may read it (no error if not). */
+export async function shareLinkPreview(link: string): Promise<LinkPreview | undefined> {
+  const url = standaloneChatLink(link);
+  if (!url || !canFetchLinkPreview(url)) return;
+  return fetchLinkPreview(url, AbortSignal.timeout(4000)).catch(() => undefined);
 }

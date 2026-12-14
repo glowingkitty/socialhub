@@ -5234,14 +5234,12 @@ export interface MessageParams {
   "shareIn.opening": undefined;
   "shareIn.postHint": undefined;
   "shareIn.readFailed": undefined;
-  "shareIn.recent": undefined;
   "shareIn.search": undefined;
   "shareIn.sendFailed": { "name": string | number };
   "shareIn.sending": undefined;
   "shareIn.sentTo": { "name": string | number };
   "shareIn.sharedFromApp": undefined;
   "shareIn.signedOut": undefined;
-  "shareIn.suggested": undefined;
   "shareIn.title": undefined;
   "shareIn.toChat": undefined;
   "shareIn.toEvent": undefined;

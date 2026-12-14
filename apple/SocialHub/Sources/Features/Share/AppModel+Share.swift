@@ -45,7 +45,7 @@ extension AppModel {
         guard !ProcessInfo.processInfo.arguments.contains("-SHUITest"),
               guest.isLive, guest.live?.isSignedIn == true,
               let inbox = ShareContainer.inbox(creatingKey: true) else { return }
-        try? inbox.writeTargets(appLock.settings.enabled ? [] : ShareTarget.from(state.conversations))
+        try? inbox.writeTargets(appLock.settings.enabled ? [] : shareTargets)
     }
 
     /// Sign-out and device wipe: the key, the chat list and every unfinished share.
@@ -74,7 +74,7 @@ extension AppModel {
             }
             for request in pending {
                 guard inbox.read(request.id) != nil else { continue } // taken by an earlier pass
-                let files = loadSharedFiles(request.share, folder: inbox.folder(request.id))
+                let files = loadSharedFiles(request.share, folder: inbox.folder(request.id), voice: request.destination.voice)
                 inbox.remove(request.id)
                 withdrawShareNotice(request.id)
                 await finishShare(request.share, destination: request.destination, files: files)
@@ -94,9 +94,21 @@ extension AppModel {
         var file: IncomingShareFile
         var data: Data?
         var videoURL: URL?
+        /// A voice message recorded in the sheet (sent as a voice message, not as a file).
+        var voice: ChatFileUpload?
     }
 
-    func loadSharedFiles(_ share: IncomingShare, folder: URL) -> [LoadedSharedFile] {
+    func loadSharedFiles(_ share: IncomingShare, folder: URL, voice: String? = nil) -> [LoadedSharedFile] {
+        var loaded = loadSharedFileItems(share, folder: folder)
+        if let voice, !voice.contains("/"), !voice.contains(".."),
+           let upload = try? VoiceRecorder.prepare(folder.appendingPathComponent(voice), fallback: 0) {
+            loaded.append(LoadedSharedFile(file: IncomingShareFile(name: voice, kind: .file, mimeType: "audio/mp4",
+                                                                   byteCount: upload.data.count, path: voice), voice: upload))
+        }
+        return loaded
+    }
+
+    private func loadSharedFileItems(_ share: IncomingShare, folder: URL) -> [LoadedSharedFile] {
         share.files.compactMap { file in
             guard !file.path.hasPrefix("/"), !file.path.split(separator: "/").contains("..") else { return nil }
             let url = folder.appendingPathComponent(file.path)
@@ -114,8 +126,9 @@ extension AppModel {
 
     func finishShare(_ share: IncomingShare, destination: ShareDestination, files: [LoadedSharedFile]) async {
         switch destination {
-        case let .chat(id, message):
-            await sendShare(share, message: message, files: files, to: id)
+        case let .chat(id, message, _):
+            await sendShare(share, message: message, files: files.filter { $0.voice == nil },
+                            voice: files.lazy.compactMap(\.voice).first, to: id)
         case .post:
             var sources: [PostAttachSource] = []
             for item in files {
@@ -136,13 +149,12 @@ extension AppModel {
         }
     }
 
-    private func sendShare(_ share: IncomingShare, message: String?, files: [LoadedSharedFile], to chatId: String) async {
+    private func sendShare(_ share: IncomingShare, message: String?, files: [LoadedSharedFile], voice: ChatFileUpload?,
+                           to chatId: String) async {
         guard let chat = state.conversations.first(where: { $0.id == chatId }) else {
             notify(L10n.Common.errorGeneric)
             return
         }
-        let text = [message?.trimmingCharacters(in: .whitespacesAndNewlines), share.composedText]
-            .compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: "\n\n")
         var sources: [PostAttachSource] = []
         var attachments: [ChatFileUpload] = []
         for item in files {
@@ -162,31 +174,50 @@ extension AppModel {
                 attachments.append(await DocumentAttachment.prepare(upload))
             }
         }
+        let parts = share.chatParts(message: message, hasFiles: !sources.isEmpty || !attachments.isEmpty)
+        // Built on this device before anything is sent: the sharing app's title and picture, then
+        // the page as this device reads it (LinkPresentation, then the core's reader).
+        let preview = await parts.link.flatMap { link in await LinkCardBuilder.card(for: link, shared: share.sharedLinkPreview) }
         select(.chats)
         openChat(chatId)
         if sources.isEmpty && attachments.isEmpty {
-            guard !text.isEmpty else { return }
-            sendChatMessage(text, in: chatId)
+            if !parts.text.isEmpty { sendChatMessage(parts.text, in: chatId) }
         } else {
             // Photos and videos go first, at most the chat's limit per message; files after them.
             let limit = ChatMediaLogic.maxItems
-            sendChatMedia(text, sources: Array(sources.prefix(limit)),
+            sendChatMedia(parts.text, sources: Array(sources.prefix(limit)),
                           attachments: Array(attachments.prefix(max(0, limit - min(sources.count, limit)))), in: chatId)
             donateContactInteraction(chatId: chatId)
             donateGroupInteraction(chatId: chatId)
         }
+        if let link = parts.link { sendChatMessage(link.absoluteString, in: chatId, linkPreview: preview) }
+        if let voice { sendChatMedia("", sources: [], attachments: [voice], in: chatId) }
         notify(L10n.ShareIn.sentTo(name: chat.title))
     }
 
     // MARK: In-app sheet
 
-    /// The sheet's chats: every chat this device can send to, in the list's order.
-    var shareTargets: [ShareTarget] { ShareTarget.from(state.conversations) }
+    /// The sheet's chats: every chat this device can send to, most recent message first, with the
+    /// picture this device already shows for it (a small JPEG; sealed with the share key in the
+    /// App Group for the extension, which has no account database).
+    var shareTargets: [ShareTarget] {
+        let chats = Dictionary(state.conversations.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ShareTarget.from(state.conversations).enumerated().map { index, target in
+            var target = target
+            if index < Self.shareTargetPictures, target.kind != .channel, let chat = chats[target.id] {
+                target.avatar = widgetChatPicture(chat)
+            }
+            return target
+        }
+    }
+
+    /// Pictures for the most recent chats (older ones still show their generated avatar).
+    private static let shareTargetPictures = 300
 
     func completeInAppShare(_ destination: ShareDestination) {
         guard let current = inAppShare else { return }
         inAppShare = nil
-        let files = current.folder.map { loadSharedFiles(current.share, folder: $0) } ?? []
+        let files = current.folder.map { loadSharedFiles(current.share, folder: $0, voice: destination.voice) } ?? []
         Task { await finishShare(current.share, destination: destination, files: files) }
     }
 

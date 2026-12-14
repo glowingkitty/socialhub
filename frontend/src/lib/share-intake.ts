@@ -6,7 +6,8 @@
  * Apple counterpart: apple/SocialHubKit/Sources/SocialHubKit/ShareIntake.swift.
  */
 import { matchesSearch } from "./search-text";
-import type { Conversation } from "./types";
+import type { PreparedChatFile } from "./chat-files";
+import type { Conversation, LinkPreview } from "./types";
 
 export type SharedItemKind = "link" | "text" | "image" | "video" | "pdf" | "file";
 
@@ -154,11 +155,24 @@ export interface ShareTarget {
   /** Community name for a channel. */
   subtitle?: string;
   personId?: string;
+  /** A group's picture (its photo, else its generated avatar). People use their profile picture. */
+  avatar?: string;
 }
 
-/** The chats in list order that this browser can send to (not enrolling, pending, requests or archived). */
-export function shareTargets(chats: Conversation[]): ShareTarget[] {
-  return chats.flatMap((chat): ShareTarget[] => {
+interface TargetOptions {
+  /** The chat's last message time (ms), for "most recent first"; undefined: no messages yet. */
+  activity?: (chat: Conversation) => number | undefined;
+  groupPicture?: (chat: Conversation) => string;
+}
+
+/**
+ * Every chat this browser can send to (not enrolling, pending, requests or archived) in one list,
+ * most recent message first (pinning doesn't apply here); chats without messages come last.
+ */
+export function shareTargets(chats: Conversation[], options: TargetOptions = {}): ShareTarget[] {
+  const keyed = chats.map((chat, index) => ({ chat, index, at: options.activity?.(chat) ?? -Infinity }));
+  if (options.activity) keyed.sort((a, b) => b.at - a.at || a.index - b.index);
+  return keyed.flatMap(({ chat }): ShareTarget[] => {
     if (chat.enrolling || chat.group?.pending || chat.request || chat.archived
       || (!chat.personIds.length && !chat.community)) return [];
     const kind = chat.community ? "channel" : chat.group || chat.personIds.length > 1 ? "group" : "direct";
@@ -166,24 +180,14 @@ export function shareTargets(chats: Conversation[]): ShareTarget[] {
       id: chat.id, title: chat.title, kind,
       ...(chat.community ? { subtitle: chat.community.title } : {}),
       ...(kind === "direct" ? { personId: chat.personIds[0] } : {}),
+      ...(kind === "group" && options.groupPicture ? { avatar: options.groupPicture(chat) } : {}),
     }];
   });
 }
 
-export const SUGGESTED_COUNT = 4;
-
-/** Suggested on top (the suggested chat, then the most recent), the rest as recent; a search covers all. */
-export function shareSections(targets: ShareTarget[], suggestedChat?: string, query = "") {
-  if (query.trim()) return { suggested: [] as ShareTarget[], recent: targets.filter((target) => matchesSearch(query, target.title, target.subtitle)) };
-  const suggested: ShareTarget[] = [];
-  const first = suggestedChat ? targets.find((target) => target.id === suggestedChat) : undefined;
-  if (first) suggested.push(first);
-  for (const target of targets) {
-    if (suggested.length >= SUGGESTED_COUNT) break;
-    if (!suggested.some((entry) => entry.id === target.id)) suggested.push(target);
-  }
-  const shown = new Set(suggested.map(({ id }) => id));
-  return { suggested, recent: targets.filter((target) => !shown.has(target.id)) };
+/** The sheet's one list: every chat in order, or the ones matching the search. */
+export function shareList(targets: ShareTarget[], query = ""): ShareTarget[] {
+  return query.trim() ? targets.filter((target) => matchesSearch(query, target.title, target.subtitle)) : targets;
 }
 
 // The share target's cache (static/reminder-sw.js)
@@ -205,10 +209,23 @@ export async function takeCachedShare(id: string): Promise<IncomingShare | undef
 
 // Hand-over to the chat screen: it sends through its own pipeline (the same as its composer).
 
-let pendingChatShare: { chatId: string; text: string; files: File[] } | undefined;
+/** A link shared on its own goes as its own message with its card (title from the sharing app). */
+export interface SharedLink { url: string; preview?: LinkPreview }
 
-export function queueChatShare(chatId: string, text: string, files: File[]) {
-  pendingChatShare = { chatId, text, files };
+export interface ChatShare {
+  chatId: string;
+  /** The person's message and the shared text (and the link when files go along), sent first. */
+  text: string;
+  files: File[];
+  link?: SharedLink;
+  /** A voice message recorded in the share sheet. */
+  voice?: PreparedChatFile;
+}
+
+let pendingChatShare: ChatShare | undefined;
+
+export function queueChatShare(share: ChatShare) {
+  pendingChatShare = share;
 }
 
 /** The chat screen takes the share queued for this chat (once). */
@@ -217,4 +234,17 @@ export function takeChatShare(chatId: string) {
   const share = pendingChatShare;
   pendingChatShare = undefined;
   return share;
+}
+
+/**
+ * What a share sends to a chat, in order: the person's message, the shared text, the link as its
+ * own message (so its card can show, built on this device from what the sharing app gave), then
+ * the files; with files the link goes in their caption instead.
+ */
+export function chatShareParts(share: Pick<IncomingShare, "title" | "text" | "url">, message: string, hasFiles: boolean) {
+  if (!share.url || hasFiles) return { text: [message.trim(), composedText(share as IncomingShare)].filter(Boolean).join("\n"), link: undefined };
+  // Hosts often repeat the link in the text: it goes once, as the card's message.
+  const text = [message.trim(), share.text?.replace(share.url, "").trim()].filter(Boolean).join("\n");
+  const title = share.title?.trim();
+  return { text, link: { url: share.url, preview: title ? { title: [...title.replace(/\s+/gu, " ")].slice(0, 160).join("") } : undefined } };
 }

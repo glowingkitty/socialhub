@@ -182,7 +182,7 @@ export interface MessageExpiry {
 }
 export interface MessageReaction { emoji: string; people: { id: string; name: string }[]; mine: boolean }
 /** Metadata and JPEG bytes, obtained by the sender and included in the encrypted chat body. */
-export interface LinkPreview { title?: string; thumbnail?: string }
+export interface LinkPreview { title?: string; thumbnail?: string; /** The page's summary (≤240 characters); the domain comes from the message's link. */ description?: string }
 export type MessageAction =
   | { kind: "edit"; message: string; text: string }
   | { kind: "delete" | "open_media" | "close_media"; message: string }

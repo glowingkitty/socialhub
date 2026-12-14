@@ -27,6 +27,8 @@ final class ShareExtensionModel {
     var busy = true
     var status: String?
     var loaded = false
+    /// The share's folder in the App Group (files and a recorded voice message).
+    var folder: URL?
     let id = UUID()
     var inbox: ShareInbox?
 }
@@ -41,7 +43,7 @@ struct ShareExtensionRoot: View {
         Group {
             if model.loaded {
                 ShareSheetView(share: model.share, targets: model.targets, suggestedChat: model.suggestedChat,
-                               blocked: model.blocked, busy: model.busy, status: model.status, finish: finish, close: close)
+                               voiceFolder: model.folder, blocked: model.blocked, busy: model.busy, status: model.status, finish: finish, close: close)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -104,6 +106,7 @@ final class ShareViewController: PlatformViewController {
         do {
             let folder = try inbox.prepare(model.id)
             model.share = try await ShareItemLoader.load(items, into: folder)
+            model.folder = folder
         } catch ShareLoadError.tooLarge(let name) {
             inbox.remove(model.id)
             model.blocked = L10n.ShareIn.tooLarge(name: name)

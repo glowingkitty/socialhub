@@ -35,6 +35,17 @@ a.chat-link-card:active { transform: scale(0.98); }
 }
 .chat-link-title { font-size: 0.9rem; font-weight: 650; }
 .chat-link-domain { font-size: 0.78rem; color: var(--muted); }
+.chat-link-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.chat-link-card:has(.chat-link-description) .chat-link-thumbnail { width: 3.6rem; height: 3.6rem; }
 .chat-link-draft {
   display: flex;
   align-items: center;
