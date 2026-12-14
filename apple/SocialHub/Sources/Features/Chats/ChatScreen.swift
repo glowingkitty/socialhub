@@ -1536,8 +1536,10 @@ struct MessageBubble: View {
             GridRow {
                 HStack(alignment: leftReadAloud ? .bottom : .center, spacing: 4) {
                     if leftReadAloud {
-                        // Reserve space for the leading tap target even in a one-word bubble.
-                        Color.clear.frame(width: ReadAloudMessageButton.minimumTapSize, height: ReadAloudMessageButton.minimumTapSize)
+                        // Reserve the leading tap target plus a clear gap before the time, even in a one-word bubble
+                        // (web `.bubble-footer > .read-aloud-app-play` margin).
+                        Color.clear.frame(width: ReadAloudMessageButton.minimumTapSize + ReadAloudMessageButton.timeGap,
+                                          height: ReadAloudMessageButton.minimumTapSize)
                             .accessibilityHidden(true)
                     }
                     // Disappearing messages (docs/specs/disappearing-messages.md): the timer glyph.

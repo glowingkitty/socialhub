@@ -26,6 +26,8 @@ struct ReadAloudMessageButton: View {
     let action: () -> Void
 
     static let minimumTapSize: CGFloat = 44
+    /// Space between the leading control and the sent time (web: 1rem).
+    static let timeGap: CGFloat = 16
 
     private var label: String {
         if let progress { return L10n.Voice.speechDownloadProgress(percent: Int((progress.fraction * 100).rounded())) }

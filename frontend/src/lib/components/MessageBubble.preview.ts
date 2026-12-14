@@ -21,6 +21,7 @@ export const variants = {
   fullText: longText,
   summary: { ...longText, suppliedSummary: ['Friday’s workshop moves to the big room.', 'Bring the lamp and soldering station.', 'Setup starts at five.'] },
   older: { message: oldMessage, own: false },
+  shortOlder: { message: { id: 'short-old', authorId: 'lena', text: 'Hi!', time: '10:24', sentAt: '2026-10-23T09:30:00Z' }, own: false },
   deleted: { message: { id: 'deleted', authorId: 'me', text: 'This message was deleted', deleted: true, time: '21:42' }, own: true },
   compact: { message: { id: 'compact', authorId: 'christopher', text: 'How was your weekend? And did you end up going to the meetup? How was it?', time: '21:42' }, own: false },
   outgoing: { message: { id: 'm2', authorId: 'me', text: 'Hey there, how are you?', time: '21:42' }, own: true },

@@ -176,3 +176,5 @@
 
 .bubble-footer[data-component] { display: flex; align-items: flex-end; gap: .25rem; }
 .bubble-footer[data-component] time { margin-inline-start: auto; }
+/* Read-aloud sits at the leading edge; keep it visibly apart from the time even in a one-word bubble. */
+.bubble-footer[data-component] > .read-aloud-app-play { margin-inline-end: 1rem; }

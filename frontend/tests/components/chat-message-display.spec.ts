@@ -94,3 +94,18 @@ test("incoming text keeps a compact read-aloud control on the left and the time 
   expect(time.x + time.width).toBeCloseTo(footer.x + footer.width, 0);
   expect(hit.x + hit.width).toBeLessThan(time.x);
 });
+
+test("a one-word incoming bubble keeps read-aloud at the left, clearly apart from a long date", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-26T09:30:00Z"));
+  await page.goto("/dev/preview/MessageBubble?chrome=0&variant=shortOlder");
+  const button = page.getByRole("button", { name: /^(Read aloud|Vorlesen)$/ });
+  await expect(button).toBeVisible();
+  const dot = (await button.locator(".read-aloud-app-icon").boundingBox())!;
+  const hit = (await button.boundingBox())!;
+  const time = (await page.locator("time").boundingBox())!;
+  const footer = (await page.locator(".bubble-footer").boundingBox())!;
+  expect(hit.x).toBeCloseTo(footer.x, 0);
+  expect(time.x + time.width).toBeCloseTo(footer.x + footer.width, 0);
+  // The visible circle stays well left of the date, not beside it.
+  expect(time.x - (dot.x + dot.width)).toBeGreaterThanOrEqual(24);
+});
