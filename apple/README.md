@@ -151,8 +151,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 "SocialHub" in the system share sheet on iPhone, iPad and Mac (`SocialHubShare`, `SocialHubShare_macOS`;
 docs/specs/share-extension.md). Links (with the page title), text, photos, videos, PDFs and other files go
-to a chat (suggested and recent chats, search over 1:1 chats, groups and community channels, optional
-message), a new post (composer prefilled) or a new event (links; event platforms are offered first; title,
+to a chat (one list of 1:1 chats, groups and community channels, most recent message first, search on top;
+once a chat is chosen, message field, microphone and Send pinned at the bottom), a new post (composer prefilled) or a new event (links; event platforms are offered first; title,
 date and place read from the page on this device, checked by the person before saving).
 
 - Hand-over, not sending in the extension: the extension seals the share with the share key (shared
@@ -165,12 +165,18 @@ date and place read from the page on this device, checked by the person before s
   community channels) and the extension declares `IntentsSupported`, so they appear in the share sheet's
   top row (iPhone and iPad; the Mac has no such row).
 - App lock on: the extension gets no chat names (chat list empty); post and event still work.
+- Owner feedback round (14 Dec 2026): chat pictures are small JPEGs the app seals with the chat list (300
+  most recent); a voice message is recorded in the extension (`ShareVoiceRecorder`, AAC into the share's
+  folder) and sent by the app; a shared link goes as its own message with a card built on this device
+  (sharing app's title and preview image, then LinkPresentation and the core reader; `LinkCardBuilder`),
+  now with an optional description.
 - Tests: kit `ShareIntakeTests`, `EventPageMetadataTests`; UI `ShareSheetUITests` (in-app sheet with
   `-SHShareFixture link|event|photo|text|file`). The system share sheet itself (Safari, Photos, Files) is a
   manual check on a physical device.
 - Parity: the web uses the PWA share target with the same sheet. Differences: the web can't read another
-  site's event page (CORS), so it prefills only the link and the shared title; the web has no direct-share
-  row; Safari has no share target.
+  site's event page (CORS), so it prefills only the link and the shared title; for the same reason web link
+  cards from shares usually have the shared title and domain only (no picture or description; relay
+  proposal in docs/reports/link-previews.md); the web has no direct-share row; Safari has no share target.
 
 ## Widgets (14 Dec 2026)
 
