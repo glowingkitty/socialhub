@@ -1043,7 +1043,10 @@ final class LiveSessionTests: XCTestCase {
         try await session.refreshChats()
         try await session.send("Here", in: "c1", file: ("plan.pdf", Data(repeating: 1, count: 10)))
         XCTAssertEqual(bridge.args(of: "chat_send")?["filename"], "plan.pdf")
-        XCTAssertEqual(bridge.args(of: "chat_messages")?["archive"], true)
+        // The first load reads the archive. The list's background preview refresh may read the
+        // chat again before or after the send's own refresh, so look at the first read only.
+        let firstRead = bridge.lock.withLock { bridge.calls.first { $0.op == "chat_messages" }?.args }
+        XCTAssertEqual(firstRead?["archive"], true)
         let messages = session.chat("c1")?.messages ?? []
         // The sent message is the server's copy now (read back under the same id).
         XCTAssertEqual(messages.map(\.authorId), ["acct:p2", "me", "me"])
