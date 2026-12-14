@@ -39,6 +39,10 @@ export CARGO_TARGET_DIR="$build/rust"
 # Match the app's deployment targets (project.yml), so the linker does not warn about objects
 # "built for newer" OS versions.
 export IPHONEOS_DEPLOYMENT_TARGET=18.0 MACOSX_DEPLOYMENT_TARGET=15.0 WATCHOS_DEPLOYMENT_TARGET=26.0 CARGO_INCREMENTAL=0
+# One codegen unit per crate: with several, thin LTO left hidden (non-weak) copies of the same
+# generic instantiation in two objects of one crate, and Xcode 27's macOS linker rejects them
+# ("1439 duplicate symbols", TestFlight build 202612141254).
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 name=libsocialhub_apple_core.a
 slices="$build/slices"
 mkdir -p "$slices" "$build/simulator" "$build/macos" "$build/device" "$build/watch" "$build/watch-simulator"
