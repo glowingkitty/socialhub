@@ -136,6 +136,37 @@ final class ChatMessageMenuUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// Marco, 14 Dec 2026: a long message's menu was cut off below the message. Now the whole
+    /// menu stays in the window above the tab bar (scrolling if needed) and every item works.
+    func testLongMessageMenuFitsAndEveryItemIsReachable() {
+        let app = launchChat()
+        defer { app.terminate() }
+        let line = "A long line about the repair café, the tools we bring and who sets up the tables. "
+        let field = app.descendants(matching: .any)["message-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        activate(field)
+        field.typeText(String(repeating: line, count: 12))
+        activate(app.buttons["send-message"])
+        let sent = app.descendants(matching: .any).matching(identifier: "message-text")
+            .matching(NSPredicate(format: "label CONTAINS %@", "who sets up the tables. A long line")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 5))
+        openMenu(sent, app, ownText: true)
+        let window = app.windows.firstMatch.frame
+        let tabBar = app.buttons["tab-chats"].firstMatch
+        let bottom = tabBar.exists && tabBar.frame.minY > window.midY ? tabBar.frame.minY : window.maxY
+        for id in ["reply", "copy", "pin", "forward", "delete", "select-text", "select"] {
+            let button = app.buttons["message-action-\(id)"]
+            XCTAssertTrue(button.waitForExistence(timeout: 5), id)
+            if !button.isHittable { app.descendants(matching: .any)["chat-message-dialog"].firstMatch.swipeUp() }
+            XCTAssertTrue(button.isHittable, "\(id) is not reachable")
+            XCTAssertGreaterThanOrEqual(button.frame.minY, window.minY, id)
+            XCTAssertLessThanOrEqual(button.frame.maxY, bottom + 1, "\(id) is under the tab bar or off screen")
+        }
+        snapshot(app, "chat-long-message-menu")
+        activate(app.buttons["message-action-select"])
+        XCTAssertTrue(dialog(app).waitForNonExistence(timeout: 5))
+    }
+
     private func launchChat() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",

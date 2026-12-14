@@ -100,13 +100,10 @@ struct ChatScreen: View {
                                 .accessibilityHidden(true)
                         }
                         if let id = focusedMessage, let controls, let chat = model.conversation(conversationId) {
-                            let target = anchors[id].map { anchor in
-                                let bubble = proxy[anchor]
-                                let bottom = anchors[MessageBubbleBounds.status(id)].map { proxy[$0].maxY } ?? bubble.maxY
-                                return CGRect(x: bubble.minX, y: bubble.minY, width: bubble.width,
-                                              height: max(bubble.maxY, bottom) - bubble.minY)
-                            }
+                            let target = anchors[id].map { proxy[$0] }
                             messageControls(controls, chat: chat, anchor: target,
+                                            area: menuArea(proxy, log: anchors[MessageBubbleBounds.log].map { proxy[$0] }),
+                                            preview: target.flatMap { menuPreview(id, chat: chat, width: $0.width) },
                                             hasVoiceTranscript: anchors[MessageBubbleBounds.transcript(id)] != nil)
                                 .id(activeControls?.id)
                         }
@@ -133,10 +130,34 @@ struct ChatScreen: View {
         .animation(Motion.small(reduced: reduced), value: controls)
     }
 
+    /// The region the message menu and its preview stay in: below the chat header, above the tab
+    /// bar, the home indicator and an open keyboard (web FocusMenu `visibleArea`).
+    private func menuArea(_ proxy: GeometryProxy, log: CGRect?) -> CGRect {
+        let navReserve: CGFloat = chrome.keyboardOpen || inPane || !chrome.navShown ? 0 : BottomNav.height + 8
+        var bottom = proxy.size.height - proxy.safeAreaInsets.bottom - navReserve - 8
+        if let keyboard = chrome.keyboardTop { bottom = min(bottom, keyboard - proxy.frame(in: .global).minY - 8) }
+        let top = max(proxy.safeAreaInsets.top + 8, (log?.minY ?? 0) + 4)
+        return CGRect(x: 8, y: top, width: max(0, proxy.size.width - 16), height: max(0, bottom - top))
+    }
+
+    /// A non-interactive copy of the message for the lifted preview behind the menu.
+    private func menuPreview(_ id: String, chat: Conversation, width: CGFloat) -> AnyView? {
+        guard let message = chat.messages.first(where: { $0.id == id }) else { return nil }
+        let own = message.authorId == "me"
+        let groupSender = GroupChats.isGroup(chat) && !own
+        let quote = message.details?.replyTo.flatMap { reply in chat.messages.first { $0.id == reply } }
+        return AnyView(MessageBubble(message: message, own: own,
+                                     authorName: groupSender ? chatSenderName(model.person(message.authorId)) : nil,
+                                     authorColorSlot: groupSender ? chatSenderColors(chat)[message.authorId] : nil,
+                                     maxWidth: width + 1, chat: chat, playInlineVideo: false, quote: quote))
+    }
+
     private func messageControls(_ panel: MessageControlPanel, chat: Conversation, anchor: CGRect? = nil,
+                                 area: CGRect? = nil, preview: AnyView? = nil,
                                  hasVoiceTranscript: Bool = false) -> some View {
         let presentation = activeControls?.id
-        return ChatMessageControlSheet(panel: panel, chat: chat, anchor: anchor, hasVoiceTranscript: hasVoiceTranscript,
+        return ChatMessageControlSheet(panel: panel, chat: chat, anchor: anchor, area: area, preview: preview,
+                                       hasVoiceTranscript: hasVoiceTranscript,
                                 close: { if activeControls?.id == presentation { showControls(nil) } },
                                 show: { if activeControls?.id == presentation { showControls($0) } },
                                 reply: { reply = $0 }, select: { toggleSelected($0.id) }, selectText: { textSelection = $0.id },

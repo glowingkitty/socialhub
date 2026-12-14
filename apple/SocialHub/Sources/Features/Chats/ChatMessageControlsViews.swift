@@ -104,6 +104,10 @@ struct ChatMessageControlSheet: View {
     let panel: MessageControlPanel
     let chat: Conversation
     var anchor: CGRect?
+    /// The visible region (below the header, above the tab bar and keyboard); MessageMenuLayout.
+    var area: CGRect? = nil
+    /// A copy of the message, lifted above the blur at most 40% of the area tall.
+    var preview: AnyView? = nil
     var hasVoiceTranscript = false
     let close: () -> Void
     let show: (MessageControlPanel) -> Void
@@ -114,6 +118,8 @@ struct ChatMessageControlSheet: View {
     let submit: (ChatMessageAction) async throws -> Void
     let forward: ([Message], Set<String>) async throws -> Void
     @State private var menuHeight: CGFloat = 340
+    @State private var fadeTop = false
+    @State private var fadeBottom = false
     @State private var edited = ""
     @State private var browseEmoji = false
     @State private var query = ""
@@ -134,36 +140,33 @@ struct ChatMessageControlSheet: View {
                 GeometryReader { proxy in
                     let size = proxy.size
                     let width = min(278, max(1, size.width - 16))
-                    let below = anchor.maxY + 6
-                    let above = anchor.minY - 6
-                    let roomBelow = size.height - 8 - below
-                    let roomAbove = above - 8
+                    let visible = area ?? CGRect(x: 8, y: 8, width: max(0, size.width - 16), height: max(0, size.height - 16))
                     let own: Bool = { if case let .actions(id) = panel { return message(id)?.authorId == "me" }; return false }()
                     let hasMedia: Bool = {
                         if case let .actions(id) = panel { return message(id)?.media?.contains(where: ChatMediaLogic.isVisual) == true }
                         return false
                     }()
-                    let side = own ? anchor.minX - width + 10 : anchor.maxX - 10
-                    let beside = hasMedia && side >= 8 && side + width <= size.width - 8
-                    let toLowerSide = menuHeight <= roomBelow || (menuHeight > roomAbove && roomBelow >= roomAbove)
-                    let room = toLowerSide ? roomBelow : roomAbove
-                    let limit = max(1, beside || room < 96 ? size.height - 16 : room)
-                    let height = min(menuHeight, limit)
-                    let left = min(max(8, beside ? side : own ? anchor.maxX - width : anchor.minX),
-                                   max(8, size.width - width - 8))
-                    let proposedTop = beside ? anchor.minY : room < 96 ? size.height - 8 - height
-                        : (toLowerSide ? below : above - height)
-                    let top = min(max(8, proposedTop), max(8, size.height - height - 8))
-                    OverlayBackdrop(tint: Color.black.opacity(0.15), focusedRect: anchor, close: close)
-                    ViewThatFits(in: .vertical) {
+                    let layout = MessageMenuLayout.place(message: anchor, menuSize: CGSize(width: width, height: menuHeight),
+                                                         in: visible, own: own, media: hasMedia)
+                    OverlayBackdrop(tint: Color.black.opacity(0.15), close: close)
+                    if let preview { lifted(preview, width: anchor.width, layout: layout) }
+                    ScrollView {
                         measuredCard
-                        ScrollView { measuredCard }.scrollBounceBehavior(.basedOnSize)
                     }
-                    .frame(width: width, height: height)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .onScrollGeometryChange(for: [Bool].self) { geometry in
+                        let offset = geometry.contentOffset.y + geometry.contentInsets.top
+                        return [offset > 1, geometry.contentSize.height - geometry.visibleRect.maxY > 1]
+                    } action: { _, edges in
+                        fadeTop = edges[0]
+                        fadeBottom = edges[1]
+                    }
+                    .mask { scrollFade(height: layout.menu.height, top: layout.menuScrolls && fadeTop, bottom: layout.menuScrolls && fadeBottom) }
+                    .frame(width: layout.menu.width, height: layout.menu.height)
                     .contentShape(Rectangle())
                     // Offset (not position) keeps the buttons' accessibility frames where they are drawn;
                     // the outer frame has no content shape, so taps beside the card still reach the backdrop.
-                    .offset(x: left, y: top)
+                    .offset(x: layout.menu.minX, y: layout.menu.minY)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             } else {
@@ -200,6 +203,36 @@ struct ChatMessageControlSheet: View {
         RoundedRectangle(cornerRadius: 16).fill(theme.surface)
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.line))
             .shadow(color: theme.buttonShadow, radius: 5, y: 2)
+    }
+
+    /// The message copy above the blur: the start of a long message, fading out, never a hard slice.
+    private func lifted(_ preview: AnyView, width: CGFloat, layout: MessageMenuLayout) -> some View {
+        let height = layout.preview.height
+        let fadeStart: CGFloat = layout.previewClipped ? max(0, 1 - 56 / max(height, 1)) : 1
+        return preview
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: width, height: height, alignment: .top)
+            .clipped()
+            .mask {
+                LinearGradient(stops: [
+                    .init(color: .black, location: 0), .init(color: .black, location: fadeStart),
+                    .init(color: layout.previewClipped ? .clear : .black, location: 1),
+                ], startPoint: .top, endPoint: .bottom)
+            }
+            .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .offset(x: layout.preview.minX, y: layout.preview.minY)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// A soft fade at each edge of the scrolling menu where more items are.
+    private func scrollFade(height: CGFloat, top: Bool, bottom: Bool) -> some View {
+        let edge = min(0.45, 40 / max(height, 1))
+        return LinearGradient(stops: [
+            .init(color: top ? .clear : .black, location: 0), .init(color: .black, location: top ? edge : 0),
+            .init(color: .black, location: bottom ? 1 - edge : 1), .init(color: bottom ? .clear : .black, location: 1),
+        ], startPoint: .top, endPoint: .bottom)
     }
 
     private var measuredCard: some View {

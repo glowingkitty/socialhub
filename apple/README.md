@@ -270,6 +270,15 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   `frontend/tests/components/chat-messaging.spec.ts` and the encrypted three-account check in
   `frontend/tests/real/chat-media.spec.ts`. Parity: same menu, icons, reactions and dismissal;
   haptics on reactions are native-only.
+
+- Message menu fits the screen (Marco, 14 Dec 2026): `MessageMenuLayoutTests` (kit: short, very long,
+  near the tab bar, too-tall menu, media beside on wide screens) and
+  `ChatMessageMenuUITests.testLongMessageMenuFitsAndEveryItemIsReachable` (a long message's menu stays
+  above the tab bar, scrolls when needed and every action works; long-press shows no system edit
+  menu). Web twin: `frontend/tests/unit/message-menu-layout.spec.ts` (same cases and numbers) and
+  `frontend/tests/flows/chat-message-menu-fit.spec.ts` (phone, laptop and a 320×568 phone). Parity:
+  same layout rule (`MessageMenuLayout` / `placeMessageMenu`), lifted preview capped at 40% with a
+  fade, scrolling menu with edge fades.
 - Contacts in Spotlight and Siri (Marco, 13 Dec 2026): `ContactShortcutsTests` and
   `SpotlightEntryTests` (kit: contact entries with nickname and thumbnail key, name matching for
   the App Intents query, `socialhub://contact/<id>[/message]` links that never start calls; these
