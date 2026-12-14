@@ -196,6 +196,25 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- AI summaries shared with the chat (Marco, 14 Dec 2026; docs/specs/voice-transcription.md
+  "Summaries"): one paragraph (voice 1–2 sentences, 1–3 when long; calls 2–4; PDFs 1–3), checked by
+  the shared rules (`VoiceSummary.accept`, vectors `frontend/tests/unit/message-summary.vectors.json`)
+  and retried once, else no summary. Automatic only for voice messages above the threshold (and calls
+  on the transcribing device); "Summarize" / "Summarize again" in the message menu (sparkles, after
+  Select text) for text, voice, PDFs and call cards, only with Apple Intelligence. Progress with
+  Cancel (`SummaryProgressView`); PDFs read on device with PDFKit (whole up to 30 pages, else outline
+  and section starts). A summary made here is sent end-to-end encrypted as `message_summary_record`
+  (calls: `call_summary_record` with `again`) so every device of every participant shows it; offline
+  it stays sealed on this device (`MessageSummaryStore`) and goes out on the next view. Kit tests
+  `MessageSummariesTests` (record parsing, first wins unless made again, not a timeline entry or the
+  chat list excerpt, a call summary made again replaces the first), `VoiceSummaryTests` (shared
+  vectors, prompt), `VoiceSilenceTests` (pauses holding words are not skipped). UI test
+  `TranscriptionUITests.testLongTextIsSummarisedOnRequestFromTheMessageMenu` (screenshots
+  `chat-text-summary`, `chat-text-summary-full`); `CallTranscriptionUITests` checks the paragraph.
+  Not written: a UI test for the PDF summary progress (needs a PDF fixture in the demo chat).
+  Parity: same rules, prompt wording, menu order, sharing and notes; the web uses the browser's
+  built-in model ("Made on device by the browser's built-in model"), Apple uses Apple Intelligence.
+
 - Message long-press menu reactions and dismissal (Marco, 13 Dec 2026): `LiveReactionTests`
   (kit: a pending reaction shows before the encrypted sync and rolls back if it fails) and
   `ChatMessageMenuUITests` (iPhone, iPad and Mac: heart adds and removes at once, the menu closes on

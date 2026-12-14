@@ -75,7 +75,7 @@ final class CallTranscriptionUITests: SocialHubUITestCase {
             waitFor(summary, timeout: 6)
             XCTAssertTrue(app.staticTexts["AI summary of the call"].exists)
             XCTAssertTrue(app.staticTexts["Made on device with Apple Intelligence"].exists)
-            XCTAssertGreaterThan(app.descendants(matching: .any).matching(identifier: "call-summary-bullet").count, 0)
+            XCTAssertGreaterThan(app.descendants(matching: .any).matching(identifier: "call-summary-text").count, 0)
             XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "call-transcript-line").firstMatch.exists)
             XCTAssertFalse(app.buttons["call-transcript-download"].exists)
             snapshot(app, "call-card-summary-\(appearance)")

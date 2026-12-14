@@ -24,10 +24,17 @@ final class VoicePausePlayback {
 
     private var infos: [VoiceSlot: Info] = [:]
     private var originals: Set<VoiceSlot> = []
+    /// Messages whose "pauses" hold words the transcript heard (`VoiceSilence.coversSpeech`): never skipped.
+    private var speech: Set<VoiceSlot> = []
     private var revision = 0
 
     func info(for slot: VoiceSlot) -> Info? { infos[slot] }
-    func skips(_ slot: VoiceSlot) -> Bool { !originals.contains(slot) }
+    func skips(_ slot: VoiceSlot) -> Bool { !originals.contains(slot) && !speech.contains(slot) }
+    func coversSpeech(_ slot: VoiceSlot) -> Bool { speech.contains(slot) }
+
+    func setSpeech(_ slot: VoiceSlot, covered: Bool) {
+        if covered { speech.insert(slot) } else { speech.remove(slot) }
+    }
 
     func toggle(_ slot: VoiceSlot) {
         if originals.remove(slot) == nil { originals.insert(slot) }
@@ -48,6 +55,7 @@ final class VoicePausePlayback {
     func forget(chat: String, message: String) {
         infos = infos.filter { $0.key.chatId != chat || $0.key.messageId != message }
         originals = originals.filter { $0.chatId != chat || $0.messageId != message }
+        speech = speech.filter { $0.chatId != chat || $0.messageId != message }
         Task { await VoicePauseCache.shared.forget(chat: chat, message: message) }
     }
 
@@ -55,6 +63,7 @@ final class VoicePausePlayback {
         revision += 1
         infos.removeAll()
         originals.removeAll()
+        speech.removeAll()
         await VoicePauseCache.shared.clear()
     }
 }

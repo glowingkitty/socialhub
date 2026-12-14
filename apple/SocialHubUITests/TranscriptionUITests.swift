@@ -103,8 +103,39 @@ final class TranscriptionUITests: SocialHubUITestCase {
         assertSummarySwitch(fixture: "-SHTestVoiceSummary", textID: "voice-transcript", state: "chat-voice")
     }
 
-    func testLongTextSummarySwitchesToFullMessageAndBack() {
-        assertSummarySwitch(fixture: "-SHTestTextSummary", textID: "message-text", state: "chat-text")
+    /// Text messages are summarised only on request (Marco, 14 Dec 2026): "Summarize" in the message
+    /// menu (right after "Select text"), "Summarising…" with Cancel, then the paragraph; the menu then
+    /// offers "Summarize again". `-SHTestTextSummary` stands in for Apple Intelligence.
+    func testLongTextIsSummarisedOnRequestFromTheMessageMenu() {
+        let app = launch(section: "chats", extra: ["-SHTestTranscriber", "-SHTestTextSummary"])
+        app.buttons["chat-christopher"].tap()
+        let full = app.descendants(matching: .any).matching(identifier: "message-text")
+            .matching(NSPredicate(format: "label CONTAINS %@", "twelve fifteen")).firstMatch
+        waitFor(full)
+        XCTAssertFalse(app.staticTexts["AI summary"].exists, "no automatic summary for a text message")
+        let row = app.descendants(matching: .any)["chat-message-row-summary-fixture-text"]
+        func openMenu() {
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 32, dy: 0)).press(forDuration: 0.65)
+        }
+        openMenu()
+        let summarize = app.buttons["message-action-summarize"]
+        waitFor(summarize)
+        XCTAssertEqual(summarize.label, "Summarize")
+        summarize.tap()
+        waitFor(app.descendants(matching: .any)["summary-progress"])
+        let summary = app.staticTexts["AI summary"]
+        waitFor(summary)
+        XCTAssertFalse(full.exists)
+        XCTAssertTrue(app.staticTexts["Made on device with Apple Intelligence"].exists)
+        snapshot(app, "\(device)-light-chat-text-summary")
+        let toggle = app.buttons["summary-full-message"]
+        toggle.tap()
+        waitFor(full)
+        snapshot(app, "\(device)-light-chat-text-summary-full")
+        openMenu()
+        let again = app.buttons["message-action-summarize"]
+        waitFor(again)
+        XCTAssertEqual(again.label, "Summarize again")
     }
 
     func testLongVoiceTranscriptIsFullWithoutSummaryModel() {

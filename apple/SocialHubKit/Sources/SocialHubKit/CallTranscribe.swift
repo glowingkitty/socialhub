@@ -465,26 +465,33 @@ public extension CallTranscriber {
 
 // MARK: - The summary in the chat
 
-/// A call's AI summary message (`{"call_summary": {call, bullets, model}}`, core `call_summary_ok`;
-/// web `CallSummaryRecord`): bullets made on a participant's device from the transcript.
+/// A call's AI summary message (`{"call_summary": {call, bullets, model, again?}}`, core `call_summary_ok`;
+/// web `CallSummaryRecord`): made on a participant's device from the transcript. Since 14 Dec 2026 one
+/// paragraph in `bullets[0]`; older ones had several bullets and show joined. `again`: made with
+/// "Summarize again", it replaces the earlier summary for everyone.
 public struct CallSummaryRecord: Codable, Hashable, Sendable {
     public var call: String
     public var bullets: [String]
-    /// "apple" (Apple Intelligence) or "offline" (a downloaded model).
+    /// "apple" (Apple Intelligence), "offline" (a downloaded model) or "browser" (a browser's built-in model).
     public var model: String
-    public init(call: String, bullets: [String], model: String) { self.call = call; self.bullets = bullets; self.model = model }
-    public var note: String { model == "apple" ? L10n.Calls.summaryNoteApple : L10n.Calls.summaryNoteOffline }
+    public var again: Bool
+    public init(call: String, bullets: [String], model: String, again: Bool = false) {
+        self.call = call; self.bullets = bullets; self.model = model; self.again = again
+    }
+    public var note: String { MessageSummaries.note(model) }
+    /// The summary as one paragraph (older ones: their bullets joined).
+    public var text: String { VoiceSummary.paragraph(bullets) }
     public static func received(_ json: JSONValue) -> CallSummaryRecord? {
         guard let call = json["call"].string, let bullets = json["bullets"].array?.compactMap(\.string), !bullets.isEmpty else { return nil }
-        return CallSummaryRecord(call: call, bullets: bullets, model: json["model"].string ?? "apple")
+        return CallSummaryRecord(call: call, bullets: bullets, model: json["model"].string ?? "apple", again: json["again"].bool == true)
     }
-    /// Bullets as the core accepts them: 1–8, trimmed, at most 300 characters, no repeats.
+    /// Bullets as the core accepts them: 1–8, trimmed, at most 1200 characters, no repeats.
     public static func clean(_ bullets: [String]) -> [String] {
         var seen = Set<String>()
         return bullets.compactMap { b -> String? in
             let line = b.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             guard !line.isEmpty, seen.insert(line).inserted else { return nil }
-            return String(line.prefix(300))
+            return String(line.prefix(MessageSummaries.maxCharacters))
         }.prefix(8).map { $0 }
     }
 }

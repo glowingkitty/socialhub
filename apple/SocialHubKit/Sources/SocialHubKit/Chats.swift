@@ -70,7 +70,8 @@ public enum ChatList {
     /// saved one for voice message `index` of a message (the receiver's fallback).
     public static func preview(_ chat: Conversation, name: (String) -> String = { $0 },
                                transcript: (Message, Int) -> String? = { _, _ in nil }) -> String {
-        guard let last = chat.messages.last else {
+        // A shared AI summary is never the excerpt: it shows on its message.
+        guard let last = MessageSummaries.lastVisible(chat.messages) else {
             if chat.previewPending == true { return L10n.Common.loading }
             return GroupChats.isGroup(chat) ? L10n.Chats.newGroupHello : L10n.Chats.startHello
         }
@@ -79,12 +80,12 @@ public enum ChatList {
 
     /// The index of the voice message in the chat's last message (a voice message without text).
     public static func lastVoiceIndex(_ chat: Conversation) -> Int? {
-        guard let last = chat.messages.last, last.text.isEmpty else { return nil }
+        guard let last = MessageSummaries.lastVisible(chat.messages), last.text.isEmpty else { return nil }
         return last.media?.firstIndex(where: { $0.kind == .audio })
     }
 
     public static func time(_ chat: Conversation, now: Date = .now) -> String {
-        chat.messages.last.map { ChatMessages.sentTime($0, now: now) } ?? (chat.previewPending == true ? "" : L10n.Chats.newBadge)
+        MessageSummaries.lastVisible(chat.messages).map { ChatMessages.sentTime($0, now: now) } ?? (chat.previewPending == true ? "" : L10n.Chats.newBadge)
     }
 
     /// The last message is still loading (docs/specs/chat-list.md): a placeholder line, not the

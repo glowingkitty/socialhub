@@ -85,6 +85,8 @@ struct ChatScreen: View {
                                       let message = chat.messages.first(where: { message in
                                     anchors[message.id].map { proxy[$0].contains(point) } == true
                                 }) else { return false }
+                                // A call card's menu holds only "Summarize": none without an on-device model.
+                                if message.callTranscript != nil && OnDeviceSummary.model == nil { return false }
                                 showControls(.actions(message.id))
                                 return true
                             }
@@ -892,10 +894,23 @@ struct ChatMessageLog: View {
                     ForEach(CallCards.entries(conversation.messages)) { entry in
                       switch entry {
                       case .call(let card):
-                        CallCardView(card: card, otherName: GroupChats.isGroup(conversation) ? nil : conversation.title,
+                        // A card with a transcript opens the message menu with only "Summarize" (web `summaryOnly`),
+                        // through its transcript message.
+                        let transcript = card.transcript
+                        let cardMenu = transcript != nil && OnDeviceSummary.model != nil && selection == nil && textSelection == nil && conversation.request == nil
+                        CallCardView(card: card, chatId: conversation.id, otherName: GroupChats.isGroup(conversation) ? nil : conversation.title,
                                      name: { model.person($0)?.name ?? L10n.Chats.someone }, person: { model.person($0) })
                             .padding(.vertical, 3.2)
-                            .blur(radius: focusedMessage == nil ? 0 : 7)
+                            .anchorPreference(key: MessageBubbleBounds.self, value: .bounds) { anchor in
+                                transcript.map { [$0.id: anchor] } ?? [:]
+                            }
+                            .blur(radius: focusedMessage == nil || focusedMessage == transcript?.id ? 0 : 7)
+                            #if os(iOS)
+                            .simultaneousGesture(ChatTouchHold(enabled: cardMenu, open: { if let transcript { showActions(transcript) } }))
+                            #endif
+                            .accessibilityAction(named: Text(L10n.Chats.messageActions)) {
+                                if cardMenu, let transcript { showActions(transcript) }
+                            }
                       case .message(let message):
                         if message.id == firstAfterNotice { voiceTranscriptionNote }
                         if message.id == firstUnread { unreadDivider.id(Self.unreadDivider) }
@@ -936,6 +951,9 @@ struct ChatMessageLog: View {
                 }
                 .padding(.horizontal, sidePadding)
                 .padding(.vertical, 16)
+                // AI summaries shared by anyone in the chat show on their message (MessageSummaries.swift).
+                .environment(\.sharedSummaries, MessageSummaries.shared(conversation.messages))
+                .environment(\.summaryChatId, conversation.id)
             }
             // No scroll-hide in a chat (AppRoute.allowsScrollChrome); movement still restarts the
             // shell's idle timer like every scroller.
@@ -1477,7 +1495,7 @@ struct MessageBubble: View {
                         ChatLinkCard(url: linkAddress, preview: message.details?.linkPreview)
                     } else {
                         if chat != nil, message.details?.expiry == nil {
-                            VoiceSummaryView(text: message.text, followingPlayback: speaking, fullText: textBody)
+                            VoiceSummaryView(messageId: message.id, part: "text", text: message.text, followingPlayback: speaking, fullText: textBody)
                                 .id(message.text)
                         } else {
                             textBody()

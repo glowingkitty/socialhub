@@ -58,6 +58,7 @@ extension LiveMessage {
         message.call = call
         message.callTranscript = callTranscript
         message.callSummary = callSummary
+        message.messageSummary = messageSummary
         message.attachment = attachment
         message.details = details
         message.upload = upload
@@ -87,8 +88,9 @@ public enum LiveMirror {
             var unread = old?.unread ?? 0
             // A cached preview (ChatListCache.swift) is not the history: reading it is no news.
             if let old, chat.id != openChatId, old.previewOnly != true, chat.previewOnly != true {
-                let before = old.messages.filter { $0.authorId != "me" }.count
-                let after = messages.filter { $0.authorId != "me" }.count
+                // A shared AI summary is no news: it shows on a message already counted.
+                let before = old.messages.filter { $0.authorId != "me" && $0.messageSummary == nil }.count
+                let after = messages.filter { $0.authorId != "me" && $0.messageSummary == nil }.count
                 unread += max(0, after - before)
             }
             if chat.id == openChatId { unread = 0 }

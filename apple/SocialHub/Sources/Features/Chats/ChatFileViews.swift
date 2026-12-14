@@ -154,6 +154,13 @@ struct VoiceMessageView: View {
     }
     private var received: Bool { message.authorId != "me" }
     private var store: TranscriptStore { TranscriptStore.shared }
+    /// The "pauses" hold words the transcript heard (quiet speaker audio): no skipping, the real length (web `cutsCoverSpeech`).
+    private var speechCovered: Bool {
+        guard let info, let found = model.transcript(for: message, index: index) else { return false }
+        let text = found.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = store.words(message.id, index).map { (start: $0.start, end: $0.end) }
+        return info.map.coversSpeech(duration: info.duration, words: words, wordCount: text.split(whereSeparator: \.isWhitespace).count)
+    }
     private var itemKey: String { MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index) }
     /// An unknown sender's voice message that isn't here yet: a download button, no autoload.
     private var needsTap: Bool {
@@ -204,7 +211,7 @@ struct VoiceMessageView: View {
                     .accessibilityLabel(L10n.Chats.a11yPlaybackSpeed(speed: L10nFormat.number(Double(speed))))
                     .accessibilityIdentifier("voice-speed")
                 }
-                if let info, !info.map.cuts.isEmpty {
+                if let info, !info.map.cuts.isEmpty, !speechCovered {
                     Button(action: switchPauses) {
                         Text(skipPauses ? L10n.Chats.voicePausesSkipped : L10n.Chats.voiceOriginalPauses)
                             .font(.lexend(11.2))
@@ -221,6 +228,7 @@ struct VoiceMessageView: View {
                 if !requireOpen { transcript }
             }
         }
+        .onChange(of: speechCovered, initial: true) { _, covered in pauses.setSpeech(slot, covered: covered) }
         .task(id: needsTap) {
             guard received, !CommunityReviewPolicy.protects(chat, message), !needsTap, !expired, syncState == nil else { return }
             model.ensureTranscript(for: message, index: index)
@@ -293,7 +301,7 @@ struct VoiceMessageView: View {
                 if textSelection == message.id {
                     transcriptText(trimmed, spoken: nil, rough: found.isRough, selecting: true)
                 } else {
-                    VoiceSummaryView(text: trimmed, duration: originalDuration, followingPlayback: follows) {
+                    VoiceSummaryView(messageId: message.id, part: "voice-\(index)", text: trimmed, automatic: true, followingPlayback: follows) {
                         transcriptText(trimmed, spoken: spoken, rough: found.isRough, selecting: false)
                     }
                 }
@@ -476,16 +484,13 @@ struct FileRowView: View {
                 Button(L10n.Groups.communityReviewContinue, action: openDocument).buttonStyle(.pressable)
                     .accessibilityHint(L10n.Groups.communityReviewUnchecked)
             }
-            if !requiresExplicitOpen, isPdf, let summary = item.summary, !summary.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label(L10n.Voice.summaryTitle, systemImage: "sparkle")
-                        .accessibilityAddTraits(.isHeader)
-                    ForEach(Array(summary.enumerated()), id: \.offset) { _, bullet in
-                        Text("• \(bullet)")
+            if !requiresExplicitOpen, isPdf {
+                DocumentSummaryView(messageId: message.id, index: index, legacy: item.summary) { progress in
+                    guard let url = await export(), let pdf = PDFDocument(url: url), !pdf.isLocked else {
+                        throw CancellationError()
                     }
+                    return try await DocumentAttachment.summaryText(pdf, progress: progress)
                 }
-                .font(.lexend(12.8))
-                .foregroundStyle(theme.ink)
                 .accessibilityIdentifier("chat-pdf-summary-\(index)")
             }
             if let syncState {
@@ -669,5 +674,56 @@ struct FileIconView: View {
         }
         .frame(width: 34, height: 40)
         .accessibilityHidden(true)
+    }
+}
+
+/// A PDF's AI summary (Marco, 14 Dec 2026): only on request ("Summarize" in the message menu), with real
+/// progress while its pages are read and summarised, then shared with the chat. Older PDFs may carry
+/// the sender's bullets, shown as one paragraph. Web counterpart: ChatFiles.tsx `DocumentSummary`.
+struct DocumentSummaryView: View {
+    @Environment(\.sharedSummaries) private var sharedSummaries
+    @Environment(\.summaryChatId) private var chatId
+    @Environment(AppModel.self) private var model
+    let messageId: String
+    let index: Int
+    let legacy: [String]?
+    let text: @MainActor (@escaping @MainActor (Double) -> Void) async throws -> String
+
+    private var part: String { "pdf-\(index)" }
+    private var key: String { MessageSummaryStore.key(chatId ?? "", messageId, part) }
+
+    var body: some View {
+        let store = MessageSummaryStore.shared
+        let state = store.state(key)
+        let shared = sharedSummaries["\(messageId)/\(part)"]
+        let legacyText = legacy.map(VoiceSummary.paragraph).flatMap { $0.isEmpty ? nil : $0 }
+        VStack(alignment: .leading, spacing: 4) {
+            if case .working(let progress) = state {
+                SummaryProgressView(progress: progress) { store.cancel(key) }
+            }
+            if case .done(let local) = state {
+                SummaryParagraph(text: local, note: MessageSummaries.note("apple"))
+            } else if let shared {
+                SummaryParagraph(text: shared.text, note: shared.note)
+            } else if let legacyText {
+                SummaryParagraph(text: legacyText, note: nil)
+            }
+            if state == .failed, store.requestCount(key) > 0 {
+                Text(L10n.Voice.summaryTooShort).font(.lexend(11.5)).accessibilityIdentifier("summary-failed")
+            }
+        }
+        .task(id: key) {
+            guard let chatId else { return }
+            await store.load(key, context: "pdf:\(messageId)/\(index)", share: share(chatId, again: false), sharedExists: shared != nil)
+        }
+        .onChange(of: store.requestCount(key)) {
+            guard let chatId else { return }
+            let again = shared != nil || legacyText != nil || { if case .done = state { return true }; return false }()
+            store.run(key, kind: .document, context: "pdf:\(messageId)/\(index)", source: text, share: share(chatId, again: again))
+        }
+    }
+
+    private func share(_ chatId: String, again: Bool) -> MessageSummaryStore.Share? {
+        model.summaryShare(chatId: chatId, target: messageId, part: part, again: again)
     }
 }

@@ -183,7 +183,10 @@ struct CallSummarySparkle: View {
 /// or the save panel (Mac). Transcripts and summaries are read only on the device.
 struct CallCardView: View {
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
     let card: CallCard
+    /// The chat: "Summarize again" in the card's menu shares the new summary with it.
+    var chatId: String? = nil
     /// In a one-to-one chat: the other person's name for their lines.
     let otherName: String?
     let name: (String) -> String
@@ -194,10 +197,32 @@ struct CallCardView: View {
     @State private var saving = false
     #endif
 
+    /// "Summarize" in the card's menu (MessageSummaryStore, keyed by the transcript message).
+    private var summaryKey: String? {
+        guard let chatId, let id = card.transcript?.id else { return nil }
+        return MessageSummaryStore.key(chatId, id, "call")
+    }
+    /// The transcript as "Name: words" lines, for a summary made here.
+    private var sourceText: String {
+        card.transcript?.callTranscript?.plainText(name: speaker) ?? ""
+    }
+
     var body: some View {
         // Re-evaluated every minute, so "Summarising…" turns into the preview when no summary came.
         TimelineView(.everyMinute) { context in
             content(now: context.date)
+        }
+        .task(id: summaryKey) {
+            guard let summaryKey, let chatId, let call = card.transcript?.callTranscript?.call, !sourceText.isEmpty else { return }
+            await MessageSummaryStore.shared.load(summaryKey, context: sourceText,
+                                                  share: model.callSummaryShare(chatId: chatId, call: call), sharedExists: false)
+        }
+        .onChange(of: summaryKey.map { MessageSummaryStore.shared.requestCount($0) } ?? 0) {
+            guard let summaryKey, let chatId, let call = card.transcript?.callTranscript?.call, !sourceText.isEmpty else { return }
+            let text = sourceText
+            // Replaces the card's summary for everyone (`again`).
+            MessageSummaryStore.shared.run(summaryKey, kind: .call, source: { _ in text },
+                                           share: model.callSummaryShare(chatId: chatId, call: call))
         }
         .frame(maxWidth: 360, alignment: .leading)
         .padding(.horizontal, 12).padding(.vertical, 9)
@@ -227,9 +252,19 @@ struct CallCardView: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("call-card-header")
-            if let summary = card.summary?.callSummary {
+            let local = summaryKey.map { MessageSummaryStore.shared.state($0) } ?? .idle
+            if case .working(let progress) = local, let summaryKey {
                 Divider().overlay(theme.line).padding(.top, 4)
-                summaryView(summary)
+                SummaryProgressView(progress: progress) { MessageSummaryStore.shared.cancel(summaryKey) }
+            }
+            if case .done(let text) = local {
+                Divider().overlay(theme.line).padding(.top, 4)
+                summaryView(text, note: MessageSummaries.note("apple"))
+            } else if let summary = card.summary?.callSummary {
+                Divider().overlay(theme.line).padding(.top, 4)
+                summaryView(summary.text, note: summary.note)
+            } else if case .working = local {
+                EmptyView()
             } else if body == .summarising {
                 Divider().overlay(theme.line).padding(.top, 4)
                 HStack(spacing: 6) {
@@ -239,6 +274,10 @@ struct CallCardView: View {
                 .foregroundStyle(theme.muted)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("call-card-summarising")
+            }
+            if local == .failed, let summaryKey, MessageSummaryStore.shared.requestCount(summaryKey) > 0 {
+                Text(L10n.Voice.summaryTooShort).font(.lexend(12)).foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("summary-failed")
             }
             if !shown.isEmpty {
                 if transcript?.rough == true {
@@ -273,7 +312,8 @@ struct CallCardView: View {
         }
     }
 
-    private func summaryView(_ summary: CallSummaryRecord) -> some View {
+    /// One paragraph (older summaries: their bullets joined; Marco, 14 Dec 2026).
+    private func summaryView(_ text: String, note: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 CallSummarySparkle()
@@ -281,16 +321,10 @@ struct CallCardView: View {
             }
             .foregroundStyle(theme.ink)
             .accessibilityElement(children: .combine)
-            ForEach(Array(summary.bullets.enumerated()), id: \.offset) { _, bullet in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("•").font(.lexend(14.5)) // i18n-ignore: bullet glyph
-                    Text(bullet).font(.lexend(14.5)).fixedSize(horizontal: false, vertical: true)
-                }
+            Text(verbatim: text).font(.lexend(14.5)).fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(theme.ink)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("call-summary-bullet")
-            }
-            Text(summary.note).font(.lexend(12)).foregroundStyle(theme.muted)
+                .accessibilityIdentifier("call-summary-text")
+            Text(note).font(.lexend(12)).foregroundStyle(theme.muted)
         }
         .padding(.top, 4)
         .accessibilityElement(children: .contain)

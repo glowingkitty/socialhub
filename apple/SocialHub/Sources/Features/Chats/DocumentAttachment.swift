@@ -1,6 +1,5 @@
 // Web counterparts: frontend/src/lib/document-preview.ts and components/ChatPdfViewer.tsx.
 import CoreText
-import FoundationModels
 import ImageIO
 import PDFKit
 import QuickLookThumbnailing
@@ -18,10 +17,8 @@ enum DocumentAttachment {
         if isPDF {
             guard let pdf = PDFDocument(data: item.data), !pdf.isLocked, let page = pdf.page(at: 0)?.pageRef else { return item }
             result.pages = pdf.pageCount
+            // No summary at upload any more (Marco, 14 Dec 2026): "Summarize" in the message menu makes one.
             result.thumbnail = pdfPreview(page, pixels: chat ? 960 : 480)
-            if chat, #available(iOS 26, macOS 26, *), case .available = SystemLanguageModel.default.availability {
-                result.summary = await pdfSummary(pdf)
-            }
         } else if let image = try? await quickLook(item.data, filename: item.filename, size: 480) {
             result.thumbnail = encode(image, type: .jpeg)
         }
@@ -46,21 +43,48 @@ enum DocumentAttachment {
         return context.makeImage().flatMap { encode($0, type: .jpeg) }
     }
 
-    @available(iOS 26, macOS 26, *)
-    private static func pdfSummary(_ pdf: PDFDocument) async -> [String]? {
-        guard pdf.pageCount <= 40 else { return nil }
-        var text = ""
-        for index in 0..<pdf.pageCount {
-            text += (pdf.page(at: index)?.string ?? "") + "\n"
-            guard text.utf16.count <= 4_000, !Task.isCancelled else { return nil }
+    /// PDFs up to this many pages are summarised whole (web `PDF_WHOLE_PAGES`).
+    static let wholePages = 30
+    private static let sectionStart = 1_200
+
+    /// A PDF's text for its summary ("Summarize" in the message menu), read page by page with `progress`
+    /// (0–1). Longer PDFs: the outline's titles and the start of each section (or of each page). Web
+    /// counterpart: document-preview.ts `pdfSummaryText`.
+    @MainActor
+    static func summaryText(_ pdf: PDFDocument, progress: (Double) -> Void) async throws -> String {
+        let pages = pdf.pageCount
+        func pageText(_ index: Int) -> String {
+            (pdf.page(at: index)?.string ?? "").replacing(/[ \t]+/, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.utf16.count >= 300,
-              let bullets = try? await VoiceFoundationSummary.generate(text, document: true) else { return nil }
-        let summary = bullets.prefix(4).map {
-            String(String.UnicodeScalarView($0.unicodeScalars.prefix(500))).trimmingCharacters(in: .whitespacesAndNewlines)
-        }.filter { !$0.isEmpty }
-        return summary.isEmpty ? nil : summary
+        var parts: [String] = []
+        if pages <= wholePages {
+            for index in 0..<pages {
+                try Task.checkCancellation()
+                parts.append(pageText(index))
+                progress(Double(index + 1) / Double(max(1, pages)))
+                await Task.yield()
+            }
+            return parts.joined(separator: "\n\n")
+        }
+        // The outline (table of contents) and the pages its sections start on.
+        var titles: [String] = []
+        var starts = Set([0])
+        if let root = pdf.outlineRoot {
+            for index in 0..<min(root.numberOfChildren, 60) {
+                guard let entry = root.child(at: index) else { continue }
+                if let title = entry.label?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty { titles.append(title) }
+                if let page = entry.destination?.page { starts.insert(pdf.index(for: page)) }
+            }
+        }
+        let ordered = starts.count > 1 ? starts.sorted() : Array(0..<pages)
+        if !titles.isEmpty { parts.append(titles.joined(separator: "\n")) }
+        for (done, index) in ordered.enumerated() {
+            try Task.checkCancellation()
+            parts.append(String(pageText(index).prefix(sectionStart)))
+            progress(Double(done + 1) / Double(ordered.count))
+            await Task.yield()
+        }
+        return parts.joined(separator: "\n\n")
     }
 
     static func readPostDocument(at url: URL) async throws -> Data {

@@ -117,6 +117,8 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     public var callTranscript: CallTranscriptRecord? = nil
     /// A call's AI summary (CallSummaries.swift).
     public var callSummary: CallSummaryRecord? = nil
+    /// An AI summary of another message, shown there (MessageSummaries.swift).
+    public var messageSummary: MessageSummaryRecord? = nil
 
     public var details: ChatMessageDetails? = nil
     /// Only on the sender's device until the server's copy is read back: sending, sent or failed
@@ -1444,6 +1446,7 @@ public final class LiveSession {
                                call: CallRecord.received(message["call"], selfId: status?.accountId),
                                callTranscript: CallTranscriptRecord.received(message["call_transcript"], personId: personId),
                                callSummary: CallSummaryRecord.received(message["call_summary"]),
+                               messageSummary: MessageSummaryRecord.received(message["message_summary"]),
                                details: ChatMessageDetails(wire: message, personId: personId),
                                expiresAt: message["expires_at"].string)
         }

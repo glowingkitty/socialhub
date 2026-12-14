@@ -35,7 +35,7 @@ public enum ReplyReminders {
     /// Someone else wrote last (account chats: the server says so).
     public static func isUnanswered(_ chat: Conversation) -> Bool {
         if chat.serverWaiting == true { return chat.waitingSince != nil }
-        guard let last = chat.messages.last else { return false }
+        guard let last = MessageSummaries.lastVisible(chat.messages) else { return false }
         return last.authorId != "me"
     }
 

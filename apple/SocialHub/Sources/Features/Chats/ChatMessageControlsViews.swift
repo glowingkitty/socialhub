@@ -286,6 +286,44 @@ struct ChatMessageControlSheet: View {
     }
 
     @ViewBuilder private func actions(_ message: Message) -> some View {
+        if message.callTranscript != nil {
+            // A call card: only "Summarize" (web `summaryOnly`).
+            if let row = summarizeRow(message) {
+                VStack(alignment: .leading, spacing: 0) { row }
+                    .padding(4).frame(maxWidth: 320).background(cardSurface).frame(maxWidth: .infinity)
+            }
+        } else {
+            messageActions(message)
+        }
+    }
+
+    /// "Summarize" / "Summarize again" (Marco, 14 Dec 2026): only with an on-device model; while one is
+    /// being made it is greyed out. The view holding the text starts the work (MessageSummaryStore).
+    private func summarizeRow(_ message: Message) -> AnyView? {
+        guard OnDeviceSummary.model != nil, !message.isUnsent, message.details?.deleted != true,
+              message.details?.expiry == nil else { return nil }
+        let key: String
+        let again: Bool
+        if let call = message.callTranscript?.call {
+            key = MessageSummaryStore.key(chat.id, message.id, "call")
+            again = chat.messages.contains { $0.callSummary?.call == call }
+        } else if let part = MessageSummaries.part(of: message) {
+            key = MessageSummaryStore.key(chat.id, message.id, part)
+            again = MessageSummaries.shared(chat.messages)["\(message.id)/\(part)"] != nil
+                || message.media?.contains { MessageSummaries.isPDF($0) && $0.summary?.isEmpty == false } == true
+        } else {
+            return nil
+        }
+        let store = MessageSummaryStore.shared
+        let shown = again || { if case .done = store.state(key) { return true }; return false }()
+        return AnyView(actionRow(shown ? L10n.Chats.actionSummarizeAgain : L10n.Chats.actionSummarize, icon: .summarize) {
+            store.request(key)
+            close()
+        }
+        .disabled(store.isWorking(key)))
+    }
+
+    @ViewBuilder private func messageActions(_ message: Message) -> some View {
         if !message.isUnsent && message.details?.deleted != true {
             HStack(spacing: 4) {
                 ForEach(quick.indices, id: \.self) { index in
@@ -342,6 +380,7 @@ struct ChatMessageControlSheet: View {
                     && !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 actionRow(L10n.Chats.actionSelectText, icon: .selectText) { selectText(message); close() }
                     .disabled(!visible || (!hasBody && !hasVoiceTranscript))
+                if let summarize = summarizeRow(message) { summarize }
                 actionRow(L10n.Chats.actionSelectMessages, icon: .select) { select(message); close() }
             }
         }

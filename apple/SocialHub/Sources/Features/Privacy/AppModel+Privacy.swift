@@ -86,6 +86,7 @@ extension AppModel {
         VoicePlaybackModel.shared.stopAll()
         ReadAloudPlayer.shared.stop()
         await VoicePausePlayback.shared.clear()
+        MessageSummaryStore.shared.clear()
         TranscriptStore.shared.clearNotices()
         clearChatListCache()
         guest.live?.clearOwnPhotoCache()

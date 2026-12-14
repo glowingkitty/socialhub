@@ -108,8 +108,9 @@ public enum CallCards {
                 }
             } else if let summary = m.callSummary {
                 // Its call's card; a second summary of the same call (two devices raced) is not shown.
+                // "Summarize again" replaces it for everyone (the latest wins).
                 if let match = cards.indices.first(where: { cards[$0].transcript?.callTranscript?.call == summary.call }) {
-                    if cards[match].summary == nil { cards[match].summary = m }
+                    if cards[match].summary == nil || summary.again { cards[match].summary = m }
                     continue
                 }
                 // Else the latest card with a transcript and no summary. A summary never shows on its own (Marco,
@@ -117,6 +118,9 @@ public enum CallCards {
                 if let i = cards.indices.reversed().first(where: { cards[$0].summary == nil && cards[$0].transcript != nil }) {
                     cards[i].summary = m
                 }
+            } else if m.messageSummary != nil {
+                // A shared AI summary shows on its message, never on its own.
+                continue
             } else {
                 slots.append(.message(m))
             }

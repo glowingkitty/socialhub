@@ -562,11 +562,11 @@ struct ChatListItem: View {
     }
 
     private var voiceKey: String? {
-        ChatList.lastVoiceIndex(conversation).flatMap { index in conversation.messages.last.map { "\($0.id)/\(index)" } }
+        ChatList.lastVoiceIndex(conversation).flatMap { index in MessageSummaries.lastVisible(conversation.messages).map { "\($0.id)/\(index)" } }
     }
 
     private func loadVoiceTranscript() async {
-        guard let index = ChatList.lastVoiceIndex(conversation), let last = conversation.messages.last,
+        guard let index = ChatList.lastVoiceIndex(conversation), let last = MessageSummaries.lastVisible(conversation.messages),
               model.transcript(for: last, index: index) == nil else { return }
         await TranscriptStore.shared.load(conversation.id, live: model.guest.live)
         model.ensureTranscript(for: last, index: index)
