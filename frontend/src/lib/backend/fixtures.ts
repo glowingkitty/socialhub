@@ -146,7 +146,13 @@ export const fixtureBackend: Backend = {
     // The composer keeps adding fixture posts itself (PostsPage); nothing to send.
     async publish() { return undefined; },
     // Demo: the Free plan, counting the posts saved in this browser.
-    async quota() { return fixtureQuota(demo.posts, demo.me.id); },
+    async quota() {
+      const billing = fixtureBilling(demoPlan());
+      const plan = billing.catalog.plans.find((p) => p.id === billing.plan);
+      return fixtureQuota(demo.posts, demo.me.id, new Date(), plan && {
+        id: plan.id, promo_until: billing.promo_until, publishes: billing.publishes, limits: plan.limits,
+      });
+    },
     async setProfilePin(id, pinned) {
       const post = demo.posts.find((entry) => entry.id === id && entry.authorId === demo.me.id);
       if (!post || (post.status && post.status !== "published")) throw new Error("Post unavailable");

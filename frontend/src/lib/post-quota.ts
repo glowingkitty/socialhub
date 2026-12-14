@@ -152,8 +152,14 @@ const FREE: Record<QuotaName, [number | null, number | null]> = {
   private_media: [150, 30], videos: [2, 1], video_minutes: [10, null], upload_bytes: [1024 ** 3, null],
 };
 
-/** The fixture demo's quota: the Free plan, counting the posts saved in this browser. */
-export function fixtureQuota(posts: Post[], meId: string, now = new Date()): PostQuota {
+/** The demo plan's limits (from the fixture catalog) and promo state; default: the Free table. */
+export type FixturePlan = {
+  id: QuotaPlan; promo_until: string | null; publishes: boolean;
+  limits: Record<string, { month: number | null; day: number | null }>;
+};
+
+/** The fixture demo's quota on the demo plan, counting the posts saved in this browser. */
+export function fixtureQuota(posts: Post[], meId: string, now = new Date(), plan?: FixturePlan): PostQuota {
   const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
   const dayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
@@ -168,9 +174,13 @@ export function fixtureQuota(posts: Post[], meId: string, now = new Date()): Pos
   const period = (limit: number | null, n: number, resets_at: string): QuotaPeriod | null =>
     limit === null ? null : { limit, used: n, left: Math.max(0, limit - n), resets_at };
   const quotas = Object.fromEntries(QUOTA_NAMES.map((name) => {
-    const [month, day] = FREE[name];
+    const own = plan?.limits[name];
+    const [month, day] = own ? [own.month, own.day] : FREE[name];
     const [m, d] = used[name] ?? [0, 0];
     return [name, { month: period(month, m, monthEnd), day: period(day, d, dayEnd) }];
   })) as Record<QuotaName, QuotaMetric>;
-  return { plan: "free", own_plan: "free", promo_until: null, enforced: true, units: { photo: 1, video: 0 }, quotas };
+  return {
+    plan: plan?.id ?? "free", own_plan: "free", promo_until: plan?.promo_until ?? null, enforced: true,
+    units: { photo: 1, video: 0 }, quotas, ...(plan ? { publishes: plan.publishes } : {}),
+  };
 }
