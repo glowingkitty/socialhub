@@ -66,6 +66,10 @@ final class TranscriptionUITests: SocialHubUITestCase {
         select.tap()
 
         let selected = app.textViews["selected-voice-transcript"]
+        if !selected.waitForExistence(timeout: 10) {
+            // Diagnostics for CI, where no screenshot comes back.
+            print("VOICE-SELECT-DEBUG\n\(app.debugDescription)")
+        }
         waitFor(selected)
         XCTAssertEqual(app.textViews.matching(identifier: "selected-voice-transcript").count, 1)
         XCTAssertFalse(app.textViews["selected-message-text"].exists)

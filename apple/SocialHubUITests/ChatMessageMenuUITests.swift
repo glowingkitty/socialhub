@@ -67,14 +67,21 @@ final class ChatMessageMenuUITests: XCTestCase {
         let reply = app.buttons["chat-reply-preview"]
         XCTAssertTrue(reply.waitForExistence(timeout: 5))
         activate(app.buttons["Dismiss reply"])
+        #if os(macOS)
         action("copy")
         XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
-        #if os(macOS)
-        let clipboard = NSPasteboard.general.string(forType: .string)
+        XCTAssertTrue(NSPasteboard.general.string(forType: .string)?.contains("I’ll save you a seat") == true)
         #else
-        let clipboard = UIPasteboard.general.string
+        // Reading another app's copy from the test runner shows iOS's "Allow Paste" prompt and
+        // blocks the test, so check that Copy wrote to the pasteboard (writing and the change
+        // count don't prompt).
+        UIPasteboard.general.string = "before copy"
+        let before = UIPasteboard.general.changeCount
+        action("copy")
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+        XCTAssertGreaterThan(UIPasteboard.general.changeCount, before)
+        XCTAssertTrue(UIPasteboard.general.hasStrings)
         #endif
-        XCTAssertTrue(clipboard?.contains("I’ll save you a seat") == true)
 
         action("pin")
         let pin = app.buttons["chat-message-pin"]
