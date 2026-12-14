@@ -65,8 +65,9 @@ test('a summary made on one device shows on the other participant and on a secon
     await log(page).waitFor();
     await page.getByRole('textbox', { name: 'Message', exact: true }).fill(MESSAGE);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
-    const row = log(page).locator('.chat-message-row').filter({ hasText: 'soldering station' }).last();
-    await expect(row).toHaveAttribute('data-message-id', /.+/, { timeout: 30_000 });
+    const sent = log(page).locator('.chat-message-row').filter({ hasText: 'soldering station' }).last();
+    await expect(sent).toHaveAttribute('data-message-id', /.+/, { timeout: 30_000 });
+    const row = log(page).locator(`.chat-message-row[data-message-id="${await sent.getAttribute('data-message-id')}"]`);
     await row.click({ button: 'right' });
     await page.locator('.chat-message-menu').getByRole('button', { name: 'Summarize' }).click();
     await expect(row.locator('.message-summary-text')).toHaveText(SUMMARY, { timeout: 30_000 });

@@ -37,8 +37,11 @@ async function send(page: Page) {
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill(MESSAGE.join('\n'));
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const log = page.getByRole('log', { name: 'Messages' });
-  const row = log.locator('.chat-message-row').filter({ hasText: MESSAGE[5] }).last();
-  await expect(row).toBeVisible();
+  const sent = log.locator('.chat-message-row').filter({ hasText: MESSAGE[5] }).last();
+  await expect(sent).toBeVisible();
+  // Pin the row by its id: once summarised, its full text is hidden and no longer matches.
+  const id = await sent.getAttribute('data-message-id');
+  const row = log.locator(`.chat-message-row[data-message-id="${id}"]`);
   return { log, row };
 }
 

@@ -224,6 +224,36 @@ his decision of 12 Dec 2026 adds the elected device, group calls and AI summarie
   no sections) and only then shows Download; "Show less" closes it again.
 - Missed, cancelled, declined, busy and failed calls keep their own compact line.
 
+### AI summaries: rules, Summarize and sync (Marco, 14 Dec 2026)
+
+Replaces the bullet summaries. Shared rules: SocialHubKit `VoiceSummary`, web `#lib/message-summary`,
+checked by `frontend/tests/unit/message-summary.vectors.json` (both platforms).
+
+- **When**: automatically only for voice messages (and calls, by the transcribing device) of about six
+  lines or more (280 characters or 50 words). Text messages and PDFs only with **Summarize** in the
+  message menu (also voice messages and call cards: **Summarize again**). The entry shows only when an
+  on-device model exists (Apple Foundation Models, a downloaded summary model, or the browser's
+  built-in Summarizer).
+- **What**: ONE plain paragraph in the message's language, no bullets, no speaker labels: voice and
+  text 1–2 sentences (3 from 1,500 characters), PDFs 1–3, calls 2–4. The outcome, not a play-by-play:
+  what is decided, what is asked of the listener (who, what, when), the final time and place. When the
+  speaker corrects something ("16:30… no, probably 17:00"), only the final version.
+- **Checked**: kept only when complete (ends with a full stop, no "…", no list), not over 40 % of the
+  original and not too many sentences; else one retry, else no summary and the full text.
+- **Progress**: "Summarising…" with a bar (real progress through a PDF's pages and the chunks) and
+  Cancel. PDFs up to 30 pages are read whole; longer ones by their outline and section starts.
+- **Sync**: a summary is an end-to-end encrypted chat message beside its original (core
+  `message_summary_record`: `{target, part, text, model, again}`; calls keep `call_summary` with
+  `again`). Every device of every participant shows it on the original, devices without a model too,
+  and new devices get it with the history; the server sees only ciphertext. The latest **Summarize
+  again** replaces it for everyone; otherwise the first one wins when several devices raced (a device
+  checks again before sending and does not resend). Unsent ones (offline) stay sealed on the device and
+  go out later. They never notify and never show as their own entry; a summary without its message or
+  call is hidden. Labels: "Made on device with Apple Intelligence", "… with an offline model", "… by the
+  browser's built-in model".
+- **Why the Mac summary stayed on the Mac** (before this change): voice and text summaries were made
+  and kept on each device; only call summaries were sent to the chat.
+
 ## Status and implementation decisions (5 Dec 2026)
 
 Implemented in the Apple app (iOS, iPadOS, macOS; written, built only on the Mac for TestFlight,
