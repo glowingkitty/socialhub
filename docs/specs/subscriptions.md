@@ -57,7 +57,10 @@ posts, events and projects stay. Only new publishing is blocked above the plan's
 | Errors: 429 `quota_public_posts`, `quota_public_media`, `quota_private_posts`, `quota_private_media`, `quota_videos`, `quota_video_minutes`, `quota_upload_bytes` with `Retry-After` and `{plan, period, limit, left, resets_at}` next to `detail` | `quota.rs` `charge` |
 | Launch promo: the first 100 email-verified signups (signup and guest upgrade; guests excluded) get Plus for 30 days, then fall back to their own plan (Free). Stored: `promo_grants(account_id, granted_at, expires_at)` and one atomic counter `promo_counters('launch')` (`UPDATE … WHERE granted < slots`, never decremented). Nothing else (no email, no device key) | `quota.rs` `grant_launch_promo`, `api.rs`, `anonymous.rs` |
 | Short-window abuse limits stay on top: posts 10/min, 120/h, 500/day | `limits.rs` `account.posts` |
-| Paid plans through Stripe (sandbox): catalog setup, Checkout, the Customer Portal, signed idempotent webhooks that set `accounts.plan`, quota months on the billing anchor, the promo's Plus offer, read-only Apple page | section 7; `billing/`, migration `0120_billing.sql` |
+| Paid plans (sandbox): Stripe Checkout, Customer Portal and signed idempotent webhooks; Apple In-App Purchase (StoreKit 2, signed transactions and App Store Server Notifications V2); one entitlement in `accounts.plan` with its source; quota months on the billing anchor | section 7; `billing/`, migration `0120_billing.sql` |
+| Free vs paid: 402 `plan_required` for root posts, events, projects, communities and the AI pre-check on Free; replies stay free; event horizon per plan (402 `plan_horizon`); storage cap (429 `quota_storage`); profile image checks (`quota_profile_checks`); events and projects outside the post quotas; at most 4 video keyframes | `quota.rs`, `social.rs`, `gatherings.rs`, `community.rs`, `media.rs`, `profile_images.rs` |
+| Launch promo for the first 100 (existing accounts included), welcome note, reminder email 7 days before the end | migration `0120_billing.sql`, `billing::maintain` |
+| Web: Settings → Billing, upgrade sheet, welcome note; Apple: the same with StoreKit 2 | `PlansSettings.tsx`, `UpgradeSheet.tsx`, `PlanWelcomeSheet.tsx`; `PlansView.swift`, `UpgradeSheet.swift`, `Store.swift` |
 | Client core `post_quota()`; web-core and Apple C ABI op `post_quota`; `post` takes `video_minutes` | `socialhub-client-core`, `socialhub-web-core` |
 | Web composer: no always-visible counter (owner decision, 29 Nov 2026); a gentle note only when 2 or fewer posts are left for the audience ("2 public posts left today. More tomorrow."), and the friendly limit-reached notes with the reset time (Post waits; another audience still works); demo mode derives a Free-plan quota from this browser's posts | `frontend/src/lib/post-quota.ts`, `PostComposer.tsx` |
 | Apple composer: the same line, notes and demo quota | `PostQuota.swift`, `PostComposer.swift`, `PostComposerModel.swift` |
@@ -67,7 +70,7 @@ What the server can and cannot see: a public post's media are known from its pla
 **video minutes** of any post are the client's declaration (`usage` in `POST /posts`), clamped to
 what the post's media references allow (at most 3 minutes per video, at least 1 per public video;
 without a declaration a private post counts one item per object reference). Upload bytes are
-always counted by the server. Not implemented yet: the storage cap, Apple in-app purchase, a per-email or
+always counted by the server. Not implemented yet: recurring event series (their pause and resume on a plan change is specified in section 5), a per-email or
 per-device promo limit (only the account is stored, as decided; the never-decremented counter
 keeps the total at 100).
 
