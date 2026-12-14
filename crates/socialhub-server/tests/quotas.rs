@@ -1,8 +1,10 @@
-//! Plan quotas and the launch promo (docs/specs/subscriptions.md): each tier hits its own
-//! monthly and daily caps with a friendly error code and reset time, public photos count in
-//! units, videos have their own allowance, uploads count bytes, the first N email-verified signups get Plus
-//! for a while and fall back to Free through the development clock, guests cannot post, and
-//! `SOCIALHUB_LIMITS` overrides change single numbers.
+//! Plan quotas and the launch promo (docs/specs/subscriptions.md): Free accounts reply and join
+//! but publishing needs Plus (402 `plan_required`), each paid tier hits its own monthly and daily
+//! caps with a friendly error code and reset time, public photos count in units, videos have
+//! their own allowance, uploads count bytes, storage has a cap, events follow the plan's
+//! planning horizon, the first N email-verified signups get Plus for a while and fall back to
+//! Free through the development clock, guests cannot post, and `SOCIALHUB_LIMITS` overrides
+//! change single numbers.
 mod common;
 use common::*;
 use serde_json::{json, Value};
@@ -60,6 +62,14 @@ fn quota(c: &mut Sdk) -> Value {
     c.post_quota().unwrap()
 }
 
+/// Put an account on a paid plan, as a verified subscription would.
+fn on_plan(s: &System, c: &Sdk, plan: &str) {
+    s.sql(&format!(
+        "UPDATE accounts SET plan='{plan}' WHERE id='{}'",
+        id(&c.account)
+    ));
+}
+
 fn shift_days(s: &System, days: i64) {
     s.state
         .clock_offset
@@ -69,23 +79,28 @@ fn shift_days(s: &System, days: i64) {
 #[test]
 fn each_tier_hits_its_own_post_limits_with_a_reset_time() {
     let s = system(
-        r#"{"quotas":{"free":{"public_posts":{"day":2},"private_posts":{"month":3}},
-            "plus":{"public_posts":{"day":3}}},"promo":{"slots":0}}"#,
+        r#"{"quotas":{"plus":{"public_posts":{"day":2},"private_posts":{"month":3}},
+            "pro":{"public_posts":{"day":3}}},"promo":{"slots":0}}"#,
     );
-    let mut alice = s.user("alice", false);
-    let mut bob = s.user("bob", true);
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", false);
+    on_plan(&s, &bob, "pro");
     connect(&mut alice, &mut bob);
 
     let q = quota(&mut alice);
-    assert_eq!(q["plan"], "free");
+    assert_eq!(q["plan"], "plus");
+    assert_eq!(q["publishes"], true);
     assert_eq!(q["enforced"], true);
     assert_eq!(q["quotas"]["public_posts"]["day"]["limit"], 2);
-    assert_eq!(q["quotas"]["public_posts"]["month"]["limit"], 100);
-    assert_eq!(q["quotas"]["public_media"]["month"]["limit"], 20);
+    assert_eq!(q["quotas"]["public_posts"]["month"]["limit"], 300);
+    assert_eq!(q["quotas"]["public_media"]["month"]["limit"], 30);
     assert_eq!(q["units"], json!({"photo":1,"video":0}));
-    assert_eq!(q["quotas"]["videos"]["month"]["limit"], 2);
+    assert_eq!(q["quotas"]["videos"]["month"]["limit"], 3);
+    assert_eq!(q["quotas"]["profile_checks"]["month"]["limit"], 4);
+    assert_eq!(q["storage"]["limit"], 10u64 << 30);
+    assert_eq!(q["event_days"], 92);
 
-    // Free: two public posts a day here; the third is refused, counted nowhere.
+    // Plus: two public posts a day here; the third is refused, counted nowhere.
     alice.post("one", "public", None).unwrap();
     alice.post("two", "public", None).unwrap();
     fail(
@@ -113,8 +128,8 @@ fn each_tier_hits_its_own_post_limits_with_a_reset_time() {
     }
     fail(alice.post("met 3", "met", None), "429: quota_private_posts");
 
-    // Plus (the `basic` fixture plan is an alias): three public posts a day.
-    assert_eq!(quota(&mut bob)["plan"], "plus");
+    // Pro: three public posts a day here.
+    assert_eq!(quota(&mut bob)["plan"], "pro");
     for i in 0..3 {
         bob.post(&format!("bob {i}"), "public", None).unwrap();
     }
@@ -130,11 +145,11 @@ fn each_tier_hits_its_own_post_limits_with_a_reset_time() {
 #[test]
 fn media_units_video_minutes_and_upload_bytes_are_counted() {
     let s = system(
-        r#"{"quotas":{"free":{"public_media":{"day":6},"private_media":{"day":3},"videos":{"day":5,"month":5},
+        r#"{"quotas":{"plus":{"public_media":{"day":6},"private_media":{"day":3},"videos":{"day":5,"month":5},
             "video_minutes":{"month":3},"upload_bytes":{"month":200000}}},"promo":{"slots":0}}"#,
     );
-    let mut carol = s.user("carol", false);
-    let mut dave = s.user("dave", false);
+    let mut carol = s.user("carol", true);
+    let mut dave = s.user("dave", true);
     connect(&mut carol, &mut dave);
 
     // A photo is one unit; a video takes none (it counts in `videos`).
@@ -216,10 +231,8 @@ fn media_units_video_minutes_and_upload_bytes_are_counted() {
 
 #[test]
 fn the_first_signups_get_plus_for_a_month_then_fall_back_to_free() {
-    let s = system(
-        r#"{"quotas":{"free":{"public_posts":{"day":1}},"plus":{"public_posts":{"day":2}}},
-            "promo":{"slots":2,"days":30}}"#,
-    );
+    let s =
+        system(r#"{"quotas":{"plus":{"public_posts":{"day":2}}},"promo":{"slots":2,"days":30}}"#);
     let mut alice = s.user("alice", false);
     // A guest who signs up later also verifies an email: the second slot.
     let mut guest = s.client();
@@ -237,11 +250,17 @@ fn the_first_signups_get_plus_for_a_month_then_fall_back_to_free() {
         s.count("SELECT granted::bigint FROM promo_counters WHERE name='launch'"),
         2
     );
-    // Only the account id and two times are stored.
+    // Only the account id and four times are stored (granted, expires, welcomed, reminded).
     assert_eq!(
         s.count("SELECT count(*) FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='promo_grants'"),
-        3
+        5
     );
+    // The welcome note shows once, on any device.
+    assert_eq!(alice.get("/me/billing").unwrap()["welcome"], true);
+    alice
+        .post_json("/me/billing/welcome-seen", json!({}))
+        .unwrap();
+    assert_eq!(alice.get("/me/billing").unwrap()["welcome"], false);
     let q = quota(&mut alice);
     assert_eq!(q["plan"], "plus");
     assert_eq!(q["own_plan"], "free");
@@ -253,20 +272,32 @@ fn the_first_signups_get_plus_for_a_month_then_fall_back_to_free() {
 
     alice.post("one", "public", None).unwrap();
     alice.post("two", "public", None).unwrap();
-    carol.post("one", "public", None).unwrap();
-    fail(carol.post("two", "public", None), "quota_public_posts");
+    // Without the promo, Free cannot publish.
+    fail(carol.post("one", "public", None), "402: plan_required");
 
-    // 31 days later the promo is over: back to Free, nothing deleted.
+    // 23 days later: one reminder email, about a week before the end (worker).
+    shift_days(&s, 23);
+    assert_eq!(s.maintain()["billing"]["promo_reminders"], 2);
+    assert_eq!(
+        s.count("SELECT count(*) FROM promo_grants WHERE reminded_at IS NOT NULL"),
+        2
+    );
+    assert_eq!(alice.get("/me/billing").unwrap()["promo_ending"], true);
+    assert_eq!(s.maintain()["billing"]["promo_reminders"], 0);
+
+    // 31 days later the promo is over: back to Free with no charge, nothing deleted, and the
+    // billing page offers Plus at the normal price.
     shift_days(&s, 31);
     let q = quota(&mut alice);
     assert_eq!(q["plan"], "free");
+    assert_eq!(q["publishes"], false);
     assert!(q["promo_until"].is_null());
-    alice.post("three", "public", None).unwrap();
-    fail(alice.post("four", "public", None), "quota_public_posts");
+    fail(alice.post("three", "public", None), "402: plan_required");
     assert_eq!(
         s.count("SELECT count(*) FROM posts WHERE payload->>'text' IN ('one','two')"),
-        3
+        2
     );
+    assert_eq!(alice.get("/me/billing").unwrap()["offer"]["plan"], "plus");
 
     // Deleting a promo account does not free its slot.
     s.sql(&format!(
@@ -329,9 +360,9 @@ fn limits_json_overrides_single_numbers_and_the_test_stack_still_parses() {
 
 #[test]
 fn videos_have_their_own_allowance_and_a_full_day_of_photos_does_not_block_them() {
-    // Free: 2 videos a month, 1 a day (docs/specs/subscriptions.md), photos 5 units a day.
-    let s = system(r#"{"promo":{"slots":0}}"#);
-    let mut erin = s.user("erin", false);
+    // Plus: 3 videos a month, 1 a day (docs/specs/subscriptions.md); photos 5 units a day here.
+    let s = system(r#"{"promo":{"slots":0},"quotas":{"plus":{"public_media":{"day":5}}}}"#);
+    let mut erin = s.user("erin", true);
     let photos: Vec<Value> = (0..5).map(|i| photo(&mut erin, 60 + i)).collect();
     erin.post_with_media("five photos", "public", None, &photos)
         .unwrap();
@@ -340,7 +371,7 @@ fn videos_have_their_own_allowance_and_a_full_day_of_photos_does_not_block_them(
     let v = video(&mut erin);
     erin.post_payload_counted(json!({"text":"clip","media":[v]}), "public", None, Some(1))
         .unwrap();
-    // One video a day on Free; a private one counts too (the core declares it).
+    // One video a day on Plus; a private one counts too (the core declares it).
     let v = video(&mut erin);
     fail(
         erin.post_payload_counted(json!({"text":"clip 2","media":[v]}), "met", None, Some(1)),
@@ -348,11 +379,11 @@ fn videos_have_their_own_allowance_and_a_full_day_of_photos_does_not_block_them(
     );
     let q = quota(&mut erin);
     assert_eq!(q["quotas"]["videos"]["day"]["used"], 1);
-    assert_eq!(q["quotas"]["videos"]["month"]["limit"], 2);
+    assert_eq!(q["quotas"]["videos"]["month"]["limit"], 3);
 
     // The month's allowance (no clock shift: a month end would reset it).
-    let s = system(r#"{"promo":{"slots":0},"quotas":{"free":{"videos":{"month":2,"day":5}}}}"#);
-    let mut fay = s.user("fay", false);
+    let s = system(r#"{"promo":{"slots":0},"quotas":{"plus":{"videos":{"month":2,"day":5}}}}"#);
+    let mut fay = s.user("fay", true);
     for (text, audience) in [("one", "met"), ("two", "public")] {
         let v = video(&mut fay);
         fay.post_payload_counted(json!({"text":text,"media":[v]}), audience, None, Some(1))
@@ -369,11 +400,127 @@ fn videos_have_their_own_allowance_and_a_full_day_of_photos_does_not_block_them(
 #[test]
 fn post_text_is_limited_to_2200_characters() {
     let s = system(r#"{"promo":{"slots":0}}"#);
-    let mut gina = s.user("gina", false);
+    let mut gina = s.user("gina", true);
     let ok = "a".repeat(2200);
     gina.post(&ok, "public", None).unwrap();
     gina.post(&ok, "met", None).unwrap();
     let long = "a".repeat(2201);
     fail(gina.post(&long, "public", None), "post_text_too_long");
     fail(gina.post(&long, "met", None), "post_text_too_long");
+}
+
+#[test]
+fn free_accounts_reply_and_join_but_publishing_needs_plus() {
+    let s = system(r#"{"promo":{"slots":0}}"#);
+    let mut hana = s.user("hana", false);
+    let mut ivan = s.user("ivan", true);
+    connect(&mut hana, &mut ivan);
+    let q = quota(&mut hana);
+    assert_eq!(
+        (q["plan"].as_str(), q["publishes"].as_bool()),
+        (Some("free"), Some(false))
+    );
+
+    // Root posts of any audience, events, projects and communities: 402 plan_required.
+    fail(hana.post("hello", "public", None), "402: plan_required");
+    fail(hana.post("hello", "met", None), "402: plan_required");
+    let r = hana.item_write("event", json!({"title":"Picnic","text":"Bring food.","starts_at":(chrono::Utc::now() + chrono::Duration::days(3)).to_rfc3339(),"ends_at":(chrono::Utc::now() + chrono::Duration::days(3) + chrono::Duration::hours(2)).to_rfc3339(),"timezone":"Europe/Berlin","place":{"address":"Tempelhofer Feld, Berlin","lat_e6":52_473_000,"lon_e6":13_401_000},"interests":["picnics"]}), "public", &[], None);
+    fail(r, "402: plan_required");
+    fail(
+        hana.post_json(
+            "/communities",
+            json!({"id": uuid::Uuid::new_v4().to_string(), "title": "Repairs"}),
+        ),
+        "402: plan_required",
+    );
+    // Replying to someone's post stays free (text); a photo in a reply needs a plan.
+    let post = ivan.post("ask me anything", "public", None).unwrap();
+    let parent = post["id"].as_str().unwrap().to_owned();
+    hana.post("a reply", "public", Some(&parent)).unwrap();
+    let p = photo(&mut hana, 5);
+    fail(
+        hana.post_with_media("a photo reply", "public", Some(&parent), &[p]),
+        "402: plan_required",
+    );
+    // The upload-time AI check is part of publishing too.
+    let p = photo(&mut hana, 6);
+    fail(
+        hana.post_json("/media/ai-check", json!({"manifest": p})),
+        "402: plan_required",
+    );
+    // Subscribing (or the promo) unlocks it; the earlier refusals counted nothing.
+    on_plan(&s, &hana, "plus");
+    hana.post("hello again", "public", None).unwrap();
+    assert_eq!(
+        quota(&mut hana)["quotas"]["public_posts"]["month"]["used"],
+        2
+    );
+}
+
+#[test]
+fn events_follow_the_plans_planning_horizon_and_do_not_count_as_posts() {
+    let s = system(r#"{"promo":{"slots":0},"quotas":{"plus":{"public_posts":{"day":1}}}}"#);
+    let mut jan = s.user("jan", true);
+    let event = |days: i64| {
+        let start = chrono::Utc::now() + chrono::Duration::days(days);
+        json!({"title":"Picnic","text":"Bring food.","starts_at":start.to_rfc3339(),
+            "ends_at":(start + chrono::Duration::hours(2)).to_rfc3339(),"timezone":"Europe/Berlin",
+            "place":{"address":"Tempelhofer Feld, Berlin","lat_e6":52_473_000,"lon_e6":13_401_000},
+            "interests":["picnics"]})
+    };
+    // Plus plans 92 days ahead.
+    let r = jan.item_write("event", event(120), "public", &[], None);
+    let e = r.unwrap_err().to_string();
+    assert!(e.contains("402") && e.contains("plan_horizon"), "{e}");
+    // Events are not posts: two on a day with one public post allowed.
+    jan.item_write("event", event(10), "public", &[], None)
+        .unwrap();
+    jan.item_write("event", event(11), "public", &[], None)
+        .unwrap();
+    jan.post("still one post", "public", None).unwrap();
+    // Pro and Max plan a year ahead.
+    on_plan(&s, &jan, "pro");
+    jan.item_write("event", event(300), "public", &[], None)
+        .unwrap();
+}
+
+#[test]
+fn storage_has_a_cap_and_ai_checked_media_count_once() {
+    let s = system(
+        r#"{"promo":{"slots":0},"quotas":{"plus":{"storage_bytes":300000,"public_media":{"day":2}}}}"#,
+    );
+    let mut kim = s.user("kim", true);
+    let create = |c: &mut Sdk, size: u64| {
+        c.post_json(
+            "/media",
+            json!({"id": uuid::Uuid::new_v4().to_string(), "purpose": "post", "size": size, "chunk_count": 1}),
+        )
+    };
+    create(&mut kim, 200_000).unwrap();
+    fail(create(&mut kim, 200_000), "429: quota_storage");
+    assert_eq!(quota(&mut kim)["storage"]["used"], 200_000);
+    // Expired objects free their space.
+    s.sql(&format!(
+        "UPDATE media_objects SET status='expired' WHERE owner_id='{}'",
+        id(&kim.account)
+    ));
+    create(&mut kim, 200_000).unwrap();
+
+    // An AI pre-check takes the photo from the quota at once; checking again or posting the
+    // same photo does not count it a second time.
+    let s = system(r#"{"promo":{"slots":0},"quotas":{"plus":{"public_media":{"day":2}}}}"#);
+    let mut lea = s.user("lea", true);
+    let p = photo(&mut lea, 7);
+    lea.post_json("/media/ai-check", json!({"manifest": p.clone()}))
+        .unwrap();
+    lea.post_json("/media/ai-check", json!({"manifest": p.clone()}))
+        .unwrap();
+    assert_eq!(quota(&mut lea)["quotas"]["public_media"]["day"]["used"], 1);
+    lea.post_with_media("checked", "public", None, &[p])
+        .unwrap();
+    assert_eq!(quota(&mut lea)["quotas"]["public_media"]["day"]["used"], 1);
+    let p = photo(&mut lea, 8);
+    lea.post_with_media("unchecked", "public", None, &[p])
+        .unwrap();
+    assert_eq!(quota(&mut lea)["quotas"]["public_media"]["day"]["used"], 2);
 }

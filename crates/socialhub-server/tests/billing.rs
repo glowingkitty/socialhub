@@ -3,7 +3,10 @@
 //! `accounts.plan` (subscribe, failed renewal, recovery, upgrade, downgrade, cancel), stale
 //! events, the return from Checkout before the webhook, plan changes through the portal's
 //! confirm page, the launch promo's Plus offer without any charge, quota months that follow
-//! the billing anchor, and cancellation at Stripe when an account is erased.
+//! the billing anchor, and cancellation at Stripe when an account is erased. Apple In-App
+//! Purchase: signed transactions and App Store Server Notifications V2 (verified against a test
+//! root with Apple's marker extensions) set the same plan, follow grace periods, billing retry,
+//! refunds and plan changes, and keep Stripe and Apple from selling twice.
 mod common;
 use axum::{
     extract::{Path, Query, State},
@@ -153,10 +156,10 @@ fn without_keys_plans_show_but_payments_are_unavailable() {
         .map(|p| p["id"].as_str().unwrap())
         .collect();
     assert_eq!(ids, ["free", "plus", "pro", "max"]);
-    // Owner decision 14 Dec 2026: €2 / €5 / €10 gross; yearly two months free.
+    // Owner decision 14 Dec 2026 (final): €3 / €5 / €10 gross; yearly two months free.
     assert_eq!(
         plans["plans"][1]["price"],
-        json!({"month": 200, "year": 2000})
+        json!({"month": 300, "year": 3000})
     );
     assert_eq!(
         plans["plans"][3]["price"],
@@ -685,4 +688,376 @@ fn erasing_an_account_cancels_its_subscription_at_stripe() {
         subscription(&id, "active", "plus", "month"),
     );
     assert_eq!(s.count("SELECT count(*) FROM billing_cancellations"), 1);
+}
+
+/// A throwaway PKI shaped like Apple's: root, WWDR-like intermediate and a signing leaf, with
+/// Apple's marker extensions. The server trusts its root only in development.
+mod apple_pki {
+    use base64::{
+        engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+        Engine,
+    };
+    use openssl::{
+        asn1::{Asn1Integer, Asn1Object, Asn1OctetString, Asn1Time},
+        bn::BigNum,
+        ec::{EcGroup, EcKey},
+        ecdsa::EcdsaSig,
+        hash::MessageDigest,
+        nid::Nid,
+        pkey::{PKey, Private},
+        x509::{
+            extension::{BasicConstraints, KeyUsage},
+            X509Builder, X509Extension, X509NameBuilder, X509,
+        },
+    };
+    use serde_json::{json, Value};
+    use sha2::{Digest, Sha256};
+
+    pub struct Pki {
+        pub root_pem: String,
+        leaf_key: PKey<Private>,
+        chain: Vec<String>,
+    }
+    fn key() -> PKey<Private> {
+        let group = EcGroup::from_curve_name(Nid::X9_62_PRIME256V1).unwrap();
+        PKey::from_ec_key(EcKey::generate(&group).unwrap()).unwrap()
+    }
+    fn cert(
+        name: &str,
+        key: &PKey<Private>,
+        issuer: Option<(&X509, &PKey<Private>)>,
+        ca: bool,
+        oid: Option<&str>,
+    ) -> X509 {
+        let mut b = X509Builder::new().unwrap();
+        b.set_version(2).unwrap();
+        let serial = BigNum::from_u32(rand::random::<u32>() >> 1).unwrap();
+        b.set_serial_number(&Asn1Integer::from_bn(&serial).unwrap())
+            .unwrap();
+        let mut n = X509NameBuilder::new().unwrap();
+        n.append_entry_by_text("CN", name).unwrap();
+        let n = n.build();
+        b.set_subject_name(&n).unwrap();
+        b.set_issuer_name(issuer.map_or(&n, |(i, _)| i.subject_name()))
+            .unwrap();
+        b.set_pubkey(key).unwrap();
+        let now = chrono::Utc::now().timestamp();
+        b.set_not_before(&Asn1Time::from_unix(now - 86_400).unwrap())
+            .unwrap();
+        b.set_not_after(&Asn1Time::from_unix(now + 30 * 86_400).unwrap())
+            .unwrap();
+        if ca {
+            b.append_extension(BasicConstraints::new().critical().ca().build().unwrap())
+                .unwrap();
+            b.append_extension(
+                KeyUsage::new()
+                    .critical()
+                    .key_cert_sign()
+                    .crl_sign()
+                    .build()
+                    .unwrap(),
+            )
+            .unwrap();
+        }
+        if let Some(oid) = oid {
+            let object = Asn1Object::from_str(oid).unwrap();
+            let value = Asn1OctetString::new_from_bytes(&[0x05, 0x00]).unwrap();
+            b.append_extension(X509Extension::new_from_der(&object, false, &value).unwrap())
+                .unwrap();
+        }
+        b.sign(issuer.map_or(key, |(_, k)| k), MessageDigest::sha256())
+            .unwrap();
+        b.build()
+    }
+    pub fn new() -> Pki {
+        let (root_key, mid_key, leaf_key) = (key(), key(), key());
+        let root = cert("Test Root", &root_key, None, true, None);
+        let mid = cert(
+            "Test WWDR",
+            &mid_key,
+            Some((&root, &root_key)),
+            true,
+            Some("1.2.840.113635.100.6.2.1"),
+        );
+        let leaf = cert(
+            "Test StoreKit",
+            &leaf_key,
+            Some((&mid, &mid_key)),
+            false,
+            Some("1.2.840.113635.100.6.11.1"),
+        );
+        let der = |c: &X509| STANDARD.encode(c.to_der().unwrap());
+        Pki {
+            root_pem: String::from_utf8(root.to_pem().unwrap()).unwrap(),
+            chain: vec![der(&leaf), der(&mid), der(&root)],
+            leaf_key,
+        }
+    }
+    impl Pki {
+        pub fn sign(&self, payload: &Value) -> String {
+            let head = URL_SAFE_NO_PAD
+                .encode(serde_json::to_vec(&json!({"alg": "ES256", "x5c": self.chain})).unwrap());
+            let body = URL_SAFE_NO_PAD.encode(serde_json::to_vec(payload).unwrap());
+            let input = format!("{head}.{body}");
+            let key = self.leaf_key.ec_key().unwrap();
+            let sig = EcdsaSig::sign(&Sha256::digest(input.as_bytes()), &key).unwrap();
+            let mut raw = sig.r().to_vec_padded(32).unwrap();
+            raw.extend(sig.s().to_vec_padded(32).unwrap());
+            format!("{input}.{}", URL_SAFE_NO_PAD.encode(raw))
+        }
+    }
+}
+
+fn apple_system() -> (System, Shared, apple_pki::Pki) {
+    let pki = apple_pki::new();
+    let root = pki.root_pem.clone();
+    let (base, shared) = stand_in();
+    let s = System::configured(move |s| {
+        s.stripe_api_base = base;
+        s.stripe_secret_key = Some("sk_test_standin".into());
+        s.stripe_webhook_secret = Some(WHSEC.into());
+        s.billing.apple.root_pem = Some(root);
+        s.limits.promo.slots = 0;
+        s.anonymous_pow_bits = 0;
+    });
+    (s, shared, pki)
+}
+fn now_ms() -> i64 {
+    chrono::Utc::now().timestamp_millis()
+}
+const DAY_MS: i64 = 86_400_000;
+fn apple_tx(account: &str, product: &str, expires: i64, signed: i64) -> Value {
+    json!({
+        "bundleId": "dev.socialhub.app", "environment": "Sandbox",
+        "productId": format!("dev.socialhub.app.{product}"),
+        "transactionId": format!("{signed}"), "originalTransactionId": "2000000777",
+        "purchaseDate": expires - 30 * DAY_MS, "originalPurchaseDate": expires - 30 * DAY_MS,
+        "expiresDate": expires, "appAccountToken": account, "signedDate": signed,
+        "type": "Auto-Renewable Subscription",
+    })
+}
+fn notify(
+    s: &System,
+    pki: &apple_pki::Pki,
+    kind: &str,
+    tx: &Value,
+    renewal: Value,
+) -> (u16, Value) {
+    let signed = tx["signedDate"].as_i64().unwrap();
+    let payload = json!({
+        "notificationType": kind, "notificationUUID": uuid::Uuid::new_v4().to_string(),
+        "signedDate": signed, "version": "2.0",
+        "data": {"bundleId": "dev.socialhub.app", "environment": "Sandbox",
+                 "signedTransactionInfo": pki.sign(tx), "signedRenewalInfo": pki.sign(&renewal)},
+    });
+    let r = s.request(
+        "POST",
+        "/billing/apple/notifications",
+        None,
+        json!({"signedPayload": pki.sign(&payload)}),
+    );
+    (r.status().as_u16(), r.json().unwrap_or(Value::Null))
+}
+
+#[test]
+fn apple_purchases_set_the_same_plan_and_follow_app_store_notifications() {
+    let (s, _shared, pki) = apple_system();
+    let mut alice = s.user("alice", false);
+    let account = id(&alice.account);
+    let t0 = now_ms();
+
+    // The app sends the purchase's signed transaction: Plus, from Apple.
+    let tx = apple_tx(&account, "plus.month", t0 + 30 * DAY_MS, t0);
+    let b = alice
+        .post_json(
+            "/billing/apple/transactions",
+            json!({"signed_transaction": pki.sign(&tx)}),
+        )
+        .unwrap();
+    assert_eq!(
+        (b["plan"].as_str(), b["source"].as_str()),
+        (Some("plus"), Some("apple"))
+    );
+    assert_eq!(b["subscription"]["source"], "apple");
+    assert_eq!(b["publishes"], true);
+    alice.post("bought in the app", "public", None).unwrap();
+    // One subscription per person: the web offers no second one.
+    fail(
+        alice.post_json(
+            "/billing/checkout",
+            json!({"plan": "pro", "interval": "month"}),
+        ),
+        "409: subscribed_in_app",
+    );
+    // A forged signature, another app and another environment are refused.
+    let mut forged = pki.sign(&tx);
+    forged.replace_range(forged.len() - 4.., "AAAA");
+    fail(
+        alice.post_json(
+            "/billing/apple/transactions",
+            json!({"signed_transaction": forged}),
+        ),
+        "invalid_apple_signature",
+    );
+    let mut other = tx.clone();
+    other["environment"] = json!("Production");
+    fail(
+        alice.post_json(
+            "/billing/apple/transactions",
+            json!({"signed_transaction": pki.sign(&other)}),
+        ),
+        "invalid_apple_transaction",
+    );
+    // Someone else cannot claim this subscription.
+    let mut bob = s.user("bob", false);
+    let mut theirs = tx.clone();
+    theirs["appAccountToken"] = json!(id(&bob.account));
+    fail(
+        bob.post_json(
+            "/billing/apple/transactions",
+            json!({"signed_transaction": pki.sign(&theirs)}),
+        ),
+        "409: subscription_of_another_account",
+    );
+
+    // Upgrade within the group: Apple signs a new transaction for Pro at once.
+    let up = apple_tx(&account, "pro.month", t0 + 30 * DAY_MS, t0 + 1_000);
+    assert_eq!(
+        notify(
+            &s,
+            &pki,
+            "DID_CHANGE_RENEWAL_PREF",
+            &up,
+            json!({"autoRenewStatus": 1, "signedDate": t0 + 1_000})
+        )
+        .0,
+        200
+    );
+    assert_eq!(billing(&mut alice)["plan"], "pro");
+    // An older notification arriving late changes nothing.
+    let stale = apple_tx(&account, "plus.month", t0 + 30 * DAY_MS, t0 + 500);
+    notify(
+        &s,
+        &pki,
+        "DID_RENEW",
+        &stale,
+        json!({"signedDate": t0 + 500}),
+    );
+    assert_eq!(billing(&mut alice)["plan"], "pro");
+    // Auto-renew off: still Pro until the period ends.
+    let off = apple_tx(&account, "pro.month", t0 + 30 * DAY_MS, t0 + 2_000);
+    notify(
+        &s,
+        &pki,
+        "DID_CHANGE_RENEWAL_STATUS",
+        &off,
+        json!({"autoRenewStatus": 0, "signedDate": t0 + 2_000}),
+    );
+    let b = billing(&mut alice);
+    assert_eq!(
+        (
+            b["plan"].as_str(),
+            b["subscription"]["cancel_at_period_end"].as_bool()
+        ),
+        (Some("pro"), Some(true))
+    );
+
+    // The renewal fails: inside Apple's billing grace period the plan stays, flagged.
+    let lapsed = apple_tx(&account, "pro.month", t0 - DAY_MS, t0 + 3_000);
+    notify(
+        &s,
+        &pki,
+        "DID_FAIL_TO_RENEW",
+        &lapsed,
+        json!({"isInBillingRetryPeriod": true, "gracePeriodExpiresDate": t0 + 5 * DAY_MS, "signedDate": t0 + 3_000}),
+    );
+    let b = billing(&mut alice);
+    assert_eq!(
+        (b["plan"].as_str(), b["subscription"]["status"].as_str()),
+        (Some("pro"), Some("past_due"))
+    );
+    assert_eq!(b["subscription"]["payment_failed"], true);
+    // Grace over, Apple still retrying: no plan, nothing deleted.
+    let lapsed = apple_tx(&account, "pro.month", t0 - DAY_MS, t0 + 4_000);
+    notify(
+        &s,
+        &pki,
+        "GRACE_PERIOD_EXPIRED",
+        &lapsed,
+        json!({"isInBillingRetryPeriod": true, "signedDate": t0 + 4_000}),
+    );
+    assert_eq!(billing(&mut alice)["plan"], "free");
+    assert_eq!(
+        s.count("SELECT count(*) FROM posts WHERE payload->>'text'='bought in the app'"),
+        1
+    );
+    // Apple recovers the payment: Pro again.
+    let renewed = apple_tx(&account, "pro.month", t0 + 29 * DAY_MS, t0 + 5_000);
+    notify(
+        &s,
+        &pki,
+        "DID_RENEW",
+        &renewed,
+        json!({"autoRenewStatus": 1, "signedDate": t0 + 5_000}),
+    );
+    assert_eq!(billing(&mut alice)["plan"], "pro");
+    // A refund revokes it at once; the same notification again is a duplicate-free no-op.
+    let mut refunded = apple_tx(&account, "pro.month", t0 + 29 * DAY_MS, t0 + 6_000);
+    refunded["revocationDate"] = json!(t0 + 6_000);
+    refunded["revocationReason"] = json!(0);
+    assert_eq!(
+        notify(
+            &s,
+            &pki,
+            "REFUND",
+            &refunded,
+            json!({"signedDate": t0 + 6_000})
+        )
+        .0,
+        200
+    );
+    let b = billing(&mut alice);
+    assert_eq!(
+        (b["plan"].as_str(), b["source"].clone()),
+        (Some("free"), Value::Null)
+    );
+    fail(
+        alice.post("after the refund", "public", None),
+        "402: plan_required",
+    );
+    // Bad signatures on notifications are refused, so Apple retries.
+    let r = s.request(
+        "POST",
+        "/billing/apple/notifications",
+        None,
+        json!({"signedPayload": "a.b.c"}),
+    );
+    assert_eq!(r.status(), 400);
+    // Only the original transaction id and the plan are kept: no Apple ID, no receipt.
+    assert_eq!(
+        s.count("SELECT count(*) FROM billing_subscriptions WHERE source='apple' AND subscription_id='2000000777' AND customer_id='apple'"),
+        1
+    );
+}
+
+#[test]
+fn a_web_subscriber_is_not_sold_a_second_plan_in_the_app() {
+    let (s, _shared, _pki) = apple_system();
+    let mut carol = s.user("carol", false);
+    let account = id(&carol.account);
+    let t = chrono::Utc::now().timestamp();
+    let (status, _) = deliver(
+        &s,
+        "evt_web_1",
+        "customer.subscription.created",
+        t,
+        subscription(&account, "active", "plus", "month"),
+    );
+    assert_eq!(status, 200);
+    let b = billing(&mut carol);
+    assert_eq!(
+        (b["plan"].as_str(), b["source"].as_str()),
+        (Some("plus"), Some("stripe"))
+    );
+    assert_eq!(b["apple"]["products"].as_array().unwrap().len(), 6);
 }
