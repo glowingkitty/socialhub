@@ -107,7 +107,7 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
         const row = source.getBoundingClientRect();
         const rect = bubble.getBoundingClientRect();
         const area = visibleArea();
-        node.style.maxHeight = "none";
+        // scrollHeight is the full content height even while capped, so the scroll position stays.
         const naturalHeight = node.scrollHeight + node.offsetHeight - node.clientHeight;
         const layout = placeMessageMenu({ x: rect.left, y: row.top, width: rect.width, height: row.height },
           { width, height: naturalHeight }, area, own, media);
@@ -147,12 +147,14 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
     observer.observe(node);
     window.addEventListener("resize", place);
     window.visualViewport?.addEventListener("resize", place);
-    if (messageAnchor) window.addEventListener("scroll", place, true);
+    // The chat scrolling underneath moves the message; the menu's own scrolling doesn't.
+    const scrolled = (event: Event) => { if (!(event.target instanceof Node && node.contains(event.target))) place(); };
+    if (messageAnchor) window.addEventListener("scroll", scrolled, true);
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("resize", place);
-      if (messageAnchor) window.removeEventListener("scroll", place, true);
+      if (messageAnchor) window.removeEventListener("scroll", scrolled, true);
     };
   }, []);
   /** A soft fade at each edge where the scrolling menu has more items. */

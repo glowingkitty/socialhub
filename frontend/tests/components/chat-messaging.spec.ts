@@ -72,8 +72,12 @@ test("message actions open by right click with reactions and one icon per action
   await message.click({ button: "right" });
   const menu = page.getByRole("dialog", { name: "Message actions" });
   await expect(menu).toBeVisible();
-  await expect(page.getByText("The workshop opens at six.")).toHaveCount(1);
+  // The original stays in its row; a lifted, non-interactive copy shows above the blur.
   await expect(page.locator(".chat-message-row[data-menu-open] .bubble")).toHaveText(/The workshop opens at six/);
+  const preview = page.getByTestId("chat-menu-preview");
+  await expect(preview.getByText("The workshop opens at six.")).toHaveCount(1);
+  await expect(preview).toHaveAttribute("aria-hidden", "true");
+  expect((await preview.locator(".bubble").boundingBox())!.y).toBeCloseTo(originalPosition!.y, 0);
   expect(await original.boundingBox()).toEqual(originalPosition);
   const reactions = menu.getByRole("group", { name: "React" });
   const actions = menu.getByRole("group", { name: "Actions" }).getByRole("button");
