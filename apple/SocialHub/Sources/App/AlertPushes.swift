@@ -359,20 +359,26 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         completionHandler([])
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    // The completion-handler variant, not `async`: iOS must get the handler back on the main
+    // thread, or a background launch from a quick action (👍, Reply) aborts in UIKit's snapshot
+    // update. NotificationResponseCompletion does the work on the main actor, then calls it there.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
         let payload = NotificationPayload(userInfo: response.notification.request.content.userInfo)
         let action = response.actionIdentifier
-        switch action {
-        case MessageNotificationActions.reply, MessageNotificationActions.thumbsUp:
-            let text = (response as? UNTextInputNotificationResponse)?.userText
-            if let item = NotificationQuickAction(payload: payload, action: action, input: text) {
-                await NotificationActionDelivery.shared.accept(item)
+        let text = (response as? UNTextInputNotificationResponse)?.userText
+        NotificationResponseCompletion.run({
+            switch action {
+            case MessageNotificationActions.reply, MessageNotificationActions.thumbsUp:
+                if let item = NotificationQuickAction(payload: payload, action: action, input: text) {
+                    NotificationActionDelivery.shared.accept(item)
+                }
+            default:
+                if payload.kind != MessageNotificationActions.deliveryNotice {
+                    AlertPushes.shared.route(payload, action: action)
+                }
             }
-        default:
-            if payload.kind != MessageNotificationActions.deliveryNotice {
-                await AlertPushes.shared.route(payload, action: action)
-            }
-        }
+        }, completion: completionHandler)
     }
 }
 
