@@ -1034,7 +1034,8 @@ final class LiveSessionTests: XCTestCase {
         let messages = session.chat("c1")?.messages ?? []
         // The sent message is the server's copy now (read back under the same id).
         XCTAssertEqual(messages.map(\.authorId), ["acct:p2", "me", "me"])
-        XCTAssertEqual(messages[1].displayText, "File: plan.pdf")
+        // Index safely: a failed refresh must fail this test, not abort the whole kit run.
+        XCTAssertEqual(messages.dropFirst().first?.displayText, "File: plan.pdf")
         XCTAssertEqual(messages.last?.displayText, "Here\nFile: plan.pdf")
         XCTAssertNil(messages.last?.upload)
         XCTAssertEqual(messages.last?.id, bridge.args(of: "chat_send")?["message_id"].string)
