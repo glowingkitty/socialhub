@@ -220,6 +220,20 @@ struct PhotoEditorView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// Rule-of-thirds lines, kept out of the view builder so the macOS compiler type-checks it quickly.
+    private static func thirds(in size: CGSize, into path: inout Path) {
+        let w: CGFloat = size.width
+        let h: CGFloat = size.height
+        for share: CGFloat in [1.0 / 3.0, 2.0 / 3.0] {
+            let x: CGFloat = w * share
+            let y: CGFloat = h * share
+            path.move(to: CGPoint(x: x, y: 0))
+            path.addLine(to: CGPoint(x: x, y: h))
+            path.move(to: CGPoint(x: 0, y: y))
+            path.addLine(to: CGPoint(x: w, y: y))
+        }
+    }
+
     private func cropOverlay(_ rect: CGRect, in area: CGSize) -> some View {
         let pixels = edit.cropPixels(width: originalSize.width, height: originalSize.height)
         return ZStack(alignment: .topLeading) {
@@ -232,14 +246,7 @@ struct PhotoEditorView: View {
             .accessibilityHidden(true)
             ZStack {
                 Rectangle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1)
-                Path { path in
-                    for share: CGFloat in [1.0 / 3, 2.0 / 3] {
-                        path.move(to: CGPoint(x: rect.width * share, y: 0))
-                        path.addLine(to: CGPoint(x: rect.width * share, y: rect.height))
-                        path.move(to: CGPoint(x: 0, y: rect.height * share))
-                        path.addLine(to: CGPoint(x: rect.width, y: rect.height * share))
-                    }
-                }
+                Path { path in Self.thirds(in: rect.size, into: &path) }
                 .stroke(Color.white.opacity(0.35), lineWidth: 1)
             }
             .frame(width: rect.width, height: rect.height)
