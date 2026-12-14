@@ -2,7 +2,47 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { createPortal } from "react-dom";
 import Modal from "#lib/Modal";
 import { reducedMotion } from "#lib/motion";
+import { placeMessageMenu, type Box } from "#lib/message-menu-layout";
 import "./FocusMenu.css";
+
+/** The visible region for a message menu: the visual viewport inside the safe areas, above the tab bar. */
+function visibleArea(): Box {
+  const viewport = window.visualViewport;
+  const top = viewport?.offsetTop ?? 0;
+  const height = viewport?.height ?? innerHeight;
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+  document.body.append(probe);
+  const safe = getComputedStyle(probe);
+  const [safeTop, safeRight, safeBottom, safeLeft] = [safe.paddingTop, safe.paddingRight, safe.paddingBottom, safe.paddingLeft].map((value) => parseFloat(value) || 0);
+  probe.remove();
+  let bottom = top + height - safeBottom;
+  const nav = document.querySelector<HTMLElement>(".bottom-nav");
+  if (nav && nav.offsetParent !== null) {
+    const navTop = nav.getBoundingClientRect().top;
+    if (navTop > top + height / 2) bottom = Math.min(bottom, navTop);
+  }
+  const y = top + safeTop + 8;
+  const x = safeLeft + 8;
+  return { x, y, width: Math.max(0, innerWidth - safeRight - 8 - x), height: Math.max(0, bottom - 8 - y) };
+}
+
+/** A non-interactive copy of the message for the lifted preview (media keeps its current frame). */
+function previewCopy(source: HTMLElement, width: number): HTMLElement {
+  const copy = source.cloneNode(true) as HTMLElement;
+  copy.inert = true;
+  copy.style.width = `${width}px`;
+  copy.style.margin = "0";
+  for (const element of [copy, ...copy.querySelectorAll<HTMLElement>("[id]")]) element.removeAttribute("id");
+  copy.querySelectorAll("[data-testid]").forEach((element) => element.removeAttribute("data-testid"));
+  copy.querySelectorAll<HTMLMediaElement>("video, audio").forEach((media) => { media.removeAttribute("autoplay"); media.muted = true; });
+  const canvases = source.querySelectorAll("canvas");
+  copy.querySelectorAll("canvas").forEach((canvas, index) => {
+    const original = canvases[index];
+    if (original?.width && original.height) canvas.getContext("2d")?.drawImage(original, 0, 0);
+  });
+  return copy;
+}
 
 /** Where the menu attaches: a point (pointer, or a button's corner) and which side of it the menu grows from. */
 export interface FocusMenuAnchor {
@@ -37,6 +77,7 @@ interface Props {
 export default function FocusMenu({ label, anchor, opener, messageAnchor, onClose, className, children }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
   const touchStart = useRef<{ id: number; x: number; y: number } | null>(null);
   const [closing, setClosing] = useState(false);
   const done = useRef(false);
@@ -61,45 +102,28 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
     function place() {
       const { offsetWidth: width, offsetHeight: height } = node;
       if (messageAnchor) {
-        const { bubble, own, media, status } = messageAnchor;
+        const { bubble, own, media } = messageAnchor;
+        const source = bubble.closest<HTMLElement>(".message-row") ?? bubble;
+        const row = source.getBoundingClientRect();
         const rect = bubble.getBoundingClientRect();
-        // Keep the selected bubble and its status in focus without lifting them out of the conversation.
-        const leftEdge = Math.max(0, rect.left);
-        const rightEdgeOfBubble = Math.min(innerWidth, rect.right);
-        const topEdgeOfBubble = Math.max(0, rect.top);
-        const bottomEdgeOfBubble = Math.min(innerHeight, Math.max(rect.bottom, status?.getBoundingClientRect().bottom ?? 0));
-        const radius = Math.max(0, Math.min(16, rect.width / 2, rect.height / 2));
-        if (backdrop.current && bottomEdgeOfBubble > topEdgeOfBubble && rightEdgeOfBubble > leftEdge) {
-          const outer = `M0 0 H${innerWidth} V${innerHeight} H0 Z`;
-          const hole = `M${leftEdge + radius} ${topEdgeOfBubble} H${rightEdgeOfBubble - radius}
-            Q${rightEdgeOfBubble} ${topEdgeOfBubble} ${rightEdgeOfBubble} ${topEdgeOfBubble + radius}
-            V${bottomEdgeOfBubble - radius}
-            Q${rightEdgeOfBubble} ${bottomEdgeOfBubble} ${rightEdgeOfBubble - radius} ${bottomEdgeOfBubble}
-            H${leftEdge + radius} Q${leftEdge} ${bottomEdgeOfBubble} ${leftEdge} ${bottomEdgeOfBubble - radius}
-            V${topEdgeOfBubble + radius}
-            Q${leftEdge} ${topEdgeOfBubble} ${leftEdge + radius} ${topEdgeOfBubble} Z`;
-          backdrop.current.style.clipPath = `path(evenodd, "${outer} ${hole.replace(/\s+/g, " ")}")`;
-        }
-        const viewport = window.visualViewport;
-        const topEdge = (viewport?.offsetTop ?? 0) + 8;
-        const bottomEdge = (viewport?.offsetTop ?? 0) + (viewport?.height ?? innerHeight) - 8;
-        const rightEdge = innerWidth - 8;
-        const side = own ? rect.left - width + 10 : rect.right - 10;
-        const beside = media && side >= 8 && side + width <= rightEdge;
-        const below = Math.max(rect.bottom, status?.getBoundingClientRect().bottom ?? 0) + 6;
-        const above = rect.top - 6;
-        const roomBelow = bottomEdge - below;
-        const roomAbove = above - topEdge;
+        const area = visibleArea();
+        node.style.maxHeight = "none";
         const naturalHeight = node.scrollHeight + node.offsetHeight - node.clientHeight;
-        const fitsBelow = naturalHeight <= roomBelow || (naturalHeight > roomAbove && roomBelow >= roomAbove);
-        const room = fitsBelow ? roomBelow : roomAbove;
-        const limit = beside || room < 96 ? bottomEdge - topEdge : room;
-        const visibleHeight = Math.min(naturalHeight, limit);
-        node.style.maxHeight = `${limit}px`;
-        const top = beside ? rect.top : room < 96 ? bottomEdge - visibleHeight : fitsBelow ? below : above - visibleHeight;
-        const left = beside ? side : own ? rect.right - width : rect.left;
-        node.style.left = `${Math.max(8, Math.min(left, rightEdge - width))}px`;
-        node.style.top = `${Math.max(topEdge, Math.min(top, bottomEdge - visibleHeight))}px`;
+        const layout = placeMessageMenu({ x: rect.left, y: row.top, width: rect.width, height: row.height },
+          { width, height: naturalHeight }, area, own, media);
+        const lifted = preview.current;
+        if (lifted) {
+          if (!lifted.firstChild) lifted.append(previewCopy(source, row.width));
+          lifted.style.left = `${row.left}px`;
+          lifted.style.top = `${layout.preview.y}px`;
+          lifted.style.width = `${row.width}px`;
+          lifted.style.height = `${layout.preview.height}px`;
+          lifted.toggleAttribute("data-clipped", layout.previewClipped);
+        }
+        node.style.maxHeight = `${layout.menu.height}px`;
+        node.style.left = `${layout.menu.x}px`;
+        node.style.top = `${layout.menu.y}px`;
+        fades();
         return;
       }
       if (!anchor) {
@@ -131,6 +155,14 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
       if (messageAnchor) window.removeEventListener("scroll", place, true);
     };
   }, []);
+  /** A soft fade at each edge where the scrolling menu has more items. */
+  function fades() {
+    const node = panel.current;
+    if (!node) return;
+    const more = node.scrollHeight - node.clientHeight > 1;
+    node.toggleAttribute("data-fade-top", more && node.scrollTop > 1);
+    node.toggleAttribute("data-fade-bottom", more && node.scrollTop + node.clientHeight < node.scrollHeight - 1);
+  }
   function arrows(event: KeyboardEvent) {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     const list = [...(panel.current?.querySelectorAll<HTMLElement>("[data-menu-item]:not(:disabled)") ?? [])];
@@ -176,7 +208,8 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
           arrows(event);
         }}>
         <div ref={backdrop} className="chat-action-backdrop" aria-hidden="true" />
-        <div ref={panel} className={["focus-menu-panel", className].filter(Boolean).join(" ")}>
+        <div ref={preview} className="chat-menu-preview" data-testid="chat-menu-preview" aria-hidden="true" />
+        <div ref={panel} className={["focus-menu-panel", className].filter(Boolean).join(" ")} onScroll={fades}>
           {children(close)}
         </div>
       </div>, document.body);
