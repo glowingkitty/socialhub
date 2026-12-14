@@ -96,6 +96,12 @@ function usageRows(quota: PostQuota): { id: string; label: string; used: number;
   return rows;
 }
 
+const PLAN_FOR: Record<PaidPlan, () => string> = {
+  plus: () => t("billing.planForPlus"),
+  pro: () => t("billing.planForPro"),
+  max: () => t("billing.planForMax"),
+};
+
 export default function PlansSettings({ status, interval, onInterval, busy, notice, onChoose, onManage, quota }: PlansSettingsProps) {
   if (!status) return <p className="plans-note" role="status" data-component="PlansSettings">{t("settings.plansLoading")}</p>;
   const { catalog } = status;
@@ -182,8 +188,10 @@ export default function PlansSettings({ status, interval, onInterval, busy, noti
             <li key={plan.id} className="plans-tier" data-tier={plan.id} data-current={inForce || undefined} data-component="PlansSettings">
               <div className="plans-tier-head" data-component="PlansSettings">
                 <strong data-component="PlansSettings">{planName(plan.id)}</strong>
-                {inForce ? <span className="plans-badge" data-component="PlansSettings">{t("settings.plansYourPlan")}</span> : null}
+                {inForce ? <span className="plans-badge" data-component="PlansSettings">{t("settings.plansYourPlan")}</span>
+                  : plan.id === "plus" && !sub ? <span className="plans-badge plans-recommended" data-component="PlansSettings">{t("billing.planRecommended")}</span> : null}
               </div>
+              {paid ? <p className="plans-for" data-component="PlansSettings">{PLAN_FOR[plan.id as PaidPlan]()}</p> : null}
               <p className="plans-price" data-component="PlansSettings">{price.main}{price.sub ? <small data-component="PlansSettings">{price.sub}</small> : null}</p>
               <dl className="plans-limits" data-component="PlansSettings">
                 {tierLimits(plan).map(([id, label, value]) => (

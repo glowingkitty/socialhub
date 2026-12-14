@@ -14,7 +14,7 @@
 //   -SHPlanFree                  the demo account is on Free (creation flows open the upgrade sheet)
 //   -SHPlanPromoEnding           the launch promo ends in 5 days (the reminder on the billing page)
 //   -SHPlanSource stripe|apple   the plan was bought on the web or in the App Store (a Plus subscription)
-//   -SHUpgradeSheet post|event|project|community|horizon[,yearly]   open the upgrade sheet at launch
+//   -SHUpgradeSheet post|event|project|community|horizon[,yearly][,plus|pro|max]   open the upgrade sheet at launch (with a plan picked)
 //   -SHBillingWelcome            the launch promo's welcome note at launch
 //
 // Web counterparts: frontend/src/lib/billing.ts (status, checkout), frontend/src/lib/components/
@@ -36,9 +36,11 @@ final class PlanStore {
     private(set) var productsFailed = false
     /// The product being bought or restored ("restore" while restoring).
     private(set) var busy: String?
-    /// The open upgrade sheet and the interval it starts on.
+    /// The open upgrade sheet, the interval it starts on and the plan picked in it (nil: the
+    /// reason's pre-selected plan, Plus or Pro for the horizon).
     var upgrade: UpgradeReason?
     var upgradeInterval = "month"
+    var upgradePlan: String?
     /// The welcome note was answered on this launch (the server stores it for the account).
     private(set) var welcomeDismissed = false
 
@@ -65,6 +67,7 @@ final class PlanStore {
         if Self.testing, let value = Self.argument("-SHUpgradeSheet") {
             let parts = value.split(separator: ",").map(String.init)
             upgradeInterval = parts.contains("yearly") ? "year" : "month"
+            upgradePlan = parts.first { ApplePlans.paidPlans.contains($0) }
             let reason: UpgradeReason = switch parts.first ?? "" {
             case "event": .event
             case "project": .project
@@ -117,7 +120,7 @@ final class PlanStore {
 
     func refreshQuietly() async { try? await refresh() }
 
-    /// Publishing (posts, events, projects, communities) needs Plus or higher.
+    /// Publishing (posts, events, projects, communities) needs a subscription (any plan).
     var blocksPublishing: Bool { status?.publishes == false }
 
     /// The launch promo's welcome note is due (once; `billing_welcome_seen`).
@@ -134,6 +137,7 @@ final class PlanStore {
 
     func offer(_ reason: UpgradeReason) {
         upgradeInterval = "month"
+        upgradePlan = nil
         upgrade = reason
     }
 
@@ -270,7 +274,7 @@ final class PlanStore {
 
 extension AppModel {
     /// False (and the upgrade sheet opens) when the account may not publish this: posts, events,
-    /// projects and communities need Plus or higher (docs/specs/subscriptions.md). Replies,
+    /// projects and communities need a subscription, any plan (docs/specs/subscriptions.md). Replies,
     /// chats and joining stay free.
     func mayPublish(_ reason: UpgradeReason) -> Bool {
         guard PlanStore.shared.blocksPublishing else { return true }

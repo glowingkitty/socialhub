@@ -52,6 +52,8 @@
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
+.plans-recommended[data-component] { color: var(--page); background: var(--accent); }
+.plans-for[data-component] { margin: 0; font-size: .85rem; }
 .plans-price[data-component] { display: grid; margin: 0; font-size: 1.1rem; font-weight: 700; }
 .plans-price small[data-component] { font-size: .72rem; font-weight: 400; color: var(--muted); }
 .plans-limits[data-component] { display: grid; gap: 4px; margin: 0; font-size: .78rem; }

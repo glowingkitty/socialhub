@@ -1,6 +1,7 @@
 // Settings → Billing (docs/specs/subscriptions.md "Clients"): the plan in force and how it
 // stands, the launch promo's reminder, what was used this quota month against the limits, a
-// monthly/yearly toggle, the four tiers with their App Store prices and limits, Choose/Switch
+// monthly/yearly toggle, the four tiers with their App Store prices and limits (each paid tier
+// says who it's for; Plus is "Recommended" while the account pays for nothing), Choose/Switch
 // (a StoreKit purchase; switching inside the one subscription group is buying the other
 // product), Manage subscription (Apple's sheet; on the Mac the App Store's subscriptions page)
 // and Restore purchases. Paid on the web: only "Manage on the web" as text, with no link, no price
@@ -194,15 +195,22 @@ struct PlansView: View {
 
     private func tier(_ plan: CatalogPlan, status: BillingStatus) -> some View {
         let current = status.plan == plan.id
+        // "Recommended" on Plus while the account pays for nothing (Free or the launch promo).
+        let recommended = plan.id == BillingCopy.recommendedPlan && !paysForAPlan(status)
         return VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 8) {
                 Text(BillingCopy.planName(plan.id)).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                if recommended {
+                    badge(L10n.Billing.planRecommended).accessibilityIdentifier("plans-recommended-\(plan.id)")
+                }
                 Spacer()
                 if current {
-                    Text(L10n.Settings.plansYourPlan).font(.lexend(11.2, .semibold)).foregroundStyle(theme.accent)
-                        .padding(.horizontal, 8).padding(.vertical, 2)
-                        .background(Capsule().fill(theme.accent.opacity(0.14)))
+                    badge(L10n.Settings.plansYourPlan)
                 }
+            }
+            if let line = BillingCopy.planFor(plan.id) {
+                Text(line).font(.lexend(13.6)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("plans-for-\(plan.id)")
             }
             if status.offersPurchase, plan.publishes, let price = store.priceText(plan: plan.id, interval: interval) {
                 Text(price).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink).monospacedDigit()
@@ -230,6 +238,17 @@ struct PlansView: View {
     }
 
     /// The App Store subscription in force for this plan and interval (nothing to buy).
+    private func badge(_ text: String) -> some View {
+        Text(text).font(.lexend(11.2, .semibold)).foregroundStyle(theme.accent)
+            .padding(.horizontal, 8).padding(.vertical, 2)
+            .background(Capsule().fill(theme.accent.opacity(0.14)))
+    }
+
+    /// A paid subscription in force (App Store or web), or a plan of the account's own.
+    private func paysForAPlan(_ status: BillingStatus) -> Bool {
+        status.subscription?.entitled == true || status.ownPlan != "free"
+    }
+
     private func isCurrent(_ plan: String, status: BillingStatus) -> Bool {
         guard let sub = status.subscription, sub.entitled, sub.plan == plan else { return false }
         return sub.interval == interval

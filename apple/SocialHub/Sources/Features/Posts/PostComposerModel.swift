@@ -1136,7 +1136,7 @@ final class PostComposerModel {
             app.guest.signupOpen = true
             return false
         }
-        // Publishing (any audience) needs Plus; the draft stays (docs/specs/subscriptions.md).
+        // Publishing (any audience) needs a subscription (any plan); the draft stays (docs/specs/subscriptions.md).
         if !isPreview, !app.mayPublish(.post) { return false }
         if publicAudio {
             // Settings can reset the decision while this composer stays open: read the device copy

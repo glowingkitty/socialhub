@@ -7130,6 +7130,132 @@
         }
       }
     },
+    "billing.planForMax": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For creators and organisers"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Creator und Organisator:innen"
+          }
+        }
+      }
+    },
+    "billing.planForPlus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For regular posting"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für regelmäßiges Posten"
+          }
+        }
+      }
+    },
+    "billing.planForPro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For lots of photos and video"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für viele Fotos und Videos"
+          }
+        }
+      }
+    },
+    "billing.planKeyEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Events up to %1$lld month ahead"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Events up to %1$lld months ahead"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Events bis zu %1$lld Monat im Voraus"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Events bis zu %1$lld Monate im Voraus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "billing.planKeyLimits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ posts, %2$@ photos and %3$@ videos a month"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ Posts, %2$@ Fotos und %3$@ Videos im Monat"
+          }
+        }
+      }
+    },
+    "billing.planRecommended": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empfohlen"
+          }
+        }
+      }
+    },
     "billing.priceMonth": {
       "extractionState": "manual",
       "localizations": {
@@ -7249,6 +7375,23 @@
         }
       }
     },
+    "billing.upgradeChoose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a plan"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle ein Abo"
+          }
+        }
+      }
+    },
     "billing.upgradeClose": {
       "extractionState": "manual",
       "localizations": {
@@ -7283,6 +7426,40 @@
         }
       }
     },
+    "billing.upgradeContinuePlan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue with %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weiter mit %1$@"
+          }
+        }
+      }
+    },
+    "billing.upgradeEveryPlan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every plan: unlimited events and projects, and your own communities"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedes Abo: unbegrenzt Events und Projekte und eigene Communities"
+          }
+        }
+      }
+    },
     "billing.upgradeFreeStays": {
       "extractionState": "manual",
       "localizations": {
@@ -7300,111 +7477,19 @@
         }
       }
     },
-    "billing.upgradeIncludesCommunities": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Host your own communities"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leite deine eigenen Communities"
-          }
-        }
-      }
-    },
-    "billing.upgradeIncludesEvents": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unlimited events and projects, planned up to 3 months ahead"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unbegrenzt Events und Projekte, bis zu 3 Monate im Voraus geplant"
-          }
-        }
-      }
-    },
-    "billing.upgradeIncludesPosts": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld public posts and %2$lld photos a month"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld öffentliche Posts und %2$lld Fotos im Monat"
-          }
-        }
-      }
-    },
-    "billing.upgradeIncludesVideos": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld video a month"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld videos a month"
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Video im Monat"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Videos im Monat"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "billing.upgradeLead": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Free accounts chat, read and join. Publishing is part of Plus."
+            "value": "Free accounts chat, read and join. Publishing is part of every plan."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mit Free chattest, liest und machst du mit. Veröffentlichen gehört zu Plus."
+            "value": "Mit Free chattest, liest und machst du mit. Veröffentlichen gehört zu jedem Abo."
           }
         }
       }
@@ -7415,13 +7500,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hosting a community needs Plus"
+            "value": "Hosting a community needs a subscription"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eine Community leiten gehört zu Plus"
+            "value": "Eine Community leiten braucht ein Abo"
           }
         }
       }
@@ -7432,13 +7517,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Creating events needs Plus"
+            "value": "Creating events needs a subscription"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Events erstellen gehört zu Plus"
+            "value": "Events erstellen braucht ein Abo"
           }
         }
       }
@@ -7449,13 +7534,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Posting needs Plus"
+            "value": "Posting needs a subscription"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Posten gehört zu Plus"
+            "value": "Posten braucht ein Abo"
           }
         }
       }
@@ -7466,13 +7551,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Creating projects needs Plus"
+            "value": "Creating projects needs a subscription"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Projekte erstellen gehört zu Plus"
+            "value": "Projekte erstellen braucht ein Abo"
           }
         }
       }
@@ -7483,13 +7568,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publish with Plus"
+            "value": "Publish with a subscription"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Veröffentlichen mit Plus"
+            "value": "Veröffentlichen mit einem Abo"
           }
         }
       }
@@ -31044,13 +31129,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publishing needs Plus."
+            "value": "Publishing needs a subscription."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Veröffentlichen gehört zu Plus."
+            "value": "Veröffentlichen braucht ein Abo."
           }
         }
       }

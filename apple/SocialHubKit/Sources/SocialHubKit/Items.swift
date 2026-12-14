@@ -214,7 +214,7 @@ public enum ItemCopy {
 
     /// The sentence for an error (web `itemError`).
     public static func error(_ error: Error, fallback: String = CoreErrors.fallback) -> String {
-        // Paid plans: publishing needs Plus, the planning horizon, the storage cap (CoreErrors).
+        // Paid plans: publishing needs a subscription, the planning horizon, the storage cap (CoreErrors).
         if UpgradeReason.from(error, fallback: .general) != nil || String(describing: error).contains("quota_storage") {
             return CoreErrors.message(error, fallback: fallback)
         }

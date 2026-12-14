@@ -225,29 +225,41 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   finished too; other failures stay unfinished and come back through `Transaction.updates`, which
   runs from launch). Restore purchases = `AppStore.sync()` plus every current entitlement. Settings →
   Billing (`PlansView`): plan and status, the promo reminder, usage this month, monthly/yearly, the
-  tiers with StoreKit `displayPrice` and limits (storage, events horizon, communities), Choose/Switch,
+  tiers with StoreKit `displayPrice` and limits (storage, events horizon, communities), who each
+  paid tier is for and "Recommended" on Plus while the account pays for nothing, Choose/Switch,
   Manage subscription (`manageSubscriptionsSheet`; Mac: apps.apple.com/account/subscriptions) and
   Restore purchases; paid on the web only the text "Manage on the web". The upgrade sheet
   (`UpgradeSheet.swift`, bottom sheet) opens instead of Post, Create event (Events and profile),
   Create project (profile) and Create community (Chats chooser, space page) while `publishes` is
-  false, and when a create call answers 402 `plan_required` / `plan_horizon` (horizon variant
-  offering Pro); the launch promo's welcome note once (`billing_welcome_seen`). The demo is on Plus
+  false, and when a create call answers 402 `plan_required` / `plan_horizon`. Publishing needs any
+  subscription (owner correction, 14 Dec 2026), so the sheet says so ("Posting needs a
+  subscription", "Every plan: …") and lets the user choose: monthly/yearly, then a plan picker
+  (Plus pre-selected and "Recommended", Pro and Max for higher usage; each with its glyph, who it's
+  for, posts/photos/videos a month and the events horizon from the catalog, and the StoreKit price);
+  "Continue with <plan>" buys the selected plan and interval (`PlanPick` in SocialHubKit, product id
+  `PlanPick.productId`). The horizon variant offers only Pro (pre-selected) and Max. The launch
+  promo's welcome note once (`billing_welcome_seen`). The demo is on Plus
   through the launch promo like the web (`-SHPlanFree`, `-SHPlanPromoEnding`, `-SHPlanSource
-  stripe|apple`, `-SHUpgradeSheet <reason>[,yearly]`, `-SHBillingWelcome` for tests). StoreKit
+  stripe|apple`, `-SHUpgradeSheet <reason>[,yearly][,<plan>]`, `-SHBillingWelcome` for tests). StoreKit
   testing: `SocialHub/Resources/SocialHub.storekit` (EUR, levels Max 1, Pro 2, Plus 3) on the iOS
   and macOS schemes' Run action. Kit tests `BillingTests` (new status fields, paid-on-web and
-  paid-in-app rules, product ids, the demo states, plan errors, `post_quota`'s publishes, storage,
+  paid-in-app rules, product ids, the plan picker (Plus pre-selected, Pro then Continue buys the Pro
+  product, the horizon offers Pro and Max) and its catalog copy, the demo states, plan errors, `post_quota`'s publishes, storage,
   event days and profile checks). UI tests `PlansUITests` (screenshot `settings-plan`, promo
-  reminder, paid on the web shows no purchase, paid in the app offers Manage) and
+  reminder, the "for" lines and Recommended on Plus, paid on the web shows no purchase, paid in
+  the app offers Manage and no Recommended) and
   `UpgradeSheetUITests` (Free create event and post open the sheet and keep the draft, the demo on
-  Plus creates directly, screenshots `upgrade-sheet`, `upgrade-sheet-yearly`, `billing-welcome`, the
-  horizon and paid-on-the-web variants). Not written: a UI test of a completed sandbox purchase
+  Plus creates directly, Plus pre-selected and recommended, picking Pro makes Continue read
+  "Continue with Pro", screenshots `upgrade-sheet`, `upgrade-sheet-yearly`, `upgrade-sheet-pro`,
+  `billing-welcome`, the horizon (Pro and Max only) and paid-on-the-web variants). Not written: a UI test of a completed sandbox purchase
   (needs a signed-in live account and the StoreKit configuration on the test action).
   Parity, allowed exceptions: prices come from the App Store (€2.99 / €29.99 where the web shows
   €3 / €30); "Manage on the web" is text only, with no link or price (App Review 3.1.3); Restore
   purchases is app-only; Manage subscription opens Apple's subscription sheet (Mac: the App Store's
   subscriptions page) instead of the Stripe portal. Until StoreKit answers, prices are left out
-  (the welcome note shows "…").
+  (the welcome note shows "…"). Plan picker: same plans, order, glyphs (pencil, video, people),
+  texts, pre-selection and badge as the web, with "Continue with <plan>" pinned in the sheet footer. The key limits pass numbers
+  formatted by `L10nFormat.number` ("1,000 posts"), like the web's `formatNumber`.
 
 - AI summaries shared with the chat (Marco, 14 Dec 2026; docs/specs/voice-transcription.md
   "Summaries"): one paragraph (voice 1–2 sentences, 1–3 when long; calls 2–4; PDFs 1–3), checked by

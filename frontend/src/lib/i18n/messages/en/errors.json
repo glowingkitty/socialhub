@@ -105,7 +105,7 @@
   "billingOverdue": "Your last payment is still open. Open “Manage subscription” to pay it first.",
   "billingProvider": "Stripe didn’t answer. Please try again in a moment.",
   "billingAlready": "That’s already your plan.",
-  "planRequired": "Publishing needs Plus.",
+  "planRequired": "Publishing needs a subscription.",
   "subscribedInApp": "Your plan was bought in the App Store. Change it there.",
   "planHorizon": "Your plan lets you plan events up to {days} days ahead.",
   "quotaStorage": "Your storage is full. Delete something or choose a bigger plan.",

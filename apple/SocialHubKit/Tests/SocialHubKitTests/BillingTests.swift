@@ -128,6 +128,48 @@ final class BillingTests: XCTestCase {
         XCTAssertEqual(BillingCopy.chooseLabel("max", current: "plus"), "Switch to Max")
     }
 
+    func testTheUpgradeSheetLetsYouChooseAPlan() {
+        // Every plan publishes: Plus is pre-selected and recommended, Pro and Max are there too.
+        var pick = PlanPick(reason: .post)
+        XCTAssertEqual(pick.options, ["plus", "pro", "max"])
+        XCTAssertEqual(pick.plan, "plus")
+        XCTAssertEqual(BillingCopy.recommendedPlan, "plus")
+        XCTAssertEqual(pick.productId(), "dev.socialhub.app.plus.month")
+        // Picking Pro, then Continue, buys Pro (not Plus), in the chosen interval.
+        pick.select("pro")
+        XCTAssertEqual(pick.productId(), "dev.socialhub.app.pro.month")
+        pick.interval = "year"
+        XCTAssertEqual(pick.productId(), "dev.socialhub.app.pro.year")
+        XCTAssertEqual(pick.productId(products: ["x.y.pro.year", "x.y.plus.year"]), "x.y.pro.year")
+        // A plan the sheet doesn't offer is ignored.
+        pick.select("free")
+        XCTAssertEqual(pick.plan, "pro")
+        // The horizon variant offers only Pro (pre-selected) and Max.
+        let horizon = PlanPick(reason: .horizon(days: 92), plan: "plus", interval: "year")
+        XCTAssertEqual(horizon.options, ["pro", "max"])
+        XCTAssertEqual(horizon.plan, "pro")
+        XCTAssertEqual(horizon.productId(), "dev.socialhub.app.pro.year")
+        XCTAssertEqual(PlanPick(reason: .event, plan: "max").productId(), "dev.socialhub.app.max.month")
+        XCTAssertEqual(PlanPick(reason: .event, interval: "week").interval, "month")
+    }
+
+    func testPlanPickerCopyComesFromTheCatalog() {
+        let catalog = BillingStatus.catalogFixture
+        func plan(_ id: String) -> CatalogPlan { catalog.first { $0.id == id }! }
+        XCTAssertEqual(BillingCopy.planFor("plus"), "For regular posting")
+        XCTAssertEqual(BillingCopy.planFor("pro"), "For lots of photos and video")
+        XCTAssertEqual(BillingCopy.planFor("max"), "For creators and organisers")
+        XCTAssertNil(BillingCopy.planFor("free"))
+        XCTAssertEqual(BillingCopy.keyLimits(plan("plus")), "300 posts, 30 photos and 3 videos a month")
+        XCTAssertEqual(BillingCopy.keyEvents(plan("plus")), "Events up to 3 months ahead")
+        XCTAssertEqual(BillingCopy.keyEvents(plan("max")), "Events up to 12 months ahead")
+        XCTAssertNil(BillingCopy.keyEvents(plan("free")))
+        XCTAssertEqual(BillingCopy.planSymbol("plus"), "square.and.pencil")
+        XCTAssertEqual(BillingCopy.planSymbol("pro"), "video")
+        XCTAssertEqual(BillingCopy.planSymbol("max"), "person.3")
+        XCTAssertEqual(L10n.Billing.upgradeContinuePlan(plan: BillingCopy.planName("pro")), "Continue with Pro")
+    }
+
     func testPlanErrorsOpenTheUpgradeSheet() {
         XCTAssertEqual(UpgradeReason.from(CoreError("402: plan_required"), fallback: .event), .event)
         XCTAssertEqual(UpgradeReason.from(CoreError("402: plan_horizon"), fallback: .event), .horizon(days: 92))
@@ -135,8 +177,8 @@ final class BillingTests: XCTestCase {
         XCTAssertNil(UpgradeReason.from(CoreError("429: quota_public_posts"), fallback: .post))
         XCTAssertEqual(UpgradeReason.horizon(days: 92).plan, "pro")
         XCTAssertEqual(UpgradeReason.post.plan, "plus")
-        XCTAssertEqual(UpgradeReason.post.title, "Posting needs Plus")
-        XCTAssertEqual(UpgradeReason.community.title, "Hosting a community needs Plus")
+        XCTAssertEqual(UpgradeReason.post.title, "Posting needs a subscription")
+        XCTAssertEqual(UpgradeReason.community.title, "Hosting a community needs a subscription")
         XCTAssertEqual(CoreErrors.message(CoreError("402: plan_required")), L10n.Errors.planRequired)
         XCTAssertEqual(CoreErrors.message(CoreError("402: plan_horizon")), L10n.Errors.planHorizon(days: "92"))
         XCTAssertEqual(CoreErrors.message(CoreError("507: quota_storage")), L10n.Errors.quotaStorage)

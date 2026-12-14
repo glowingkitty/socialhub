@@ -69,7 +69,7 @@ public enum CoreErrors {
         ("invalid_interest", L10n.Errors.invalidInterest),
         ("interest_check_required", L10n.Errors.interestCheckRequired),
         ("public_posting_paused", L10n.Errors.publicPostingPaused),
-        // Paid plans (docs/specs/subscriptions.md): publishing needs Plus, the storage cap, the
+        // Paid plans (docs/specs/subscriptions.md): publishing needs a subscription, the storage cap, the
         // profile photo checks, and a plan bought elsewhere.
         ("plan_required", L10n.Errors.planRequired),
         ("quota_storage", L10n.Errors.quotaStorage),

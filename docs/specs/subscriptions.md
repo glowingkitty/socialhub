@@ -441,14 +441,27 @@ subscription has ended).
 - **Upgrade sheet, in context only** (web `UpgradeSheet.tsx`, Apple `UpgradeSheet.swift`): when a
   Free account taps Post with a public audience, Create event, Create project or Create
   community (or the server answers 402 `plan_required`), a bottom sheet over the blurred app
-  explains what Plus includes and why it costs money ("Every public photo and video is checked
+  says publishing needs **a subscription** — any plan, never "needs Plus" (owner correction,
+  14 Dec 2026): titles such as "Posting needs a subscription", the lead "Free accounts chat, read
+  and join. Publishing is part of every plan.", what every plan includes (unlimited events and
+  projects, own communities) and why it costs money ("Every public photo and video is checked
   for safety, and everything is stored and served from our servers. No ads, no selling data:
-  your plan pays for it."), with a monthly/yearly choice and Continue. Web: Continue opens Stripe
+  your plan pays for it."). The person chooses by need, monthly or yearly:
+
+  | Plan | Line | Key limits shown |
+  | --- | --- | --- |
+  | Plus — **Recommended**, pre-selected | For regular posting | 300 posts, 30 photos, 3 videos a month; events 3 months ahead |
+  | Pro | For lots of photos and video | 1,000 posts, 50 photos, 5 videos; events 12 months ahead |
+  | Max | For creators and organisers | 2,000 posts, 110 photos, 10 videos; events 12 months ahead |
+
+  Continue reads "Continue with <plan>" and buys the chosen plan and interval. The horizon
+  variant (402 `plan_horizon`) shows only Pro (pre-selected) and Max. Web: Continue opens Stripe
   Checkout. Apps: Continue starts the StoreKit purchase with Apple's localized price. No
   banners, no nagging elsewhere.
 - **Settings → Billing** (web `PlansSettings.tsx`, Apple `PlansView.swift`): the current plan and
   its status, the promo welcome and reminder, usage against the limits, monthly/yearly toggle,
-  the four tiers with prices and limits, Choose/Switch, and Manage: web → the Stripe Customer
+  the four tiers with prices and limits, each paid tier with its "for" line and Plus marked
+  Recommended while the person has no subscription, Choose/Switch, and Manage: web → the Stripe Customer
   Portal (payment method, cancel, invoices); apps → Apple's subscription sheet
   (`manageSubscriptionsSheet`) and Restore purchases. Paid elsewhere: the app shows "Manage on
   the web" (text, no link or price), the web shows "Manage in the App Store".

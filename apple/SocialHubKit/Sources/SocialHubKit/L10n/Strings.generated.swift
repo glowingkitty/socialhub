@@ -813,6 +813,18 @@ extension L10n {
         public static var manageInAppStoreAction: String { L10n.string("billing.manageInAppStoreAction", "Manage in the App Store") }
         /// You pay for {plan} on the web. Manage it there.
         public static func manageOnWeb(plan: String) -> String { L10n.format("billing.manageOnWeb", "You pay for %1$@ on the web. Manage it there.", [L10n.Arg.string(plan)]) }
+        /// For creators and organisers
+        public static var planForMax: String { L10n.string("billing.planForMax", "For creators and organisers") }
+        /// For regular posting
+        public static var planForPlus: String { L10n.string("billing.planForPlus", "For regular posting") }
+        /// For lots of photos and video
+        public static var planForPro: String { L10n.string("billing.planForPro", "For lots of photos and video") }
+        /// {months, plural, one {Events up to # month ahead} other {Events up to # months ahead}}
+        public static func planKeyEvents(months: Int) -> String { L10n.plural("billing.planKeyEvents", count: months, english: L10n.Forms(one: "Events up to %1$lld month ahead", other: "Events up to %1$lld months ahead"), [L10n.Arg.int(months)], countIndex: 0) }
+        /// {posts} posts, {photos} photos and {videos} videos a month
+        public static func planKeyLimits(posts: String, photos: String, videos: String) -> String { L10n.format("billing.planKeyLimits", "%1$@ posts, %2$@ photos and %3$@ videos a month", [L10n.Arg.string(posts), L10n.Arg.string(photos), L10n.Arg.string(videos)]) }
+        /// Recommended
+        public static var planRecommended: String { L10n.string("billing.planRecommended", "Recommended") }
         /// {price} a month
         public static func priceMonth(price: String) -> String { L10n.format("billing.priceMonth", "%1$@ a month", [L10n.Arg.string(price)]) }
         /// {price} a year
@@ -827,32 +839,30 @@ extension L10n {
         public static var purchasePending: String { L10n.string("billing.purchasePending", "Waiting for Apple to confirm the purchase…") }
         /// Restore purchases
         public static var restorePurchases: String { L10n.string("billing.restorePurchases", "Restore purchases") }
+        /// Choose a plan
+        public static var upgradeChoose: String { L10n.string("billing.upgradeChoose", "Choose a plan") }
         /// Close
         public static var upgradeClose: String { L10n.string("billing.upgradeClose", "Close") }
         /// Continue
         public static var upgradeContinue: String { L10n.string("billing.upgradeContinue", "Continue") }
+        /// Continue with {plan}
+        public static func upgradeContinuePlan(plan: String) -> String { L10n.format("billing.upgradeContinuePlan", "Continue with %1$@", [L10n.Arg.string(plan)]) }
+        /// Every plan: unlimited events and projects, and your own communities
+        public static var upgradeEveryPlan: String { L10n.string("billing.upgradeEveryPlan", "Every plan: unlimited events and projects, and your own communities") }
         /// Chats, contacts, reading and joining stay free.
         public static var upgradeFreeStays: String { L10n.string("billing.upgradeFreeStays", "Chats, contacts, reading and joining stay free.") }
-        /// Host your own communities
-        public static var upgradeIncludesCommunities: String { L10n.string("billing.upgradeIncludesCommunities", "Host your own communities") }
-        /// Unlimited events and projects, planned up to 3 months ahead
-        public static var upgradeIncludesEvents: String { L10n.string("billing.upgradeIncludesEvents", "Unlimited events and projects, planned up to 3 months ahead") }
-        /// {posts, number} public posts and {photos, number} photos a month
-        public static func upgradeIncludesPosts(posts: Int, photos: Int) -> String { L10n.format("billing.upgradeIncludesPosts", "%1$lld public posts and %2$lld photos a month", [L10n.Arg.int(posts), L10n.Arg.int(photos)]) }
-        /// {videos, plural, one {# video a month} other {# videos a month}}
-        public static func upgradeIncludesVideos(videos: Int) -> String { L10n.plural("billing.upgradeIncludesVideos", count: videos, english: L10n.Forms(one: "%1$lld video a month", other: "%1$lld videos a month"), [L10n.Arg.int(videos)], countIndex: 0) }
-        /// Free accounts chat, read and join. Publishing is part of Plus.
-        public static var upgradeLead: String { L10n.string("billing.upgradeLead", "Free accounts chat, read and join. Publishing is part of Plus.") }
-        /// Hosting a community needs Plus
-        public static var upgradeReasonCommunity: String { L10n.string("billing.upgradeReasonCommunity", "Hosting a community needs Plus") }
-        /// Creating events needs Plus
-        public static var upgradeReasonEvent: String { L10n.string("billing.upgradeReasonEvent", "Creating events needs Plus") }
-        /// Posting needs Plus
-        public static var upgradeReasonPost: String { L10n.string("billing.upgradeReasonPost", "Posting needs Plus") }
-        /// Creating projects needs Plus
-        public static var upgradeReasonProject: String { L10n.string("billing.upgradeReasonProject", "Creating projects needs Plus") }
-        /// Publish with Plus
-        public static var upgradeTitle: String { L10n.string("billing.upgradeTitle", "Publish with Plus") }
+        /// Free accounts chat, read and join. Publishing is part of every plan.
+        public static var upgradeLead: String { L10n.string("billing.upgradeLead", "Free accounts chat, read and join. Publishing is part of every plan.") }
+        /// Hosting a community needs a subscription
+        public static var upgradeReasonCommunity: String { L10n.string("billing.upgradeReasonCommunity", "Hosting a community needs a subscription") }
+        /// Creating events needs a subscription
+        public static var upgradeReasonEvent: String { L10n.string("billing.upgradeReasonEvent", "Creating events needs a subscription") }
+        /// Posting needs a subscription
+        public static var upgradeReasonPost: String { L10n.string("billing.upgradeReasonPost", "Posting needs a subscription") }
+        /// Creating projects needs a subscription
+        public static var upgradeReasonProject: String { L10n.string("billing.upgradeReasonProject", "Creating projects needs a subscription") }
+        /// Publish with a subscription
+        public static var upgradeTitle: String { L10n.string("billing.upgradeTitle", "Publish with a subscription") }
         /// Every public photo and video is checked for safety, and everything you share is stored and served from our servers. No ads and no selling your data: your plan pays for it.
         public static var upgradeWhy: String { L10n.string("billing.upgradeWhy", "Every public photo and video is checked for safety, and everything you share is stored and served from our servers. No ads and no selling your data: your plan pays for it.") }
         /// Why it costs money
@@ -3509,8 +3519,8 @@ extension L10n {
         public static var pendingOutboxRequiresRetry: String { L10n.string("errors.pendingOutboxRequiresRetry", "A previous change is still being sent. Try again in a moment.") }
         /// Your plan lets you plan events up to {days} days ahead.
         public static func planHorizon(days: String) -> String { L10n.format("errors.planHorizon", "Your plan lets you plan events up to %1$@ days ahead.", [L10n.Arg.string(days)]) }
-        /// Publishing needs Plus.
-        public static var planRequired: String { L10n.string("errors.planRequired", "Publishing needs Plus.") }
+        /// Publishing needs a subscription.
+        public static var planRequired: String { L10n.string("errors.planRequired", "Publishing needs a subscription.") }
         /// That’s too much text for your profile. Shorten it a little.
         public static var privateProfileTooLarge: String { L10n.string("errors.privateProfileTooLarge", "That’s too much text for your profile. Shorten it a little.") }
         /// Profile links open in the live app.

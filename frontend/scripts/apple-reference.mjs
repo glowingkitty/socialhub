@@ -1142,11 +1142,13 @@ STATES.push(
   // The upgrade sheet (Free account publishing) and the launch promo's welcome note (native
   // UpgradeSheetUITests); the bottom sheet over blurred content, its glyphs and the price choice.
   { id: "upgrade-sheet-post", path: "/dev/preview/UpgradeSheet", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true,
-    measure: ["dialog.upgrade-sheet", ".bottom-sheet-header h2", ".upgrade-includes li", ".upgrade-why", ".upgrade-interval", ".upgrade-continue"] },
+    measure: ["dialog.upgrade-sheet", ".bottom-sheet-header h2", ".upgrade-every", ".upgrade-plan", ".upgrade-recommended", ".upgrade-why", ".upgrade-interval", ".upgrade-continue"] },
+  { id: "upgrade-sheet-pro", path: "/dev/preview/UpgradeSheet", query: { chrome: "0", variant: "pro" }, devices: guestSocialDevices, explicit: true,
+    measure: ["dialog.upgrade-sheet", ".upgrade-plan", ".upgrade-continue"] },
   { id: "upgrade-sheet-yearly", path: "/dev/preview/UpgradeSheet", query: { chrome: "0", variant: "yearly" }, devices: guestSocialDevices, explicit: true,
-    measure: ["dialog.upgrade-sheet", ".upgrade-interval", ".upgrade-saving"] },
+    measure: ["dialog.upgrade-sheet", ".upgrade-interval", ".upgrade-saving", ".upgrade-plan-price"] },
   { id: "upgrade-sheet-horizon", path: "/dev/preview/UpgradeSheet", query: { chrome: "0", variant: "horizon" }, devices: guestSocialDevices, explicit: true,
-    measure: ["dialog.upgrade-sheet", ".bottom-sheet-header h2", ".upgrade-lead", ".upgrade-interval"] },
+    measure: ["dialog.upgrade-sheet", ".bottom-sheet-header h2", ".upgrade-lead", ".upgrade-plan"] },
   { id: "upgrade-sheet-composer", hash: "posts", query: { "demo-plan": "free" }, devices: composerDevices, explicit: true, fresh: true,
     steps: [{ fill: '#main-content .post-composer textarea', value: 'My first post' }, { click: '#main-content .post-composer button[type="submit"]', waitFor: "dialog.upgrade-sheet" }],
     measure: ["dialog.upgrade-sheet", ".bottom-sheet-header h2"] },

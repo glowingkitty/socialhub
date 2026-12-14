@@ -196,7 +196,33 @@ public enum ApplePlans {
     }
 }
 
-/// Why the upgrade sheet opened (web UpgradeSheet.tsx `reason`): the title and the plan it offers.
+/// The upgrade sheet's plan choice: which plans it offers, which starts selected and which App
+/// Store product Continue buys (the selected plan and interval, not always Plus).
+public struct PlanPick: Equatable, Sendable {
+    public let reason: UpgradeReason
+    public var plan: String
+    public var interval: String
+
+    public init(reason: UpgradeReason, plan: String? = nil, interval: String = "month") {
+        self.reason = reason
+        self.plan = plan.flatMap { reason.plans.contains($0) ? $0 : nil } ?? reason.plan
+        self.interval = ApplePlans.intervals.contains(interval) ? interval : "month"
+    }
+
+    public var options: [String] { reason.plans }
+
+    /// Selects a plan the sheet offers; others are ignored.
+    public mutating func select(_ plan: String) {
+        if options.contains(plan) { self.plan = plan }
+    }
+
+    public func productId(products: [String] = ApplePlans.defaultProducts) -> String {
+        ApplePlans.productId(plan: plan, interval: interval, products: products)
+    }
+}
+
+/// Why the upgrade sheet opened (web UpgradeSheet.tsx `reason`): the title and the plans it offers
+/// and the one it pre-selects.
 public enum UpgradeReason: Equatable, Sendable {
     case post, event, project, community, general
     /// 402 `plan_horizon`: the event starts later than the plan allows; Pro plans 12 months ahead.
@@ -217,9 +243,16 @@ public enum UpgradeReason: Equatable, Sendable {
     }
 
     /// The plan Continue buys.
+    /// The plan the sheet pre-selects: Plus, or Pro for the planning horizon (Plus can't reach it).
     public var plan: String {
         if case .horizon = self { return "pro" }
         return "plus"
+    }
+
+    /// The plans the sheet offers, cheapest first: every paid plan publishes, so all three; the
+    /// horizon variant only Pro and Max (web `UpgradeSheet.tsx`).
+    public var plans: [String] {
+        isHorizon ? ["pro", "max"] : ApplePlans.paidPlans
     }
 
     public var isHorizon: Bool {
@@ -286,9 +319,49 @@ public enum BillingCopy {
     }
 
     /// Events and projects: "Unlimited, up to 3 months ahead" or "Join" for Free.
+    /// The events horizon in months (92 days → 3, 366 → 12); nil without one.
+    public static func eventMonths(_ plan: CatalogPlan) -> Int? {
+        guard plan.publishes, let days = plan.eventDays, days > 0 else { return nil }
+        return max(1, Int((Double(days) / 30.5).rounded()))
+    }
+
     public static func eventsText(_ plan: CatalogPlan) -> String {
-        guard plan.publishes, let days = plan.eventDays, days > 0 else { return L10n.Billing.limitCommunitiesJoin }
-        return L10n.Billing.limitEventsValue(months: max(1, Int((Double(days) / 30.5).rounded())))
+        guard let months = eventMonths(plan) else { return L10n.Billing.limitCommunitiesJoin }
+        return L10n.Billing.limitEventsValue(months: months)
+    }
+
+    /// Who a paid plan is for ("For regular posting"); nil for Free.
+    public static func planFor(_ plan: String) -> String? {
+        switch plan {
+        case "plus": return L10n.Billing.planForPlus
+        case "pro": return L10n.Billing.planForPro
+        case "max": return L10n.Billing.planForMax
+        default: return nil
+        }
+    }
+
+    /// The plan the app recommends to a Free account (the "Recommended" badge).
+    public static let recommendedPlan = "plus"
+
+    /// The plan picker's glyph (SF Symbol) for a paid plan.
+    public static func planSymbol(_ plan: String) -> String {
+        switch plan {
+        case "pro": "video"
+        case "max": "person.3"
+        default: "square.and.pencil"
+        }
+    }
+
+    /// "300 posts, 30 photos and 3 videos a month" from the catalog.
+    public static func keyLimits(_ plan: CatalogPlan) -> String {
+        L10n.Billing.planKeyLimits(posts: L10nFormat.number(plan.limits[.publicPosts]?.month ?? 0),
+                                   photos: L10nFormat.number(plan.limits[.publicMedia]?.month ?? 0),
+                                   videos: L10nFormat.number(plan.limits[.videos]?.month ?? 0))
+    }
+
+    /// "Events up to 3 months ahead"; nil for a plan without events.
+    public static func keyEvents(_ plan: CatalogPlan) -> String? {
+        eventMonths(plan).map { L10n.Billing.planKeyEvents(months: $0) }
     }
 
     public static func communitiesText(_ plan: CatalogPlan) -> String {

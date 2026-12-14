@@ -1,9 +1,10 @@
 // The upgrade sheet, in context only (docs/specs/subscriptions.md "Clients"): when a Free account
 // taps Post, Create event, Create project or Create community (or the server answers 402
-// `plan_required`), a bottom sheet over the blurred app says what Plus includes and why it costs
-// money, with a monthly/yearly choice and Continue, which starts the StoreKit purchase at Apple's
-// localized price. 402 `plan_horizon` shows the horizon variant offering Pro. No banners and no
-// nagging elsewhere. Also the launch promo's one-time welcome note (section 5).
+// `plan_required`), a bottom sheet over the blurred app says that publishing is part of every plan
+// and why it costs money, with a monthly/yearly choice, a plan picker (Plus pre-selected and
+// "Recommended", Pro and Max for higher usage, each with who it's for, its key limits and Apple's
+// localized price) and Continue, which buys the selected plan. 402 `plan_horizon` shows the horizon
+// variant offering Pro (pre-selected) and Max. No banners and no nagging elsewhere. Also the launch promo's one-time welcome note (section 5).
 //
 // Paid on the web (`source == "stripe"`): no prices and no purchase, only "Manage on the web"
 // (App Review guideline 3.1.3).
@@ -39,20 +40,31 @@ struct UpgradeSheet: View {
 
     private var store: PlanStore { PlanStore.shared }
     private var status: BillingStatus? { store.status }
-    private var plan: String { reason.plan }
-    private var interval: String { store.upgradeInterval }
-    private var offered: CatalogPlan? {
-        status?.catalogPlan(plan) ?? BillingStatus.catalogFixture.first { $0.id == plan }
+    /// The plan choice: Plus pre-selected (Pro for the horizon), the store's interval, and the
+    /// App Store product Continue buys (`PlanPick.productId`).
+    private var pick: PlanPick { PlanPick(reason: reason, plan: store.upgradePlan, interval: store.upgradeInterval) }
+    private var interval: String { pick.interval }
+    /// The offered plans from the server's catalog (the fixture's until it loads).
+    private var offered: [CatalogPlan] {
+        pick.options.compactMap { id in status?.catalogPlan(id) ?? BillingStatus.catalogFixture.first { $0.id == id } }
     }
 
     var body: some View {
-        BottomSheet(title: reason.title, closeIdentifier: "upgrade-close", titleIdentifier: "upgrade-title", close: close) {
+        // Continue stays pinned under the scrolling plans (web: the sheet footer).
+        BottomSheet(title: reason.title, closeIdentifier: "upgrade-close", titleIdentifier: "upgrade-title",
+                    footer: status?.paidOnWeb == true ? nil : AnyView(continueButton), close: close) {
             VStack(alignment: .leading, spacing: 16) {
                 if case .horizon(let days) = reason {
                     paragraph(L10n.Billing.horizonBody(days: days)).accessibilityIdentifier("upgrade-horizon")
                 } else {
                     paragraph(L10n.Billing.upgradeLead).accessibilityIdentifier("upgrade-lead")
-                    includes
+                    include("calendar", L10n.Billing.upgradeEveryPlan).accessibilityIdentifier("upgrade-every-plan")
+                }
+                if status?.paidOnWeb != true {
+                    intervalChoice
+                    planChoice
+                }
+                if !reason.isHorizon {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 8) {
                             Image(systemName: "checkmark.shield").font(.system(size: 16, weight: .medium))
@@ -72,11 +84,8 @@ struct UpgradeSheet: View {
                 }
                 if status?.paidOnWeb == true {
                     // Bought on the web: text only, no link, no price, no purchase.
-                    paragraph(L10n.Billing.manageOnWeb(plan: BillingCopy.planName(status?.subscription?.plan ?? status?.plan ?? plan)))
+                    paragraph(L10n.Billing.manageOnWeb(plan: BillingCopy.planName(status?.subscription?.plan ?? status?.plan ?? pick.plan)))
                         .accessibilityIdentifier("upgrade-manage-web")
-                } else {
-                    intervalChoice
-                    continueButton
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,22 +99,6 @@ struct UpgradeSheet: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// What Plus includes, from the server's catalog (web `includes`).
-    private var includes: some View {
-        let limits = offered?.limits ?? [:]
-        let posts = limits[.publicPosts]?.month ?? 0
-        let photos = limits[.publicMedia]?.month ?? 0
-        let videos = limits[.videos]?.month ?? 0
-        return VStack(alignment: .leading, spacing: 10) {
-            include("photo", L10n.Billing.upgradeIncludesPosts(posts: posts, photos: photos))
-            if videos > 0 { include("video", L10n.Billing.upgradeIncludesVideos(videos: videos)) }
-            include("calendar", L10n.Billing.upgradeIncludesEvents)
-            include("person.3", L10n.Billing.upgradeIncludesCommunities)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("upgrade-includes")
-    }
-
     private func include(_ symbol: String, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(theme.accent)
@@ -116,13 +109,14 @@ struct UpgradeSheet: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Monthly or yearly, each with StoreKit's price (web `.upgrade-interval`).
+    /// Monthly or yearly (web `.upgrade-intervals`); the prices are on the plans below.
     private var intervalChoice: some View {
         HStack(spacing: 10) {
             option("month", symbol: "calendar", title: L10n.Billing.intervalMonth, badge: nil)
             option("year", symbol: "calendar.badge.clock", title: L10n.Billing.intervalYear, badge: L10n.Billing.yearlySaving)
         }
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.Settings.plansBilling)
         .accessibilityIdentifier("upgrade-interval")
     }
 
@@ -131,15 +125,10 @@ struct UpgradeSheet: View {
         return Button {
             withAnimation(Motion.fade) { PlanStore.shared.upgradeInterval = value }
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Image(systemName: symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(theme.accent)
-                        .accessibilityHidden(true)
-                    Text(title).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
-                }
-                if let price = store.priceText(plan: plan, interval: value) {
-                    Text(price).font(.lexend(13)).foregroundStyle(theme.ink).monospacedDigit()
-                }
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(theme.accent)
+                    .accessibilityHidden(true)
+                Text(title).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
                 if let badge {
                     Text(badge).font(.lexend(11.2, .semibold)).foregroundStyle(theme.accent)
                         .padding(.horizontal, 8).padding(.vertical, 2)
@@ -147,7 +136,7 @@ struct UpgradeSheet: View {
                 }
             }
             .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surface))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(selected ? theme.accent : theme.line, lineWidth: selected ? 2 : 1))
@@ -158,10 +147,73 @@ struct UpgradeSheet: View {
         .accessibilityIdentifier("upgrade-interval-\(value)")
     }
 
+    /// "Choose a plan": Plus (recommended), Pro and Max, or Pro and Max for the horizon (web
+    /// `.upgrade-plans`, a radio group).
+    private var planChoice: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.Billing.upgradeChoose).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(offered) { plan in
+                planOption(plan)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.Billing.upgradeChoose)
+        .accessibilityIdentifier("upgrade-plans")
+    }
+
+    private func planOption(_ plan: CatalogPlan) -> some View {
+        let selected = pick.plan == plan.id
+        return Button {
+            withAnimation(Motion.fade) { PlanStore.shared.upgradePlan = plan.id }
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: BillingCopy.planSymbol(plan.id)).font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(theme.accent).frame(width: 24)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(BillingCopy.planName(plan.id)).font(.lexend(15, .bold)).foregroundStyle(theme.ink)
+                        if plan.id == BillingCopy.recommendedPlan {
+                            Text(L10n.Billing.planRecommended).font(.lexend(11.2, .semibold)).foregroundStyle(theme.accent)
+                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                .background(Capsule().fill(theme.accent.opacity(0.14)))
+                        }
+                        Spacer(minLength: 8)
+                        if let price = store.priceText(plan: plan.id, interval: interval) {
+                            Text(price).font(.lexend(13, .semibold)).foregroundStyle(theme.ink).monospacedDigit()
+                        }
+                    }
+                    if let line = BillingCopy.planFor(plan.id) {
+                        Text(line).font(.lexend(13.6)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(BillingCopy.keyLimits(plan)).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let events = BillingCopy.keyEvents(plan) {
+                        Text(events).font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(selected ? theme.accent : theme.line, lineWidth: selected ? 2 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier("upgrade-plan-\(plan.id)")
+    }
+
+    /// "Continue with Pro": buys the selected plan and interval.
     private var continueButton: some View {
         let busy = store.busy != nil
+        let choice = self.pick
+        let label = L10n.Billing.upgradeContinuePlan(plan: BillingCopy.planName(choice.plan))
         return Button {
-            Task { await PlanStore.shared.purchase(plan: plan, interval: interval) }
+            Task { await PlanStore.shared.purchase(plan: choice.plan, interval: choice.interval) }
         } label: {
             HStack(spacing: 8) {
                 if busy {
@@ -170,7 +222,7 @@ struct UpgradeSheet: View {
                     Image(systemName: "arrow.right.circle.fill").font(.system(size: 18, weight: .medium))
                         .accessibilityHidden(true)
                 }
-                Text(L10n.Billing.upgradeContinue).font(.lexend(15, .semibold))
+                Text(label).font(.lexend(15, .semibold))
             }
             .foregroundStyle(theme.inverse)
             .frame(maxWidth: .infinity, minHeight: 48)
@@ -178,7 +230,7 @@ struct UpgradeSheet: View {
         }
         .buttonStyle(.pressable)
         .disabled(busy)
-        .accessibilityLabel(L10n.Billing.upgradeContinue)
+        .accessibilityLabel(label)
         .accessibilityIdentifier("upgrade-continue")
     }
 }

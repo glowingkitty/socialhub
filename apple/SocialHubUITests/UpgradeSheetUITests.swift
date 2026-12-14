@@ -1,9 +1,12 @@
 // The upgrade sheet, in context only (docs/specs/subscriptions.md "Clients"): a Free account's
-// Create event, Create community and Post open it instead of the creation flow; it explains
-// Plus, offers monthly or yearly at the App Store price and Continue starts the purchase. The
-// horizon variant offers Pro. Also the launch promo's welcome note.
-// Screenshots: <device>-light-upgrade-sheet, -upgrade-sheet-yearly, -billing-welcome (web states
-// `upgrade-sheet`, `upgrade-sheet-yearly`, `billing-welcome` in frontend/scripts/apple-reference.mjs).
+// Create event, Create community and Post open it instead of the creation flow; publishing is
+// part of every plan, so it offers monthly or yearly and a plan picker (Plus pre-selected and
+// "Recommended", Pro and Max with who they're for, key limits and the App Store price), and
+// Continue buys the selected plan. The horizon variant offers Pro and Max. Also the launch
+// promo's welcome note.
+// Screenshots: <device>-light-upgrade-sheet, -upgrade-sheet-yearly, -upgrade-sheet-pro,
+// -billing-welcome (web states `upgrade-sheet`, `upgrade-sheet-yearly`, `upgrade-sheet-pro`,
+// `billing-welcome` in frontend/scripts/apple-reference.mjs).
 //
 // Web counterparts: frontend/src/lib/components/UpgradeSheet.tsx, PlanWelcomeSheet.tsx,
 // frontend/tests/flows/upgrade.spec.ts
@@ -18,13 +21,22 @@ final class UpgradeSheetUITests: SocialHubUITestCase {
         let app = launch(section: "events", extra: ["-SHPlanFree"])
         app.buttons["add-fab"].tap()
         waitFor(any(app, "upgrade-sheet"))
-        XCTAssertEqual(app.staticTexts["upgrade-title"].label, "Creating events needs Plus")
+        XCTAssertEqual(app.staticTexts["upgrade-title"].label, "Creating events needs a subscription")
         XCTAssertFalse(any(app, "event-composer").exists)
-        XCTAssertTrue(app.staticTexts["300 public posts and 30 photos a month"].exists)
-        XCTAssertTrue(app.staticTexts["3 videos a month"].exists)
+        XCTAssertTrue(any(app, "upgrade-every-plan").exists)
         XCTAssertTrue(any(app, "upgrade-why").exists)
         XCTAssertTrue(app.buttons["upgrade-interval-month"].isSelected)
-        XCTAssertTrue(app.buttons["upgrade-continue"].exists)
+        // Plus is pre-selected and recommended; Pro and Max are offered for higher usage.
+        let plus = app.buttons["upgrade-plan-plus"]
+        XCTAssertTrue(plus.isSelected)
+        XCTAssertTrue(plus.label.contains("Recommended"))
+        XCTAssertTrue(plus.label.contains("For regular posting"))
+        XCTAssertTrue(plus.label.contains("300 posts, 30 photos and 3 videos a month"))
+        XCTAssertTrue(plus.label.contains("Events up to 3 months ahead"))
+        XCTAssertFalse(app.buttons["upgrade-plan-pro"].isSelected)
+        XCTAssertFalse(app.buttons["upgrade-plan-pro"].label.contains("Recommended"))
+        XCTAssertTrue(app.buttons["upgrade-plan-max"].label.contains("For creators and organisers"))
+        XCTAssertEqual(app.buttons["upgrade-continue"].label, "Continue with Plus")
         app.buttons["upgrade-close"].tap()
         XCTAssertTrue(any(app, "upgrade-sheet").waitForNonExistence(timeout: 3))
     }
@@ -36,7 +48,7 @@ final class UpgradeSheetUITests: SocialHubUITestCase {
         typeText(into: field, "Hello from Free")
         app.buttons["share-post"].firstMatch.tap()
         waitFor(any(app, "upgrade-sheet"))
-        XCTAssertEqual(app.staticTexts["upgrade-title"].label, "Posting needs Plus")
+        XCTAssertEqual(app.staticTexts["upgrade-title"].label, "Posting needs a subscription")
         app.buttons["upgrade-close"].tap()
         XCTAssertTrue(any(app, "upgrade-sheet").waitForNonExistence(timeout: 3))
         XCTAssertEqual(field.value as? String, "Hello from Free")
@@ -61,15 +73,30 @@ final class UpgradeSheetUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-upgrade-sheet-yearly")
         app.terminate()
 
+        // Picking Pro selects it and Continue now buys Pro (the product id: BillingTests).
+        app = launch(extra: ["-SHUpgradeSheet", "post"])
+        waitFor(any(app, "upgrade-sheet"))
+        app.buttons["upgrade-plan-pro"].tap()
+        XCTAssertTrue(app.buttons["upgrade-plan-pro"].isSelected)
+        XCTAssertFalse(app.buttons["upgrade-plan-plus"].isSelected)
+        XCTAssertEqual(app.buttons["upgrade-continue"].label, "Continue with Pro")
+        snapshot(app, "\(device)-light-upgrade-sheet-pro")
+        app.terminate()
+
         app = launch(extra: ["-SHUpgradeSheet", "horizon"])
         waitFor(any(app, "upgrade-horizon"))
         XCTAssertEqual(app.staticTexts["upgrade-title"].label, "Plan further ahead with Pro")
+        XCTAssertFalse(app.buttons["upgrade-plan-plus"].exists)
+        XCTAssertTrue(app.buttons["upgrade-plan-pro"].isSelected)
+        XCTAssertTrue(app.buttons["upgrade-plan-max"].exists)
+        XCTAssertEqual(app.buttons["upgrade-continue"].label, "Continue with Pro")
         app.terminate()
 
         // Paid on the web: no price and no purchase in the sheet either.
         app = launch(extra: ["-SHUpgradeSheet", "community", "-SHPlanSource", "stripe"])
         waitFor(any(app, "upgrade-manage-web"))
         XCTAssertFalse(app.buttons["upgrade-continue"].exists)
+        XCTAssertFalse(app.buttons["upgrade-plan-plus"].exists)
         app.terminate()
     }
 

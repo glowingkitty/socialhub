@@ -30,6 +30,10 @@ test('the billing page shows the plan, usage and the tiers with monthly and year
   await expect(plus.locator('[data-limit="communities"]')).toContainText('Create and host');
   await expect(plus.locator('[data-limit="storage"]')).toContainText('10 GB');
   await expect(menu.locator('[data-tier="pro"]')).toContainText('€5 a month');
+  // Who each plan is for (owner correction, 14 Dec 2026).
+  await expect(plus).toContainText('For regular posting');
+  await expect(menu.locator('[data-tier="pro"]')).toContainText('For lots of photos and video');
+  await expect(menu.locator('[data-tier="max"]')).toContainText('For creators and organisers');
   await expect(menu.locator('[data-tier="pro"]')).toContainText('1,000 a month (50 a day)');
   await expect(menu.locator('[data-tier="pro"] [data-limit="events"]')).toContainText('up to 12 months ahead');
   await expect(menu.locator('[data-tier="max"]')).toContainText('€10 a month');
@@ -49,7 +53,7 @@ test('the billing page shows the plan, usage and the tiers with monthly and year
   // Payments are not open in the demo: no buy buttons, a clear note instead.
   await expect(menu.locator('[data-choose]')).toHaveCount(0);
   await expect(menu.getByText('Paid plans aren’t open yet.', { exact: false })).toBeVisible();
-  await expect(menu.getByText('Publishing is part of Plus.', { exact: false })).toBeVisible();
+  await expect(menu.getByText('Publishing is part of every plan.', { exact: false })).toBeVisible();
 });
 
 test('the promo’s last week shows a note with its end date', async ({ page }) => {
@@ -63,6 +67,8 @@ test('a Free account sees Free as its plan', async ({ page }) => {
   const menu = await openSettings(page, 'Billing');
   await expect(menu.getByRole('heading', { name: 'You’re on Free' })).toBeVisible();
   await expect(menu.locator('[data-tier="free"]')).toContainText('Your plan');
+  await expect(menu.locator('[data-tier="plus"]')).toContainText('Recommended');
+  await expect(menu.locator('[data-tier="pro"]')).not.toContainText('Recommended');
   await expect(menu.locator('[data-plans-promo-ending]')).toHaveCount(0);
 });
 

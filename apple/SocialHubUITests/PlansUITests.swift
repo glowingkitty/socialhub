@@ -1,5 +1,6 @@
 // Settings → Billing (docs/specs/subscriptions.md "Clients"): the plan in force, usage against the
-// limits, the monthly/yearly toggle, the tiers with their App Store prices, Choose/Switch, Manage
+// limits, the monthly/yearly toggle, the tiers with their App Store prices, who each paid plan is
+// for and "Recommended" on Plus while the account pays for nothing, Choose/Switch, Manage
 // subscription and Restore purchases; paid on the web, only "Manage on the web" as text.
 // Screenshot: <device>-light-settings-plan (web state `settings-plan` in
 // frontend/scripts/apple-reference.mjs). Prices come from StoreKit (the scheme's
@@ -32,6 +33,13 @@ final class PlansUITests: SocialHubUITestCase {
         XCTAssertTrue(app.staticTexts["1,000 a month (50 a day)"].exists)
         XCTAssertTrue(app.staticTexts["15 GB a month"].exists)
         XCTAssertTrue(app.staticTexts["Create and host"].exists)
+        // Who each paid plan is for; Plus is recommended (the promo pays for nothing).
+        XCTAssertEqual(any(app, "plans-for-plus").label, "For regular posting")
+        XCTAssertEqual(any(app, "plans-for-pro").label, "For lots of photos and video")
+        XCTAssertEqual(any(app, "plans-for-max").label, "For creators and organisers")
+        XCTAssertFalse(any(app, "plans-for-free").exists)
+        XCTAssertEqual(any(app, "plans-recommended-plus").label, "Recommended")
+        XCTAssertFalse(any(app, "plans-recommended-pro").exists)
         XCTAssertTrue(any(app, "plans-interval").exists)
         XCTAssertTrue(app.buttons["plans-choose-pro"].exists)
         XCTAssertTrue(app.buttons["plans-restore"].exists)
@@ -71,5 +79,7 @@ final class PlansUITests: SocialHubUITestCase {
         // Plus monthly is the subscription in force: the other tiers switch.
         XCTAssertFalse(app.buttons["plans-choose-plus"].exists)
         XCTAssertEqual(app.buttons["plans-choose-max"].label, "Switch to Max")
+        // Already paying: no "Recommended" badge.
+        XCTAssertFalse(any(app, "plans-recommended-plus").exists)
     }
 }
