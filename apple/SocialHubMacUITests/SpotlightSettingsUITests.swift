@@ -29,7 +29,9 @@ final class SpotlightSettingsUITests: XCTestCase {
         XCTAssertTrue(setting.waitForExistence(timeout: 5))
         XCTAssertEqual(setting.value as? String, "On")
         let summary = app.descendants(matching: .any)["spotlight-search-summary"].firstMatch
-        XCTAssertTrue(summary.label.contains("contacts"))
+        // A Mac static text carries its words in the value, an iOS one in the label.
+        let words = summary.label + " " + ((summary.value as? String) ?? "")
+        XCTAssertTrue(words.contains("contacts"), words)
         capture(app, "spotlight-contacts")
         setting.click()
         XCTAssertEqual(setting.value as? String, "Off")
@@ -39,7 +41,9 @@ final class SpotlightSettingsUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["open-menu"].waitForExistence(timeout: 5))
         app.open(try XCTUnwrap(URL(string: "socialhub://contact/lena")))
-        XCTAssertTrue(app.descendants(matching: .any)["person-profile"].firstMatch.waitForExistence(timeout: 10))
+        let profile = app.descendants(matching: .any)["person-profile"].firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 10), "windows: \(app.windows.count)")
+        XCTAssertEqual(app.windows.count, 1, "the link reuses the open window")
         capture(app, "contact-link-profile")
     }
 }

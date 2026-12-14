@@ -182,6 +182,10 @@ struct SocialHubApp: App {
                 RootView()
             }
             .environment(model)
+            #if os(macOS)
+            // Links and Spotlight results go to the open window instead of opening a new one.
+            .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+            #endif
         }
         #if os(macOS)
         .defaultSize(width: 1180, height: 820)
