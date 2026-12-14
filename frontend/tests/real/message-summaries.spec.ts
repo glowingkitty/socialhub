@@ -75,7 +75,10 @@ test('a summary made on one device shows on the other participant and on a secon
     // The other participant, without a model: the same summary on the original message, not as its own bubble.
     await bob.goto('/#chats');
     await bob.getByRole('button', { name: new RegExp(`^Open conversation with ${a.username}`) }).first().click();
-    const bobRow = log(bob).locator('.chat-message-row').filter({ has: bob.locator('.message-summary-text') });
+    const shown = log(bob).locator('.chat-message-row').filter({ has: bob.locator('.message-summary-text') });
+    await expect(shown).toHaveCount(1, { timeout: 60_000 });
+    // Pin the row by its id: "Show full message" hides the summary it was found by.
+    const bobRow = log(bob).locator(`.chat-message-row[data-message-id="${await shown.getAttribute('data-message-id')}"]`);
     await expect(bobRow.locator('.message-summary-text')).toHaveText(SUMMARY, { timeout: 60_000 });
     await expect(bobRow.getByText('Made on device by the browser’s built-in model')).toBeVisible();
     await expect(log(bob).getByText('AI summary', { exact: true })).toHaveCount(1);
