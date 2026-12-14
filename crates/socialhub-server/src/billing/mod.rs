@@ -805,7 +805,7 @@ pub async fn maintain(s: &AppState) -> Result<Value> {
             .execute(&s.pool)
             .await?;
     }
-    Ok(json!({"cancelled": cancelled}))
+    Ok(json!({"cancelled": cancelled, "promo_reminders": reminded}))
 }
 
 /// About 7 days before a launch promo ends, one email (owner decision, 14 Dec 2026): what
