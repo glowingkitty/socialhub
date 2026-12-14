@@ -82,7 +82,7 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
       SOCIALHUB_STRIPE_PUBLISHABLE_KEY: "stripe_publishable_key",
       SOCIALHUB_STRIPE_WEBHOOK_SECRET: "stripe_webhook_secret",
       # In-App Purchase: the App Store Server API key (optional; signed transactions are
-      # verified against Apple's root certificate without it).
+      # verified against the Apple root certificate without it).
       SOCIALHUB_APPLE_IAP_KEY_ID: "apple_iap_key_id",
       SOCIALHUB_APPLE_IAP_ISSUER_ID: "apple_iap_issuer_id",
       SOCIALHUB_APPLE_IAP_PRIVATE_KEY: "apple_iap_private_key"
