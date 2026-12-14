@@ -19,15 +19,31 @@ pub fn router() -> Router<AppState> {
     Router::new().route("/me/quota", get(mine))
 }
 
-/// The current UTC month and day, and when each ends.
+/// The current quota month and UTC day, and when each ends. The month is the UTC calendar
+/// month, or with a paid subscription the monthly anniversary of its billing anchor
+/// (docs/specs/subscriptions.md "Billing months"; also for yearly plans).
 struct Periods {
     month: NaiveDate,
     month_end: DateTime<Utc>,
     day: NaiveDate,
     day_end: DateTime<Utc>,
 }
-fn periods(now: DateTime<Utc>) -> Periods {
+/// When the UTC calendar month of `now` ends.
+pub fn calendar_month_end(now: DateTime<Utc>) -> DateTime<Utc> {
+    periods(now, None).month_end
+}
+fn periods(now: DateTime<Utc>, anchor: Option<DateTime<Utc>>) -> Periods {
     let day = now.date_naive();
+    if let Some(anchor) = anchor {
+        let (start, end) = crate::billing::machine::anniversary_month(anchor, now);
+        let midnight = day.and_hms_opt(0, 0, 0).unwrap_or_default().and_utc();
+        return Periods {
+            month: start.date_naive(),
+            month_end: end,
+            day,
+            day_end: midnight + Duration::days(1),
+        };
+    }
     let month = day.with_day(1).unwrap_or(day);
     let next_month = if month.month() == 12 {
         NaiveDate::from_ymd_opt(month.year() + 1, 1, 1)
@@ -82,7 +98,7 @@ pub async fn charge(
     let (plan, _) = effective_plan(c, s, a).await?;
     let quota = q.plan(plan);
     let now = s.now();
-    let p = periods(now);
+    let p = periods(now, crate::billing::month_anchor(c, &a.id).await?);
     for &(metric, amount) in items {
         if amount == 0 {
             continue;
@@ -123,7 +139,7 @@ pub async fn status(c: &mut PgConnection, s: &AppState, a: &Account) -> Result<V
     let q = &s.settings.limits.quotas;
     let (plan, promo_until) = effective_plan(c, s, a).await?;
     let quota = q.plan(plan);
-    let p = periods(s.now());
+    let p = periods(s.now(), crate::billing::month_anchor(c, &a.id).await?);
     let rows: Vec<(String, String, i64)> = sqlx::query_as(
         "SELECT metric,period,used FROM quota_usage WHERE account_id=$1 AND ((period='m' AND period_start=$2) OR (period='d' AND period_start=$3))",
     )
@@ -208,13 +224,23 @@ mod tests {
     #[test]
     fn periods_are_utc_calendar_months_and_days() {
         let at = |s: &str| DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc);
-        let p = periods(at("2026-12-31T23:59:00Z"));
+        let p = periods(at("2026-12-31T23:59:00Z"), None);
         assert_eq!(p.month.to_string(), "2026-12-01");
         assert_eq!(p.month_end, at("2027-01-01T00:00:00Z"));
         assert_eq!(p.day_end, at("2027-01-01T00:00:00Z"));
-        let p = periods(at("2026-02-14T08:00:00Z"));
+        let p = periods(at("2026-02-14T08:00:00Z"), None);
         assert_eq!(p.month.to_string(), "2026-02-01");
         assert_eq!(p.month_end, at("2026-03-01T00:00:00Z"));
         assert_eq!(p.day.to_string(), "2026-02-14");
+    }
+
+    #[test]
+    fn subscribers_count_months_from_their_billing_anchor() {
+        let at = |s: &str| DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc);
+        let p = periods(at("2027-01-03T09:00:00Z"), Some(at("2026-12-14T10:30:00Z")));
+        assert_eq!(p.month.to_string(), "2026-12-14");
+        assert_eq!(p.month_end, at("2027-01-14T10:30:00Z"));
+        assert_eq!(p.day.to_string(), "2027-01-03");
+        assert_eq!(p.day_end, at("2027-01-04T00:00:00Z"));
     }
 }

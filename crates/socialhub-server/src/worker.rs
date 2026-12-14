@@ -191,6 +191,8 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     .await?;
     let retention = crate::privacy::retention(&mut tx).await?;
     tx.commit().await?;
+    // Paid plans: cancel subscriptions of erased accounts at Stripe, prune old event ids.
+    let billing = crate::billing::maintain(state).await.unwrap_or(Value::Null);
     // Storage objects of deleted accounts (idempotent; rows go once the object is gone).
     let expired_guests = crate::privacy::expire_inactive_guests(state).await?;
     // Test accounts left over by runs on a shared server (docs/specs/test-accounts.md).
@@ -233,6 +235,6 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     let picture_sizes =
         crate::profile_image_backfill::run(state, crate::profile_image_backfill::BATCH).await?;
     Ok(
-        json!({"scheduled_messages": scheduled_messages, "scheduled_posts": scheduled_posts, "calls": calls, "likes": likes, "picture_sizes": picture_sizes, "reminders": reminders, "notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "expired_interest_checks": expired_interest_checks, "moderated_posts": moderated, "ai_rechecked": ai_rechecked, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests, "swept_test_accounts": swept_test_accounts}),
+        json!({"scheduled_messages": scheduled_messages, "scheduled_posts": scheduled_posts, "calls": calls, "likes": likes, "picture_sizes": picture_sizes, "reminders": reminders, "notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "expired_interest_checks": expired_interest_checks, "moderated_posts": moderated, "ai_rechecked": ai_rechecked, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests, "swept_test_accounts": swept_test_accounts, "billing": billing}),
     )
 }

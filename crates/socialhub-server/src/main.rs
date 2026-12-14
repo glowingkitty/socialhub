@@ -51,6 +51,23 @@ enum Command {
         port: u16,
     },
     Maintain,
+    /// Create or update the Stripe sandbox catalog (products, gross prices per plan and interval,
+    /// the Customer Portal) idempotently, and check the webhook endpoint
+    /// (docs/specs/subscriptions.md "Payments"). Needs SOCIALHUB_STRIPE_SECRET_KEY (sandbox).
+    BillingSetup {
+        /// Only print what would change.
+        #[arg(long)]
+        dry_run: bool,
+        /// The webhook endpoint URL to check, e.g. https://<staging api>/billing/webhook.
+        #[arg(long)]
+        webhook_url: Option<String>,
+        /// Create the endpoint when it is missing; its signing secret goes to --secret-file.
+        #[arg(long, requires_all = ["webhook_url", "secret_file"])]
+        create_webhook: bool,
+        /// A new file (mode 600) for the created endpoint's signing secret; never printed.
+        #[arg(long)]
+        secret_file: Option<std::path::PathBuf>,
+    },
     /// Read encrypted problem reports using operator credentials.
     Diagnostics {
         #[arg(long)]
@@ -345,6 +362,30 @@ async fn main() -> anyhow::Result<()> {
         return socialhub_server::audio_moderation::transcribe_child(model);
     }
     let settings = Settings::from_env()?;
+    // The Stripe catalog needs no database.
+    if let Command::BillingSetup {
+        dry_run,
+        webhook_url,
+        create_webhook,
+        secret_file,
+    } = &args.command
+    {
+        let key = settings
+            .stripe_secret_key
+            .as_deref()
+            .ok_or_else(|| anyhow::anyhow!("SOCIALHUB_STRIPE_SECRET_KEY (sandbox) is not set"))?;
+        let stripe = socialhub_server::billing::stripe::Stripe::new(&settings.stripe_api_base, key);
+        let options = socialhub_server::billing::setup::Options {
+            dry_run: *dry_run,
+            webhook_url: webhook_url.clone(),
+            create_webhook: *create_webhook,
+            secret_file: secret_file.clone(),
+        };
+        let done =
+            socialhub_server::billing::setup::run(&stripe, &settings.billing, &options).await?;
+        println!("{done}");
+        return Ok(());
+    }
     if matches!(args.command, Command::InitDb) {
         anyhow::ensure!(
             settings.development,
@@ -353,6 +394,7 @@ async fn main() -> anyhow::Result<()> {
     }
     let state = AppState::connect(settings).await?;
     match args.command {
+        Command::BillingSetup { .. } => unreachable!("handled above"),
         Command::Diagnostics {
             operator,
             id,

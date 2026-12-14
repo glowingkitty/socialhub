@@ -1016,7 +1016,14 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
             .await?;
         }
     }
+    // Paid plans: Stripe keeps billing until told; the worker cancels the subscriptions
+    // (billing::maintain). Only the subscription id is kept for that, not the account.
+    if exists(c, "billing_subscriptions").await? {
+        crate::billing::on_erase(c, id).await?;
+    }
     for table in [
+        "billing_subscriptions",
+        "billing_customers",
         "strikes",
         "appeals",
         "account_restrictions",

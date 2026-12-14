@@ -89,6 +89,16 @@ pub struct Settings {
     pub chat_relay_early_delete: bool,
     /// Tests only: an APNs stand-in base URL (`SOCIALHUB_APNS_URL`); unset means Apple's hosts.
     pub apns_url: Option<String>,
+    /// Paid plans: catalog and Checkout options (`SOCIALHUB_BILLING` JSON).
+    pub billing: crate::billing::BillingSettings,
+    /// Stripe sandbox keys from Vault (`stripe_secret_key`, `stripe_publishable_key`,
+    /// `stripe_webhook_secret`). Without the secret key and the webhook secret, payments are
+    /// unavailable (503 `billing_unavailable`). Live keys are refused.
+    pub stripe_secret_key: Option<String>,
+    pub stripe_publishable_key: Option<String>,
+    pub stripe_webhook_secret: Option<String>,
+    /// Stripe's API base (`SOCIALHUB_STRIPE_API_BASE`); tests point it at a local stand-in.
+    pub stripe_api_base: String,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -143,6 +153,11 @@ impl Default for Settings {
             apns_url: None,
             apns_team_id: None,
             chat_relay_early_delete: false,
+            billing: crate::billing::BillingSettings::default(),
+            stripe_secret_key: None,
+            stripe_publishable_key: None,
+            stripe_webhook_secret: None,
+            stripe_api_base: "https://api.stripe.com".into(),
         }
     }
 }
@@ -175,13 +190,13 @@ impl Settings {
                         continue
                     }
                     "signup_cap" => serde_json::from_str(&v)?,
-                    "limits" | "moderation" | "ai_detection" | "csam" | "calls"
+                    "limits" | "moderation" | "ai_detection" | "csam" | "calls" | "billing"
                         if v.trim().is_empty() =>
                     {
                         continue
                     }
                     "cors_origins" | "limits" | "moderation" | "ai_detection" | "csam"
-                    | "calls" => serde_json::from_str(&v)?,
+                    | "calls" | "billing" => serde_json::from_str(&v)?,
                     _ => Value::String(v),
                 };
                 m.insert(key, v);
@@ -200,6 +215,12 @@ impl Settings {
         s.csam.arachnid_user = env("SOCIALHUB_ARACHNID_USER");
         s.csam.arachnid_token = env("SOCIALHUB_ARACHNID_TOKEN");
         s.turn_secret = env("SOCIALHUB_TURN_SECRET");
+        s.stripe_secret_key = env("SOCIALHUB_STRIPE_SECRET_KEY");
+        s.stripe_publishable_key = env("SOCIALHUB_STRIPE_PUBLISHABLE_KEY");
+        s.stripe_webhook_secret = env("SOCIALHUB_STRIPE_WEBHOOK_SECRET");
+        if let Some(base) = env("SOCIALHUB_STRIPE_API_BASE") {
+            s.stripe_api_base = base;
+        }
         s.test_account_secret = env("SOCIALHUB_TEST_ACCOUNT_SECRET");
         s.apns_key_id = env("SOCIALHUB_APNS_KEY_ID");
         s.apns_team_id = env("SOCIALHUB_APNS_TEAM_ID");
@@ -231,6 +252,22 @@ impl Settings {
         self.moderation.validate(self.development)?;
         self.ai_detection.validate(self.development)?;
         self.csam.validate(self.development)?;
+        // Sandbox only (owner rule, 14 Dec 2026): no live Stripe key on any server yet.
+        for key in [&self.stripe_secret_key, &self.stripe_publishable_key]
+            .into_iter()
+            .flatten()
+        {
+            anyhow::ensure!(
+                !crate::billing::stripe::is_live_key(key),
+                "Stripe live keys are not accepted; use the sandbox keys (sk_test_…, pk_test_…)"
+            );
+        }
+        anyhow::ensure!(
+            self.stripe_webhook_secret
+                .as_ref()
+                .is_none_or(|k| k.starts_with("whsec_")),
+            "SOCIALHUB_STRIPE_WEBHOOK_SECRET must be the endpoint's signing secret (whsec_…)"
+        );
         anyhow::ensure!(
             self.development || self.identifier_key.as_ref().is_some_and(|k| k.len() >= 32),
             "SOCIALHUB_IDENTIFIER_KEY (at least 32 characters, from Vault) is required outside development"

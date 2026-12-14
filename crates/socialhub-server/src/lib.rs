@@ -9,6 +9,7 @@ pub mod audio_moderation;
 pub mod audit;
 pub mod authenticator;
 mod beta_csam;
+pub mod billing;
 pub mod calls;
 mod catalog_map_images;
 pub mod chat;
@@ -93,6 +94,7 @@ pub fn app(state: AppState) -> Router {
         .collect();
     Router::new()
         .merge(api::router())
+        .merge(billing::router())
         .merge(anonymous::router())
         .merge(connection_codes::router())
         .merge(invite_links::router())
