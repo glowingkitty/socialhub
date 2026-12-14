@@ -393,6 +393,8 @@ test('recipient sees encrypted PDF, DOCX and XLSX previews and a rasterized SVG'
     // A PDF is summarised only on request; the summary is shared end-to-end encrypted with the chat.
     const sent = messages(page).locator('.chat-message-row').filter({ has: page.locator('[data-pdf-preview]') }).last();
     await expect(sent).toHaveAttribute('data-message-id', /.+/, { timeout: 60_000 });
+    // Once uploaded: the row is redrawn when the upload finishes, which would close an open menu.
+    await expect(sent.locator('.message-status.sending')).toHaveCount(0, { timeout: 60_000 });
     await sent.click({ button: 'right' });
     await page.locator('.chat-message-menu').getByRole('button', { name: 'Summarize' }).click();
     await expect(sent).toContainText('The synthetic workshop starts at ten.', { timeout: 60_000 });
