@@ -28,8 +28,9 @@ export default async function steps(page, { device, caption, checkpoint }) {
   caption("A short message: it stays in place, the whole menu fits.");
   await page.waitForTimeout(1300);
   await checkpoint?.("menu-short-message");
-  await page.keyboard.press("Escape");
+  await page.mouse.click(5, 5);
   await menu.waitFor({ state: "hidden" });
+  await page.waitForTimeout(500);
 
   await page.getByRole("textbox", { name: "Message", exact: true }).fill(long);
   await page.getByRole("button", { name: "Send", exact: true }).click();
