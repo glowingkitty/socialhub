@@ -172,6 +172,28 @@ date and place read from the page on this device, checked by the person before s
   site's event page (CORS), so it prefills only the link and the shared title; the web has no direct-share
   row; Safari has no share target.
 
+## Widgets (14 Dec 2026)
+
+Recent chats, Posts from people you've met and Your next events (`SocialHubWidgets`,
+`SocialHubWidgets_macOS`; docs/specs/widgets.md) in small, medium and large, plus Lock Screen
+accessories on iPhone and iPad (unread count; next event). StandBy shows the small ones.
+
+- Data: the app seals a small record (names, pictures, unread counts, post excerpts and thumbnails,
+  event times) into the App Group with the widget key from the shared Keychain group
+  (`AppModel+Widgets.swift`, `Core/WidgetKeychain.swift`, kit `Widgets.swift`). iOS reuses
+  `group.dev.socialhub.app.notifications`; macOS the team-prefixed `<TEAM>.dev.socialhub.share`.
+  New App ID `dev.socialhub.app.widgets` (automatic signing).
+- Message previews are off by default (Settings → Privacy → "Show message previews in widgets").
+  Personal content is `privacySensitive`, so the locked Lock Screen and StandBy redact it. App lock
+  on: nothing personal. Sign-out removes the record and key.
+- Call is `WidgetCallIntent` (opens the app, `ContactActions` → the normal call, CallKit on iPhone
+  and iPad); Message and taps are `socialhub://widget/…` links.
+- Refresh: on change from the app (only changed kinds), from the Notification Service Extension on a
+  new message (iOS), hourly, and for events at each lead, start and end with Smart Stack relevance.
+- Tests: kit `WidgetsTests`; UI `WidgetLinksUITests`. The widgets themselves: Simulator Home Screen
+  and Lock Screen screenshots, and a device check on the build Mac.
+- Parity: native-only (no web widgets); the preview setting exists only in the Apple apps.
+
 ## Written but unrun
 
 - Message long-press menu reactions and dismissal (Marco, 13 Dec 2026): `LiveReactionTests`

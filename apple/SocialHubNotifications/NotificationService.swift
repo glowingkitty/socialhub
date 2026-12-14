@@ -14,6 +14,7 @@ import SocialHubKit
 #if os(iOS)
 import Intents
 import UIKit
+import WidgetKit
 #endif
 
 final class NotificationService: UNNotificationServiceExtension {
@@ -55,6 +56,13 @@ final class NotificationService: UNNotificationServiceExtension {
             content.title = text.title
             content.body = text.body
         }
+        #if os(iOS)
+        // Widgets (docs/specs/widgets.md "Refresh"): the chat moves up with one more unread
+        // message; its line only when message previews in widgets are on and the preview opened.
+        if payload.kind == NotificationKind.message.rawValue, let chat = payload.chat {
+            Self.updateWidgets(chat: chat, preview: preview.flatMap { NotificationTexts.opened(payload, $0)?.body })
+        }
+        #endif
         if let thread = NotificationTexts.thread(payload) { content.threadIdentifier = thread }
         if payload.kind == NotificationKind.call.rawValue { content.categoryIdentifier = NotificationPayload.callCategory }
         if NotificationChatDestination(payload: payload)?.messageId != nil {
@@ -107,6 +115,13 @@ final class NotificationService: UNNotificationServiceExtension {
     }
 
     #if os(iOS)
+    private static func updateWidgets(chat: String, preview: String?) {
+        guard let store = WidgetContainer.store(), let snapshot = store.read(),
+              let next = snapshot.receivingMessage(in: chat, preview: preview),
+              (try? store.write(next)) != nil else { return }
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKindID.chats.rawValue)
+    }
+
     private static func intent(for message: CommunicationMessage, key: Data) -> INSendMessageIntent {
         let cached = NotificationAvatarCache.sharedDirectory.flatMap {
             NotificationAvatarCache(directory: $0, notificationKey: key).read(sender: message.sender)

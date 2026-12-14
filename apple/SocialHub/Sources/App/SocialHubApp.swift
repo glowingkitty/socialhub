@@ -221,6 +221,8 @@ struct RootView: View {
                 AppShell()
             }
         }
+            // App lock on or off: the widgets show nothing personal while it is on.
+            .onChange(of: model.appLock.settings.enabled) { _, _ in model.scheduleWidgetRefresh(immediately: true) }
             // Private system search (SpotlightSearch.swift), iPhone, iPad and Mac.
             .onChange(of: spotlight, initial: true) { _, snapshot in
                 SpotlightSearch.shared.update(snapshot)
@@ -373,6 +375,8 @@ struct RootView: View {
                 // Sharing into SocialHub: finish handed-over shares; keep the extension's chats current.
                 if phase == .active { model.takePendingShares() }
                 if phase == .active || phase == .background { model.refreshShareTargets() }
+                // Widgets (docs/specs/widgets.md): the newest record when the app comes and goes.
+                if phase == .active || phase == .background { model.scheduleWidgetRefresh(immediately: true) }
             }
             #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
@@ -388,6 +392,9 @@ struct RootView: View {
                 if ShareRequest.id(from: url) != nil {
                     // `socialhub://share/<id>`: the Share Extension handed a share over.
                     model.takePendingShares()
+                } else if let link = WidgetLink(url: url) {
+                    // `socialhub://widget/…`: a widget's chat, Message, post, event or section.
+                    model.openWidgetLink(link)
                 } else if let action = ContactShortcuts.action(from: url) {
                     model.performContactAction(action)
                 } else if url.scheme == "socialhub", url.host == "design", url.path.isEmpty || url.path == "/" {

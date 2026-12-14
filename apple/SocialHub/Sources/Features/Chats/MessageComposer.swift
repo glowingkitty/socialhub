@@ -264,6 +264,13 @@ struct MessageComposer: View {
             voiceSession?.showing(id)
             voiceSession?.restoreDraft(id)
         }
+        // The Recent chats widget's Message button (docs/specs/widgets.md): the keyboard comes up.
+        .task(id: model.widgetComposeChat) {
+            guard let id = voiceChat?.id, model.widgetComposeChat == id else { return }
+            model.widgetComposeChat = nil
+            try? await Task.sleep(for: .milliseconds(450))
+            focused = true
+        }
         .onDisappear {
             resetPreviewPlayback()
             micHintTask?.cancel()

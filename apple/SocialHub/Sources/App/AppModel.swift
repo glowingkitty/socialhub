@@ -73,7 +73,7 @@ final class AppModel: DemoStateHolder {
     let repository: SocialRepository
     var fixtures: DemoFixtures { repository.fixtures }
 
-    var state: DemoState { didSet { scheduleSave() } }
+    var state: DemoState { didSet { scheduleSave(); scheduleWidgetRefresh() } }
     /// Privacy → "Show SocialHub in Spotlight" (SpotlightSearch.swift), iPhone, iPad and Mac.
     var spotlightEnabled = !AppLockController.testing
         ? UserDefaults.standard.object(forKey: SpotlightSearch.preferenceKey) as? Bool ?? true
@@ -82,7 +82,12 @@ final class AppModel: DemoStateHolder {
             if !AppLockController.testing { UserDefaults.standard.set(spotlightEnabled, forKey: SpotlightSearch.preferenceKey) }
         }
     }
-    var settings: DemoSettings { didSet { try? repository.save(settings) } }
+    var settings: DemoSettings {
+        didSet {
+            try? repository.save(settings)
+            if settings.palette != oldValue.palette { scheduleWidgetRefresh() }
+        }
+    }
     let postMedia: LocalPostMediaStore
     /// The unfinished post and its prepared media (Application Support on a live device; a
     /// temporary folder for the fixture demo and UI tests). Posts/PostComposerModel.swift.
@@ -353,6 +358,10 @@ final class AppModel: DemoStateHolder {
     @ObservationIgnored var feedCacheSaveTask: Task<Void, Never>?
     @ObservationIgnored var feedCacheSaved: FeedSnapshot?
     @ObservationIgnored var feedCacheRestored = false
+    /// Widgets (Features/Widgets/AppModel+Widgets.swift): the last sealed record and its pictures.
+    @ObservationIgnored var widgetRefreshTask: Task<Void, Never>?
+    @ObservationIgnored var widgetSaved: WidgetSnapshot?
+    @ObservationIgnored var widgetPictures: [String: Data] = [:]
     @ObservationIgnored var cachedChatAccount: String?
     @ObservationIgnored let launchedAt = Date()
     @ObservationIgnored var loggedFirstChatSync = false
@@ -579,6 +588,8 @@ final class AppModel: DemoStateHolder {
 
     /// The add button of a section that handles it itself (compose post, new event/space, new chat).
     var pendingAdd: AppSection?
+    /// The chat whose composer takes the focus once it shows (the widgets' Message button).
+    var widgetComposeChat: String?
     /// Sharing into SocialHub (Features/Share): the post or event composer's start from a share,
     /// and the share sheet shown inside the app.
     var sharedPostDraft: SharedPostDraft?

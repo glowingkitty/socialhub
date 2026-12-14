@@ -5896,6 +5896,30 @@ export interface MessageParams {
   "watch.whoCanSee": undefined;
   "watch.yourName": undefined;
   "watch.yourQrCode": undefined;
+  "widgets.call": { "name": string | number };
+  "widgets.callIntent": undefined;
+  "widgets.callIntentContact": undefined;
+  "widgets.chatsDescription": undefined;
+  "widgets.chatsEmpty": undefined;
+  "widgets.chatsTitle": undefined;
+  "widgets.eventsDescription": undefined;
+  "widgets.eventsEmpty": undefined;
+  "widgets.eventsTitle": undefined;
+  "widgets.locked": undefined;
+  "widgets.message": { "name": string | number };
+  "widgets.nextEvent": undefined;
+  "widgets.now": undefined;
+  "widgets.photo": undefined;
+  "widgets.postsDescription": undefined;
+  "widgets.postsEmpty": undefined;
+  "widgets.postsTitle": undefined;
+  "widgets.settingPaused": undefined;
+  "widgets.settingSummary": undefined;
+  "widgets.settingTitle": undefined;
+  "widgets.signedOut": undefined;
+  "widgets.unread": { "count": number };
+  "widgets.unreadShort": { "count": number };
+  "widgets.video": undefined;
 }
 
 export type MessageKey = keyof MessageParams;

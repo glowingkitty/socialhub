@@ -273,6 +273,8 @@ struct DemoMenu: View {
                     .accessibilityIdentifier("sensitive-content-note")
                 // Contacts and more in system search, with Message and Call (iPhone, iPad and Mac).
                 SpotlightSettingView()
+                // Widgets: names and pictures only unless message previews are turned on.
+                WidgetPreviewSettingView()
                 CallRelaySettingView()
                 #if os(iOS)
                 // iPhone and iPad: calls in the Phone app's Recents (CallKit), off by default.

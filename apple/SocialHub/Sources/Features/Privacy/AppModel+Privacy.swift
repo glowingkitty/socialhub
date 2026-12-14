@@ -113,6 +113,8 @@ extension AppModel {
             NotificationKeychain.delete()
             // Sharing into SocialHub: the share key, the extension's chat list and unfinished shares.
             clearShares()
+            // Widgets: the sealed record, its key, and the widgets redrawn empty.
+            clearWidgets()
             #if os(iOS)
             notificationAvatars.clear()
             if let previews = NotificationPreviewCache.sharedDirectory {

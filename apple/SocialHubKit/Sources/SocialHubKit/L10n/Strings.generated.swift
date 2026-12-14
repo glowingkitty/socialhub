@@ -11668,4 +11668,55 @@ extension L10n {
         /// Your QR code
         public static var yourQrCode: String { L10n.string("watch.yourQrCode", "Your QR code") }
     }
+
+    public enum Widgets {
+        /// Call {name}
+        public static func call(name: String) -> String { L10n.format("widgets.call", "Call %1$@", [L10n.Arg.string(name)]) }
+        /// Call from a widget
+        public static var callIntent: String { L10n.string("widgets.callIntent", "Call from a widget") }
+        /// Contact
+        public static var callIntentContact: String { L10n.string("widgets.callIntentContact", "Contact") }
+        /// Your latest chats. Call or message someone in one tap.
+        public static var chatsDescription: String { L10n.string("widgets.chatsDescription", "Your latest chats. Call or message someone in one tap.") }
+        /// No chats yet.
+        public static var chatsEmpty: String { L10n.string("widgets.chatsEmpty", "No chats yet.") }
+        /// Recent chats
+        public static var chatsTitle: String { L10n.string("widgets.chatsTitle", "Recent chats") }
+        /// Upcoming events you joined, with date, time and place.
+        public static var eventsDescription: String { L10n.string("widgets.eventsDescription", "Upcoming events you joined, with date, time and place.") }
+        /// No upcoming events you joined.
+        public static var eventsEmpty: String { L10n.string("widgets.eventsEmpty", "No upcoming events you joined.") }
+        /// Your next events
+        public static var eventsTitle: String { L10n.string("widgets.eventsTitle", "Your next events") }
+        /// SocialHub is locked. Open the app to see more.
+        public static var locked: String { L10n.string("widgets.locked", "SocialHub is locked. Open the app to see more.") }
+        /// Message {name}
+        public static func message(name: String) -> String { L10n.format("widgets.message", "Message %1$@", [L10n.Arg.string(name)]) }
+        /// Next event
+        public static var nextEvent: String { L10n.string("widgets.nextEvent", "Next event") }
+        /// Now
+        public static var now: String { L10n.string("widgets.now", "Now") }
+        /// Photo
+        public static var photo: String { L10n.string("widgets.photo", "Photo") }
+        /// The newest posts from people you’ve met.
+        public static var postsDescription: String { L10n.string("widgets.postsDescription", "The newest posts from people you’ve met.") }
+        /// No new posts from people you’ve met.
+        public static var postsEmpty: String { L10n.string("widgets.postsEmpty", "No new posts from people you’ve met.") }
+        /// Posts from people you’ve met
+        public static var postsTitle: String { L10n.string("widgets.postsTitle", "Posts from people you’ve met") }
+        /// Widgets show no chats, posts or events while SocialHub app lock is on.
+        public static var settingPaused: String { L10n.string("widgets.settingPaused", "Widgets show no chats, posts or events while SocialHub app lock is on.") }
+        /// Off: widgets show names and pictures only. On: they also show the last message. While your device is locked, Lock Screen widgets hide their content.
+        public static var settingSummary: String { L10n.string("widgets.settingSummary", "Off: widgets show names and pictures only. On: they also show the last message. While your device is locked, Lock Screen widgets hide their content.") }
+        /// Show message previews in widgets
+        public static var settingTitle: String { L10n.string("widgets.settingTitle", "Show message previews in widgets") }
+        /// Open SocialHub to sign in.
+        public static var signedOut: String { L10n.string("widgets.signedOut", "Open SocialHub to sign in.") }
+        /// {count, plural, one {# unread message} other {# unread messages}}
+        public static func unread(count: Int) -> String { L10n.plural("widgets.unread", count: count, english: L10n.Forms(one: "%1$lld unread message", other: "%1$lld unread messages"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, =0 {No unread messages} one {# unread} other {# unread}}
+        public static func unreadShort(count: Int) -> String { L10n.plural("widgets.unreadShort", count: count, english: L10n.Forms(zero: "No unread messages", one: "%1$lld unread", other: "%1$lld unread"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Video
+        public static var video: String { L10n.string("widgets.video", "Video") }
+    }
 }

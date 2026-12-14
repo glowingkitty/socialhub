@@ -61,6 +61,8 @@ public struct DemoSettings: Codable, Sendable, Equatable {
     /// Reply reminders on this device (guests and the demo; accounts use the server setting).
     /// Optional so older saved settings decode: nil minutes is the 2-day default.
     public var replyRemindersOff: Bool?
+    /// "Show message previews in widgets" (docs/specs/widgets.md): nil (off) by default.
+    public var widgetPreviews: Bool?
     public var replyReminderMinutes: Int?
     /// The delay in minutes, nil when off.
     public var replyDelay: Int? {
