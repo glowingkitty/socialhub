@@ -295,6 +295,8 @@ settings=(DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CODE_SIGN_STYLE=Automatic CURRENT
 derived="$out/dd"
 packages="$derived/SourcePackages"
 package_args=(-derivedDataPath "$derived" -clonedSourcePackagesDirPath "$packages")
+# -showBuildSettings with -target takes no -derivedDataPath (xcodebuild wants -scheme for it).
+settings_args=(-clonedSourcePackagesDirPath "$packages")
 prepare_onnxruntime() {
   step="6. prepare iOS ONNX Runtime package"
   run_logged packages 'error:|Resolved source packages' \
@@ -310,7 +312,7 @@ prepare_onnxruntime() {
   [[ "$runtime_version" == 1.20.0 ]] || die "review framework metadata for ONNX Runtime $runtime_version"
   run_logged ios-build-settings 'error:' \
     xcodebuild -showBuildSettings -project apple/SocialHub.xcodeproj -target SocialHub \
-    -configuration Release -sdk iphoneos "${package_args[@]}" || die "could not read iOS build settings"
+    -configuration Release -sdk iphoneos "${settings_args[@]}" || die "could not read iOS build settings"
   minimum="$(awk '$1 == "IPHONEOS_DEPLOYMENT_TARGET" && $2 == "=" {print $3}' "$log")"
   [[ "$minimum" =~ ^[0-9]+([.][0-9]+){1,2}$ ]] || die "expected one iOS deployment target"
   if /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$metadata" >/dev/null 2>&1; then
