@@ -18,11 +18,15 @@ export default async function (page, { caption, checkpoint }) {
   caption("Post opens the upgrade sheet: publishing is part of every plan; Plus is recommended.");
   await checkpoint("upgrade-sheet");
   await page.waitForTimeout(2200);
-  await sheet.getByRole("radio", { name: /^Pro/ }).click();
+  const pro = sheet.getByRole("radio", { name: /^Pro/ });
+  await pro.click();
+  await expect(pro).toHaveAttribute("aria-checked", "true");
+  await page.waitForTimeout(400); // let the selection's colour transition finish before the still
   caption("Pro for lots of photos and video, Max for creators and organisers.");
   await checkpoint("upgrade-sheet-pro");
   await page.waitForTimeout(1800);
   await sheet.getByRole("radio", { name: /Yearly/ }).click();
+  await page.waitForTimeout(400);
   caption("Yearly: two months free on every plan.");
   await checkpoint("upgrade-sheet-yearly");
   await page.waitForTimeout(1800);
