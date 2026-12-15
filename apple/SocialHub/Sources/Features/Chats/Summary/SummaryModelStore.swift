@@ -76,9 +76,21 @@ final class SummaryModelStore {
         UserDefaults.standard.set(id, forKey: preference)
     }
 
-    func download(_ candidate: Candidate) {
+    func hasConsent(_ candidate: Candidate) -> Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-SHTestSummaryDownload") { return false }
+        #endif
+        return UserDefaults.standard.bool(forKey: consentKey(candidate))
+    }
+
+    private func consentKey(_ candidate: Candidate) -> String {
+        "chatSummaryModelConsent." + candidate.asset.sha256
+    }
+
+    func download(_ candidate: Candidate, confirmed: Bool = false) {
         let id = candidate.id
-        guard supported, transfers.isEmpty, !installed.contains(id) else { return }
+        guard supported, transfers.isEmpty, !installed.contains(id), confirmed || hasConsent(candidate) else { return }
+        if confirmed { UserDefaults.standard.set(true, forKey: consentKey(candidate)) }
         progress[id] = Progress(fraction: 0, waitingForWiFi: false)
         failed.remove(id)
         let file = destination(candidate)
@@ -125,6 +137,7 @@ final class SummaryModelStore {
         } catch { failed.insert(id) }
         if !FileManager.default.fileExists(atPath: file.path) {
             installed.remove(id)
+            UserDefaults.standard.removeObject(forKey: consentKey(candidate))
             if selected == id { select(nil) }
         }
     }

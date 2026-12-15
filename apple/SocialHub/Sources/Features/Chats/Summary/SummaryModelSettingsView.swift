@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SummaryModelSettingsView: View {
     @Environment(\.theme) private var theme
+    @State private var confirmation: SummaryModelStore.Candidate?
     private var store: SummaryModelStore { .shared }
 
     var body: some View {
@@ -33,6 +34,16 @@ struct SummaryModelSettingsView: View {
             }
         }
         .foregroundStyle(theme.ink)
+        .coverPresentation(item: $confirmation) { candidate in
+            ProfileConfirmDialog(title: L10n.Settings.summaryDownloadTitle,
+                                 message: L10n.Settings.summaryDownloadConfirm(model: candidate.name, size: candidate.size),
+                                 confirm: L10n.Settings.summaryDownload,
+                                 onConfirm: {
+                                     confirmation = nil
+                                     store.download(candidate, confirmed: true)
+                                 },
+                                 onCancel: { confirmation = nil })
+        }
     }
 
     private var selectedMark: some View {
@@ -76,7 +87,8 @@ struct SummaryModelSettingsView: View {
             } else if store.supported {
                 HStack(spacing: 16) {
                     action(store.failed.contains(id) ? L10n.Common.retry : L10n.Settings.summaryDownload, "download", id) {
-                        store.download(candidate)
+                        if store.hasConsent(candidate) { store.download(candidate) }
+                        else { confirmation = candidate }
                     }
                     .disabled(!store.progress.isEmpty)
                     if store.hasPartial(candidate) {

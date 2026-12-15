@@ -5272,6 +5272,8 @@ export interface MessageParams {
   "settings.summaryBrowser": undefined;
   "settings.summaryCompact": undefined;
   "settings.summaryDownload": undefined;
+  "settings.summaryDownloadConfirm": { "model": string | number; "size": string | number };
+  "settings.summaryDownloadTitle": undefined;
   "settings.summaryLarge": undefined;
   "settings.summaryModel": undefined;
   "settings.summaryTransferFailed": undefined;

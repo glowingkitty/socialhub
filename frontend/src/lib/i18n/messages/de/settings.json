@@ -315,6 +315,8 @@
   "summaryCompact": "Kleiner Download für einen ersten Vergleich.",
   "summaryBalanced": "Mittelgroßes mehrsprachiges Modell.",
   "summaryLarge": "Größeres mehrsprachiges Modell mit höherem Speicherbedarf.",
+  "summaryDownloadTitle": "Zusammenfassungsmodell herunterladen",
+  "summaryDownloadConfirm": "Lade {model} ({size}) über WLAN oder Ethernet herunter. Zusammenfassungen werden auf diesem Gerät erstellt.",
   "summaryDownload": "Herunterladen",
   "summaryUse": "Verwenden",
   "summaryWaiting": "Warten auf WLAN",

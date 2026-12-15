@@ -71,6 +71,7 @@ struct DownloadedModelsView: View {
     @State private var removing = false
     @State private var failed = false
     private let speech = SpeechModelStore.shared
+    private let summaries = SummaryModelStore.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -82,6 +83,12 @@ struct DownloadedModelsView: View {
             ForEach(photoModels) { model in
                 row(name: model.id.name, bytes: model.bytes, id: model.id.rawValue) {
                     try await PrivatePhotoChecks.shared.remove(model.id)
+                }
+            }
+            ForEach(summaries.candidates.filter { summaries.installed.contains($0.id) }) { candidate in
+                row(name: candidate.name, bytes: UInt64(candidate.asset.sizeBytes), id: candidate.id) {
+                    summaries.remove(candidate)
+                    if summaries.installed.contains(candidate.id) { failed = true }
                 }
             }
             TranscriptionModelDownload(title: L10n.Voice.speechDownloadAction)
