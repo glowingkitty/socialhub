@@ -24,9 +24,6 @@ struct ProfileSections<Content: View>: View {
     @State private var contentHeight: CGFloat = 0
     @State private var heldHeight: CGFloat?
     @State private var snapID = UUID()
-    /// What the pan recognizers saw, readable by UI tests only.
-    @State private var trace: [String] = []
-    private static var traced: Bool { ProcessInfo.processInfo.arguments.contains("-SHUITest") }
 
     private let gap: CGFloat = 32
     private var active: Int { tabs.firstIndex(of: selected) ?? 0 }
@@ -67,14 +64,6 @@ struct ProfileSections<Content: View>: View {
 #if os(iOS)
             .gesture(pan(.content))
 #endif
-        }
-        .background(alignment: .topLeading) {
-            if Self.traced {
-                Color.clear.frame(width: 1, height: 1)
-                    .accessibilityElement()
-                    .accessibilityIdentifier("profile-pan-trace")
-                    .accessibilityValue(trace.suffix(8).joined(separator: " | "))
-            }
         }
         .onChange(of: tabs) { _, _ in
             start = nil
@@ -162,7 +151,7 @@ struct ProfileSections<Content: View>: View {
     }
 
     private func finish(_ surface: Surface, travel: CGFloat, velocity: CGFloat, cancelled: Bool) {
-        guard let origin = start else { return note("\(surface) end without start") }
+        guard let origin = start else { return }
         start = nil
         let destination: Int
         switch surface {
@@ -172,7 +161,6 @@ struct ProfileSections<Content: View>: View {
             destination = cancelled ? active
                 : ProfilePaging.destination(start: origin, travel: travel, velocity: velocity, width: width, count: tabs.count)
         }
-        note("\(surface) end origin=\(origin) active=\(active) dx=\(Int(travel)) v=\(Int(velocity)) cancelled=\(cancelled) to=\(destination)")
         let token = UUID()
         snapID = token
         settlingFrom = position
@@ -187,15 +175,10 @@ struct ProfileSections<Content: View>: View {
         }
     }
 
-    private func note(_ line: String) {
-        if Self.traced { trace.append(line) }
-    }
-
 #if os(iOS)
     private func pan(_ surface: Surface) -> ProfilePan {
         ProfilePan(changed: { move(surface, travel: $0) },
-                   ended: { finish(surface, travel: $0, velocity: $1, cancelled: $2) },
-                   note: { note("\(surface) \($0)") })
+                   ended: { finish(surface, travel: $0, velocity: $1, cancelled: $2) })
     }
 #endif
 }
@@ -231,7 +214,6 @@ private struct ProfilePageLayout: Layout {
 private struct ProfilePan: UIGestureRecognizerRepresentable {
     let changed: (CGFloat) -> Void
     let ended: (CGFloat, CGFloat, Bool) -> Void
-    let note: (String) -> Void
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
@@ -267,9 +249,7 @@ private struct ProfilePan: UIGestureRecognizerRepresentable {
             let travel = pan.translation(in: window)
             let startX = pan.location(in: window).x - travel.x
             let direction = travel == .zero ? pan.velocity(in: window) : travel
-            let accepted = ProfilePaging.acceptsPan(startX: startX, dx: direction.x, dy: direction.y)
-            actions?.note("begin x=\(Int(startX)) dx=\(Int(direction.x)) dy=\(Int(direction.y)) accepted=\(accepted)")
-            return accepted
+            return ProfilePaging.acceptsPan(startX: startX, dx: direction.x, dy: direction.y)
         }
 
         // Axis rejection lets the enclosing vertical scroll view take over immediately.
