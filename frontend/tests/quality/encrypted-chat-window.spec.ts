@@ -22,7 +22,7 @@ async function rendererMiB(browser: Browser) {
   } finally { await debuggerSession.detach(); }
 }
 
-test.use({ trace: "off", video: "on" });
+test.use({ trace: "off", video: "on", reducedMotion: "no-preference" });
 test("opens a 10k mixed encrypted device journal with the API offline", async ({ page, browser }, info) => {
   test.skip(process.env.SH_CHAT_ENCRYPTED !== "1", "Requires the production WASM build and synthetic journal generator");
   test.setTimeout(180_000);

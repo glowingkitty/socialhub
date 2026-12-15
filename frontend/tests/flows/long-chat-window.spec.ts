@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { seedLongChat } from "../fixtures/long-chat.mjs";
 
-test.use({ video: "on" });
+test.use({ video: "on", ...(process.env.SH_CHAT_BENCH_BUILD === "1" ? { reducedMotion: "no-preference" as const } : {}) });
 
 test.describe.configure({ mode: "default" });
 
