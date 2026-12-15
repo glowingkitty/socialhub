@@ -1072,7 +1072,11 @@ async fn connections(
     if q.since.is_some_and(|v| v < 0) {
         return Err(ApiError::invalid("invalid_revision"));
     }
-    let mut c = s.pool.acquire().await?;
+    // Keep the rows and their cursor in one snapshot so a concurrent upgrade cannot be skipped.
+    let mut c = s.pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *c)
+        .await?;
     let rows: Vec<ConnectionRow> = sqlx::query_as(
         "SELECT c.peer_id,c.active,c.min_met_version,c.min_close_version,c.revision,coalesce(r.decided_at,r.created_at) AS connected_at FROM connections c LEFT JOIN connection_requests r ON r.id=c.request_id WHERE c.owner_id=$1 AND ($2::bigint IS NULL OR c.revision>$2) AND ($2::bigint IS NOT NULL OR c.active)",
     )
@@ -1110,6 +1114,7 @@ async fn connections(
         let a = accounts.get(&p.peer_id).ok_or_else(ApiError::unavailable)?;
         result.push(json!({"peer":public(a),"active":p.active,"min_met_version":p.min_met_version,"min_close_version":p.min_close_version,"revision":p.revision,"connected_at":p.connected_at.map(timestamp)}));
     }
+    c.commit().await?;
     // `active_count` lets a client with a cached list notice rows it can no longer see.
     Ok(Json(
         json!({"connections":result,"removed":removed,"revision":revision.unwrap_or(0),"active_count":active}),

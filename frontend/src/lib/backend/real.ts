@@ -1975,6 +1975,7 @@ async function messageRequestList(declined = false) {
   return { incoming: r.incoming.map(messageRequestView), outgoing: r.outgoing.map(messageRequestView) };
 }
 
+let displayedConnectionRevision: number | undefined;
 const socialSource = {
   async messageRequests() {
     if (session.phase !== "signed_in") return { incoming: [], outgoing: [] };
@@ -1997,7 +1998,7 @@ const socialSource = {
     };
   },
   async names() {
-    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace>; home_addresses?: Record<string, CorePlace>; private_image_versions?: Record<string, string>; contacts_changed?: boolean }>("peer_cards_sync");
+    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace>; home_addresses?: Record<string, CorePlace>; private_image_versions?: Record<string, string>; contacts_changed?: boolean; connection_revision?: number }>("peer_cards_sync");
     // A contact entry linked to a connection took the newer "where we met" from them.
     if (synced.contacts_changed) await refreshContacts();
     if (session.phase === "signed_in" && await core<boolean>("contact_invites_sync").catch(() => false)) {
@@ -2026,12 +2027,13 @@ const socialSource = {
     applyPeerHomes(synced.home_addresses ?? {});
     // Connections are shown by their private name; everyone else by their username.
     const names = { ...synced.names, ...synced.private_names };
-    const before = JSON.stringify(social.names);
-    if (JSON.stringify(names) !== before) {
-      social.names = names;
+    const namesChanged = JSON.stringify(names) !== JSON.stringify(social.names);
+    if (namesChanged || synced.connection_revision !== displayedConnectionRevision) {
+      if (namesChanged) social.names = names;
       await refreshConnections();
+      displayedConnectionRevision = synced.connection_revision;
       // Chat titles use the card names too (profile link chats).
-      void refreshChats().catch(() => {});
+      if (namesChanged) void refreshChats().catch(() => {});
     }
     return names;
   },
@@ -3374,6 +3376,7 @@ export function startRealBackend() {
 }
 
 function resetStores() {
+  displayedConnectionRevision = undefined;
   scheduledMessages = [];
   feedRows = undefined;
   demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
