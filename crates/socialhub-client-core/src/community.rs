@@ -447,11 +447,20 @@ impl<T: Transport> Client<T> {
 
     /// Note which chats are community channels (from `GET /chats/{id}`), and drop kept records
     /// whose message is no longer in this device's history (deleted, cleared or expired).
-    pub(crate) fn note_community_chat(&mut self, chat: &str, info: &Value) {
+    pub(crate) fn note_community_chat(&mut self, chat: &str, info: &Value) -> bool {
         if !info["community_id"].is_string() {
-            return;
+            return false;
         }
-        self.state["community_chats"][chat] = info["community_id"].clone();
+        let changed = self.state["community_chats"][chat] != info["community_id"];
+        if changed {
+            self.state["community_chats"][chat] = info["community_id"].clone();
+        }
+        if self.state["community_records"][chat]
+            .as_object()
+            .is_none_or(|records| records.is_empty())
+        {
+            return changed;
+        }
         let kept: BTreeSet<String> = self.state["history"][chat]
             .as_array()
             .into_iter()
@@ -459,8 +468,11 @@ impl<T: Transport> Client<T> {
             .filter_map(|m| m["id"].as_str().map(str::to_owned))
             .collect();
         if let Some(records) = self.state["community_records"][chat].as_object_mut() {
+            let original = records.len();
             records.retain(|id, _| kept.contains(id));
+            return changed || records.len() != original;
         }
+        changed
     }
 
     // ---- history handover --------------------------------------------------------------------

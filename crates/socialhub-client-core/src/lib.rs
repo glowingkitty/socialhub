@@ -232,6 +232,8 @@ pub struct Client<T: Transport> {
     notify_keys: BTreeMap<String, (u64, Value)>,
     view_once_open: Option<(String, String)>,
     poisoned: bool,
+    /// A sync can change membership or accept packets before a later request fails.
+    sync_write_pending: bool,
     /// The id the next sent message takes (`chat_send`'s `message_id`): the app shows the bubble
     /// under it at once and the server's copy replaces it in place (docs/specs/chat-sending.md).
     next_message_id: Option<String>,
@@ -312,6 +314,7 @@ impl<T: Transport> Client<T> {
             receipt_prefs: None,
             archive_keys: BTreeMap::new(),
             poisoned: false,
+            sync_write_pending: false,
             audiences_checked: false,
             device_healed: false,
             device_platform: String::new(),
@@ -516,6 +519,7 @@ impl<T: Transport> Client<T> {
                 return Err(error.context("journal_write_failed_reload_required"));
             }
         }
+        self.sync_write_pending = false;
         Ok(())
     }
     pub fn request(&mut self, mut request: Request) -> Result<Response> {
@@ -2302,8 +2306,8 @@ impl<T: Transport> Client<T> {
         let mut after = self.state["cursor"][chat_id].as_u64().unwrap_or(0);
         let mut replenish = false;
         let info = self.get(&format!("/chats/{chat_id}"))?;
-        self.remember_chat_roles(chat_id, &info);
-        self.note_community_chat(chat_id, &info);
+        self.sync_write_pending |= self.remember_chat_roles(chat_id, &info);
+        self.sync_write_pending |= self.note_community_chat(chat_id, &info);
         // Removed (or left) and later added again: the server shows a newer join, so the old
         // MLS state is obsolete and the new welcome joins from scratch. Only the server's own
         // membership record can trigger this, never a member's packet.
@@ -2314,18 +2318,24 @@ impl<T: Transport> Client<T> {
                     groups.remove(chat_id);
                 }
             }
-            self.state["chat_joined"][chat_id] = json!(joined);
+            if known.as_str() != Some(joined) {
+                self.state["chat_joined"][chat_id] = json!(joined);
+                self.sync_write_pending = true;
+            }
         }
         // A backup restored offline still owes the account's current deletions and clears.
+        self.sync_write_pending |= self.state["history_floors_pending"] == true;
         self.apply_pending_history_floors();
-        self.prune_expired(chat_id);
+        self.sync_write_pending |= self.prune_expired(chat_id);
         let (receipts, has_more) = loop {
             let response = self.query(
                 &format!("/chats/{chat_id}/messages"),
                 "after",
                 &after.to_string(),
             )?;
-            for item in array(&response["messages"])? {
+            let batch = array(&response["messages"])?;
+            self.sync_write_pending |= !batch.is_empty();
+            for item in batch {
                 let packet = &item["packet"];
                 let sender = self.pin(&item["sender"])?;
                 let m = &packet["message"];
@@ -2436,8 +2446,11 @@ impl<T: Transport> Client<T> {
                 "invalid_sync_cursor"
             );
             after = next;
-            self.state["cursor"][chat_id] = json!(after);
-            self.persist()?;
+            // An unchanged poll must leave the durable journal revision and cached pages valid.
+            if self.sync_write_pending || self.state["cursor"][chat_id].as_u64() != Some(after) {
+                self.state["cursor"][chat_id] = json!(after);
+                self.persist()?;
+            }
             if single_page || response["has_more"] != true {
                 break (response["receipts"].clone(), response["has_more"] == true);
             }
@@ -3590,6 +3603,49 @@ mod tests {
         let refused = c.encrypted_record().unwrap_err().to_string();
         assert!(refused.contains("journal_too_large"), "{refused}");
     }
+    #[test]
+    fn idle_chat_poll_keeps_its_page_revision_and_commits_membership_after_a_failed_fetch() {
+        struct EmptyChat {
+            joined: &'static str,
+            offline: bool,
+        }
+        impl Transport for EmptyChat {
+            fn request(&mut self, request: Request) -> Result<Response> {
+                let body = if request.path == "/chats/chat" {
+                    json!({"kind":"group", "joined_at":self.joined})
+                } else {
+                    ensure!(!self.offline, "offline");
+                    json!({"messages":[], "next_cursor":0, "has_more":false})
+                };
+                Ok(Response::json(200, body))
+            }
+        }
+        let transport = EmptyChat {
+            joined: "first",
+            offline: false,
+        };
+        let device = unlocked();
+        let mut client = Client::restore(
+            &device.encrypted_record().unwrap(),
+            None,
+            Some(&device.master),
+            transport,
+        )
+        .unwrap();
+        let saves = Arc::new(Mutex::new(Vec::new()));
+        client.journal = Some(Box::new(RecordingJournal(saves.clone())));
+        client.sync_chat_pages("chat", true).unwrap();
+        client.sync_chat_pages("chat", true).unwrap();
+        assert_eq!(saves.lock().unwrap().len(), 1);
+        client.transport.joined = "second";
+        client.transport.offline = true;
+        assert!(client.sync_chat_pages("chat", true).is_err());
+        client.transport.offline = false;
+        client.sync_chat_pages("chat", true).unwrap();
+        client.sync_chat_pages("chat", true).unwrap();
+        assert_eq!(saves.lock().unwrap().len(), 2);
+    }
+
     #[test]
     fn outbox_is_durable_before_send_and_retries_the_same_ciphertext() {
         let mut c = unlocked();

@@ -95,33 +95,40 @@ fn remaining(end: u64, now: u64) -> u64 {
 
 impl<T: Transport> Client<T> {
     /// Remember who may change a chat's timer, from its `GET /chats/{id}` metadata.
-    pub(crate) fn remember_chat_roles(&mut self, chat: &str, info: &Value) {
+    pub(crate) fn remember_chat_roles(&mut self, chat: &str, info: &Value) -> bool {
         if info["kind"].is_string() {
-            self.state["chat_roles"][chat] = json!({
+            let roles = json!({
                 "group": info["kind"] == "group",
                 "admins": info["admins"],
                 "owner_id": info["owner_id"],
             });
+            if self.state["chat_roles"][chat] != roles {
+                self.state["chat_roles"][chat] = roles;
+                return true;
+            }
         }
+        false
     }
 
     /// Leave out stored messages whose time is up.
-    pub(crate) fn prune_expired(&mut self, chat: &str) {
+    pub(crate) fn prune_expired(&mut self, chat: &str) -> bool {
         let now = (self.wall_clock)();
         if self
             .history_indexes
             .get(chat)
             .is_some_and(|index| index.earliest_expiry.is_none_or(|end| end > now))
         {
-            return;
+            return false;
         }
         if let Some(messages) = self.state["history"][chat].as_array_mut() {
             let previous = messages.len();
             messages.retain(|m| !expired(m, now));
             if previous != messages.len() {
                 self.history_indexes.remove(chat);
+                return true;
             }
         }
+        false
     }
 
     /// The setting of a chat from this device's stored history (no network).
