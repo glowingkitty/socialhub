@@ -1,5 +1,8 @@
 // Web counterpart: the synthetic long-chat fixture in frontend/tests. Enabled by UI tests only.
+import CoreGraphics
 import Darwin
+import ImageIO
+import UniformTypeIdentifiers
 import Observation
 import Foundation
 import SocialHubKit
@@ -13,36 +16,76 @@ final class LongChatBenchmark {
     private var start: TimeInterval?
     private(set) var result = ""
 
+    /// One set of small, locally generated media files is shared by the synthetic messages.
+    /// Generating them before opening the conversation keeps setup outside the measured interval.
+    private func image(_ page: CGPDFPage? = nil) -> Data? {
+        let width = page == nil ? 96 : 180, height = page == nil ? 64 : 240
+        guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                  bytesPerRow: 4 * width, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+        ctx.setFillColor(red: 0.21, green: 0.51, blue: 0.48, alpha: 1)
+        ctx.fill(bounds)
+        if let page {
+            ctx.concatenate(page.getDrawingTransform(.mediaBox, rect: bounds, rotate: 0, preserveAspectRatio: true))
+            ctx.drawPDFPage(page)
+        }
+        let bytes = NSMutableData()
+        guard let raster = ctx.makeImage(), let writer = CGImageDestinationCreateWithData(bytes, UTType.png.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(writer, raster, nil)
+        return CGImageDestinationFinalize(writer) ? bytes as Data : nil
+    }
+
+    private func media() throws -> (ChatMedia, ChatMedia, ChatMedia, String) {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("LongChatFixtures", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        func file(_ name: String, _ bytes: Data) throws -> String {
+            let url = directory.appendingPathComponent(name)
+            try bytes.write(to: url, options: .atomic)
+            return url.path
+        }
+        guard let png = image(), let document = DocumentAttachmentFixtures.files.first,
+              let source = CGDataProvider(data: document.data as CFData), let page = CGPDFDocument(source)?.page(at: 1),
+              let firstPage = image(page) else { throw CocoaError(.fileReadCorruptFile) }
+        let photoPath = try file("image.png", png)
+        let photo = ChatMedia(kind: .image, width: 96, height: 64,
+                              local: ["thumb": photoPath, "feed": photoPath, "full": photoPath])
+        let clip = try ReadAloudRuntime.testClip()
+        var audio = ChatMedia(kind: .audio, width: 0, height: 0, duration: 4, mime: "audio/wav",
+                              local: ["full": try file("audio.wav", clip)])
+        audio.waveform = Array(repeating: [48, 96, 192, 64], count: 12).flatMap { $0 }
+        var pdf = ChatMedia(kind: .file, width: 0, height: 0, filename: document.filename, mime: "application/pdf",
+                            local: ["full": try file("plan.pdf", document.data), "thumb": try file("plan.png", firstPage)])
+        pdf.pages = 2
+        pdf.thumbnail = true
+        pdf.size = document.data.count
+        return (photo, audio, pdf, png.base64EncodedString())
+    }
+
     func install(in model: AppModel) {
-        guard var chat = model.state.conversations.first else { return }
+        guard var chat = model.state.conversations.first(where: { $0.id == "christopher" }),
+              let (photo, audio, pdf, thumbnail) = try? media() else { return }
         chat.id = Self.chatID
-        chat.title = "Long chat benchmark" // i18n-ignore: UI test fixture
         chat.pinned = true
         chat.unread = 0
-        let date = Date()
+        let date = Date(timeIntervalSince1970: 1_767_225_600)
         chat.messages = (0..<10_000).map { i in
-            var row = Message(id: "benchmark-row-\(i)", authorId: i.isMultiple(of: 3) ? "me" : chat.personIds.first ?? "peer",
-                              text: "Benchmark message \(i)", time: "12:00", sentAt: date.addingTimeInterval(Double(i - 10_000))) // i18n-ignore: synthetic benchmark fixture
-            switch i % 20 {
-            case 1:
-                var audio = ChatMedia(kind: .audio, width: 1, height: 1, duration: 12, mime: "audio/mp4")
-                audio.waveform = Array(repeating: [48, 96, 192, 64], count: 8).flatMap { $0 }
-                row.media = [audio]
-            case 2:
-                row.media = [ChatMedia(kind: .image, width: 640, height: 480)]
+            var row = Message(id: "benchmark-row-\(i)", authorId: i.isMultiple(of: 2) ? "me" : chat.personIds.first ?? "peer",
+                              text: "", time: "09:30", sentAt: date.addingTimeInterval(Double(i * 60)))
+            var details = ChatMessageDetails()
+            details.sequence = i + 1
+            switch i % 40 {
+            case 0: row.media = [photo]
+            case 1: row.media = [audio]
+            case 2: row.media = [pdf]
             case 3:
-                var pdf = ChatMedia(kind: .file, width: 280, height: 360, filename: "example.pdf", mime: "application/pdf")
-                pdf.pages = 3
-                row.media = [pdf]
+                row.text = "https://example.test/workshop"
+                details.linkPreview = ChatLinkPreview(title: "Workshop", thumbnail: thumbnail, description: "Synthetic preview") // i18n-ignore: UI test fixture
             case 4:
-                row.text = "https://example.invalid/benchmark/\(i)"
-                var details = ChatMessageDetails()
-                details.linkPreview = ChatLinkPreview(title: "Example \(i)", thumbnail: nil) // i18n-ignore: synthetic benchmark fixture
-                row.details = details
-            case 5:
-                row.call = CallRecord(outcome: .completed, seconds: 42, outgoing: false)
-            default: break
+                row.call = CallRecord(outcome: .completed, seconds: 45, outgoing: true)
+            default: row.text = "Workshop note \(i + 1): meet at the front entrance." // i18n-ignore: UI test fixture
             }
+            row.details = details
             return row
         }
         model.state.conversations.insert(chat, at: 0)
