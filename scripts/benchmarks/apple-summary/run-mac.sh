@@ -62,7 +62,7 @@ fi
 run_device() {
     local label="$1" device="$2" fixture run_id output launch_log recorded attempt limit status=0
     local container=(--device "$device" --domain-type appDataContainer --domain-identifier "$bundle")
-    for fixture in en-short de-short en-long de-long; do
+    for fixture in en-short de-short en-long de-long en-call de-call; do
         run_id="$(uuidgen)"
         output="results/$label-$candidate-$fixture.json"
         if ! launch_log="$(xcrun devicectl device process launch --timeout 25 --quiet --terminate-existing \
