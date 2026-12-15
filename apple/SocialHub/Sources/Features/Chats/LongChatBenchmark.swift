@@ -93,6 +93,11 @@ final class LongChatBenchmark {
             row.details = details
             return row
         }
+        if ProcessInfo.processInfo.arguments.contains("-SHLongChatUnread") {
+            chat.unread = chat.messages.dropFirst(225).filter {
+                $0.authorId != "me" && $0.system == nil && $0.call == nil && $0.details?.deleted != true
+            }.count
+        }
         model.state.conversations.insert(chat, at: 0)
     }
 

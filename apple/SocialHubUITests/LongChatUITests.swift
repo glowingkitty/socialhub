@@ -31,6 +31,23 @@ final class LongChatUITests: SocialHubUITestCase {
         XCTAssertTrue(last.isHittable)
     }
 
+    func testOpeningAtAnOlderUnreadMessageShowsTheDivider() {
+        let app = launch(section: "chats", extra: ["-SHLongChatBenchmark", "-SHLongChatUnread"])
+        let chat = app.buttons["chat-benchmark-10k"]
+        waitFor(chat)
+        chat.tap()
+
+        let log = app.descendants(matching: .any)["chat-messages"].firstMatch
+        let divider = log.descendants(matching: .any)["chat-unread-divider"].firstMatch
+        let first = log.staticTexts["Workshop note 226: meet at the front entrance."].firstMatch
+        waitFor(divider)
+        waitFor(first)
+        XCTAssertTrue(log.frame.contains(divider.frame))
+        XCTAssertTrue(log.frame.contains(first.frame))
+        XCTAssertLessThan(divider.frame.maxY, first.frame.minY)
+        snapshot(app, "\(device)-light-long-chat-unread")
+    }
+
     func testOpeningTenThousandMixedMessages() throws {
         let app = launch(section: "chats", extra: ["-SHLongChatBenchmark"], reduceMotion: false)
         let chat = app.buttons["chat-benchmark-10k"]

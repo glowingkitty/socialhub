@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview.ts";
 
 /** A repeatable, browser-local conversation. Every 40 messages include all five rich row types. */
-export async function seedLongChat(page, withTargets = false, base = "", beforeReload) {
+export async function seedLongChat(page, withTargets = false, base = "", beforeReload, unreadFrom) {
   await page.goto(`${base}/#chats`);
   // Populate the demo's ordinary saved record through its own send action. A reload will now
   // hydrate the same long conversation in both the Vite test server and the production bundle.
@@ -17,7 +17,7 @@ export async function seedLongChat(page, withTargets = false, base = "", beforeR
   await page.route("**/__chat_fixture__/plan.pdf", route => route.fulfill({ contentType: "application/pdf", body: samplePdf() }));
   await beforeReload?.(page);
   await page.goto(`${base}/#chats`);
-  await page.addInitScript(({ withTargets, bars, duration }) => {
+  await page.addInitScript(({ withTargets, bars, duration, unreadFrom }) => {
     const key = "socialhub-ui-demo-v1";
     const saved = JSON.parse(localStorage.getItem(key));
     const canvas = Object.assign(document.createElement("canvas"), { width: 96, height: 64 });
@@ -72,9 +72,12 @@ export async function seedLongChat(page, withTargets = false, base = "", beforeR
       }
       chat.messages[9999].replyTo = chat.messages[210].id;
     }
+    if (unreadFrom !== undefined) {
+      chat.unread = chat.messages.slice(unreadFrom).filter(row => row.authorId !== "me" && !row.system && !row.call && !row.deleted).length;
+    }
     saved.selectedChat = "";
     localStorage.setItem(key, JSON.stringify(saved));
-  }, { withTargets, duration: voice.byteLength / 32_000,
+  }, { withTargets, unreadFrom, duration: voice.byteLength / 32_000,
     bars: Array.from({ length: 48 }, (_, index) => {
       const offset = Math.min(voice.length - 2, 78 + 2 * Math.floor((voice.length - 80) / 2 * (index / 48)));
       return Math.round(Math.abs(voice.readInt16LE(offset)) / 128);

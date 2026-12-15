@@ -34,6 +34,7 @@ EARLY_UI_TESTS = {
     "SocialHubUITests": [
         *BILLING_PHONE_TESTS,
         "LongChatUITests/testOpeningTenThousandMixedMessages",
+        "LongChatUITests/testOpeningAtAnOlderUnreadMessageShowsTheDivider",
         "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
         "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
         "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
@@ -84,6 +85,7 @@ EARLY_UI_TESTS = {
     "SocialHubMacUITests": [
         "BillingMacUITests/testGiftAndBillingInBothAppearances",
         "LongChatUITests/testOpeningTenThousandMixedMessages",
+        "LongChatUITests/testOpeningAtAnOlderUnreadMessageShowsTheDivider",
         "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
         "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
         "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",

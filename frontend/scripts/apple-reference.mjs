@@ -666,6 +666,15 @@ export const STATES = [
       await page.locator('[data-message-id="long-9999"]').waitFor({ state: "visible" });
     },
     measure: ['[role="log"]', '[data-message-id="long-9999"]'] },
+  { id: "long-chat-unread", hash: "chats", fresh: true, explicit: true, devices: composerDevices,
+    prepare: async page => {
+      await seedLongChat(page, false, base.replace(/\/$/, ""), async tab => {
+        await tab.evaluate(() => sessionStorage.setItem("apple-reference-keep-storage", "1"));
+      }, 225);
+      await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
+      await page.getByRole("log", { name: "Messages" }).locator(".chat-unread-divider").waitFor();
+    },
+    measure: ['[role="log"]', ".chat-unread-divider", '[data-message-id="long-225"]'] },
   { id: "chat-open", hash: "chats", click: ".chat-item", measure: [".conversation header, .conversation .chat-header", ".conversation [class*=breadcrumb], .conversation .back-chat", ".message-bubble, [data-component=MessageBubble]", "[data-component=MessageComposer]"] },
   { id: "chat-message-actions", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',
