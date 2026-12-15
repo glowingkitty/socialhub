@@ -69,11 +69,27 @@ A successful uninstall was confirmed for the last earlier run. Those attempts gi
 latency, RAM or quality result. The A16 iPad and Apple Silicon Mac had no matched measurements
 in that earlier report.
 
-On 15 December, the build Mac identified as an Apple M1 with 8 GiB. The temporary iPhone
-benchmark compiled, then signing the embedded llama.cpp framework failed with
-`errSecInternalComponent`. The app did not launch. A retry using the configured build signing
-keychain is queued behind the TestFlight release on the shared Xcode lock. The physical Mac
-benchmark and hosted Apple UI check are also queued.
+On 15 December, the benchmark build signed successfully after a retry with the configured
+keychain. The build Mac is an Apple M1 with 8 GiB. Its first fixture stalled waiting for a
+SwiftUI window over SSH. The command-line fixture uses the same engine and is queued behind
+the phone run. TestFlight build `202612151249` from `4fea92cc2c92` processed on iOS and macOS.
+
+The physical iPhone 13 Pro ran iOS 27.2.1, and the engine reported **Apple A15 GPU**:
+
+| Qwen3.5 2B Q4_K_M fixture | Cold elapsed | Output | Observed process footprint peak |
+| --- | ---: | --- | ---: |
+| Short English chat | — | Model download connection dropped | — |
+| Short German chat | — | No result before the harness deadline | — |
+| Long English voice transcript | 11.96 s | Two sentences. Kept the corrected start and repair restrictions. Omitted the key-return deadline. | 163.2 MiB |
+| Long German voice transcript | — | Reached the 128-token cap. The engine withheld the truncated output. | — |
+| English call transcript | 5.35 s | One sentence. Kept the corrected meeting time and entrance, omitted the equipment assignments, and mentioned the old entrance as context. | 162.8 MiB |
+| German call transcript | 8.55 s | Three sentences. Kept the revised plan and assignments, but repeated the superseded time and entrance. The app’s sentence-count guard would reject this response. | 162.5 MiB |
+
+These are raw, single-pass benchmark outputs. The app applies its checks and retry after
+generation. The measured process footprint comes from `TASK_VM_INFO`. It does not represent
+the total RAM required to run the model, including file-backed weights and memory used by Metal
+outside the process footprint. The iPhone harness times loading and inference after the
+download. Results for the other two models and the Mac are pending.
 
 Web staging serves revision `4fea92cc2c92`. Verification includes the frontend suite
 (`E2B frontend passed 4fea92cc2c92 2m02s`), focused Chromium phone and laptop flows, and the
