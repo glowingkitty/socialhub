@@ -118,50 +118,53 @@ struct ClusterBubble: View {
 }
 
 
-// Web counterpart: frontend/src/lib/components/MapClusterSheet.tsx.
-struct MapClusterPresentation {
-    struct Row: Identifiable {
-        let id: String
-        let title: String
-        let detail: String
+// Web counterpart: SectionOverview.tsx and SectionOverview.css.
+struct MapLocationFilter: Equatable {
+    let ids: Set<String>
+    let name: String?
+
+    init(ids: [String], names: [String?]) {
+        self.ids = Set(ids)
+        let first = names.first.flatMap { $0 }?.trimmingCharacters(in: .whitespacesAndNewlines)
+        name = first.flatMap { value in
+            !value.isEmpty && names.allSatisfy { $0?.trimmingCharacters(in: .whitespacesAndNewlines) == value } ? value : nil
+        }
     }
 
-    let title: String
-    let rows: [Row]
-    let open: (String) -> Void
+    func eventGroups(_ events: [EventItem]) -> [ListGroup<EventItem>] {
+        func start(_ item: EventItem) -> Date {
+            ItemDates.date(item.startsAt) ?? ListGrouper.eventDate(item.date, time: item.time) ?? .distantFuture
+        }
+        return ListGrouper.flatList(events.filter { ids.contains($0.id) }, by: { a, b in
+            let aStart = start(a), bStart = start(b)
+            if aStart != bStart { return aStart < bStart }
+            return a.title.localizedCompare(b.title) == .orderedAscending
+        })
+    }
 }
 
-struct MapClusterSheet: View {
+struct MapLocationFilterChip: View {
     @Environment(\.theme) private var theme
-    let cluster: MapClusterPresentation
-    let close: () -> Void
+    let filter: MapLocationFilter
+    let clear: () -> Void
 
     var body: some View {
-        BottomSheet(title: cluster.title, dragToDismiss: true, close: close) {
-            LazyVStack(spacing: 8) {
-                ForEach(cluster.rows) { row in
-                    Button {
-                        close()
-                        cluster.open(row.id)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(row.title).font(.lexend(15, .semibold)).foregroundStyle(theme.ink)
-                            if !row.detail.isEmpty {
-                                Text(row.detail).font(.lexend(13)).foregroundStyle(theme.muted)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 4)
-                        .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 12))
-                        .shadow(color: theme.shadow, radius: 3, x: 0, y: 2)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityIdentifier("map-cluster-item-" + row.id)
-                }
+        Button(action: clear) {
+            HStack(spacing: 8) {
+                Text(filter.name.map { L10n.Places.atLocation(place: $0) } ?? L10n.Places.atThisLocation)
+                Image(systemName: "xmark").font(.system(size: 12, weight: .semibold))
             }
+            .font(.lexend(14, .medium))
+            .foregroundStyle(theme.accent)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(theme.surfaceSoft, in: Capsule())
+            .overlay(Capsule().strokeBorder(theme.line))
+            .shadow(color: theme.shadow, radius: 3, y: 2)
         }
-        .accessibilityIdentifier("map-cluster-sheet")
+        .buttonStyle(.pressable)
+        .accessibilityLabel(L10n.Places.removeLocationFilter(place: filter.name ?? L10n.Places.thisLocation))
+        .accessibilityIdentifier("map-location-filter")
     }
 }
 

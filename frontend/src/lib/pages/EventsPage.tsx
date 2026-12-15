@@ -554,7 +554,7 @@ export default function EventsPage({
                   <InterestFilter options={interestOptions(allItems.map((item) => item.interests), mine)} selected={state.interests}
                     mine={mine} onChange={(selected) => (state.interests = selected)} />
                 </FilterPanel>}
-              {!inProfile && !sample ? <ItemNotices onOpen={select} /> : null}
+              {!state.locationFilter && !inProfile && !sample ? <ItemNotices onOpen={select} /> : null}
               <SectionList
                 section="events"
                 idPrefix={profile ? filterId : undefined}

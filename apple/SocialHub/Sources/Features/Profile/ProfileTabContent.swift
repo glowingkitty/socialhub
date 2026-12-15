@@ -33,7 +33,8 @@ struct ProfileTabContent: View {
     let eventColumns: Int
     let mapHeight: CGFloat
     let openMapPosts: ([String]) -> Void
-    let expandEventsMap: () -> Void
+    let setEventsMap: (Bool) -> Void
+    @State private var locationFilter: MapLocationFilter?
     let destination: OwnPostDestination?
     let openProject: (String) -> Void
     /// The standing for the pinned hidden post's next step (loaded when one is pinned).
@@ -219,7 +220,7 @@ struct ProfileTabContent: View {
     @ViewBuilder private var events: some View {
         let items = model.profileEvents(of: person, own: own)
         let events = Gatherings.filterEvents(items, search: views.eventsSearch, goingOnly: views.eventsGoing, hostName: { model.person($0)?.name })
-        let groups = Gatherings.eventGroups(events, sort: views.eventsSort, grouper: model.grouper, here: model.here,
+        let groups = locationFilter?.eventGroups(events) ?? Gatherings.eventGroups(events, sort: views.eventsSort, grouper: model.grouper, here: model.here,
                                             pointOf: { model.point(of: $0) })
         let results = GatheringResults(kind: .event, places: model.mapPlaces(events),
                                        groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
@@ -231,7 +232,12 @@ struct ProfileTabContent: View {
                                            animate(reduced, Motion.page(reduced:)) { model.push(.event(id)) }
                                        },
                                        onExpand: {
-                                           animate(reduced, Motion.page(reduced:), expandEventsMap)
+                                           animate(reduced, Motion.page(reduced:)) { setEventsMap(true) }
+                                       }, locationFilter: locationFilter,
+                                       onClearLocation: { locationFilter = nil },
+                                       onOpenCluster: { filter in
+                                           locationFilter = filter
+                                           setEventsMap(false)
                                        })
         Group {
             if !items.isEmpty && views.eventsMap {
@@ -240,7 +246,7 @@ struct ProfileTabContent: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .accessibilityIdentifier("profile-events-map")
             } else {
-                results.list(embedded: true, showMap: !items.isEmpty)
+                results.list(embedded: true, showMap: !items.isEmpty && locationFilter == nil)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("profile-events-list")
             }

@@ -93,4 +93,4 @@
 }
 .section-body:has(.map-location-filter) { padding-top: var(--app-header-offset, 0px); }
 .map-location-filter { padding-block: .75rem; }
-.map-location-filter button { display: inline-flex; align-items: center; gap: .55rem; }
+.map-location-filter button { display: inline-flex; align-items: center; gap: .55rem; max-width: 100%; white-space: normal; text-align: start; }

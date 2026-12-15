@@ -22,6 +22,7 @@ struct PeopleMapView: View {
     let pins: [PeopleMapPin]
     let center: GeoPoint?
     let open: (String) -> Void
+    let onOpenCluster: (MapLocationFilter) -> Void
 
     @State private var position: MapCameraPosition = .automatic
     @State private var region: MKCoordinateRegion?
@@ -122,12 +123,8 @@ struct PeopleMapView: View {
             Button {
                 metCard = nil
                 if opensPeople(cluster, zoom: zoom) {
-                    let pins = cluster.pins.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
-                    model.mapClusterSheet = MapClusterPresentation(title: L10n.Places.viewPeople, rows: pins.map {
-                        .init(id: $0.id, title: $0.name, detail: $0.place)
-                    }, open: { id in
-                        if let pin = pins.first(where: { $0.id == id }) { open(pin.personId) }
-                    })
+                    onOpenCluster(MapLocationFilter(ids: cluster.pins.map(\.personId),
+                                                    names: cluster.pins.map(\.place)))
                 } else {
                     zoomInto(cluster, from: zoom, width: width)
                 }

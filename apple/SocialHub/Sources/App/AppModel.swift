@@ -384,7 +384,7 @@ final class AppModel: DemoStateHolder {
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-SHUITest"), arguments.contains("-SHDiscoveryClusterFixture"),
            var event = initialState.events.first(where: { $0.id == "crafting" }) {
-            initialState.events.removeAll()
+            initialState.events = initialState.events.filter { $0.id == "zine-fair" }
             event.id = "evening"
             event.title = "Evening repair" // i18n-ignore: synthetic UI test fixture
             event.date = "Fri, Jan 8" // i18n-ignore: synthetic UI test fixture
@@ -777,7 +777,6 @@ final class AppModel: DemoStateHolder {
         case detail(String)
     }
 
-    var mapClusterSheet: MapClusterPresentation?
     var communitySheet: CommunitySheet?
     var communityRevision = 0
 

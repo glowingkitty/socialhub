@@ -328,8 +328,8 @@ struct AppShell: View {
             // The open post menu sits over everything under its card's options button.
             .blur(radius: model.postMenu != nil || model.commentMenu != nil || model.peopleSetupField != nil ? 7 : 0)
             .animation(Motion.small(reduced: reduced), value: model.postMenu != nil || model.commentMenu != nil)
-            .allowsHitTesting(!addContactOpen && model.communitySheet == nil && model.mapClusterSheet == nil)
-            .accessibilityHidden(addContactOpen || model.peopleSetupField != nil || model.communitySheet != nil || model.mapClusterSheet != nil)
+            .allowsHitTesting(!addContactOpen && model.communitySheet == nil)
+            .accessibilityHidden(addContactOpen || model.peopleSetupField != nil || model.communitySheet != nil)
             .overlay {
                 if addContactOpen {
                     AddContactScreen(inSheet: true)
@@ -356,11 +356,6 @@ struct AppShell: View {
                         .id(id)
                 case nil:
                     EmptyView()
-                }
-            }
-            .overlay {
-                if let cluster = model.mapClusterSheet {
-                    MapClusterSheet(cluster: cluster, close: { model.mapClusterSheet = nil })
                 }
             }
             .animation(Motion.small(reduced: reduced), value: model.peopleSetupField != nil)

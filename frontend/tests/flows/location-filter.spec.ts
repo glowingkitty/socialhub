@@ -28,3 +28,60 @@ test("a shared event location returns to regular event cards and clear restores 
   await expect(clear).toHaveCount(0);
   await expect(list.getByRole("button", { name: "View Small Zine Fair", exact: true })).toBeVisible();
 });
+
+test("shared Space pins filter the regular Spaces list", async ({ page }) => {
+  await page.route("https://tile.openstreetmap.org/**", route => route.abort());
+  await page.goto("/#spaces");
+  await page.evaluate(async () => {
+    const storePath = "/src/lib/demo.ts";
+    const { demo, saveDemo } = await import(storePath);
+    const original = demo.spaces.find((space: { id: string }) => space.id === "xhain");
+    demo.spaces = [
+      { ...original, id: "makers", title: "Makers studio" },
+      { ...original, id: "repair", title: "Repair studio" },
+      ...demo.spaces.filter((space: { id: string }) => space.id !== "xhain"),
+    ];
+    saveDemo();
+  });
+  await page.getByRole("button", { name: "Show map", exact: true }).click();
+  await page.getByRole("button", { name: "2 spaces", exact: true }).click();
+  const list = page.locator(".section-body[data-section=spaces]");
+  const clear = list.getByRole("button", { name: /^Remove location filter:/ });
+  await expect(clear).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(list.locator(".gathering")).toHaveCount(2);
+  await expect(list).toContainText("Makers studio");
+  await expect(list).toContainText("Repair studio");
+  await clear.click();
+  await expect(list.locator(".gathering").nth(2)).toBeVisible();
+});
+
+test("shared People pins filter the regular People cards", async ({ page }) => {
+  await page.route("https://tile.openstreetmap.org/**", route => route.abort());
+  await page.goto("/#people");
+  await page.evaluate(async () => {
+    const storePath = "/src/lib/demo.ts";
+    const { demo, saveDemo } = await import(storePath);
+    const original = demo.people[0];
+    const person = (id: string, name: string, currentCity: string) => ({
+      ...original, id, name, handle: id, currentCity, connected: true, location: currentCity,
+      filterProfile: { city: currentCity }, homeAddress: undefined, meetingPlace: undefined,
+    });
+    demo.people = [person("local-ada", "Ada", "Berlin"), person("local-robin", "Robin", "Berlin"), person("far-lee", "Lee", "Hamburg")];
+    demo.contacts = [];
+    localStorage.setItem("socialhub.peopleMapLayers", JSON.stringify({ home: false, met: false, current: true }));
+    saveDemo();
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Show map", exact: true }).click();
+  await page.getByRole("button", { name: "2 people here. View people", exact: true }).click();
+  const list = page.locator(".section-body[data-section=people]");
+  const clear = list.getByRole("button", { name: "Remove location filter: Berlin" });
+  await expect(clear).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(list.locator("[data-person-id]")).toHaveCount(2);
+  await expect(list).toContainText("Ada");
+  await expect(list).toContainText("Robin");
+  await clear.click();
+  await expect(list.locator('[data-person-id="far-lee"]')).toBeVisible();
+});

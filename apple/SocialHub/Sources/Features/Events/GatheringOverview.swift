@@ -54,6 +54,7 @@ struct GatheringOverview: View {
     var interested: Binding<Bool>? = nil
     /// Shown above the list (event notices).
     var banner: AnyView? = nil
+    var locationFilter: Binding<MapLocationFilter?> = .constant(nil)
 
     private var expanded: Bool { model.hasSectionItems(section) && model.mapMode.contains(section) }
     /// The detail open in the context pane stays highlighted on the map.
@@ -73,16 +74,28 @@ struct GatheringOverview: View {
     private var results: GatheringResults {
         GatheringResults(kind: kind, places: places, groups: groups,
                          emptyText: emptyText, selectedId: openId, center: model.hereCenter,
-                         large: large, horizontalInset: metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter, banner: banner, onSelect: openDetail, onExpand: expand)
+                         large: large, horizontalInset: metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter, banner: banner, onSelect: openDetail, onExpand: expand,
+                         locationFilter: locationFilter.wrappedValue,
+                         onClearLocation: { locationFilter.wrappedValue = nil },
+                         onOpenCluster: { filter in
+                             locationFilter.wrappedValue = filter
+                             model.mapMode.remove(section)
+                         })
     }
 
     var body: some View {
         GeometryReader { proxy in
             let safeTop = proxy.safeAreaInsets.top
             ZStack(alignment: .top) {
-                ScrollView {
-                    results.list(topInset: safeTop, expanded: expanded)
-                        .padding(.bottom, metrics.bottomInset)
+                ScrollViewReader { reader in
+                    ScrollView {
+                        results.list(topInset: safeTop, expanded: expanded, showMap: locationFilter.wrappedValue == nil)
+                            .padding(.bottom, metrics.bottomInset)
+                            .id("gathering-list-top")
+                    }
+                    .onChange(of: locationFilter.wrappedValue) { _, filter in
+                        if filter != nil { reader.scrollTo("gathering-list-top", anchor: .top) }
+                    }
                 }
                 .scrollsToTopOnTabReselection()
                 .collapsesViewOptions(onCollapse: collapseViewOptions)
@@ -141,10 +154,14 @@ struct GatheringResults {
     var banner: AnyView? = nil
     let onSelect: (String) -> Void
     let onExpand: () -> Void
+    var locationFilter: MapLocationFilter? = nil
+    var onClearLocation: () -> Void = {}
+    var onOpenCluster: ((MapLocationFilter) -> Void)? = nil
+
 
     var fullMap: some View {
         CommunityMap(kind: kind, places: places, selectedId: selectedId, mode: .full,
-                     center: center, onSelect: onSelect)
+                     center: center, onSelect: onSelect, onOpenCluster: onOpenCluster)
     }
 
     func list(topInset: CGFloat = 0, expanded: Bool = false, embedded: Bool = false, showMap: Bool = true) -> some View {
@@ -152,13 +169,20 @@ struct GatheringResults {
         return VStack(spacing: 0) {
             if showMap && !expanded {
                 CommunityMap(kind: kind, places: places, selectedId: selectedId, mode: .mini,
-                             center: center, topInset: topInset, onSelect: onSelect, onExpand: onExpand)
+                             center: center, topInset: topInset, onSelect: onSelect, onExpand: onExpand, onOpenCluster: onOpenCluster)
                     .onPinchOpen { if !expanded { onExpand() } }
                     .frame(height: mapHeight + topInset)
                     .clipShape(RoundedRectangle(cornerRadius: embedded ? 16 : 0))
                     .transition(.identity)
             } else {
                 Color.clear.frame(height: (showMap ? mapHeight : 0) + topInset)
+            }
+            if let locationFilter, !expanded {
+                MapLocationFilterChip(filter: locationFilter, clear: onClearLocation)
+                    .padding(.top, embedded ? 10 : TopBar.height)
+                    .padding(.horizontal, embedded ? 0 : horizontalInset)
+                    .frame(maxWidth: CollectionLayout.maxWidth, alignment: .leading)
+                    .frame(maxWidth: .infinity)
             }
             if let banner {
                 banner

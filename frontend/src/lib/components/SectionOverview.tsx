@@ -45,6 +45,7 @@ interface Props {
 export default function SectionOverview({ section, expanded, onCollapse, map, mini = true, inProfile = false, listLabel, listClassName = "", locationFilter, children }: Props) {
   const wrap = useMapExpand(expanded, onCollapse, !mini, inProfile);
   const opened = useRef(false);
+  const placeChip = useRef<HTMLButtonElement>(null);
   if (expanded) opened.current = true;
   useEffect(() => {
     if (!inProfile || !expanded) return;
@@ -56,6 +57,7 @@ export default function SectionOverview({ section, expanded, onCollapse, map, mi
   useEffect(() => {
     if (!expanded && locationFilter) {
       wrap.current?.closest("[data-scroll-owner]")?.scrollTo({ top: 0 });
+      placeChip.current?.focus({ preventScroll: true });
     }
   }, [expanded, locationFilter?.name, !!locationFilter, wrap]);
   return (
@@ -71,7 +73,7 @@ export default function SectionOverview({ section, expanded, onCollapse, map, mi
       </div>
       <section aria-label={listLabel} data-map-expanded={expanded || undefined} className={["section-body", listClassName].filter(Boolean).join(" ")} data-section={section} data-component="SectionOverview">
         {locationFilter && !expanded && <div className="map-location-filter">
-          <button type="button" className="button outline" onClick={locationFilter.clear}
+          <button ref={placeChip} type="button" className="button outline" onClick={locationFilter.clear}
             aria-label={t("places.removeLocationFilter", { place: locationFilter.name ?? t("places.thisLocation") })}>
             {locationFilter.name ? t("places.atLocation", { place: locationFilter.name }) : t("places.atThisLocation")}
             <span aria-hidden="true">×</span>

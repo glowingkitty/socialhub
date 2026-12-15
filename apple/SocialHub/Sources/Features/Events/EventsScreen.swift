@@ -30,6 +30,7 @@ struct EventsScreen: View {
         let sort: ListSort
         let here: String
         let mine: Set<String>
+        let locationFilter: MapLocationFilter?
     }
 
     private struct Derived {
@@ -38,6 +39,7 @@ struct EventsScreen: View {
         let interestOptions: [String]
     }
 
+    @State private var locationFilter: MapLocationFilter?
     @State private var cache = GatheringCache<Inputs, Derived>()
 
     private var derived: Derived {
@@ -46,7 +48,7 @@ struct EventsScreen: View {
         let topLevel = events.filter { item in item.parentEventId.map { !parents.contains($0) } ?? true }
         let inputs = Inputs(events: topLevel, search: model.searches[.events] ?? "", goingOnly: goingOnly,
                             interestedOnly: interestedOnly, interests: model.sectionInterests[.events] ?? [], sort: sort,
-                            here: model.here, mine: model.myInterestKeys)
+                            here: model.here, mine: model.myInterestKeys, locationFilter: locationFilter)
         return cache.value(for: inputs) {
             let events = Gatherings.filterEvents(inputs.events, search: inputs.search, goingOnly: goingOnly,
                                                  interests: inputs.interests, hostName: { model.person($0)?.name })
@@ -54,7 +56,7 @@ struct EventsScreen: View {
                 // Demo filler has no answers of yours: only under All events (web EventsPage).
                 .filter { !(goingOnly || interestedOnly) || !model.isFiller(event: $0) }
             // Demo filler after every real group (web EventsPage `fillerGroups`).
-            let groups = DemoFiller.trailing(events, isFiller: { model.isFiller(event: $0) }) { list, _ in
+            let groups = inputs.locationFilter?.eventGroups(events) ?? DemoFiller.trailing(events, isFiller: { model.isFiller(event: $0) }) { list, _ in
                 Gatherings.eventGroups(list, sort: inputs.sort, grouper: model.grouper, here: inputs.here,
                                        pointOf: { model.point(of: $0) })
             }
@@ -74,7 +76,8 @@ struct EventsScreen: View {
                           onlyMine: model.onlyMineBinding(for: .events), sort: model.listSortBinding(for: .events),
                           interestOptions: list.interestOptions,
                           interests: model.interestsBinding(for: .events), interested: $interestedOnly,
-                          banner: model.itemNotices.isEmpty ? nil : AnyView(ItemNoticesView()))
+                          banner: model.itemNotices.isEmpty || locationFilter != nil ? nil : AnyView(ItemNoticesView()),
+                          locationFilter: $locationFilter)
             .offlineBanner(model.offlineFeedNotice)
             .onAppear {
                 takePendingAdd()

@@ -22,6 +22,7 @@ struct PeopleScreen: View {
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.shellMetrics) private var metrics
 
+    @State private var locationFilter: MapLocationFilter?
     @State private var compactCards = false
     /// "Shown around …" panel (PeopleLocationView) and the pull that reveals it.
     @State private var locationOpen = false
@@ -44,10 +45,20 @@ struct PeopleScreen: View {
         let mapOn = model.hasSectionItems(.people) && model.mapMode.contains(.people)
         ZStack {
             if mapOn {
-                PeopleMapView(pins: result.pins, center: model.grouper.knownCity(model.here), open: open)
+                PeopleMapView(pins: result.pins, center: model.grouper.knownCity(model.here), open: open) { filter in
+                    locationFilter = filter
+                    model.mapMode.remove(.people)
+                }
                     .transition(.opacity)
             } else {
-                grid(result.groups)
+                let groups = locationFilter.map { filter in
+                    result.groups.compactMap { group -> ListGroup<PeopleEntry>? in
+                        var filtered = group
+                        filtered.items = group.items.filter { filter.ids.contains($0.person.id) }
+                        return filtered.items.isEmpty ? nil : filtered
+                    }
+                } ?? result.groups
+                grid(groups)
                     .onPeoplePinch { scale in
                         if scale <= 0.85 { compactCards = true }
                         if scale >= 1.15 && compactCards { compactCards = false }
@@ -79,22 +90,28 @@ struct PeopleScreen: View {
 
     private func grid(_ groups: [ListGroup<PeopleEntry>]) -> some View {
         let hasGuestData = guestDataPreview || (model.guest.isLive && (!livePeople.isEmpty || !model.state.conversations.isEmpty))
-        let header = showsIntro ? AnyView(GuestIntro(hasGuestData: hasGuestData) { model.guest.signupOpen = true }) : nil
+        let header = showsIntro && locationFilter == nil ? AnyView(GuestIntro(hasGuestData: hasGuestData) { model.guest.signupOpen = true }) : nil
         return SectionScroll(identifier: "people-list", topGap: 0,
                              collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header,
                              pullChanged: showsIntro ? nil : { pull = $0 },
                              onPull: showsIntro ? nil : { locationOpen = true }) {
             VStack(alignment: .leading, spacing: 0) {
                 // Where you are shown: the very top, above requests and captions (people-location.md).
-                if !showsIntro && (model.searches[.people] ?? "").isEmpty && model.peopleFilter != .discover {
+                if let locationFilter {
+                    MapLocationFilterChip(filter: locationFilter) { self.locationFilter = nil }
+                        .padding(.top, TopBar.height)
+                }
+                if locationFilter == nil && !showsIntro && (model.searches[.people] ?? "").isEmpty && model.peopleFilter != .discover {
                     PeopleLocationView(open: $locationOpen, pull: pull)
                 }
                 // One request stack (docs/specs/message-requests.md "One request stack"): "Wants to
                 // message you" (never for guests) and "Says you've met" (docs/specs/invite-links.md),
                 // one card at a time with "1 of N" (web PeopleRequests).
-                PeopleRequestsView(messages: showsIntro ? [] : model.messageRequestCards, meet: model.requestCards,
-                                   availableWidth: metrics.contentWidth)
-                if groups.isEmpty && !model.directoryShowsMore {
+                if locationFilter == nil {
+                    PeopleRequestsView(messages: showsIntro ? [] : model.messageRequestCards, meet: model.requestCards,
+                                       availableWidth: metrics.contentWidth)
+                }
+                if groups.isEmpty && (locationFilter != nil || !model.directoryShowsMore) {
                     Text(L10n.People.noMatch)
                         .font(.lexend(14))
                         .foregroundStyle(theme.muted)
@@ -107,7 +124,7 @@ struct PeopleScreen: View {
                             groupView(group, first: group.key == groups.first?.key)
                         }
                         // The directory's next page loads as this comes near the screen.
-                        if model.directoryShowsMore {
+                        if locationFilter == nil && model.directoryShowsMore {
                             DirectoryMoreView(loading: model.directory.loading, failed: model.directory.failed,
                                               empty: model.directory.people.isEmpty, columns: columns) {
                                 Task { await model.loadDirectory(more: !model.directory.people.isEmpty && !model.directory.failed) }

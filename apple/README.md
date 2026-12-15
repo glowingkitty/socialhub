@@ -4294,11 +4294,10 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
 ## Pending web changes
 
-- Discovery details, community creation and map clusters use the same action order, sections,
-  picker, and cluster list behavior on web and Apple. Allowed differences are MapKit tiles and
-  map gestures, Apple Maps launching on-device, the native calendar-file share sheet, the system
-  keyboard and window safe areas. Native rendering and simulator interaction still need visual
-  comparison against the named web references.
+- Discovery map clusters open the regular page list scoped to the pins at that location.
+  The list uses the existing cards and a removable location filter on web and Apple. Compare
+  the event location-list reference and the matching iPhone and iPad test attachments when
+  those runs finish. Allowed differences are MapKit tiles and OS safe areas.
 
 - Questionnaire parity. The browser and SwiftUI use the same question and option limits, one
   response per question, update states, and public results. Apple uses the platform keyboard and

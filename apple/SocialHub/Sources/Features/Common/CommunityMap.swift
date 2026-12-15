@@ -23,8 +23,7 @@ struct MapPlace: Identifiable, Hashable {
     /// An event whose address only attendees see: the area circle's radius around `point` (its
     /// randomly offset centre). No "open in Maps" for it (web CommunityLeaflet `event-area-circle`).
     var radiusM: Double? = nil
-    var detail = ""
-    var start: Date? = nil
+    var locationName: String? = nil
 }
 
 enum CommunityMapMode {
@@ -34,7 +33,6 @@ enum CommunityMapMode {
 struct CommunityMap: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
-    @Environment(AppModel.self) private var model
     @Environment(\.shellMetrics) private var metrics
     @Environment(\.openURL) private var openURL
 
@@ -48,6 +46,7 @@ struct CommunityMap: View {
     var topInset: CGFloat = 0
     var onSelect: (String) -> Void = { _ in }
     var onExpand: (() -> Void)?
+    var onOpenCluster: ((MapLocationFilter) -> Void)?
 
     /// Clustering and titles, kept until the places, the viewport or the selection change.
     private struct MarkerKey: Equatable {
@@ -175,14 +174,8 @@ struct CommunityMap: View {
                 move(to: target)
             } else {
                 let ids = Set(marker.memberIds)
-                let members = places.filter { ids.contains($0.id) }.sorted { a, b in
-                    let aDate = a.start ?? .distantFuture, bDate = b.start ?? .distantFuture
-                    if aDate != bDate { return aDate < bDate }
-                    return a.title.localizedCompare(b.title) == .orderedAscending
-                }
-                model.mapClusterSheet = MapClusterPresentation(title: title, rows: members.map {
-                    .init(id: $0.id, title: $0.title, detail: $0.detail)
-                }, open: onSelect)
+                let members = places.filter { ids.contains($0.id) }
+                onOpenCluster?(MapLocationFilter(ids: marker.memberIds, names: members.map(\.locationName)))
             }
         } label: {
             if isMaxZoom { CountedPlacePin(count: marker.count) }

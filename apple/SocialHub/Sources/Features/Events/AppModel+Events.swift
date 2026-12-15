@@ -106,18 +106,17 @@ extension AppModel {
 
     func mapPlaces(_ events: [EventItem]) -> [MapPlace] {
         events.map { event in
-            let detail = [event.date, event.time].filter { !$0.isEmpty }.joined(separator: " · ")
-            let start = ItemDates.date(event.startsAt) ?? ListGrouper.eventDate(event.date, time: event.time)
             if let area = event.area {
                 return MapPlace(id: event.id, title: event.title, point: GeoPoint(latitude: area.latitude, longitude: area.longitude),
-                                radiusM: area.radiusM, detail: detail, start: start)
+                                radiusM: area.radiusM)
             }
-            return MapPlace(id: event.id, title: event.title, point: point(of: event), detail: detail, start: start)
+            return MapPlace(id: event.id, title: event.title, point: point(of: event),
+                            locationName: event.addressHidden == true ? nil : (event.venue.isEmpty ? event.address : event.venue))
         }
     }
 
     func mapPlaces(_ spaces: [SpaceItem]) -> [MapPlace] {
-        spaces.map { MapPlace(id: $0.id, title: $0.title, point: point(of: $0), detail: $0.address) }
+        spaces.map { MapPlace(id: $0.id, title: $0.title, point: point(of: $0), locationName: $0.address) }
     }
 
     func names(_ ids: [String]) -> [String] { ids.map { person($0)?.name ?? $0 } }

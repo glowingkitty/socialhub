@@ -13,10 +13,6 @@ const onOpenCluster = (items: { id: string }[]) =>
 export const variants = {
   ...baseVariants,
   stacked: { kind: "event" as const, items: stackedEvents, expanded: true, onSelect, onOpenCluster },
-  stackedSpaces: { kind: "space" as const, expanded: true, onSelect, onOpenCluster, items: [
-    { ...spaces[0], id: "makers", title: "Makers studio" },
-    { ...spaces[0], id: "repair", title: "Repair studio" },
-  ] },
   separable: { kind: "event" as const, expanded: true, onSelect, onOpenCluster,
     items: [stackedEvents[0], { ...stackedEvents[1], longitude: 13.4539 }] },
 };

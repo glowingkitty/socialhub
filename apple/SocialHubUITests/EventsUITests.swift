@@ -97,19 +97,26 @@ final class EventsUITests: SocialHubUITestCase {
         let cluster = app.buttons.matching(identifier: "map-cluster").matching(NSPredicate(format: "label == %@", "2 events")).firstMatch
         waitFor(cluster)
         cluster.tap()
-        let morning = app.buttons["map-cluster-item-morning"]
-        let evening = app.buttons["map-cluster-item-evening"]
+        let chip = app.buttons["map-location-filter"]
+        let morning = app.buttons["event-morning"]
+        let evening = app.buttons["event-evening"]
+        waitFor(chip)
         waitFor(morning)
         waitFor(evening)
-        XCTAssertLessThan(morning.frame.minY, evening.frame.minY)
-        XCTAssertTrue(morning.label.contains("10:00"))
-        snapshot(app, "\(device)-light-event-map-cluster")
-        app.buttons["bottom-sheet-close"].tap()
-        waitFor(cluster)
-        cluster.tap()
+        XCTAssertEqual(app.buttons["toggle-map"].label, "Show map")
+        XCTAssertTrue(chip.label.contains("xHain"))
+        XCTAssertTrue(morning.frame.minY < evening.frame.minY ||
+                      (abs(morning.frame.minY - evening.frame.minY) < 1 && morning.frame.minX < evening.frame.minX))
+        XCTAssertFalse(app.buttons["event-zine-fair"].exists)
+        snapshot(app, "\(device)-light-event-map-location-list")
         morning.tap()
         waitFor(app.staticTexts["Morning repair"])
         XCTAssertTrue(app.buttons["event-calendar"].exists)
+        app.buttons["breadcrumb"].tap()
+        waitFor(chip)
+        chip.tap()
+        XCTAssertTrue(chip.waitForNonExistence(timeout: 5))
+        waitFor(app.buttons["event-zine-fair"])
     }
 
     func testAddEvent() {

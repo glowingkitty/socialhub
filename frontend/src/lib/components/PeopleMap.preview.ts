@@ -10,4 +10,3 @@ export default {
   onOpen: action('profile'),
   layout: 'fill',
 };
-

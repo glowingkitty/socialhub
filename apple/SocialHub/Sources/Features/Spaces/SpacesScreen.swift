@@ -25,6 +25,7 @@ struct SpacesScreen: View {
         let sort: ListSort
         let here: String
         let mine: Set<String>
+        let locationFilter: MapLocationFilter?
     }
 
     private struct Derived {
@@ -33,19 +34,21 @@ struct SpacesScreen: View {
         let interestOptions: [String]
     }
 
+    @State private var locationFilter: MapLocationFilter?
     @State private var cache = GatheringCache<Inputs, Derived>()
 
     private var derived: Derived {
         let inputs = Inputs(spaces: model.catalogSpaces, search: model.searches[.spaces] ?? "", savedOnly: savedOnly,
                             interests: model.sectionInterests[.spaces] ?? [], sort: sort, here: model.here,
-                            mine: model.myInterestKeys)
+                            mine: model.myInterestKeys, locationFilter: locationFilter)
         return cache.value(for: inputs) {
             let spaces = Gatherings.filterSpaces(inputs.spaces, search: inputs.search, savedOnly: savedOnly,
                                                  interests: inputs.interests, hostName: { model.person($0)?.name })
                 // Demo filler is never saved by you: only under All spaces (web SpacesPage).
                 .filter { !savedOnly || !model.isFiller(space: $0) }
             // Demo filler after every real group (web SpacesPage `fillerGroups`).
-            let groups = DemoFiller.trailing(spaces, isFiller: { model.isFiller(space: $0) }) { list, _ in
+            let listSpaces = inputs.locationFilter.map { filter in spaces.filter { filter.ids.contains($0.id) } } ?? spaces
+            let groups = DemoFiller.trailing(listSpaces, isFiller: { model.isFiller(space: $0) }) { list, _ in
                 Gatherings.spaceGroups(list, sort: inputs.sort, grouper: model.grouper, here: inputs.here,
                                        pointOf: { model.point(of: $0) })
             }
@@ -65,7 +68,7 @@ struct SpacesScreen: View {
                               filterLabels: (all: L10n.Spaces.allSpaces, mine: L10n.Spaces.filterSaved),
                               onlyMine: model.onlyMineBinding(for: .spaces), sort: model.listSortBinding(for: .spaces),
                               interestOptions: list.interestOptions,
-                              interests: model.interestsBinding(for: .spaces))
+                              interests: model.interestsBinding(for: .spaces), locationFilter: $locationFilter)
                 .offlineBanner(model.offlineFeedNotice)
 
         }

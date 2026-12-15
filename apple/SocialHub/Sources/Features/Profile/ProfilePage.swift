@@ -203,7 +203,7 @@ struct ProfilePage: View {
                                                   eventColumns: wide && contentWidth >= 2 * 270 + CollectionLayout.gap ? 2 : 1,
                                                   mapHeight: max(280, min(480, size.height * 0.56)),
                                                   openMapPosts: { showMapPosts($0) },
-                                                  expandEventsMap: { preferences.eventsMap.wrappedValue = true },
+                                                  setEventsMap: { preferences.eventsMap.wrappedValue = $0 },
                                                   destination: active ? destination : nil,
                                                   openProject: { id in
                                                       animate(reduced, Motion.page(reduced:)) { model.push(.project(id)) }

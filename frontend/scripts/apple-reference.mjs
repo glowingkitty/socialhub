@@ -12,6 +12,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { recordHandsFree } from "./proof-steps/voice-hold.mjs";
+import { seedLocationEvents } from "./proof-steps/discovery-location-filter.mjs";
 import { generatedPostPhoto } from "./proof-steps/posts-discovery.mjs";
 
 import { documentFiles, svgFile } from "../tests/fixtures/document-attachments.mjs";
@@ -541,6 +542,9 @@ export const STATES = [
   // Group chats (docs/specs/group-chats.md; GroupChatsUITests): "New group" (the name first, then
   // "Invite people" with the 4 most recent chats and two chosen; owner, 5 Dec 2026), the Friday
   // Makers group chat, and its group info.
+  { id: "event-map-location-list", hash: "events", fresh: true, explicit: true, prepare: seedLocationEvents,
+    steps: [{ click: 'role=button[name="Show map"]' }, { click: 'role=button[name="2 events"]', waitFor: ".map-location-filter" }],
+    measure: [".map-location-filter", ".gathering", ".gathering .image-wrap"] },
   { id: "community-create-search", path: "/dev/preview/CommunityCreateSheet", query: { chrome: "0", variant: "long" },
     steps: [{ fill: 'role=searchbox[name="Search Spaces"]', value: "Repair Studio 30" },
       { click: 'role=button[name="Repair Studio 30"]' }], measure: [".community-space-results", ".bottom-sheet-header"] },
@@ -1764,6 +1768,7 @@ async function main() {
             await page.reload();
             await page.waitForLoadState("networkidle").catch(() => {});
           }
+          if (state.prepare) await state.prepare(page);
           for (const target of [state.click ?? []].flat()) {
             await page.locator(target).first().click({ timeout: 8000 });
             await page.waitForTimeout(600);
