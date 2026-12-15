@@ -171,58 +171,69 @@ impl<T: Transport> Client<T> {
     /// The matching contact id is decrypted exclusively on the inviter's devices.
     pub fn sync_contact_invites(&mut self) -> Result<bool> {
         let response = self.get("/contact-invites")?;
+        let active = crate::array(&response["active"])?;
+        let claims = crate::array(&response["claims"])?;
         let mut legacy = None;
         let mut changed = false;
-        for claim in crate::array(&response["claims"])? {
+        let mut dirty = false;
+        for claim in claims {
             let hash = text(&claim["token_hash"])?;
             if self.state["contact_invite_claims"][hash] == true {
                 continue;
             }
+
             let local = self.state["local_contact_invites"][hash]["contact_id"].as_str();
             let contact_id = if let Some(id) = local {
-                id.to_owned()
+                Some(id.to_owned())
             } else {
-                // Older clients stored the association in encrypted owner records.
-                if legacy.is_none() {
-                    legacy = Some(self.records("contact_invite")?);
-                }
-                let Some(record) = crate::array(legacy.as_ref().unwrap())?
+                // Older clients wrote the encrypted association before creating the invite.
+                // If there is no record, another device created this invite locally.
+                let records = match &legacy {
+                    Some(records) => records,
+                    None => legacy.insert(self.records("contact_invite")?),
+                };
+                crate::array(records)?
                     .iter()
                     .find(|r| r["data"]["token_hash"] == hash)
-                else {
+                    .and_then(|r| r["data"]["contact_id"].as_str())
+                    .map(str::to_owned)
+            };
+
+            if let Some(contact_id) = contact_id {
+                let Ok(contact) = self.contact_show(&contact_id) else {
+                    // A cold device may not have synchronized the contact yet.
                     continue;
                 };
-                text(&record["data"]["contact_id"])?.to_owned()
-            };
-            let peer_id = format!("acct:{}", text(&claim["peer_id"])?);
-            if let Ok(contact) = self.contact_show(&contact_id) {
                 let accounts = crate::array(&contact["accounts"])?;
                 if !accounts.iter().any(|a| a["kind"] == "socialhub-profile") {
                     let mut edit = crate::contact_model::Edit::default();
+                    let peer_id = format!("acct:{}", text(&claim["peer_id"])?);
                     edit.add_accounts.push(json!({"platform":"text","kind":"socialhub-profile","raw":peer_id,"label":"SocialHub profile","via":"typed"}));
                     self.contact_edit(Some(&contact_id), edit, None, false)?;
                     changed = true;
                 }
-            } else {
-                // A cold device may not have synchronized the contact yet.
-                continue;
             }
+
             if !self.state["contact_invite_claims"].is_object() {
                 self.state["contact_invite_claims"] = json!({});
             }
             self.state["contact_invite_claims"][hash] = json!(true);
+            dirty = true;
         }
-        let active = crate::array(&response["active"])?;
-        let claims = crate::array(&response["claims"])?;
+
         let applied = self.state["contact_invite_claims"].clone();
         if let Some(local) = self.state["local_contact_invites"].as_object_mut() {
+            let previous = local.len();
             local.retain(|hash, _| {
                 active.iter().any(|id| id == hash.as_str())
                     || (applied[hash] != true
                         && claims.iter().any(|row| row["token_hash"] == hash.as_str()))
             });
+            dirty |= local.len() != previous;
         }
-        self.persist()?;
+        if dirty {
+            self.persist()?;
+        }
         Ok(changed)
     }
 

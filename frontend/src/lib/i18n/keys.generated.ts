@@ -2980,6 +2980,7 @@ export interface MessageParams {
   "interests.tooManyInterests": { "count": number };
   "interests.yourTagMarker": undefined;
   "invites.a11yClose": undefined;
+  "invites.alreadyClaimed": undefined;
   "invites.checking": undefined;
   "invites.chooseChannel": undefined;
   "invites.connect": undefined;

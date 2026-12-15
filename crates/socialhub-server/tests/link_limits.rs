@@ -195,7 +195,10 @@ fn contact_invites_only_connect_after_redemption_and_are_revocable_and_single_us
         forwarded.redeem_contact_invite(&token, &fingerprint),
         "invite_link_unavailable",
     );
-    inviter.revoke_contact_invite(&token).unwrap();
+    fail(
+        inviter.revoke_contact_invite(&token),
+        "invite_already_claimed",
+    );
     assert!(inviter.sync_contact_invites().unwrap());
     assert!(!inviter.sync_contact_invites().unwrap());
 

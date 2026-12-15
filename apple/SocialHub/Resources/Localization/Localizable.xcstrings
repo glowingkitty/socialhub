@@ -52400,6 +52400,23 @@
         }
       }
     },
+    "invites.alreadyClaimed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite was already accepted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Einladung wurde bereits angenommen."
+          }
+        }
+      }
+    },
     "invites.checking": {
       "extractionState": "manual",
       "localizations": {

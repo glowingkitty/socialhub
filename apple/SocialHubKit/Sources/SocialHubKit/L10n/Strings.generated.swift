@@ -5940,6 +5940,8 @@ extension L10n {
     public enum Invites {
         /// Close invite
         public static var a11yClose: String { L10n.string("invites.a11yClose", "Close invite") }
+        /// This invite was already accepted.
+        public static var alreadyClaimed: String { L10n.string("invites.alreadyClaimed", "This invite was already accepted.") }
         /// Checking the invite…
         public static var checking: String { L10n.string("invites.checking", "Checking the invite…") }
         /// Send invite

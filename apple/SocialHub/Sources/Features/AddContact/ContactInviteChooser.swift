@@ -106,7 +106,8 @@ struct ContactInviteChooser: View {
             model.notify(L10n.Invites.revoked)
             close()
         } catch {
-            self.error = CoreErrors.message(error, fallback: L10n.Invites.revokeFailed)
+            self.error = CoreErrors.code(error) == "invite_already_claimed"
+                ? L10n.Invites.alreadyClaimed : CoreErrors.message(error, fallback: L10n.Invites.revokeFailed)
         }
     }
 }

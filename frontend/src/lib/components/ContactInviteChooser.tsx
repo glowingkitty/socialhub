@@ -61,7 +61,9 @@ export default function ContactInviteChooser({ contact, prepare, revoke, notify,
       notify(t("invites.revoked"));
       onClose();
     } catch (cause) {
-      setError(friendlyError(cause, t("invites.revokeFailed")));
+      setError(cause instanceof Error && cause.message.includes("invite_already_claimed")
+        ? t("invites.alreadyClaimed")
+        : friendlyError(cause, t("invites.revokeFailed")));
     } finally {
       setBusy(false);
     }

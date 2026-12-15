@@ -165,13 +165,25 @@ async fn revoke_contact_invite(
     }
     // A concurrent redemption holds a row lock. Once claimed, revocation must preserve the
     // connection and its receipt, even when the owner has yet to synchronize the contact.
-    sqlx::query(
+    let removed = sqlx::query(
         "DELETE FROM contact_invites WHERE token_hash=$1 AND owner_id=$2 AND request_id IS NULL",
     )
-    .bind(hash)
-    .bind(owner.id)
+    .bind(&hash)
+    .bind(&owner.id)
     .execute(&s.pool)
     .await?;
+    if removed.rows_affected() == 0 {
+        let claimed: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM contact_invites WHERE token_hash=$1 AND owner_id=$2 AND request_id IS NOT NULL)",
+        )
+        .bind(&hash)
+        .bind(&owner.id)
+        .fetch_one(&s.pool)
+        .await?;
+        if claimed {
+            return Err(ApiError::new(409, "invite_already_claimed"));
+        }
+    }
     Ok(Json(json!({})))
 }
 

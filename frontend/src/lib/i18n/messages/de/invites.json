@@ -24,6 +24,7 @@
   "share": "Einladung teilen",
   "revoke": "Einladungslink widerrufen",
   "revoked": "Einladungslink widerrufen",
+  "alreadyClaimed": "Diese Einladung wurde bereits angenommen.",
   "revokeFailed": "Der Einladungslink konnte nicht widerrufen werden. Versuch es noch einmal.",
   "preparing": "Einladungslink wird vorbereitet …",
   "namedConsent": "{name} hat dich zu SocialHub eingeladen",

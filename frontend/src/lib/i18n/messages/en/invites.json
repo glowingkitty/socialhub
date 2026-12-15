@@ -24,6 +24,7 @@
   "share": "Share invite",
   "revoke": "Revoke invite link",
   "revoked": "Invite link revoked",
+  "alreadyClaimed": "This invite was already accepted.",
   "revokeFailed": "Couldn’t revoke this invite link. Try again.",
   "preparing": "Preparing the invite link…",
   "namedConsent": "{name} invited you to SocialHub",
