@@ -27,7 +27,9 @@ final class PlansUITests: SocialHubUITestCase {
             XCTAssertEqual(app.staticTexts["plans-current"].label, "Plus")
             XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Launch gift until'")).firstMatch.exists)
             waitFor(any(app, "plans-usage"))
-            snapshot(app, "\(device)-\(appearance)-settings-billing")
+            let proofDevice = device == "ipad" ? device : app.frame.width < 390 ? "iphone-mini"
+                : app.frame.width >= 430 ? "iphone-promax" : "iphone"
+            snapshot(app, "\(proofDevice)-\(appearance)-settings-billing")
 
             let usage = app.buttons["plans-usage-expand"]
             usage.tap()
@@ -41,6 +43,12 @@ final class PlansUITests: SocialHubUITestCase {
             retry.tap()
             XCTAssertTrue(retry.exists)
 
+            let free = app.buttons["plans-dot-free"]
+            free.tap()
+            XCTAssertTrue(free.isSelected)
+            any(app, "plans-carousel").swipeLeft()
+            XCTAssertTrue(app.buttons["plans-dot-plus"].isSelected)
+
             for tier in ["free", "plus", "pro", "max"] {
                 let dot = app.buttons["plans-dot-\(tier)"]
                 dot.tap()
@@ -48,7 +56,7 @@ final class PlansUITests: SocialHubUITestCase {
                 XCTAssertTrue(any(app, "plans-tier-\(tier)").exists, tier)
             }
             XCTAssertEqual(any(app, "plans-for-max").label, "For creators and organisers")
-            snapshot(app, "\(device)-\(appearance)-settings-billing-yearly")
+            snapshot(app, "\(proofDevice)-\(appearance)-settings-billing-yearly")
             XCTAssertTrue(app.buttons["plans-restore"].exists)
             XCTAssertFalse(app.buttons["plans-manage"].exists)
             app.terminate()

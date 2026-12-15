@@ -20,8 +20,19 @@ TAB_NAVIGATION_UI_TESTS = {
 }
 
 
+BILLING_PHONE_TESTS = [
+    "PlansUITests/testTheBillingPageShowsUsageTiersAndPurchases",
+    "UpgradeSheetUITests/testTheWelcomeNoteShowsOnce",
+]
+BILLING_PHONE_MODELS = {
+    "iphone-mini": "iPhone 13 mini",
+    "iphone-promax": "iPhone 17 Pro Max",
+}
+
+
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
+        *BILLING_PHONE_TESTS,
         "LongChatUITests/testOpeningTenThousandMixedMessages",
         "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
         "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
@@ -68,6 +79,7 @@ EARLY_UI_TESTS = {
         "ChatMediaUITests/testMessageActionsReplyPinAndScreenshot",
     ],
     "SocialHubMacUITests": [
+        "BillingMacUITests/testGiftAndBillingInBothAppearances",
         "LongChatUITests/testOpeningTenThousandMixedMessages",
         "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
         "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
@@ -110,6 +122,29 @@ def run_tests(common, derived, selection, output, settings):
     return run([*common, "-derivedDataPath", derived, "test-without-building", *selection,
                 "-resultBundlePath", str(output), "-parallel-testing-enabled", "NO",
                 "-test-timeouts-enabled", "YES", "-maximum-test-execution-time-allowance", "300", *settings])
+
+
+def check_billing_phones(common, derived, target, settings, sims, output):
+    failures = []
+    destination = common.index("-destination") + 1
+    selection = [f"-only-testing:{target}/{test}" for test in BILLING_PHONE_TESTS]
+    for name, model in BILLING_PHONE_MODELS.items():
+        udid = sims.get(("iOS", model))
+        if not udid:
+            created = subprocess.run(
+                ["xcrun", "simctl", "create", model, model], capture_output=True, text=True
+            )
+            if created.returncode:
+                print(created.stderr.strip(), file=sys.stderr)
+                failures.append(f"{name}: required simulator unavailable ({model})")
+                continue
+            udid = created.stdout.strip()
+        command = common.copy()
+        command[destination] = f"platform=iOS Simulator,id={udid}"
+        print(f"{name}: running the launch gift and Billing checks on {model}", flush=True)
+        if run_tests(command, derived, selection, output / f"{name}-billing.xcresult", settings):
+            failures.append(f"{name}: Billing UI checks")
+    return failures
 
 
 def main():
@@ -203,6 +238,8 @@ def main():
                  "--style", "compact", "--predicate",
                  'subsystem == "dev.socialhub.app" AND category == "profile-pan"'])
             run(["xcrun", "simctl", "shutdown", udid])
+        if name == "iphone" and mode == "apple-ui":
+            failures.extend(check_billing_phones(common, derived, "SocialHubUITests", settings, sims, output))
     if release_launch and run(release_launch):
         failures.append("iphone: Release launch, Posts and message menu")
     for name, common, derived, target, selection, settings in suites:

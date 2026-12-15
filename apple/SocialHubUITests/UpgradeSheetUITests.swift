@@ -110,7 +110,9 @@ final class UpgradeSheetUITests: SocialHubUITestCase {
             XCTAssertTrue(price.label.contains("€2.99"))
             XCTAssertTrue(price.label.contains("€29.99"))
             XCTAssertFalse(price.label.contains("…"))
-            snapshot(app, "\(device)-\(appearance)-plan-welcome")
+            let proofDevice = device == "ipad" ? device : app.frame.width < 390 ? "iphone-mini"
+                : app.frame.width >= 430 ? "iphone-promax" : "iphone"
+            snapshot(app, "\(proofDevice)-\(appearance)-plan-welcome")
             if appearance == "light" {
                 app.buttons["billing-welcome-ok"].tap()
             } else {
