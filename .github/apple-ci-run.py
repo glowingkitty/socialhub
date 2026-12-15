@@ -224,6 +224,8 @@ def main():
                     other_early_checks.append((name, common, derived, remaining, settings, udid))
                 selection.extend(f"-skip-testing:{case}" for case in early)
             suites.append((name, common, derived, target, selection, settings))
+    # Run desktop early checks before the simulator checks and extra billing destinations.
+    other_early_checks.sort(key=lambda check: check[0] != "macos")
     for name, common, derived, cases, settings, udid in other_early_checks:
         trace_profile = udid and "SocialHubUITests/ProfileSectionsUITests/testContentPagingAndSwitcherScrub" in cases
         if trace_profile:
