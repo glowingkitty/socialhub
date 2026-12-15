@@ -78,10 +78,12 @@ export async function opened(page: Page) {
   await expect(page.getByRole('status').filter({ hasText: 'Opening SocialHub' })).toHaveCount(0, { timeout: 30000 });
 }
 /** Sign up through the form up to "Create account" (the optional photo steps follow). */
-export async function startSignUp(page: Page, a: Account) {
-  await page.goto('/#people');
-  await opened(page);
-  await page.getByRole('button', { name: /^Sign up(?: to sync)?$/ }).click();
+export async function startSignUp(page: Page, a: Account, entry?: Locator) {
+  if (!entry) {
+    await page.goto('/#people');
+    await opened(page);
+  }
+  await (entry ?? page.getByRole('button', { name: /^Sign up(?: to sync)?$/ })).click();
   const form = page.getByRole('form', { name: 'Sign up' });
   await form.getByLabel('Email').fill(a.email);
   const code = await requestCode(page, form, a.email);
@@ -91,8 +93,8 @@ export async function startSignUp(page: Page, a: Account) {
   await form.getByRole('button', { name: 'Create account' }).click();
   await signedIn(page, a);
 }
-export async function signUp(page: Page, a: Account) {
-  await startSignUp(page, a);
+export async function signUp(page: Page, a: Account, entry?: Locator) {
+  await startSignUp(page, a, entry);
   await skipProfilePhotos(page, a.username);
 }
 /**

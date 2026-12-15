@@ -63,8 +63,10 @@ test('@phone contact invite from an imported entry requires consent, links the s
     const visitor = await other.newPage();
     await visitor.goto(link);
     await opened(visitor);
-    await expect(visitor.getByRole('dialog', { name: 'You’re invited to SocialHub' }).getByRole('button', { name: 'Sign up' })).toBeVisible();
-    await signUp(visitor, recipient);
+    const signUpFromInvite = visitor.getByRole('dialog', { name: 'You’re invited to SocialHub' }).getByRole('button', { name: 'Sign up' });
+    await expect(signUpFromInvite).toBeVisible();
+    await visitor.screenshot({ path: info.outputPath('contact-invite-signup.png') });
+    await signUp(visitor, recipient, signUpFromInvite);
     await expect(visitor.getByRole('dialog', { name: `${owner.username} invited you to SocialHub` })
       .getByRole('button', { name: 'Connect', exact: true })).toBeVisible();
 
@@ -88,9 +90,9 @@ test('@phone contact invite from an imported entry requires consent, links the s
 
     // The existing contact should route to the connected profile once the original device syncs.
     await page.goto('/#people');
-    await expect(page.getByRole('button', { name: `View ${contact}'s profile` })).toHaveCount(0, { timeout: 30_000 });
     const connected = page.getByRole('button', { name: `View ${recipient.username}'s profile` }).first();
-    await expect(connected).toBeVisible();
+    await expect(connected).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: `View ${contact}'s profile` })).toHaveCount(0, { timeout: 30_000 });
     await connected.click();
     await expect(page.getByRole('region', { name: 'Profile details' }).getByRole('heading', { name: recipient.username }).first()).toBeVisible();
   } finally {
