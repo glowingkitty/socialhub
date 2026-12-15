@@ -13,6 +13,8 @@ import { documentFiles, svgFile } from '../fixtures/document-attachments.mjs';
 import { proofCaptions } from './proof';
 import { account, acceptProfileSheet, cliDevice, guestName, openAccount, opened, showToCamera, signedIn, signUp, type Account } from './backend';
 
+import { samplePdf } from '../../src/lib/components/ChatPdfViewer.preview';
+
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 
 async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
@@ -29,6 +31,74 @@ async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
   await expect(receiving.getByRole('button', { name: `Add ${a.username} to close friends` })).toBeVisible();
   await receiving.getByRole('button', { name: 'Close', exact: true }).click();
 }
+
+test('a PDF shared through the installed web target arrives in two independent encrypted chats', async ({ page, browser }, info) => {
+  test.setTimeout(180_000);
+  const sender = account('sharesender');
+  const recipients = [account('sharefirst'), account('sharesecond')];
+  const contexts = await Promise.all(recipients.map(() => browser.newContext()));
+  const proof = proofCaptions(info);
+  try {
+    await signUp(page, sender);
+    const peers = await Promise.all(contexts.map((context) => context.newPage()));
+    for (const [index, peer] of peers.entries()) {
+      await signUp(peer, recipients[index]);
+      await connect(page, peer, sender, recipients[index]);
+      await page.goto('/#chats');
+      await page.getByRole('button', { name: 'Start a new chat' }).click();
+      await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(recipients[index].username) }).click();
+      await expect(messages(page)).toBeVisible();
+    }
+    await page.goto('/#chats');
+    await opened(page);
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    const source = 'https://example.test/workshop.pdf';
+    proof.begin();
+    await page.evaluate(({ pdf, source }) => {
+      const form = document.createElement('form');
+      form.action = '/share-target';
+      form.method = 'POST';
+      form.enctype = 'multipart/form-data';
+      const url = document.createElement('input');
+      url.type = 'hidden';
+      url.name = 'url';
+      url.value = source;
+      const file = document.createElement('input');
+      file.type = 'file';
+      file.name = 'files';
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([pdf], 'Workshop plan.pdf', { type: 'application/pdf' }));
+      file.files = transfer.files;
+      form.hidden = true;
+      form.append(url, file);
+      document.body.append(form);
+      form.requestSubmit();
+    }, { pdf: samplePdf(), source });
+    const sheet = page.getByRole('dialog', { name: 'Share to SocialHub' });
+    await expect(sheet.getByRole('region', { name: '1 item' }).getByText(/2 pages/)).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'New event' })).toHaveCount(0);
+    for (const { username } of recipients) await sheet.getByRole('button', { name: `${username}, Chat` }).click();
+    await expect(sheet.getByText('Sent separately to each – no group is created.')).toBeVisible();
+    proof.endStep('The web share target shows one PDF with a rendered preview and two selected recipients.');
+    await sheet.getByRole('button', { name: 'Send to 2' }).click();
+    await expect(sheet).toBeHidden({ timeout: 60_000 });
+    proof.endStep('Send queues one encrypted message for each chat.');
+    for (const peer of peers) {
+      await peer.goto('/#chats');
+      await opened(peer);
+      await peer.getByRole('button', { name: new RegExp(`^Open conversation with ${sender.username}`) }).first().click();
+      await expect(messages(peer).getByText('Workshop plan.pdf', { exact: true })).toHaveCount(1, { timeout: 60_000 });
+      await expect(messages(peer)).not.toContainText(source);
+    }
+    await page.getByRole('button', { name: new RegExp(`^Open conversation with ${recipients[0].username}`) }).first().click();
+    await expect(messages(page).getByText('Workshop plan.pdf', { exact: true })).toBeVisible();
+    await expect(messages(page).getByRole('button', { name: /Download.*Workshop plan/ })).toHaveCount(0);
+    proof.endStep('Both recipients have the PDF, without its source URL.');
+  } finally {
+    await proof.save();
+    await Promise.all(contexts.map((context) => context.close()));
+  }
+});
 
 /** A file of `size` bytes with a recognisable start (sparse after the header). */
 async function bigFile(path: string, size: number, head: string) {
