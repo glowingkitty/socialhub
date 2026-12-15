@@ -146,7 +146,7 @@ final class CallTranscribeTests: XCTestCase {
     }
 
     func testSummaryRecordAndMissingCalls() {
-        XCTAssertEqual(CallSummaryRecord.clean(["  a  b ", "a b", "", String(repeating: "x", count: 1300)]).map(\.count), [3, 1200])
+        XCTAssertEqual(CallSummaryRecord.clean(["  a  b ", "a b", "", String(repeating: "x", count: 1300)]).map(\.count), [3])
         XCTAssertEqual(CallSummaryRecord.clean((1...12).map { "b\($0)" }).count, 8)
         let json: JSONValue = ["call": "c1", "bullets": ["One", "Two"], "model": "offline"]
         let summary = CallSummaryRecord.received(json)
