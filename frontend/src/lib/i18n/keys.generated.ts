@@ -4728,6 +4728,7 @@ export interface MessageParams {
   "requests.catalogPhoto": { "title": string | number };
   "requests.catalogRemoval": undefined;
   "requests.catalogRemovalIntro": undefined;
+  "requests.catalogRemovalReceived": undefined;
   "requests.communityGuidelines": undefined;
   "requests.composerHint": { "name": string | number; "count": string | number };
   "requests.composerTextOnly": undefined;

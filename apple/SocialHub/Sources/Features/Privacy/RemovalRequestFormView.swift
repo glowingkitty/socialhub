@@ -58,7 +58,9 @@ struct RemovalRequestFormView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(RemovalRequestCopy.receivedTitle).font(.lexend(18, .bold)).foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text(RemovalRequestCopy.receivedBody).font(.lexend(15)).foregroundStyle(theme.ink)
+                Text(request.target != nil && request.email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                     ? L10n.Requests.catalogRemovalReceived : RemovalRequestCopy.receivedBody)
+                    .font(.lexend(15)).foregroundStyle(theme.ink)
                 Text(RemovalRequestCopy.reference(receipt.id)).font(.lexend(15, .semibold)).foregroundStyle(theme.ink)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("removal-reference")

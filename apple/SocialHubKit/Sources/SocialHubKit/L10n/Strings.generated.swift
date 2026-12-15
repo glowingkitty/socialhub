@@ -9471,6 +9471,8 @@ extension L10n {
         public static var catalogRemoval: String { L10n.string("requests.catalogRemoval", "Request removal") }
         /// A person will review your request. The listing stays visible during review.
         public static var catalogRemovalIntro: String { L10n.string("requests.catalogRemovalIntro", "A person will review your request. The listing stays visible during review.") }
+        /// A person will review your request.
+        public static var catalogRemovalReceived: String { L10n.string("requests.catalogRemovalReceived", "A person will review your request.") }
         /// Community Guidelines
         public static var communityGuidelines: String { L10n.string("requests.communityGuidelines", "Community Guidelines") }
         /// {name} hasn’t met you yet: your first message goes as a request (text only, up to {count} characters).

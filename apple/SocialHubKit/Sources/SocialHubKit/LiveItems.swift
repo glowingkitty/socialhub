@@ -200,7 +200,7 @@ extension LiveSession {
             : personId.hasPrefix(LiveMirror.personPrefix) ? String(personId.dropFirst(LiveMirror.personPrefix.count)) : nil
         guard let author else { return [] }
         let result = try await call("author_items", ["id": .string(author), "kind": "project"])
-        let found: [Project] = (result["items"].array ?? []).compactMap(liveProject)
+        let found = (result["items"].array ?? []).compactMap { liveProject($0) }
         projects[personId] = found
         onChange?()
         return found

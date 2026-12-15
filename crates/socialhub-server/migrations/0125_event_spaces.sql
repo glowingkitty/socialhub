@@ -9,8 +9,10 @@ CREATE FUNCTION space_osm_identity(source_url TEXT) RETURNS TEXT LANGUAGE sql IM
     SELECT (regexp_match(source_url, '^https://(?:www[.])?openstreetmap[.]org/((?:node|way|relation)/[1-9][0-9]*)/?$'))[1]
 $$;
 
-CREATE FUNCTION space_match_text(value TEXT) RETURNS TEXT LANGUAGE sql IMMUTABLE AS $$
-    SELECT NULLIF(regexp_replace(lower(normalize(value, NFKC)), '[^[:alnum:]]', '', 'g'), '')
+CREATE FUNCTION space_match_text(value TEXT) RETURNS TEXT LANGUAGE sql STABLE AS $$
+    SELECT NULLIF(regexp_replace(lower(
+        CASE WHEN current_setting('server_encoding') = 'UTF8' THEN normalize(value, NFKC) ELSE value END
+    ), '[^[:alnum:]]', '', 'g'), '')
 $$;
 
 -- Require a unique match within 75 m. Exact identifiers outrank text and distance.

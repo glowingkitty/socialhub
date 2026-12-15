@@ -147,5 +147,6 @@
   "removalReasonCopyright": "Copyright of an image",
   "removalReasonOtherCatalog": "Other",
   "removalEmailOptional": "Contact email (optional)",
+  "catalogRemovalReceived": "A person will review your request.",
   "catalogRemovalIntro": "A person will review your request. The listing stays visible during review."
 }

@@ -83420,6 +83420,23 @@
         }
       }
     },
+    "requests.catalogRemovalReceived": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A person will review your request."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Person prüft deinen Antrag."
+          }
+        }
+      }
+    },
     "requests.communityGuidelines": {
       "extractionState": "manual",
       "localizations": {

@@ -80,9 +80,9 @@ export default function RemovalRequestForm({ submit, target, receipt: initial }:
       <section className="removal-request" data-component="RemovalRequestForm" data-step="received">
         <div className="removal-receipt" role="status">
           <h2>{t("requests.removalReceivedTitle")}</h2>
-          <p>{t("requests.removalReceivedBody")}</p>
+          <p>{t(target && !email.trim() ? "requests.catalogRemovalReceived" : "requests.removalReceivedBody")}</p>
           <p className="removal-reference">{t("requests.removalReferenceLabel")} <span data-reference>{receipt.id}</span></p>
-          {(!target || email) && <p className="removal-hint">{t("requests.removalEmailed")}</p>}
+          {(!target || email.trim()) && <p className="removal-hint">{t("requests.removalEmailed")}</p>}
         </div>
         {!target && <button type="button" className="button" onClick={() => {
           setReceipt(null);
