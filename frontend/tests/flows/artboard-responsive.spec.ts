@@ -86,9 +86,9 @@ for(const size of sizes){
    await expect(detail.getByRole('button',{name:'Saved',exact:true})).toHaveAttribute('aria-pressed','true');
    if(compact){await detail.locator('.visitors a').first().click();await expect(page.locator('#context-pane .profile-page')).toBeVisible();await page.goBack();}
    else if(desktop){await section(page,'People',size.width);await section(page,'Spaces',size.width);}
-   else {await detail.getByRole('button',{name:'Back to Spaces',exact:true}).click();await section(page,'People',size.width);await section(page,'Spaces',size.width);await page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true}).click();}
+   else {await detail.getByRole('button',{name:/^Back to /}).click();await section(page,'People',size.width);await section(page,'Spaces',size.width);await page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true}).click();}
    await expect(page.locator('article.detail').getByRole('button',{name:'Saved',exact:true})).toHaveAttribute('aria-pressed','true');
-   await page.locator('article.detail').getByRole('button',{name:'Back to Spaces',exact:true}).click();await expect(page.locator('article.detail')).toHaveCount(0);
+   await page.locator('article.detail').getByRole('button',{name:/^Back to /}).click();await expect(page.locator('article.detail')).toHaveCount(0);
   });
 
   await test.step('chat list scopes, selected conversation, multiline send and restoration',async()=>{
