@@ -4,7 +4,7 @@
 //   the password; "Create account" upgrades the guest identity in place and keeps its data,
 //   including the private name entered as a guest.
 // - privateProfile: the private name (prefilled from the guest phase, editable, required) and the
-//   optional private photo (face and AI checks).
+//   required private photo (face and AI checks).
 // - publicPhoto: the optional public photo (AI check).
 // - background: the optional private and public profile backgrounds (same checks, no face;
 //   ProfileBackgrounds.swift).

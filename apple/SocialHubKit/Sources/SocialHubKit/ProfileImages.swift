@@ -57,7 +57,7 @@ public enum ProfileImageCopy {
     public static var remove: String { L10n.Common.remove }
     public static var guidelinesLink: String { L10n.Profile.guidelinesLink }
 
-    // Signup steps: 1 is the private name (required) with the optional private photo
+    // Signup steps: 1 is the private name (required) with the required private photo
     // (PrivateName.swift), 2 the optional public photo.
     public static func stepTitle(_ kind: ProfileImageKind) -> String {
         kind == .private ? PrivateName.stepTitle : L10n.Profile.stepTitlePublic

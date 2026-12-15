@@ -20,7 +20,7 @@ public enum PrivateName {
     public static var missing: String { L10n.Profile.privateNameMissing }
     public static var tooLong: String { L10n.Profile.privateNameTooLong(max: maxLength) }
 
-    /// Signup step 1 ("Introduce yourself"): the name with the optional private photo.
+    /// Signup step 1 ("Introduce yourself"): the name with the required private photo.
     public static var stepTitle: String { L10n.Profile.stepTitlePrivate }
     public static var stepLead: String { L10n.Profile.stepLeadPrivate }
     public static var stepProgress: String {

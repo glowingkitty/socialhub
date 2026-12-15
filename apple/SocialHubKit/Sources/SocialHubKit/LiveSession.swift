@@ -342,7 +342,7 @@ public final class LiveSession {
     @ObservationIgnored public var groupPhotoEvidence: ((PreparedProfilePhoto) async throws -> JSONValue?)?
     /// Called after a private picture upload with what happened to the badge.
     @ObservationIgnored public var onPictureReplaced: ((PictureVerification) -> Void)?
-    /// After a new signup: the optional private, then public, photo step (nil: none open).
+    /// After a new signup: the required private photo, then the optional public photo (nil: none open).
     public var signupPhotoStep: ProfileImageKind?
     /// After the photo steps of a new signup: the optional backgrounds step (step 3 of 4).
     public var signupBackgroundStep = false

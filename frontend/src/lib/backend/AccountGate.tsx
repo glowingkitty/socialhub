@@ -361,7 +361,7 @@ function SignUp() {
 
 /**
  * One signup step, wired to the core: the private name (required, saved end-to-end encrypted in
- * the private profile) with the optional private photo, then the optional public photo (each
+ * the private profile) with the required private photo, then the optional public photo (each
  * photo is checked once, then saved).
  */
 function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () => void }) {

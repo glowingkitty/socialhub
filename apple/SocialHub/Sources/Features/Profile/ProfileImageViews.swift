@@ -1,6 +1,6 @@
 // Profile images (signed-up accounts only): the picker for one image (round preview on the
 // left; title, status, rejection, actions and note on the right), the signup steps right after
-// a NEW signup ("Introduce yourself": the required private name with the optional private photo,
+// a NEW signup ("Introduce yourself": the required private name with the required private photo,
 // then the optional "Add a public photo"), the account's Edit profile sheet with the username,
 // the private name (PrivateNameViews.swift) and both pickers, and the views that draw a stored picture
 // by its "profile-image:<key>" path (avatars crop it to a circle). Photos come from the system
