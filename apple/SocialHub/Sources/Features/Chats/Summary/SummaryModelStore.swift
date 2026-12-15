@@ -43,9 +43,14 @@ final class SummaryModelStore {
 
     private init() {
         #if targetEnvironment(simulator)
-        supported = ProcessInfo.processInfo.arguments.contains("-SHTestSummaryDownload")
+        let supportsModel = false
         #else
-        supported = MTLCreateSystemDefaultDevice() != nil && ProcessInfo.processInfo.physicalMemory >= 5_000_000_000
+        let supportsModel = MTLCreateSystemDefaultDevice() != nil && ProcessInfo.processInfo.physicalMemory >= 5_000_000_000
+        #endif
+        #if DEBUG
+        supported = supportsModel || ProcessInfo.processInfo.arguments.contains("-SHTestSummaryDownload")
+        #else
+        supported = supportsModel
         #endif
         if let url = Bundle.main.url(forResource: "SummaryModels", withExtension: "json"),
            let data = try? Data(contentsOf: url),

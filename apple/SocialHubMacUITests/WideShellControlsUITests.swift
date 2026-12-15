@@ -13,6 +13,22 @@ final class WideShellControlsUITests: XCTestCase {
         add(screenshot)
     }
 
+    func testLocalSummarySettingsStartOff() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light",
+                               "-SHTestSummaryDownload", "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        let menu = app.buttons["open-menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        menu.click()
+        app.buttons["settings-group-ai"].click()
+        let off = app.buttons["summary-model-off"]
+        XCTAssertTrue(off.waitForExistence(timeout: 5))
+        XCTAssertTrue(off.isSelected)
+        XCTAssertTrue(app.buttons["summary-model-download-qwen3.5-2b"].exists)
+        snapshot(app.windows.firstMatch, "mac-light-settings-summary-model")
+    }
+
     func testPrivacyPolicyExplainsPublicHashMatching() {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light"]

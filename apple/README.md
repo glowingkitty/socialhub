@@ -4301,6 +4301,14 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
 ## Pending web changes
 
+- AI summary settings show a device-specific provider list. Apple offers the pinned local downloads
+  and their management controls. The web controls the browser-managed Summarizer and displays
+  synced native model attribution. The web does not install the Apple GGUF models. Compare
+  `settings-summary-model`, `chat-voice-summary-full` and the call-card screenshots after hosted
+  iPhone, iPad and Mac checks. Native hardware results are tracked in the
+  [local summary model report](../docs/reports/local-summary-models.md).
+
+
 - Space photo and removal parity. Apple and web consume the same venue links, photo credits,
   event cover fallback and notice endpoint. Apple shows credit in the detail view. Web also
   shows it on the catalog card. Follow-up defect: add credit to the Apple card and compare the
