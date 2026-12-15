@@ -1452,7 +1452,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
 }
 
 /** Chats whose history this tab already showed from the encrypted journal (docs/specs/offline.md). */
-const locallyReadChats = new Set<string>();
+const localReads = new WeakMap<Conversation, Promise<boolean>>();
 
 // Only the primary Rust session can project the one-time attachment currently open in this tab.
 let openOnceChat: string | null = null;
@@ -1516,7 +1516,7 @@ async function localMessagePage(query: PageQuery): Promise<ChatMessage[]> {
       performance.mark("socialhub:chat-page:device");
       performance.mark(cached ? "socialhub:chat-page:sealed" : "socialhub:chat-page:journal");
       if (!cached && rows.length && query.limit === 40 && !query.around && !query.after && !query.before &&
-          !query.pinned && query.unreadAfter === undefined && !query.related && query.search === undefined) {
+          !query.pinned && query.unreadAfter === undefined && !query.unreadFromDevice && !query.related && query.search === undefined) {
         // The cold read was already delivered. Fill the next-open cache on the writer's queue.
         void core<boolean>("warm_chat_page", { id: query.id, epoch, account }).then(saved => {
           if (saved) performance.mark("socialhub:chat-page:primed");
@@ -1529,20 +1529,31 @@ async function localMessagePage(query: PageQuery): Promise<ChatMessage[]> {
 }
 
 /** The history this device already decrypted, without the network: at once and offline. */
-async function readLocalChat(chat: Conversation) {
-  if (loadedChats.has(chat.id) || locallyReadChats.has(chat.id)) return;
-  locallyReadChats.add(chat.id);
-  const list = await localMessagePage({ id: chat.id, limit: 40 }).catch(() => [] as ChatMessage[]);
-  if (!list.length || loadedChats.has(chat.id)) return;
-  chat.hasOlder = list.length === 40;
-  const sending = chat.messages.filter((message) => message.upload);
-  chat.messages = [...chatMessagesFrom(list, chat), ...sending];
+function readLocalChat(id: string): Promise<boolean> {
+  const chat = demo.conversations.find(entry => entry.id === id);
+  if (!chat) return Promise.resolve(false);
+  if (loadedChats.has(id)) return Promise.resolve(true);
+  const pending = localReads.get(chat);
+  if (pending) return pending;
+  const read = localMessagePage({ id, limit: 40 }).then(list => {
+    if (loadedChats.has(id)) return true;
+    if (!list.length) return false;
+    chat.hasOlder = list.length === 40;
+    const sending = chat.messages.filter(message => message.upload);
+    chat.messages = [...chatMessagesFrom(list, chat), ...sending];
+    return true;
+  }).catch(() => {
+    localReads.delete(chat);
+    return false;
+  });
+  localReads.set(chat, read);
+  return read;
 }
 
 async function readChat(id: string) {
   const chat = demo.conversations.find((entry) => entry.id === id);
   if (!chat) return;
-  await readLocalChat(chat);
+  await readLocalChat(id);
   // Periodically enroll new devices and reconcile group membership while the chat is open.
   const now = Date.now();
   if (now - (lastChatMaintenance.get(id) ?? 0) >= 30_000) {
@@ -3147,6 +3158,7 @@ const realBackend: Backend = {
       if (session.phase !== "signed_in") return;
       await core("chat_mute", { id, until });
     },
+    readLocal: readLocalChat,
     read: readChat,
     async page(id, query) {
       const chat = demo.conversations.find(entry => entry.id === id);
@@ -3748,7 +3760,7 @@ function listSignature() {
     demo.conversations.filter((chat) => !chat.request).map((chat) => {
       const last = lastPreviewMessage(chat.messages, false);
       return [chat.id, chat.title, chat.personIds, chat.unread, chat.pinned, chat.archived, chat.mutedUntil, chat.reminder,
-        chat.waitingSince, chat.lastActivityAt, chat.listSequence, chat.group?.name, chat.group?.photo, last?.id, last?.text, last?.deleted,
+        chat.waitingSince, chat.lastActivityAt, chat.listSequence, chat.deviceReadThrough, chat.group?.name, chat.group?.photo, last?.id, last?.text, last?.deleted,
         last?.attachment, last?.media?.map((m, index) => [m.kind, m.filename, m.duration,
           m.transcript?.text ?? (m.kind === "audio" ? savedVoiceTranscript(chat.id, last.id, index)?.text : undefined)])];
     }),

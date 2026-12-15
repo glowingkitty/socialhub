@@ -442,7 +442,7 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
   }
   const args = m.args as (PageQuery & { local?: boolean; search?: string }) | undefined;
   const query = m.op === "chat_messages" && args?.limit && args.limit <= 40 && args.search === undefined ? args : undefined;
-  if (query?.limit === 40 && !query.around && !query.after && !query.before && !query.pinned && query.unreadAfter === undefined && !query.related) {
+  if (query?.limit === 40 && !query.around && !query.after && !query.before && !query.pinned && query.unreadAfter === undefined && !query.unreadFromDevice && !query.related) {
     recentChat = { id: query.id, limit: query.limit };
   }
   const previous = revision;

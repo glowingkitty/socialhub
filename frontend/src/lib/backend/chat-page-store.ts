@@ -1,6 +1,6 @@
 /** Durable materialized pages of the local Rust projection. Journal commits and page invalidation
  * share a transaction. The database index contains only opaque digests of account and cursor IDs. */
-export type PageQuery = { id: string; limit: number; before?: string; after?: string; around?: string; pinned?: boolean; unreadAfter?: number; search?: string; related?: string[] };
+export type PageQuery = { id: string; limit: number; before?: string; after?: string; around?: string; pinned?: boolean; unreadAfter?: number; unreadFromDevice?: boolean; search?: string; related?: string[] };
 export type Projection = { rows: unknown[]; validUntil: number | null; account: string };
 export type SealedPage = { iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer };
 export const PAGE_REVISION = "chat-page-revision";
@@ -51,7 +51,8 @@ export async function loadWriterJournal(): Promise<string | undefined> {
 
 export async function pageSlot(account: string, query: PageQuery) {
   const descriptor = JSON.stringify([account, query.id, query.limit, query.before ?? null,
-    query.after ?? null, query.around ?? null, query.pinned === true, query.unreadAfter ?? null, query.search ?? null, query.related ?? null]);
+    query.after ?? null, query.around ?? null, query.pinned === true, query.unreadAfter ?? null, query.search ?? null, query.related ?? null,
+    ...(query.unreadFromDevice ? ["unreadFromDevice"] : [])]);
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(descriptor)));
   return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
 }

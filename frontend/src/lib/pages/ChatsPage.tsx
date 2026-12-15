@@ -5,7 +5,7 @@ import { appendFixtureMessage } from "#lib/fixture-messages";
 import { matchesSearch } from "#lib/search-text";
 import { chatMeetingLine, chatMetAt } from "#lib/chat-met";
 import { backend, REAL_BACKEND } from "#lib/backend";
-import { friendlyError } from "#lib/backend/errors";
+import { errorCode, friendlyError } from "#lib/backend/errors";
 import { setChatMute } from "#lib/notification-settings";
 import FilterPanel from "#lib/components/FilterPanel";
 import { CHAT_WHO, activeChatFilters, chatFilter, chatFilterLabel, chatMatches } from "#lib/chat-filter";
@@ -122,7 +122,7 @@ import { formatTime } from "#lib/i18n/format";
 import { senderColorSlots } from "#lib/message-presentation";
 import { chatCandidates } from "#lib/chat-candidates";
 import { encryptionSentence, UPGRADE_HINT } from "#lib/encryption-label";
-import { chatListLoading } from "#lib/chat-list-status";
+import { chatListLoading, chatListStatus } from "#lib/chat-list-status";
 import ChatListSkeleton from "#lib/components/ChatListSkeleton";
 import MessageStatus from "#lib/components/MessageStatus";
 import { receiptLabel } from "#lib/chat-receipts";
@@ -420,6 +420,7 @@ export default function ChatsPage({
   }
 
   function select(id: string) {
+    if (id && !id.startsWith(REQUEST_CHAT_PREFIX)) void remoteChats?.readLocal?.(id);
     state.chatInfo = false;
     if (inShell || panel) {
       if (id) openPanel({ kind: "chat", id });
@@ -436,7 +437,7 @@ export default function ChatsPage({
     if (existing) {
       select(existing.id);
     } else if (remoteChats) {
-      void remoteChats.create(person.id).then(select, (error: Error) => notify(error.message));
+      void remoteChats.create(person.id).then(select, (error: Error) => notify(friendlyError(error)));
     } else {
       startChat(person);
       select(demo.selectedChat);
@@ -508,7 +509,7 @@ export default function ChatsPage({
       if (!sendingText.delete(id)) return;
       // Only if the server's copy isn't here yet (a poll may have brought it already).
       if (chat.messages.find((m) => m.id === id)?.upload) patch({ phase: "sent", done: 0, total: 0 });
-      void remoteChats.read(job.chatId).catch((error: Error) => notify(error.message));
+      void remoteChats.read(job.chatId).catch((error: Error) => notify(friendlyError(error)));
     } catch (error) {
       if (!sendingText.has(id)) return;
       const reason = friendlyError(error, (error as Error).message);
@@ -540,7 +541,7 @@ export default function ChatsPage({
     try {
       fileItems = others.map(prepareChatFile);
     } catch (error) {
-      notify((error as Error).message);
+      notify(friendlyError(error));
       throw error;
     }
     await sendItems(text, media, prepared, fileItems, expiry, state.reply?.id);
@@ -587,7 +588,7 @@ export default function ChatsPage({
       if (!chat.messages.some(({ id }) => id === pending.id)) return;
       removePending(chat, pending);
 
-      notify((error as Error).message || t("chats.mediaPrepareError"));
+      notify(friendlyError(error, t("chats.mediaPrepareError")));
       throw error;
     }
     if (!chat.messages.some(({ id }) => id === pending.id)) return;
@@ -665,9 +666,15 @@ export default function ChatsPage({
     return () => window.clearInterval(tick);
   }, [remoteChats]);
 
+  function reportRefreshError(error: unknown) {
+    const cached = chatListStatus.fromCache || demo.conversations.some(chat => !chat.request);
+    if (cached && errorCode(error).includes("transport_failed")) return;
+    notify(friendlyError(error));
+  }
+
   useEffect(() => {
     if (panel) return;
-    void backend().refreshPeople?.().catch((error: Error) => notify(error.message));
+    void backend().refreshPeople?.().catch(reportRefreshError);
   }, [panel]);
 
   const chatId = selected?.id;
@@ -688,8 +695,8 @@ export default function ChatsPage({
       : incoming.find((message) => message.sequence !== undefined && message.sequence > cursor);
     let first = sequenced ?? (chat.unread > 0 && incoming.length
       ? incoming.at(-Math.min(chat.unread, incoming.length)) : undefined);
-    if (remoteChats?.page && cursor !== undefined && chat.hasOlder && (chat.messages[0]?.sequence ?? 0) > cursor) {
-      const match = await remoteChats.page(chat.id, { unreadAfter: cursor, limit: 1 }).catch(() => undefined);
+    if (remoteChats?.page && chat.hasOlder && (cursor === undefined ? chat.unread > 0 : (chat.messages[0]?.sequence ?? 0) > cursor)) {
+      const match = await remoteChats.page(chat.id, { ...(cursor === undefined ? { unreadFromDevice: true } : { unreadAfter: cursor }), limit: 1 }).catch(() => undefined);
       if (openingChat.current !== chat.id) return;
       if (match) first = match[0];
     }
@@ -959,6 +966,11 @@ export default function ChatsPage({
       try {
         // A request chat (lib/request-chats.ts) is not on the server until it is accepted.
         if (chatId && !chatId.startsWith(REQUEST_CHAT_PREFIX)) {
+          const local = await remoteChats.readLocal?.(chatId);
+          if (!active) return;
+          const cached = local && demo.conversations.find(chat => chat.id === chatId);
+          if (cached && (cached.unread || cached.deviceReadThrough !== undefined)) await captureUnread(cached);
+          if (!active) return;
           await remoteChats.read(chatId);
           // Open and on screen: read up to the newest message (a read receipt only while read
           // receipts are on for everyone in the chat; docs/specs/chat-receipts.md).
@@ -972,7 +984,7 @@ export default function ChatsPage({
         // An accepted request hands over once its real chat has arrived.
         syncRequestChats();
       } catch (error) {
-        if (active) notify((error as Error).message);
+        if (active) reportRefreshError(error);
       } finally {
         busy = false;
       }
@@ -1722,7 +1734,7 @@ export default function ChatsPage({
                       {message.attachment && remoteChats ? (
                         <button className="button outline" onClick={() => {
                           void remoteChats.download(selected.id, message.id, message.attachment!)
-                            .catch((error: Error) => notify(error.message));
+                            .catch((error: Error) => notify(friendlyError(error)));
                         }}>{t("chats.download", { file: message.attachment })}</button>
                       ) : null}
                       {message.expiry?.status === "opened" && message.expiry.policy.kind === "timed" &&

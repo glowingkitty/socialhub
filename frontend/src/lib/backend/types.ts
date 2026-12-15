@@ -266,9 +266,11 @@ export interface ChatBackend {
    * (core `message_summary_record` / `call_summary_record`); then the chat is read again.
    */
   shareSummary?(chatId: string, summary: SharedSummaryRecord): Promise<void>;
+  /** Starts only the local encrypted read, allowing navigation and disk access to overlap. */
+  readLocal?(id: string): Promise<boolean>;
   read(id: string): Promise<void>;
   /** A bounded, ascending page from this device's encrypted journal, available offline. */
-  page?(id: string, query: { before?: string; after?: string; around?: string; pinned?: boolean; unreadAfter?: number; related?: string[]; limit: number }): Promise<import("../types").Message[]>;
+  page?(id: string, query: { before?: string; after?: string; around?: string; pinned?: boolean; unreadAfter?: number; unreadFromDevice?: boolean; related?: string[]; limit: number }): Promise<import("../types").Message[]>;
   /** `messageId`: the local bubble's id (a UUID v4); the sent message keeps it (docs/specs/chat-sending.md). */
   send(id: string, text: string, file?: File, replyTo?: string, preview?: import("../types").LinkPreview, mentions?: import("../types").MessageMention[], messageId?: string, signal?: AbortSignal, pictureReply?: PictureReply,
     /** A shared post, event, space or project (docs/specs/chat-shared-items.md). */
