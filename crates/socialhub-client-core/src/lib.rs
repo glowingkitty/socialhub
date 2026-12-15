@@ -2218,29 +2218,53 @@ impl<T: Transport> Client<T> {
         {
             return Ok(());
         }
-        let messages = self.state["history"][chat_id]
-            .as_array()
-            .cloned()
-            .unwrap_or_default();
-        let mut by_id: BTreeMap<String, Value> = messages
-            .into_iter()
-            .map(|m| Ok((text(&m["id"])?.to_owned(), m)))
-            .collect::<Result<_>>()?;
         // Someone cleared the chat for everyone: this device drops what came before, for good.
         // A clear of messages this device already deleted is no news (no line either).
         let cleared = chat_clear::cleared_through(&message);
         if cleared.is_some_and(|through| through <= self.deleted_through(chat_id)) {
             return Ok(());
         }
-        by_id.insert(text(&message["id"])?.into(), message);
-        let mut messages: Vec<Value> = by_id.into_values().collect();
-        messages.sort_by_key(|m| m["sequence"].as_u64().unwrap_or(0));
-        if let Some(through) = cleared {
-            self.state["deleted_chats"][chat_id] = json!(through);
-            messages.retain(|m| m["sequence"].as_u64().is_some_and(|seq| seq > through));
+        let id = text(&message["id"])?;
+        let seq = message["sequence"].as_u64().unwrap_or(0);
+        let history = &mut self.state["history"][chat_id];
+        if history.is_null() {
+            *history = Value::Array(Vec::new());
         }
-        self.history_indexes.remove(chat_id);
-        self.state["history"][chat_id] = Value::Array(messages);
+        let rows = history.as_array_mut().context("invalid_history")?;
+        let index = self
+            .history_indexes
+            .entry(chat_id.into())
+            .or_insert_with(|| chat_messages::HistoryIndex::build(rows));
+        if cleared.is_none()
+            && !index.contains(id)
+            && rows
+                .last()
+                .is_none_or(|m| m["sequence"].as_u64().unwrap_or(0) < seq)
+        {
+            index.append(rows.len(), &message);
+            rows.push(message);
+        } else {
+            let existing = rows.iter().position(|row| row["id"] == id);
+            if existing.is_some_and(|i| rows[i] == message) && cleared.is_none() {
+                self.prune_expired(chat_id);
+                return Ok(());
+            }
+            if let Some(i) = existing {
+                rows.remove(i);
+            }
+            let at = rows.partition_point(|other| {
+                (
+                    other["sequence"].as_u64().unwrap_or(0),
+                    other["id"].as_str().unwrap_or(""),
+                ) < (seq, id)
+            });
+            rows.insert(at, message);
+            if let Some(through) = cleared {
+                rows.retain(|m| m["sequence"].as_u64().is_some_and(|seq| seq > through));
+                self.state["deleted_chats"][chat_id] = json!(through);
+            }
+            self.history_indexes.remove(chat_id);
+        }
         // Disappearing messages: one whose time is up is never kept.
         self.prune_expired(chat_id);
         Ok(())

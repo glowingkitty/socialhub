@@ -108,6 +108,13 @@ impl<T: Transport> Client<T> {
     /// Leave out stored messages whose time is up.
     pub(crate) fn prune_expired(&mut self, chat: &str) {
         let now = (self.wall_clock)();
+        if self
+            .history_indexes
+            .get(chat)
+            .is_some_and(|index| index.earliest_expiry.is_none_or(|end| end > now))
+        {
+            return;
+        }
         if let Some(messages) = self.state["history"][chat].as_array_mut() {
             let previous = messages.len();
             messages.retain(|m| !expired(m, now));
@@ -163,11 +170,15 @@ impl<T: Transport> Client<T> {
     /// `{"seconds":N,"can_change":bool}` for a chat, after syncing it.
     pub fn chat_disappearing(&mut self, chat: &str) -> Result<Value> {
         self.sync_chat(chat)?;
-        let me = self.account["id"].as_str().unwrap_or_default().to_owned();
-        Ok(json!({
+        Ok(self.local_chat_disappearing(chat))
+    }
+
+    pub fn local_chat_disappearing(&self, chat: &str) -> Value {
+        let me = self.account["id"].as_str().unwrap_or_default();
+        json!({
             "seconds": self.disappearing_seconds(chat),
-            "can_change": may_change(&self.state["chat_roles"][chat], &me),
-        }))
+            "can_change": may_change(&self.state["chat_roles"][chat], me),
+        })
     }
 
     /// Change a chat's timer (`0` for Off): sends the change as a system line to everyone.

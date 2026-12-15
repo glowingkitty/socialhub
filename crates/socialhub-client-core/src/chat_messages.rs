@@ -366,50 +366,59 @@ pub(crate) struct HistoryIndex {
     controls: BTreeMap<String, Vec<usize>>,
     clears: Vec<usize>,
     has_timed_controls: bool,
+    pub(crate) earliest_expiry: Option<u64>,
+    // IDs of controls are also needed to deduplicate replayed packets.
+    control_ids: std::collections::BTreeSet<String>,
 }
 
 impl HistoryIndex {
     pub(crate) fn build(history: &[Value]) -> Self {
         let mut index = Self::default();
         for (offset, event) in history.iter().enumerate() {
-            let control = &event["body"]["control"];
-            index.has_timed_controls |=
-                !control.is_null() && disappearing::expires_at_ms(event).is_some();
-            if control.is_null() {
-                if let Some(id) = event["id"].as_str() {
-                    index.ids.insert(id.to_owned(), index.rows.len());
-                    index.rows.push(offset);
-                    index
-                        .sequences
-                        .push(event["sequence"].as_u64().unwrap_or(0));
-                }
-            } else if control["kind"] == "clear" {
-                index.clears.push(offset);
-            } else if let Some(id) = control["message"].as_str() {
-                if control["kind"] == "pin" {
-                    index.pin_targets.insert(id.to_owned());
-                }
-                index
-                    .controls
-                    .entry(id.to_owned())
-                    .or_default()
-                    .push(offset);
-            } else if control["kind"] == "hide" {
-                for id in control["messages"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str)
-                {
-                    index
-                        .controls
-                        .entry(id.to_owned())
-                        .or_default()
-                        .push(offset);
-                }
-            }
+            index.append(offset, event);
         }
         index
+    }
+
+    pub(crate) fn contains(&self, id: &str) -> bool {
+        self.ids.contains_key(id) || self.control_ids.contains(id)
+    }
+
+    pub(crate) fn append(&mut self, offset: usize, event: &Value) {
+        let control = &event["body"]["control"];
+        if let Some(end) = disappearing::expires_at_ms(event) {
+            self.earliest_expiry = Some(self.earliest_expiry.map_or(end, |old| old.min(end)));
+        }
+        if !control.is_null() {
+            if let Some(id) = event["id"].as_str() {
+                self.control_ids.insert(id.to_owned());
+            }
+        }
+        self.has_timed_controls |=
+            !control.is_null() && disappearing::expires_at_ms(event).is_some();
+        if control.is_null() {
+            if let Some(id) = event["id"].as_str() {
+                self.ids.insert(id.to_owned(), self.rows.len());
+                self.rows.push(offset);
+                self.sequences.push(event["sequence"].as_u64().unwrap_or(0));
+            }
+        } else if control["kind"] == "clear" {
+            self.clears.push(offset);
+        } else if let Some(id) = control["message"].as_str() {
+            if control["kind"] == "pin" {
+                self.pin_targets.insert(id.to_owned());
+            }
+            self.controls.entry(id.to_owned()).or_default().push(offset);
+        } else if control["kind"] == "hide" {
+            for id in control["messages"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+            {
+                self.controls.entry(id.to_owned()).or_default().push(offset);
+            }
+        }
     }
 }
 
@@ -417,7 +426,7 @@ impl<T: Transport> Client<T> {
     /// Last safe time for reusing this projected page from the same durable journal revision.
     /// Volatile media and expiring control packets always require a fresh projection.
     pub fn chat_page_cache_deadline(&self, chat: &str, rows: &Value) -> Option<u64> {
-        if self.history_indexes.get(chat)?.has_timed_controls {
+        if self.sealed_history.is_some() || self.history_indexes.get(chat)?.has_timed_controls {
             return None;
         }
         let now = (self.wall_clock)();

@@ -1560,6 +1560,7 @@ impl<T: Transport + Clone> Session<T> {
             "group_info" => self.authed(|c| c.group_info(arg(args, "id")?))?,
             // Disappearing messages (docs/specs/disappearing-messages.md): the chat's timer
             // `{seconds, can_change}`, and changing it (0 = Off; admins only in groups).
+            "chat_disappearing" if args["local"] == true => { self.signed_in()?; self.client.local_chat_disappearing(arg(args,"chat")?) }
             "chat_disappearing" => self.authed(|c| c.chat_disappearing(arg(args, "chat")?))?,
             "set_chat_disappearing" => {
                 let seconds = args["seconds"]

@@ -50,7 +50,9 @@ impl SealedHistory {
     ) -> Result<Self> {
         let mut ranges = BTreeMap::new();
         let mut count = 0;
-        for (chat, info) in directory.chats {
+        let mut chats: Vec<_> = directory.chats.into_iter().collect();
+        chats.sort_by_key(|(_, info)| info.start);
+        for (chat, info) in chats {
             ensure!(
                 info.start == count
                     && info.ends.first().is_some_and(|end| *end > 0)
