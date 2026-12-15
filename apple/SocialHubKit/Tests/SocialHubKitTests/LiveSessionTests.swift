@@ -632,7 +632,7 @@ final class LiveSessionTests: XCTestCase {
         let link = try XCTUnwrap(InviteLinks.parse(url))
         let inviter = try await session.inspectContactInvite(link)
         XCTAssertEqual(inviter.name, "Marco")
-        XCTAssertEqual(inviter.photo?.path, "/people/inviter/profile-image")
+        XCTAssertEqual(inviter.photo?.path, "/api/people/inviter/profile-image")
         XCTAssertEqual(bridge.args(of: "contact_invite_create"), ["contact_id": "imported"])
         XCTAssertNil(bridge.args(of: "contact_invite_redeem"))
         try await session.redeemContactInvite(link)
