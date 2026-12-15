@@ -53,7 +53,7 @@ import { flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
 import type { EventItem, SpaceItem } from "#lib/types";
-import { avatarSrc, mediaOff, picturePlaceholder, pictureSrc } from "#lib/media";
+import { avatarSrc, catalogPhotosOff, picturePlaceholder, pictureSrc } from "#lib/media";
 import { gatheringEmptyText } from "#lib/empty-states";
 import { OfflineBanner } from "../components/OfflineBanner";
 import { connectivity, offlineFeed } from "../offline";
@@ -241,7 +241,7 @@ export default function SpacesPage({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  <SpacePhotos key={selected.id} title={selected.title} photos={mediaOff ? [] : selected.photos ?? []}
+                  <SpacePhotos key={selected.id} title={selected.title} photos={catalogPhotosOff ? [] : selected.photos ?? []}
                     fallback={<img
                       src={selected.image ? pictureSrc(`space/${selected.id}`, selected.image) : picturePlaceholder(`space/${selected.id}`)}
                       alt={selected.title}

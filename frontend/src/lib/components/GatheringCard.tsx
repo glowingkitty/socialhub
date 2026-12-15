@@ -9,7 +9,7 @@ import { useStore } from "#lib/store";
 import "./GatheringCard.css";
 import type { EventItem, SpaceItem } from "#lib/types";
 import { personById } from "#lib/demo";
-import { avatarSrc, mediaOff, picturePlaceholder, pictureSrc } from "#lib/media";
+import { avatarSrc, catalogPhotosOff, picturePlaceholder, pictureSrc } from "#lib/media";
 import { API_URL } from "#lib/backend/mode";
 import { postMedia } from "#lib/demo-post-store";
 import MediaBadges from "./MediaBadges";
@@ -41,7 +41,7 @@ export default function GatheringCard(props: Props) {
     ? `${API_URL}/public/map-images/${kind}/${encodeURIComponent(item.id)}`
     : undefined;
   const [failedSources, setFailedSources] = useState<string[]>([]);
-  const photo = !mediaOff ? item.photos?.[0] : undefined;
+  const photo = !catalogPhotosOff ? item.photos?.[0] : undefined;
   const photoSrc = photo && spacePhotoUrl(photo);
   const source = [cover, photoSrc, snapshot].find((url) => url && !failedSources.includes(url));
   const showSnapshot = !!source && source === snapshot;

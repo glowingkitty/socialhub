@@ -1,6 +1,6 @@
 import CatalogRemoval from "#lib/components/CatalogRemoval";
 import SpacePhotos from "#lib/components/SpacePhotos";
-import { mediaOff } from "#lib/media";
+import { catalogPhotosOff } from "#lib/media";
 import { API_URL } from "#lib/backend/mode";
 import { congressEvents } from "#lib/conference-schedule";
 import EventSchedule from "#lib/components/EventSchedule";
@@ -112,7 +112,7 @@ export default function EventsPage({
     : [];
   const familiar = selected ? (selected.rsvp ? selected.rsvp.connectionsGoing.map((p) => p.id) : selected.attendees) : [];
   const cover = selected ? (selected.cover ? postMedia({ id: selected.id } as Post)[0]?.feed : selected.image ? pictureSrc(`event/${selected.id}`, selected.image) : undefined) : undefined;
-  const spacePhotos = mediaOff ? [] : selected?.photos ?? [];
+  const spacePhotos = catalogPhotosOff ? [] : selected?.photos ?? [];
   const snapshot = selected?.live && selected.audience === "public" && selected.latitude !== undefined && selected.longitude !== undefined
     ? `${API_URL}/public/map-images/event/${encodeURIComponent(selected.id)}` : undefined;
   const parent = panel ? new URLSearchParams(location.search).getAll("from").at(-1) : undefined;

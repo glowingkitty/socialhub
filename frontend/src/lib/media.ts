@@ -62,8 +62,7 @@ const DEMO_FILES: MediaTable = Object.values(tableModules)[0] ?? {};
 export const DEMO_MEDIA_AVAILABLE = Object.keys(DEMO_FILES).length > 0;
 
 const STORAGE_KEY = "socialhub-media";
-function chooseMode(): MediaMode {
-  if (!DEMO_MEDIA_AVAILABLE) return "none";
+function preferredMode(): MediaMode {
   let chosen: string | null = null;
   try {
     if (typeof location !== "undefined") {
@@ -78,7 +77,10 @@ function chooseMode(): MediaMode {
   return import.meta.env?.VITE_SOCIALHUB_MEDIA === "none" ? "none" : "full";
 }
 
-export const MEDIA_MODE: MediaMode = chooseMode();
+const configuredMediaMode = preferredMode();
+// Catalog photos are declared by the API. Their availability is independent of demo assets.
+export const catalogPhotosOff = configuredMediaMode === "none";
+export const MEDIA_MODE: MediaMode = DEMO_MEDIA_AVAILABLE ? configuredMediaMode : "none";
 export const mediaOff = MEDIA_MODE === "none";
 if (typeof document !== "undefined") document.documentElement.dataset.media = MEDIA_MODE;
 
