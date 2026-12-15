@@ -1,3 +1,4 @@
+// i18n-ignore-file: storage formats, SQL statements and internal error codes.
 // Where the live core keeps this device: the encrypted journal record in a protected file and
 // the master key in the Keychain. The journal is already encrypted by the core under the master
 // key; the key itself never leaves the Keychain (this device only, after first unlock), so a
