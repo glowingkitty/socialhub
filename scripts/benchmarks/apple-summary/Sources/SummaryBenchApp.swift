@@ -1,8 +1,8 @@
 import Darwin
-import SwiftUI
+import Foundation
 #if os(iOS)
+import SwiftUI
 import UIKit
-#endif
 
 @main
 struct SummaryBenchApp: App {
@@ -29,24 +29,17 @@ private struct BenchmarkView: View {
                 print("Benchmark fixture options were unavailable.")
                 return
             }
-            #if os(iOS)
             UIApplication.shared.isIdleTimerDisabled = true
             defer { UIApplication.shared.isIdleTimerDisabled = false }
-            #endif
             status = "Preparing \(job.candidate) for \(job.fixture)…"
             print("Preparing benchmark fixture \(job.fixture).")
             status = await Task.detached(priority: .userInitiated) { await job.run() }.value
             print(status)
             await Task.yield()
-            #if os(iOS)
             captureWindow(runID: job.runID)
-            #else
-            exit(status.hasPrefix("Benchmark failed:") ? 1 : 0)
-            #endif
         }
     }
 
-    #if os(iOS)
     /// The window belongs to this fixture-only app. Capture after the memory metric is written.
     @MainActor private func captureWindow(runID: UUID) {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -57,8 +50,21 @@ private struct BenchmarkView: View {
         }
         try? image.pngData()?.write(to: URL.documentsDirectory.appending(path: "result-\(runID.uuidString).png"))
     }
-    #endif
 }
+#else
+@main
+struct SummaryBenchApp {
+    static func main() async {
+        guard let job = BenchmarkJob(arguments: ProcessInfo.processInfo.arguments) else {
+            print("Benchmark fixture options were unavailable.")
+            exit(2)
+        }
+        let status = await job.run()
+        print(status)
+        exit(status.hasPrefix("Benchmark failed:") ? 1 : 0)
+    }
+}
+#endif
 
 private struct BenchmarkJob: Sendable {
     let candidate: String
@@ -85,7 +91,6 @@ private struct BenchmarkJob: Sendable {
 
     func run() async -> String {
         do {
-            let folder = URL.documentsDirectory
             let (model, modelURL) = try await prepareModel()
             let fixtureURL = Bundle.main.url(forResource: fixture, withExtension: "txt")
             guard let fixtureURL else { throw CocoaError(.fileNoSuchFile) }
@@ -100,12 +105,16 @@ private struct BenchmarkJob: Sendable {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let data = try encoder.encode(report)
-            try data.write(to: folder.appending(path: "result-\(runID.uuidString).json"), options: .atomic)
+            #if os(iOS)
+            try data.write(to: URL.documentsDirectory.appending(path: "result-\(runID.uuidString).json"), options: .atomic)
+            #endif
             return String(decoding: data, as: UTF8.self)
         } catch {
             // The benchmark runs bundled, invented fixtures only.
             let errorMessage = "Benchmark failed: \(error)"
+            #if os(iOS)
             try? Data(errorMessage.utf8).write(to: URL.documentsDirectory.appending(path: "result-\(runID.uuidString).json"), options: .atomic)
+            #endif
             return errorMessage
         }
     }
