@@ -207,7 +207,7 @@ fn a_guest_with_the_code_chats_without_meeting_and_without_an_account() {
     g.upgrade_anonymous(email, "linkguest", &verification, &email_code)
         .unwrap();
     assert_eq!(owner.person(&guest_id).unwrap()["anonymous"], false);
-    let request_id = field(&request, "id");
+    let request_id = field(request, "id");
     let after_upgrade = g.get("/connections/requests").unwrap();
     assert!(after_upgrade["requests"]
         .as_array()
