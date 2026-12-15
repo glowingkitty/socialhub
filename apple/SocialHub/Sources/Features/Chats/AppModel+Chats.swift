@@ -44,6 +44,7 @@ extension AppModel {
     /// Opens a conversation as a detail page. With a page already open (context pane on wide
     /// screens) the pane switches to this chat instead of stacking pages.
     func openChat(_ id: String) {
+        if id == LongChatBenchmark.chatID { LongChatBenchmark.shared.begin() }
         if topRoute != nil, section == .chats {
             show(.chat(id))
         } else {

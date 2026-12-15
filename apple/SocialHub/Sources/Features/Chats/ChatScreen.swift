@@ -1009,6 +1009,13 @@ struct ChatMessageLog: View {
                             .blur(radius: focusedMessage == nil ? 0 : 7)
                         } else {
                             messageRow(message, authorColor: senderColors[message.authorId])
+                                .background {
+                                    if conversation.id == LongChatBenchmark.chatID && message.id == LongChatBenchmark.lastID {
+                                        Color.clear.onScrollVisibilityChange(threshold: 0.1) { visible in
+                                            if visible { LongChatBenchmark.shared.visible() }
+                                        }
+                                    }
+                                }
                                 .id(message.id)
                                 .padding(.vertical, 3.2)
                                 .blur(radius: focusedMessage == nil || focusedMessage == message.id ? 0 : 7)
@@ -1065,6 +1072,12 @@ struct ChatMessageLog: View {
             .scrollIndicators(.hidden)
             .coordinateSpace(name: "chat-message-log")
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+            .overlay(alignment: .topLeading) {
+                if conversation.id == LongChatBenchmark.chatID, !LongChatBenchmark.shared.result.isEmpty {
+                    Color.clear.frame(width: 1, height: 1).accessibilityElement(children: .ignore)
+                        .accessibilityIdentifier("benchmark-sample").accessibilityLabel(LongChatBenchmark.shared.result)
+                }
+            }
             .accessibilityIdentifier("chat-messages")
             .transformAnchorPreference(key: MessageBubbleBounds.self, value: .bounds) { $0[MessageBubbleBounds.log] = $1 }
             .onAppear {

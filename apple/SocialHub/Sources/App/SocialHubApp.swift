@@ -108,6 +108,7 @@ struct SocialHubApp: App {
         let repository: SocialRepository = DataMode.live ? LiveStateRepository(base: base) : base
         let model = AppModel(repository: repository, seed: value("-SHSeed"),
                              postMediaDirectory: directory?.appendingPathComponent("post-media", isDirectory: true))
+        if testing && arguments.contains("-SHLongChatBenchmark") { LongChatBenchmark.shared.install(in: model) }
         // A guest has no posts of their own yet (the fixture person's posts are not theirs).
         if DataMode.live || (testing && (arguments.contains("-SHNoOwnPosts") || arguments.contains("-SHGuestPreview"))) {
             let userID = model.state.me.id
