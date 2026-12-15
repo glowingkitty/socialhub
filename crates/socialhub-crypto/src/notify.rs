@@ -103,7 +103,7 @@ pub fn cut(text: &str, max: usize) -> String {
 /// long (many multi-byte characters) the text, then the group name, then the name get shorter.
 pub fn preview(from: &str, group: Option<&str>, text: Option<&str>, post: Option<&str>) -> Vec<u8> {
     let build = |from: &str, group: Option<&str>, text: Option<&str>, post: Option<&str>| {
-        serde_json::to_vec(&serde_json::json!({
+        crate::canonical(&serde_json::json!({
             "v": 1, "from": from, "group": group, "text": text, "post": post,
         }))
         .unwrap_or_default()
