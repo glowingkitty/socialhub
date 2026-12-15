@@ -69,12 +69,10 @@ public struct ShareInbox {
 
     public func lease(_ id: UUID) throws -> ShareInboxLease? {
         let path = folder(id).appendingPathComponent("delivery.lock").path
-        let fd = Darwin.open(path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, mode_t(0o600))
-        guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
-        guard Darwin.flock(fd, LOCK_EX | LOCK_NB) == 0 else {
-            let busy = errno == EWOULDBLOCK
-            Darwin.close(fd)
-            if busy { return nil }
+        let flags = O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW | O_EXLOCK | O_NONBLOCK
+        let fd = Darwin.open(path, flags, mode_t(0o600))
+        guard fd >= 0 else {
+            if errno == EWOULDBLOCK { return nil }
             throw CocoaError(.fileWriteUnknown)
         }
         return ShareInboxLease(fd)
