@@ -1,15 +1,10 @@
 import { expect } from "@playwright/test";
 
+import showLocationList from "./discovery-location-filter.mjs";
+
 export default async function (page, { checkpoint, caption }) {
-  const marker = page.getByRole("button", { name: "2 events", exact: true });
-  await marker.click();
-  const cluster = page.getByRole("dialog", { name: "2 events" });
-  await expect(cluster.locator("li").first()).toContainText("Morning repair");
-  await expect(cluster.locator("li").last()).toContainText("Evening repair");
-  caption("A pin shared by two events opens a chronological list on the map.");
-  await checkpoint("event-list");
-  await cluster.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(marker).toBeVisible();
+  await page.goto(new URL("/#events", page.url()).href);
+  await showLocationList(page, { checkpoint, caption });
   await page.goto(new URL("/dev/preview/CommunityCreateSheet?chrome=0&variant=long", page.url()).href);
   const form = page.getByRole("dialog", { name: "New community" });
   await form.getByRole("textbox", { name: "Community name" }).fill("Neighbourhood repair");

@@ -58,21 +58,20 @@ test("shared Space pins filter the regular Spaces list", async ({ page }) => {
 
 test("shared People pins filter the regular People cards", async ({ page }) => {
   await page.route("https://tile.openstreetmap.org/**", route => route.abort());
-  await page.goto("/#people");
+  await page.goto("/#events");
   await page.evaluate(async () => {
     const storePath = "/src/lib/demo.ts";
     const { demo, saveDemo } = await import(storePath);
-    const original = demo.people[0];
     const person = (id: string, name: string, currentCity: string) => ({
-      ...original, id, name, handle: id, currentCity, connected: true, location: currentCity,
-      filterProfile: { city: currentCity }, homeAddress: undefined, meetingPlace: undefined,
+      id, name, handle: id, currentCity, connected: true, location: currentCity,
+      filterProfile: { city: currentCity }, avatar: "", tagline: "", about: "", mutual: 0,
     });
     demo.people = [person("local-ada", "Ada", "Berlin"), person("local-robin", "Robin", "Berlin"), person("far-lee", "Lee", "Hamburg")];
     demo.contacts = [];
     localStorage.setItem("socialhub.peopleMapLayers", JSON.stringify({ home: false, met: false, current: true }));
     saveDemo();
   });
-  await page.reload();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "People", exact: true }).click();
   await page.getByRole("button", { name: "Show map", exact: true }).click();
   await page.getByRole("button", { name: "2 people here. View people", exact: true }).click();
   const list = page.locator(".section-body[data-section=people]");
