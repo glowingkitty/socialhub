@@ -123,8 +123,15 @@ private final class MacCameraSession: NSObject, ObservableObject, AVCapturePhoto
             return
         }
         session.beginConfiguration()
-        if let old = videoInput { session.removeInput(old) }
-        if session.canAddInput(input) { session.addInput(input); videoInput = input; current = device }
+        let previous = videoInput
+        if let previous { session.removeInput(previous) }
+        if session.canAddInput(input) {
+            session.addInput(input)
+            videoInput = input
+            current = device
+        } else if let previous, session.canAddInput(previous) {
+            session.addInput(previous)
+        }
         session.commitConfiguration()
     }
 
@@ -241,7 +248,7 @@ struct ChatCameraView: View {
             }
             VStack {
                 HStack {
-                    control("xmark", "Close camera", id: "chat-camera-close") { onClose() }.disabled(messageSeconds == nil && camera.recording)
+                    control("xmark", L10n.Chats.a11yCloseCamera, id: "chat-camera-close") { onClose() }.disabled(messageSeconds == nil && camera.recording)
                     Spacer()
                     if camera.recording {
                         Text("● \(String(format: "%d:%02d", elapsed / 60, elapsed % 60))")
@@ -272,6 +279,7 @@ struct ChatCameraView: View {
                             onClose()
                         } label: {
                             Text(L10n.Calls.useVideoMessage)
+                                .foregroundStyle(theme.inverse)
                                 .padding(.horizontal, 12).padding(.vertical, 8)
                                 .background(Capsule().fill(theme.accent))
                         }

@@ -35,7 +35,7 @@ struct SystemPostCamera: UIViewControllerRepresentable {
             if UIImagePickerController.isCameraDeviceAvailable(.front) { picker.cameraDevice = .front }
         }
         picker.delegate = context.coordinator
-        picker.accessibilityLabel = L10n.Composer.a11yTakePhoto
+        picker.accessibilityLabel = videoMessageSeconds == nil ? L10n.Composer.a11yTakePhoto : L10n.Chats.a11yCamera
         return picker
     }
 
