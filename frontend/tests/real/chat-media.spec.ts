@@ -100,7 +100,6 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
     await page.screenshot({ path: info.outputPath('photo-editor-drawing.png') });
     captions.endStep('Alice draws on the cropped photo, zooms in, and restores a stroke.');
     await editor.getByRole('button', { name: 'Done' }).click();
-    await composer.locator(".composer-action-toggle").click();
     await composer.getByRole('button', { name: 'Add a sketch' }).click();
     const sketchEditor = page.getByRole('dialog', { name: 'Sketch' });
     const canvas = (await sketchEditor.getByRole('group', { name: 'Drawing canvas' }).boundingBox())!;
@@ -153,6 +152,14 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
     await messages(page).locator('.cm-grid[data-count="4"]').last().getByRole('button', { name: /^Open photo 1 of 4/ }).click();
     const alices = await download(page);
     expect(alices.bytes.equals(bobs.bytes)).toBe(true);
+
+    const receivedVideo = grid.getByRole('button', { name: /^Open video/ });
+    await receivedVideo.click();
+    const decryptedVideo = viewer.locator('video');
+    await expect(decryptedVideo).toHaveAttribute('data-ready', 'true');
+    await expect.poll(() => decryptedVideo.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0);
+    await bobPage.screenshot({ path: info.outputPath('recipient-video.png') });
+    captions.endStep('Bob plays the decrypted video in the chat viewer.');
 
     // Nothing that went to the server is a JPEG or an MP4 in the clear.
     for (const body of bodies) {
