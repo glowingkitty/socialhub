@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Share Extension privacy manifest (docs/specs/share-extension.md): no tracking and no network.
-     It reads the size of the files the person shares (3B52.1) and the creation date of its own
-     unfinished shares in the App Group to expire them (C617.1). Collected data is reported by the
-     app's manifest (the app sends what is shared). -->
+<!-- Share Extension privacy manifest (docs/specs/share-extension.md). The extension reads shared
+     file sizes (3B52.1) and creation dates of unfinished shares in its App Group (C617.1).
+     It can upload encrypted attachments and look up event metadata and places on request.
+     The containing app's manifest reports SocialHub's data collection. -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
