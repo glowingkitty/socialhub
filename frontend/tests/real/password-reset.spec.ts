@@ -3,7 +3,7 @@ import { openSettings } from "../settings";
 import { account, enrollAuthenticator, mailCode, openGuestLogin, opened, signUp, signedIn } from "./backend";
 
 for (const totp of [false, true]) {
-  test(`email and a one-time backup code reset a password ${totp ? "with" : "without"} TOTP`, async ({ browser }) => {
+  test(`email and a one-time backup code reset a password ${totp ? "with" : "without"} TOTP`, async ({ browser, page }, info) => {
     const owner = await browser.newPage();
     const a = account(totp ? "reset-totp" : "reset");
     await signUp(owner, a);
@@ -32,7 +32,7 @@ for (const totp of [false, true]) {
       return form;
     };
 
-    const reset = await browser.newPage();
+    const reset = page;
     const form = await recover(reset);
     const submit = form.getByRole("button", { name: "Recover account", exact: true });
     await expect(submit).toBeDisabled();
@@ -41,6 +41,9 @@ for (const totp of [false, true]) {
     await signedIn(reset, a);
     const updated = await openSettings(reset, "Security");
     await expect(updated.getByText("Unused codes: 4")).toBeVisible();
+    if (process.env.SOCIALHUB_EXPORT_PROOF === "1") {
+      await reset.screenshot({ path: info.outputPath("backup-code-used.png") });
+    }
 
     const replay = await browser.newPage();
     const replayForm = await recover(replay);
