@@ -179,7 +179,7 @@ test('the sender shortens a long noisy pause before sending, and the recipient g
     await peer.getByRole('button', { name: new RegExp(`^Open conversation with ${sender.username}`) }).first().click();
     const voice = messages(peer).locator('.cf-voice').last();
     await voice.getByRole('button', { name: 'Play voice message' }).click({ timeout: 60_000 });
-    const duration = () => voice.locator('audio').evaluate((audio: HTMLAudioElement) => audio.duration);
+    const duration = () => peer.locator('audio[data-voice-player]').evaluate((audio: HTMLAudioElement) => audio.duration);
     await expect.poll(duration, { timeout: 15_000 }).toBeGreaterThan(6);
     expect(await duration()).toBeLessThan(10.5);
     // The recipient plays what arrived: no pause skipping on this side.

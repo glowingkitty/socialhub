@@ -11393,6 +11393,10 @@ extension L10n {
         public static func a11yBackToRecording(name: String, time: String) -> String { L10n.format("voice.a11yBackToRecording", "Back to the recording for %1$@, %2$@", [L10n.Arg.string(name), L10n.Arg.string(time)]) }
         /// Back to the recording for {name}, {time}, paused
         public static func a11yBackToRecordingPaused(name: String, time: String) -> String { L10n.format("voice.a11yBackToRecordingPaused", "Back to the recording for %1$@, %2$@, paused", [L10n.Arg.string(name), L10n.Arg.string(time)]) }
+        /// Back to the message from {name} in the chat
+        public static func a11yMiniOpen(name: String) -> String { L10n.format("voice.a11yMiniOpen", "Back to the message from %1$@ in the chat", [L10n.Arg.string(name)]) }
+        /// Playback position
+        public static var a11yMiniProgress: String { L10n.string("voice.a11yMiniProgress", "Playback position") }
         /// Recording a voice message for {name}
         public static func a11yRecordingFor(name: String) -> String { L10n.format("voice.a11yRecordingFor", "Recording a voice message for %1$@", [L10n.Arg.string(name)]) }
         /// Recording time
@@ -11425,6 +11429,18 @@ extension L10n {
         public static var micNeeded: String { L10n.string("voice.micNeeded", "Allow the microphone for this site to record a voice message.") }
         /// Allow the microphone for SocialHub in Settings to record a voice message.
         public static var micNeededApp: String { L10n.string("voice.micNeededApp", "Allow the microphone for SocialHub in Settings to record a voice message.") }
+        /// Pause
+        public static var miniPause: String { L10n.string("voice.miniPause", "Pause") }
+        /// Play
+        public static var miniPlay: String { L10n.string("voice.miniPlay", "Play") }
+        /// Playing {name}
+        public static func miniPlayer(name: String) -> String { L10n.format("voice.miniPlayer", "Playing %1$@", [L10n.Arg.string(name)]) }
+        /// Reading aloud
+        public static var miniReadAloud: String { L10n.string("voice.miniReadAloud", "Reading aloud") }
+        /// Stop playback
+        public static var miniStop: String { L10n.string("voice.miniStop", "Stop playback") }
+        /// Voice message
+        public static var miniVoice: String { L10n.string("voice.miniVoice", "Voice message") }
         /// Download again
         public static var modelDownloadAgain: String { L10n.string("voice.modelDownloadAgain", "Download again") }
         /// The transcription model couldn’t be downloaded yet. It is tried again automatically.

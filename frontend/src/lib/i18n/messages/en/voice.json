@@ -74,5 +74,13 @@
   "transcriptionDownloadNote": "{model} needs a one-time {size} download. It uses Wi-Fi by default. Voice messages are transcribed on this device.",
   "summarising": "Summarising…",
   "summaryProgress": "Summarising… {percent}",
-  "summaryTooShort": "No shorter summary possible."
+  "summaryTooShort": "No shorter summary possible.",
+  "miniPlayer": "Playing {name}",
+  "miniVoice": "Voice message",
+  "miniReadAloud": "Reading aloud",
+  "a11yMiniOpen": "Back to the message from {name} in the chat",
+  "miniPause": "Pause",
+  "miniPlay": "Play",
+  "miniStop": "Stop playback",
+  "a11yMiniProgress": "Playback position"
 }

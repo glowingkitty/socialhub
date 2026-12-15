@@ -179,7 +179,7 @@
 /* Phones: detail screens keep the tab bar, so the pane's controls sit above it like a list's. */
 @media (min-width: 261px) and (max-width: 899px) {
   .context-pane .profile-view-section {
-    --filter-control-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px);
+    --filter-control-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + var(--mini-player-space, 0px) + 12px);
   }
 }
 .profile-view-section .profile-view-controls button,
