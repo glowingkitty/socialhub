@@ -119,15 +119,15 @@
    "characters": 1500,
    "expect": [
     1,
-    3
+    2
    ]
   },
   {
    "kind": "call",
    "characters": 400,
    "expect": [
-    2,
-    4
+    1,
+    2
    ]
   },
   {
@@ -135,7 +135,7 @@
    "characters": 9000,
    "expect": [
     1,
-    3
+    2
    ]
   }
  ],

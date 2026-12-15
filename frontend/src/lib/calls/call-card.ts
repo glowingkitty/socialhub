@@ -73,6 +73,7 @@ export function chatEntries(messages: Message[]): ChatEntry[] {
       card.transcriptAt = known(ms(m));
       if (card.startedAt === null && t.sections.length) card.startedAt = Math.min(...t.sections.map((s) => s.startedAt));
     } else if (m.callSummary) {
+      if (m.callSummary.model === "apple") continue;
       const call = m.callSummary.call;
       // Its call's card; a second summary of the same call (two devices raced) is not shown.
       const match = cards.find((c) => c.transcript?.callTranscript?.call === call);

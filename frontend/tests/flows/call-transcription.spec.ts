@@ -73,7 +73,7 @@ test('Lena asks, this browser allows: her app transcribes; stopping keeps the se
   await expect(summary).toContainText('AI summary of the call');
   await expect(summary.locator('.call-summary-sparkle')).toBeVisible();
   await expect(summary.locator('.call-summary-text')).toContainText('Saturday at nine at the market');
-  await expect(summary).toContainText('Made on device with Apple Intelligence');
+  await expect(summary).toContainText('Gemma 4 E2B');
   await expect(item.getByRole('button', { name: 'Download' })).toHaveCount(0);
   await item.getByRole('button', { name: 'Show full transcript' }).click();
   // Both stretches of transcription in one list with the time and who said it; no sections.

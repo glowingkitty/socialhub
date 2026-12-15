@@ -31,7 +31,7 @@ const transcript = (extra: Partial<NonNullable<Message["callTranscript"]>> = {},
 });
 const summary: Message = {
   id: "summary", authorId: LENA, text: "AI summary of the call", time: "", sentAt: iso(END + 9_000),
-  callSummary: { call: "c1", bullets: ["Saturday at nine at the market; Lena brings the bikes, you bring coffee.", "Sam may join: Lena messages him tonight."], model: "apple" },
+  callSummary: { call: "c1", bullets: ["Saturday at nine at the market; Lena brings the bikes, you bring coffee.", "Sam may join: Lena messages him tonight."], model: "gemma-4-e2b" },
 };
 const card = (messages: Message[], now = END + 600_000) => {
   const entry = chatEntries(messages).find((e) => e.kind === "call") as { card: CallCard };

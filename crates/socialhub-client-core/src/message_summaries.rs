@@ -62,7 +62,7 @@ impl<T: Transport> Client<T> {
         if again {
             summary["again"] = json!(true);
         }
-        ensure!(message_summary_ok(&summary), "invalid_message_summary");
+        ensure!(model != "apple" && message_summary_ok(&summary), "invalid_message_summary");
         self.send_chat_body(
             chat_id,
             json!({"text": "AI summary", "message_summary": summary}),

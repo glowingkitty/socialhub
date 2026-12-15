@@ -179,7 +179,7 @@ export interface CallTranscriptRecord { media: "audio" | "video"; sections: Call
  * encrypted. Shown with the AI sparkle.
  */
 /** Who made an AI summary, always on a participant's device: Apple Intelligence, a downloaded model, the browser's model. */
-export type SummaryModel = "apple" | "offline" | "browser";
+export type SummaryModel = "apple" | "offline" | "browser" | "gemma-4-e2b" | "qwen3.5-2b" | "qwen3.5-0.8b";
 /** `again`: made with "Summarize again"; it replaces the earlier summary for everyone (the latest wins). */
 export interface CallSummaryRecord { call: string; bullets: string[]; model: SummaryModel; again?: boolean }
 /**

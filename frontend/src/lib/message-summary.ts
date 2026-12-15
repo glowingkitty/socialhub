@@ -9,9 +9,6 @@ export const MINIMUM_CHARACTERS = 280;
 export const MINIMUM_WORDS = 50;
 /** A summary must be clearly shorter than the original: at most 40 % of its characters. */
 export const MAXIMUM_SHARE = 0.4;
-/** From this length a voice message may get a third sentence. */
-export const LONG_CHARACTERS = 1_500;
-
 const length = (text: string) => Array.from(text).length;
 
 export function isSummaryEligible(text: string): boolean {
@@ -20,26 +17,26 @@ export function isSummaryEligible(text: string): boolean {
   return length(trimmed) >= MINIMUM_CHARACTERS || trimmed.split(/\s+/u).length >= MINIMUM_WORDS;
 }
 
-/** The sentences the model is asked for: voice 1–2 (3 for very long messages), calls 2–4. */
-export function summarySentences(kind: SummaryKind, sourceCharacters: number): [number, number] {
-  if (kind === "call") return [2, 4];
-  if (kind === "document") return [1, 3];
-  return sourceCharacters >= LONG_CHARACTERS ? [1, 3] : [1, 2];
+/** The sentence limit applies to every source. */
+export function summarySentences(_kind: SummaryKind, _sourceCharacters: number): [number, number] {
+  return [1, 2];
 }
 
 /** The model's output as one complete paragraph, or null when it is not usable (then retry once, else no summary). */
 export function acceptSummary(output: string, source: string, kind: SummaryKind): string | null {
   const lines = output.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
-  if (!lines.length || lines.some((line) => /^([-*•–]|\d{1,2}[.)])\s/u.test(line))) return null;
+  if (!isSummaryEligible(source) || !lines.length || lines.some((line) => /^([-*•–]|\d{1,2}[.)])\s/u.test(line))) return null;
   let text = lines.join(" ").split(/\s+/u).join(" ");
   text = text.replace(/^(summary|zusammenfassung|resumen|résumé)\s*:\s*/iu, "");
   text = text.replace(/^["“”„']+|["“”„']+$/gu, "");
   if (length(text) < 12 || text.includes("…") || text.includes("...") || !/[.!?。！？]["”»’)]?$/u.test(text)) return null;
   const trimmedSource = source.trim();
   if (length(text) > MAXIMUM_SHARE * length(trimmedSource)) return null;
-  // One sentence of slack for abbreviations ("z. B.", "Dr.").
   const found = text.match(/[.!?。！？]+["”»’)]?(\s|$)/gu)?.length ?? 0;
-  if (found > summarySentences(kind, length(trimmedSource))[1] + 1) return null;
+  if (found > summarySentences(kind, length(trimmedSource))[1]) return null;
+  const numbers = (value: string) => value.match(/\p{Nd}+(?:[.:,/]\p{Nd}+)*/gu) ?? [];
+  const sourceNumbers = new Set(numbers(trimmedSource));
+  if (numbers(text).some((number) => !sourceNumbers.has(number))) return null;
   return text;
 }
 
@@ -53,7 +50,7 @@ export function sharedSummaries(messages: readonly import("./types").Message[]):
   const chosen = new Map<string, import("./types").MessageSummaryRecord>();
   for (const message of messages) {
     const summary = message.messageSummary;
-    if (!summary || message.deleted) continue;
+    if (!summary || summary.model === "apple" || message.deleted) continue;
     const key = `${summary.target}/${summary.part}`;
     if (!chosen.has(key) || summary.again) chosen.set(key, summary);
   }

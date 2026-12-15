@@ -43,9 +43,15 @@ export function SummaryProgress({ progress, onCancel }: { progress: number | nul
   );
 }
 
-/** "Made on device with Apple Intelligence", with an offline model, or by the browser's model. */
 export function summaryNote(model: SummaryModel) {
-  return model === "apple" ? t("calls.summaryNoteApple") : model === "offline" ? t("calls.summaryNoteOffline") : t("calls.summaryNoteBrowser");
+  switch (model) {
+    case "gemma-4-e2b": return "Gemma 4 E2B";
+    case "qwen3.5-2b": return "Qwen3.5 2B";
+    case "qwen3.5-0.8b": return "Qwen3.5 0.8B";
+    case "browser": return t("calls.summaryNoteBrowser");
+    case "offline": return t("calls.summaryNoteOffline");
+    default: return null;
+  }
 }
 
 export default function MessageSummary({ chatId, messageId, part, shared, text, lang, kind = "voice", auto, followingPlayback, forceFull, suppliedSummary, children }: Props) {

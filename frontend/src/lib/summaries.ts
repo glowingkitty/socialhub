@@ -5,7 +5,7 @@
 // `message_summary_record`), so all their devices show it. Until it is shared (offline) it is kept
 // sealed in this browser (media-store) and sent later. The server only ever sees ciphertext.
 import { createContext, useContext, useSyncExternalStore } from "react";
-import { acceptSummary, LONG_CHARACTERS, type SummaryKind } from "./message-summary";
+import { acceptSummary, isSummaryEligible, type SummaryKind } from "./message-summary";
 import { getSealedNote, putSealedNote } from "./media-store";
 import type { Message, MessageSummaryRecord } from "./types";
 import { backend } from "./backend";
@@ -82,9 +82,9 @@ export function useSummaryModel(): boolean {
 
 // i18n-ignore: model context, never displayed
 const CONTEXT: Record<SummaryKind, string> = {
-  voice: "A chat message sent to the reader. Summarise the outcome, not a play-by-play: what is decided, what is asked of the reader (who should do what, and when), and the final time and place. When the speaker corrects or updates something, state only the final version and never mention the earlier one. One plain paragraph of complete sentences, no bullet points, no speaker names.",
-  call: "A call transcript; each line starts with the speaker's name. Summarise the outcome, not a play-by-play: what was decided, any open question or task (who does what, and when), and the final time and place. When someone corrects something during the call, state only the final version. One plain paragraph of complete sentences, not speaker by speaker, no bullet points.",
-  document: "A document shared in a chat. Say what it is and its most important content for the reader, in one plain paragraph of complete sentences, no bullet points.",
+  voice: "A chat message sent to the reader. Summarise the outcome, not a play-by-play: what is decided, what is asked of the reader (who should do what, and when), and the final time and place. When the speaker corrects or updates something, state only the final version and never mention the earlier one. One plain paragraph of one or two complete sentences, no bullet points, no speaker names.",
+  call: "A call transcript; each line starts with the speaker's name. Summarise the outcome, not a play-by-play: what was decided, any open question or task (who does what, and when), and the final time and place. When someone corrects something during the call, state only the final version. One plain paragraph of one or two complete sentences, not speaker by speaker, no bullet points.",
+  document: "A document shared in a chat. Say what it is and its most important content for the reader, in one plain paragraph of one or two complete sentences, no bullet points.",
 };
 
 /** Pieces of about `size` characters, cut at whitespace. */
@@ -105,10 +105,10 @@ export function summaryChunks(text: string, size = 3_000): string[] {
 export async function makeSummary(text: string, kind: SummaryKind, lang: string | undefined, signal: AbortSignal,
   progress: (done: number) => void = () => {}): Promise<string | null> {
   const model = api();
-  if (!model || !text.trim()) return null;
+  if (!model || !isSummaryEligible(text)) return null;
   const language = lang?.split("-")[0].toLowerCase();
   const options: Options = {
-    ...BASE, sharedContext: CONTEXT[kind], length: kind !== "voice" || text.length >= LONG_CHARACTERS ? "medium" : "short",
+    ...BASE, sharedContext: CONTEXT[kind], length: "short",
     ...(language ? { expectedInputLanguages: [language], outputLanguage: language } : {}),
   };
   if (await model.availability(options) !== "available") return null;

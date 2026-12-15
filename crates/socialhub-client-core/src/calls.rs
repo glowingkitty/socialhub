@@ -64,7 +64,14 @@ pub const MAX_SUMMARY_BULLETS: usize = 8;
 pub const MAX_SUMMARY_BULLET_CHARS: usize = 1_200;
 /// Who made a summary: Apple Intelligence, a downloaded offline model or the browser's built-in
 /// model, always on a participant's device.
-pub const SUMMARY_MODELS: &[&str] = &["apple", "offline", "browser"];
+pub const SUMMARY_MODELS: &[&str] = &[
+    "apple",
+    "offline",
+    "browser",
+    "gemma-4-e2b",
+    "qwen3.5-2b",
+    "qwen3.5-0.8b",
+];
 /// Most sections in one call transcript, lines per section and characters per line.
 pub const MAX_TRANSCRIPT_SECTIONS: usize = 20;
 pub const MAX_TRANSCRIPT_LINES: usize = 2000;
@@ -679,7 +686,7 @@ impl<T: Transport> Client<T> {
         if again {
             summary["again"] = json!(true);
         }
-        ensure!(call_summary_ok(&summary), "invalid_call_summary");
+        ensure!(model != "apple" && call_summary_ok(&summary), "invalid_call_summary");
         let body = json!({"text": "Call summary", "call_summary": summary});
         self.send_chat_body(chat_id, body)
     }

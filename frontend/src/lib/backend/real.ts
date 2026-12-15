@@ -1124,8 +1124,8 @@ type ChatMessage = {
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string; group?: boolean } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
   /** A call's summary (core `call_summary_ok`), made on a participant's device. */
-  call_summary?: { call: string; bullets: string[]; model: "apple" | "offline" | "browser"; again?: boolean } | null;
-  message_summary?: { target: string; part: string; text: string; model: "apple" | "offline" | "browser"; again?: boolean } | null;
+  call_summary?: { call: string; bullets: string[]; model: import("../types").SummaryModel; again?: boolean } | null;
+  message_summary?: { target: string; part: string; text: string; model: import("../types").SummaryModel; again?: boolean } | null;
   call_transcript?: { call?: string; media: "audio" | "video"; truncated?: boolean; rough?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
   media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; pauses_removed?: boolean | null; size?: number | null; thumbnail?: boolean; pages?: number | null; summary?: string[] | null; transcript?: { text?: string; lang?: string | null; rough?: boolean } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;

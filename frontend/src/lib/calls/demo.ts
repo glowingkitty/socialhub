@@ -155,7 +155,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
         id: `summary-${call.id}`, authorId: call.personId, text: t("calls.summaryTitle"),
         time: formatTime(now, { hour: "2-digit", minute: "2-digit" }), sentAt: now.toISOString(),
         // One paragraph (Marco, 14 Dec 2026): the sentences together, not a list.
-        callSummary: { call: call.id, bullets: [bullets.join(" ")], model: "apple" },
+        callSummary: { call: call.id, bullets: [bullets.join(" ")], model: "gemma-4-e2b" },
       });
     }
     sections = [];

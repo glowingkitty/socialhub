@@ -33,6 +33,7 @@
 .message-summary-toggle[data-component="MessageSummary"]:hover { opacity: 0.8; }
 .message-summary-toggle[data-component="MessageSummary"]:active { opacity: 0.65; }
 .message-summary-text[data-component="MessageSummary"] {
+  font-size: var(--chat-message-font, var(--font-body, 1rem));
   margin: 0.15rem 0 0;
 }
 .message-summary-progress[data-component="MessageSummary"] {
