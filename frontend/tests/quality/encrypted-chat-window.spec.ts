@@ -86,6 +86,7 @@ test("opens a 10k mixed encrypted device journal with the API offline", async ({
   const opener = page.getByRole("button", { name: /^Open conversation with Benchmark friend/ }).first();
   await expect(opener).toBeVisible({ timeout: 45_000 });
   await expect(page.locator("html[data-signed-in]")).toHaveCount(1, { timeout: 45_000 });
+  expect(await page.evaluate(() => performance.getEntriesByName("socialhub:chat-page:device").length)).toBe(0);
   const memoryBefore = await rendererMiB(browser);
   const measured = await measureChatOpen(opener, true);
   const memoryOpen = await rendererMiB(browser);
