@@ -5980,8 +5980,14 @@ extension L10n {
         public static var connectedTitle: String { L10n.string("invites.connectedTitle", "You’re connected") }
         /// Connect to share your SocialHub profile with the person who invited you.
         public static var consent: String { L10n.string("invites.consent", "Connect to share your SocialHub profile with the person who invited you.") }
-        /// Invite copied, paste it
-        public static var copied: String { L10n.string("invites.copied", "Invite copied, paste it") }
+        /// Let {name} know you joined and connect with them?
+        public static func consentNamed(name: String) -> String { L10n.format("invites.consentNamed", "Let %1$@ know you joined and connect with them?", [L10n.Arg.string(name)]) }
+        /// Invite copied – paste it in the chat
+        public static var copied: String { L10n.string("invites.copied", "Invite copied – paste it in the chat") }
+        /// Couldn’t copy the invite.
+        public static var copyFailed: String { L10n.string("invites.copyFailed", "Couldn’t copy the invite.") }
+        /// Not now
+        public static var decline: String { L10n.string("invites.decline", "Not now") }
         /// This invite doesn’t match the person it names. Ask them to send it again.
         public static var errorMismatch: String { L10n.string("invites.errorMismatch", "This invite doesn’t match the person it names. Ask them to send it again.") }
         /// This invite has been used, revoked, or has expired. Ask for a new one.
@@ -5996,16 +6002,18 @@ extension L10n {
         public static var logIn: String { L10n.string("invites.logIn", "Log in") }
         /// Hi {name}! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:
         public static func message(name: String) -> String { L10n.format("invites.message", "Hi %1$@! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:", [L10n.Arg.string(name)]) }
-        /// Hi! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:
-        public static var messageNoName: String { L10n.string("invites.messageNoName", "Hi! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:") }
+        /// Hi! Join me on SocialHub:
+        public static var messageNoName: String { L10n.string("invites.messageNoName", "Hi! Join me on SocialHub:") }
         /// {name} invited you to SocialHub
         public static func namedConsent(name: String) -> String { L10n.format("invites.namedConsent", "%1$@ invited you to SocialHub", [L10n.Arg.string(name)]) }
         /// Couldn’t open this invite. Try again.
         public static var openFailed: String { L10n.string("invites.openFailed", "Couldn’t open this invite. Try again.") }
+        /// Contact options
+        public static var options: String { L10n.string("invites.options", "Contact options") }
         /// Preparing the invite link…
         public static var preparing: String { L10n.string("invites.preparing", "Preparing the invite link…") }
-        /// Revoke invite link
-        public static var revoke: String { L10n.string("invites.revoke", "Revoke invite link") }
+        /// Revoke invite
+        public static var revoke: String { L10n.string("invites.revoke", "Revoke invite") }
         /// Couldn’t revoke this invite link. Try again.
         public static var revokeFailed: String { L10n.string("invites.revokeFailed", "Couldn’t revoke this invite link. Try again.") }
         /// Invite link revoked

@@ -1097,8 +1097,8 @@ export interface ProfileLinksBackend {
 /** Request handling and contact invites (docs/specs/invite-links.md). */
 export interface InvitesBackend {
   contactLink?(id: string): Promise<string>;
-  revokeContact?(url: string): Promise<void>;
-  inspectContact?(link: import("../invite-link").InviteLink): Promise<{ name?: string }>;
+  revokeContact?(id: string): Promise<void>;
+  inspectContact?(link: import("../invite-link").InviteLink): Promise<{ name?: string; photo?: string }>;
   redeemContact?(link: import("../invite-link").InviteLink): Promise<void>;
   /** Only accounts handle requests and email settings here. */
   available(): boolean;

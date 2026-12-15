@@ -2,16 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { account, openContact, opened, signUp } from './backend';
 
 const contact = 'Robin Imported';
-const chooser = (page: Page) => page.getByRole('dialog', { name: 'Send invite' });
-async function openChooser(page: Page) {
-  const profile = await openContact(page, contact);
-  await profile.getByRole('button', { name: 'Invite', exact: true }).click();
-  await expect(chooser(page).getByRole('button', { name: 'Share invite' })).toBeVisible();
-}
-
 async function shareLink(page: Page) {
-  await chooser(page).getByRole('button', { name: 'Share invite' }).click();
-  await expect(chooser(page)).toHaveCount(0);
+  const profile = await openContact(page, contact);
+  const whatsapp = profile.getByRole('link', { name: 'WhatsApp' });
+  await expect(whatsapp).toHaveAttribute('href', 'https://wa.me/12025550129');
+  await expect(profile.getByRole('link', { name: 'Signal' })).toHaveAttribute('href', 'https://signal.me/#p/+12025550129');
+  await expect(profile.getByRole('link', { name: 'SMS' })).toHaveAttribute('href', 'sms:+12025550129');
+  await whatsapp.click();
+  await expect(page.getByText('Invite copied – paste it in the chat')).toBeVisible();
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).not.toContain(contact);
   expect(text).not.toContain('5550129');
@@ -25,7 +23,7 @@ test('@phone contact invite from an imported entry requires consent, links the s
   const owner = account('inviteowner');
   const recipient = account('invitefriend');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { value: undefined }); });
+  await page.addInitScript(() => { window.open = () => null; });
   await signUp(page, owner);
 
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
@@ -41,16 +39,12 @@ test('@phone contact invite from an imported entry requires consent, links the s
   await expect(imported.getByRole('heading', { name: 'Import complete' })).toBeVisible();
   await imported.getByRole('button', { name: 'Done' }).click();
 
-  await openChooser(page);
-  await expect(chooser(page).getByRole('button', { name: 'WhatsApp' })).toBeVisible();
-  await expect(chooser(page).getByRole('button', { name: 'Signal' })).toBeVisible();
-  await page.screenshot({ path: info.outputPath('contact-invite-chooser.png') });
   const revoked = await shareLink(page);
-  await page.reload();
-  await openChooser(page);
-  await chooser(page).getByRole('button', { name: 'Revoke invite link' }).click();
-  await expect(chooser(page)).toHaveCount(0);
-  await openChooser(page);
+  await page.screenshot({ path: info.outputPath('contact-invite-messengers.png') });
+  await page.getByRole('button', { name: 'Contact options' }).click();
+  await page.getByRole('button', { name: 'Revoke invite', exact: true }).click();
+  await expect(page.getByText('Invite link revoked')).toBeVisible();
+  await page.goto('/#people');
   const link = await shareLink(page);
   expect(link).not.toBe(revoked);
 
@@ -79,8 +73,9 @@ test('@phone contact invite from an imported entry requires consent, links the s
     await visitor.goto(link);
     const consent = visitor.getByRole('dialog', { name: `${owner.username} invited you to SocialHub` });
     await expect(consent.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled();
+    await expect(consent.getByText(`Let ${owner.username} know you joined and connect with them?`)).toBeVisible();
     await visitor.screenshot({ path: info.outputPath('contact-invite-consent.png') });
-    await consent.getByRole('button', { name: 'Cancel' }).click();
+    await consent.getByRole('button', { name: 'Not now' }).click();
     expect(redeems).toBe(0);
     await visitor.goto(link);
     await consent.getByRole('button', { name: 'Connect', exact: true }).click();

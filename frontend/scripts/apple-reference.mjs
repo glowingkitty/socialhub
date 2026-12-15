@@ -642,7 +642,7 @@ export const STATES = [
     { click: 'role=button[name="Accept Anna"]', waitFor: 'role=button[name="Open Anna’s profile"]' },
     { click: 'role=button[name="Open Anna’s profile"]', waitFor: "[data-guest-card]" },
   ], measure: [".profile-header h1", "[data-profile-tag]", "[data-guest-card]", ".profile-safety"] },
-  { id: "contact-invite-chooser", path: "/dev/preview/ContactInviteChooser", query: { chrome: "0" },
+  { id: "contact-invite-messengers", path: "/dev/preview/ProfilePage", query: { chrome: "0", variant: "contactInvite" } },
     measure: ["dialog.invite-sheet", ".invite-channel"] },
   { id: "contact-invite-consent", path: "/dev/preview/InvitePrompt", query: { chrome: "0" },
     measure: ["dialog.invite-sheet", ".invite-avatar", "dialog.invite-sheet .button"] },

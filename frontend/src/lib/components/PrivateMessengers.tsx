@@ -1,9 +1,12 @@
-import { useState, type FormEvent } from "react";
-import { backend } from "#lib/backend";
+import { useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { openContactChat, copyContactInvite, DEMO_INVITE_LINK } from "#lib/invite";
+import { friendlyError } from "#lib/backend/errors";
+import { importedWithoutMeeting } from "#lib/contact-cards";
+import { backend, REAL_BACKEND } from "#lib/backend";
 import { demo, draftFromContact, emptyDraft, notify, type ContactDraft } from "#lib/demo";
 import { useStore } from "#lib/store";
 import {
-  MESSENGER_FIELDS, messengerCaption, messengerEntries, privateRecordFor, profileLinkAccount, withMessenger, withoutMessenger,
+  linkedProfileId, MESSENGER_FIELDS, messengerCaption, messengerEntries, privateRecordFor, profileLinkAccount, withMessenger, withoutMessenger,
   type MessengerEntry, type MessengerField,
 } from "#lib/private-messengers";
 import PlatformIcon, { linkText, type IconPlatform } from "./PlatformIcon";
@@ -71,7 +74,50 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
   const own = messengerEntries(record);
   const known = new Set(own.map((entry) => `${entry.field}:${entry.value}`));
   const entries = [...shared.filter((entry) => !known.has(`${entry.field}:${entry.value}`)), ...own];
+  const imported = !!record && (!!record.importSource || importedWithoutMeeting(record));
+  const invites = backend().invites;
+  const canInvite = !!contact && imported && !linkedProfileId(contact)
+    && !contact.accounts?.some((account) => account.kind === "socialhub-peer")
+    && (!REAL_BACKEND || !!invites?.available());
+  const phone = record?.phone?.trim().replace(/[ ()-]/g, "").replace(/^00/, "+") ?? "";
+  const international = /^\+[1-9]\d{6,14}$/.test(phone);
+  const extraChats = [
+    { field: "whatsapp", href: international ? `https://wa.me/${phone.slice(1)}` : "" },
+    { field: "signal", href: international ? `https://signal.me/#p/${phone}` : "" },
+    { field: "sms", href: /^\+?\d{5,15}$/.test(phone) ? `sms:${phone}` : "" },
+  ] as const;
   const editable = own.filter((entry) => !entry.shared);
+  const inviteBusy = useRef(false);
+  const [options, setOptions] = useState(false);
+
+  function openChat(event: MouseEvent<HTMLAnchorElement>, href: string) {
+    if (!canInvite || !contact || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (inviteBusy.current) return;
+    inviteBusy.current = true;
+    const message = (invites?.contactLink?.(contact.id) ?? Promise.resolve(DEMO_INVITE_LINK))
+      .then((link) => `${t("invites.messageNoName")} ${link}`);
+    const copy = copyContactInvite(message);
+    void Promise.allSettled([copy, message]).then(([copied, prepared]) => {
+      notify(prepared.status === "rejected" ? t("invites.linkFailed")
+        : copied.status === "fulfilled" ? t("invites.copied") : t("invites.copyFailed"));
+      openContactChat(href);
+    }).finally(() => { inviteBusy.current = false; });
+  }
+
+  async function revokeInvite() {
+    if (!contact || !invites?.revokeContact || inviteBusy.current) return;
+    inviteBusy.current = true;
+    setOptions(false);
+    try {
+      await invites.revokeContact(contact.id);
+      notify(t("invites.revoked"));
+    } catch (failure) {
+      notify(friendlyError(failure, t("invites.revokeFailed")));
+    } finally {
+      inviteBusy.current = false;
+    }
+  }
   const [form, setForm] = useState<{ field: MessengerField; value: string; replacing?: string } | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
@@ -140,6 +186,7 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
                 </button>
               ) : entry.href ? (
                 <a href={entry.href} target={entry.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
+                  onClick={(entry.field === "whatsapp" || entry.field === "signal") ? (event) => openChat(event, entry.href!) : undefined}
                   aria-label={openLabel(entry)} title={entry.value} className="messenger-circle" data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry)} />
                 </a>
@@ -161,6 +208,18 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
             </li>
           );
         })}
+        {imported && !editing ? extraChats.filter(({ field, href }) =>
+          href && !entries.some((entry) => entry.field === field && entry.href)
+        ).map(({ field, href }) => (
+          <li key={field} data-field={field} data-private data-component="PrivateMessengers">
+            <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
+              aria-label={field === "sms" ? t("invites.sms") : fieldLabel(field)}
+              onClick={(event) => openChat(event, href)} className="messenger-circle">
+              <PlatformIcon platform={field === "sms" ? "phone" : field} />
+            </a>
+            <small>{field === "sms" ? t("invites.sms") : fieldLabel(field)}</small>
+          </li>
+        )) : null}
         <li data-component="PrivateMessengers">
           <button type="button" className="messenger-circle add-circle" aria-label={name ? t("addContact.a11yAddWay", { name }) : t("addContact.a11yAddWayThem")} aria-expanded={!!form && !form.replacing}
             onClick={() => { setError(""); setEditing(false); setForm(form && !form.replacing ? null : { field: "signal", value: "" }); }} data-component="PrivateMessengers">
@@ -173,6 +232,13 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
         <button type="button" className="edit-toggle" aria-pressed={editing} onClick={() => { setEditing(!editing); setForm(null); }} data-component="PrivateMessengers">
           {editing ? t("common.done") : t("common.edit")}
         </button>
+      ) : null}
+      {canInvite && invites?.revokeContact ? (
+        <div className="contact-invite-options">
+          <button type="button" className="edit-toggle" aria-label={t("invites.options")} aria-expanded={options}
+            onClick={() => setOptions(!options)}>…</button>
+          {options ? <button type="button" className="edit-toggle" onClick={() => void revokeInvite()}>{t("invites.revoke")}</button> : null}
+        </div>
       ) : null}
       {form ? (
         <form className="private-form" onSubmit={(event) => void submit(event)} data-component="PrivateMessengers">

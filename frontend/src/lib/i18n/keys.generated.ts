@@ -3000,7 +3000,10 @@ export interface MessageParams {
   "invites.connected": undefined;
   "invites.connectedTitle": undefined;
   "invites.consent": undefined;
+  "invites.consentNamed": { "name": string | number };
   "invites.copied": undefined;
+  "invites.copyFailed": undefined;
+  "invites.decline": undefined;
   "invites.errorMismatch": undefined;
   "invites.errorUsed": undefined;
   "invites.invited": undefined;
@@ -3011,6 +3014,7 @@ export interface MessageParams {
   "invites.messageNoName": undefined;
   "invites.namedConsent": { "name": string | number };
   "invites.openFailed": undefined;
+  "invites.options": undefined;
   "invites.preparing": undefined;
   "invites.revoke": undefined;
   "invites.revokeFailed": undefined;

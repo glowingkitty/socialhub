@@ -1141,6 +1141,10 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.revoke_contact_invite(arg(args, "token")?))?;
                 Value::Null
             }
+            "contact_invite_revoke_for_contact" => {
+                self.authed(|c| c.revoke_contact_invites_for_contact(arg(args, "contact_id")?))?;
+                Value::Null
+            }
             "contact_invite_redeem" => {
                 let peer = self.authed(|c| c.redeem_contact_invite(arg(args, "token")?, arg(args, "fingerprint")?))?;
                 let _ = self.authed(|c| c.sync_peer_cards());

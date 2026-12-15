@@ -135,6 +135,27 @@ impl<T: Transport> Client<T> {
         Ok(())
     }
 
+    /// Revoke this device's unclaimed links for the contact without creating a new link.
+    pub fn revoke_contact_invites_for_contact(&mut self, contact: &str) -> Result<()> {
+        ensure!(!self.is_anonymous(), "account_required");
+        self.contact_show(contact)?;
+        let status = self.get("/contact-invites")?;
+        let active = crate::array(&status["active"])?;
+        let tokens: Vec<_> = self.state["local_contact_invites"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter(|(hash, stored)| {
+                stored["contact_id"] == contact && active.iter().any(|id| id == hash.as_str())
+            })
+            .filter_map(|(_, stored)| stored["token"].as_str().map(str::to_owned))
+            .collect();
+        for token in tokens {
+            self.revoke_contact_invite(&token)?;
+        }
+        Ok(())
+    }
+
     fn contact_invite_peer(&mut self, token: &str, fingerprint: &str) -> Result<Value> {
         let found = self.post_json("/contact-invites/inspect", json!({"token":token}))?;
         ensure!(
@@ -151,7 +172,10 @@ impl<T: Transport> Client<T> {
         let name = found["name"]
             .as_str()
             .or_else(|| found["peer"]["username"].as_str());
-        Ok(json!({"name":name.filter(|name| !name.is_empty())}))
+        let photo = found["photo_version"]
+            .as_i64()
+            .map(|version| json!({"id":found["peer"]["id"],"version":version}));
+        Ok(json!({"name":name.filter(|name| !name.is_empty()),"photo":photo}))
     }
 
     pub fn redeem_contact_invite(&mut self, token: &str, fingerprint: &str) -> Result<Value> {
@@ -204,7 +228,12 @@ impl<T: Transport> Client<T> {
                     continue;
                 };
                 let accounts = crate::array(&contact["accounts"])?;
-                if !accounts.iter().any(|a| a["kind"] == "socialhub-profile") {
+                if !accounts.iter().any(|a| {
+                    matches!(
+                        a["kind"].as_str(),
+                        Some("socialhub-profile" | "socialhub-peer")
+                    )
+                }) {
                     let mut edit = crate::contact_model::Edit::default();
                     let peer_id = format!("acct:{}", text(&claim["peer_id"])?);
                     edit.add_accounts.push(json!({"platform":"text","kind":"socialhub-profile","raw":peer_id,"label":"SocialHub profile","via":"typed"}));
