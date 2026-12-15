@@ -51,8 +51,8 @@ On Apple, Voz and WhisperKit exceed 30 MB. Request transcription from a received
   when the browser already has an on-device model available. Audio is never input to a summary
   model. Summary text and results stay in memory on the device, with no server requests or
   persistence for summarization.
-- A participant device automatically transcribes eligible audio when it becomes available and
-  the message has no transcript. It publishes the result as an end-to-end encrypted MLS companion
+- A participant device automatically transcribes eligible audio during chat sync or when the
+  message is opened and has no transcript. It publishes the result as an end-to-end encrypted MLS companion
   associated with the original message ID and audio index. The first valid companion wins and is
   projected into the original bubble. The shared transcript can feed the existing summary flow.
 

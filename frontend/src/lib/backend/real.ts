@@ -1497,6 +1497,9 @@ async function readChat(id: string) {
   if (messages.length !== known.length || messages.some((message, index) => JSON.stringify(known[index]) !== JSON.stringify(message))) {
     const fresh = messages.slice(known.length);
     chat.messages = [...messages, ...sending];
+    const received = fresh.filter((message) => message.authorId !== "me" &&
+      message.media?.some((item) => item.kind === "audio" && !item.transcript?.text));
+    if (received.length) void import("../voice-transcripts").then(({ transcribeIncoming }) => transcribeIncoming(chat, received)).catch(() => {});
     // A rename, photo, membership or role change: refresh the group's details.
     if (chat.group && fresh.some((message) => message.system)) await applyChat(await chatInfo(id)).catch(() => {});
   }

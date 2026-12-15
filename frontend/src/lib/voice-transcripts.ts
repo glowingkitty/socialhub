@@ -2,6 +2,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { backend } from "./backend";
 import { chatMediaBlob } from "./chat-media";
+import { chatKnown, currentNetwork, effectiveSettings } from "./media-sync";
+import { communityMediaProtected } from "./components/ChatPhotoProtection";
 import type { TranscriptWord } from "./whistle/engine";
 import type { ChatMedia, Conversation, Message, VoiceTranscript } from "./types";
 
@@ -76,6 +78,25 @@ export async function transcribeHere(chat: Conversation, message: Message, index
   } catch (error) {
     rough.set(id, { phase: "failed", error: (error as Error)?.message ?? "transcriber_failed" });
     changed();
+  }
+}
+
+/** When the foreground session syncs a chat, start eligible newly arrived voice messages
+ * even if its conversation isn’t currently open. Opening a chat remains a retry path. */
+export async function transcribeIncoming(chat: Conversation, messages: Message[]) {
+  const sync = backend().chats?.mediaSync;
+  const network = currentNetwork();
+  if (!sync || network === "offline" || !chatKnown(chat)) return;
+  for (const message of messages) {
+    if (message.authorId === "me" || message.expiry || communityMediaProtected(chat, message)) continue;
+    for (const [index, item] of (message.media ?? []).entries()) {
+      if (item.kind !== "audio" || item.transcript?.text || rough.has(roughKey(chat.id, message.id, index))) continue;
+      const decision = await sync.policy({ kind: "audio", size: item.size ?? 0, network, settings: effectiveSettings(), known: true }).catch(() => null);
+      const current = chat.messages.find((entry) => entry.id === message.id);
+      if (decision?.policy === "auto" && current && !current.deleted && !current.expiry) {
+        await transcribeHere(chat, current, index);
+      }
+    }
   }
 }
 
