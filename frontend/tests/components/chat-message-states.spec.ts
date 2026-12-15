@@ -30,11 +30,14 @@ for (const state of ["failed", "sending"]) {
     });
     await row.press("Shift+F10");
     const action = page.getByRole("button", { name: "Delete", exact: true });
-    const status = await row.locator(".message-status").boundingBox();
+    // While the menu is open the message shows as its lifted copy (the original is hidden). The menu
+    // sits above or below it, wherever it fits, and never covers the status.
+    const status = await page.getByTestId("chat-menu-preview").locator(".message-status").boundingBox();
     const menu = await page.getByRole("dialog", { name: "Message actions" }).locator(".focus-menu-panel").boundingBox();
     expect(status).not.toBeNull();
     expect(menu).not.toBeNull();
-    expect(menu!.y).toBeGreaterThanOrEqual(status!.y + status!.height);
+    const clear = menu!.y >= status!.y + status!.height - 0.5 || menu!.y + menu!.height <= status!.y + 0.5;
+    expect(clear, `menu ${JSON.stringify(menu)} covers status ${JSON.stringify(status)}`).toBe(true);
     await action.click();
     await expect(page.locator("body")).toHaveAttribute("data-action", "delete:");
   });
