@@ -19,7 +19,7 @@ import { clockLabel, saveTranscriptFile, transcriptEntries, transcriptFileName, 
 import { summaryParagraph } from "#lib/message-summary";
 import { cancelSummary, loadSummary, runSummary, shareTo, summaryKey, useSummary, useSummaryRequest } from "#lib/summaries";
 import CallIcon from "./CallIcons";
-import { SummaryProgress, summaryNote } from "./MessageSummary";
+import { SummaryErrorNote, SummaryProgress, summaryNote } from "./MessageSummary";
 import "./CallScreen.css";
 import "./CallTranscript.css";
 
@@ -110,7 +110,7 @@ export default function CallCard({ card, chatId, otherName, otherAvatar, now: fi
         {/* Each part stays on one line ("16 min 57 s" never breaks inside). */}
         <strong>{parts.map((part, i) => <span key={i} className="call-card-part">{i ? SEPARATOR + part : part}</span>)}</strong>
       </p>
-      {local.status === "working" && <SummaryProgress progress={local.progress} onCancel={() => cancelSummary(key)} />}
+      {local.status === "working" && <SummaryProgress phase={local.phase} progress={local.progress} onCancel={() => cancelSummary(key)} />}
       {summary && !open ? (
         <div className="call-card-summary">
           <p className="call-transcript-head"><Sparkle /><strong>{t("calls.summaryTitle")}</strong></p>
@@ -120,7 +120,7 @@ export default function CallCard({ card, chatId, otherName, otherAvatar, now: fi
       ) : local.status === "working" || open ? null : body === "summarising" ? (
         <p className="call-card-summarising" role="status"><Sparkle />{t("calls.cardSummarising")}</p>
       ) : null}
-      {local.status === "failed" && request > 0 ? <p className="message-summary-note" role="status">{t("voice.summaryTooShort")}</p> : null}
+      {local.status === "failed" && <SummaryErrorNote reason={local.reason} />}
       {shown.length ? (
         <>
           {transcript?.rough ? <p className="call-transcript-note" data-rough="true">{t("calls.transcriptRough")}</p> : null}

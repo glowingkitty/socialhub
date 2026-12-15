@@ -59,6 +59,9 @@ export const variants = {
     voiceSummaries: { 0: ["Bring the lamp and soldering station for Friday’s workshop in the big room.", "Setup starts at five."] },
   },
   long: { chat, message: message("v-long", [voice(12, long)]), onOpen },
+  multiPart: { chat, message: message("v-multi-part", [voice(12, {
+    lang: "en", text: long.text.repeat(18) + " Correction: the caretaker will collect the room key on Friday.",
+  })]), onOpen },
   untranscribed: { chat, message: message("v-none", [voice(6)]), onOpen },
   /**
    * Proof recordings of the real transcriber only: its audio is served by the proof steps

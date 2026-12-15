@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { t } from "#lib/i18n";
 import { formatNumber } from "#lib/i18n/format";
 import { isSummaryEligible, summaryParagraph, type SummaryKind } from "#lib/message-summary";
-import { cancelSummary, loadSummary, runSummary, shareTo, summaryKey, useSummary, useSummaryModel, useSummaryRequest } from "#lib/summaries";
+import { cancelSummary, loadSummary, runSummary, shareTo, summaryKey, useSummary, useSummaryModel, useSummaryRequest, type SummaryFailure, type SummaryPhase } from "#lib/summaries";
 import type { MessageSummaryRecord, SummaryModel } from "#lib/types";
 import "./MessageSummary.css";
 
@@ -31,16 +31,27 @@ export const Sparkle = () => (
   </svg>
 );
 
-/** While a summary is made: a bar (real progress when known), "Summarising…" and Cancel. */
-export function SummaryProgress({ progress, onCancel }: { progress: number | null; onCancel: () => void }) {
+export function SummaryProgress({ phase, progress, onCancel }: { phase: SummaryPhase; progress: number | null; onCancel: () => void }) {
+  const phaseLabel = phase === "loading" ? t("voice.summaryLoading") : phase === "reading" ? t("voice.summaryReading") : t("voice.summarising");
+  const label = phase === "generating" && progress !== null
+    ? t("voice.summaryProgress", { percent: formatNumber(progress, { style: "percent" }) })
+    : phaseLabel;
   return (
     <div className="message-summary-progress" role="status" data-component="MessageSummary">
-      <span className="message-summary-progress-label"><Sparkle />
-        {progress === null ? t("voice.summarising") : t("voice.summaryProgress", { percent: formatNumber(progress, { style: "percent" }) })}</span>
-      <progress max={1} value={progress ?? undefined} aria-label={t("voice.summarising")} />
-      <button type="button" className="message-summary-toggle" onClick={onCancel}>{t("common.cancel")}</button>
+      <span className="message-summary-progress-label"><Sparkle />{label}</span>
+      <progress max={1} value={progress ?? undefined} aria-label={phaseLabel} />
+      <button type="button" className="message-summary-toggle" data-component="MessageSummary" onClick={onCancel}>{t("common.cancel")}</button>
     </div>
   );
+}
+
+export function SummaryErrorNote({ reason }: { reason: SummaryFailure }) {
+  const messages = {
+    short: "voice.summaryShort", unavailable: "voice.summaryUnavailable", load: "voice.summaryLoadFailed",
+    context: "voice.summaryContext", empty: "voice.summaryEmpty", rejected: "voice.summaryRejected",
+    source: "voice.summarySourceFailed", runtime: "voice.summaryRuntimeFailed",
+  } as const;
+  return <p className="message-summary-note" role="status">{t(messages[reason])}</p>;
 }
 
 export function summaryNote(model: SummaryModel) {
@@ -91,7 +102,7 @@ export default function MessageSummary({ chatId, messageId, part, shared, text, 
 
   return (
     <div className="message-summary" data-component="MessageSummary">
-      {state.status === "working" && <SummaryProgress progress={state.progress} onCancel={() => cancelSummary(key)} />}
+      {state.status === "working" && <SummaryProgress phase={state.phase} progress={state.progress} onCancel={() => cancelSummary(key)} />}
       <div id={contentId}>
         {showingSummary ? (
           <>
@@ -104,7 +115,7 @@ export default function MessageSummary({ chatId, messageId, part, shared, text, 
           </>
         ) : children}
       </div>
-      {state.status === "failed" && request > 0 && <p className="message-summary-note" role="status">{t("voice.summaryTooShort")}</p>}
+      {state.status === "failed" && <SummaryErrorNote reason={state.reason} />}
       {summary && !forceFull ? (
         <button type="button" className="message-summary-toggle" aria-controls={contentId} aria-expanded={showFull}
           onClick={() => setFullPreference(!showFull)} data-component="MessageSummary">

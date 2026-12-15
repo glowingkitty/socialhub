@@ -102,5 +102,60 @@ test('a failure in the installed model leaves the transcript available', async (
   await release(page);
   await expect(page.locator('html')).toHaveAttribute('data-summary-session', 'closed');
   await expect(page.getByLabel('Transcript')).toContainText('leave the room key with the caretaker');
+  await expect(page.getByRole('status')).toHaveText('The model stopped while generating the summary. Try again.');
   await expect(page.getByRole('button', { name: /Show (full message|summary|more)/i })).toHaveCount(0);
+});
+
+test('a long transcript shows loading, counts each completed section, and merges the late correction', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(globalThis, 'Summarizer', {
+      value: {
+        availability: async () => 'available',
+        create: async () => {
+          await new Promise<void>((resolve) => document.addEventListener('load-summary-model', () => resolve(), { once: true }));
+          return {
+            summarize: async (text: string) => {
+              document.documentElement.dataset.summaryInputLength = String(text.length);
+              await new Promise<void>((resolve) => document.addEventListener('finish-local-summary', () => resolve(), { once: true }));
+              return text.includes('collect the room key on Friday')
+                ? 'The caretaker will collect the room key on Friday.'
+                : 'The workshop moves to the big room.';
+            },
+            destroy: () => {},
+          };
+        },
+      },
+    });
+  });
+  await preview(page, 'ChatFiles', 'multiPart');
+  await expect(page.getByRole('progressbar', { name: 'Loading model…' })).toBeVisible();
+  await page.evaluate(() => document.dispatchEvent(new Event('load-summary-model')));
+  const progress = page.getByRole('progressbar', { name: 'Summarising…' });
+  await expect(progress).toBeVisible();
+  await expect(progress).not.toHaveAttribute('value');
+  await release(page);
+  await expect(progress).toHaveAttribute('value', '0.25');
+  await release(page);
+  await expect(progress).toHaveAttribute('value', '0.5');
+  await expect.poll(async () => Number(await page.locator('html').getAttribute('data-summary-input-length'))).toBeLessThan(150);
+  await release(page);
+  await expect(page.locator('.message-summary-text')).toHaveText('The caretaker will collect the room key on Friday.');
+});
+
+test('cancelling during model loading keeps the transcript and discards late model work', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(globalThis, 'Summarizer', {
+      value: {
+        availability: async () => 'available',
+        create: ({ signal }: { signal: AbortSignal }) => new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        }),
+      },
+    });
+  });
+  await preview(page, 'ChatFiles', 'long');
+  await expect(page.getByRole('progressbar', { name: 'Loading model…' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  await expect(page.getByText(LAST_LINE, { exact: false })).toBeVisible();
 });

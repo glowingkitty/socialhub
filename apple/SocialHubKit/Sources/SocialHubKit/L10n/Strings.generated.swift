@@ -11745,16 +11745,42 @@ extension L10n {
         public static var stopSpeaking: String { L10n.string("voice.stopSpeaking", "Stop speaking") }
         /// Summarising…
         public static var summarising: String { L10n.string("voice.summarising", "Summarising…") }
+        /// The summary model could not process a section of this text.
+        public static var summaryContext: String { L10n.string("voice.summaryContext", "The summary model could not process a section of this text.") }
+        /// The model returned an empty summary. Try again or choose another model.
+        public static var summaryEmpty: String { L10n.string("voice.summaryEmpty", "The model returned an empty summary. Try again or choose another model.") }
+        /// The summary stopped when the app went into the background. Try again.
+        public static var summaryInterrupted: String { L10n.string("voice.summaryInterrupted", "The summary stopped when the app went into the background. Try again.") }
+        /// The summary model could not load. Try again or choose another model.
+        public static var summaryLoadFailed: String { L10n.string("voice.summaryLoadFailed", "The summary model could not load. Try again or choose another model.") }
+        /// Loading model…
+        public static var summaryLoading: String { L10n.string("voice.summaryLoading", "Loading model…") }
+        /// There is not enough memory to run this model. Try a smaller model.
+        public static var summaryMemory: String { L10n.string("voice.summaryMemory", "There is not enough memory to run this model. Try a smaller model.") }
+        /// The model stopped before it finished the summary. Try again or choose another model.
+        public static var summaryOutputLimit: String { L10n.string("voice.summaryOutputLimit", "The model stopped before it finished the summary. Try again or choose another model.") }
         /// Summarising… {percent}
         public static func summaryProgress(percent: String) -> String { L10n.format("voice.summaryProgress", "Summarising… %1$@", [L10n.Arg.string(percent)]) }
+        /// Reading document…
+        public static var summaryReading: String { L10n.string("voice.summaryReading", "Reading document…") }
+        /// The model’s summary did not pass the quality checks. Try again or choose another model.
+        public static var summaryRejected: String { L10n.string("voice.summaryRejected", "The model’s summary did not pass the quality checks. Try again or choose another model.") }
         /// Couldn’t summarize · Try again
         public static var summaryRetry: String { L10n.string("voice.summaryRetry", "Couldn’t summarize · Try again") }
+        /// The model stopped while generating the summary. Try again.
+        public static var summaryRuntimeFailed: String { L10n.string("voice.summaryRuntimeFailed", "The model stopped while generating the summary. Try again.") }
+        /// This text is too short to summarise.
+        public static var summaryShort: String { L10n.string("voice.summaryShort", "This text is too short to summarise.") }
         /// Show full message
         public static var summaryShowFull: String { L10n.string("voice.summaryShowFull", "Show full message") }
+        /// The document could not be read for summarising.
+        public static var summarySourceFailed: String { L10n.string("voice.summarySourceFailed", "The document could not be read for summarising.") }
         /// AI summary
         public static var summaryTitle: String { L10n.string("voice.summaryTitle", "AI summary") }
         /// No shorter summary possible.
         public static var summaryTooShort: String { L10n.string("voice.summaryTooShort", "No shorter summary possible.") }
+        /// The summary model is unavailable. Check your AI settings.
+        public static var summaryUnavailable: String { L10n.string("voice.summaryUnavailable", "The summary model is unavailable. Check your AI settings.") }
         /// Summarizing on this device…
         public static var summaryWorking: String { L10n.string("voice.summaryWorking", "Summarizing on this device…") }
         /// {time} left

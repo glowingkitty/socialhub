@@ -8,13 +8,24 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 import { acceptSummary, isSummaryEligible, type SummaryKind } from "./message-summary";
 import { getSealedNote, putSealedNote } from "./media-store";
 import type { Message, MessageSummaryRecord } from "./types";
+import { events, record } from "./diagnostics/log";
 import { backend } from "./backend";
+
+export type SummaryPhase = "reading" | "loading" | "generating";
+export type SummaryFailure = "short" | "unavailable" | "load" | "context" | "empty" | "rejected" | "source" | "runtime";
+const failureCodes: Record<SummaryFailure, number> = {
+  short: 40, unavailable: 41, load: 42, context: 44, empty: 46, rejected: 47, source: 48, runtime: 50,
+};
+
+class SummaryError extends Error {
+  constructor(readonly reason: SummaryFailure) { super(reason); }
+}
 
 export type SummaryState =
   | { status: "idle" }
-  | { status: "working"; progress: number | null }
+  | { status: "working"; phase: SummaryPhase; progress: number | null }
   | { status: "done"; text: string }
-  | { status: "failed" };
+  | { status: "failed"; reason: SummaryFailure };
 
 /** `chat/message/part`: part is `text`, `voice-<index>`, `pdf-<index>` or `call`. */
 export const summaryKey = (chat: string, message: string, part: string) => `${chat}/${message}/${part}`;
@@ -102,13 +113,16 @@ const CONTEXT: Record<SummaryKind, string> = {
   document: "A document shared in a chat. Say what it is and its most important content for the reader, in one plain paragraph of one or two complete sentences, no bullet points.",
 };
 
-/** Pieces of about `size` characters, cut at whitespace. */
+/** Pieces of about `size` characters, cut at whitespace when possible. */
 export function summaryChunks(text: string, size = 3_000): string[] {
   const pieces: string[] = [];
   let rest = text.trim();
   while (rest.length > size) {
-    const cut = rest.lastIndexOf(" ", size);
-    const at = cut > size / 2 ? cut : size;
+    let at = size;
+    while (at > size / 2 && !/\s/u.test(rest[at])) at--;
+    if (at <= size / 2) at = size;
+    // Keep an astral character together if a long word must be split.
+    if (/^[\uDC00-\uDFFF]$/u.test(rest[at])) at--;
     pieces.push(rest.slice(0, at).trim());
     rest = rest.slice(at).trim();
   }
@@ -116,37 +130,47 @@ export function summaryChunks(text: string, size = 3_000): string[] {
   return pieces;
 }
 
-/** One summary paragraph, or null (no model, cancelled, or no usable output after one retry). */
-export async function makeSummary(text: string, kind: SummaryKind, lang: string | undefined, signal: AbortSignal,
-  progress: (done: number) => void = () => {}): Promise<string | null> {
+async function makeSummary(text: string, kind: SummaryKind, lang: string | undefined, signal: AbortSignal,
+  onProgress: (phase: SummaryPhase, done: number | null) => void): Promise<string> {
   const model = api();
-  if (!browserEnabled || !model || !isSummaryEligible(text)) return null;
+  if (!isSummaryEligible(text)) throw new SummaryError("short");
+  if (!browserEnabled || !model) throw new SummaryError("unavailable");
   const language = lang?.split("-")[0].toLowerCase();
   const options: Options = {
     ...BASE, sharedContext: CONTEXT[kind], length: "short",
     ...(language ? { expectedInputLanguages: [language], outputLanguage: language } : {}),
   };
-  if (await model.availability(options) !== "available") return null;
+  if (await model.availability(options) !== "available") throw new SummaryError("unavailable");
+  signal.throwIfAborted();
   const session = await model.create({ ...options, signal });
   try {
-    const pieces = summaryChunks(text);
+    signal.throwIfAborted();
+    onProgress("generating", null);
     let source = text;
-    if (pieces.length > 1) {
-      // Map: each piece to a few sentences; reduce: the final paragraph from those notes.
+    for (let round = 0; ; round++) {
+      const pieces = summaryChunks(source);
+      if (pieces.length <= 1) break;
       const notes: string[] = [];
       for (const [index, piece] of pieces.entries()) {
         signal.throwIfAborted();
-        notes.push((await session.summarize(piece, { signal })).trim());
-        progress((index + 1) / (pieces.length + 1));
+        const note = (await session.summarize(piece, { signal })).trim();
+        if (!note) throw new SummaryError("empty");
+        notes.push(note);
+        onProgress("generating", 1 - 2 ** -round + (index + 1) / pieces.length * 2 ** -(round + 1));
       }
-      source = notes.join("\n");
+      const merged = notes.join("\n");
+      if (merged.length >= source.length * 0.9) throw new SummaryError("context");
+      source = merged;
     }
+    let failure: SummaryFailure = "empty";
     for (let attempt = 0; attempt < 2; attempt++) {
       signal.throwIfAborted();
-      const accepted = acceptSummary(await session.summarize(source, { signal }), text, kind);
+      const output = await session.summarize(source, { signal });
+      const accepted = acceptSummary(output, text, kind);
       if (accepted) return accepted;
+      if (output.trim()) failure = "rejected";
     }
-    return null;
+    throw new SummaryError(failure);
   } finally {
     session.destroy();
   }
@@ -210,23 +234,34 @@ export async function runSummary(key: string, kind: SummaryKind, lang: string | 
   running.set(key, controller);
   const previous = states.get(key);
   if (previous?.status !== "working") before.set(key, previous?.status === "done" ? previous : IDLE);
-  set(key, { status: "working", progress: null });
+  let phase: SummaryPhase = kind === "document" ? "reading" : "loading";
+  set(key, { status: "working", phase, progress: null });
   try {
-    const progress = (value: number) => { if (!controller.signal.aborted) set(key, { status: "working", progress: value }); };
-    const text = await source(controller.signal, (done) => progress(done / 2));
-    const summary = await makeSummary(text, kind, lang, controller.signal, (done) => progress(kind === "document" ? 0.5 + done / 2 : done));
+    const progress = (next: SummaryPhase, value: number | null) => {
+      controller.signal.throwIfAborted();
+      phase = next;
+      set(key, { status: "working", phase, progress: value });
+    };
+    const text = await source(controller.signal, (done) => {
+      if (kind === "document") progress("reading", done);
+    });
+    progress("loading", null);
+    const summary = await makeSummary(text, kind, lang, controller.signal, progress);
     if (controller.signal.aborted) return;
-    if (!summary) { set(key, { status: "failed" }); return; }
     if (options.stillWanted && !options.stillWanted()) { set(key, IDLE); return; }
     const bound = options.context?.id ?? await digest(text);
     if (controller.signal.aborted) return;
     set(key, { status: "done", text: summary });
     const note: Note = { text: summary, shared: false, again: options.again };
-    await putSealedNote(noteId(key), bound, JSON.stringify(note));
+    await putSealedNote(noteId(key), bound, JSON.stringify(note)).catch(() => undefined);
     if (!controller.signal.aborted && options.share) await publish(key, bound, note, options.share);
-  } catch {
-    // Cancelled: cancelSummary already showed the earlier state again.
-    if (!controller.signal.aborted) set(key, { status: "failed" });
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    const reason = error instanceof SummaryError ? error.reason
+      : phase === "reading" ? "source" : phase === "loading" ? "load"
+      : error instanceof DOMException && error.name === "QuotaExceededError" ? "context" : "runtime";
+    record(events.console, failureCodes[reason]);
+    set(key, { status: "failed", reason });
   } finally {
     if (running.get(key) === controller) running.delete(key);
   }

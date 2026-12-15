@@ -103211,6 +103211,125 @@
         }
       }
     },
+    "voice.summaryContext": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The summary model could not process a section of this text."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell konnte einen Abschnitt dieses Texts nicht verarbeiten."
+          }
+        }
+      }
+    },
+    "voice.summaryEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model returned an empty summary. Try again or choose another model."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell hat eine leere Zusammenfassung geliefert. Versuche es erneut oder wähle ein anderes Modell."
+          }
+        }
+      }
+    },
+    "voice.summaryInterrupted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The summary stopped when the app went into the background. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Zusammenfassung wurde gestoppt, als die App in den Hintergrund wechselte. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "voice.summaryLoadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The summary model could not load. Try again or choose another model."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Zusammenfassungsmodell konnte nicht geladen werden. Versuche es erneut oder wähle ein anderes Modell."
+          }
+        }
+      }
+    },
+    "voice.summaryLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading model…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell wird geladen…"
+          }
+        }
+      }
+    },
+    "voice.summaryMemory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is not enough memory to run this model. Try a smaller model."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Arbeitsspeicher reicht für dieses Modell nicht aus. Wähle ein kleineres Modell."
+          }
+        }
+      }
+    },
+    "voice.summaryOutputLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model stopped before it finished the summary. Try again or choose another model."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell hat die Zusammenfassung nicht fertiggestellt. Versuche es erneut oder wähle ein anderes Modell."
+          }
+        }
+      }
+    },
     "voice.summaryProgress": {
       "extractionState": "manual",
       "localizations": {
@@ -103224,6 +103343,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wird zusammengefasst… %1$@"
+          }
+        }
+      }
+    },
+    "voice.summaryReading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading document…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokument wird gelesen…"
+          }
+        }
+      }
+    },
+    "voice.summaryRejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model’s summary did not pass the quality checks. Try again or choose another model."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Zusammenfassung hat die Qualitätsprüfung nicht bestanden. Versuche es erneut oder wähle ein anderes Modell."
           }
         }
       }
@@ -103245,6 +103398,40 @@
         }
       }
     },
+    "voice.summaryRuntimeFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model stopped while generating the summary. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell wurde beim Erstellen der Zusammenfassung unterbrochen. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "voice.summaryShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This text is too short to summarise."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Text ist zu kurz für eine Zusammenfassung."
+          }
+        }
+      }
+    },
     "voice.summaryShowFull": {
       "extractionState": "manual",
       "localizations": {
@@ -103258,6 +103445,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ganze Nachricht anzeigen"
+          }
+        }
+      }
+    },
+    "voice.summarySourceFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The document could not be read for summarising."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Dokument konnte für die Zusammenfassung nicht gelesen werden."
           }
         }
       }
@@ -103292,6 +103496,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine kürzere Zusammenfassung möglich."
+          }
+        }
+      }
+    },
+    "voice.summaryUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The summary model is unavailable. Check your AI settings."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Zusammenfassungsmodell ist nicht verfügbar. Prüfe deine KI-Einstellungen."
           }
         }
       }

@@ -25,7 +25,7 @@ import { paused as pausedNow, playing as playingNow, sameSlot, seekVoice, setVoi
 import { cancelSummary, loadSummary, runSummary, shareTo, summaryKey, useSharedSummary, useSummary, useSummaryRequest } from "#lib/summaries";
 import { summaryParagraph } from "#lib/message-summary";
 import { prepareVoiceTiming, transcribeHere, useRoughState, useVoiceTimings, useVoiceTranscript } from "#lib/voice-transcripts";
-import MessageSummary, { SummaryProgress, summaryNote } from "./MessageSummary";
+import MessageSummary, { SummaryErrorNote, SummaryProgress, summaryNote } from "./MessageSummary";
 import { backend } from "#lib/backend";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ChatMedia, Conversation, Message } from "#lib/types";
@@ -388,7 +388,7 @@ function DocumentSummary({ chat, message, index, legacy }: { chat: Conversation;
   const note = state.status === "done" ? summaryNote("browser") : shared ? summaryNote(shared.model) : null;
   return (
     <>
-      {state.status === "working" && <SummaryProgress progress={state.progress} onCancel={() => cancelSummary(key)} />}
+      {state.status === "working" && <SummaryProgress phase={state.phase} progress={state.progress} onCancel={() => cancelSummary(key)} />}
       {text && (
         <div className="cf-document-summary" data-component="ChatFiles">
           <strong><span aria-hidden="true">✦ </span>{t("voice.summaryTitle")}</strong>
@@ -396,7 +396,7 @@ function DocumentSummary({ chat, message, index, legacy }: { chat: Conversation;
           {note && <p className="message-summary-note">{note}</p>}
         </div>
       )}
-      {state.status === "failed" && request > 0 && <p className="message-summary-note" role="status">{t("voice.summaryTooShort")}</p>}
+      {state.status === "failed" && <SummaryErrorNote reason={state.reason} />}
     </>
   );
 }
