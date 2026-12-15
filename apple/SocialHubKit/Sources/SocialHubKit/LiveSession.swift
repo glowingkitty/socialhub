@@ -669,6 +669,7 @@ public final class LiveSession {
         messageIncoming = []
         messageOutgoing = []
         names = [:]
+        displayedConnectionRevision = nil
         mutuals = nil
         forgetInterests()
         forgetProfileImages()
@@ -778,6 +779,7 @@ public final class LiveSession {
 
     private var lastPeerImagePoll = Date.distantPast
     var peerPrivateImageVersions: [String: String] = [:]
+    private var displayedConnectionRevision: Int?
     public var onContactsChanged: (() -> Void)?
     public var onPeerProfileImage: ((String, String?) -> Void)?
 
@@ -806,6 +808,7 @@ public final class LiveSession {
         messageIncoming = []
         messageOutgoing = []
         names = [:]
+        displayedConnectionRevision = nil
         mutuals = nil
         sequences = [:]
         ready = false
@@ -956,10 +959,15 @@ public final class LiveSession {
         for (id, value) in result["names"].object ?? [:] { if let name = value.text { next[id] = name } }
         // Connections are shown by their private name (connections only), else the username.
         for (id, value) in result["private_names"].object ?? [:] { if let name = value.text, !name.isEmpty { next[id] = name } }
-        guard next != names else { return }
-        names = next
-        applyNames()
-        try? await refreshConnections()
+        let revision = result["connection_revision"].int
+        let namesChanged = next != names
+        guard namesChanged || revision != displayedConnectionRevision else { return }
+        if namesChanged {
+            names = next
+            applyNames()
+        }
+        try await refreshConnections()
+        displayedConnectionRevision = revision
     }
 
     /// Web real.ts `applyMutuals`: each person's mutual ids as app ids ("acct:<core id>").
