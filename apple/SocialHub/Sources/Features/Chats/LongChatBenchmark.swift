@@ -22,7 +22,7 @@ final class LongChatBenchmark {
         let date = Date()
         chat.messages = (0..<10_000).map { i in
             var row = Message(id: "benchmark-row-\(i)", authorId: i.isMultiple(of: 3) ? "me" : chat.personIds.first ?? "peer",
-                              text: "Benchmark message \(i)", time: "12:00", sentAt: date.addingTimeInterval(Double(i - 10_000)))
+                              text: "Benchmark message \(i)", time: "12:00", sentAt: date.addingTimeInterval(Double(i - 10_000))) // i18n-ignore: synthetic benchmark fixture
             switch i % 20 {
             case 1:
                 var audio = ChatMedia(kind: .audio, width: 1, height: 1, duration: 12, mime: "audio/mp4")
@@ -37,7 +37,7 @@ final class LongChatBenchmark {
             case 4:
                 row.text = "https://example.invalid/benchmark/\(i)"
                 var details = ChatMessageDetails()
-                details.linkPreview = ChatLinkPreview(title: "Example \(i)", thumbnail: nil)
+                details.linkPreview = ChatLinkPreview(title: "Example \(i)", thumbnail: nil) // i18n-ignore: synthetic benchmark fixture
                 row.details = details
             case 5:
                 row.call = CallRecord(outcome: .completed, seconds: 42, outgoing: false)
