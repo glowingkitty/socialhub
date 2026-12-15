@@ -31,6 +31,7 @@ async function stubOpen(page: Page) {
       return null;
     }) as typeof window.open;
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => void calls.push(`copy ${text}`) } });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
   });
 }
 const inviteCalls = (page: Page) => page.evaluate(() => (window as unknown as { __invite: string[] }).__invite);
@@ -217,24 +218,28 @@ test('saved contact: same header and tab bar, About me first, Met / Close friend
   // Message opens the preferred messenger directly: Signal before Telegram (encrypted first).
   await message.click();
   await expect.poll(() => inviteCalls(page)).toEqual([`open ${sampleSignal.href}`]);
-  // Invite (tab or header) uses the same priority: Signal can't prefill, so copy, then open.
+  // The chooser opens from either entry point without dispatching a message.
+  const chooser = page.getByRole('dialog', { name: 'Send invite' });
   await pane.locator('.invite-state').getByRole('button', { name: 'Invite', exact: true }).click();
-  await expect(page.getByText('Invite copied, paste it in the chat')).toBeVisible();
-  await expect.poll(() => inviteCalls(page)).toHaveLength(3);
-  expect((await inviteCalls(page)).slice(1)).toEqual([expect.stringMatching(/^copy Hi Robin! /), `open ${sampleSignal.href}`]);
+  await expect(chooser.getByRole('button', { name: 'Signal' })).toBeVisible();
+  expect(await inviteCalls(page)).toEqual([`open ${sampleSignal.href}`]);
+  await chooser.getByRole('button', { name: 'Close invite' }).click();
   await headerInvite.click();
-  await expect.poll(() => inviteCalls(page)).toHaveLength(5);
+  await expect(chooser.getByRole('button', { name: 'Share invite' })).toBeVisible();
+  await chooser.getByRole('button', { name: 'Close invite' }).click();
   await healthy(page);
 });
 
-test('Telegram only: Message opens t.me, Invite opens the prefilled share link', async ({ page }) => {
-  await seed(page, [{ ...structuredClone(sampleContact), accounts: [structuredClone(sampleTelegram)] }]);
+test('Telegram only: Message opens t.me and Invite can share the link', async ({ page }) => {
+  await seed(page, [{ ...structuredClone(sampleContact), phone: '', accounts: [structuredClone(sampleTelegram)] }]);
   await stubOpen(page);
   await page.goto('/?panel=contact:contact-robin#people');
   const header = page.getByRole('region', { name: 'Contact details' }).locator('.profile-header');
   await header.getByRole('button', { name: 'Invite', exact: true }).click();
-  await expect.poll(() => inviteCalls(page)).toHaveLength(1);
-  expect((await inviteCalls(page))[0]).toMatch(/^open https:\/\/t\.me\/share\/url\?url=https%3A%2F%2Fsocialhub\.example%2Finvite%2Fdemo&text=Hi%20Robin!/);
+  const chooser = page.getByRole('dialog', { name: 'Send invite' });
+  await expect(chooser.getByRole('button', { name: 'WhatsApp' })).toHaveCount(0);
+  await chooser.getByRole('button', { name: 'Share invite' }).click();
+  await expect.poll(() => inviteCalls(page)).toEqual([expect.stringMatching(/^copy Hi! /)]);
   await header.getByRole('button', { name: 'Message', exact: true }).click();
   await expect.poll(() => inviteCalls(page)).toHaveLength(2);
   expect((await inviteCalls(page))[1]).toMatch(/^open https:\/\/t\.me\/[^/?]+$/);
@@ -247,10 +252,11 @@ test('invite via Signal copies the text first, shows the toast, then opens the l
   const pane = page.getByRole('region', { name: 'Contact details' });
   await pane.getByRole('tab', { name: 'Posts', exact: true }).click();
   await pane.locator('.invite-state').getByRole('button', { name: 'Invite', exact: true }).click();
-  await expect(page.getByText('Invite copied, paste it in the chat')).toBeVisible();
+  await page.getByRole('dialog', { name: 'Send invite' }).getByRole('button', { name: 'Signal' }).click();
+  await expect(page.getByText('Invite copied, paste it')).toBeVisible();
   const calls = await inviteCalls(page);
   expect(calls).toHaveLength(2);
-  expect(calls[0]).toMatch(/^copy Hi Robin! .* https:\/\/socialhub\.example\/invite\/demo$/);
+  expect(calls[0]).toMatch(/^copy Hi! .* https:\/\/socialhub\.example\/invite\/demo$/);
   expect(calls[1]).toBe(`open ${sampleSignal.href}`);
 });
 
@@ -261,5 +267,6 @@ test('invite via WhatsApp with a phone number opens wa.me with the text', async 
   const pane = page.getByRole('region', { name: 'Contact details' });
   await pane.getByRole('tab', { name: 'Events', exact: true }).click();
   await pane.locator('.invite-state').getByRole('button', { name: 'Invite', exact: true }).click();
-  await expect.poll(() => inviteCalls(page)).toEqual([expect.stringMatching(/^open https:\/\/wa\.me\/4915123456789\?text=Hi%20Robin!/)]);
+  await page.getByRole('dialog', { name: 'Send invite' }).getByRole('button', { name: 'WhatsApp' }).click();
+  await expect.poll(() => inviteCalls(page)).toEqual([expect.stringMatching(/^open https:\/\/wa\.me\/4915123456789\?text=Hi!/)]);
 });

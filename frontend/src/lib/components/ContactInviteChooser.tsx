@@ -43,7 +43,11 @@ export default function ContactInviteChooser({ contact, prepare, revoke, notify,
     try {
       const environment = browserInviteEnvironment(notify);
       environment.words = words;
-      environment.open = (href) => location.assign(href);
+      const open = environment.open;
+      environment.open = (href) => {
+        if (navigator.userActivation?.isActive === false) location.assign(href);
+        else open(href);
+      };
       if (await sendInvite(target, environment) !== "dismissed") onClose();
     } catch (cause) {
       setError(friendlyError(cause, t("profile.inviteFailed")));

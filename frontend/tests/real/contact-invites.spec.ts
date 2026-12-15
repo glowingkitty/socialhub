@@ -5,7 +5,7 @@ const contact = 'Robin Imported';
 const chooser = (page: Page) => page.getByRole('dialog', { name: 'Send invite' });
 async function openChooser(page: Page) {
   const profile = await openContact(page, contact);
-  await profile.getByRole('button', { name: 'Invite Robin to SocialHub' }).click();
+  await profile.getByRole('button', { name: 'Invite', exact: true }).click();
   await expect(chooser(page).getByRole('button', { name: 'Share invite' })).toBeVisible();
 }
 
@@ -37,7 +37,9 @@ test('@phone contact invite from an imported entry requires consent, links the s
   });
   await page.getByRole('checkbox', { name: new RegExp(contact) }).check();
   await page.getByRole('button', { name: 'Import selected (1)' }).click();
-  await expect(page.getByRole('heading', { name: 'Import complete' })).toBeVisible();
+  const imported = page.getByRole('region', { name: 'Import complete' });
+  await expect(imported.getByRole('heading', { name: 'Import complete' })).toBeVisible();
+  await imported.getByRole('button', { name: 'Done' }).click();
 
   await openChooser(page);
   await expect(chooser(page).getByRole('button', { name: 'WhatsApp' })).toBeVisible();
@@ -67,11 +69,11 @@ test('@phone contact invite from an imported entry requires consent, links the s
       .getByRole('button', { name: 'Connect', exact: true })).toBeVisible();
 
     await visitor.goto(revoked);
-    await expect(visitor.getByRole('alert')).toContainText('revoked');
+    await expect(visitor.getByRole('dialog', { name: 'Invite', exact: true }).getByRole('alert')).toContainText('revoked');
     await visitor.getByRole('button', { name: 'Close invite' }).click();
 
     let redeems = 0;
-    visitor.on('request', (request) => { if (request.url().endsWith('/contact-invites/redeem')) redeems++; });
+    other.on('request', (request) => { if (request.url().endsWith('/contact-invites/redeem')) redeems++; });
     await visitor.goto(link);
     const consent = visitor.getByRole('dialog', { name: `${owner.username} invited you to SocialHub` });
     await expect(consent.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled();
