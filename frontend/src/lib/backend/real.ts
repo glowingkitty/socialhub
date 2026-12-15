@@ -1460,6 +1460,7 @@ let readerEpoch = 0;
 const epochWaiters = new Set<(epoch: number) => void>();
 function setReaderEpoch(epoch: number) {
   readerEpoch = epoch;
+  if (epoch) prepareReaderDirectory();
   for (const resolve of epochWaiters) resolve(epoch);
   epochWaiters.clear();
 }
@@ -1476,7 +1477,7 @@ function closePageReader() {
   reads.clear();
 }
 
-function readPageFromDevice(account: string, query: PageQuery, epoch: number) {
+function ensurePageReader() {
   if (!pageReader) {
     pageReader = new Worker(new URL("./chat-page.worker.ts", import.meta.url), { type: "module", name: "socialhub-chat-pages" });
     pageReader.onmessage = (event: MessageEvent<DevicePage & { id: number }>) => {
@@ -1485,10 +1486,20 @@ function readPageFromDevice(account: string, query: PageQuery, epoch: number) {
     };
     pageReader.onerror = closePageReader;
   }
+  return pageReader;
+}
+
+function prepareReaderDirectory() {
+  const account = cacheAccount() ?? cachedAccount;
+  if (readerEpoch && account) ensurePageReader().postMessage({ id: 0, account, epoch: readerEpoch, apiUrl: API_URL });
+}
+
+function readPageFromDevice(account: string, query: PageQuery, epoch: number) {
+  const reader = ensurePageReader();
   const id = nextId++;
   return new Promise<DevicePage>(resolve => {
     reads.set(id, resolve);
-    pageReader!.postMessage({ id, account, query, epoch, apiUrl: API_URL });
+    reader.postMessage({ id, account, query, epoch, apiUrl: API_URL });
   });
 }
 
@@ -3645,6 +3656,7 @@ async function restoreChatList() {
     return;
   }
   cachedAccount = snapshot.account;
+  prepareReaderDirectory();
   for (const person of snapshot.people) {
     if (demo.people.some(({ id }) => id === person.id)) continue;
     demo.people.push({

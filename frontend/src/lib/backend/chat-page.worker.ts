@@ -1,7 +1,7 @@
 import { finished, openDeviceDatabase, PAGE_REVISION, readPage, type PageQuery } from "./chat-page-store";
 import type { WebCore } from "socialhub-web-core";
 
-type Request = { id: number; account: string; query: PageQuery; epoch: number; apiUrl: string };
+type Request = { id: number; account: string; query?: PageQuery; epoch: number; apiUrl: string };
 let opened: { core: WebCore; epoch: number; account: string; revision: string } | undefined;
 let bindings: Promise<typeof import("socialhub-web-core")> | undefined;
 const decode = (value: string) => Uint8Array.from(atob(value), char => char.charCodeAt(0));
@@ -29,6 +29,10 @@ async function project(req: Request) {
       const lease = state.get("epoch");
       await finished(snapshot);
       if (version.result !== revision.result || lease.result !== req.epoch || !master.result || !record.result) return null;
+      const header = JSON.parse(record.result);
+      // A preparatory open authenticates only detached directories. Legacy records include
+      // every message and are restored on demand.
+      if (!req.query && header.detached_pages !== true) return null;
       const label = new TextEncoder().encode("socialhub-master-v1");
       const bytes = await crypto.subtle.decrypt({ name: "AES-GCM", iv: decode(master.result.iv), additionalData: label },
         deviceKey.result, decode(master.result.sealed));
@@ -42,13 +46,14 @@ async function project(req: Request) {
         const core = new WebCore(req.apiUrl, () => { throw new Error("offline_chat_reader"); });
         try {
           const status = JSON.parse(core.call("chat_reader_restore", JSON.stringify({
-            record: JSON.parse(record.result), master: btoa(String.fromCharCode(...secret)),
+            record: header, master: btoa(String.fromCharCode(...secret)),
           })));
           if (status.account?.id !== req.account) { core.free(); return null; }
         } catch (error) { core.free(); throw error; }
         opened = { core, epoch: req.epoch, account: req.account, revision: revision.result };
       } finally { secret.fill(0); }
     }
+    if (!req.query) return null;
     let rows: unknown[];
     const supplied = new Set<number>();
     for (;;) {
@@ -79,13 +84,24 @@ async function project(req: Request) {
 }
 
 let queue = Promise.resolve();
-self.onmessage = (event: MessageEvent<Request>) => {
+self.onmessage = async (event: MessageEvent<Request>) => {
   const req = event.data;
+  if (req.query) {
+    // A hit need not wait for WASM or for another cursor's directory/page decryption.
+    try {
+      const rows = await readPage(req.account, req.query, req.epoch);
+      if (rows !== null) {
+        self.postMessage({ id: req.id, rows, cached: true });
+        return;
+      }
+    } catch { /* Reproject an unreadable cached page from the authoritative journal. */ }
+  }
   queue = queue.then(async () => {
     try {
-      const hit = await readPage(req.account, req.query, req.epoch);
-      const rows = hit ?? await project(req);
-      self.postMessage({ id: req.id, rows, cached: hit !== null });
-    } catch { self.postMessage({ id: req.id, rows: null }); }
+      const rows = await project(req);
+      if (req.query) self.postMessage({ id: req.id, rows, cached: false });
+    } catch {
+      if (req.query) self.postMessage({ id: req.id, rows: null });
+    }
   });
 };
