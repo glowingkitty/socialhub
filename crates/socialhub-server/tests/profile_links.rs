@@ -207,11 +207,14 @@ fn a_guest_with_the_code_chats_without_meeting_and_without_an_account() {
     g.upgrade_anonymous(email, "linkguest", &verification, &email_code)
         .unwrap();
     assert_eq!(owner.person(&guest_id).unwrap()["anonymous"], false);
-    assert_eq!(
-        g.get("/connections/requests").unwrap()["requests"][0]["state"],
-        "pending"
-    );
-    g.accept_connection(&field(&request, "id")).unwrap();
+    let request_id = field(&request, "id");
+    let after_upgrade = g.get("/connections/requests").unwrap();
+    assert!(after_upgrade["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|entry| entry["id"] == request_id && entry["state"] == "pending"));
+    g.accept_connection(&request_id).unwrap();
     assert_eq!(s.count("SELECT count(*) FROM connections WHERE active"), 2);
     owner.sync_peer_cards().unwrap();
     g.sync_peer_cards().unwrap();
