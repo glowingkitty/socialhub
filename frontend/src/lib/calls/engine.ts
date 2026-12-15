@@ -703,7 +703,6 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       case "accept":
         if (!s.peer) s.peer = sig.from;
         if (s.view.phase === "calling" || s.view.phase === "ringing") {
-          stopTone();
           connecting(s);
         }
         break;
@@ -711,7 +710,6 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
         if (s.peer && s.peer !== sig.from) return;
         s.peer = sig.from;
         if (s.ringTimer) clearTimeout(s.ringTimer);
-        stopTone();
         if (s.view.phase !== "active") connecting(s);
         await keys(s);
         await s.pc?.setRemoteDescription({ type: "answer", sdp: sig.sdp });

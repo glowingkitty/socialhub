@@ -8,7 +8,7 @@ import { t } from "#lib/i18n";
 import { formatClock } from "#lib/i18n/format";
 import { observable } from "#lib/store";
 import { pauseForCall } from "#lib/voice-session";
-import { unlockCallAudio } from "./ringtone";
+import { connectTone, unlockCallAudio } from "./ringtone";
 import type { Transcribe } from "./transcribe";
 
 export type CallMedia = "audio" | "video";
@@ -271,7 +271,10 @@ export function toggleMute() {
 export async function toggleCamera() {
   const call = calls.current;
   if (!call || call.phase === "ended" || !call.videoAllowed) return;
-  await engine?.setCamera(!call.camera);
+  const enabling = !call.camera;
+  if (enabling) unlockCallAudio();
+  await engine?.setCamera(enabling);
+  if (enabling && calls.current?.id === call.id && calls.current.phase === "active" && calls.current.camera) connectTone();
 }
 /** A group call's camera can go on: this device holds a video seat or one is free. */
 export function groupCameraAvailable(call: CallView) {

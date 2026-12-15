@@ -190,7 +190,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
   function connect(withCamera: boolean) {
     const call = calls.current;
     if (!call) return;
-    stopTone();
+    if (call.direction === "incoming") stopTone();
     call.phase = "connecting";
     later(600, () => {
       const c = calls.current;

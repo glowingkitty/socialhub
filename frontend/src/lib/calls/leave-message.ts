@@ -2,13 +2,13 @@
  * "Leave a message" when a call isn't answered, like FaceTime (docs/specs/calls.md "Leave a
  * message"; Marco, 12 Dec 2026). On an outgoing call that nobody has answered after 5 seconds
  * (at once when it was declined, busy or couldn't connect) the call screen offers "Leave a voice
- * message" (voice calls) or "Record a video message" (video calls). A group call offers it only
+ * message" (voice calls) or "Leave a video message" (video calls). A group call offers it only
  * while nobody has joined. Tapping it ends the call attempt, opens the chat and hands the call's
  * already open microphone (and camera) over:
  * - voice: the chat's recorder starts at once (pause, resume, cancel, send; voice-session.ts), and
  *   the message goes out as a normal end-to-end encrypted voice message with its transcript;
- * - video: the chat camera opens in Video mode on the front camera and starts recording (at most
- *   60 seconds); stopping shows the media preview, Send sends it as an encrypted video.
+ * - video: the chat camera opens in Video mode on the front camera. Start and stop a recording (up to
+ *   60 seconds), then review or retake it before sending it as an encrypted video.
  * A call that already ended has no open microphone or camera: the recorder asks the browser again.
  * Apple counterpart: SocialHubKit `LeaveMessage` and the app's call screen.
  */

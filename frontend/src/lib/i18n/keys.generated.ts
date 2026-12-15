@@ -609,6 +609,7 @@ export interface MessageParams {
   "calls.relayNote": undefined;
   "calls.relayToggle": undefined;
   "calls.relayed": undefined;
+  "calls.retakeVideoMessage": undefined;
   "calls.screenShareComputer": undefined;
   "calls.shareScreen": undefined;
   "calls.sharingScreen": undefined;
@@ -655,6 +656,7 @@ export interface MessageParams {
   "calls.transcriptRough": undefined;
   "calls.transcriptTruncated": undefined;
   "calls.unmute": undefined;
+  "calls.useVideoMessage": undefined;
   "calls.verifyCompare": { "name": string | number };
   "calls.verifyEncryption": undefined;
   "calls.videoCall": undefined;

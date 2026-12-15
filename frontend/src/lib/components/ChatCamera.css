@@ -99,3 +99,15 @@ dialog.chat-camera[open] { display: flex; flex-direction: column; }
 @media (prefers-reduced-motion: reduce) {
   .chat-camera button, .chat-camera-shutter span { transition: none; }
 }
+.chat-camera-stage .chat-camera-review { object-fit: contain; }
+.chat-camera .chat-camera-review-actions { flex-direction: row; justify-content: center; }
+.chat-camera-review-actions button {
+  border-radius: 999px;
+  padding-inline: 1.25rem;
+  font-size: 1rem;
+}
+.chat-camera-review-actions button:last-child {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+.chat-camera:has(.chat-camera-review) .chat-camera-stage { bottom: 6rem; }

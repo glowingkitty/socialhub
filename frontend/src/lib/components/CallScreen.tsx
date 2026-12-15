@@ -33,7 +33,7 @@ export interface CallScreenProps {
   onTranscribe?(action: "toggle" | "allow" | "decline"): void;
   onMinimize(): void;
   onDismiss(): void;
-  /** "Leave a voice message" / "Record a video message" on an unanswered outgoing call. */
+  /** "Leave a voice message" / "Leave a video message" on an unanswered outgoing call. */
   onLeaveMessage?(): void;
   /** Previews: the leave-a-message button to show (live calls work it out themselves). */
   leaveMessage?: LeaveMessageKind | null;

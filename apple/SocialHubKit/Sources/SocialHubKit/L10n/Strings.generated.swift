@@ -1220,8 +1220,8 @@ extension L10n {
         public static var recentsToggleIpad: String { L10n.string("calls.recentsToggleIpad", "Show calls in iPad Recents") }
         /// Show calls in iPhone Recents
         public static var recentsToggleIphone: String { L10n.string("calls.recentsToggleIphone", "Show calls in iPhone Recents") }
-        /// Record a video message
-        public static var recordVideoMessage: String { L10n.string("calls.recordVideoMessage", "Record a video message") }
+        /// Leave a video message
+        public static var recordVideoMessage: String { L10n.string("calls.recordVideoMessage", "Leave a video message") }
         /// Calls
         public static var relayGroup: String { L10n.string("calls.relayGroup", "Calls") }
         /// Calls with people you haven’t met in person always go through SocialHub’s relay, so neither of you learns the other’s IP address. Turn this on to relay every call. Relayed calls stay end-to-end encrypted; the relay only passes on scrambled audio.
@@ -1230,6 +1230,8 @@ extension L10n {
         public static var relayToggle: String { L10n.string("calls.relayToggle", "Always relay calls to hide my IP address") }
         /// Relayed · your IP address is hidden
         public static var relayed: String { L10n.string("calls.relayed", "Relayed · your IP address is hidden") }
+        /// Retake
+        public static var retakeVideoMessage: String { L10n.string("calls.retakeVideoMessage", "Retake") }
         /// Screen sharing works from a computer.
         public static var screenShareComputer: String { L10n.string("calls.screenShareComputer", "Screen sharing works from a computer.") }
         /// Share
@@ -1322,6 +1324,8 @@ extension L10n {
         public static var transcriptTruncated: String { L10n.string("calls.transcriptTruncated", "The end of this transcript was too long to sync.") }
         /// Unmute
         public static var unmute: String { L10n.string("calls.unmute", "Unmute") }
+        /// Use video
+        public static var useVideoMessage: String { L10n.string("calls.useVideoMessage", "Use video") }
         /// Compare these with {name}: if you both see the same four, nobody else can listen in.
         public static func verifyCompare(name: String) -> String { L10n.format("calls.verifyCompare", "Compare these with %1$@: if you both see the same four, nobody else can listen in.", [L10n.Arg.string(name)]) }
         /// Verify encryption

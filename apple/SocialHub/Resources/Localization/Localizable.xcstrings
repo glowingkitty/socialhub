@@ -10680,13 +10680,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Record a video message"
+            "value": "Leave a video message"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Videonachricht aufnehmen"
+            "value": "Videonachricht hinterlassen"
           }
         }
       },
@@ -10757,6 +10757,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weitergeleitet · deine IP-Adresse ist verborgen"
+          }
+        }
+      }
+    },
+    "calls.retakeVideoMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retake"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut aufnehmen"
           }
         }
       }
@@ -11547,6 +11564,23 @@
         }
       },
       "comment": "Short label under the microphone button."
+    },
+    "calls.useVideoMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use video"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video verwenden"
+          }
+        }
+      }
     },
     "calls.verifyCompare": {
       "extractionState": "manual",

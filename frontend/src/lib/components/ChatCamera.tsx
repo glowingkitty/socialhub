@@ -63,7 +63,7 @@ interface Props {
   onCapture: (file: File) => void;
   /**
    * "Record a video message" after an unanswered video call (lib/calls/leave-message.ts): Video
-   * mode on the front camera, recording starts by itself and stops after `maxSeconds`. The call's
+   * mode on the front camera, with recording limited to `maxSeconds`. The call's
    * open camera and microphone (`stream`) are used when they are still live.
    */
   message?: { stream: MediaStream | null; maxSeconds: number };
@@ -83,7 +83,8 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
   const [mode, setMode] = useState<"photo" | "video">(message ? "video" : "photo");
   /** The call's camera and microphone, taken once (then the camera opens its own). */
   const handed = useRef(message?.stream ?? null);
-  const autoStarted = useRef(false);
+  const starting = useRef(false);
+  const [review, setReview] = useState<{ file: File; url: string }>();
   const maxSeconds = message?.maxSeconds ?? MAX_CAMERA_VIDEO_SECONDS;
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState<Problem>();
@@ -116,8 +117,8 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
   }, []);
 
   useEffect(() => {
-    void open(facing);
-  }, [facing, open]);
+    if (!review) void open(facing);
+  }, [facing, open, review]);
   useEffect(() => () => {
     if (holdTimer.current) clearTimeout(holdTimer.current);
     if (recorder.current?.state === "recording") {
@@ -129,13 +130,9 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
     stopAll(audio.current);
     stopAll(handed.current);
   }, []);
-  // A video message starts recording as soon as the camera shows.
-  useEffect(() => {
-    if (!message || !ready || problem || recording || autoStarted.current) return;
-    autoStarted.current = true;
-    void startVideo();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, problem, recording]);
+  useEffect(() => () => {
+    if (review) URL.revokeObjectURL(review.url);
+  }, [review]);
 
   useEffect(() => {
     if (!recording) return;
@@ -166,23 +163,38 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
 
   async function startVideo() {
     const feed = stream.current;
-    if (!feed || recorder.current || typeof MediaRecorder === "undefined") {
+    if (!feed || recorder.current || starting.current || typeof MediaRecorder === "undefined") {
       if (typeof MediaRecorder === "undefined") setProblem("failed");
       return;
     }
+    starting.current = true;
     // Sound is asked for only now. Refused: the video is silent, and the camera says so.
-    let tracks: MediaStreamTrack[] = [...feed.getVideoTracks()];
+    const tracks = [...feed.getVideoTracks()];
     try {
       const callMic = handed.current?.getAudioTracks().filter((track) => track.readyState === "live") ?? [];
-      audio.current = callMic.length ? new MediaStream(callMic)
+      const mic = callMic.length ? new MediaStream(callMic)
         : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
-      tracks = [...tracks, ...audio.current.getAudioTracks()];
+      if (stream.current !== feed || !video.current) { stopAll(mic); return; }
+      audio.current = mic;
+      tracks.push(...mic.getAudioTracks());
       setSilent(false);
     } catch {
+      if (stream.current !== feed || !video.current) return;
       setSilent(true);
+    } finally {
+      starting.current = false;
     }
     const type = videoType();
-    const next = new MediaRecorder(new MediaStream(tracks), type ? { mimeType: type, videoBitsPerSecond: 4_000_000 } : undefined);
+    let next: MediaRecorder;
+    try {
+      next = new MediaRecorder(new MediaStream(tracks), type ? { mimeType: type, videoBitsPerSecond: 4_000_000 } : undefined);
+      next.start(500);
+    } catch {
+      stopAll(audio.current);
+      audio.current = null;
+      setProblem("failed");
+      return;
+    }
     chunks.current = [];
     next.ondataavailable = (event) => { if (event.data.size) chunks.current.push(event.data); };
     next.onstop = () => {
@@ -194,11 +206,18 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
       recorder.current = null;
       setRecording(false);
       if (!blob.size) { setProblem("failed"); return; }
-      onCapture(new File([blob], `Camera-${stamp()}.${mime.includes("mp4") ? "mp4" : "webm"}`, { type: mime }));
-      onClose();
+      const file = new File([blob], `Camera-${stamp()}.${mime.includes("mp4") ? "mp4" : "webm"}`, { type: mime });
+      if (message) {
+        stopAll(stream.current);
+        stream.current = null;
+        setReady(false);
+        setReview({ file, url: URL.createObjectURL(file) });
+      } else {
+        onCapture(file);
+        onClose();
+      }
     };
     recorder.current = next;
-    next.start(500);
     setElapsed(0);
     setRecording(true);
   }
@@ -215,7 +234,7 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
   }
   function press(event: React.PointerEvent<HTMLButtonElement>) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    if (!ready || problem || recording) return;
+    if (message || !ready || problem || recording) return;
     held.current = false;
     holdTimer.current = setTimeout(() => {
       holdTimer.current = null;
@@ -244,9 +263,11 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
 
   const mirrored = facing === "user";
   return (
-    <Modal aria-label={t("chats.a11yCamera")} className="chat-camera" onClose={() => { if (!recording) onClose(); }}>
+    <Modal aria-label={t("chats.a11yCamera")} className="chat-camera" onClose={() => { if (message || !recording) onClose(); }}>
       <div className="chat-camera-stage">
-        {problem ? (
+        {review ? (
+          <video src={review.url} controls playsInline aria-label={t("chats.camVideo")} className="chat-camera-review" />
+        ) : problem ? (
           <div className="chat-camera-problem" role="alert">
             <p>{t(problemText[problem])}</p>
             {problem !== "denied" && problem !== "missing" ? <button type="button" onClick={() => void open(facing)}>{t("chats.tryAgain")}</button> : null}
@@ -261,12 +282,15 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
         {silent && recording ? <span className="chat-camera-note" role="status">{t("chats.camNoSound")}</span> : null}
       </div>
       <header>
-        <button type="button" aria-label={t("chats.a11yCloseCamera")} disabled={recording} onClick={onClose}>×</button>
+        <button type="button" aria-label={t("chats.a11yCloseCamera")} disabled={!message && recording} onClick={onClose}>×</button>
         {torch !== "none" ? <button type="button" aria-label={t("chats.a11yFlash")} aria-pressed={torch === "on"} onClick={() => void flash()}>
           <svg viewBox="0 0 24 24" width="20" height="20" fill={torch === "on" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z" /></svg>
         </button> : null}
       </header>
-      <footer>
+      {review ? <footer className="chat-camera-review-actions">
+        <button type="button" onClick={() => setReview(undefined)}>{t("calls.retakeVideoMessage")}</button>
+        <button type="button" onClick={() => { onCapture(review.file); onClose(); }}>{t("calls.useVideoMessage")}</button>
+      </footer> : <footer>
         {message ? (
           <p className="chat-camera-modes chat-camera-message" role="status">{t("calls.videoMessageLimit", { seconds: maxSeconds })}</p>
         ) : (
@@ -283,7 +307,7 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
             onPointerDown={press} onPointerUp={release} onPointerCancel={release} onPointerLeave={release}
             onContextMenu={(event) => event.preventDefault()}
             // Keyboard and screen readers click without a pointer press.
-            onClick={(event) => { if (event.detail === 0 && ready && !problem) tap(); }}><span /></button>
+            onClick={(event) => { if ((message || event.detail === 0) && ready && !problem) tap(); }}><span /></button>
           <span className="chat-camera-side">
             {cameras > 1 ? <button type="button" aria-label={t("chats.a11ySwitchCamera")} disabled={recording}
               onClick={() => setFacing((side) => (side === "user" ? "environment" : "user"))}>
@@ -293,7 +317,7 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
             </button> : null}
           </span>
         </div>
-      </footer>
+      </footer>}
     </Modal>
   );
 }

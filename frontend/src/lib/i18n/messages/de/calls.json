@@ -209,7 +209,9 @@
   "summaryNoteOffline": "Auf dem Gerät mit einem Offline-Modell erstellt",
   "summaryWorking": "Der Anruf wird auf diesem Gerät zusammengefasst…",
   "leaveVoiceMessage": "Sprachnachricht hinterlassen",
-  "recordVideoMessage": "Videonachricht aufnehmen",
+  "recordVideoMessage": "Videonachricht hinterlassen",
+  "retakeVideoMessage": "Erneut aufnehmen",
+  "useVideoMessage": "Video verwenden",
   "videoMessageLimit": "Videonachricht · bis zu {seconds, number} Sekunden",
   "summaryNoteBrowser": "Auf dem Gerät mit dem eingebauten Modell des Browsers erstellt"
 }

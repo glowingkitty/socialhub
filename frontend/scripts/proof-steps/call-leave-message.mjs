@@ -1,7 +1,7 @@
 // Proof steps for "Leave a message" and the call sounds (Marco, 12 Dec 2026; docs/specs/calls.md):
 // a voice call nobody answers rings back (425 Hz, recorded with the video), after 5 seconds offers
 // "Leave a voice message", which ends the call and records in the chat; a busy video call plays the
-// busy tone and offers "Record a video message" (front camera, recording by itself, then the
+// busy tone and offers "Leave a video message" (front camera, recording by itself, then the
 // preview). Run with --fake-camera and a base URL carrying ?callAnswer=never.
 const pause = (page, ms) => page.waitForTimeout(ms);
 
@@ -43,22 +43,25 @@ export default async function steps(page, { caption, checkpoint, armWebAudio }) 
   await page.getByRole("button", { name: "Cancel recording" }).click();
   await pause(page, 1000);
 
-  caption("A video call to someone who is busy: busy tone, then Record a video message");
+  caption("A video call to someone who is busy: busy tone, then Leave a video message");
   await reload("callAnswer=never", "callAnswer=busy");
   await openLena();
   await page.getByRole("button", { name: "Call Lena" }).click({ button: "right" });
-  const video = page.getByRole("button", { name: "Record a video message" });
+  const video = page.getByRole("button", { name: "Leave a video message" });
   await video.waitFor({ timeout: 10_000 });
   await pause(page, 3200);
   await checkpoint?.("video-offer");
   await video.click();
-  caption("The front camera records by itself, up to 60 seconds");
+  caption("The front camera opens. Tap Record to capture up to 60 seconds");
   const camera = page.getByRole("dialog", { name: "Camera" });
+  await camera.getByRole("button", { name: "Start recording" }).click();
   await camera.getByRole("timer", { name: "Recording time" }).waitFor({ timeout: 15_000 });
   await pause(page, 3500);
   await checkpoint?.("video-recording");
   await camera.getByRole("button", { name: "Stop recording" }).click();
-  caption("Stop: the preview, then Send as an encrypted video");
+  caption("Review the clip before sending it as an encrypted video");
+  await checkpoint?.("video-review");
+  await camera.getByRole("button", { name: "Use video" }).click();
   await page.getByRole("dialog", { name: "Send to Lena" }).waitFor({ timeout: 15_000 });
   await pause(page, 2500);
   await checkpoint?.("video-preview");

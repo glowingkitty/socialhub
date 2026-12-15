@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { camera, fakeCameraFile } from '../contact-helpers';
 
 // Marco, 12 Dec 2026 (docs/specs/calls.md "Leave a message"), like FaceTime: an outgoing call
-// nobody answers offers "Leave a voice message" (voice) or "Record a video message" (video) after
+// nobody answers offers "Leave a voice message" (voice) or "Leave a video message" (video) after
 // 5 seconds, at once when it was declined or busy; a group call only while nobody has joined.
 // Tapping it ends the call and records in the chat: the voice recorder (pause, resume, cancel,
 // send) or the camera recording a video message that goes to the media preview. The demo's
@@ -13,7 +13,7 @@ test.use({ ...camera(fake), permissions: ['camera', 'microphone'] });
 
 const log = (page: Page) => page.getByRole('log', { name: 'Messages' });
 const voiceButton = (page: Page) => page.getByRole('button', { name: 'Leave a voice message' });
-const videoButton = (page: Page) => page.getByRole('button', { name: 'Record a video message' });
+const videoButton = (page: Page) => page.getByRole('button', { name: 'Leave a video message' });
 
 async function openChat(page: Page, name: string, answer: string) {
   await page.goto(`/?callAnswer=${answer}#chats`);
@@ -81,10 +81,16 @@ test('a busy video call offers a video message: the front camera records, then t
   const cam = page.getByRole('dialog', { name: 'Camera' });
   await expect(cam).toBeVisible();
   await expect(cam.getByText('Video message · up to 60 seconds')).toBeVisible();
-  // It starts recording by itself.
+  await expect(cam.getByRole('timer', { name: 'Recording time' })).toHaveCount(0);
+  await cam.getByRole('button', { name: 'Start recording' }).click();
   await expect(cam.getByRole('timer', { name: 'Recording time' })).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(1500); // a real recording needs frames
   await cam.getByRole('button', { name: 'Stop recording' }).click();
+  await cam.getByRole('button', { name: 'Retake' }).click();
+  await cam.getByRole('button', { name: 'Start recording' }).click();
+  await expect(cam.getByRole('timer', { name: 'Recording time' })).toHaveText(/0:01/);
+  await cam.getByRole('button', { name: 'Stop recording' }).click();
+  await cam.getByRole('button', { name: 'Use video' }).click();
   await expect(cam).toHaveCount(0, { timeout: 15_000 });
   await expect(page.getByRole('dialog', { name: 'Send to Lena' })).toBeVisible();
 });
