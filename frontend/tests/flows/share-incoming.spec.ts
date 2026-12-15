@@ -104,6 +104,36 @@ test("a photo opens the post composer directly", async ({ page }) => {
   await expect(composer.locator("textarea").first()).toHaveValue("");
 });
 
+test("a file-only post starts empty and leaves the existing draft intact", async ({ page }) => {
+  await page.goto("/#posts");
+  const regularPost = page.locator("#main-content .post-composer textarea");
+  await regularPost.fill("My regular draft");
+  await expect(async () => {
+    await page.locator("#main-content .post-composer").getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByRole("button", { name: "Drafts", exact: true }).click();
+    const drafts = page.getByRole("dialog", { name: "Drafts" });
+    try {
+      await expect(drafts.getByText("My regular draft", { exact: true })).toBeVisible({ timeout: 1000 });
+    } finally {
+      await drafts.getByRole("button", { name: "Close", exact: true }).click();
+    }
+  }).toPass({ timeout: 15_000 });
+
+  const sheet = await share(page, { url: "https://example.org/workshop.pdf" }, [
+    { name: "Workshop plan.pdf", type: "application/pdf", base64: Buffer.from(samplePdf()).toString("base64") },
+  ]);
+  await sheet.getByRole("button", { name: "New post", exact: true }).click();
+  const composer = page.getByRole("dialog", { name: "Create post" });
+  await expect(composer.getByRole("img", { name: "Photo preview", exact: true })).toBeVisible();
+  await expect(composer.locator("textarea")).toHaveValue("");
+  await composer.locator("textarea").fill("Workshop handout");
+  await composer.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(composer).toBeHidden();
+
+  await page.goto("/#posts");
+  await expect(regularPost).toHaveValue("My regular draft");
+});
+
 test("an event page link opens the event composer with the link and title", async ({ page }) => {
   const sheet = await share(page, { title: "Winter makers meetup", text: "https://lu.ma/winter-makers" });
   await expect(sheet.getByTestId("share-event-page")).toHaveText(/Looks like an event page/);

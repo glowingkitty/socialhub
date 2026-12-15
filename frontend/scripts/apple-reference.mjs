@@ -14,6 +14,7 @@ import { pathToFileURL } from "node:url";
 import { recordHandsFree } from "./proof-steps/voice-hold.mjs";
 import { seedLocationEvents } from "./proof-steps/discovery-location-filter.mjs";
 import { generatedPostPhoto } from "./proof-steps/posts-discovery.mjs";
+import { openCachedShare } from "./proof-steps/share-incoming.mjs";
 
 import { seedLongChat } from "../tests/fixtures/long-chat.mjs";
 import { documentFiles, svgFile } from "../tests/fixtures/document-attachments.mjs";
@@ -92,7 +93,20 @@ const openVoiceChat = { click: 'role=button[name=/^Open conversation with Christ
 const tapVoiceMic = { click: 'role=button[name="Record a voice message"]', waitFor: 'role=button[name="Pause recording"]' };
 const voiceStates = ["voice-tap-hint", "voice-paused", "voice-locked"];
 const voiceComposer = [".voice-strip", ".voice-bars", ".voice-time", ".voice-cancel", ".voice-pause", ".voice-play", ".send"];
+async function openSharedPost(page) {
+  const pdf = documentFiles[0].buffer.toString("utf8");
+  const sheet = await openCachedShare(page, { url: "https://example.org/workshop.pdf" }, pdf);
+  await sheet.getByRole("button", { name: "New post", exact: true }).click();
+  await page.locator(".share-post-sheet img[alt='Photo preview']").waitFor();
+}
+
 export const STATES = [
+  { id: "share-sheet-compact-post", hash: "chats", fresh: true, explicit: true, devices: ["iphone", "ipad", "mac"],
+    prepare: openSharedPost, measure: [".share-post-sheet", ".composer-audience", ".composer-media-preview", ".composer-submit"] },
+  { id: "share-sheet-compact-post-free", hash: "chats", query: { "demo-plan": "free" }, fresh: true, explicit: true,
+    devices: ["iphone", "ipad", "mac"], prepare: openSharedPost,
+    steps: [{ click: '.share-post-sheet button:text-is("Post")', waitFor: "dialog.upgrade-sheet" }],
+    measure: ["dialog.upgrade-sheet", ".bottom-sheet-header h2"] },
   { id: "share-sheet-compact-event", path: "/dev/preview/EventComposer", query: { chrome: "0", variant: "shared" },
     measure: [".item-times", ".item-where", ".item-audience", ".item-composer-actions"] },
   { id: "share-sheet-pdf", path: "/dev/preview/ShareIncomingSheet", query: { chrome: "0", variant: "pdf" },

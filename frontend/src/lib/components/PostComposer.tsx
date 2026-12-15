@@ -117,7 +117,7 @@ interface Props {
   onPublished?: (hasAttachments: boolean, scheduled: boolean) => void;
   preview?: ComposerPreview;
   shareReference?: string;
-  /** Photos and videos shared into SocialHub (docs/specs/share-extension.md), attached at once. */
+  /** Files shared into SocialHub, attached as soon as the composer opens. */
   sharedFiles?: File[];
 }
 
@@ -305,6 +305,7 @@ const TEXT_ENTRY = "input:not([type=button],[type=checkbox],[type=radio],[type=r
 let firstDraftLoad = true;
 
 export default function PostComposer({ onPublished, preview, shareReference, sharedFiles }: Props) {
+  const fromShare = shareReference !== undefined;
   const id = useId();
   const files = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -404,7 +405,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   // Several drafts (docs/specs/posting.md "Drafts"): an account's are end-to-end encrypted and
   // synced through the core; the demo and guests keep theirs in this browser.
   const draftsApi: PostDraftsApi | undefined = preview ? preview.drafts
-    : shareReference ? undefined
+    : fromShare ? undefined
     : live && !guestAccount ? backend().posts.drafts ?? localPostDrafts : localPostDrafts;
   /** Saves of the open draft run one after another. */
   const saving = useRef<Promise<unknown>>(Promise.resolve());
@@ -639,15 +640,16 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     return quota ?? null;
   }
   useEffect(() => { void loadQuota(); }, []);
-  // Shared photos and videos: prepared and uploaded like chosen ones.
+  // Shared files are prepared and uploaded like files chosen in the composer.
   useEffect(() => { if (sharedFiles?.length) attach(sharedFiles); }, []);
   // The demo keeps its strikes in this browser (lib/demo-moderation.ts); accounts load them below.
   useEffect(() => { if (!live) void loadStanding(); }, []);
 
   // Restore an unfinished draft, then keep it stored while it changes.
   useEffect(() => {
-    if (preview || shareReference) return;
+    if (preview) return;
     if (live) void loadStanding();
+    if (fromShare) return;
     let cancelled = false;
     const announce = firstDraftLoad;
     firstDraftLoad = false;
@@ -700,7 +702,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   const draftKey = JSON.stringify([state.text, state.audience, state.location, state.place, state.media.map(({ id }) => id), state.flagged.length,
     state.audio?.id, state.audio?.transcript.text, state.includeAudio, state.poll]);
   useEffect(() => {
-    if (preview || shareReference || !draftReady.current) return;
+    if (preview || fromShare || !draftReady.current) return;
     const timer = setTimeout(() => {
       if (!state.text && !state.media.length && !state.audio && !state.poll) void clearPostDraft();
       else void savePostDraft({ ...draftContent(), draftId: state.draftId, revision: state.draftRevision });
@@ -711,7 +713,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   const storedKey = draftKey + "|" + [...state.media, ...(state.audio ? [state.audio] : [])]
     .map(({ id }) => uploads?.handle?.(id) ?? "").join(",");
   useEffect(() => {
-    if (preview || shareReference || !draftReady.current || !draftsApi) return;
+    if (preview || fromShare || !draftReady.current || !draftsApi) return;
     const timer = setTimeout(() => { void storeDraft(); }, 1200);
     return () => clearTimeout(timer);
   }, [storedKey, state.draftLoaded]);
@@ -928,7 +930,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     if (state.draftId && !draftsApi?.synced) void draftsApi?.remove(state.draftId);
     reset();
     state.held = held;
-    if (!preview && !shareReference) void clearPostDraft();
+    if (!preview && !fromShare) void clearPostDraft();
     onPublished?.(hadMedia, scheduled);
     if (shared) notify(shared);
     // The first post published asks for notifications in context (docs/specs/notification-permission.md).
@@ -1015,9 +1017,9 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   /** Abandon the draft: delete the stored draft, then cancel and delete its uploads. */
   async function discardDraft() {
     const id = state.draftId;
-    const items = shareReference ? state.media.map(({ id }) => id) : null;
+    const items = fromShare ? state.media.map(({ id }) => id) : null;
     reset();
-    if (!preview && !shareReference) void clearPostDraft();
+    if (!preview && !fromShare) void clearPostDraft();
     field.current?.focus();
     // The stored draft goes first: the server keeps media a draft still references.
     await saving.current;
