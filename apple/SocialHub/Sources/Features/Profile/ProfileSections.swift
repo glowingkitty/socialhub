@@ -235,7 +235,8 @@ private enum ProfilePanTrace {
 
     static func record(_ message: @autoclosure () -> String) {
         guard enabled else { return }
-        logger.notice("\(message(), privacy: .public)")
+        let text = message()
+        logger.notice("\(text, privacy: .public)")
     }
 }
 
