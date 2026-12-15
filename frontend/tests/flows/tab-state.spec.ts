@@ -35,9 +35,6 @@ test('returning to Chats keeps its conversation, scroll position and unsent draf
   await expect(messages.locator('.chat-unread-divider')).toHaveCount(1);
   await expect.poll(() => messages.evaluate(el => el.scrollTop)).toBe(24);
   await expect(messages.getByText(text, { exact: true })).toHaveCount(0);
-  await tab(page, 'Chats');
-  await expect(chat).toBeVisible();
-
   if (wide) await tab(page, 'Events');
   await page.keyboard.press('Escape');
   await expect(chat).toHaveCount(0);
@@ -77,4 +74,65 @@ test('each tab restores its own detail and Back stays on the current tab', async
   await expect(page).toHaveURL(/#events$/);
   await tab(page, 'People');
   expect(new URL(page.url()).searchParams.get('panel')).toBe(profile);
+});
+
+
+const rootTabs = [
+  { tab: 'People', hash: 'people', panel: 'profile:marco' },
+  { tab: 'Posts', hash: 'posts', panel: 'post:craft-night' },
+  { tab: 'Events', hash: 'events', panel: 'event:crafting' },
+  { tab: 'Spaces', hash: 'communities', panel: 'space:xhain' },
+  { tab: 'Chats', hash: 'chats', panel: 'chat:makers' },
+] as const;
+
+for (const { tab: name, hash, panel } of rootTabs) {
+  test(`reselecting ${name} closes the detail stack, then scrolls its root to the top`, async ({ page }) => {
+    await page.goto(`/?palette=orchid&panel=${panel}&from=profile:lena#${hash}`);
+    const pane = page.locator('#context-pane');
+    await expect(pane).toBeVisible();
+    await tab(page, name);
+    await expect(pane).toHaveCount(0);
+    await expect(page).toHaveURL(`/?palette=orchid#${hash}`);
+
+    if (name === 'Chats') {
+      // The demo only has four chats. Seed enough rows to scroll even on a wide viewport.
+      await page.evaluate(async () => {
+        const { demo } = await import('/src/lib/demo.ts' as string) as typeof import('../../src/lib/demo');
+        const chat = demo.conversations[0];
+        demo.conversations.push(...Array.from({ length: 20 }, (_, i) => ({
+          ...chat, id: `reselect-chat-${i}`, title: `Test conversation ${i + 1}`,
+        })));
+      });
+    }
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(100);
+    await page.evaluate(() => window.scrollTo({ top: 350, behavior: 'instant' }));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    await tab(page, name);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(pane).toHaveCount(0);
+  });
+}
+
+for (const { tab: name, hash } of rootTabs.filter(({ tab }) => tab !== 'Chats')) {
+  test(`reselecting ${name} returns its expanded map to the default view`, async ({ page }) => {
+    await page.goto(`/#${hash}`);
+    const toggle = page.locator('.app-shell > .map-fab');
+    await toggle.click();
+    await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeVisible();
+    await tab(page, name);
+    await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toHaveCount(0);
+    await expect(toggle).toHaveAccessibleName('Show map');
+  });
+}
+
+test('reselecting a wide tab clears its borrowed pane without closing the source tab', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 900, 'A narrow tab does not borrow a pane.');
+  await page.goto('/?panel=chat:makers#chats');
+  const pane = page.locator('#context-pane');
+  await tab(page, 'Posts');
+  await expect(pane.getByRole('log')).toBeVisible();
+  await tab(page, 'Posts');
+  await expect(pane).toHaveCount(0);
+  await tab(page, 'Chats');
+  await expect(pane.getByRole('log')).toBeVisible();
 });

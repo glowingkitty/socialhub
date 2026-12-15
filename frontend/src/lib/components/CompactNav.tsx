@@ -14,8 +14,7 @@ import "./CompactNav.css";
 import { usePage } from "#lib/router";
 import type { Section } from "#lib/types";
 import { sectionHref } from "#lib/navigation";
-import { switchTab } from "#lib/panels";
-import { openPanel } from "#lib/panels";
+import { openPanel, switchTab } from "#lib/panels";
 import Icon from "./Icon";
 import NavBadge from "./NavBadge";
 import { t } from "#lib/i18n";
@@ -23,6 +22,7 @@ import { formatTime } from "#lib/i18n/format";
 interface Props {
   active: Section;
   palette?: string;
+  scrollRootToTop: () => void;
   onMenu: () => void;
   onShare: () => void;
 }
@@ -75,7 +75,7 @@ export default function CompactNav(props: Props) {
                   onClick={(e) => {
                     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                     e.preventDefault();
-                    switchTab(item, palette, false);
+                    switchTab(item, palette, false, props.scrollRootToTop);
                     openRef.current = false;
                   }}
                   href={sectionHref(item, { url: page.url.href, palette, preservePanel: false })}
