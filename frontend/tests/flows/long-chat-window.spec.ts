@@ -64,3 +64,26 @@ test("10k cached fixture messages open promptly and older pages preserve the rea
     expect(await log.locator("[data-message-id]").count()).toBeLessThanOrEqual(64);
   }
 });
+
+test("pins, reply targets and jump to latest can cross thousands of unmounted rows", async ({ page }) => {
+  await seedLongChat(page);
+  await page.evaluate(async () => {
+    const { demo } = await import("/src/lib/demo.ts" as string) as typeof import("../../src/lib/demo");
+    const rows = demo.conversations.find(chat => chat.id === "christopher")!.messages;
+    rows[125].pinnedAt = 1;
+    rows[9999].replyTo = rows[210].id;
+  });
+  await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
+  const log = page.getByRole("log", { name: "Messages" });
+  const row = (index: number) => log.locator(`[data-message-id="long-${index}"]`);
+  await expect(row(125)).toHaveCount(0);
+  await expect(row(9999)).toBeInViewport();
+  await page.getByRole("button", { name: "Jump to pinned message" }).click();
+  await expect(row(125)).toBeInViewport();
+  await expect(row(9999)).toHaveCount(0);
+  await page.getByRole("button", { name: "Jump to latest message" }).click();
+  await expect(row(9999)).toBeInViewport();
+  await row(9999).getByRole("button", { name: /Workshop note 211/ }).click();
+  await expect(row(210)).toBeInViewport();
+  await expect(row(9999)).toHaveCount(0);
+});
