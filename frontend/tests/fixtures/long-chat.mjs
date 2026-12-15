@@ -58,6 +58,12 @@ export async function seedLongChat(page, withTargets = false, base = "", beforeR
       Object.assign(chat.messages[6005], { text: "", callSummary: { call: "shared-call", bullets: ["Distant call summary"], model: "gemma-4-e2b" } });
       Object.assign(chat.messages[7005], { text: "", messageSummary: {
         target: "long-210", part: "text", text: "Distant text summary", model: "gemma-4-e2b" } });
+      // A run of clips from one sender extends past a phone or laptop message window.
+      for (let i = 315; i <= 329; i++) {
+        const { id, sequence, time, sentAt } = chat.messages[i];
+        chat.messages[i] = { id, sequence, time, sentAt, text: "", authorId: i === 329 ? "me" : "christopher",
+          media: chat.messages[1].media };
+      }
       // This separate navigation case starts with all five rich message types near the viewport.
       // Keep the measured corpus in the opening benchmark identical before and after the change.
       for (let i = 0; i < 5; i++) {

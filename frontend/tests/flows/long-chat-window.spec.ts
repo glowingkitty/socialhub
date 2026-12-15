@@ -88,3 +88,49 @@ test("pins, reply targets and jump to latest can cross thousands of unmounted ro
   await expect(row(210)).toContainText("Workshop note 211");
   await expect(row(9999)).toHaveCount(0);
 });
+
+test("a notification link lands on an older row and message selection survives two window changes", async ({ page }) => {
+  await seedLongChat(page, true);
+  await page.goto("/chats?panel=chat:christopher&message=long-126#chats");
+  const log = page.getByRole("log", { name: "Messages" });
+  const old = log.locator('[data-message-id="long-126"]');
+  const latest = log.locator('[data-message-id="long-9999"]');
+  await expect(old).toBeInViewport();
+  await expect(old).toContainText("Workshop note 127");
+  await expect(latest).toHaveCount(0);
+  await old.press("Shift+F10");
+  await page.getByRole("dialog", { name: "Message actions" }).getByRole("button", { name: "Select messages" }).click();
+  await expect(old.getByRole("checkbox")).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Jump to latest message" }).click();
+  await expect(old).toHaveCount(0);
+  await latest.getByRole("checkbox").click();
+  await expect(latest.getByRole("checkbox")).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Jump to pinned message" }).click();
+  await expect(old.getByRole("checkbox")).toHaveAttribute("aria-checked", "true");
+  await expect(latest).toHaveCount(0);
+  await expect(page.locator(".chat-message-toolbar strong")).toContainText("2");
+});
+
+test("consecutive voice clips continue into an initially unmounted page and stop at a different sender", async ({ page }) => {
+  test.setTimeout(60_000);
+  await seedLongChat(page, true);
+  await page.goto("/chats?panel=chat:christopher&message=long-315#chats");
+  const log = page.getByRole("log", { name: "Messages" });
+  const first = log.locator('[data-message-id="long-315"]');
+  const last = log.locator('[data-message-id="long-328"]');
+  await expect(first).toBeInViewport();
+  await expect(last).toHaveCount(0);
+  const started = await page.evaluateHandle(() => {
+    const ids: string[] = [];
+    document.addEventListener("playing", event => {
+      const player = event.target;
+      if (player instanceof HTMLAudioElement && player.dataset.voiceMessage) ids.push(player.dataset.voiceMessage);
+    }, true);
+    return ids;
+  });
+  await first.locator("button.cf-play").click();
+  await expect.poll(() => started.evaluate(ids => ids.at(-1)), { timeout: 40_000 }).toBe("long-328");
+  await expect(last).toBeInViewport();
+  await expect.poll(() => page.locator("audio[data-voice-player]").evaluate((el: HTMLAudioElement) => el.ended)).toBe(true);
+  expect(await started.jsonValue()).toEqual(Array.from({ length: 14 }, (_, i) => `long-${315 + i}`));
+});
