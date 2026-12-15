@@ -6,6 +6,20 @@ import subprocess
 import sys
 
 
+TAB_NAVIGATION_UI_TESTS = {
+    "SocialHubUITests": [
+        "ChatsUITests/testReselectingChatsReturnsToTheConversationList",
+        "ChatsUITests/testTabSwitchRestoresOpenChatScrollAndDraft",
+        "DetailNavigationUITests/testReselectingPeopleEventsAndSpacesReturnsToTheirLists",
+        "DetailNavigationUITests/testReselectingPostsClosesThePostThenScrollsToTop",
+        "DetailNavigationUITests/testReselectingMapTabsRestoresTheDefaultView",
+    ],
+    "SocialHubMacUITests": [
+        "WideShellControlsUITests/testReselectingTabClosesItsPaneAndPreservesTheBorrowedChat",
+    ],
+}
+
+
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
         "LongChatUITests/testOpeningTenThousandMixedMessages",
@@ -29,10 +43,6 @@ EARLY_UI_TESTS = {
         "ProfileSectionsUITests/testContentPagingAndSwitcherScrub",
         "ProfileUITests/testConnectedProfileCentersMessageAndKeepsControlsInThePage",
         "DetailNavigationUITests/testEdgeSwipeBackFromAProfileToItsSection",
-        "DetailNavigationUITests/testReselectingPeopleEventsAndSpacesReturnsToTheirLists",
-        "DetailNavigationUITests/testReselectingPostsClosesThePostThenScrollsToTop",
-        "DetailNavigationUITests/testReselectingMapTabsRestoresTheDefaultView",
-        "ChatsUITests/testTabSwitchRestoresOpenChatScrollAndDraft",
         "ChatsUITests/testComposerDocksToTheSoftwareKeyboard",
         "CrosspostUITests/testOwnPostDetailsShowsAccountPlatformOpenAndUnfinishedDelivery",
         "LoginFormUITests/testProfileImageOpensLoginAndBackKeepsDraft",
@@ -61,7 +71,6 @@ EARLY_UI_TESTS = {
         "LongChatUITests/testOpeningTenThousandMixedMessages",
         "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
         "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
-        "WideShellControlsUITests/testReselectingTabClosesItsPaneAndPreservesTheBorrowedChat",
         "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
         "SpotlightSettingsUITests/testSpotlightSettingOnMac",
         "ChatPDFUITests/testPDFPreviewOpensAndPages",
@@ -160,6 +169,14 @@ def main():
         derived = builds[key]
         if target and derived and mode != "apple-build":
             selection = [f"-only-testing:{target}"]
+            if mode == "apple-ui":
+                tab_checks = [f"{target}/{case}" for case in TAB_NAVIGATION_UI_TESTS.get(target, [])]
+                if tab_checks:
+                    print(f"{name}: running tab navigation checks", flush=True)
+                    if run_tests(common, derived, [f"-only-testing:{case}" for case in tab_checks],
+                                 output / f"{name}-tab-navigation.xcresult", settings):
+                        failures.append(f"{name}: tab navigation UI checks")
+                    selection.extend(f"-skip-testing:{case}" for case in tab_checks)
             early = [f"{target}/{case}" for case in EARLY_UI_TESTS.get(target, [])] if mode == "apple-ui" else []
             if early:
                 benchmark = f"{target}/LongChatUITests/testOpeningTenThousandMixedMessages"

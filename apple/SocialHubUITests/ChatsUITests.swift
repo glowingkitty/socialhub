@@ -131,6 +131,14 @@ final class ChatsUITests: SocialHubUITestCase {
         waitFor(field)
         let draft = "I can bring the spare lamp."
         typeText(into: field, draft)
+        #if os(iOS)
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists {
+            // The chat hides the tab bar while the system keyboard is docked.
+            app.buttons["emoji-toggle"].tap()
+            XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        }
+        #endif
         waitFor(log)
         #if os(iOS)
         log.swipeDown(velocity: .slow)
@@ -140,8 +148,11 @@ final class ChatsUITests: SocialHubUITestCase {
         waitFor(latest)
 
         let wide = app.windows.firstMatch.frame.width >= 900
-        app.buttons["tab-posts"].tap()
-        XCTAssertTrue(app.buttons["tab-posts"].isSelected)
+        let posts = app.buttons["tab-posts"]
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: posts)
+        XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 5), .completed)
+        posts.tap()
+        XCTAssertTrue(posts.isSelected)
         if wide { waitFor(log) }
         else { XCTAssertTrue(log.waitForNonExistence(timeout: 3)) }
         app.buttons["my-profile"].tap()
@@ -153,10 +164,20 @@ final class ChatsUITests: SocialHubUITestCase {
         waitFor(latest)
         snapshot(app, "\(device)-light-chat-tab-returned")
 
-        app.buttons["tab-chats"].tap()
-        XCTAssertTrue(log.waitForNonExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["tab-chats"].isSelected)
+    }
+
+    func testReselectingChatsReturnsToTheConversationList() {
+        let app = launch(section: "chats")
+        let row = app.buttons["chat-makers"]
         waitFor(row)
+        row.tap()
+        let log = app.descendants(matching: .any)["chat-messages"].firstMatch
+        waitFor(log)
+
+        app.buttons["tab-chats"].tap()
+        XCTAssertTrue(log.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tab-chats"].isSelected)
+        XCTAssertTrue(row.isHittable)
         snapshot(app, "\(device)-light-active-tab-chats-root")
 
         app.buttons["tab-posts"].tap()
