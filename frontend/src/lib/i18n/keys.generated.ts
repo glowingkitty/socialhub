@@ -5941,11 +5941,13 @@ export interface MessageParams {
   "voice.stopSpeaking": undefined;
   "voice.summarising": undefined;
   "voice.summaryContext": undefined;
+  "voice.summaryContextAllocation": undefined;
   "voice.summaryEmpty": undefined;
   "voice.summaryInterrupted": undefined;
   "voice.summaryLoadFailed": undefined;
   "voice.summaryLoading": undefined;
   "voice.summaryMemory": undefined;
+  "voice.summaryModelMissing": undefined;
   "voice.summaryOutputLimit": undefined;
   "voice.summaryProgress": { "percent": string | number };
   "voice.summaryReading": undefined;
@@ -5956,7 +5958,6 @@ export interface MessageParams {
   "voice.summaryShowFull": undefined;
   "voice.summarySourceFailed": undefined;
   "voice.summaryTitle": undefined;
-  "voice.summaryTooShort": undefined;
   "voice.summaryUnavailable": undefined;
   "voice.summaryWorking": undefined;
   "voice.timeLeft": { "time": string | number };

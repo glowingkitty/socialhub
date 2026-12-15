@@ -45,8 +45,8 @@ struct VoiceSummaryView<FullText: View>: View {
         let note: String? = { if case .done(let local) = state { return MessageSummaries.note(local.model) }; return shared?.note }()
         let showFull = fullPreference ?? followingPlayback
         VStack(alignment: .leading, spacing: 4) {
-            if case .working(let progress) = state {
-                SummaryProgressView(progress: progress) { store.cancel(key) }
+            if case .working(let phase) = state {
+                SummaryProgressView(phase: phase) { store.cancel(key) }
             }
             if let summary, !showFull {
                 SummaryParagraph(text: summary, note: note)
@@ -54,9 +54,8 @@ struct VoiceSummaryView<FullText: View>: View {
             } else {
                 fullText()
             }
-            if state == .failed, store.requestCount(key) > 0 {
-                Text(L10n.Voice.summaryTooShort).font(.lexend(11.5)).foregroundStyle(theme.muted)
-                    .accessibilityIdentifier("summary-failed")
+            if case .failed(let reason) = state {
+                SummaryFailureNote(reason: reason)
             }
             if summary != nil {
                 Button {
@@ -129,34 +128,81 @@ struct SummaryParagraph: View {
     }
 }
 
-/// "Summarising…" with a bar (real progress for long sources) and Cancel (web `SummaryProgress`).
+/// A genuine loading phase followed by progress through the transcript.
 struct SummaryProgressView: View {
     @Environment(\.theme) private var theme
-    let progress: Double?
+    let phase: OnDeviceSummary.Phase
     let cancel: () -> Void
 
+    private var label: String {
+        switch phase {
+        case .reading: L10n.Voice.summaryReading
+        case .loading: L10n.Voice.summaryLoading
+        case .generating(nil): L10n.Voice.summarising
+        case .generating(let progress?):
+            L10n.Voice.summaryProgress(percent: progress.formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale)))
+        }
+    }
+
+    private var fraction: Double? {
+        switch phase {
+        case .loading: nil
+        case .reading(let fraction), .generating(let fraction): fraction
+        }
+    }
+
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "sparkles").font(.system(size: 12.8, weight: .semibold)).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(progress.map { L10n.Voice.summaryProgress(percent: $0.formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale))) }
-                     ?? L10n.Voice.summarising)
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
+                Image(systemName: "sparkles").font(.system(size: 12.8, weight: .semibold)).accessibilityHidden(true)
+                Text(label)
                     .font(.lexend(12, .semibold))
-                if let progress {
-                    ProgressView(value: progress)
-                } else {
-                    ProgressView().progressViewStyle(.linear)
-                }
+                    .accessibilityIdentifier("summary-phase")
+                Spacer(minLength: 8)
+                Button(L10n.Common.cancel, action: cancel)
+                    .font(.lexend(12.8, .semibold))
+                    .underline()
+                    .buttonStyle(.pressableFlat)
+                    .foregroundStyle(theme.accent)
+                    .accessibilityIdentifier("summary-cancel")
             }
-            Button(L10n.Common.cancel, action: cancel)
-                .font(.lexend(12.8, .semibold))
-                .buttonStyle(.pressableFlat)
-                .foregroundStyle(theme.accent)
-                .accessibilityIdentifier("summary-cancel")
+            if let fraction {
+                ProgressView(value: fraction).accessibilityLabel(label)
+            } else {
+                ProgressView().progressViewStyle(.linear).accessibilityLabel(label)
+            }
         }
         .foregroundStyle(theme.ink)
         .tint(theme.accent)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("summary-progress")
+    }
+}
+
+struct SummaryFailureNote: View {
+    @Environment(\.theme) private var theme
+    let reason: VoiceSummary.Failure
+
+    private var label: String {
+        switch reason {
+        case .short: L10n.Voice.summaryShort
+        case .unavailable, .noMetal: L10n.Voice.summaryUnavailable
+        case .modelLoad: L10n.Voice.summaryLoadFailed
+        case .missingModel: L10n.Voice.summaryModelMissing
+        case .memory: L10n.Voice.summaryMemory
+        case .contextAllocation: L10n.Voice.summaryContextAllocation
+        case .context, .tokenization: L10n.Voice.summaryContext
+        case .outputLimit: L10n.Voice.summaryOutputLimit
+        case .empty: L10n.Voice.summaryEmpty
+        case .format, .grounding: L10n.Voice.summaryRejected
+        case .source: L10n.Voice.summarySourceFailed
+        case .interrupted: L10n.Voice.summaryInterrupted
+        case .decode: L10n.Voice.summaryRuntimeFailed
+        }
+    }
+
+    var body: some View {
+        Text(label).font(.lexend(12)).foregroundStyle(theme.muted)
+            .accessibilityIdentifier("summary-failed")
     }
 }

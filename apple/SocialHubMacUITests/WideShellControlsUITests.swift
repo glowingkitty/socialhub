@@ -29,6 +29,27 @@ final class WideShellControlsUITests: XCTestCase {
         snapshot(app.windows.firstMatch, "mac-light-settings-summary-model")
     }
 
+    func testVoiceSummaryReportsLoadingGenerationAndFailure() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light",
+                               "-SHSection", "chats", "-SHTestTranscriber", "-SHTestVoiceSummary",
+                               "-SHTestSummaryProgress", "-SHTestSummaryError", "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        let chat = app.buttons["chat-christopher"]
+        XCTAssertTrue(chat.waitForExistence(timeout: 10))
+        chat.click()
+        let phase = app.staticTexts["summary-phase"]
+        XCTAssertTrue(phase.waitForExistence(timeout: 8))
+        XCTAssertEqual(phase.label, "Loading model…")
+        XCTAssertTrue(app.buttons["summary-cancel"].exists)
+        snapshot(app.windows.firstMatch, "mac-light-chat-summary-loading")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Summarising…")).firstMatch.waitForExistence(timeout: 8))
+        snapshot(app.windows.firstMatch, "mac-light-chat-summary-generating")
+        XCTAssertTrue(app.staticTexts["summary-failed"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.descendants(matching: .any)["voice-transcript"].exists)
+        snapshot(app.windows.firstMatch, "mac-light-chat-summary-failed")
+    }
+
     func testPrivacyPolicyExplainsPublicHashMatching() {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light"]

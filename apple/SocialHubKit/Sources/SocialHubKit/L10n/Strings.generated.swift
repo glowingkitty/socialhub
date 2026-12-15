@@ -11747,6 +11747,8 @@ extension L10n {
         public static var summarising: String { L10n.string("voice.summarising", "Summarising…") }
         /// The summary model could not process a section of this text.
         public static var summaryContext: String { L10n.string("voice.summaryContext", "The summary model could not process a section of this text.") }
+        /// The model could not make room to read this text. Try again or choose a smaller model.
+        public static var summaryContextAllocation: String { L10n.string("voice.summaryContextAllocation", "The model could not make room to read this text. Try again or choose a smaller model.") }
         /// The model returned an empty summary. Try again or choose another model.
         public static var summaryEmpty: String { L10n.string("voice.summaryEmpty", "The model returned an empty summary. Try again or choose another model.") }
         /// The summary stopped when the app went into the background. Try again.
@@ -11757,6 +11759,8 @@ extension L10n {
         public static var summaryLoading: String { L10n.string("voice.summaryLoading", "Loading model…") }
         /// There is not enough memory to run this model. Try a smaller model.
         public static var summaryMemory: String { L10n.string("voice.summaryMemory", "There is not enough memory to run this model. Try a smaller model.") }
+        /// The downloaded model is missing or incomplete. Download it again in AI settings.
+        public static var summaryModelMissing: String { L10n.string("voice.summaryModelMissing", "The downloaded model is missing or incomplete. Download it again in AI settings.") }
         /// The model stopped before it finished the summary. Try again or choose another model.
         public static var summaryOutputLimit: String { L10n.string("voice.summaryOutputLimit", "The model stopped before it finished the summary. Try again or choose another model.") }
         /// Summarising… {percent}
@@ -11777,8 +11781,6 @@ extension L10n {
         public static var summarySourceFailed: String { L10n.string("voice.summarySourceFailed", "The document could not be read for summarising.") }
         /// AI summary
         public static var summaryTitle: String { L10n.string("voice.summaryTitle", "AI summary") }
-        /// No shorter summary possible.
-        public static var summaryTooShort: String { L10n.string("voice.summaryTooShort", "No shorter summary possible.") }
         /// The summary model is unavailable. Check your AI settings.
         public static var summaryUnavailable: String { L10n.string("voice.summaryUnavailable", "The summary model is unavailable. Check your AI settings.") }
         /// Summarizing on this device…

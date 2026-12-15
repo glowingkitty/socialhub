@@ -141,6 +141,40 @@ final class TranscriptionUITests: SocialHubUITestCase {
         XCTAssertEqual(again.label, "Summarize again")
     }
 
+    func testVoiceSummaryShowsLoadingGenerationAndSpecificFailure() {
+        let app = launch(section: "chats", extra: [
+            "-SHTestTranscriber", "-SHTestVoiceSummary", "-SHTestSummaryProgress", "-SHTestSummaryError",
+        ])
+        app.buttons["chat-christopher"].tap()
+        let phase = app.staticTexts["summary-phase"]
+        let cancel = app.buttons["summary-cancel"]
+        waitFor(phase)
+        XCTAssertEqual(phase.label, "Loading model…")
+        XCTAssertTrue(cancel.exists)
+        snapshot(app, "\(device)-light-chat-summary-loading")
+        let generating = app.staticTexts.matching(NSPredicate(format: "label == %@", "Summarising…")).firstMatch
+        waitFor(generating)
+        XCTAssertTrue(cancel.exists)
+        snapshot(app, "\(device)-light-chat-summary-generating")
+        let failure = app.staticTexts["summary-failed"]
+        waitFor(failure)
+        XCTAssertEqual(failure.label, "The model’s summary did not pass the quality checks. Try again or choose another model.")
+        XCTAssertTrue(app.descendants(matching: .any)["voice-transcript"].exists)
+        snapshot(app, "\(device)-light-chat-summary-failed")
+    }
+
+    func testVoiceSummaryCanCancelDuringModelLoading() {
+        let app = launch(section: "chats", extra: [
+            "-SHTestTranscriber", "-SHTestVoiceSummary", "-SHTestSummaryProgress",
+        ])
+        app.buttons["chat-christopher"].tap()
+        let cancel = app.buttons["summary-cancel"]
+        waitFor(cancel)
+        cancel.tap()
+        XCTAssertFalse(app.staticTexts["summary-phase"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["voice-transcript"].exists)
+    }
+
     func testLongVoiceTranscriptIsFullWithoutSummaryModel() {
         assertFullMessage(fixture: "-SHTestVoiceSummary", textID: "voice-transcript", state: "chat-voice")
     }

@@ -64,4 +64,62 @@ final class VoiceSummaryTests: XCTestCase {
         XCTAssertTrue(chunks.allSatisfy { $0.utf8.count <= 1_800 })
         XCTAssertEqual(chunks.joined(), text)
     }
+    func testLongTranscriptSummarizesEveryPartBeforeMergingTheCorrection() throws {
+        let start = String(repeating: "We discussed the room, the supplies and the check-in table. ", count: 100)
+        let text = start + "Correction: the workshop starts at 11 in the library."
+        var inputs: [String] = []
+        var completions: [Double] = []
+        let result = try VoiceSummary.compose(text, kind: .voice) { input, instructions, _ in
+            inputs.append(input)
+            if instructions.contains("chronological notes") {
+                XCTAssertTrue(input.contains("11 in the library"))
+                XCTAssertLessThan(input.utf8.count, 1_800)
+                return "The workshop starts at 11 in the library."
+            }
+            return input.contains("11 in the library")
+                ? "The latest correction is 11 in the library."
+                : "We discussed the room and supplies."
+        } grounded: { _ in
+            true
+        } progress: {
+            completions.append($0)
+        }
+        XCTAssertEqual(result, "The workshop starts at 11 in the library.")
+        XCTAssertEqual(inputs.dropLast().joined(), text)
+        XCTAssertEqual(completions.count, inputs.count - 1)
+        XCTAssertEqual(completions.last, 0.5)
+        XCTAssertEqual(completions.sorted(), completions)
+    }
+
+    func testRetriesOutputLimitAndKeepsTheGroundingGuard() throws {
+        let text = String(repeating: "Beim Treffen ging es um den Raum und die Zeit. ", count: 9)
+            + "Die Werkstatt beginnt am Samstag um 11 Uhr in der Bibliothek."
+        var limits: [Int] = []
+        let result = try VoiceSummary.compose(text, kind: .voice) { _, _, limit in
+            limits.append(limit)
+            if limits.count == 1 { throw VoiceSummary.Failure.outputLimit }
+            return "Die Werkstatt beginnt am Samstag um 11 Uhr in der Bibliothek."
+        } grounded: { _ in true } progress: { _ in }
+        XCTAssertEqual(limits, [192, 320])
+        XCTAssertTrue(result.contains("11 Uhr"))
+        XCTAssertThrowsError(try VoiceSummary.compose(text, kind: .voice, generate: { _, _, _ in
+            "Die Werkstatt beginnt um 14 Uhr."
+        }, grounded: { _ in true }, progress: { _ in })) {
+            XCTAssertEqual($0 as? VoiceSummary.Failure, .grounding)
+        }
+    }
+
+    func testLongTranscriptReducesSeveralPassesAndRejectsAnUnfinishedMerge() throws {
+        let text = String(repeating: "Die Werkstatt beginnt am Samstag in der großen Bibliothek. ", count: 450)
+        var progress: [Double] = []
+        XCTAssertThrowsError(try VoiceSummary.compose(text, kind: .voice, generate: { _, prompt, _ in
+            if prompt.contains("chronological notes") { throw VoiceSummary.Failure.outputLimit }
+            return String(repeating: "Die Werkstatt beginnt am Samstag in der großen Bibliothek. ", count: 5)
+        }, grounded: { _ in true }, progress: { progress.append($0) })) {
+            XCTAssertEqual($0 as? VoiceSummary.Failure, .outputLimit)
+        }
+        XCTAssertGreaterThan(progress.last ?? 0, 0.5)
+        XCTAssertEqual(progress.sorted(), progress)
+    }
+
 }

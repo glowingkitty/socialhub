@@ -338,6 +338,13 @@ export const STATES = [
     devices: composerDevices, explicit: true, measure: [".bubble", ".bubble p"] },
   // "Transcribed on device:" above a voice message's transcript (Apple `voice-transcript-label`).
   // "Pauses removed" under a voice message shortened by its sender (Apple `voice-pauses-removed`).
+  ...["loading", "generating", "failed"].map((phase) => ({
+    id: `chat-summary-${phase}`, path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "long", summaryReference: phase },
+    devices: composerDevices, explicit: true,
+    steps: [{ waitFor: phase === "loading" ? 'role=progressbar[name="Loading model…"]'
+      : phase === "generating" ? 'role=progressbar[name="Summarising…"]' : '.message-summary-note[role="status"]' }],
+    measure: [".message-summary-progress", ".message-summary-note", ".cf-transcript"],
+  })),
   { id: "chat-voice-pauses-removed", path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "pausesRemoved" },
     devices: composerDevices, explicit: true, measure: [".cf-pauses-removed", ".cf-transcript-label"] },
   { id: "chat-voice-transcript-label", path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "pauses" },
@@ -1762,6 +1769,25 @@ async function main() {
             else localStorage.clear();
           } catch {}
         }, SEED);
+        await context.addInitScript(() => {
+          const phase = new URL(location.href).searchParams.get("summaryReference");
+          if (location.pathname !== "/dev/preview/ChatFiles" || !phase) return;
+          Object.defineProperty(globalThis, "Summarizer", {
+            value: {
+              availability: async () => "available",
+              create: async () => {
+                if (phase === "loading") await new Promise(() => {});
+                return {
+                  summarize: async () => {
+                    if (phase === "generating") await new Promise(() => {});
+                    return "An incomplete result…";
+                  },
+                  destroy: () => {},
+                };
+              },
+            },
+          });
+        });
         if (only?.includes("chat-read-aloud-progress")) {
           await context.addInitScript(() => {
             if (!window.speechSynthesis) return;

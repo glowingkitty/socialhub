@@ -18,15 +18,18 @@ export default async function steps(page, { device, caption, checkpoint }) {
     Object.defineProperty(globalThis, "Summarizer", {
       value: {
         availability: async () => "available",
-        create: async () => ({
-          summarize: async () => {
-            call += 1;
-            await new Promise((resolve) => setTimeout(resolve, 1800));
-            return call === 1 ? "The workshop moves to Friday in the big room; please set out the tables at five."
-              : "On Friday the workshop is in the big room, and the key goes back to reception afterwards.";
-          },
-          destroy: () => {},
-        }),
+        create: async () => {
+          await new Promise((resolve) => setTimeout(resolve, 1400));
+          return {
+            summarize: async () => {
+              call += 1;
+              await new Promise((resolve) => setTimeout(resolve, 1800));
+              return call === 1 ? "The workshop moves to Friday in the big room; please set out the tables at five."
+                : "On Friday the workshop is in the big room, and the key goes back to reception afterwards.";
+            },
+            destroy: () => {},
+          };
+        },
       },
     });
   });
@@ -67,6 +70,9 @@ export default async function steps(page, { device, caption, checkpoint }) {
   await checkpoint?.("summarize-menu");
   await page.waitForTimeout(1200);
   await menu.getByRole("button", { name: "Summarize", exact: true }).click();
+  await expect(row.getByRole("progressbar", { name: "Loading model…" })).toBeVisible();
+  caption("The model is loading. Cancel is available.");
+  await checkpoint?.("loading-model");
   await expect(row.getByRole("status").filter({ hasText: "Summarising…" })).toBeVisible();
   caption("Summarising… with Cancel while the model works.");
   await checkpoint?.("summarising");

@@ -188,6 +188,14 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Private summary regression. `VoiceSummaryTests` covers long transcripts, repeated reduction,
+  late corrections, output-cap retries and the grounding guard. `TranscriptionUITests` and
+  `WideShellControlsUITests` cover loading, generation, cancellation and specific error copy.
+  Native and web share the phase, progress and error layout. Apple retains the GGUF runtime
+  and reports device memory, Metal and model-file failures. The browser reports failures from
+  its installed summariser. Reference states: `chat-summary-loading`,
+  `chat-summary-generating` and `chat-summary-failed`.
+
 - Sketch viewport and angle snapping (15 Dec 2026). `DrawingTests` covers fitted paper bounds,
   gesture anchoring, and snapping on either side of the angle tolerance. `DrawingUITests` adds
   drawing above the fitted paper when enlarged, percentage fade and both fit controls. Named

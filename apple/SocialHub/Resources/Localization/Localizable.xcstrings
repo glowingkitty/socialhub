@@ -103228,6 +103228,23 @@
         }
       }
     },
+    "voice.summaryContextAllocation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model could not make room to read this text. Try again or choose a smaller model."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell konnte keinen Speicher für diesen Text reservieren. Versuche es erneut oder wähle ein kleineres Modell."
+          }
+        }
+      }
+    },
     "voice.summaryEmpty": {
       "extractionState": "manual",
       "localizations": {
@@ -103309,6 +103326,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Arbeitsspeicher reicht für dieses Modell nicht aus. Wähle ein kleineres Modell."
+          }
+        }
+      }
+    },
+    "voice.summaryModelMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The downloaded model is missing or incomplete. Download it again in AI settings."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die heruntergeladene Modelldatei fehlt oder ist unvollständig. Lade sie in den KI-Einstellungen erneut herunter."
           }
         }
       }
@@ -103479,23 +103513,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "KI-Zusammenfassung"
-          }
-        }
-      }
-    },
-    "voice.summaryTooShort": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No shorter summary possible."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine kürzere Zusammenfassung möglich."
           }
         }
       }

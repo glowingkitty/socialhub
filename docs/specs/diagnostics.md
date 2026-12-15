@@ -12,6 +12,13 @@ Wire format is a JSON array per event with epoch milliseconds, a fixed numeric e
 
 Model codes identify Whistle (1), YuNet (2), Voz (3), WhisperKit (4), Desert Ant Face (5), Desert Ant Moderator (6), and Supertonic (7). The backend code identifies WASM (1), WebGPU (2), Core ML (3), or ONNX Runtime (4). A zero memory value denotes an unavailable measurement. Browser WASM memory is the engine address-space size when exposed. Apple load measurements use change in process resident bytes as an estimate.
 
+Summary diagnostics use console event 3 with one fixed numeric code. Codes 40–43 cover short input,
+an unavailable model, load failure and insufficient memory. Codes 44–47 cover context limits,
+output limits, empty output and format rejection. Codes 48–55 cover source read failure, background
+interruption, inference failure, grounding rejection, missing or incomplete weights, context
+allocation, tokenisation and unavailable Metal. Codes 56 and 57 mark the start and end of model
+loading on Apple. The events contain no transcript text, generated text, file paths or exception payload.
+
 On Apple, MetricKit crash summaries are reduced to bounded numeric fields and included only when the user selects **Include crash details** in the report. Raw crash and stack payloads are never sent. Apple’s simulator does not produce real MetricKit delivery; verify the collector with a real device only if the owner subsequently authorizes physical-device checks.
 
 ## Intake, retention and review

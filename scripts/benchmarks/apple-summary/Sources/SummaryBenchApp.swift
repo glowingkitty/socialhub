@@ -70,6 +70,7 @@ private struct BenchmarkJob: Sendable {
     let candidate: String
     let fixture: String
     let runID: UUID
+    let usePipeline: Bool
 
     init?(arguments: [String]) {
         guard let index = arguments.firstIndex(of: "--fixture"), arguments.count > index + 3,
@@ -79,6 +80,7 @@ private struct BenchmarkJob: Sendable {
         candidate = arguments[index + 1]
         fixture = arguments[index + 2]
         runID = id
+        usePipeline = arguments.contains("--pipeline")
     }
 
     private struct Report: Encodable {
@@ -96,6 +98,22 @@ private struct BenchmarkJob: Sendable {
             guard let fixtureURL else { throw CocoaError(.fileNoSuchFile) }
             let source = try String(contentsOf: fixtureURL, encoding: .utf8)
             let language: LocalSummaryEngine.Language = fixture.hasPrefix("de-") ? .german : .english
+            if usePipeline {
+                let started = Date()
+                print("Loading model…")
+                let engine = try LocalSummaryEngine.Model(url: modelURL, template: model)
+                let loadSeconds = Date().timeIntervalSince(started)
+                print("Summarising… (model loaded in \(loadSeconds) s)")
+                let kind: VoiceSummary.Kind = fixture.hasSuffix("-call") ? .call : .voice
+                let summary = try engine.summarize(source, kind: kind, cancelled: { Task.isCancelled }) { fraction in
+                    print("Completed sections: \(fraction.formatted(.percent))")
+                }
+                let report = "Elapsed: \(Date().timeIntervalSince(started)) s; peak process footprint: \(peakFootprint()) bytes.\n\(summary)"
+                #if os(iOS)
+                try Data(report.utf8).write(to: URL.documentsDirectory.appending(path: "result-\(runID.uuidString).json"), options: .atomic)
+                #endif
+                return report
+            }
             let result = try LocalSummaryEngine.generate(modelURL: modelURL, template: model, source: source,
                                                          language: language, outputLimit: 128,
                                                          instructions: "Write one or two short sentences in the source language. Use the final corrected information only. Copy names, dates, places and times as written. Use only facts from the source and preserve who agreed to each task. Finish the sentences. No bullets or heading.")

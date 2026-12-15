@@ -1,6 +1,10 @@
 // i18n-ignore-file: model prompts, token templates and runtime errors do not render as UI strings.
 import Foundation
+import NaturalLanguage
 import llama
+#if canImport(SocialHubKit)
+import SocialHubKit
+#endif
 
 /// The engine accepts a local file and in-memory input. It has no network or logging interface.
 enum LocalSummaryEngine {
@@ -15,7 +19,7 @@ enum LocalSummaryEngine {
     }
 
     enum Failure: Error {
-        case noMetal, modelLoad, context, template, tokenization, decode, emptyOutput, outputLimit
+        case noMetal, modelLoad, context, contextAllocation, template, tokenization, decode, emptyOutput, outputLimit
     }
 
     enum Template: String, Codable {
@@ -56,13 +60,19 @@ enum LocalSummaryEngine {
     }()
 
     static func generate(modelURL: URL, template: Template, source: String, language: Language = .source, outputLimit: Int = 150, instructions: String = passageInstructions,
-                         cancelled: () -> Bool = { false }) throws -> Result {
+                         cancelled: @escaping () -> Bool = { false }) throws -> Result {
         _ = initialize
         if cancelled() { throw CancellationError() }
         let clock = ContinuousClock()
         let start = clock.now
-        let model = try Model(url: modelURL, template: template)
+        let model = try Model(url: modelURL, template: template, cancelled: cancelled)
         return try model.generate(source, language: language, outputLimit: outputLimit, instructions: instructions, started: start, cancelled: cancelled)
+    }
+
+    private final class LoadingCallback {
+        let cancelled: () -> Bool
+
+        init(_ cancelled: @escaping () -> Bool) { self.cancelled = cancelled }
     }
 
     /// Keep weights loaded across parts of one message. Use from one inference task at a time.
@@ -71,7 +81,7 @@ enum LocalSummaryEngine {
         private let template: Template
         private let gpu: String
 
-        init(url: URL, template: Template) throws {
+        init(url: URL, template: Template, cancelled: @escaping () -> Bool = { false }) throws {
             _ = initialize
             self.template = template
             guard let device = ggml_backend_dev_by_name("MTL0") else { throw Failure.noMetal }
@@ -79,11 +89,41 @@ enum LocalSummaryEngine {
             var parameters = llama_model_default_params()
             parameters.n_gpu_layers = -1
             parameters.load_mode = LLAMA_LOAD_MODE_MMAP
-            guard let loaded = llama_model_load_from_file(url.path, parameters) else { throw Failure.modelLoad }
+            let callback = Unmanaged.passRetained(LoadingCallback(cancelled))
+            defer { callback.release() }
+            parameters.progress_callback_user_data = callback.toOpaque()
+            parameters.progress_callback = { _, data in
+                guard let data else { return true }
+                return !Unmanaged<LoadingCallback>.fromOpaque(data).takeUnretainedValue().cancelled()
+            }
+            guard let loaded = llama_model_load_from_file(url.path, parameters) else {
+                if cancelled() { throw CancellationError() }
+                throw Failure.modelLoad
+            }
             model = loaded
         }
 
         deinit { llama_model_free(model) }
+
+        func summarize(_ text: String, kind: VoiceSummary.Kind, cancelled: () -> Bool,
+                       progress: (Double) -> Void) throws -> String {
+            let language = NLLanguageRecognizer.dominantLanguage(for: text)
+            let hint: Language = language == .german ? .german : language == .english ? .english : .source
+            return try VoiceSummary.compose(text, kind: kind) { input, instructions, limit in
+                do {
+                    return try generate(input, language: hint, outputLimit: limit, instructions: instructions,
+                                        cancelled: cancelled).text
+                } catch Failure.outputLimit {
+                    throw VoiceSummary.Failure.outputLimit
+                } catch Failure.emptyOutput {
+                    throw VoiceSummary.Failure.empty
+                }
+            } grounded: { output in
+                LocalSummaryEngine.grounded(output, in: text, language: language)
+            } progress: { fraction in
+                progress(fraction)
+            }
+        }
 
         func generate(_ source: String, language: Language = .source, outputLimit: Int = 150, instructions: String = LocalSummaryEngine.passageInstructions,
                       started: ContinuousClock.Instant = ContinuousClock.now,
@@ -108,7 +148,7 @@ enum LocalSummaryEngine {
             parameters.n_threads = 3
             parameters.n_threads_batch = 3
             parameters.no_perf = false
-            guard let context = llama_init_from_model(model, parameters) else { throw Failure.context }
+            guard let context = llama_init_from_model(model, parameters) else { throw Failure.contextAllocation }
             defer { llama_free(context) }
 
             for offset in stride(from: 0, to: tokens.count, by: Int(parameters.n_batch)) {
@@ -149,6 +189,24 @@ enum LocalSummaryEngine {
                           elapsedSeconds: Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18,
                           prefillSeconds: perf.t_p_eval_ms / 1_000, decodeSeconds: perf.t_eval_ms / 1_000, gpu: gpu)
         }
+    }
+
+    private static func grounded(_ summary: String, in source: String, language: NLLanguage?) -> Bool {
+        if let language, let detected = NLLanguageRecognizer.dominantLanguage(for: summary), detected != language {
+            return false
+        }
+        let tags = NLTagger(tagSchemes: [.nameType])
+        tags.string = summary
+        let tokens = Set(source.lowercased().split { !$0.isLetter && !$0.isNumber })
+        var supported = true
+        tags.enumerateTags(in: summary.startIndex..<summary.endIndex, unit: .word, scheme: .nameType,
+                          options: [.omitPunctuation, .omitWhitespace, .joinNames]) { tag, range in
+            if tag == .personalName || tag == .placeName || tag == .organizationName {
+                supported = summary[range].lowercased().split { !$0.isLetter && !$0.isNumber }.allSatisfy(tokens.contains)
+            }
+            return supported
+        }
+        return supported
     }
 
     private static func tokenize(_ text: String, vocabulary: OpaquePointer, addSpecial: Bool,

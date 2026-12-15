@@ -254,9 +254,9 @@ struct CallCardView: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("call-card-header")
             let local = summaryKey.map { MessageSummaryStore.shared.state($0) } ?? .idle
-            if case .working(let progress) = local, let summaryKey {
+            if case .working(let phase) = local, let summaryKey {
                 Divider().overlay(theme.line).padding(.top, 4)
-                SummaryProgressView(progress: progress) { MessageSummaryStore.shared.cancel(summaryKey) }
+                SummaryProgressView(phase: phase) { MessageSummaryStore.shared.cancel(summaryKey) }
             }
             if case .done(let output) = local, !open {
                 Divider().overlay(theme.line).padding(.top, 4)
@@ -276,9 +276,8 @@ struct CallCardView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("call-card-summarising")
             }
-            if local == .failed, let summaryKey, MessageSummaryStore.shared.requestCount(summaryKey) > 0 {
-                Text(L10n.Voice.summaryTooShort).font(.lexend(12)).foregroundStyle(theme.muted)
-                    .accessibilityIdentifier("summary-failed")
+            if case .failed(let reason) = local {
+                SummaryFailureNote(reason: reason)
             }
             if !shown.isEmpty {
                 if transcript?.rough == true {

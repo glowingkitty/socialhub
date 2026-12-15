@@ -23,9 +23,9 @@ final class MessageSummaryStore {
 
     enum State: Equatable {
         case idle
-        case working(Double?)
+        case working(OnDeviceSummary.Phase)
         case done(OnDeviceSummary.Output)
-        case failed
+        case failed(VoiceSummary.Failure)
     }
 
     /// Shares a summary made here with everyone in the chat (nil in the demo, which has no server).
@@ -52,6 +52,14 @@ final class MessageSummaryStore {
         states[key] = before[key] ?? .idle
     }
 
+    func interruptForBackground() {
+        for key in Array(running.keys) where isWorking(key) {
+            cancel(key)
+            states[key] = .failed(.interrupted)
+            OnDeviceSummary.record(.interrupted)
+        }
+    }
+
     /// A summary made earlier on this device for exactly this source. One that could not be shared yet
     /// (offline) shows here and is shared now; a shared one shows from the chat instead.
     func load(_ key: String, context: String, share: Share?, sharedExists: Bool) async {
@@ -75,18 +83,19 @@ final class MessageSummaryStore {
         let id = UUID()
         let previous = state(key)
         if case .working = previous {} else { before[key] = { if case .done = previous { return previous }; return .idle }() }
-        states[key] = .working(nil)
+        states[key] = .working(kind == .document ? .reading(nil) : .loading)
         let task = Task { @MainActor [weak self] in
             guard let self else { return }
             defer { if self.running[key]?.id == id { self.running[key] = nil } }
-            let progress: @MainActor @Sendable (Double) -> Void = { value in
-                if self.running[key]?.id == id, case .working = self.state(key) { self.states[key] = .working(value) }
+            let progress: @MainActor @Sendable (OnDeviceSummary.Phase) -> Void = { phase in
+                guard self.running[key]?.id == id, case .working(let current) = self.state(key) else { return }
+                if case .generating(let old?) = current, case .generating(let next) = phase, (next ?? 0) < old { return }
+                self.states[key] = .working(phase)
             }
             do {
-                let document = kind == .document
-                // Only a PDF's pages take long to read: the rest shows "Summarising…" until the model reports.
-                let text = try await source { done in if document { progress(done / 2) } }
-                let summary = try await OnDeviceSummary.summarize(text, kind: kind, model: model) { done in progress(document ? 0.5 + done / 2 : done) }
+                let text = try await source { done in if kind == .document { progress(.reading(done)) } }
+                try Task.checkCancellation()
+                let summary = try await OnDeviceSummary.summarize(text, kind: kind, model: model, progress: progress)
                 try Task.checkCancellation()
                 if let stillWanted, !stillWanted() { self.states[key] = .idle; return }
                 self.states[key] = .done(summary)
@@ -94,9 +103,13 @@ final class MessageSummaryStore {
                 let note = Note(output: summary, shared: false, again: again)
                 try? Self.vault(key, bound: bound).save(JSONEncoder().encode(note))
                 if let share { await self.publish(key, bound: bound, note: note, share: share) }
+            } catch is CancellationError {
+                if self.running[key]?.id == id { self.states[key] = self.before[key] ?? .idle }
             } catch {
-                // Cancelled: cancel(_:) already showed the earlier state again.
-                if !Task.isCancelled { self.states[key] = OnDeviceSummary.model == model ? .failed : (self.before[key] ?? .idle) }
+                guard self.running[key]?.id == id, !Task.isCancelled else { return }
+                let failure = error as? VoiceSummary.Failure ?? .source
+                if !(error is VoiceSummary.Failure) { OnDeviceSummary.record(failure) }
+                self.states[key] = .failed(failure)
             }
         }
         running[key] = (id, task)

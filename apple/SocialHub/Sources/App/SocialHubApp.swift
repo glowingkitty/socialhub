@@ -399,7 +399,10 @@ struct RootView: View {
                 if phase == .active { Task { await NotificationAskFlow.shared.refreshPermission() } }
                 if phase == .background { Task { await model.checkModerationNotices(background: true) } }
                 // Media sync: the next background refresh (new media kept while the app is closed).
-                if phase == .background { MediaSyncBackground.shared.schedule() }
+                if phase == .background {
+                    MediaSyncBackground.shared.schedule()
+                    MessageSummaryStore.shared.interruptForBackground()
+                }
                 if phase == .active { model.scheduleMediaPass() }
                 // Post media that failed while the device was locked (a call or a push started
                 // the app in the background) or for a passing reason loads again.

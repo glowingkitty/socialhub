@@ -17,6 +17,7 @@ targets:
         buildPhase: resources
       - path: ../../../apple/SocialHub/Sources/Features/Chats/OfflineModelAsset.swift
       - path: ../../../apple/SocialHub/Sources/Features/Chats/Summary/LocalSummaryEngine.swift
+      - path: ../../../apple/SocialHubKit/Sources/SocialHubKit/VoiceSummary.swift
     dependencies:
       - framework: llama.xcframework
         embed: true
@@ -37,6 +38,7 @@ targets:
         buildPhase: resources
       - path: ../../../apple/SocialHub/Sources/Features/Chats/OfflineModelAsset.swift
       - path: ../../../apple/SocialHub/Sources/Features/Chats/Summary/LocalSummaryEngine.swift
+      - path: ../../../apple/SocialHubKit/Sources/SocialHubKit/VoiceSummary.swift
     dependencies:
       - framework: llama.xcframework
         embed: true

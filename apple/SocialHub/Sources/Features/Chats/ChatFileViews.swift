@@ -696,8 +696,8 @@ struct DocumentSummaryView: View {
         let shared = sharedSummaries["\(messageId)/\(part)"]
         let legacyText = legacy.map(VoiceSummary.paragraph).flatMap { $0.isEmpty ? nil : $0 }
         VStack(alignment: .leading, spacing: 4) {
-            if case .working(let progress) = state {
-                SummaryProgressView(progress: progress) { store.cancel(key) }
+            if case .working(let phase) = state {
+                SummaryProgressView(phase: phase) { store.cancel(key) }
             }
             if case .done(let local) = state {
                 SummaryParagraph(text: local.text, note: MessageSummaries.note(local.model))
@@ -706,8 +706,8 @@ struct DocumentSummaryView: View {
             } else if let legacyText {
                 SummaryParagraph(text: legacyText, note: nil)
             }
-            if state == .failed, store.requestCount(key) > 0 {
-                Text(L10n.Voice.summaryTooShort).font(.lexend(11.5)).accessibilityIdentifier("summary-failed")
+            if case .failed(let reason) = state {
+                SummaryFailureNote(reason: reason)
             }
         }
         .task(id: key) {

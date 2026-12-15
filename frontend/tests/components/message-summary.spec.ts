@@ -133,10 +133,10 @@ test('a long transcript shows loading, counts each completed section, and merges
   const progress = page.getByRole('progressbar', { name: 'Summarising…' });
   await expect(progress).toBeVisible();
   await expect(progress).not.toHaveAttribute('value');
-  await release(page);
-  await expect(progress).toHaveAttribute('value', '0.25');
-  await release(page);
-  await expect(progress).toHaveAttribute('value', '0.5');
+  for (const fraction of [1 / 6, 1 / 3, 1 / 2]) {
+    await release(page);
+    await expect(progress).toHaveAttribute('value', String(fraction));
+  }
   await expect.poll(async () => Number(await page.locator('html').getAttribute('data-summary-input-length'))).toBeLessThan(150);
   await release(page);
   await expect(page.locator('.message-summary-text')).toHaveText('The caretaker will collect the room key on Friday.');
