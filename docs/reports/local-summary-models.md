@@ -69,6 +69,17 @@ A successful uninstall was confirmed for the last earlier run. Those attempts gi
 latency, RAM or quality result. The A16 iPad and Apple Silicon Mac had no matched measurements
 in that earlier report.
 
+On 15 December, the Mac identified as an Apple M1 with 8 GiB. The temporary benchmark build
+is queued under its shared Xcode lock. New iPhone and Mac inference readings are pending. The
+TestFlight batch request and hosted Apple UI check are registered.
+
+Web staging serves revision `4fea92cc2c92`. Verification includes the frontend suite
+(`E2B frontend passed 4fea92cc2c92 2m02s`), focused Chromium phone and laptop flows, and the
+real encrypted sync run (`E2B web-core passed 44340b399aca 20m30s`). The sync run checked a
+replacement on the receiving participant and on a second device using history sync. It also
+checked that the original message stays in the chat list and that the observed requests contain
+neither summary in plaintext. The browser test uses a deterministic local model stand-in.
+
 The [fixture harness](../../scripts/benchmarks/apple-summary) records cold inference elapsed time,
 prefill and decode times, and the process physical-footprint high-water mark. It takes only bundled
 synthetic text. Score English and German fixtures for factual fidelity, final times and places,
