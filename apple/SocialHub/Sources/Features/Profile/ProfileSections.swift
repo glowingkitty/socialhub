@@ -163,7 +163,7 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
     private func finish(_ surface: Surface, travel: CGFloat, velocity: CGFloat, cancelled: Bool) {
         guard let origin = start else {
 #if os(iOS)
-            ProfilePanTrace.record("\(surface) finished without a start")
+            ProfilePanTrace.record("\(surface) finished without a start") // i18n-ignore: debug trace
 #endif
             return
         }
@@ -177,7 +177,7 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
                 : ProfilePaging.destination(start: origin, travel: travel, velocity: velocity, width: width, count: tabs.count)
         }
 #if os(iOS)
-        ProfilePanTrace.record("\(surface) finished: origin=\(origin) active=\(active) destination=\(destination) travel=\(travel) velocity=\(velocity) cancelled=\(cancelled)")
+        ProfilePanTrace.record("\(surface) finished: origin=\(origin) active=\(active) destination=\(destination) travel=\(travel) velocity=\(velocity) cancelled=\(cancelled)") // i18n-ignore: debug trace
 #endif
         let token = UUID()
         snapID = token
@@ -265,7 +265,7 @@ private struct ProfilePan: UIGestureRecognizerRepresentable {
         let travel = recognizer.translation(in: recognizer.view).x
         switch recognizer.state {
         case .began:
-            ProfilePanTrace.record("\(surface) began: travel=\(travel)")
+            ProfilePanTrace.record("\(surface) began: travel=\(travel)") // i18n-ignore: debug trace
             actions.changed(travel)
         case .changed: actions.changed(travel)
         case .ended: actions.ended(travel, recognizer.velocity(in: recognizer.view).x, false)
