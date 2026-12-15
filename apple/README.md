@@ -5096,6 +5096,4 @@ The shared clients use the same local password policy, required private-photo st
 state. The profile-link chat and profile read the active connection and live request states. The
 private-photo and attachment pickers use the Apple system picker. A browser-generated transcription
 is marked rough on Apple as well. Coverage is in `GuestSocialUITests`, `SecuritySettingsUITests`,
-`ProfileLinksUITests`, `ProfileImagesUITests` and `OnDeviceTranscriptionTests`. The GitHub Apple
-queue skips private repositories. Native execution and side-by-side proof remain pending until an
-Apple runner can take the revision.
+`ProfileLinksUITests`, `ProfileImagesUITests` and `OnDeviceTranscriptionTests`. Native execution and side-by-side proof are tracked in the GitHub Apple queue for the integrated revision.

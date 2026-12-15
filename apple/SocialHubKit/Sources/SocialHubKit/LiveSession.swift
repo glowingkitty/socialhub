@@ -882,7 +882,8 @@ public final class LiveSession {
                     // The chat on screen shows the new message instead of a banner.
                     if id == openChatId { try? await readChat(id); continue }
                     if isChatMuted?(id) == true { try? await readChat(id); continue }
-                    if let latest = try? await latestMessage(id), !latest.own {
+                    if let latest = try? await latestMessage(id), !latest.own,
+                       before.map({ (latest.sequence ?? Int.max) > $0 }) ?? true {
                         push(.message(id: "\(id)-\(sequence)", sender: latest.sender, text: latest.text, conversationId: id,
                                       avatar: latest.personId.flatMap { person($0)?.picture } ?? "", personId: latest.personId,
                                       groupPhoto: chat(id)?.group?.photo))
@@ -1618,7 +1619,7 @@ public final class LiveSession {
     }
 
     /// Newest message of a chat for the banner (web `socialSource.latest`).
-    func latestMessage(_ id: String) async throws -> (sender: String, text: String, own: Bool, personId: String?)? {
+    func latestMessage(_ id: String) async throws -> (sender: String, text: String, own: Bool, personId: String?, sequence: Int?)? {
         try await readChat(id)
         guard let found = chat(id), let message = found.messages.last else { return nil }
         let name = person(message.authorId)?.name ?? found.title
@@ -1633,7 +1634,7 @@ public final class LiveSession {
             text = GroupChats.preview(message.asMessage(), name: { self.person($0)?.name ?? L10n.Chats.someone })
         }
         // One-to-one chats show the sender's picture; groups the glyph.
-        return (sender, text, message.authorId == "me", found.group == nil ? message.authorId : nil)
+        return (sender, text, message.authorId == "me", found.group == nil ? message.authorId : nil, message.details?.sequence)
     }
 
     /// The existing one-to-one chat with a person, or a new one.

@@ -671,6 +671,9 @@ async fn request(
         paid(&s.settings, &p).map_err(|_| ApiError::unavailable())?;
     }
     let id = validate_request(&d, &a, &p)?;
+    if connected(&mut c, &a.id, peer).await? {
+        return Ok(Json(json!({"state":"accepted"})));
+    }
     let row = sqlx::query(
         "SELECT state,signed_request,code_expires_at FROM connection_requests WHERE id=$1",
     )

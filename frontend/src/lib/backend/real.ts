@@ -1125,7 +1125,7 @@ type ChatMessage = {
   call_summary?: { call: string; bullets: string[]; model: "apple" | "offline" | "browser"; again?: boolean } | null;
   message_summary?: { target: string; part: string; text: string; model: "apple" | "offline" | "browser"; again?: boolean } | null;
   call_transcript?: { call?: string; media: "audio" | "video"; truncated?: boolean; rough?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
-  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; summary?: string[] | null; transcript?: { text?: string; lang?: string | null } | null }[];
+  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; summary?: string[] | null; transcript?: { text?: string; lang?: string | null; rough?: boolean } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
 /** A received own-pack sticker: its artwork comes with the message (decrypted on demand). */
@@ -1418,7 +1418,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
         ...(m.waveform?.length ? { waveform: m.waveform } : {}), ...(m.size ? { size: m.size } : {}),
         ...(m.thumbnail ? { thumbnail: true } : {}), ...(m.pages ? { pages: m.pages } : {}),
         ...(m.summary?.length ? { summary: m.summary } : {}),
-        ...(m.transcript?.text ? { transcript: { text: m.transcript.text, ...(m.transcript.lang ? { lang: m.transcript.lang } : {}) } } : {}),
+        ...(m.transcript?.text ? { transcript: { text: m.transcript.text, ...(m.transcript.lang ? { lang: m.transcript.lang } : {}), ...(m.transcript.rough ? { rough: true } : {}) } } : {}),
       })),
     } : {}),
     ...(message.created_at ? { sentAt: message.created_at } : {}),
@@ -2059,7 +2059,7 @@ const socialSource = {
     if (isMuted(chat, new Date())) return null;
     const name = sender?.name ?? chat.title;
     return {
-      sender: chat.group ? `${name} in ${chat.title}` : name, text: messagePreview(message), own: message.authorId === "me",
+      sender: chat.group ? `${name} in ${chat.title}` : name, text: messagePreview(message), own: message.authorId === "me", sequence: message.sequence,
       avatar: chat.group ? groupAvatar(chat) : sender ? avatarSrc(sender) : undefined,
     };
   },

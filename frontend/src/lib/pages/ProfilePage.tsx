@@ -788,7 +788,7 @@ export default function ProfilePage({
           tag={guestPerson ? t("profile.guestTag") : undefined}
           onFollow={!guestPerson && !guestAccount && canShareProfile(displayPerson) ? follow : undefined}
           onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink && !linkedChat ? undefined : () => message()}
-          onCall={connectedView && backend().chats ? () => {
+          onCall={otherPerson && relationOf(person) !== "other" && backend().chats ? () => {
             void backend().chats!.create(person.id).then((id) => startCall(id), (error) => notify(friendlyError(error)));
           } : undefined}
           onMeet={sendMeetingRequest}

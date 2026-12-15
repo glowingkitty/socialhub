@@ -100,9 +100,11 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
 
     await guest.locator(".composer-action-toggle").click();
     const attach = guest.getByRole("button", { name: "Add attachment" });
-    await expect(attach).toHaveAttribute("aria-disabled", "true");
-    await attach.click({ force: true });
-    await expect(guest.locator(".attach-hint.shown")).toHaveText("Create a free account to send photos and files");
+    await attach.click();
+    const signup = guest.getByRole("dialog", { name: "SocialHub account" });
+    await expect(signup).toContainText("Sign up to send voice messages and files");
+    await guest.screenshot({ path: info.outputPath("guest-files-signup.png") });
+    await signup.getByRole("button", { name: "Close", exact: true }).click();
     await guest.getByRole("textbox", { name: "Message", exact: true }).fill("Hello from the daily onboarding check");
     await guest.getByRole("button", { name: "Send", exact: true }).click();
     await page.goto("/#chats");

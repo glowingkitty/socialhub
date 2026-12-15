@@ -99,10 +99,13 @@ test('a paused voice message resumes and plays for the recipient', async ({ page
     await peer.getByRole('button', { name: new RegExp(`^Open conversation with ${sender.username}`) }).first().click();
     const voice = messages(peer).locator('.cf-voice').last();
     await expect(voice).toContainText(transcript, { timeout: 60_000 });
+    await expect(voice.getByText("Rough transcript")).toBeVisible();
     await expect(messages(peer).locator('.cf-voice')).toHaveCount(1);
     await voice.getByRole('button', { name: 'Play voice message' }).click({ timeout: 60_000 });
     const slider = voice.getByRole('slider');
-    await expect.poll(() => slider.getAttribute('aria-valuenow').then(Number)).toBeGreaterThan(0);
+    const player = voice.locator('audio');
+    await expect.poll(() => player.evaluate((element: HTMLAudioElement) =>
+      element.played.length ? element.played.end(0) : 0)).toBeGreaterThan(0);
     expect(Number(await slider.getAttribute('aria-valuemax'))).toBeGreaterThanOrEqual(1.5);
     if (process.env.SOCIALHUB_EXPORT_PROOF === '1') await peer.screenshot({ path: info.outputPath('recipient-playback.png') });
   } finally {

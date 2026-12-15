@@ -597,9 +597,20 @@ struct ProfilePage: View {
                 }
             }
         } else if model.profileRequestPending(person.id) {
-            ProfileSideAction(label: L10n.Chats.waitingConfirm(name: first), glyph: .pending, identifier: "profile-request-sent") {
-                sheet = .pendingMeeting
+            Button { sheet = .pendingMeeting } label: {
+                VStack(spacing: 3) {
+                    ProfileGlyph(kind: .pending)
+                    Text(L10n.Chats.waitingConfirm(name: first))
+                        .font(.lexend(12, .bold)).multilineTextAlignment(.center)
+                }
+                .foregroundStyle(theme.ink)
+                .padding(8)
+                .frame(maxWidth: 140)
+                .background(theme.accentSoft, in: RoundedRectangle(cornerRadius: 18))
+                .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
             }
+            .buttonStyle(.pressable)
+            .accessibilityIdentifier("profile-request-sent")
         } else if !model.guest.active || model.state.conversations.contains(where: { $0.link != nil && $0.personIds.first == person.id }) {
             ProfileSideAction(label: L10n.Profile.weMet, glyph: .met, identifier: "profile-we-met") {
                 model.guest.require(.connect) { sheet = .meet }
