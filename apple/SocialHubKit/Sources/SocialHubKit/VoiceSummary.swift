@@ -145,10 +145,20 @@ public enum VoiceSummary {
             source = merged
             completed += weight
         }
-        let prompt = instructions(kind, language: nil, sourceCharacters: text.count)
-        // i18n-ignore: instruction sent only to the local model
-        let merge = source == text ? "" : "\nThe input is chronological notes. Prioritise late corrections and the tasks still open."
-        return try retry(prompt + merge) { instruction, limit in
+        let prompt: String
+        if source == text {
+            prompt = instructions(kind, language: nil, sourceCharacters: text.count)
+        } else {
+            // i18n-ignore: instruction sent only to the local model
+            prompt = """
+                Write up to two short sentences from these chronological notes.
+                State the latest correction or outstanding action first, with who and when.
+                Then state the main outcome, with its final time and place if given.
+                Never repeat superseded details or infer reasons. Copy names and numbers as written.
+                Use only these notes. No headings or lists.
+                """
+        }
+        return try retry(prompt) { instruction, limit in
             let candidate = try validated(generate(source, instruction, limit), source: text, kind: kind)
             guard grounded(candidate) else { throw Failure.grounding }
             return candidate

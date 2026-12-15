@@ -112,7 +112,7 @@ enum LocalSummaryEngine {
             return try VoiceSummary.compose(text, kind: kind) { input, instructions, limit in
                 do {
                     return try generate(input, language: hint, outputLimit: limit, instructions: instructions,
-                                        preserveWrittenNumbers: true, cancelled: cancelled).text
+                                        summaryMode: true, cancelled: cancelled).text
                 } catch Failure.outputLimit {
                     throw VoiceSummary.Failure.outputLimit
                 } catch Failure.emptyOutput {
@@ -127,7 +127,7 @@ enum LocalSummaryEngine {
 
         func generate(_ source: String, language: Language = .source, outputLimit: Int = 150, instructions: String = LocalSummaryEngine.passageInstructions,
                       started: ContinuousClock.Instant = ContinuousClock.now,
-                      preserveWrittenNumbers: Bool = false,
+                      summaryMode: Bool = false,
                       cancelled: () -> Bool) throws -> Result {
             guard let vocabulary = llama_model_get_vocab(model) else { throw Failure.tokenization }
 
@@ -166,16 +166,24 @@ enum LocalSummaryEngine {
             defer { llama_sampler_free(sampler) }
             // When the input spells every number, keep the same notation through the notes and
             // final paragraph. The source checks still run before showing or sharing the result.
-            if preserveWrittenNumbers, source.rangeOfCharacter(from: .decimalDigits) == nil {
+            if summaryMode, source.rangeOfCharacter(from: .decimalDigits) == nil {
                 guard let grammar = llama_sampler_init_grammar(vocabulary, "root ::= [^0-9]*", "root") else {
                     throw Failure.decode
                 }
                 llama_sampler_chain_add(sampler, grammar)
             }
+            if summaryMode {
+                let vocabularySize = llama_vocab_n_tokens(vocabulary)
+                guard let repetition = llama_sampler_init_penalties(vocabularySize, 64, 1.12, 0, 0.1) else {
+                    throw Failure.decode
+                }
+                llama_sampler_chain_add(sampler, repetition)
+            }
             guard let greedy = llama_sampler_init_greedy() else { throw Failure.decode }
             llama_sampler_chain_add(sampler, greedy)
             var output: [UInt8] = []
             var count = 0
+            var completeParagraph: String?
             for step in 0..<outputLimit {
                 if cancelled() { throw CancellationError() }
                 var token = llama_sampler_sample(sampler, context, -1)
@@ -185,14 +193,25 @@ enum LocalSummaryEngine {
                 guard length >= 0 else { throw Failure.decode }
                 output.append(contentsOf: bytes.prefix(Int(length)).map(UInt8.init(bitPattern:)))
                 count += 1
+                if summaryMode, output.last.map({ $0 == 10 || $0 == 32 }) == true,
+                   let paragraph = LocalSummaryEngine.completeParagraph(output, language: language, sentenceCount: 2) {
+                    completeParagraph = paragraph
+                    break
+                }
                 if step + 1 == outputLimit { break }
                 let status = withUnsafeMutablePointer(to: &token) {
                     llama_decode(context, llama_batch_get_one($0, 1))
                 }
                 guard status == 0 else { throw Failure.decode }
             }
-            guard count < outputLimit else { throw Failure.outputLimit }
-            let response = String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            if summaryMode, count == outputLimit, completeParagraph == nil {
+                // A sole complete sentence can meet the summary contract. Discard any following
+                // unfinished sentence when the hard token limit is reached.
+                completeParagraph = LocalSummaryEngine.completeParagraph(output, language: language, sentenceCount: 1)
+            }
+            guard count < outputLimit || completeParagraph != nil else { throw Failure.outputLimit }
+            let response = completeParagraph
+                ?? String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !response.isEmpty else { throw Failure.emptyOutput }
             let elapsed = started.duration(to: ContinuousClock.now).components
             let perf = llama_perf_context(context)
@@ -200,6 +219,30 @@ enum LocalSummaryEngine {
                           elapsedSeconds: Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18,
                           prefillSeconds: perf.t_p_eval_ms / 1_000, decodeSeconds: perf.t_eval_ms / 1_000, gpu: gpu)
         }
+    }
+
+    private static func completeParagraph(_ output: [UInt8], language: Language, sentenceCount: Int) -> String? {
+        let text = String(decoding: output, as: UTF8.self)
+        let tokenizer = NLTokenizer(unit: .sentence)
+        tokenizer.string = text
+        switch language {
+        case .english: tokenizer.setLanguage(.english)
+        case .german: tokenizer.setLanguage(.german)
+        case .source: break
+        }
+        var count = 0
+        var paragraph: String?
+        tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { range, _ in
+            let sentence = text[range].trimmingCharacters(in: .whitespacesAndNewlines)
+            guard sentence.contains(/[.!?。！？]["”»’)]?$/) else { return false }
+            count += 1
+            if count == sentenceCount {
+                paragraph = text[..<range.upperBound].trimmingCharacters(in: .whitespacesAndNewlines)
+                return false
+            }
+            return true
+        }
+        return paragraph
     }
 
     private static func grounded(_ summary: String, in source: String, language: NLLanguage?) -> Bool {
