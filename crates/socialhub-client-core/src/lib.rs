@@ -221,6 +221,7 @@ pub struct Client<T: Transport> {
     pub media_check: Option<fn(&Value) -> Result<()>>,
     /// Push contact changes in batches (`POST /records/batch`); `false` sends one request each.
     pub contact_batch: bool,
+    pub(crate) history_indexes: BTreeMap<String, chat_messages::HistoryIndex>,
     audience_cache: BTreeMap<String, Value>,
     /// Recipient notification keys by `chat:<id>` / `post:<id>`, with when they were fetched
     /// (wall clock ms); reused for `notifications::KEY_CACHE_MS`.
@@ -295,6 +296,7 @@ impl<T: Transport> Client<T> {
             wall_clock: contact_sync::system_ms,
             media_check: None,
             contact_batch: true,
+            history_indexes: BTreeMap::new(),
             audience_cache: BTreeMap::new(),
             notify_keys: BTreeMap::new(),
             view_once_open: None,
@@ -2184,12 +2186,18 @@ impl<T: Transport> Client<T> {
             self.state["deleted_chats"][chat_id] = json!(through);
             messages.retain(|m| m["sequence"].as_u64().is_some_and(|seq| seq > through));
         }
-        self.state["history"][chat_id] = json!(messages);
+        self.history_indexes.remove(chat_id);
+        self.state["history"][chat_id] = Value::Array(messages);
         // Disappearing messages: one whose time is up is never kept.
         self.prune_expired(chat_id);
         Ok(())
     }
     pub fn sync_chat(&mut self, chat_id: &str) -> Result<Value> {
+        self.sync_chat_pages(chat_id, false)
+    }
+
+    /// One server page per interactive refresh; background sync can continue from its durable cursor.
+    pub fn sync_chat_pages(&mut self, chat_id: &str, single_page: bool) -> Result<Value> {
         let mut after = self.state["cursor"][chat_id].as_u64().unwrap_or(0);
         let mut replenish = false;
         let info = self.get(&format!("/chats/{chat_id}"))?;
@@ -2323,7 +2331,7 @@ impl<T: Transport> Client<T> {
             after = next;
             self.state["cursor"][chat_id] = json!(after);
             self.persist()?;
-            if response["has_more"] != true {
+            if single_page || response["has_more"] != true {
                 break response["receipts"].clone();
             }
         };
@@ -2784,7 +2792,20 @@ impl<T: Transport> Client<T> {
         Ok((request, result["state"].clone()))
     }
     pub fn history(&mut self, chat_id: &str) -> Result<Value> {
-        let mut after = 0;
+        self.import_archive(chat_id, false)?;
+        Ok(self.local_chat_history(chat_id))
+    }
+
+    pub fn import_archive_page(&mut self, chat_id: &str) -> Result<()> {
+        self.import_archive(chat_id, true)
+    }
+
+    fn import_archive(&mut self, chat_id: &str, single_page: bool) -> Result<()> {
+        let mut after = if single_page {
+            self.state["archive_cursor"][chat_id].as_u64().unwrap_or(0)
+        } else {
+            0
+        };
         let mut keys = BTreeMap::new();
         let mut messages = vec![];
         loop {
@@ -2823,7 +2844,7 @@ impl<T: Transport> Client<T> {
                 "invalid_sync_cursor"
             );
             after = next;
-            if response["has_more"] != true {
+            if single_page || response["has_more"] != true {
                 break;
             }
         }
@@ -2834,8 +2855,8 @@ impl<T: Transport> Client<T> {
             self.state["history"][chat_id] = json!([]);
         }
         self.prune_expired(chat_id);
-        self.persist()?;
-        Ok(self.local_chat_history(chat_id))
+        self.state["archive_cursor"][chat_id] = json!(after);
+        self.persist()
     }
     pub fn upload_file(
         &mut self,

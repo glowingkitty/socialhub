@@ -183,6 +183,7 @@ impl<T: Transport> Client<T> {
         if through <= self.deleted_through(chat_id) {
             return Ok(());
         }
+        self.history_indexes.remove(chat_id);
         self.state["deleted_chats"][chat_id] = json!(through);
         if let Some(messages) = self.state["history"][chat_id].as_array_mut() {
             messages.retain(|m| m["sequence"].as_u64().is_some_and(|seq| seq > through));

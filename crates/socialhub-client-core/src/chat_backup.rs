@@ -137,7 +137,8 @@ impl<T: Transport> Client<T> {
             restored.insert(chat, (floor, history));
         }
         for (chat, (floor, history)) in restored {
-            self.state["history"][chat] = json!(history);
+            self.history_indexes.remove(chat);
+            self.state["history"][chat] = Value::Array(history);
             if floor > 0 {
                 self.state["deleted_chats"][chat] = json!(floor);
             }

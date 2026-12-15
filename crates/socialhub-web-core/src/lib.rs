@@ -1258,7 +1258,7 @@ impl<T: Transport + Clone> Session<T> {
             // Syncs first, so a welcome waiting for this device is taken.
             "chat_live_state" => {
                 let id = arg(args, "id")?;
-                let synced = self.authed(|c| c.sync_chat(id))?;
+                let synced = self.authed(|c| c.sync_chat_pages(id, args["limit"].is_u64()))?;
                 json!({"id":id,"live_state":synced["live_state"]})
             }
             "chat_messages" => {
@@ -1267,17 +1267,15 @@ impl<T: Transport + Clone> Session<T> {
                 // journal, without the network (the chat opens at once and offline; the
                 // network read follows; docs/specs/offline.md).
                 let local = args["local"] == true;
-                let mut messages = if local {
-                    self.signed_in()?;
-                    self.client.local_chat_history(id)
-                } else {
-                    let synced = self.authed(|c| c.sync_chat(id))?;
-                    if args["archive"] == true || synced["live_state"] == "device_enrollment_pending" {
-                        self.authed(|c| c.history(id))?
-                    } else {
-                        self.client.local_chat_history(id)
+                let paged = !args["limit"].is_null();
+                if paged && !local {
+                    let synced = self.authed(|c| c.sync_chat_pages(id, true))?;
+                    // An unenrolled device can still read its granted archive. Import one
+                    // bounded page per refresh and retain its cursor across opens.
+                    if synced["live_state"] == "device_enrollment_pending" {
+                        self.authed(|c| c.import_archive_page(id))?;
                     }
-                };
+                }
                 // A chat opened by an accepted message request starts with the request text
                 // (docs/specs/message-requests.md). Look the requests up once per chat; only a
                 // lookup that reached the server may record "none".
@@ -1288,11 +1286,25 @@ impl<T: Transport + Clone> Session<T> {
                         let _ = self.client.persist();
                     }
                 }
+                let mut messages = if paged {
+                    self.signed_in()?;
+                    self.client.chat_page(id, args)?
+                } else if local {
+                    self.signed_in()?;
+                    self.client.local_chat_history(id)
+                } else {
+                    let synced = self.authed(|c| c.sync_chat(id))?;
+                    if args["archive"] == true || synced["live_state"] == "device_enrollment_pending" {
+                        self.authed(|c| c.history(id))?
+                    } else {
+                        self.client.local_chat_history(id)
+                    }
+                };
                 // A deleted chat that came back starts fresh, without the request text.
                 if let Some(first) = self
                     .client
                     .request_chat_message(id)
-                    .filter(|_| self.client.deleted_through(id) == 0)
+                    .filter(|_| !paged && self.client.deleted_through(id) == 0)
                 {
                     let list = messages.as_array_mut().context("invalid_history")?;
                     if !list.iter().any(|m| m["id"] == first["id"]) {
@@ -3393,6 +3405,36 @@ mod offline_tests {
         assert_eq!(list[2]["deleted"], true);
         // The request lookup never ran offline, so it did not record "no request" for good.
         assert!(session.client.state["request_chats"]["chat"].is_null());
+    }
+
+    #[test]
+    fn offline_pages_keep_cross_page_actions_and_cursor_order() {
+        let mut session = signed_in_offline();
+        session.client.state["history"]["chat"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "id": "p1", "sequence": 5, "sender_id": "ana",
+                "body": {"control":{"kind":"pin","message":"m1","pinned":true}}
+            }));
+        let mut page = |query: Value| {
+            let mut args = json!({"id":"chat", "local":true, "limit":2});
+            args.as_object_mut()
+                .unwrap()
+                .extend(query.as_object().unwrap().clone());
+            session.call("chat_messages", &args, None).unwrap()
+        };
+        let latest = page(json!({}));
+        assert_eq!(latest[0]["id"], "m2");
+        assert_eq!(latest[1]["deleted"], true);
+        let older = page(json!({"before":"m2"}));
+        assert_eq!(older.as_array().unwrap().len(), 1);
+        assert_eq!(older[0]["pinned_at"], 5);
+        assert_eq!(page(json!({"after":"m1"})), latest);
+        assert_eq!(page(json!({"around":"m2"}))[1]["id"], "m2");
+        assert_eq!(page(json!({"pinned":true})), older);
+        assert_eq!(page(json!({"search":"HELLO"})), older);
+        assert_eq!(page(json!({"around":"unknown"})), json!([]));
     }
 
     #[test]

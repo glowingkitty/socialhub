@@ -116,8 +116,8 @@ struct MessageState {
 }
 
 /// `roles`: who may change the chat's disappearing timer (`disappearing::may_change`).
-fn project(
-    history: &[Value],
+fn project<'a>(
+    history: impl IntoIterator<Item = &'a Value>,
     account: &str,
     device: &str,
     open_message: Option<&str>,
@@ -355,7 +355,171 @@ fn valid_reaction(emoji: &str) -> bool {
     !emoji.trim().is_empty() && emoji.len() <= 96 && !emoji.chars().any(|c| c.is_ascii())
 }
 
+/// Positions in the ordered journal. Control events are indexed separately so an edit,
+/// deletion or pin affects its target even when it arrived outside the requested page.
+#[derive(Default)]
+pub(crate) struct HistoryIndex {
+    rows: Vec<usize>,
+    ids: BTreeMap<String, usize>,
+    controls: BTreeMap<String, Vec<usize>>,
+    clears: Vec<usize>,
+}
+
+impl HistoryIndex {
+    fn build(history: &[Value]) -> Self {
+        let mut index = Self::default();
+        for (offset, event) in history.iter().enumerate() {
+            let control = &event["body"]["control"];
+            if control.is_null() {
+                if let Some(id) = event["id"].as_str() {
+                    index.ids.insert(id.to_owned(), index.rows.len());
+                    index.rows.push(offset);
+                }
+            } else if control["kind"] == "clear" {
+                index.clears.push(offset);
+            } else if let Some(id) = control["message"].as_str() {
+                index
+                    .controls
+                    .entry(id.to_owned())
+                    .or_default()
+                    .push(offset);
+            } else if control["kind"] == "hide" {
+                for id in control["messages"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                {
+                    index
+                        .controls
+                        .entry(id.to_owned())
+                        .or_default()
+                        .push(offset);
+                }
+            }
+        }
+        index
+    }
+}
+
 impl<T: Transport> Client<T> {
+    /// Return a chronological window from the local journal. Cursors name messages and stay
+    /// valid when sync inserts an earlier packet. Control packets never consume a row.
+    pub fn chat_page(&mut self, chat: &str, args: &Value) -> Result<Value> {
+        let limit = args["limit"]
+            .as_u64()
+            .filter(|n| (1..=200).contains(n))
+            .context("invalid_page_size")? as usize;
+        let floor = self.deleted_through(chat);
+        let first = self.request_chat_message(chat).filter(|_| floor == 0);
+        let raw = self.state["history"][chat]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let index = self
+            .history_indexes
+            .entry(chat.to_owned())
+            .or_insert_with(|| HistoryIndex::build(raw));
+        let shift = usize::from(first.is_some());
+        let count = index.rows.len() + shift;
+        let cursor = |id: &str| {
+            if first.as_ref().is_some_and(|m| m["id"] == id) {
+                Some(0)
+            } else {
+                index.ids.get(id).map(|pos| pos + shift)
+            }
+        };
+        let open = self
+            .view_once_open
+            .as_ref()
+            .filter(|(id, _)| id == chat)
+            .map(|(_, m)| m.as_str());
+        let account = self.account["id"].as_str().unwrap_or("");
+        let roles = &self.state["chat_roles"][chat];
+        let now = (self.wall_clock)();
+        let search = args["search"].as_str().map(str::to_lowercase);
+        let pinned = args["pinned"] == true;
+        let cleared = index
+            .clears
+            .iter()
+            .map(|&i| &raw[i])
+            .filter(|event| event["sender_id"] == account && !disappearing::expired(event, now))
+            .filter_map(|event| {
+                let MessageAction::Clear { through } =
+                    serde_json::from_value(event["body"]["control"].clone()).ok()?
+                else {
+                    return None;
+                };
+                (through < event["sequence"].as_u64()?).then_some(through)
+            })
+            .max()
+            .unwrap_or(0);
+        let row = |position: usize| -> Option<Value> {
+            let value = if position < shift {
+                first.clone()?
+            } else {
+                let offset = index.rows[position - shift];
+                let original = &raw[offset];
+                if floor.max(cleared) > 0 && original["sequence"].as_u64()? <= floor.max(cleared) {
+                    return None;
+                }
+                let controls = index.controls.get(original["id"].as_str()?);
+                if pinned
+                    && !controls.is_some_and(|list| {
+                        list.iter()
+                            .any(|&i| raw[i]["body"]["control"]["kind"] == "pin")
+                    })
+                {
+                    return None;
+                }
+                let events = std::iter::once(original).chain(
+                    controls
+                        .into_iter()
+                        .flatten()
+                        .filter(|&&i| i > offset)
+                        .map(|&i| &raw[i]),
+                );
+                project(events, account, &self.device_id, open, now, roles).pop()?
+            };
+            if pinned && value["pinned_at"].is_null() {
+                return None;
+            }
+            if search.as_ref().is_some_and(|query| {
+                !value["body"]["text"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_lowercase()
+                    .contains(query)
+            }) {
+                return None;
+            }
+            Some(value)
+        };
+        let rows: Vec<Value> = if let Some(id) = args["around"].as_str() {
+            let Some(center) = cursor(id) else {
+                return Ok(json!([]));
+            };
+            let mut older: Vec<_> = (0..center).rev().filter_map(row).take(limit / 2).collect();
+            older.reverse();
+            older.extend((center..count).filter_map(row).take(limit - older.len()));
+            older
+        } else if let Some(id) = args["after"].as_str() {
+            let Some(previous) = cursor(id) else {
+                return Ok(json!([]));
+            };
+            (previous + 1..count).filter_map(row).take(limit).collect()
+        } else {
+            let end = match args["before"].as_str() {
+                Some(id) => cursor(id).unwrap_or(0),
+                None => count,
+            };
+            let mut rows: Vec<_> = (0..end).rev().filter_map(row).take(limit).collect();
+            rows.reverse();
+            rows
+        };
+        Ok(Value::Array(rows))
+    }
+
     pub(crate) fn projected_chat_history(&self, chat: &str) -> Value {
         let floor = self.deleted_through(chat);
         let kept: Vec<Value>;

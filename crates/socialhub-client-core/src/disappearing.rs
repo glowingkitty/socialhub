@@ -109,7 +109,11 @@ impl<T: Transport> Client<T> {
     pub(crate) fn prune_expired(&mut self, chat: &str) {
         let now = (self.wall_clock)();
         if let Some(messages) = self.state["history"][chat].as_array_mut() {
+            let previous = messages.len();
             messages.retain(|m| !expired(m, now));
+            if previous != messages.len() {
+                self.history_indexes.remove(chat);
+            }
         }
     }
 

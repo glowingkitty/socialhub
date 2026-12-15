@@ -95,6 +95,7 @@ impl<T: Transport> Client<T> {
         self.account = Value::Null;
         self.email = Value::Null;
         self.revision = Value::Null;
+        self.history_indexes.clear();
         self.state = json!({"groups":{},"history":{},"packages":{},"package_state":null,"cursor":{},"outbox":null,"peers":{}});
         self.audience_cache_clear();
     }
