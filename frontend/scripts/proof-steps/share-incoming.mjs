@@ -9,7 +9,7 @@ async function samplePdf() {
   return fixture.samplePdf();
 }
 
-async function share(page, fields, pdf) {
+export async function openCachedShare(page, fields, pdf) {
   const id = await page.evaluate(async ({ fields, pdf }) => {
     const form = new FormData();
     for (const [name, value] of Object.entries(fields)) form.set(name, value);
@@ -18,15 +18,22 @@ async function share(page, fields, pdf) {
     await (await caches.open("socialhub-share")).put(`/share-target/${key}`, new Response(form));
     return key;
   }, { fields, pdf });
-  await page.goto(new URL(`/?share=${id}#chats`, page.url()).href);
+  const url = new URL(page.url());
+  url.pathname = "/";
+  url.searchParams.set("share", id);
+  url.hash = "chats";
+  await page.goto(url.href);
   const sheet = page.getByRole("dialog", { name: "Share to SocialHub" });
   await expect(sheet).toBeVisible();
   return sheet;
 }
 
 export default async function (page, { caption, checkpoint }) {
+  await page.addLocatorHandler(page.getByRole("dialog").getByRole("button", { name: "Not now", exact: true }), async (button) => {
+    await button.click();
+  }, { times: 1 });
   const source = "https://example.org/workshop.pdf";
-  const sheet = await share(page, { url: source }, await samplePdf());
+  const sheet = await openCachedShare(page, { url: source }, await samplePdf());
   const preview = sheet.getByRole("region", { name: "1 item" });
   await expect(preview.locator("img")).toBeVisible();
   await expect(preview).toContainText("2 pages");
@@ -49,7 +56,10 @@ export default async function (page, { caption, checkpoint }) {
   await expect(sheet).toBeHidden();
 
   for (const [index, name] of ["Christopher", secondName].entries()) {
-    if (index) await page.goto(new URL("/#chats", page.url()).href);
+    if (index) {
+      await page.getByRole("button", { name: "Back to chats", exact: true }).focus();
+      await page.keyboard.press("Enter");
+    }
     await page.getByRole("button", { name: `Open conversation with ${name}`, exact: false }).first().click();
     const log = page.getByRole("log", { name: "Messages" });
     const file = log.getByText("Workshop plan.pdf", { exact: true });
@@ -62,11 +72,21 @@ export default async function (page, { caption, checkpoint }) {
     await page.waitForTimeout(1500);
   }
 
-  const event = await share(page, { title: "Winter makers meetup", text: "https://lu.ma/winter-makers" });
+  caption("Share a web page to create an event.");
+  const event = await openCachedShare(page, { title: "Winter makers meetup", text: "https://lu.ma/winter-makers" });
   await event.getByRole("button", { name: "New event" }).click();
   const composer = page.locator('[data-component="EventComposer"]');
   await expect(composer.getByRole("textbox", { name: "Event name" })).toHaveValue("Winter makers meetup");
   caption("New event opens the prefilled form in one tap.");
   await checkpoint("event-composer");
+  await page.waitForTimeout(1500);
+
+  const postShare = await openCachedShare(page, { url: source }, await samplePdf());
+  await postShare.getByRole("button", { name: "New post", exact: true }).click();
+  const post = page.getByRole("dialog", { name: "Create post" });
+  await expect(post.getByRole("img", { name: "Photo preview", exact: true })).toBeVisible();
+  await expect(post.locator("textarea")).toHaveValue("");
+  caption("New post opens with the PDF attached and its caption ready to edit.");
+  await checkpoint("post-composer");
   await page.waitForTimeout(1500);
 }
