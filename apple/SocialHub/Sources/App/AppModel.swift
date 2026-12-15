@@ -377,7 +377,24 @@ final class AppModel: DemoStateHolder {
 
     init(repository: SocialRepository, seed: String? = nil, postMediaDirectory: URL? = nil) {
         self.repository = repository
-        self.state = repository.loadState()
+        var initialState = repository.loadState()
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-SHUITest"), arguments.contains("-SHDiscoveryClusterFixture"),
+           var event = initialState.events.first(where: { $0.id == "crafting" }) {
+            initialState.events.removeAll()
+            event.id = "evening"
+            event.title = "Evening repair" // i18n-ignore: synthetic UI test fixture
+            event.date = "Fri, Jan 8" // i18n-ignore: synthetic UI test fixture
+            event.time = "18:00"
+            event.startsAt = "2027-01-08T17:00:00Z"
+            initialState.events.append(event)
+            event.id = "morning"
+            event.title = "Morning repair" // i18n-ignore: synthetic UI test fixture
+            event.time = "10:00"
+            event.startsAt = "2027-01-08T09:00:00Z"
+            initialState.events.append(event)
+        }
+        self.state = initialState
         self.settings = repository.loadSettings()
         self.circleSeed = seed ?? UUID().uuidString
         let directory = postMediaDirectory ?? FileManager.default.temporaryDirectory
@@ -757,6 +774,7 @@ final class AppModel: DemoStateHolder {
         case detail(String)
     }
 
+    var mapClusterSheet: MapClusterPresentation?
     var communitySheet: CommunitySheet?
     var communityRevision = 0
 

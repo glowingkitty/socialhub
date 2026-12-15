@@ -254,6 +254,14 @@ struct PostAudioPlayer: View {
             await AudioSessionGate.prepare(.voice)
             guard attempt == run, !auto || ((model.postsLoudMode || PostAudioOutput.headphones)
                     && PostAudioOutput.current?.isPlaying != true) else { return }
+            // Starting by itself never interrupts a voice message or read-aloud in the background;
+            // a tap pauses them (Marco, 15 Dec 2026).
+            if auto && (VoicePlaybackModel.shared.isPlaying
+                        || (ReadAloudPlayer.shared.currentChat != nil && !ReadAloudPlayer.shared.isPaused)) { return }
+            if !auto {
+                VoicePlaybackModel.shared.pauseHeld()
+                ReadAloudPlayer.shared.pauseFromMiniPlayer()
+            }
             if PostAudioOutput.current !== sound { PostAudioOutput.current?.pause() }
             if sound.currentTime >= sound.duration { sound.currentTime = 0 }
             guard sound.play() else { throw CoreError("audio_playback_failed") }

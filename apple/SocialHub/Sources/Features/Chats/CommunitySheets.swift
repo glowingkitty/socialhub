@@ -22,13 +22,46 @@ struct CommunityCreateView: View {
 
     private var spaces: [SpaceItem] {
         let options = previewSpaces ?? model.catalogSpaces
-        return options.filter { linked.contains($0.id) } +
-            Array(options.filter { !linked.contains($0.id) && (search.isEmpty || $0.title.localizedCaseInsensitiveContains(search)) }.prefix(12))
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let anchor = options.first { $0.id == initialSpace }.flatMap { location($0) } ?? model.hereCenter
+        func distance(_ space: SpaceItem) -> Double {
+            guard let anchor, let point = location(space) else { return .greatestFiniteMagnitude }
+            return Geo.distanceMetres(anchor, point)
+        }
+        let matches = options.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
+            .sorted { a, b in
+                let selectedA = linked.contains(a.id), selectedB = linked.contains(b.id)
+                if selectedA != selectedB { return selectedA }
+                let distanceA = distance(a), distanceB = distance(b)
+                if distanceA != distanceB { return distanceA < distanceB }
+                return a.title.localizedCompare(b.title) == .orderedAscending
+            }
+        return query.isEmpty ? Array(matches.prefix(max(5, linked.count))) : matches
+    }
+
+    private func location(_ space: SpaceItem) -> GeoPoint? {
+        guard let latitude = space.latitude, let longitude = space.longitude else { return nil }
+        return GeoPoint(latitude: latitude, longitude: longitude)
     }
 
     var body: some View {
-        CommunitySheetFrame(title: L10n.Groups.newCommunity, close: dismiss) {
-            CommunitySheetHeader(title: L10n.Groups.newCommunity, close: dismiss)
+        BottomSheet(title: L10n.Groups.newCommunity, dragToDismiss: true, closeDisabled: busy,
+                    closeIdentifier: "community-create-close", close: dismiss) {
+            form
+        }
+        .onAppear {
+            if let initialSpace { linked.insert(initialSpace) }
+            if previewSpaces == nil { model.refreshSpaces() }
+        }
+        .modifier(ImageCropUpload(choosing: $choosingPhoto, cropLabel: L10n.Groups.cropPhoto) { cropped in
+            photo = try await ProfileImageProcessing.prepare(cropped)
+            error = nil
+        })
+        .accessibilityIdentifier("community-create-sheet")
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 12) {
             communityField(L10n.Groups.communityName, text: $title, limit: 60, identifier: "community-name")
             HStack(spacing: 12) {
                 Group {
@@ -50,16 +83,20 @@ struct CommunityCreateView: View {
                            identifier: "community-description", multiline: true)
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.Groups.communityAdmission).font(.lexend(14, .semibold))
-                choice(L10n.Groups.communityOpen, selected: !approval, icon: .radio, identifier: "community-open") { approval = false }
-                choice(L10n.Groups.communityApproval, selected: approval, icon: .radio, identifier: "community-approval") { approval = true }
+                choice(L10n.Groups.communityOpen, selected: !approval, identifier: "community-open") { approval = false }
+                choice(L10n.Groups.communityApproval, selected: approval, identifier: "community-approval") { approval = true }
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.Groups.communitySpaces).font(.lexend(14, .semibold))
                 communityField(L10n.Groups.communityFindSpace, text: $search, limit: 200, identifier: "community-space-search")
-                ForEach(spaces) { space in
-                    choice(space.title, selected: linked.contains(space.id), icon: .check, identifier: "community-link-" + space.id) {
-                        if linked.remove(space.id) == nil { linked.insert(space.id) }
+                if !spaces.isEmpty {
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(spaces) { space in spaceOption(space) }
+                        }
                     }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: min(192, CGFloat(spaces.count) * 44))
                 }
                 if spaces.isEmpty { Text(L10n.Groups.communityNoSpaces).font(.lexend(14)).foregroundStyle(theme.muted) }
             }
@@ -69,35 +106,42 @@ struct CommunityCreateView: View {
                 .disabled(busy || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("community-create")
         }
-        .onAppear {
-            model.sectionModalOpen = true
-            if let initialSpace { linked.insert(initialSpace) }
-            if previewSpaces == nil { model.refreshSpaces() }
-        }
-        .onDisappear { model.sectionModalOpen = false }
-        .modifier(ImageCropUpload(choosing: $choosingPhoto, cropLabel: L10n.Groups.cropPhoto) { cropped in
-            photo = try await ProfileImageProcessing.prepare(cropped)
-            error = nil
-        })
-        .accessibilityIdentifier("community-create-sheet")
     }
 
-    private enum Choice: Equatable { case radio, check }
-
-    private func choice(_ label: String, selected: Bool, icon: Choice, identifier: String,
-                        action: @escaping () -> Void) -> some View {
+    private func choice(_ label: String, selected: Bool, identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label {
                 Text(label).font(.lexend(14)).foregroundStyle(theme.ink)
             } icon: {
-                Image(systemName: icon == .radio ? (selected ? "largecircle.fill.circle" : "circle")
-                    : (selected ? "checkmark.square.fill" : "square"))
+                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
                     .foregroundStyle(theme.accent)
             }
         }
         .buttonStyle(.pressableFlat)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(identifier)
+    }
+
+    private func spaceOption(_ space: SpaceItem) -> some View {
+        let selected = linked.contains(space.id)
+        return Button {
+            if linked.remove(space.id) == nil { linked.insert(space.id) }
+        } label: {
+            HStack {
+                Text(space.title).lineLimit(1)
+                Spacer(minLength: 8)
+                if selected { Image(systemName: "checkmark.circle") }
+            }
+            .font(.lexend(14))
+            .padding(.horizontal, 12)
+            .frame(height: 44)
+            .foregroundStyle(selected ? theme.accent : theme.ink)
+            .background(theme.surfaceSoft)
+            .overlay(alignment: .bottom) { Divider() }
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("community-link-" + space.id)
     }
 
     private func dismiss() { if !busy { close() } }
@@ -431,6 +475,8 @@ struct CommunityCreatePreview: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let fromSpace: Bool
+    var long = false
+    @State private var open = true
 
     var body: some View {
         let options = zip(model.fixtures.spaces.prefix(2), [("workshop", "Neighbourhood Workshop"), ("studio", "Riverside Studio")]).map { entry in // i18n-ignore: synthetic preview names shared with web
@@ -439,10 +485,18 @@ struct CommunityCreatePreview: View {
             space.title = entry.1.1
             return space
         }
+        let additional: [SpaceItem] = long ? (1...30).compactMap { index in
+            guard var space = options.first else { return nil }
+            space.id = "space-\(index)"
+            space.title = "Repair Studio \(index)" // i18n-ignore: synthetic UI test fixture
+            return space
+        } : []
         ZStack {
             theme.page.ignoresSafeArea()
-            CommunityCreateView(initialSpace: fromSpace ? "workshop" : nil, close: {}, created: { _ in },
-                                previewSpaces: options)
+            if open {
+                CommunityCreateView(initialSpace: fromSpace ? "workshop" : nil, close: { open = false }, created: { _ in },
+                                    previewSpaces: options + additional)
+            }
         }
     }
 }

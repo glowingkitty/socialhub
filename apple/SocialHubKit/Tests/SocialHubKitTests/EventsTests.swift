@@ -64,9 +64,32 @@ final class EventsTests: XCTestCase {
         // The selected place never hides inside a bubble.
         XCTAssertTrue(MapClustering.clusters(points, viewport: out, excluded: ["a"]).allSatisfy { !$0.isCluster })
 
-        let expanded = MapClustering.expansion(of: bubble!, points: points, from: out)
+        guard let bubble, let expanded = MapClustering.expansion(of: bubble, points: points, from: out) else {
+            return XCTFail("Expected a zoom that separates the cluster")
+        }
         XCTAssertGreaterThan(expanded.zoom, out.zoom)
         XCTAssertEqual(MapClustering.clusters(points.filter { $0.id != "far" }, viewport: expanded).count, 2)
+    }
+
+    func testIdenticalAndNearlyIdenticalPlacesStayGroupedAtMaximumZoom() {
+        let point = GeoPoint(latitude: 52.5132, longitude: 13.4537)
+        let points = [
+            ClusterPoint(id: "first", point: point),
+            ClusterPoint(id: "second", point: point),
+            ClusterPoint(id: "nearby", point: GeoPoint(latitude: 52.5132, longitude: 13.45371))
+        ]
+        let zoomedOut = MapClustering.viewport(center: point, zoom: 12, width: 402, height: 874)
+        let closest = MapClustering.viewport(center: point, zoom: 19, width: 402, height: 874)
+        let fit = MapClustering.fit([point, point], width: 390, height: 844,
+                                    padding: ClusterPadding(top: 150, left: 60, bottom: 170, right: 130))
+        XCTAssertEqual(fit.center, point)
+        let clusters = MapClustering.clusters(points, viewport: zoomedOut)
+        XCTAssertEqual(clusters.count, 1)
+        XCTAssertEqual(clusters.first?.count, 3)
+        if let cluster = clusters.first {
+            XCTAssertNil(MapClustering.expansion(of: cluster, points: points, from: zoomedOut))
+        }
+        XCTAssertEqual(MapClustering.clusters(points, viewport: closest).first?.memberIds, ["first", "second", "nearby"])
     }
 
     func testFitShowsEveryPlaceInsideThePaddedArea() {

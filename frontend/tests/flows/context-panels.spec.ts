@@ -1,3 +1,4 @@
+import { openEventRsvp } from "../event-rsvp";
 import {test,expect} from '@playwright/test';
 test('entity details replace the persistent pane and return to their underlying section',async({page})=>{
  const desktop=page.viewportSize()!.width>=900;
@@ -10,9 +11,11 @@ test('entity details replace the persistent pane and return to their underlying 
  await page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('link',{name:'Events',exact:true}).click();
  if(desktop)await expect(pane.getByRole('textbox',{name:'Message',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true}).first().click();await expect(pane.getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();
- await pane.getByRole('button',{name:'Join event',exact:true}).click();await expect(pane.getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
+ await (await openEventRsvp(page, pane)).getByRole('button',{name:'Join event',exact:true}).click();await expect((await openEventRsvp(page, pane)).getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole("dialog", { name: "Your answer" }).getByRole("button", { name: "Close", exact: true }).click();
  await pane.locator('.venue').getByRole('button').click();await expect(pane.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();await expect(page).toHaveURL(/#events$/);
- await page.goBack();await expect(pane.getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();await expect(pane.getByRole('button',{name:'Going · Leave event',exact:true})).toBeVisible();
+ await page.goBack();await expect(pane.getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();await expect((await openEventRsvp(page, pane)).getByRole('button',{name:'Going · Leave event',exact:true})).toBeVisible();
+ await page.getByRole("dialog", { name: "Your answer" }).getByRole("button", { name: "Close", exact: true }).click();
  // Back follows the real history: on phones the event came from the Events list; on desktop it
  // replaced the open chat, so Back returns to that chat.
  if(desktop){await pane.getByRole('button',{name:'Back to Chat',exact:true}).click();await expect(pane.getByRole('region',{name:'Conversation with Marco',exact:true})).toBeVisible();}

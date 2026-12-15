@@ -147,7 +147,7 @@
   place-items: center;
   padding: 0;
   position: fixed;
-  bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px);
+  bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + var(--mini-player-space, 0px) + 12px);
   inset-inline-end: 12px;
   width: 67px;
   height: 67px;

@@ -30,7 +30,6 @@ struct PeopleMapView: View {
     @State private var layers = PeopleMapLayers.load(UserDefaults.standard.string(forKey: PeopleMapLayers.storageKey))
     /// The where-we-met pin whose card is open.
     @State private var metCard: PeopleMapPin?
-    @State private var cityCluster: PeopleMapClusters.Cluster?
 
     private var validPins: [PeopleMapPin] { pins.filter { CLLocationCoordinate2DIsValid($0.point.mapCoordinate) } }
     private var shown: [PeopleMapPin] { validPins.filter(layers.allows) }
@@ -54,16 +53,6 @@ struct PeopleMapView: View {
                         Annotation(label(cluster, zoom: zoom), coordinate: coordinate(cluster), anchor: .center) {
                             marker(cluster, zoom: zoom, width: size.width)
                                 .environment(model)
-                        }
-                        .annotationTitles(.hidden)
-                    }
-                    if let cluster = cityCluster {
-                        Annotation("", coordinate: coordinate(cluster), anchor: .bottom) {
-                            ClusterPeopleCard(pins: cluster.pins, close: { cityCluster = nil }, open: { id in
-                                cityCluster = nil
-                                open(id)
-                            })
-                            .padding(.bottom, 32)
                         }
                         .annotationTitles(.hidden)
                     }
@@ -96,10 +85,9 @@ struct PeopleMapView: View {
                 if let stored = next.stored { UserDefaults.standard.set(stored, forKey: PeopleMapLayers.storageKey) }
                 else { UserDefaults.standard.removeObject(forKey: PeopleMapLayers.storageKey) }
                 if let card = metCard, !next.allows(card) { metCard = nil }
-                cityCluster = nil
             }
             .onChange(of: size, initial: true) { _, newSize in fit(size: newSize) }
-            .onChange(of: pinKey) { cityCluster = nil; fit(size: size) }
+            .onChange(of: pinKey) { fit(size: size) }
         }
         .ignoresSafeArea()
         .themedMapSurface()
@@ -121,7 +109,7 @@ struct PeopleMapView: View {
     }
 
     private func opensPeople(_ cluster: PeopleMapClusters.Cluster, zoom: Double) -> Bool {
-        cluster.currentBadge && PeopleMapClusters.expansionZoom(cluster, from: zoom) > PeopleMapClusters.maxZoom
+        PeopleMapClusters.expansionZoom(cluster, from: zoom) > PeopleMapClusters.maxZoom
     }
 
     private func coordinate(_ cluster: PeopleMapClusters.Cluster) -> CLLocationCoordinate2D {
@@ -134,20 +122,23 @@ struct PeopleMapView: View {
             Button {
                 metCard = nil
                 if opensPeople(cluster, zoom: zoom) {
-                    cityCluster = cluster
+                    let pins = cluster.pins.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+                    model.mapClusterSheet = MapClusterPresentation(title: L10n.Places.viewPeople, rows: pins.map {
+                        .init(id: $0.id, title: $0.name, detail: $0.place)
+                    }, open: { id in
+                        if let pin = pins.first(where: { $0.id == id }) { open(pin.personId) }
+                    })
                 } else {
-                    cityCluster = nil
                     zoomInto(cluster, from: zoom, width: width)
                 }
             } label: {
-                ClusterMarker(cluster: cluster)
+                ClusterMarker(cluster: cluster, singlePhoto: zoom.rounded() >= PeopleMapClusters.maxZoom)
             }
             .buttonStyle(.pressableFlat)
             .accessibilityLabel(label(cluster, zoom: zoom))
             .accessibilityIdentifier("map-cluster")
         } else if let pin = cluster.pins.first {
             Button {
-                cityCluster = nil
                 // Where you met shows its card first.
                 if pin.metBadge { metCard = metCard == pin ? nil : pin } else { open(pin.personId) }
             } label: {
@@ -191,14 +182,12 @@ struct PeopleMapView: View {
 
     private func zoom(by step: Double, width: CGFloat) {
         guard let region else { return }
-        let factor = pow(2, -step)
-        let span = MKCoordinateSpan(latitudeDelta: min(170, region.span.latitudeDelta * factor),
-                                    longitudeDelta: min(360, region.span.longitudeDelta * factor))
-        move(to: MKCoordinateRegion(center: region.center, span: span))
+        let target = min(max(currentZoom(width: width) + step, 2), PeopleMapClusters.maxZoom)
+        move(to: Self.zoomRegion(center: region.center, zoom: target, width: Double(width), aspect: aspect))
     }
 
     private func zoomInto(_ cluster: PeopleMapClusters.Cluster, from zoom: Double, width: CGFloat) {
-        let target = min(PeopleMapClusters.expansionZoom(cluster, from: zoom), 18)
+        let target = min(PeopleMapClusters.expansionZoom(cluster, from: zoom), PeopleMapClusters.maxZoom)
         let center = coordinate(cluster)
         move(to: Self.zoomRegion(center: center, zoom: target, width: Double(width), aspect: aspect))
     }
@@ -298,12 +287,13 @@ struct PinMarker: View {
 struct ClusterMarker: View {
     @Environment(\.theme) private var theme
     let cluster: PeopleMapClusters.Cluster
+    var singlePhoto = false
 
     /// Photo positions inside the ring (web nth-of-type offsets plus the 3pt border).
     private static let offsets: [CGSize] = [CGSize(width: 7, height: 9), CGSize(width: 19, height: 6), CGSize(width: 15, height: 18)]
 
     var body: some View {
-        let shown = Array(cluster.pins.prefix(3))
+        let shown = Array(cluster.pins.prefix(singlePhoto ? 1 : 3))
         ZStack(alignment: .topLeading) {
             Circle().fill(theme.page)
             ForEach(Array(shown.enumerated()), id: \.element.id) { item in
@@ -372,42 +362,6 @@ private struct CurrentCityBadge: View {
             .background(Circle().fill(theme.page))
             .shadow(color: Color.black.opacity(0.33), radius: 2, x: 0, y: 1)
             .accessibilityLabel(L10n.Places.legendCurrent)
-    }
-}
-
-private struct ClusterPeopleCard: View {
-    @Environment(\.theme) private var theme
-    let pins: [PeopleMapPin]
-    let close: () -> Void
-    let open: (String) -> Void
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 6) {
-            Button(action: close) {
-                Text("×").font(.lexend(20)).frame(width: 32, height: 32)
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityLabel(L10n.Common.close)
-            ScrollView {
-                VStack(spacing: 6) {
-                    ForEach(pins) { pin in
-                        Button { open(pin.personId) } label: {
-                            Text("\(pin.name) · \(pin.place)")
-                                .font(.lexend(14, .bold))
-                                .foregroundStyle(theme.inverse)
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .background(RoundedRectangle(cornerRadius: 12).fill(theme.accent))
-                        }
-                        .buttonStyle(.pressable)
-                    }
-                }
-            }
-            .frame(height: min(240, CGFloat(pins.count) * 46))
-        }
-        .padding(10)
-        .frame(width: 260)
-        .background(RoundedRectangle(cornerRadius: 16).fill(theme.surface))
-        .shadow(color: Color.black.opacity(0.25), radius: 10, x: 0, y: 6)
     }
 }
 

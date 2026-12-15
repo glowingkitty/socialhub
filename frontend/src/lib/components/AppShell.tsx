@@ -68,6 +68,7 @@ import NotificationAskCard from "./NotificationAskCard";
 import { answerCard, dismissCard, notificationAsk } from "#lib/notification-ask-flow";
 import CallLayer from "./CallLayer";
 import VoiceRecordingPill from "./VoiceRecordingPill";
+import VoiceMiniPlayer from "./VoiceMiniPlayer";
 import CallRelaySetting from "./CallRelaySetting";
 import LocalProfileSheet from "./LocalProfileSheet";
 import { LegalDialog, LegalLinks, type LegalDoc } from "#lib/legal/LegalDocument";
@@ -721,7 +722,7 @@ export default function AppShell({
               .join(" ")}
             data-own-profile={ownProfile || undefined}
           >
-            <button
+            {panel?.kind !== "space" && panel?.kind !== "event" && <button
               aria-label={t("a11y.shareProfile")}
               aria-expanded={panel?.kind === "share"}
               aria-hidden={(ownProfile && state.desktop) || undefined}
@@ -736,7 +737,7 @@ export default function AppShell({
               <span className="sc-appshell share-label" aria-hidden="true">
                 {t("common.share")}
               </span>
-            </button>
+            </button>}
             <button
               aria-label={demo.me.avatarAi ? t("a11y.ownProfileAi") : t("a11y.ownProfile")}
               aria-expanded={ownProfile}
@@ -1177,6 +1178,7 @@ export default function AppShell({
           inert={chromeHidden || (covered && panel?.kind === "share") || undefined}
           className={["sc-appshell", "nav-position"].filter(Boolean).join(" ")}
         >
+          <VoiceMiniPlayer />
           <BottomNav active={section} palette={ui.palette} scrollRootToTop={scrollRootToTop} />
         </div>
         {(filterVisible || mapVisible) && <ViewControls

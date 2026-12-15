@@ -74,5 +74,13 @@
   "transcriptionDownloadNote": "Für {model} ist ein einmaliger Download ({size}) nötig. Standardmäßig wird WLAN genutzt. Sprachnachrichten werden auf diesem Gerät transkribiert.",
   "summarising": "Wird zusammengefasst…",
   "summaryProgress": "Wird zusammengefasst… {percent}",
-  "summaryTooShort": "Keine kürzere Zusammenfassung möglich."
+  "summaryTooShort": "Keine kürzere Zusammenfassung möglich.",
+  "miniPlayer": "{name} wird abgespielt",
+  "miniVoice": "Sprachnachricht",
+  "miniReadAloud": "Wird vorgelesen",
+  "a11yMiniOpen": "Zurück zur Nachricht von {name} im Chat",
+  "miniPause": "Pausieren",
+  "miniPlay": "Abspielen",
+  "miniStop": "Wiedergabe beenden",
+  "a11yMiniProgress": "Wiedergabeposition"
 }

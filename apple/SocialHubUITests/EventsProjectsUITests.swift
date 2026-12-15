@@ -142,6 +142,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         waitFor(app.staticTexts["The host added this link. SocialHub doesn’t check that page."])
         XCTAssertTrue(app.staticTexts["Public"].exists)
 
+        app.buttons["event-rsvp-open"].tap()
         let interested = app.buttons["event-interested"]
         waitFor(interested)
         interested.tap()
@@ -152,6 +153,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         app.buttons["event-going"].tap()
         XCTAssertTrue(app.buttons["Going · Leave event"].waitForExistence(timeout: 5))
 
+        app.buttons["bottom-sheet-close"].tap()
         let calendar = app.buttons["event-calendar"]
         reveal(app, calendar, in: any(app, "event-detail"))
         calendar.tap()
@@ -314,10 +316,10 @@ final class EventsProjectsUITests: SocialHubUITestCase {
             var app = launch(appearance: appearance, section: "events")
             waitFor(app.buttons["event-crafting"])
             app.buttons["event-crafting"].tap()
+            app.buttons["event-rsvp-open"].tap()
             waitFor(app.buttons["event-interested"])
             app.buttons["event-interested"].tap()
             waitFor(app.staticTexts["Marked as interested."])
-            reveal(app, any(app, "event-actions"), in: any(app, "event-detail"))
             Thread.sleep(forTimeInterval: 0.6)
             snapshot(app, "\(device)-\(appearance)-event-detail-rsvp")
             app.terminate()

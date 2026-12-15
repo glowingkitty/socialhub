@@ -1,22 +1,9 @@
-dialog.community-create-sheet {
-  padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
-  box-shadow: 0 -12px 60px #0003;
+dialog.community-create-sheet:modal {
+  max-height: min(92dvh, calc(var(--community-viewport-height, 100dvh) - 1rem));
 }
 
-.community-create-sheet header,
-.community-create-photo {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-}
-
-.community-create-sheet header { justify-content: space-between; }
-.community-create-sheet h2 { margin: 0; }
-.community-create-sheet form {
-  display: grid;
-  gap: 1rem;
-  margin-top: 1rem;
-}
+.community-create-photo { display: flex; align-items: center; gap: .75rem; }
+.community-create-sheet form { display: grid; gap: 1rem; }
 
 .community-create-sheet form > label {
   display: grid;
@@ -98,3 +85,24 @@ dialog.community-create-sheet {
   transition: transform 160ms ease;
 }
 .community-create-sheet .utility-circle:active { transform: scale(.96); }
+
+
+.community-space-results {
+  max-height: 12rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.community-space-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem .75rem;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  border-bottom: 1px solid var(--line);
+}
+.community-space-option[aria-pressed="true"] { color: var(--accent); }

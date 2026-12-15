@@ -221,3 +221,47 @@ struct GatheringUnavailable: View {
     }
 
 }
+
+// Web counterpart: GatheringAction.tsx and GatheringAction.css.
+struct GatheringRoundAction: View {
+    @Environment(\.theme) private var theme
+    let title: String
+    let symbol: String
+    let identifier: String
+    var selected = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Group {
+                    if symbol == "share" { IconView(.share, size: 22) }
+                    else { Image(systemName: symbol).font(.system(size: 21, weight: .medium)) }
+                }
+                .foregroundStyle(selected ? theme.inverse : theme.ink)
+                .frame(width: 48, height: 48)
+                .background(selected ? theme.accent : theme.surfaceStrong, in: Circle())
+                .shadow(color: theme.shadow, radius: 5, x: 0, y: 3)
+                Text(title)
+                    .font(.lexend(12))
+                    .foregroundStyle(theme.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(width: 68)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+func gatheringMapsURL(point: GeoPoint, label: String) -> URL? {
+    var url = URLComponents(string: "https://maps.apple.com/")
+    url?.queryItems = [
+        URLQueryItem(name: "ll", value: "\(point.latitude),\(point.longitude)"),
+        URLQueryItem(name: "q", value: label)
+    ]
+    return url?.url
+}

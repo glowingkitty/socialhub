@@ -1,0 +1,79 @@
+/* Sits in the tab bar's own box, just above it, so it follows the bar on every layout. */
+.voice-mini[data-component="VoiceMiniPlayer"] {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 52px;
+  padding-inline: 6px 4px;
+  overflow: hidden;
+  background: var(--nav-bg);
+  border: 1px solid var(--nav-border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--nav-shadow);
+  backdrop-filter: blur(18px);
+  color: var(--ink);
+}
+.voice-mini-open[data-component="VoiceMiniPlayer"] {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 6px 0 2px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  text-align: start;
+  border-radius: var(--radius-pill);
+}
+.voice-mini-open[data-component="VoiceMiniPlayer"] img,
+.voice-mini-avatar[data-component="VoiceMiniPlayer"] {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--accent-soft);
+}
+.voice-mini-text[data-component="VoiceMiniPlayer"] {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.voice-mini-text[data-component="VoiceMiniPlayer"] :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.voice-mini-text[data-component="VoiceMiniPlayer"] strong { font-size: 0.9rem; font-weight: var(--weight-semibold); }
+.voice-mini-text[data-component="VoiceMiniPlayer"] small { font-size: 0.75rem; color: var(--muted); }
+.voice-mini-button[data-component="VoiceMiniPlayer"] {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+}
+.voice-mini-button[data-component="VoiceMiniPlayer"]:hover,
+.voice-mini-open[data-component="VoiceMiniPlayer"]:hover { background: var(--accent-soft); }
+.voice-mini-progress[data-component="VoiceMiniPlayer"] {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: 0;
+  height: 3px;
+  width: var(--mini-progress, 0%);
+  background: var(--accent);
+  pointer-events: none;
+}
+/* Buttons and controls that float above the tab bar make room for it. */
+html[data-voice-mini] { --mini-player-space: 60px; }

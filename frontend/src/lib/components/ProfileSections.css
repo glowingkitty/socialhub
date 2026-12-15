@@ -18,6 +18,9 @@
 
 }
 
+.profile-sections-bar[data-fit-tabs] .profile-sections-track { margin-inline: auto; }
+.profile-sections-bar[data-fit-tabs] .profile-sections-track::after { content: none; }
+
 .profile-sections-bar .profile-sections-track button {
   white-space: nowrap;
   min-height: 28px;

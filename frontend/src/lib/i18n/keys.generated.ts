@@ -2046,6 +2046,7 @@ export interface MessageParams {
   "events.required": undefined;
   "events.roomPending": undefined;
   "events.rsvpAsk": undefined;
+  "events.rsvpControl": undefined;
   "events.rsvpDeclined": undefined;
   "events.rsvpInterested": undefined;
   "events.rsvpJoin": undefined;
@@ -5787,6 +5788,8 @@ export interface MessageParams {
   "verification.warmup": undefined;
   "voice.a11yBackToRecording": { "name": string | number; "time": string | number };
   "voice.a11yBackToRecordingPaused": { "name": string | number; "time": string | number };
+  "voice.a11yMiniOpen": { "name": string | number };
+  "voice.a11yMiniProgress": undefined;
   "voice.a11yRecordingFor": { "name": string | number };
   "voice.a11yRecordingTime": undefined;
   "voice.acknowledgements": undefined;
@@ -5803,6 +5806,12 @@ export interface MessageParams {
   "voice.micGone": undefined;
   "voice.micNeeded": undefined;
   "voice.micNeededApp": undefined;
+  "voice.miniPause": undefined;
+  "voice.miniPlay": undefined;
+  "voice.miniPlayer": { "name": string | number };
+  "voice.miniReadAloud": undefined;
+  "voice.miniStop": undefined;
+  "voice.miniVoice": undefined;
   "voice.modelDownloadAgain": undefined;
   "voice.modelDownloadFailed": undefined;
   "voice.modelDownloading": { "size": string | number; "percent": number };

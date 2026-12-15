@@ -13,6 +13,7 @@ import { reducedMotion } from "#lib/motion";
 import type { GeoPoint } from "#lib/types";
 import { watchMapTheme } from "#lib/map-theme";
 import { applyMapMode, attachMapMode, type MapGestures } from "#lib/map-mode";
+import MapClusterSheet from "./MapClusterSheet";
 import { t } from "#lib/i18n";
 
 interface Props {
@@ -68,6 +69,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
   mode.current = { gestures, onTap };
   const zoomControl = useRef<L.Control.Zoom | null>(null);
   const stopMode = useRef(() => {});
+  const [members, setMembers] = useState<MapPin[]>([]);
   const [hint, setHint] = useState(false);
   const node = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -191,54 +193,39 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
       const [longitude, latitude] = feature.geometry.coordinates;
       const props = feature.properties as Partial<ClusterProperties> & Partial<PinProps>;
       if (props.cluster) {
-        const leaves = clusters.getLeaves(props.cluster_id!, 3).map((leaf) => leaf.properties.pin);
         const count = props.point_count!;
         const expansion = clusters.getClusterExpansionZoom(props.cluster_id!);
+        const maxZoom = nounRef.current === "people" ? 19 : 17;
+        const terminal = expansion > maxZoom;
+        const leaves = clusters.getLeaves(props.cluster_id!, terminal && zoom >= 19 ? 1 : 3).map(leaf => leaf.properties.pin);
         // Count at the bottom left; the house keeps the bottom right, a handshake goes there
         // alone or at the top right next to the house.
         const kinds = props as Partial<ClusterKinds>;
         const home = (kinds.home ?? 0) > 0;
         const met = (kinds.met ?? 0) > 0;
-        const action = expansion > 17 && kinds.current ? t("places.viewPeople") : t("places.zoomIn");
+        const action = terminal ? t("places.viewPeople") : t("places.zoomIn");
         const badges = `${home ? badge("home") : ""}${met ? badge("met", home ? "top" : "") : ""}${kinds.current ? badge("current", "top-left") : ""}`;
         const marker = L.marker([latitude, longitude], {
           icon: L.divIcon({
             className: "people-map-marker",
             iconSize: [56, 56],
             iconAnchor: [28, 28],
-            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(avatarSrc(pin))}" alt="">`).join("")}<b class="people-map-count">${count}</b>${badges}<span class="sr-only">${escape(nounRef.current === "posts" ? t("places.clusterPostsAction", { count, action }) : t("places.clusterPeopleAction", { count, action }))}</span></span>`,
+            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(avatarSrc(pin))}" alt="">`).join("")}<b class="people-map-count" aria-hidden="true">${count}</b>${badges}<span class="sr-only">${escape(nounRef.current === "posts" ? t("places.clusterPostsAction", { count, action }) : t("places.clusterPeopleAction", { count, action }))}</span></span>`,
           }),
           keyboard: true,
           riseOnHover: true,
         });
         marker.on("click", () => {
-          if (expansion > 17) {
+          if (terminal) {
             const members = clusters.getLeaves(props.cluster_id!, Infinity).map((leaf) => leaf.properties.pin);
             if (openMany.current) {
               openMany.current(members.map((pin) => pin.id));
               return;
             }
-            if (kinds.current) {
-              const list = document.createElement("div");
-              list.className = "people-map-met-card people-map-cluster-list";
-              for (const pin of members) {
-                const button = document.createElement("button");
-                button.type = "button";
-                button.className = "people-map-met-open";
-                button.textContent = `${pin.name} · ${pin.place}`;
-                button.addEventListener("click", () => {
-                  instance.closePopup();
-                  open.current(pin.personId ?? pin.id);
-                });
-                list.append(button);
-              }
-              L.popup({ className: "people-map-met-popup", offset: [0, -18], maxHeight: 240 })
-                .setLatLng([latitude, longitude]).setContent(list).openOn(instance);
-              return;
-            }
+            setMembers(members.sort((a, b) => a.name.localeCompare(b.name)));
+            return;
           }
-          const target = Math.min(expansion, 18);
-          instance.flyTo([latitude, longitude], target, { duration: reducedMotion() ? 0 : 0.4 });
+          instance.flyTo([latitude, longitude], expansion, { animate: !reducedMotion(), duration: 0.4 });
         });
         layer.current.addLayer(marker);
       } else if (props.pin) {
@@ -292,7 +279,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
     const clusters = new Supercluster<PinProps, ClusterKinds>({
       radius: 60,
       extent: 256,
-      maxZoom: 17,
+      maxZoom: noun === "people" ? 19 : 17,
       map: ({ pin }) => ({ home: pin.badge === "home" ? 1 : 0, met: pin.badge === "met" ? 1 : 0, current: pin.badge === "current" ? 1 : 0 }),
       reduce: (into, from) => { into.home += from.home; into.met += from.met; into.current += from.current; },
     });
@@ -334,7 +321,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
     };
     fit.current();
     render();
-  }, [measured, pinKey, center?.latitude, center?.longitude]);
+  }, [measured, noun, pinKey, center?.latitude, center?.longitude]);
 
   // A new tap on a post place while the map is open: centre there again.
   useEffect(() => {
@@ -361,6 +348,13 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
   return (
     <div className="people-map" role="region" aria-label={label ?? t("places.mapOfPeople")} data-gestures={gestures} data-component="PeopleMap">
       <div ref={node} className="people-map-canvas" />
+      {members.length > 0 && <MapClusterSheet heading={t("places.viewPeople")}
+        rows={members.map(pin => ({ id: pin.id, title: pin.name, detail: pin.place }))}
+        onClose={() => setMembers([])} onOpen={id => {
+          const pin = members.find(member => member.id === id);
+          setMembers([]);
+          if (pin) open.current(pin.personId ?? pin.id);
+        }} />}
       {children}
       <p className="map-mode-hint" data-shown={hint || undefined} aria-hidden="true">
         {t("places.twoFingers")}

@@ -10,3 +10,14 @@ export default {
   onOpen: action('profile'),
   layout: 'fill',
 };
+
+export const variants = {
+  stacked: {
+    pins: ["Ada", "Robin"].map(name => ({
+      id: name, name, avatar: "", place: "Berlin",
+      latitude: 52.52, longitude: 13.405, source: "city" as const, badge: "current" as const,
+    })),
+    onOpen: (id: string) => window.dispatchEvent(new CustomEvent("preview-map-select", { detail: id })),
+    layout: "fill",
+  },
+};

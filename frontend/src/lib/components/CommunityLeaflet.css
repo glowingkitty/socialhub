@@ -27,3 +27,17 @@
 .community-leaflet .leaflet-marker-icon:focus-visible .community-cluster{outline:3px solid #5080b7;outline-offset:3px}
 /* An address only attendees see: the area circle around its randomly offset centre. */
 .community-leaflet .event-area-circle{fill:var(--accent);fill-opacity:.14;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 5}
+.community-stack-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: var(--accent);
+  color: var(--inverse);
+  border-radius: 100px;
+  min-width: 1.15rem;
+  padding: 0 .2rem;
+  text-align: center;
+}
+.community-leaflet.fullscreen .leaflet-bottom.leaflet-right {
+  bottom: calc(var(--bottom-nav-bottom, 0px) + var(--bottom-nav-height, 0px) + .5rem);
+}

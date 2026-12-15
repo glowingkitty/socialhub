@@ -75,23 +75,22 @@ public enum MapClustering {
     public static let maxFitZoom: Double = 16
     /// Leaflet `setView(…, 15)` for a single place.
     public static let singleZoom: Double = 15
-    /// Clusters split for good above this zoom (supercluster `maxZoom: 16`).
-    public static let maxClusterZoom: Double = 16
+    /// At the closest map scale, pins within the radius stay grouped.
+    public static let maxClusterZoom: Double = 19
 
     /// Groups places closer than `radius` points at the viewport's zoom. Places are seeded in
     /// the given order; a bubble sits at the mean (Mercator) position of its members. Ids in
     /// `excluded` (the selected place) always stay single.
     public static func clusters(_ points: [ClusterPoint], viewport: ClusterViewport, radius: Double = defaultRadius,
                                 excluded: Set<String> = []) -> [PointCluster] {
-        let world = viewport.worldSize
+        let world = min(viewport.worldSize, 256 * pow(2, maxClusterZoom))
         let projected = points.map { (x: Mercator.x($0.point.longitude) * world, y: Mercator.y($0.point.latitude) * world) }
         var used = [Bool](repeating: false, count: points.count)
         var result: [PointCluster] = []
-        let splitForGood = viewport.zoom > maxClusterZoom
         for index in points.indices where !used[index] {
             used[index] = true
             var members = [index]
-            if !splitForGood && !excluded.contains(points[index].id) {
+            if !excluded.contains(points[index].id) {
                 for other in points.indices where !used[other] && !excluded.contains(points[other].id) {
                     let dx = projected[other].x - projected[index].x
                     let dy = projected[other].y - projected[index].y
@@ -142,7 +141,9 @@ public enum MapClustering {
             return ClusterViewport(center: points.first ?? fallback, latitudeDelta: 0.05, longitudeDelta: 0.05, width: max(width, 1), height: max(height, 1))
         }
         guard let first = points.first else { return viewport(center: fallback, zoom: 13, width: width, height: height) }
-        if points.count == 1 { return viewport(center: first, zoom: singleZoom, width: width, height: height) }
+        if points.allSatisfy({ $0 == first }) {
+            return viewport(center: first, zoom: points.count == 1 ? singleZoom : maxZoom, width: width, height: height)
+        }
         let xs = points.map { Mercator.x($0.longitude) }
         let ys = points.map { Mercator.y($0.latitude) }
         let minX = xs.min()!, maxX = xs.max()!, minY = ys.min()!, maxY = ys.max()!
@@ -161,18 +162,18 @@ public enum MapClustering {
         return viewport(center: center, zoom: zoom, width: width, height: height)
     }
 
-    /// Where a tap on a bubble goes: centred on it, zoomed in until its members no longer
-    /// merge (at most zoom 18, like the web's flyTo).
+    /// The first higher zoom that can separate a cluster. A nil target opens its members.
     public static func expansion(of cluster: PointCluster, points: [ClusterPoint], from viewport: ClusterViewport,
-                                 radius: Double = defaultRadius) -> ClusterViewport {
-        let members = points.filter { cluster.memberIds.contains($0.id) }
+                                 radius: Double = defaultRadius) -> ClusterViewport? {
+        let ids = Set(cluster.memberIds)
+        let members = points.filter { ids.contains($0.id) }
         var zoom = floor(viewport.zoom) + 1
-        while zoom < 18 {
+        while zoom <= maxClusterZoom {
             let next = self.viewport(center: cluster.center, zoom: zoom, width: viewport.width, height: viewport.height)
-            if clusters(members, viewport: next, radius: radius).count > 1 { break }
+            if clusters(members, viewport: next, radius: radius).count > 1 { return next }
             zoom += 1
         }
-        return self.viewport(center: cluster.center, zoom: min(zoom, 18), width: viewport.width, height: viewport.height)
+        return nil
     }
 
     /// The places within `metres` of `center` (the first view fits the current city's places;

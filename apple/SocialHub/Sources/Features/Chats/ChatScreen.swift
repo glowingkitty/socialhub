@@ -19,7 +19,6 @@ import UIKit
 #endif
 
 struct ChatScreen: View {
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
@@ -320,10 +319,12 @@ struct ChatScreen: View {
         // A call transcript still without its AI summary: this device writes it when it can
         // (docs/specs/voice-transcription.md "Summaries"; web: the first capable app that opens it).
         .task(id: model.conversation(conversationId)?.messages.count) { await model.summarizeMissingCalls(conversationId) }
-        .onChange(of: conversationId) { previous, _ in
+        .onChange(of: conversationId) { previous, next in
             showControls(nil)
             textSelection = nil
-            stopPlayback(in: previous)
+            // Another chat in the same pane: what plays goes on (the mini-player shows it).
+            VoicePlaybackModel.shared.hiding(previous)
+            VoicePlaybackModel.shared.showing(next)
             openConversation()
         }
         .onChange(of: model.guest.live?.openingReadThrough) { _, through in
@@ -340,11 +341,22 @@ struct ChatScreen: View {
             selection = nil
             showControls(nil)
         }
-        .onChange(of: infoOpen) { _, open in if open { stopPlayback(in: conversationId) } }
+        // Voice messages and read-aloud keep playing when the chat closes, its info opens or you
+        // switch tabs (Marco, 15 Dec 2026); the mini-player above the tab bar shows them meanwhile.
+        .onAppear {
+            VoicePlaybackModel.shared.showing(conversationId)
+            if let jump = VoicePlaybackModel.shared.pendingJump, jump.chatId == conversationId {
+                VoicePlaybackModel.shared.pendingJump = nil
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(250))
+                    self.jump(jump.messageId)
+                }
+            }
+        }
         .onDisappear {
+            VoicePlaybackModel.shared.hiding(conversationId)
             showControls(nil)
             textSelection = nil
-            if scenePhase == .active { stopPlayback(in: conversationId) }
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
             if notification != nil, model.topRoute != .chat(conversationId) { model.notificationChat = nil }
         }
@@ -372,16 +384,6 @@ struct ChatScreen: View {
             model.setOpenLiveChat(conversationId, load: notification == nil)
         }
         askOnOpen()
-    }
-
-    private func stopPlayback(in id: String) {
-        readAloud.leave(id)
-        stopVoicePlayback(in: id)
-    }
-
-    private func stopVoicePlayback(in id: String) {
-        let voice = VoicePlaybackModel.shared
-        if let slot = voice.current, slot.chatId == id { voice.paused(slot) }
     }
 
     @ViewBuilder private func notificationPreview(_ notification: NotificationChatPresentation) -> some View {

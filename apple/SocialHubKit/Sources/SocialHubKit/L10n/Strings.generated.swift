@@ -4060,6 +4060,8 @@ extension L10n {
         public static var roomPending: String { L10n.string("events.roomPending", "Room to be announced") }
         /// Ask to join
         public static var rsvpAsk: String { L10n.string("events.rsvpAsk", "Ask to join") }
+        /// RSVP
+        public static var rsvpControl: String { L10n.string("events.rsvpControl", "RSVP") }
         /// The host declined your sign-up.
         public static var rsvpDeclined: String { L10n.string("events.rsvpDeclined", "The host declined your sign-up.") }
         /// Interested
@@ -10729,8 +10731,8 @@ extension L10n {
         public static var filterSpaces: String { L10n.string("spaces.filterSpaces", "Filter spaces") }
         /// Loading the space…
         public static var loadingSpace: String { L10n.string("spaces.loadingSpace", "Loading the space…") }
-        /// navigate
-        public static var navigate: String { L10n.string("spaces.navigate", "navigate") }
+        /// Navigate
+        public static var navigate: String { L10n.string("spaces.navigate", "Navigate") }
         /// Spaces nearby
         public static var nearby: String { L10n.string("spaces.nearby", "Spaces nearby") }
         /// Make this your next place
@@ -10771,8 +10773,8 @@ extension L10n {
         public static func visitorsMore(count: Int, name: String) -> String { L10n.plural("spaces.visitorsMore", count: count, english: L10n.Forms(one: "%2$@ and %1$lld other were here", other: "%2$@ and %1$lld others were here"), [L10n.Arg.int(count), L10n.Arg.string(name)], countIndex: 0) }
         /// {name} was here
         public static func visitorsOne(name: String) -> String { L10n.format("spaces.visitorsOne", "%1$@ was here", [L10n.Arg.string(name)]) }
-        /// website
-        public static var website: String { L10n.string("spaces.website", "website") }
+        /// Website
+        public static var website: String { L10n.string("spaces.website", "Website") }
     }
 
     public enum Stickers {
@@ -11439,6 +11441,10 @@ extension L10n {
         public static func a11yBackToRecording(name: String, time: String) -> String { L10n.format("voice.a11yBackToRecording", "Back to the recording for %1$@, %2$@", [L10n.Arg.string(name), L10n.Arg.string(time)]) }
         /// Back to the recording for {name}, {time}, paused
         public static func a11yBackToRecordingPaused(name: String, time: String) -> String { L10n.format("voice.a11yBackToRecordingPaused", "Back to the recording for %1$@, %2$@, paused", [L10n.Arg.string(name), L10n.Arg.string(time)]) }
+        /// Back to the message from {name} in the chat
+        public static func a11yMiniOpen(name: String) -> String { L10n.format("voice.a11yMiniOpen", "Back to the message from %1$@ in the chat", [L10n.Arg.string(name)]) }
+        /// Playback position
+        public static var a11yMiniProgress: String { L10n.string("voice.a11yMiniProgress", "Playback position") }
         /// Recording a voice message for {name}
         public static func a11yRecordingFor(name: String) -> String { L10n.format("voice.a11yRecordingFor", "Recording a voice message for %1$@", [L10n.Arg.string(name)]) }
         /// Recording time
@@ -11471,6 +11477,18 @@ extension L10n {
         public static var micNeeded: String { L10n.string("voice.micNeeded", "Allow the microphone for this site to record a voice message.") }
         /// Allow the microphone for SocialHub in Settings to record a voice message.
         public static var micNeededApp: String { L10n.string("voice.micNeededApp", "Allow the microphone for SocialHub in Settings to record a voice message.") }
+        /// Pause
+        public static var miniPause: String { L10n.string("voice.miniPause", "Pause") }
+        /// Play
+        public static var miniPlay: String { L10n.string("voice.miniPlay", "Play") }
+        /// Playing {name}
+        public static func miniPlayer(name: String) -> String { L10n.format("voice.miniPlayer", "Playing %1$@", [L10n.Arg.string(name)]) }
+        /// Reading aloud
+        public static var miniReadAloud: String { L10n.string("voice.miniReadAloud", "Reading aloud") }
+        /// Stop playback
+        public static var miniStop: String { L10n.string("voice.miniStop", "Stop playback") }
+        /// Voice message
+        public static var miniVoice: String { L10n.string("voice.miniVoice", "Voice message") }
         /// Download again
         public static var modelDownloadAgain: String { L10n.string("voice.modelDownloadAgain", "Download again") }
         /// The transcription model couldn’t be downloaded yet. It is tried again automatically.
