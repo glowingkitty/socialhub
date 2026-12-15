@@ -99,7 +99,20 @@ outside the process footprint. The iPhone harness times loading and inference af
 download. Gemma 4 E2B made no measurable iPhone response in this pass. Its first fixture timed out
 with a partial download of about 3.12 GB of 3.35 GB, and the locked phone denied the next
 launch. That establishes neither model fit nor latency. The temporary benchmark app was
-removed and the device app inventory confirmed its absence. Mac readings are pending.
+removed and the device app inventory confirmed its absence.
+
+The command-line run on the **Apple M1** returned the same Qwen outputs as the iPhone
+where both devices finished a fixture. The additional Qwen3.5 2B short English result
+had more than two sentences. Both Qwen variants reached the output cap on the short and
+long German inputs.
+
+| Mac candidate | Short English | Long English | English call | German call | Largest observed process footprint |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen3.5 2B Q4_K_M | 6.50 s | 4.09 s | 1.90 s | 3.48 s | 1,490.3 MiB |
+| Qwen3.5 0.8B Q4_K_M | 2.16 s | 2.95 s | 0.81 s | 1.29 s | 725.1 MiB |
+
+Gemma 4 E2B is still downloading on the Mac. The peak values above include the first
+process’s download and verification work, which the elapsed inference figures exclude.
 
 Web staging serves revision `4fea92cc2c92`. Verification includes the frontend suite
 (`E2B frontend passed 4fea92cc2c92 2m02s`), focused Chromium phone and laptop flows, and the
