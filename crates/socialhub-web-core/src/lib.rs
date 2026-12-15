@@ -1301,7 +1301,7 @@ impl<T: Transport + Clone> Session<T> {
                     let synced = self.authed(|c| c.sync_chat_pages(id, true))?;
                     // An unenrolled device can still read its granted archive. Import one
                     // bounded page per refresh and retain its cursor across opens.
-                    if synced["live_state"] == "device_enrollment_pending" {
+                    if synced["live_state"] == "device_enrollment_pending" || self.client.archive_page_due(id) {
                         self.authed(|c| c.import_archive_page(id))?;
                     }
                 }

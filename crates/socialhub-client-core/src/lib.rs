@@ -325,10 +325,19 @@ impl<T: Transport> Client<T> {
         ensure!(!self.poisoned, "journal_write_failed_reload_required");
         Ok(())
     }
-    /// The sealed device journal: v1 (one envelope) while it fits, v2 (parts) beyond.
+    /// Seal device state with a v1/v2 header, or v3 when a chat needs indexed event pages.
     pub fn encrypted_record(&self) -> Result<Value> {
         self.healthy()?;
-        let mut payload = json!({"token":self.token,"account":self.account,"revision":self.revision,"email":self.email,"adapter":self.adapter,"state":self.state});
+        let mut payload = json!({"token":self.token,"account":self.account,"revision":self.revision,"email":self.email,"adapter":self.adapter});
+        let mut state = serde_json::Map::new();
+        for (key, value) in self.state.as_object().context("invalid_device_state")? {
+            if key != "history" || !value.is_object() {
+                state.insert(key.clone(), value.clone());
+            } else {
+                state.insert(key.clone(), Value::Object(serde_json::Map::new()));
+            }
+        }
+        payload["state"] = Value::Object(state);
         let mut context = purpose(
             "device-journal",
             json!({"account_id":self.account["id"],"device_id":self.device_id}),
@@ -2410,6 +2419,12 @@ impl<T: Transport> Client<T> {
                     // Stored in `state` (history or MLS state); the platform acknowledges it
                     // after its durable commit (`flush_relay_acks`).
                     self.note_stored(&item["id"]);
+                } else if m["kind"] == "application" && state.is_null() {
+                    // This device can receive its MLS welcome on a subsequent page. Keep
+                    // the backlog cursor until its granted archive has caught up.
+                    if let Some(sequence) = item["sequence"].as_u64() {
+                        self.state["archive_gap_through"][chat_id] = json!(sequence);
+                    }
                 }
             }
             let next = number(&response["next_cursor"])?;
@@ -2884,6 +2899,13 @@ impl<T: Transport> Client<T> {
     pub fn history(&mut self, chat_id: &str) -> Result<Value> {
         self.import_archive(chat_id, false)?;
         Ok(self.local_chat_history(chat_id))
+    }
+
+    pub fn archive_page_due(&self, chat: &str) -> bool {
+        self.state["archive_gap_through"][chat]
+            .as_u64()
+            .unwrap_or(0)
+            > self.state["archive_cursor"][chat].as_u64().unwrap_or(0)
     }
 
     pub fn import_archive_page(&mut self, chat_id: &str) -> Result<()> {

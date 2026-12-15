@@ -167,9 +167,10 @@ impl<T: Transport> Client<T> {
         };
         let mut pages = Vec::new();
         let mut total = 0;
-        for (chat, data) in state
-            .get_mut("history")
-            .and_then(Value::as_object_mut)
+        for (chat, data) in self
+            .state
+            .get("history")
+            .and_then(Value::as_object)
             .into_iter()
             .flatten()
         {
@@ -177,6 +178,7 @@ impl<T: Transport> Client<T> {
                 .as_array()
                 .filter(|events| events.len() > PAGE_ROWS * 2)
             else {
+                state["history"][chat] = data.clone();
                 continue;
             };
             let mut info = Chat {
@@ -208,7 +210,7 @@ impl<T: Transport> Client<T> {
                 first = end;
             }
             directory.chats.insert(chat.clone(), info);
-            *data = Value::Array(Vec::new());
+            state["history"][chat] = Value::Array(Vec::new());
         }
         Ok(((!pages.is_empty()).then_some(directory), pages, total))
     }
