@@ -169,7 +169,15 @@ extension AppModel {
         let live = guest.live
         let account = live?.status?.accountId
         ReadAloudPlayer.shared.request(.init(chat: chat, ids: ids, messages: { [weak self] in
-            self?.conversation(chat)?.messages ?? []
+            guard live?.status?.accountId == account else { return [] }
+            return self?.conversation(chat)?.messages ?? []
+        }, confirmMessage: { [weak self] id in
+            if let live {
+                guard live.status?.accountId == account else { return nil }
+                let page = try? await live.playbackPage(chat, around: id, limit: 1)
+                return page?.first { $0.id == id }
+            }
+            return self?.conversation(chat)?.messages.first { $0.id == id }
         }, following: { [weak self] cursor in
             if let live {
                 guard live.status?.accountId == account else { return [] }

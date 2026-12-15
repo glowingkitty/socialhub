@@ -12,6 +12,7 @@ final class ReadAloudPlayer {
         let chat: String
         let ids: [String]
         let messages: () -> [Message]
+        let confirmMessage: (String) async -> Message?
         let following: (String) async throws -> [Message]
         let sender: (Message) -> String
         let voices: () -> [String: ReadAloud.Voice]
@@ -321,6 +322,14 @@ final class ReadAloudPlayer {
         request?.message(id) ?? spokenPage[id]
     }
 
+    private func confirmedMessage(_ id: String, request: Request) async -> Message? {
+        if let message = request.message(id), message.details?.expiry == nil { return message }
+        // A retained playback page can outlive a deletion, view-once close or account change.
+        let current = await request.confirmMessage(id)
+        spokenPage[id] = current
+        return current
+    }
+
     private func available(_ clip: ReadAloud.Clip) -> Bool {
         playbackMessage(clip.messageID).map { clip.matches($0) } == true
     }
@@ -329,7 +338,7 @@ final class ReadAloudPlayer {
         let voice = voices[clip.authorID] ?? .fallback
         return Task {
             try Task.checkCancellation()
-            guard let message = playbackMessage(clip.messageID), clip.matches(message) else { return nil }
+            guard let message = await confirmedMessage(clip.messageID, request: request), clip.matches(message) else { return nil }
             switch clip.source {
             case .speech(let text):
                 let data: Data
@@ -397,7 +406,7 @@ final class ReadAloudPlayer {
                     let data = try await work.value
                     try Task.checkCancellation()
                     prepared = nil
-                    guard let data, available(clip) else { continue }
+                    guard let data, let current = await confirmedMessage(clip.messageID, request: request), clip.matches(current) else { continue }
                     let slot = currentVoice
                     let report = progressReporter(for: clip, chat: request.chat)
                     let ready = try AVAudioPlayer(data: data)

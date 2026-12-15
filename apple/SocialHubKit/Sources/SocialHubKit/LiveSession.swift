@@ -1556,9 +1556,9 @@ public final class LiveSession {
     }
 
     /// Playback continues with the next chronological page even after leaving the conversation.
-    public func playbackPage(_ id: String, after: String) async throws -> [Message] {
+    public func playbackPage(_ id: String, after: String? = nil, around: String? = nil, limit: Int = 40) async throws -> [Message] {
         guard let account = status?.accountId, let opened = chat(id) else { return [] }
-        let rows = try await client.cachedChatMessages(id, account: account, after: after)
+        let rows = try await client.cachedChatMessages(id, account: account, after: after, around: around, limit: limit)
         let page = await decodeMessages(rows, fallback: opened.personIds.first ?? "")
         guard account == status?.accountId, !Task.isCancelled else { return [] }
         return page.map { $0.asMessage() }

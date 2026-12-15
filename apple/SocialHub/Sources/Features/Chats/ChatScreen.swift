@@ -943,7 +943,7 @@ struct ChatMessageLog: View {
         }
     }
 
-    private func loadAdjacent(older: Bool) {
+    private func loadAdjacent(older: Bool, fillingViewport: Bool = false) {
         let visible = page
         guard !loadingPage, let cursor = (older ? visible.first : visible.last)?.id,
               (older ? exhaustedBefore : exhaustedAfter) != cursor,
@@ -971,13 +971,15 @@ struct ChatMessageLog: View {
                 retainedAnchor = (lead.key, lead.value)
             }
             let joined = older ? rows + visible : visible + rows
-            pageIDs = (older ? joined.prefix(120) : joined.suffix(120)).map(\.id)
+            let capacity = fillingViewport ? joined.count : max(120, visible.count)
+            pageIDs = (older ? joined.prefix(capacity) : joined.suffix(capacity)).map(\.id)
         }
     }
 
     private struct LogGeometry: Equatable {
         var top: CGFloat
         var distanceFromBottom: CGFloat
+        var underfilled: Bool
     }
 
     private var sidePadding: CGFloat { (width * 0.08).rounded() }
@@ -1273,13 +1275,16 @@ struct ChatMessageLog: View {
             // older messages is never interrupted (web ChatsPage `stick`).
             .onScrollGeometryChange(for: LogGeometry.self) { g in
                 LogGeometry(top: max(0, g.contentOffset.y + g.contentInsets.top),
-                            distanceFromBottom: g.contentSize.height - g.visibleRect.maxY)
+                            distanceFromBottom: g.contentSize.height - g.visibleRect.maxY,
+                            underfilled: g.containerSize.height > 0 && g.contentSize.height <= g.containerSize.height + 1)
             } action: { _, geometry in
                 currentTop = geometry.top
                 let atLatest = visibleRows.last?.id == conversation.messages.last?.id
                 nearBottom = atLatest && geometry.distanceFromBottom < 120
                 showLatest = !atLatest || geometry.distanceFromBottom > 24
-                if started && dragging && retainedAnchor == nil {
+                if geometry.underfilled && !visibleRows.isEmpty && notificationMessage == nil && firstUnread == nil {
+                    loadAdjacent(older: true, fillingViewport: true)
+                } else if started && dragging && retainedAnchor == nil {
                     if geometry.top < 360 { loadAdjacent(older: true) }
                     else if geometry.distanceFromBottom < 360 && !atLatest { loadAdjacent(older: false) }
                 }
