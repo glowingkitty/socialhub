@@ -71,6 +71,9 @@ test("pins, reply targets and jump to latest can cross thousands of unmounted ro
   await expect(row(9996).locator(".cf-file")).toBeAttached();
   await expect(row(9997).getByRole("link")).toHaveAccessibleName(/Workshop/);
   await expect(row(9998)).toHaveAttribute("data-component", "CallCard");
+  const duration = row(9998).locator(".call-card-part").last();
+  await expect(duration).toContainText("45");
+  expect(await duration.evaluate(span => span.getBoundingClientRect().right <= innerWidth)).toBe(true);
   if (process.env.SOCIALHUB_EXPORT_PROOF) await page.screenshot({ animations: "disabled", path: info.outputPath("long-chat-mixed.png") });
   await expect(row(125)).toHaveCount(0);
   await expect(row(9999)).toBeInViewport();
