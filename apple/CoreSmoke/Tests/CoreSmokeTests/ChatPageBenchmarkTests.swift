@@ -43,7 +43,9 @@ final class ChatPageBenchmarkTests: XCTestCase {
     }
 
     private func runPage(indexed: Bool) async throws {
-        let path = try XCTUnwrap(ProcessInfo.processInfo.environment["SOCIALHUB_CHAT_BENCH_JOURNAL"])
+        guard let path = ProcessInfo.processInfo.environment["SOCIALHUB_CHAT_BENCH_JOURNAL"] else {
+            throw XCTSkip("Set SOCIALHUB_CHAT_BENCH_JOURNAL to a sealed long_chat_journal fixture")
+        }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         let journal = MeasuredJournal(dir)
