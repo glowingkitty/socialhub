@@ -26,13 +26,17 @@ pub struct NativeTransport {
 }
 impl NativeTransport {
     pub fn new(api_url: &str) -> Result<Self> {
+        Self::with_timeout(api_url, std::time::Duration::from_secs(30))
+    }
+
+    pub fn with_timeout(api_url: &str, timeout: std::time::Duration) -> Result<Self> {
         // Redirects must not carry pairing credentials or bearer tokens to another host.
         Ok(Self {
             base: api_url.trim_end_matches('/').into(),
             // Hybrid post-quantum TLS (X25519MLKEM768) first, classical groups as fallback.
             http: reqwest::blocking::Client::builder()
                 .use_preconfigured_tls(socialhub_crypto::tls::webpki_client_config(&[b"http/1.1"]))
-                .timeout(std::time::Duration::from_secs(30))
+                .timeout(timeout)
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?,
             offline: false,

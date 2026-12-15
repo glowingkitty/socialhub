@@ -4,6 +4,20 @@
 import Foundation
 #if canImport(CryptoKit)
 import CryptoKit
+import Darwin
+
+/// A process-death-safe lease on a single queued share. The extension releases it after
+/// staging and the app releases it after recording the outcome.
+public final class ShareInboxLease {
+    private var fd: Int32?
+    fileprivate init(_ fd: Int32) { self.fd = fd }
+    public func release() {
+        guard let fd else { return }
+        self.fd = nil
+        Darwin.close(fd)
+    }
+    deinit { release() }
+}
 
 public struct ShareAccess: Codable, Equatable, Sendable {
     public var accountID: String
@@ -51,6 +65,19 @@ public struct ShareInbox {
         let folder = folder(id)
         try ensure(folder)
         return folder
+    }
+
+    public func lease(_ id: UUID) throws -> ShareInboxLease? {
+        let path = folder(id).appendingPathComponent("delivery.lock").path
+        let fd = Darwin.open(path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, mode_t(0o600))
+        guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
+        guard Darwin.flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+            let busy = errno == EWOULDBLOCK
+            Darwin.close(fd)
+            if busy { return nil }
+            throw CocoaError(.fileWriteUnknown)
+        }
+        return ShareInboxLease(fd)
     }
 
     public func write(_ request: ShareRequest) throws {

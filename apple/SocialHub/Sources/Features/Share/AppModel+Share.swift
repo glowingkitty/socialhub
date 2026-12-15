@@ -123,9 +123,17 @@ extension AppModel {
         guard !inbox.pending().isEmpty, let live = guest.live else { return }
         await live.start()
         guard live.isSignedIn || live.status?.guestOnline == true else { return }
-        for var request in inbox.pending() {
+        for pending in inbox.pending() {
             if Task.isCancelled { break }
-            if let id, id != request.id { continue }
+            if let id, id != pending.id { continue }
+            guard let lease = try? inbox.lease(pending.id) else {
+                #if os(iOS)
+                ShareContainer.requestDelivery()
+                #endif
+                continue
+            }
+            defer { lease.release() }
+            guard var request = inbox.read(pending.id) else { continue }
             if request.delivery?.needsRetry == true, id == nil { continue }
             if let account = request.delivery?.accountID, account != live.status?.accountId {
                 inbox.remove(request.id)
@@ -273,6 +281,8 @@ extension AppModel {
                                                      attachments: [upload], messageId: messageId) { _, _ in }
                     }
                 }
+                donateContactInteraction(chatId: id)
+                donateGroupInteraction(chatId: id)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {

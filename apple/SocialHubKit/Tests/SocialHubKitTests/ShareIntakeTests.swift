@@ -214,6 +214,20 @@ final class ShareIntakeTests: XCTestCase {
     #if canImport(CryptoKit)
     // MARK: Hand-over
 
+    func testQueuedShareLeaseIsExclusiveAndReleased() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let inbox = ShareInbox(directory: root, shareKey: Data(repeating: 3, count: 32))
+        let id = UUID()
+        try inbox.prepare(id)
+        do {
+            let first = try XCTUnwrap(inbox.lease(id))
+            XCTAssertNil(try inbox.lease(id))
+            withExtendedLifetime(first) {}
+        }
+        XCTAssertNotNil(try inbox.lease(id))
+    }
+
     func testInboxSealsRequestsAndTargets() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

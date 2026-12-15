@@ -2,6 +2,9 @@
 // use the browser's normal chat upload transport (frontend/src/lib/share-delivery.ts).
 import Foundation
 import SocialHubKit
+#if os(iOS)
+import os
+#endif
 #if canImport(SocialHubCore)
 import SocialHubCore
 #endif
@@ -17,6 +20,17 @@ final class ShareBackgroundTransfer: NSObject, URLSessionTaskDelegate, @unchecke
 
     static func prepare(_ file: IncomingShareFile, for chat: String, identity: JSONValue, in folder: URL) async throws -> JSONValue {
         #if canImport(SocialHubCore)
+        #if os(iOS)
+        let available = os_proc_available_memory()
+        let log = Logger(subsystem: "dev.socialhub.app", category: "Share transfer memory")
+        log.info("Bytes available before share staging: \(available, privacy: .public)")
+        // The small-file cleaner may briefly hold both the source and its rewritten bytes
+        // alongside the crypto and transport buffers. The app can finish a pressured share.
+        if available > 0 && available < 48 * 1024 * 1024 { throw CoreError("share_stage_memory") }
+        defer {
+            log.info("Bytes available after share staging: \(os_proc_available_memory(), privacy: .public)")
+        }
+        #endif
         guard !file.path.contains("/"), file.path != ".", file.path != ".." else { throw CocoaError(.fileReadInvalidFileName) }
         let args: JSONValue = [
             "identity": identity, "chat": .string(chat),

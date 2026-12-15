@@ -55,14 +55,18 @@ public struct IncomingShare: Codable, Equatable, Sendable {
     /// The kinds in display order: link, text, then each file's kind once.
     public var kinds: [SharedItemKind] {
         var kinds: [SharedItemKind] = []
-        if url != nil { kinds.append(.link) }
-        if let text, !text.isEmpty { kinds.append(.text) }
+        if files.isEmpty {
+            if url != nil { kinds.append(.link) }
+            if let text, !text.isEmpty { kinds.append(.text) }
+        }
         for file in files where !kinds.contains(file.kind) { kinds.append(file.kind) }
         return kinds
     }
 
     /// Item count shown in the sheet's header (the link and the text count once each).
-    public var itemCount: Int { (url == nil ? 0 : 1) + ((text ?? "").isEmpty ? 0 : 1) + files.count }
+    public var itemCount: Int {
+        files.isEmpty ? (url == nil ? 0 : 1) + ((text ?? "").isEmpty ? 0 : 1) : files.count
+    }
 
     /// Events are made from links only.
     public var allowsEvent: Bool {
@@ -79,6 +83,7 @@ public struct IncomingShare: Codable, Equatable, Sendable {
 
     /// The text a new post or chat message starts with: the text, then the link (once).
     public var composedText: String {
+        guard files.isEmpty else { return "" }
         var parts: [String] = []
         if let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty { parts.append(text) }
         if let url, !parts.contains(where: { $0.contains(url.absoluteString) }) { parts.append(url.absoluteString) }
@@ -86,8 +91,7 @@ public struct IncomingShare: Codable, Equatable, Sendable {
     }
 
     /// What a share sends to a chat, in order: the person's message and the shared text, the link
-    /// as its own message (so its card shows; web `chatShareParts`), then the files. With files
-    /// the link goes in their caption instead.
+    /// as its own message. A file share carries only the user-entered caption and its files.
     public func chatParts(message: String?, hasFiles: Bool) -> (text: String, link: URL?) {
         let message = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if hasFiles || !files.isEmpty { return (message, nil) }
