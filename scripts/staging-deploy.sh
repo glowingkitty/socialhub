@@ -197,14 +197,15 @@ if has web; then
       vercel promote "$url" --yes --scope "$vercel_scope"
     ) || { finish "failed(vercel)"; exit 1; }
     asset="$(grep -Eo 'assets/index-[[:alnum:]_-]*\.js' "$dest/.vercel/output/static/index.html" | head -1)"
+    served=0
     for _ in $(seq 1 36); do
       if curl -fs --max-time 10 "$SOCIALHUB_ORIGIN/" | grep -q "$asset"; then
-        echo "staging-deploy: $SOCIALHUB_ORIGIN serves $asset (web $short)"; break
+        echo "staging-deploy: $SOCIALHUB_ORIGIN serves $asset (web $short)"; served=1; break
       fi
       sleep 5
     done
-    curl -fs --max-time 10 "$SOCIALHUB_ORIGIN/" | grep -q "$asset" \
-      || { echo "staging-deploy: the public alias does not serve $asset" >&2; finish "failed(alias)"; exit 1; }
+    # One confirmed fetch is the check; a second request could fail on its own (a network blip).
+    (( served )) || { echo "staging-deploy: the public alias does not serve $asset" >&2; finish "failed(alias)"; exit 1; }
     if [[ -f "$dest/.vercel/output/static/pwa/version.json" ]]; then
       node "$root/frontend/scripts/check-pwa-release.mjs" "$SOCIALHUB_ORIGIN" "$dest/.vercel/output/static" \
         || { finish "failed(pwa-headers)"; exit 1; }
