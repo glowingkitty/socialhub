@@ -392,6 +392,16 @@ export default function ProfilePage({
     saveDemo();
   }
 
+  function call() {
+    const chats = backend().chats;
+    if (chats) {
+      void chats.create(person.id).then((id) => startCall(id), (error) => notify(friendlyError(error)));
+    } else if (!REAL_BACKEND) {
+      startChat(person);
+      if (demo.selectedChat) void startCall(demo.selectedChat);
+    }
+  }
+
   /** Reply to a profile picture: the same chat as Message, with the picture quoted above the composer. */
   function replyToPicture(picture: ProfilePicture) {
     state.mediaSheet = null;
@@ -781,9 +791,7 @@ export default function ProfilePage({
           tag={guestPerson ? t("profile.guestTag") : undefined}
           onFollow={!guestPerson && !guestAccount && canShareProfile(displayPerson) ? follow : undefined}
           onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink && !linkedChat ? undefined : () => message()}
-          onCall={otherPerson && relationOf(person) !== "other" && backend().chats ? () => {
-            void backend().chats!.create(person.id).then((id) => startCall(id), (error) => notify(friendlyError(error)));
-          } : undefined}
+          onCall={otherPerson && relationOf(person) !== "other" && (!REAL_BACKEND || backend().chats) ? call : undefined}
           onMeet={sendMeetingRequest}
           onWithdraw={withdrawMeetingRequest}
           onConfirmMet={incomingMet && backend().connectionCodes ? () => {

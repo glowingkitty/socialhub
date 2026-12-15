@@ -30,6 +30,7 @@ test("pushing a People profile removes the People controls and keeps every profi
   await page.getByRole("button", { name: "View Marco's profile", exact: true }).click();
   const profile = page.locator(".profile-page");
   await expect(profile.getByRole("heading", { name: "Marco", exact: true })).toBeVisible();
+  await expect(profile.getByRole("button", { name: "Call", exact: true }).locator(".call-icon")).toHaveCount(1);
   await expect(peopleMap).toHaveCount(0);
   await expect(peopleFilter).toHaveCount(0);
   const tabs = profile.getByRole("tablist", { name: "Profile sections" });
