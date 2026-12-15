@@ -22,8 +22,8 @@ DECLARE
     osm TEXT := place->>'osm_id';
     latitude DOUBLE PRECISION;
     longitude DOUBLE PRECISION;
-    name TEXT := space_match_text(place->>'label');
-    address TEXT := space_match_text(place->>'address');
+    event_label TEXT := space_match_text(place->>'label');
+    event_address TEXT := space_match_text(place->>'address');
     matches TEXT[];
 BEGIN
     IF place IS NULL OR place->>'visibility' = 'attendees' THEN
@@ -47,7 +47,7 @@ BEGIN
     longitude := (place->>'lon_e6')::DOUBLE PRECISION;
     SELECT array_agg(s.id) INTO matches FROM spaces s
     WHERE s.lat_e6 BETWEEN latitude - 675 AND latitude + 675
-      AND (space_match_text(s.title) = name OR space_match_text(s.address) = address)
+      AND (space_match_text(s.title) = event_label OR space_match_text(s.address) = event_address)
       AND power(sin(radians((s.lat_e6 - latitude) / 2e6)), 2) +
           cos(radians(latitude / 1e6)) * cos(radians(s.lat_e6 / 1e6)) *
           power(sin(radians((s.lon_e6 - longitude) / 2e6)), 2)
