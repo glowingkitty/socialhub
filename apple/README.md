@@ -420,6 +420,12 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   recorder and keyboard. The server's own transcript check is shared by both clients.
 
 
+- Active-tab reset uses the same navigation on web, iPhone, iPad and Mac. Reselecting a tab
+  closes its visible detail stack, or scrolls its root to the top and collapses any full-screen map.
+  The wide layout leaves a borrowed detail available from its original tab. The named
+  `active-tab-chats-root` and `active-tab-posts-top` screenshots match web reference states.
+  SwiftUI uses native scroll animation and safe-area insets, and the maps use Apple Maps tiles.
+  Coverage is in `ChatsUITests` and `DetailNavigationUITests`.
 - Tab detail restoration. `TabPaneSelectionTests` checks narrow switching and which tab owns a
   borrowed wide pane. `ChatsUITests.testTabSwitchRestoresOpenChatScrollAndDraft` checks
   the draft, older-message position, and explicit close, with the named `chat-tab-returned`

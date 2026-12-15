@@ -11,10 +11,14 @@ import { t } from "#lib/i18n";
 interface Props {
   active: Section;
   palette?: string;
-  preview?: { href: string; select: (section: Section) => void };
 }
+
+type NavigationProps = Props & (
+  | { preview: { href: string; select: (section: Section) => void }; scrollRootToTop?: never }
+  | { preview?: never; scrollRootToTop: () => void }
+);
 const SECTION_KEYS = { people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces", chats: "common.chats" } as const;
-export default function BottomNav(props: Props) {
+export default function BottomNav(props: NavigationProps) {
   useStore();
   const page = usePage();
   const { active, palette = "terracotta" } = props;
@@ -39,7 +43,7 @@ export default function BottomNav(props: Props) {
                 }
                 if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                 e.preventDefault();
-                switchTab(item, palette, window.matchMedia("(min-width: 900px)").matches);
+                switchTab(item, palette, window.matchMedia("(min-width: 900px)").matches, props.scrollRootToTop);
               }}
               data-section={item}
               aria-current={active === item ? "page" : undefined}

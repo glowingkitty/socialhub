@@ -84,6 +84,7 @@ struct GatheringOverview: View {
                     results.list(topInset: safeTop, expanded: expanded)
                         .padding(.bottom, metrics.bottomInset)
                 }
+                .scrollsToTopOnTabReselection()
                 .collapsesViewOptions(onCollapse: collapseViewOptions)
                 .scrollIndicators(.hidden)
                 .ignoresSafeArea(edges: .top)

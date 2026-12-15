@@ -49,20 +49,31 @@ const tabDetails = new Map<Section, URL>();
 
 /** Switch the list while keeping each tab's detail history. On wide screens an empty tab can
  * show the pane from another tab, with Back and Close acting on the tab that owns it. */
-export function switchTab(section: Section, palette: string, wide: boolean) {
+export function switchTab(section: Section, palette: string, wide: boolean, scrollRootToTop: () => void) {
   const current = new URL(location.href);
   const leaving = sectionForUrl(current);
-  if (leaving === section) return;
   const owner = historyState().tabPaneOwner ?? leaving;
   const hasDetail = panelFromUrl(current) !== null;
+  const root = sectionHref(section, {
+    url: current, palette, preservePanel: false, query: { comments: null },
+  });
+  if (leaving === section) {
+    tabDetails.delete(section);
+    if (!hasDetail) {
+      scrollRootToTop();
+      return;
+    }
+    // A wide pane can be borrowed from another tab. Reset only the active tab.
+    if (owner !== section) tabDetails.set(owner, current);
+    void goto(root, { replace: true, reset: false });
+    return;
+  }
   if (hasDetail) tabDetails.set(owner, current);
   else tabDetails.delete(owner);
 
   const saved = tabDetails.get(section);
   const detail = saved ?? (wide && hasDetail ? current : undefined);
-  const url = new URL(sectionHref(section, {
-    url: current, palette, preservePanel: false, query: { comments: null },
-  }), current);
+  const url = new URL(root, current);
   if (detail) {
     if (ownPostTarget(detail) || shortPostId(detail.pathname)) url.pathname = detail.pathname;
     for (const key of ["panel", "person", "from", "comments"])

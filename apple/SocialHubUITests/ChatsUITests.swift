@@ -154,13 +154,14 @@ final class ChatsUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-chat-tab-returned")
 
         app.buttons["tab-chats"].tap()
-        waitFor(log)
-        if wide { app.buttons["tab-events"].tap() }
-        app.buttons["breadcrumb"].tap()
         XCTAssertTrue(log.waitForNonExistence(timeout: 3))
-        XCTAssertTrue(app.buttons[wide ? "tab-events" : "tab-chats"].isSelected)
+        XCTAssertTrue(app.buttons["tab-chats"].isSelected)
+        waitFor(row)
+        snapshot(app, "\(device)-light-active-tab-chats-root")
+
+        app.buttons["tab-posts"].tap()
         app.buttons["tab-chats"].tap()
-        XCTAssertFalse(log.exists)
+        XCTAssertFalse(log.exists, "The reset chat stays closed when returning to its tab")
     }
 
     func testViewProfileOpensThePerson() {

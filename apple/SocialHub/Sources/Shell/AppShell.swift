@@ -616,7 +616,12 @@ struct AppShell: View {
         let retainPane = shellWide && AppSection.tabs.contains(model.section) && AppSection.tabs.contains(next)
         model.prepareSwitch(to: next)
         DispatchQueue.main.async {
-            animate(reduced, Motion.section(reduced:)) { model.select(next, retainPane: retainPane) }
+            if next == model.section {
+                revealControls()
+                animate(reduced, Motion.page(reduced:)) { model.reselectTab() }
+            } else {
+                animate(reduced, Motion.section(reduced:)) { model.select(next, retainPane: retainPane) }
+            }
         }
     }
 
@@ -652,6 +657,7 @@ struct SectionHost: View {
     var body: some View {
         ZStack {
             SectionRoot(section: section)
+                .environment(\.sectionTopRequest, model.sectionTopRequests[section, default: 0])
                 .id(section)
                 .transition(transition)
         }

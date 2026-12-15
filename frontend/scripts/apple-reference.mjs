@@ -89,6 +89,14 @@ const tapVoiceMic = { click: 'role=button[name="Record a voice message"]', waitF
 const voiceStates = ["voice-tap-hint", "voice-paused", "voice-locked"];
 const voiceComposer = [".voice-strip", ".voice-bars", ".voice-time", ".voice-cancel", ".voice-pause", ".voice-play", ".send"];
 export const STATES = [
+  { id: "active-tab-chats-root", hash: "chats", query: { panel: "chat:makers" }, fresh: true, explicit: true, devices: ["iphone", "ipad", "mac"],
+    steps: [{ click: '.bottom-nav [data-section="chats"]' }],
+    measure: ["#main-content", ".chat-item", ".bottom-nav"] },
+  { id: "active-tab-posts-top", hash: "posts", fresh: true, explicit: true, devices: ["iphone", "ipad", "mac"],
+    steps: [
+      { wheel: "#main-content", deltaY: 400 },
+      { click: '.bottom-nav [data-section="posts"]' },
+    ], measure: ["#main-content", ".post-composer", ".bottom-nav"] },
   { id: "community-review-local", path: "/dev/preview/CommunityReviewSettings", query: { chrome: "0" } },
   { id: "community-review-off", path: "/dev/preview/CommunityReviewSettings", query: { chrome: "0", variant: "off" } },
   { id: "community-review-cloud", path: "/dev/preview/CommunityReviewSettings", query: { chrome: "0", variant: "cloud" } },

@@ -66,9 +66,10 @@ struct ComposerCircle<Content: View>: View {
     var body: some View {
         content()
             .font(.system(size: 18, weight: .medium))
-            .foregroundStyle(active ? theme.accent : theme.ink)
+            // Same accent as the sticker button in the field; an active circle gets the soft fill.
+            .foregroundStyle(theme.accent)
             .frame(width: 44, height: 44)
-            .background(Circle().fill(theme.surfaceStrong))
+            .background(Circle().fill(active ? theme.accentSoft : theme.surfaceStrong))
             .contentShape(Circle())
     }
 }

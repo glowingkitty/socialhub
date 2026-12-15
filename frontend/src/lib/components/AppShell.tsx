@@ -1,3 +1,4 @@
+import { reducedMotion } from "#lib/motion";
 import { GATHERING_FIXTURES } from "#lib/backend/mode";
 import SpaceComposer from "./SpaceComposer";
 import AddGlyph from "./AddGlyph";
@@ -33,7 +34,7 @@ import "./bars-offset.css";
 import { captureLayoutMotion } from "#lib/layout-motion";
 import { scrollEdges } from "#lib/scrollEdges";
 import { FILTER_SECTIONS, MAP_SECTIONS, filterPanelId, floating, setMapView } from "#lib/floating";
-import { sectionHref, testFlightInvite } from "#lib/navigation";
+import { sectionForUrl, sectionHref, testFlightInvite } from "#lib/navigation";
 import CompactNav from "./CompactNav";
 import type { Section } from "#lib/types";
 import { usePage } from "#lib/router";
@@ -420,6 +421,16 @@ export default function AppShell({
     return () => document.removeEventListener("keydown", find, true);
   }, [section]);
 
+  function scrollRootToTop() {
+    if (floating.maps[section]) setMapView(section, false);
+    restoreChrome();
+    // Closing a full-screen map brings back the list before the browser scrolls.
+    requestAnimationFrame(() => {
+      if (sectionForUrl(new URL(location.href)) === section)
+        window.scrollTo({ top: 0, behavior: reducedMotion() ? "instant" : "smooth" });
+    });
+  }
+
   function palette(value: string) {
     const url = new URL(window.location.href);
     url.searchParams.set("palette", value);
@@ -649,6 +660,7 @@ export default function AppShell({
           <CompactNav
             active={section}
             palette={ui.palette}
+            scrollRootToTop={scrollRootToTop}
             onMenu={() => (state.menuOpen = !state.menuOpen)}
             onShare={() => void openOwn({ kind: "share" }, "share")}
           ></CompactNav>
@@ -1166,7 +1178,7 @@ export default function AppShell({
           inert={chromeHidden || (covered && panel?.kind === "share") || undefined}
           className={["sc-appshell", "nav-position"].filter(Boolean).join(" ")}
         >
-          <BottomNav active={section} palette={ui.palette}></BottomNav>
+          <BottomNav active={section} palette={ui.palette} scrollRootToTop={scrollRootToTop} />
         </div>
         {(filterVisible || mapVisible) && <ViewControls
           filterId={filterPanelId(section)}

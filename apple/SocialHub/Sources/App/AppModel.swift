@@ -628,6 +628,21 @@ final class AppModel: DemoStateHolder {
         section = next
     }
 
+    var sectionTopRequests: [AppSection: Int] = [:]
+
+    func reselectTab() {
+        guard AppSection.tabs.contains(section) else { return }
+        if topRoute != nil {
+            // The wide pane may belong to another tab. Reset only this tab's stack.
+            routes[section] = []
+            tabPane.useOwnPane()
+            returningToTab = false
+        } else {
+            mapMode.remove(section)
+            sectionTopRequests[section, default: 0] += 1
+        }
+    }
+
     func push(_ route: Route) {
         tabPane.useOwnPane()
         returningToTab = false
