@@ -21,6 +21,8 @@ const callbacks = {
 export default { ...callbacks, targets, share: parseIncomingShare({ title: 'How to grow tomatoes on a balcony', url: 'https://example.org/balcony-tomatoes' }) };
 export const variants = {
   event: { ...callbacks, targets, share: parseIncomingShare({ title: 'Winter makers meetup', text: 'https://lu.ma/winter-makers' }) },
+  pdf: { ...callbacks, targets, share: parseIncomingShare({ url: 'https://example.org/workshop.pdf',
+    files: [new File([samplePdf()], 'Workshop plan.pdf', { type: 'application/pdf' })] }) },
   media: { ...callbacks, targets, share: parseIncomingShare({ text: 'From the weekend', files: [photo(), new File([samplePdf()], 'ticket.pdf', { type: 'application/pdf' })] }) },
   text: { ...callbacks, targets, share: parseIncomingShare({ text: 'Remember to bring snacks on Saturday.' }) },
   empty: { ...callbacks, targets: [], share: parseIncomingShare({ text: 'Just a note' }) },

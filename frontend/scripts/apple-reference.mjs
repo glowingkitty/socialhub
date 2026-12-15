@@ -93,6 +93,11 @@ const tapVoiceMic = { click: 'role=button[name="Record a voice message"]', waitF
 const voiceStates = ["voice-tap-hint", "voice-paused", "voice-locked"];
 const voiceComposer = [".voice-strip", ".voice-bars", ".voice-time", ".voice-cancel", ".voice-pause", ".voice-play", ".send"];
 export const STATES = [
+  { id: "share-sheet-pdf", path: "/dev/preview/ShareIncomingSheet", query: { chrome: "0", variant: "pdf" },
+    measure: [".share-incoming-preview", ".share-incoming-file img", ".share-incoming-choices"] },
+  { id: "share-sheet-pdf-multiple", path: "/dev/preview/ShareIncomingSheet", query: { chrome: "0", variant: "pdf" },
+    steps: [{ click: '[data-chat-id="c-mara"]' }, { click: '[data-chat-id="c-climb"]' }], measure: [".share-incoming-compose"] },
+
   { id: "active-tab-chats-root", hash: "chats", query: { panel: "chat:makers" }, fresh: true, explicit: true, devices: ["iphone", "ipad", "mac"],
     steps: [{ click: '.bottom-nav [data-section="chats"]' }],
     measure: ["#main-content", ".chat-item", ".bottom-nav"] },

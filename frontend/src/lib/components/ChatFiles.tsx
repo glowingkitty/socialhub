@@ -351,8 +351,8 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
             </span>
           </>
         );
-        return viewable ? (
-          <button type="button" className="cf-file-main" onClick={onOpen}
+        return viewable || local ? (
+          <button type="button" className="cf-file-main" onClick={viewable ? onOpen : download}
             aria-label={t("chats.a11yOpenFile", { file: name, size: item.size ? formatBytes(item.size) : t("chats.fileWord") })} data-component="ChatFiles">{body}</button>
         ) : <span className="cf-file-main" data-component="ChatFiles">{body}</span>;
       })()}
