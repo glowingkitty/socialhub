@@ -234,7 +234,7 @@ extension AppModel {
                                     }
                                 }
                                 return
-                            } catch where CoreError.code(error) == "media_not_found" {
+                            } catch where CoreErrors.code(error) == "media_not_found" {
                                 // A server-side transfer may expire before an explicit retry. The
                                 // original is still in the queue, so use the same message id.
                             }
@@ -401,7 +401,7 @@ extension AppModel {
             requestAdd(in: .events)
         case let .publishPost(text, audience):
             do { try await publishSharedPost(text, audience: audience, sources: postSources(files)) }
-            catch { notify(CoreError.message(error)) }
+            catch { notify(CoreErrors.message(error)) }
         case let .publishEvent(body, audience):
             do {
                 let outcome = try await saveEvent(body, audience: audience, invitees: [], media: [], id: nil) { _ in }
