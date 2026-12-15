@@ -148,6 +148,7 @@ public enum VoiceSummary {
             completed += weight
         }
         let prompt = instructions(kind, language: nil, sourceCharacters: text.count)
+        // i18n-ignore: instruction sent only to the local model
         let merge = source == text ? "" : "\nThe input is chronological notes. Use later corrections to revise earlier decisions."
         return try retry(prompt + merge) { instruction, limit in
             let candidate = try validated(generate(source, instruction, limit), source: text, kind: kind)
@@ -162,6 +163,7 @@ public enum VoiceSummary {
             return try generate(instructions, 192)
         } catch let failure as Failure where failure == .outputLimit || failure == .empty || failure == .format || failure == .grounding {
             try Task.checkCancellation()
+            // i18n-ignore: instruction sent only to the local model
             return try generate(instructions + "\nAnswer briefly in one or two complete sentences. Stop after the last sentence.", 320)
         }
     }

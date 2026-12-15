@@ -159,12 +159,12 @@ struct SummaryProgressView: View {
                     .font(.lexend(12, .semibold))
                     .accessibilityIdentifier("summary-phase")
                 Spacer(minLength: 8)
-                Button(L10n.Common.cancel, action: cancel)
-                    .font(.lexend(12.8, .semibold))
-                    .underline()
-                    .buttonStyle(.pressableFlat)
-                    .foregroundStyle(theme.accent)
-                    .accessibilityIdentifier("summary-cancel")
+                Button(action: cancel) {
+                    Text(L10n.Common.cancel).font(.lexend(12.8, .semibold)).underline()
+                }
+                .buttonStyle(.pressableFlat)
+                .foregroundStyle(theme.accent)
+                .accessibilityIdentifier("summary-cancel")
             }
             if let fraction {
                 ProgressView(value: fraction).accessibilityLabel(label)
