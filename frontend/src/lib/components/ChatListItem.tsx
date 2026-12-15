@@ -9,6 +9,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
+import { lastPreviewMessage } from "#lib/message-summary";
 import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
 import { useLocalValue } from "./component-state";
@@ -36,7 +37,7 @@ export default function ChatListItem(props: Props) {
   const { conversation, selected = false, compact = false, pinned = false, muted = false, unanswered = false, inCall = false, onOpen } = props;
   const now = usePostClock();
   // A shared AI summary belongs to its message: the list shows the message itself.
-  const latest = [...conversation.messages].reverse().find((message) => !message.messageSummary);
+  const latest = lastPreviewMessage(conversation.messages);
   // A voice message without its own transcript: this account's saved one, once loaded.
   const fallbackTranscript = useListVoiceTranscript(conversation.id, latest);
   // Where you met (your private note, on this device only): a muted "· X-Sign" after the name.

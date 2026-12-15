@@ -609,7 +609,6 @@ export interface MessageParams {
   "calls.statusMuted": { "status": string | number };
   "calls.statusRinging": undefined;
   "calls.stopSharing": undefined;
-  "calls.summaryNoteApple": undefined;
   "calls.summaryNoteBrowser": undefined;
   "calls.summaryNoteOffline": undefined;
   "calls.summaryTitle": undefined;
@@ -5076,6 +5075,7 @@ export interface MessageParams {
   "settings.exportMyData": undefined;
   "settings.groupAbout": undefined;
   "settings.groupAccount": undefined;
+  "settings.groupAi": undefined;
   "settings.groupAppearance": undefined;
   "settings.groupConnected": undefined;
   "settings.groupData": undefined;
@@ -5268,6 +5268,17 @@ export interface MessageParams {
   "settings.storageUsedBy": { "count": number; "size": string | number; "b": RichTag };
   "settings.storageWebNote": undefined;
   "settings.storageWebTitle": undefined;
+  "settings.summaryBalanced": undefined;
+  "settings.summaryBrowser": undefined;
+  "settings.summaryCompact": undefined;
+  "settings.summaryDownload": undefined;
+  "settings.summaryLarge": undefined;
+  "settings.summaryModel": undefined;
+  "settings.summaryTransferFailed": undefined;
+  "settings.summaryUnavailable": undefined;
+  "settings.summaryUse": undefined;
+  "settings.summaryWaiting": undefined;
+  "settings.summaryWifi": undefined;
   "settings.title": undefined;
   "settings.tooManyPins": undefined;
   "settings.tryAgainIn": { "seconds": string | number };

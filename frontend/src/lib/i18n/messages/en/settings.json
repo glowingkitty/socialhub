@@ -306,5 +306,17 @@
   "backupCodesReplace": "Regenerate backup codes",
   "backupCodesReplaceNote": "Regenerating disables all previously issued backup codes.",
   "backupCodesSave": "Save your backup codes",
-  "backupCodesShownOnce": "These codes are shown once. Copy them to a safe place before closing."
+  "backupCodesShownOnce": "These codes are shown once. Copy them to a safe place before closing.",
+  "groupAi": "AI",
+  "summaryModel": "Summary model",
+  "summaryBrowser": "Browser model",
+  "summaryWifi": "Downloads use Wi-Fi or Ethernet. Summaries are generated on this device.",
+  "summaryUnavailable": "Local models are unavailable on this device.",
+  "summaryCompact": "Small download for a first comparison.",
+  "summaryBalanced": "Mid-sized multilingual model.",
+  "summaryLarge": "Larger multilingual model. Uses more memory.",
+  "summaryDownload": "Download",
+  "summaryUse": "Use",
+  "summaryWaiting": "Waiting for Wi-Fi",
+  "summaryTransferFailed": "The model file could not be updated."
 }

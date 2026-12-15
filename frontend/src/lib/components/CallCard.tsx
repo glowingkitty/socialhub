@@ -111,13 +111,13 @@ export default function CallCard({ card, chatId, otherName, otherAvatar, now: fi
         <strong>{parts.map((part, i) => <span key={i} className="call-card-part">{i ? SEPARATOR + part : part}</span>)}</strong>
       </p>
       {local.status === "working" && <SummaryProgress progress={local.progress} onCancel={() => cancelSummary(key)} />}
-      {summary ? (
+      {summary && !open ? (
         <div className="call-card-summary">
           <p className="call-transcript-head"><Sparkle /><strong>{t("calls.summaryTitle")}</strong></p>
           <p className="call-summary-text">{summary.text}</p>
           <p className="call-transcript-note">{summaryNote(summary.model)}</p>
         </div>
-      ) : local.status === "working" ? null : body === "summarising" ? (
+      ) : local.status === "working" || open ? null : body === "summarising" ? (
         <p className="call-card-summarising" role="status"><Sparkle />{t("calls.cardSummarising")}</p>
       ) : null}
       {local.status === "failed" && request > 0 ? <p className="message-summary-note" role="status">{t("voice.summaryTooShort")}</p> : null}
@@ -143,7 +143,7 @@ export default function CallCard({ card, chatId, otherName, otherAvatar, now: fi
       {entries.length ? (
         <div className="call-transcript-actions">
           <button type="button" className="call-transcript-toggle" aria-expanded={open} aria-controls={open || shown.length ? listId : undefined} onClick={() => setOpen(!open)}>
-            {open ? t("calls.transcriptCollapse") : t("calls.cardShowTranscript")}
+            {open ? (summary ? t("voice.showSummary") : t("calls.transcriptCollapse")) : t("calls.cardShowTranscript")}
           </button>
           {open ? (
             <button type="button" className="call-transcript-download" onClick={download} title={t("calls.a11yTranscriptDownloadHint")}>

@@ -125,7 +125,7 @@ test('the sparkle summary toggles to the full transcript and back with the keybo
   const transcript = page.getByLabel('Transcript');
   await expect(transcript).toHaveCount(0);
 
-  const full = page.getByRole('button', { name: 'Show full message' });
+  const full = page.getByRole('button', { name: 'Show transcript' });
   await expect(full).toHaveAttribute('aria-expanded', 'false');
   await full.focus();
   await full.press('Enter');

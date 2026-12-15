@@ -65,6 +65,21 @@ type API = { availability(options: Options): Promise<string>; create(options: Op
 const api = () => (globalThis as typeof globalThis & { Summarizer?: API }).Summarizer;
 const BASE: Options = { type: "tldr", format: "plain-text", length: "short" };
 
+const summaryPreference = "socialhub-summary-browser-enabled";
+const preference = () => {
+  try { return localStorage.getItem(summaryPreference) !== "off"; } catch { return true; }
+};
+let browserEnabled = preference();
+export function setBrowserSummaryEnabled(enabled: boolean) {
+  browserEnabled = enabled;
+  try { localStorage.setItem(summaryPreference, enabled ? "on" : "off"); } catch { /* memory-only preference */ }
+  if (!enabled) for (const key of running.keys()) cancelSummary(key);
+  emit();
+}
+export function useBrowserSummaryEnabled() {
+  return useSyncExternalStore(subscribe, () => browserEnabled);
+}
+
 let available: boolean | undefined;
 let checking: Promise<boolean> | undefined;
 export function summaryModelAvailable(): Promise<boolean> {
@@ -77,7 +92,7 @@ export function summaryModelAvailable(): Promise<boolean> {
 }
 export function useSummaryModel(): boolean {
   void summaryModelAvailable();
-  return useSyncExternalStore(subscribe, () => available === true);
+  return useSyncExternalStore(subscribe, () => browserEnabled && available === true);
 }
 
 // i18n-ignore: model context, never displayed
@@ -105,7 +120,7 @@ export function summaryChunks(text: string, size = 3_000): string[] {
 export async function makeSummary(text: string, kind: SummaryKind, lang: string | undefined, signal: AbortSignal,
   progress: (done: number) => void = () => {}): Promise<string | null> {
   const model = api();
-  if (!model || !isSummaryEligible(text)) return null;
+  if (!browserEnabled || !model || !isSummaryEligible(text)) return null;
   const language = lang?.split("-")[0].toLowerCase();
   const options: Options = {
     ...BASE, sharedContext: CONTEXT[kind], length: "short",

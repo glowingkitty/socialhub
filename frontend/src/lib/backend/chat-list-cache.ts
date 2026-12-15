@@ -20,7 +20,7 @@
 import type { Conversation, Message, Person } from "../types";
 
 export const CHAT_LIST_DB = "socialhub-chat-list-v1";
-const VERSION = 1;
+const VERSION = 2;
 const RECORD = "current";
 
 /** One cached chat partner (only what a chat row draws). */

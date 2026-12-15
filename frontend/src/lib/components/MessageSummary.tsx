@@ -108,7 +108,7 @@ export default function MessageSummary({ chatId, messageId, part, shared, text, 
       {summary && !forceFull ? (
         <button type="button" className="message-summary-toggle" aria-controls={contentId} aria-expanded={showFull}
           onClick={() => setFullPreference(!showFull)} data-component="MessageSummary">
-          {showFull ? t("voice.showSummary") : t("voice.summaryShowFull")}
+          {showFull ? t("voice.showSummary") : part.startsWith("voice-") ? t("calls.cardShowTranscript") : t("voice.summaryShowFull")}
         </button>
       ) : null}
     </div>

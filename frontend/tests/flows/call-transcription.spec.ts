@@ -75,7 +75,7 @@ test('Lena asks, this browser allows: her app transcribes; stopping keeps the se
   await expect(summary.locator('.call-summary-text')).toContainText('Saturday at nine at the market');
   await expect(summary).toContainText('Gemma 4 E2B');
   await expect(item.getByRole('button', { name: 'Download' })).toHaveCount(0);
-  await item.getByRole('button', { name: 'Show full transcript' }).click();
+  await item.getByRole('button', { name: 'Show transcript' }).click();
   // Both stretches of transcription in one list with the time and who said it; no sections.
   await expect(item.locator('details')).toHaveCount(0);
   const lines = item.locator('.call-transcript-lines li');

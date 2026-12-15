@@ -1,3 +1,4 @@
+import SummaryModelSettings from "./SummaryModelSettings";
 import { reducedMotion } from "#lib/motion";
 import { GATHERING_FIXTURES } from "#lib/backend/mode";
 import SpaceComposer from "./SpaceComposer";
@@ -965,6 +966,7 @@ export default function AppShell({
               </label>
                   </>,
                 },
+                { id: "ai", label: t("settings.groupAi"), icon: "ai", content: <SummaryModelSettings /> },
                 {
                   // Auto-download and what this browser keeps (docs/specs/media-sync.md).
                   id: "storage", label: t("settings.groupStorage"), icon: "storage",

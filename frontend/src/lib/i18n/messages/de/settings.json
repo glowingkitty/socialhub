@@ -306,5 +306,17 @@
   "backupCodesReplace": "Ersatzcodes neu erstellen",
   "backupCodesReplaceNote": "Dabei werden alle bisherigen Ersatzcodes ungültig.",
   "backupCodesSave": "Speichere deine Ersatzcodes",
-  "backupCodesShownOnce": "Diese Codes werden nur einmal angezeigt. Kopiere sie vor dem Schließen an einen sicheren Ort."
+  "backupCodesShownOnce": "Diese Codes werden nur einmal angezeigt. Kopiere sie vor dem Schließen an einen sicheren Ort.",
+  "groupAi": "KI",
+  "summaryModel": "Zusammenfassungsmodell",
+  "summaryBrowser": "Browsermodell",
+  "summaryWifi": "Downloads laufen über WLAN oder Ethernet. Zusammenfassungen werden auf diesem Gerät erstellt.",
+  "summaryUnavailable": "Lokale Modelle sind auf diesem Gerät nicht verfügbar.",
+  "summaryCompact": "Kleiner Download für einen ersten Vergleich.",
+  "summaryBalanced": "Mittelgroßes mehrsprachiges Modell.",
+  "summaryLarge": "Größeres mehrsprachiges Modell mit höherem Speicherbedarf.",
+  "summaryDownload": "Herunterladen",
+  "summaryUse": "Verwenden",
+  "summaryWaiting": "Warten auf WLAN",
+  "summaryTransferFailed": "Die Modelldatei konnte nicht aktualisiert werden."
 }

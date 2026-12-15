@@ -50,7 +50,7 @@ test('a long voice message shows Summarising… and then one paragraph; a list i
   await expect(page.getByRole('status').filter({ hasText: 'Summarising…' })).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-summary-session', 'closed');
   await expect(original).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show full message' }).click();
+  await page.getByRole('button', { name: 'Show transcript' }).click();
   await expect(original).toBeVisible();
   await page.getByRole('button', { name: 'Show summary' }).click();
   await expect(paragraph).toBeVisible();
@@ -93,7 +93,7 @@ test('a downloadable model is left untouched and the full text stays visible', a
   await expect(page.locator('html')).toHaveAttribute('data-summary-availability', 'checked');
   await expect(page.locator('html')).not.toHaveAttribute('data-summary-session', 'created');
   await expect(page.getByText(LAST_LINE, { exact: false })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Show full message' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Show transcript' })).toHaveCount(0);
 });
 
 test('a failure in the installed model leaves the transcript available', async ({ page }) => {

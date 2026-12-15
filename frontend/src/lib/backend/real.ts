@@ -47,6 +47,7 @@ import { createMediaUploads } from "./post-uploads";
 import { createSyncedDrafts } from "./post-drafts-real";
 import { clearChatList, loadChatList, saveChatList, sealedRecord, type CachedChat, type CachedPerson } from "./chat-list-cache";
 import { chatReadAt, onReconnect } from "../offline";
+import { lastPreviewMessage } from "../message-summary";
 import { cachedMediaLoader, cancelFeedSave, clearFeed, FEED_AVATAR_LIMIT, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
 import { chatListStatus } from "../chat-list-status";
 import { subscribeStore } from "../store";
@@ -3648,7 +3649,7 @@ function listSignature() {
   return JSON.stringify([
     cacheAccount(),
     demo.conversations.filter((chat) => !chat.request).map((chat) => {
-      const last = chat.messages.filter((message) => !message.upload).at(-1);
+      const last = lastPreviewMessage(chat.messages);
       return [chat.id, chat.title, chat.personIds, chat.unread, chat.pinned, chat.archived, chat.mutedUntil, chat.reminder,
         chat.waitingSince, chat.lastActivityAt, chat.listSequence, chat.group?.name, chat.group?.photo, last?.id, last?.text, last?.deleted,
         last?.attachment, last?.media?.map((m, index) => [m.kind, m.filename, m.duration,
@@ -3664,7 +3665,7 @@ async function snapshotChatList(account: string) {
     if (chat.request) continue;
     // Receipts are never cached (docs/specs/chat-receipts.md); neither is a message still on its way.
     const { group, messages, receipts: _receipts, ...rest } = chat;
-    const last = messages.filter((message) => !message.upload).at(-1);
+    const last = lastPreviewMessage(messages);
     let cachedGroup: CachedChat["group"];
     if (group) {
       const { photo, joinRequests: _requests, inviteLink: _link, ...meta } = group;

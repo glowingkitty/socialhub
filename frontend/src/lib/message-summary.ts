@@ -45,6 +45,11 @@ export function summaryParagraph(items: readonly string[]): string {
   return items.map((item) => item.trim()).filter(Boolean).join(" ");
 }
 
+/** Summary companions belong to the original message or call, including in the sealed chat-list preview. */
+export function lastPreviewMessage(messages: readonly import("./types").Message[]) {
+  return messages.findLast((message) => !message.upload && !message.messageSummary && !message.callSummary);
+}
+
 /** The shared summaries of a chat by `target/part`: the latest made with "Summarize again", else the first one. */
 export function sharedSummaries(messages: readonly import("./types").Message[]): Map<string, import("./types").MessageSummaryRecord> {
   const chosen = new Map<string, import("./types").MessageSummaryRecord>();
