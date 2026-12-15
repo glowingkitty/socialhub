@@ -198,6 +198,9 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 let owner = args["owner_id"].string ?? ""
                 let chat = (args["existing"].string).flatMap { $0.isEmpty ? nil : $0 } ?? "link-chat-\(owner)"
                 chatInfo[chat] = ["kind": "direct", "link": "sent", "members": [["id": .string(owner), "username": "noa"]]]
+                if !chatList.contains(where: { $0["id"].string == chat }) {
+                    chatList.append(["id": .string(chat), "sequence": 0])
+                }
                 return ["chat_id": .string(chat), "owner": ["id": .string(owner), "username": "noa"], "new": true]
             case "profile_link_met": return ["id": "req-met", "state": "pending"]
             case "connection_reject":
@@ -460,7 +463,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "item_notices": return ["notices": .array(itemNotices)]
             case "item_notices_seen": return ["seen": .number(Double(args["ids"].array?.count ?? 0))]
             case "profile_image_status": return imageStatus[args["person"].string ?? ""] ?? ["public": .null, "private": false]
-            case "profile_image_set": return imageSetResult
+            case "profile_image_set", "private_profile_image_set_checked": return imageSetResult
             case "profile_image_remove": return ["removed": true]
             case "profile_pictures": return profilePictureLists[args["person"].string ?? ""] ?? ["pictures": []]
             case "profile_picture_like":

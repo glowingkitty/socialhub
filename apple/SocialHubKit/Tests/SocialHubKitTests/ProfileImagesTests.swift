@@ -183,8 +183,8 @@ final class ProfileImagesTests: XCTestCase {
         // Step 1 asks for the private name with the private photo (web ProfilePhotosStep.tsx).
         XCTAssertEqual(ProfileImageCopy.stepTitle(.private), "Introduce yourself")
         XCTAssertEqual(ProfileImageCopy.stepTitle(.public), "Add a public photo")
-        XCTAssertEqual(ProfileImageCopy.stepLead(.private), "Your private name and photo are for people you meet, so they know it’s really you.")
-        XCTAssertEqual(ProfileImageCopy.stepProgress(.private), "Step 1 of 5 · photo optional")
+        XCTAssertEqual(ProfileImageCopy.stepLead(.private), "Add your private name and a clear photo of yourself to continue. People you’ve met will see both.")
+        XCTAssertEqual(ProfileImageCopy.stepProgress(.private), "Step 1 of 5 · photo required")
         XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 2 of 5 · optional")
         XCTAssertEqual(ProfileImageCopy.skip, "Skip for now")
         XCTAssertEqual(ProfileImageCopy.next(.private), "Continue")
@@ -422,9 +422,28 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertTrue(live.signupInterestsStep, "the interests step follows the backgrounds")
     }
 
-    func testLoggingInDoesNotOpenThePhotoSteps() async throws {
+    func testLoggingInWithAPrivatePhotoDoesNotOpenThePhotoSteps() async throws {
+        bridge.imageStatus["me"] = ["private": true, "private_key": "existing"]
         let live = session()
         try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        await live.refreshOwnProfileImages()
+        XCTAssertNil(live.signupPhotoStep)
+    }
+
+    func testLoggingInWithoutAPrivatePhotoOpensTheRequiredStep() async throws {
+        bridge.imageStatus["me"] = ["private": false]
+        let live = session()
+        try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        await waitUntil { live.signupPhotoStep == .private }
+        XCTAssertEqual(live.signupPhotoStep, .private)
+    }
+
+    func testLoggingInWithAPendingPrivatePhotoWaitsForIt() async throws {
+        bridge.imageStatus["me"] = ["private": false, "pending": true]
+        let live = session()
+        try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        await waitUntil { live.ownPrivateImagePending }
+        XCTAssertTrue(live.ownPrivateImagePending)
         XCTAssertNil(live.signupPhotoStep)
     }
 

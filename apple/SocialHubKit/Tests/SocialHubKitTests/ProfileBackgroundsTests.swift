@@ -196,7 +196,7 @@ final class ProfileBackgroundsTests: XCTestCase {
         XCTAssertEqual(ProfileBackgroundCopy.chooseAccessibility(.public), "Choose a public background")
         XCTAssertEqual(ProfileBackgroundCopy.repositionAccessibility(.private), "Reposition private background")
         XCTAssertEqual(ProfileBackgroundCopy.removeAccessibility(.public), "Remove public background")
-        XCTAssertEqual(ProfileBackgroundCopy.stepProgress, "Step 3 of 4 · optional")
+        XCTAssertEqual(ProfileBackgroundCopy.stepProgress, "Step 3 of 5 · optional")
         XCTAssertEqual(ProfileBackgroundCopy.stepNext(any: false), "Skip for now")
         XCTAssertEqual(ProfileBackgroundCopy.stepNext(any: true), "Continue")
         XCTAssertEqual(ProfileMediaKind.picture.title, "Profile pictures")

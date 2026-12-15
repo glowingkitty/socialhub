@@ -46,13 +46,12 @@ final class PrivateNameUITests: SocialHubUITestCase {
         }
         screens("-SHProfilePhotosStepPreview", "privateNamed", ready: "profile-image-preview", name: "profile-photos-step") { app in
             XCTAssertEqual(app.textFields["signup-private-name"].value as? String, "Christopher")
-            app.buttons["profile-photos-continue"].tap()
-            XCTAssertEqual(element(app, "preview-action").label, "continue")
+            XCTAssertFalse(app.buttons["profile-photos-continue"].isEnabled)
         }
         // Signing up after the guest phase: the name entered then is kept (30 Nov 2026).
         screens("-SHProfilePhotosStepPreview", "privateFromGuest", ready: "profile-image-preview", name: "profile-photos-step") { app in
             XCTAssertEqual(app.textFields["signup-private-name"].value as? String, "Marco")
-            XCTAssertTrue(text(app, containing: "Step 1 of 4 · photo optional").exists)
+            XCTAssertTrue(text(app, containing: "Step 1 of 5 · photo required").exists)
         }
         screens("-SHProfilePhotosStepPreview", "privateNameMissing", ready: "profile-image-preview", name: "profile-photos-step") { app in
             XCTAssertEqual(element(app, "signup-private-name-help").label, "Add the name you introduce yourself with.")

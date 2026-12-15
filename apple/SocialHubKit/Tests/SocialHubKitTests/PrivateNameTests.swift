@@ -14,7 +14,7 @@ final class PrivateNameTests: XCTestCase {
         XCTAssertEqual(PrivateName.placeholder, "e.g. Christopher")
         XCTAssertEqual(PrivateName.help, "How you introduce yourself. People you meet see it instead of your username. End-to-end encrypted.")
         XCTAssertEqual(PrivateName.stepTitle, "Introduce yourself")
-        XCTAssertEqual(PrivateName.stepProgress, "Step 1 of 4 · photo optional")
+        XCTAssertEqual(PrivateName.stepProgress, "Step 1 of 5 · photo required")
     }
 
     func testEditProfileSavesOnlyWhatChanged() {
