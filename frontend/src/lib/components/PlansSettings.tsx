@@ -289,7 +289,11 @@ export function PlansPage() {
     if (checkout || changed) window.history.replaceState(window.history.state, "", url);
     const load = checkout === "success" && session ? api.finish(session) : api.status();
     load.then((next) => {
-      if (!live || !next) return;
+      if (!live) return;
+      if (!next) {
+        setNotice({ kind: "error", text: t("settings.plansNoCatalog") });
+        return;
+      }
       setStatus(next);
       // The rest of the app (the upgrade sheet's gate) follows the fresh status.
       billingState.status = next;
