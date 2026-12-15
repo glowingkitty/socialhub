@@ -69,9 +69,11 @@ A successful uninstall was confirmed for the last earlier run. Those attempts gi
 latency, RAM or quality result. The A16 iPad and Apple Silicon Mac had no matched measurements
 in that earlier report.
 
-On 15 December, the Mac identified as an Apple M1 with 8 GiB. The temporary benchmark build
-is queued under its shared Xcode lock. New iPhone and Mac inference readings are pending. The
-TestFlight batch request and hosted Apple UI check are registered.
+On 15 December, the build Mac identified as an Apple M1 with 8 GiB. The temporary iPhone
+benchmark compiled, then signing the embedded llama.cpp framework failed with
+`errSecInternalComponent`. The app did not launch. A retry using the configured build signing
+keychain is queued behind the TestFlight release on the shared Xcode lock. The physical Mac
+benchmark and hosted Apple UI check are also queued.
 
 Web staging serves revision `4fea92cc2c92`. Verification includes the frontend suite
 (`E2B frontend passed 4fea92cc2c92 2m02s`), focused Chromium phone and laptop flows, and the
