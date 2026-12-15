@@ -686,7 +686,10 @@ impl<T: Transport> Client<T> {
         if again {
             summary["again"] = json!(true);
         }
-        ensure!(model != "apple" && call_summary_ok(&summary), "invalid_call_summary");
+        ensure!(
+            model != "apple" && call_summary_ok(&summary),
+            "invalid_call_summary"
+        );
         let body = json!({"text": "Call summary", "call_summary": summary});
         self.send_chat_body(chat_id, body)
     }

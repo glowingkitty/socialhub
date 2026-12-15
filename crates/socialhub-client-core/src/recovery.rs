@@ -114,7 +114,7 @@ pub fn password_problem(password: &str) -> Option<&'static str> {
         "contraseña",
         "socialhub",
     ];
-    let repeated = lower.chars().all(|c| Some(c) == lower.chars().next());
+    let repeated = lower.chars().all(|c| lower.starts_with(c));
     if lower.is_empty() || repeated || common.contains(&lower.as_str()) || common.contains(&stem) {
         return Some("password_too_common");
     }
@@ -149,7 +149,7 @@ fn backup_secrets(key: &[u8]) -> BackupSecrets {
     let id = backup_secret(key, b"socialhub backup code id v1");
     BackupSecrets {
         id: id[..16].iter().map(|byte| format!("{byte:02x}")).collect(),
-        proof: encoded(&backup_secret(key, b"socialhub backup code proof v1")),
+        proof: encoded(backup_secret(key, b"socialhub backup code proof v1")),
         wrapping_key: backup_secret(key, b"socialhub backup code wrapping key v1"),
     }
 }
