@@ -6,6 +6,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Private summaries: Settings > AI starts Off. Download a model and use Summarize on a long message. Switch models and tap Summarize again.
 - Message menu (fixed): hold a message. Only our menu opens (no system Copy/Share), it always fits on screen and scrolls if needed, long messages show a short faded preview. Copy is in the menu; Select text for part of it.
 - Plans (new): Settings > Billing: plan, usage, Plus/Pro/Max at App Store prices. On Free, Post or Create event opens Plus. Sandbox purchase, switch, Restore.
 - Last active (new): "Active today" or "this week" under a met person's name in 1:1 chats and profiles. Off: Settings > Privacy.
