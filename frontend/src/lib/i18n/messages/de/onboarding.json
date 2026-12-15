@@ -35,8 +35,8 @@
   "recoveredNote": "Du bist wieder drin. Dein alter Wiederherstellungsschlüssel funktioniert nicht mehr. Speichere jetzt den neuen.",
   "passwordsDontMatch": "Die Passwörter stimmen nicht überein.",
   "recoverTitle": "Konto wiederherstellen",
-  "recoverCodeSent": "Falls {email} ein Konto mit Wiederherstellungsschlüssel hat, haben wir einen 6-stelligen Code dorthin gesendet.",
-  "recoverIntro": "Nutze deinen gespeicherten Wiederherstellungsschlüssel, um wieder reinzukommen und ein neues Passwort zu wählen.",
+  "recoverCodeSent": "Wenn für {email} ein Konto besteht, haben wir einen sechsstelligen Code gesendet.",
+  "recoverIntro": "Wir schicken dir einen Code per E-Mail. Für deinen verschlüsselten Verlauf brauchst du auch deinen Wiederherstellungsschlüssel, einen Ersatzcode oder einen Passkey, der deine Schlüssel öffnen kann. Wenn du nichts davon hast, versuche es mit einem Gerät, auf dem du noch angemeldet bist.",
   "recoveryKey": "Wiederherstellungsschlüssel",
   "newPassword": "Neues Passwort",
   "repeatNewPassword": "Neues Passwort wiederholen",
@@ -120,5 +120,8 @@
   "changeEmailShort": "E-Mail ändern",
   "accountReady": "Dein Konto ist bereit.",
   "linkApprovedApp": "Bestätigt. Schließ die Verknüpfung dieses Geräts ab.",
-  "someoneNearby": "Jemand in der Nähe"
+  "someoneNearby": "Jemand in der Nähe",
+  "recoveryKeyOrBackupCode": "Wiederherstellungsschlüssel oder Ersatzcode",
+  "recoveryUnavailable": "Ohne Wiederherstellungsschlüssel, ungenutzten Ersatzcode, unterstützten Passkey oder ein Gerät mit deinen Schlüsseln lassen sich alte verschlüsselte Nachrichten nicht wiederherstellen.",
+  "recoverWithPasskey": "Mit einem Passkey zurücksetzen"
 }

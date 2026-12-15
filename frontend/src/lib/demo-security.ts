@@ -17,6 +17,7 @@ function sample(now = Date.now()): SecurityDevice[] {
 }
 const state = {
   devices: null as SecurityDevice[] | null, recovery: false, confirmedUntil: 0, passkeys: [] as SecurityPasskey[],
+  backupCount: 0,
   factor: "email" as SecondFactor, authenticator: false, pendingAuthenticator: false,
 };
 const confirmed = () => {
@@ -80,6 +81,17 @@ export const demoSecurity: SecurityBackend = {
   async removePasskey(id) {
     confirmed();
     state.passkeys = state.passkeys.filter((passkey) => passkey.id !== id);
+  },
+  async backupCodeCount() {
+    return state.backupCount;
+  },
+  async replaceBackupCodes() {
+    confirmed();
+    state.backupCount = 5;
+    return Array.from({ length: state.backupCount }, () => {
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(52)), (b) => KEY_ALPHABET[b % 32]).join("");
+      return "B-" + code.match(/.{1,4}/g)!.join("-");
+    });
   },
   async protection() {
     return {

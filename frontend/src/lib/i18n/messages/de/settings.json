@@ -298,5 +298,13 @@
   "passkeyRename": "Passkey umbenennen",
   "passkeyRemove": "Passkey entfernen",
   "passkeyRemoveNote": "Mit diesem Passkey kannst du dich nicht mehr bei SocialHub anmelden. Du kannst ihn auch aus deinem Passwortmanager entfernen.",
-  "lastPasskeyError": "Lege ein Passwort fest oder füge einen weiteren Passkey hinzu, bevor du diesen entfernst."
+  "lastPasskeyError": "Lege ein Passwort fest oder füge einen weiteren Passkey hinzu, bevor du diesen entfernst.",
+  "backupCodesTitle": "Ersatzcodes",
+  "backupCodesNote": "Jeder Code funktioniert einmal zusammen mit einem E-Mail-Code und öffnet deinen verschlüsselten Verlauf. Bewahre die Codes sicher auf.",
+  "backupCodesRemaining": "Ungenutzte Codes: {count, number}",
+  "backupCodesCreate": "Ersatzcodes erstellen",
+  "backupCodesReplace": "Ersatzcodes neu erstellen",
+  "backupCodesReplaceNote": "Dabei werden alle bisherigen Ersatzcodes ungültig.",
+  "backupCodesSave": "Speichere deine Ersatzcodes",
+  "backupCodesShownOnce": "Diese Codes werden nur einmal angezeigt. Kopiere sie vor dem Schließen an einen sicheren Ort."
 }

@@ -718,9 +718,29 @@ impl<T: Transport + Clone> Session<T> {
                 "/auth/recovery/email-code",
                 json!({"email":arg(args,"email")?}),
             )?,
+            "recover_passkey_options" => self.client.reset_passkey_options(
+                arg(args, "email")?, arg(args, "verification_id")?, arg(args, "code")?,
+            )?,
+            "recover_passkey_finish" => {
+                let email = arg(args, "email")?.trim().to_lowercase();
+                self.fresh()?;
+                self.client.recover_with_passkey(
+                    &email, arg(args, "challenge_id")?, &args["credential"],
+                    arg(args, "prf")?, arg(args, "password")?,
+                )?;
+                self.finish_device()?
+            }
             "recover" => {
                 let email = arg(args, "email")?.trim().to_lowercase();
                 self.fresh()?;
+                let recovery_key = arg(args, "recovery_key")?;
+                if socialhub_client_core::recovery::is_backup_code(recovery_key) {
+                    self.client.recover_with_backup_code(
+                        &email, arg(args, "verification_id")?, arg(args, "code")?,
+                        recovery_key, arg(args, "password")?,
+                    )?;
+                    return self.finish_device();
+                }
                 let material = self.client.fetch_key_material(
                     &email,
                     arg(args, "verification_id")?,
@@ -810,6 +830,8 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.change_password(&password))?
             }
             "recovery_prompt_claim" => self.authed(|c| c.claim_recovery_prompt())?,
+            "backup_code_count" => self.authed(|c| c.backup_code_count())?,
+            "backup_codes_replace" => self.authed(|c| c.replace_backup_codes())?,
             "recovery_status" => {
                 self.signed_in()?;
                 self.client.recovery_status()

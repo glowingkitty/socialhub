@@ -5,6 +5,7 @@
 use crate::{crypto, decoded, encoded, purpose, Client, Transport};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -74,6 +75,37 @@ pub fn unwrap(wrapper: &Value, key: &[u8], account_id: &Value) -> Result<Value> 
     .map_err(|_| anyhow::anyhow!("wrong_recovery_key"))?;
     Ok(plain["plaintext"].clone())
 }
+const BACKUP_CODE_PREFIX: &str = "B-";
+const BACKUP_BATCH_SIZE: usize = 5;
+
+fn backup_secret(key: &[u8], purpose: &[u8]) -> [u8; 32] {
+    let mut hash = Sha256::new();
+    hash.update(purpose);
+    hash.update(key);
+    hash.finalize().into()
+}
+
+struct BackupSecrets {
+    id: String,
+    proof: String,
+    wrapping_key: [u8; 32],
+}
+
+fn backup_secrets(key: &[u8]) -> BackupSecrets {
+    let id = backup_secret(key, b"socialhub backup code id v1");
+    BackupSecrets {
+        id: id[..16].iter().map(|byte| format!("{byte:02x}")).collect(),
+        proof: encoded(&backup_secret(key, b"socialhub backup code proof v1")),
+        wrapping_key: backup_secret(key, b"socialhub backup code wrapping key v1"),
+    }
+}
+
+pub fn is_backup_code(code: &str) -> bool {
+    code.trim()
+        .get(..2)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(BACKUP_CODE_PREFIX))
+}
+
 /// Passwords protect a wrapper the server can hand to anyone who knows the email address, so
 /// they must resist offline guessing. Length is the one rule every client enforces.
 pub fn check_password(password: &str) -> Result<()> {
@@ -105,6 +137,138 @@ impl<T: Transport> Client<T> {
     }
     pub fn claim_recovery_prompt(&mut self) -> Result<Value> {
         self.post_json("/me/security/recovery-prompt", json!({}))
+    }
+
+    pub fn backup_code_count(&mut self) -> Result<Value> {
+        self.get("/me/security/backup-codes")
+    }
+
+    /// The five clear codes live only in this response to the device that generated them.
+    pub fn replace_backup_codes(&mut self) -> Result<Value> {
+        let mut clear = Vec::with_capacity(BACKUP_BATCH_SIZE);
+        let mut sealed = Vec::with_capacity(BACKUP_BATCH_SIZE);
+        for _ in 0..BACKUP_BATCH_SIZE {
+            let code = decoded(&crypto(json!({}), "random_key")?["key"])?;
+            let secrets = backup_secrets(&code);
+            sealed.push(json!({
+                "id":secrets.id,
+                "verifier":secrets.proof,
+                "wrapper":wrap(&self.master, &secrets.wrapping_key, &self.account["id"])?,
+            }));
+            clear.push(format!("{BACKUP_CODE_PREFIX}{}", format_key(&code)));
+        }
+        let result = self.call(
+            "PUT",
+            "/me/security/backup-codes",
+            Some(json!({"codes":sealed})),
+            BTreeMap::new(),
+        )?;
+        Ok(json!({"codes":clear,"count":result["count"]}))
+    }
+
+    pub fn recover_with_backup_code(
+        &mut self,
+        email: &str,
+        verification_id: &str,
+        email_code: &str,
+        backup_code: &str,
+        new_password: &str,
+    ) -> Result<Value> {
+        check_password(new_password)?;
+        ensure!(is_backup_code(backup_code), "invalid_backup_code");
+        let key = parse_key(&backup_code.trim()[2..]).context("invalid_backup_code")?;
+        let secrets = backup_secrets(&key);
+        let material = self.post_json(
+            "/auth/recovery/backup",
+            json!({
+                "email":email, "verification_id":verification_id, "code":email_code,
+                "backup_id":secrets.id,"proof":secrets.proof,
+            }),
+        )?;
+        let master = unwrap(
+            &material["wrapper"],
+            &secrets.wrapping_key,
+            &material["bundle"]["account_id"],
+        )?;
+        self.finish_password_reset(email, &material, &master, new_password)
+    }
+
+    pub fn reset_passkey_options(
+        &mut self,
+        email: &str,
+        verification_id: &str,
+        code: &str,
+    ) -> Result<Value> {
+        self.post_json(
+            "/auth/recovery/passkey/options",
+            json!({
+                "email":email,"verification_id":verification_id,"code":code,
+            }),
+        )
+    }
+
+    pub fn recover_with_passkey(
+        &mut self,
+        email: &str,
+        challenge_id: &str,
+        credential: &Value,
+        prf: &str,
+        new_password: &str,
+    ) -> Result<Value> {
+        check_password(new_password)?;
+        let material = self.post_json(
+            "/auth/recovery/passkey/finish",
+            json!({
+                "challenge_id":challenge_id,"credential":credential,
+            }),
+        )?;
+        let master = crypto(
+            json!({
+                "prf":prf,"wrapper":material["wrapper"],
+                "context":purpose("master",json!({"account_id":material["bundle"]["account_id"]})),
+            }),
+            "prf_unwrap",
+        )
+        .context("passkey_prf_mismatch")?["key"]
+            .clone();
+        self.finish_password_reset(email, &material, &master, new_password)
+    }
+
+    fn finish_password_reset(
+        &mut self,
+        email: &str,
+        material: &Value,
+        master: &Value,
+        new_password: &str,
+    ) -> Result<Value> {
+        let bundle = &material["bundle"];
+        self.unlock(bundle, None, Some(master))?;
+        let wrapped = crypto(
+            json!({
+                "key":master, "password":new_password,
+                "context":purpose("master",json!({"account_id":bundle["account_id"]})),
+            }),
+            "password_wrap_with_proof",
+        )?;
+        let signed = purpose(
+            "password-reset",
+            json!({
+                "challenge_id":material["challenge_id"],"account_id":bundle["account_id"],
+                "wrapper":wrapped["wrapper"], "password_verifier":wrapped["proof"],
+            }),
+        );
+        let signature = self.sign(&signed, true)?;
+        let result = self.post_json(
+            "/auth/recovery/complete",
+            json!({
+                "challenge_id":signed["challenge_id"], "wrapper":signed["wrapper"],
+                "password_verifier":signed["password_verifier"], "signature":signature,
+            }),
+        )?;
+        self.bundle = result["bundle"].clone();
+        self.accept_login(&result, email)?;
+        self.persist()?;
+        Ok(result)
     }
 
     /// Create (or replace) the recovery key. Returns the only copy: it is never stored locally.

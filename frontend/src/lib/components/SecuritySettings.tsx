@@ -162,6 +162,8 @@ type Dialog =
   | { kind: "sign-out"; device: SecurityDevice }
   | { kind: "sign-out-others" }
   | { kind: "password" }
+  | { kind: "backup-replace" }
+  | { kind: "backup-codes"; codes: string[] }
   | { kind: "passkey-rename" | "passkey-remove"; key: SecurityPasskey; label: string }
   | { kind: "recovery-key"; key: string }
   | null;
@@ -175,6 +177,7 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
   const account = mode !== "guest" && !!security;
   const [devices, setDevices] = useState<SecurityDevice[] | null>(null);
   const [passkeys, setPasskeys] = useState<SecurityPasskey[]>([]);
+  const [backupCount, setBackupCount] = useState<number | null>(null);
   const [recovery, setRecovery] = useState<boolean | null>(null);
   const [protection, setProtection] = useState<AccountProtection | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -186,7 +189,10 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
   async function refresh() {
     if (!account) return;
     try {
-      const [list, hasKey, state, keys] = await Promise.all([security!.devices(), security!.recoveryKey(), security!.protection(), security!.passkeys()]);
+      const [list, hasKey, state, keys, count] = await Promise.all([
+        security!.devices(), security!.recoveryKey(), security!.protection(), security!.passkeys(), security!.backupCodeCount(),
+      ]);
+      setBackupCount(count);
       setPasskeys(keys);
       setDevices(list);
       setRecovery(hasKey);
@@ -209,6 +215,15 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function generateBackupCodes() {
+    setDialog(null);
+    void guarded(async () => {
+      const codes = await security!.replaceBackupCodes();
+      setBackupCount(codes.length);
+      setDialog({ kind: "backup-codes", codes });
+    });
   }
 
   const others = devices?.filter((device) => !device.current) ?? [];
@@ -285,6 +300,15 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
             })}>{COPY.recoveryRemove}</button> : null}
           </div>
         </section>
+        <section aria-labelledby="security-backup-title">
+          <h3 id="security-backup-title">{t("settings.backupCodesTitle")}</h3>
+          <p className="note">{t("settings.backupCodesNote")}</p>
+          {backupCount !== null ? <p className="note">{t("settings.backupCodesRemaining", { count: backupCount })}</p> : null}
+          <button type="button" className="button outline" disabled={busy || backupCount === null}
+            onClick={() => backupCount ? setDialog({ kind: "backup-replace" }) : generateBackupCodes()}>
+            {t(backupCount ? "settings.backupCodesReplace" : "settings.backupCodesCreate")}
+          </button>
+        </section>
         <section aria-labelledby="security-alerts-title">
           <h3 id="security-alerts-title">{COPY.alertsTitle}</h3>
           <p className="note">{COPY.alertsNote}</p>
@@ -310,6 +334,29 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
                 await refresh();
               });
             }}>{COPY.signOut}</button>
+          </div>
+        </Modal>
+      ) : null}
+      {dialog?.kind === "backup-replace" ? (
+        <Modal className="privacy-dialog" aria-label={t("settings.backupCodesReplace")} onClose={() => setDialog(null)}>
+          <h2>{t("settings.backupCodesReplace")}</h2>
+          <p>{t("settings.backupCodesReplaceNote")}</p>
+          <div className="privacy-actions">
+            <button type="button" className="button outline" onClick={() => setDialog(null)}>{t("common.cancel")}</button>
+            <button type="button" className="button primary" onClick={generateBackupCodes}>{t("settings.backupCodesReplace")}</button>
+          </div>
+        </Modal>
+      ) : null}
+      {dialog?.kind === "backup-codes" ? (
+        <Modal className="privacy-dialog" aria-label={t("settings.backupCodesSave")} onClose={() => setDialog(null)}>
+          <h2>{t("settings.backupCodesSave")}</h2>
+          <p>{t("settings.backupCodesShownOnce")}</p>
+          <ul className="security-backup-codes">{dialog.codes.map((code) => <li key={code}><code>{code}</code></li>)}</ul>
+          <div className="privacy-actions">
+            <button type="button" className="button outline" onClick={() => {
+              void navigator.clipboard.writeText(dialog.codes.join("\n")).catch(() => setStatus(t("common.errorGeneric")));
+            }}>{t("common.copy")}</button>
+            <button type="button" className="button primary" onClick={() => setDialog(null)}>{t("common.done")}</button>
           </div>
         </Modal>
       ) : null}

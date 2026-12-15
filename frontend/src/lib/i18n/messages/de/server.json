@@ -86,5 +86,7 @@
   "monthShort12": "Dez.",
   "monthLong12": "Dezember",
   "pushPhotoConfirmation": "Sieht die Person auf diesem Foto so aus wie in echt?",
-  "securityPasskeyRemoved": "Ein Passkey wurde aus deinem Konto entfernt: {device}, {time}. Warst du das nicht? Öffne Einstellungen > Sicherheit."
+  "securityPasskeyRemoved": "Ein Passkey wurde aus deinem Konto entfernt: {device}, {time}. Warst du das nicht? Öffne Einstellungen > Sicherheit.",
+  "securityBackupCodesChanged": "Deine Ersatzcodes wurden ersetzt: {device}, {time}. Warst du das nicht? Öffne Einstellungen > Sicherheit.",
+  "securityBackupCodeUsed": "Dein Passwort wurde mit einem Ersatzcode zurückgesetzt: {device}, {time}. Warst du das nicht? Öffne Einstellungen > Sicherheit."
 }

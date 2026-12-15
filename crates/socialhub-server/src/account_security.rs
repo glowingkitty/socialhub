@@ -171,7 +171,7 @@ pub async fn issue(
     let verified_login = login != Login::Renew;
     let recent_factor = matches!(
         login,
-        Login::Signup | Login::Strong("email_code" | "authenticator" | "passkey")
+        Login::Signup | Login::Strong("email_code" | "authenticator" | "passkey" | "backup_code")
     );
     let gated: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM account_device_gate WHERE account_id=$1)")
@@ -612,6 +612,8 @@ pub enum Alert {
     PasswordChanged,
     PasskeyAdded,
     PasskeyRemoved,
+    BackupCodesChanged,
+    BackupCodeUsed,
     RecoveryKeyChanged,
     RecoveryKeyRemoved,
     RecoveryKeyUsed,
@@ -627,6 +629,8 @@ impl Alert {
             Alert::PasswordChanged => "password_changed",
             Alert::PasskeyAdded => "passkey_added",
             Alert::PasskeyRemoved => "passkey_removed",
+            Alert::BackupCodesChanged => "backup_codes_changed",
+            Alert::BackupCodeUsed => "backup_code_used",
             Alert::RecoveryKeyChanged => "recovery_key_changed",
             Alert::RecoveryKeyRemoved => "recovery_key_removed",
             Alert::RecoveryKeyUsed => "recovery_key_used",
@@ -658,6 +662,8 @@ pub fn text(
         Alert::PasswordChanged => "server.securityPasswordChanged",
         Alert::PasskeyAdded => "server.securityPasskeyAdded",
         Alert::PasskeyRemoved => "server.securityPasskeyRemoved",
+        Alert::BackupCodesChanged => "server.securityBackupCodesChanged",
+        Alert::BackupCodeUsed => "server.securityBackupCodeUsed",
         Alert::RecoveryKeyChanged => "server.securityRecoveryKeyChanged",
         Alert::RecoveryKeyRemoved => "server.securityRecoveryKeyRemoved",
         Alert::RecoveryKeyUsed => "server.securityRecoveryKeyUsed",

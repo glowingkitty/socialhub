@@ -35,8 +35,8 @@
   "recoveredNote": "You’re back in. Your old recovery key no longer works. Save the new one now.",
   "passwordsDontMatch": "The passwords don’t match.",
   "recoverTitle": "Recover your account",
-  "recoverCodeSent": "If {email} has an account with a recovery key, we sent it a 6-digit code.",
-  "recoverIntro": "Use the recovery key you saved to get back in and choose a new password.",
+  "recoverCodeSent": "If {email} has an account, we sent a 6-digit code.",
+  "recoverIntro": "We’ll email you a code. To restore encrypted history you’ll also need your saved recovery key, a backup code, or a passkey that can unlock your keys. If you have none of these, try a device that’s still signed in.",
   "recoveryKey": "Recovery key",
   "newPassword": "New password",
   "repeatNewPassword": "Repeat new password",
@@ -120,5 +120,8 @@
   "changeEmailShort": "Change email",
   "accountReady": "Your account is ready.",
   "linkApprovedApp": "Approved. Finish linking this device.",
-  "someoneNearby": "Someone nearby"
+  "someoneNearby": "Someone nearby",
+  "recoveryKeyOrBackupCode": "Recovery key or backup code",
+  "recoveryUnavailable": "Without a recovery key, an unused backup code, a supported passkey, or a device that still holds your keys, old encrypted messages can’t be restored.",
+  "recoverWithPasskey": "Reset with a passkey"
 }

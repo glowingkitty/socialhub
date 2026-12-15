@@ -436,3 +436,75 @@ fn recovery_email_codes_are_purpose_bound_even_without_a_recovery_key() {
         "invalid_verification",
     );
 }
+
+#[test]
+fn backup_code_requires_email_preserves_the_master_and_is_consumed_on_reset() {
+    let s = System::configured(|settings| settings.allow_development_fixtures = false);
+    let mut owner = s.user("backup_reset", false);
+    let email = address(&owner);
+    let codes = owner.replace_backup_codes().unwrap();
+    let code = codes["codes"][0].as_str().unwrap();
+    assert_eq!(owner.backup_code_count().unwrap()["count"], 5);
+    let verification = |client: &mut Sdk| {
+        let issued = client
+            .post_json("/auth/recovery/email-code", json!({"email":email}))
+            .unwrap();
+        let id = issued["verification_id"].as_str().unwrap().to_owned();
+        let code = mailbox_code(&id);
+        (id, code)
+    };
+
+    let mut fresh = s.client();
+    let (vid, email_code) = verification(&mut fresh);
+    fail(
+        fresh.recover_with_backup_code(&email, &vid, "000000x", code, "new private password 2026"),
+        "invalid_request",
+    );
+    fail(
+        fresh.fetch_key_material(&email, &vid, &email_code),
+        "no_recovery_key",
+    );
+
+    // A purpose-bound fresh email code and the independent saved code authorize the reset.
+    let (vid, email_code) = verification(&mut fresh);
+    fresh
+        .recover_with_backup_code(&email, &vid, &email_code, code, "new private password 2026")
+        .unwrap();
+    assert_eq!(fresh.master, owner.master);
+    assert_eq!(
+        fresh.bundle["auth_public_key"],
+        owner.bundle["auth_public_key"]
+    );
+    assert_eq!(fresh.backup_code_count().unwrap()["count"], 4);
+
+    let (vid, email_code) = verification(&mut fresh);
+    fail(
+        s.client().recover_with_backup_code(
+            &email,
+            &vid,
+            &email_code,
+            code,
+            "different private password 2026",
+        ),
+        "invalid_backup_code",
+    );
+    let next = fresh.replace_backup_codes().unwrap();
+    assert_eq!(next["count"], 5);
+    let old_unused = codes["codes"][1].as_str().unwrap();
+    fail(
+        s.client().recover_with_backup_code(
+            &email,
+            &vid,
+            &email_code,
+            old_unused,
+            "different private password 2026",
+        ),
+        "invalid_backup_code",
+    );
+    assert_eq!(
+        s.client()
+            .password_login(&email, "new private password 2026")
+            .unwrap()["step"],
+        "email_code"
+    );
+}

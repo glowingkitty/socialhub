@@ -26,3 +26,10 @@
 .security-select select { min-height: 36px; border-radius: 10px; padding: 4px 8px; }
 .security-pin { display: grid; gap: 10px; }
 .security-key code { display: block; font-size: .95rem; line-height: 1.6; word-break: break-all; padding: 10px 12px; border-radius: 12px; background: var(--surface-soft, var(--line)); }
+
+.security-backup-codes {
+  display: grid;
+  gap: 8px;
+  padding-inline-start: 1.25rem;
+  overflow-wrap: anywhere;
+}

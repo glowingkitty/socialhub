@@ -1741,6 +1741,7 @@ export interface MessageParams {
   "errors.invalidAccount": undefined;
   "errors.invalidAccounts": undefined;
   "errors.invalidAuthenticatorCode": undefined;
+  "errors.invalidBackupCode": undefined;
   "errors.invalidCredentials": undefined;
   "errors.invalidEmail": undefined;
   "errors.invalidGroupName": undefined;
@@ -1759,6 +1760,7 @@ export interface MessageParams {
   "errors.loginExpired": undefined;
   "errors.messageRateLimited": undefined;
   "errors.messageTooLarge": undefined;
+  "errors.noRecoveryPasskey": undefined;
   "errors.ownConnectionCode": undefined;
   "errors.ownConnectionCodeScan": undefined;
   "errors.pairingNeedsLink": undefined;
@@ -1793,6 +1795,7 @@ export interface MessageParams {
   "errors.recoveryFailed": undefined;
   "errors.registrationRateLimited": undefined;
   "errors.removedFromGroup": { "title": string | number };
+  "errors.resetExpired": undefined;
   "errors.savedSessionUnavailable": undefined;
   "errors.scanExpired": undefined;
   "errors.scanFailed": undefined;
@@ -3458,8 +3461,11 @@ export interface MessageParams {
   "onboarding.recoverCodeSent": { "email": string | number };
   "onboarding.recoverIntro": undefined;
   "onboarding.recoverTitle": undefined;
+  "onboarding.recoverWithPasskey": undefined;
   "onboarding.recoveredNote": undefined;
   "onboarding.recoveryKey": undefined;
+  "onboarding.recoveryKeyOrBackupCode": undefined;
+  "onboarding.recoveryUnavailable": undefined;
   "onboarding.removeCloseFriend": { "username": string | number };
   "onboarding.repeatNewPassword": undefined;
   "onboarding.requestSent": { "username": string | number };
@@ -4908,6 +4914,8 @@ export interface MessageParams {
   "server.restrictionPublicPause": undefined;
   "server.restrictionReview": undefined;
   "server.restrictionSuspended": undefined;
+  "server.securityBackupCodeUsed": { "device": string | number; "time": string | number };
+  "server.securityBackupCodesChanged": { "device": string | number; "time": string | number };
   "server.securityKeyRelease": { "device": string | number; "time": string | number };
   "server.securityKeyReleaseAuthenticator": { "device": string | number; "time": string | number };
   "server.securityKeyReleaseEmailCode": { "device": string | number; "time": string | number };
@@ -4949,6 +4957,14 @@ export interface MessageParams {
   "settings.autoDownloadType": undefined;
   "settings.backToAccount": undefined;
   "settings.backToSettings": undefined;
+  "settings.backupCodesCreate": undefined;
+  "settings.backupCodesNote": undefined;
+  "settings.backupCodesRemaining": { "count": number };
+  "settings.backupCodesReplace": undefined;
+  "settings.backupCodesReplaceNote": undefined;
+  "settings.backupCodesSave": undefined;
+  "settings.backupCodesShownOnce": undefined;
+  "settings.backupCodesTitle": undefined;
   "settings.backups": undefined;
   "settings.bigFileNote": undefined;
   "settings.byChat": undefined;

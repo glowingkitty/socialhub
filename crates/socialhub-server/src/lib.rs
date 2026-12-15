@@ -47,6 +47,7 @@ pub mod notices;
 pub mod notifications;
 pub mod pairing;
 pub mod passkeys;
+mod password_reset;
 mod photo_app_attest;
 mod photo_confirmation;
 mod post_polls;
@@ -135,6 +136,7 @@ pub fn app(state: AppState) -> Router {
         .merge(calls::router())
         .merge(pairing::router())
         .merge(passkeys::router())
+        .merge(password_reset::router())
         .merge(authenticator::router())
         .merge(login::router())
         .merge(privacy::router())

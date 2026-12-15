@@ -298,5 +298,13 @@
   "passkeyRename": "Rename passkey",
   "passkeyRemove": "Remove passkey",
   "passkeyRemoveNote": "This passkey will no longer sign in to SocialHub. You can also remove it from your password manager.",
-  "lastPasskeyError": "Set a password or add another passkey before removing this one."
+  "lastPasskeyError": "Set a password or add another passkey before removing this one.",
+  "backupCodesTitle": "Backup codes",
+  "backupCodesNote": "Each code works once with an email code and unlocks your encrypted history. Store them somewhere safe.",
+  "backupCodesRemaining": "Unused codes: {count, number}",
+  "backupCodesCreate": "Generate backup codes",
+  "backupCodesReplace": "Regenerate backup codes",
+  "backupCodesReplaceNote": "Regenerating disables all previously issued backup codes.",
+  "backupCodesSave": "Save your backup codes",
+  "backupCodesShownOnce": "These codes are shown once. Copy them to a safe place before closing."
 }

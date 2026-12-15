@@ -110,5 +110,8 @@
   "planHorizon": "Your plan lets you plan events up to {days} days ahead.",
   "quotaStorage": "Your storage is full. Delete something or choose a bigger plan.",
   "quotaProfileChecks": "You've used this month's profile photo checks.",
-  "subscriptionOfAnotherAccount": "This App Store subscription belongs to another account."
+  "subscriptionOfAnotherAccount": "This App Store subscription belongs to another account.",
+  "invalidBackupCode": "That backup code is invalid or has already been used.",
+  "resetExpired": "This reset expired or your security settings changed. Request a new email code.",
+  "noRecoveryPasskey": "This account has no recovery passkey. Try a recovery key or backup code."
 }

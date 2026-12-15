@@ -1751,6 +1751,35 @@ jAGGiQIwHFj+dJZYUJR786osByBelJYsVZd2GbHQu209b5RCmGQ21gpSAk9QZW4B
 -----END CERTIFICATE-----
 "#;
 
+const RECOVERY_ASSERTION: &str = "password-reset-passkey";
+
+pub(crate) async fn reset_options(s: &AppState, account: &Account) -> Result<Value> {
+    let keys: Vec<Passkey> = sqlx::query_as(
+        "SELECT * FROM passkeys WHERE account_id=$1 AND verified AND wrapper IS NOT NULL",
+    )
+    .bind(&account.id)
+    .fetch_all(&s.pool)
+    .await?;
+    if keys.is_empty() {
+        return Err(ApiError::new(409, "no_recovery_passkey"));
+    }
+    auth_options_for_keys(s, account, &keys, RECOVERY_ASSERTION).await
+}
+
+pub(crate) async fn reset_assertion(
+    conn: &mut PgConnection,
+    body: &Value,
+    settings: &Settings,
+) -> Result<(Account, String, Value)> {
+    let (key, account) = authenticate(conn, body, RECOVERY_ASSERTION, settings).await?;
+    let wrapper = key
+        .wrapper
+        .filter(Value::is_object)
+        .filter(|_| key.verified)
+        .ok_or_else(fail)?;
+    Ok((account, key.id, wrapper))
+}
+
 /// Re-authentication with an existing passkey (account deletion): options for the account's
 /// verified passkey, or `None` when it has none.
 pub(crate) async fn reauth_options(

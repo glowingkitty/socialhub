@@ -1033,6 +1033,8 @@ export interface SecurityBackend {
   passkeys(): Promise<SecurityPasskey[]>;
   renamePasskey(id: string, name: string): Promise<void>;
   removePasskey(id: string): Promise<void>;
+  backupCodeCount(): Promise<number>;
+  replaceBackupCodes(): Promise<string[]>;
   /** Account protection (docs/specs/login.md): the second step, passkeys, recovery key. */
   protection(): Promise<AccountProtection>;
   /** `off` needs a recent re-authentication and the password (checked on this device). */
