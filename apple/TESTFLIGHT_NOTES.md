@@ -1,3 +1,5 @@
+Share a PDF from another app. Check that the preview counts one file, then send it to two chats and confirm both receive the PDF without the source link. Try New post, a web page as New event, and Retry after reconnecting.
+
 # TestFlight "What to Test" — SocialHub 0.2.0
 
 Paste the text between the markers into App Store Connect > TestFlight > the build > "Test

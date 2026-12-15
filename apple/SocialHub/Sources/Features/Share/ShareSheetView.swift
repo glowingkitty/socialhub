@@ -136,6 +136,11 @@ struct ShareSheetView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     preview
+                    if share.isEventPage && !guest {
+                        Label(L10n.ShareIn.eventPage, systemImage: "calendar")
+                            .font(.lexend(12.8, .semibold)).foregroundStyle(theme.accent)
+                            .accessibilityIdentifier("share-event-page")
+                    }
                     if let blocked = blockedMessage {
                         Text(blocked).font(.lexend(15.2)).foregroundStyle(theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
@@ -183,10 +188,7 @@ struct ShareSheetView: View {
                     }
                     Text(L10n.ShareIn.items(count: share.itemCount))
                         .font(.lexend(12.8)).foregroundStyle(theme.muted)
-                    if share.isEventPage && !guest {
-                        Text(L10n.ShareIn.eventPage).font(.lexend(12.8, .semibold)).foregroundStyle(theme.accent)
-                            .accessibilityIdentifier("share-event-page")
-                    }
+
                 }
                 Spacer(minLength: 0)
             }

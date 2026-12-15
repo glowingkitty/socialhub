@@ -147,36 +147,22 @@ algorithms with France excluded. The release verifies the key in all three signe
 App Store Connect manages the distribution territories. For French App Store distribution,
 upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
-## Share Extension (13 Dec 2026)
+## Share Extension
 
-"SocialHub" in the system share sheet on iPhone, iPad and Mac (`SocialHubShare`, `SocialHubShare_macOS`;
-docs/specs/share-extension.md). Links (with the page title), text, photos, videos, PDFs and other files go
-to a chat (one list of 1:1 chats, groups and community channels, most recent message first, search on top;
-once a chat is chosen, message field, microphone and Send pinned at the bottom), a new post (composer prefilled) or a new event (links; event platforms are offered first; title,
-date and place read from the page on this device, checked by the person before saving).
+The iPhone, iPad and Mac share sheet accepts web pages, text and files. It previews PDFs
+and photos, shows file sizes, and sends independently to the selected chats. A file suppresses
+the sharing app's URL. The sheet offers a compact post composer and, for web pages, an event
+form with MapKit place search. The system extension omits the microphone.
 
-- Hand-over, not sending in the extension: the extension seals the share with the share key (shared
-  Keychain group) into the App Group (`ShareInbox`) and opens `socialhub://share/<id>`; the app sends it
-  through the normal encrypted send and upload queue. Fallback: a local notification, and the app takes
-  pending shares whenever it becomes active. Shares expire after 24 hours; sign-out deletes all.
-- App Groups: iOS reuses the registered `group.dev.socialhub.app.notifications`; macOS uses the
-  team-prefixed `<TEAM>.dev.socialhub.share`. New App ID `dev.socialhub.app.share` (automatic signing).
-- Direct share: chats you send in are donated as `INSendMessageIntent` (1:1 connections, groups and
-  community channels) and the extension declares `IntentsSupported`, so they appear in the share sheet's
-  top row (iPhone and iPad; the Mac has no such row).
-- App lock on: the extension gets no chat names (chat list empty); post and event still work.
-- Owner feedback round (14 Dec 2026): chat pictures are small JPEGs the app seals with the chat list (300
-  most recent); a voice message is recorded in the extension (`ShareVoiceRecorder`, AAC into the share's
-  folder) and sent by the app; a shared link goes as its own message with a card built on this device
-  (sharing app's title and preview image, then LinkPresentation and the core reader; `LinkCardBuilder`),
-  now with an optional description.
-- Tests: kit `ShareIntakeTests`, `EventPageMetadataTests`; UI `ShareSheetUITests` (in-app sheet with
-  `-SHShareFixture link|event|photo|text|file`). The system share sheet itself (Safari, Photos, Files) is a
-  manual check on a physical device.
-- Parity: the web uses the PWA share target with the same sheet. Differences: the web can't read another
-  site's event page (CORS), so it prefills only the link and the shared title; for the same reason web link
-  cards from shares usually have the shared title and domain only (no picture or description; relay
-  proposal in docs/reports/link-previews.md); the web has no direct-share row; Safari has no share target.
+The extension seals the queued share in the App Group and stages encrypted background uploads
+when file preparation fits in the extension. The app finishes delivery through the shared Rust
+core. Its chat journal remains the only writer of MLS state. See the [share extension
+specification](../docs/specs/share-extension.md) for transfer, retry and sign-out behavior.
+
+The browser uses the same recipient selection and PDF preview. Browser CORS limits cross-site event
+and link previews. Apple uses MapKit and OS date controls, and iOS offers direct-share suggestions.
+The browser's microphone is available when supported. The Apple system extension suppresses it
+because recording could not start reliably there.
 
 ## Widgets (14 Dec 2026)
 
@@ -4322,6 +4308,13 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
   metadata and the signed-in create-and-save request.
 
 ## Pending web changes
+
+- Share Extension system coverage still needs a TestFlight check with a synthetic PDF from a
+  separate host app, the network interrupted after enqueue, and the Retry action. Record the
+  extension's peak footprint and available margin. The matching fixture states are
+  `share-sheet-pdf` and `share-sheet-pdf-multiple`. Real photo and video transfers still use the
+  containing app's media preparation. A browser page can only finish its sends while it stays open.
+
 
 - Connected profiles center Message between Call and Met, show one relationship glyph, and place
   profile view controls in the page beneath the section tabs on web and Apple. The tabs fit when
