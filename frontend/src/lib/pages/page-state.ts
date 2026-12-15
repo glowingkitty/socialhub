@@ -1,4 +1,4 @@
-import { easeInOut, fadeDuration, freezeClone, pageDuration, reducedMotion, takeMotionHint } from "#lib/motion";
+import { easeInOut, easeOut, fadeDuration, freezeClone, pageDuration, reducedMotion, smallDuration, takeMotionHint } from "#lib/motion";
 import { swipingBack } from "#lib/edge-swipe";
 import {
   useCallback,
@@ -98,6 +98,10 @@ export function usePaneMotion(
     assignment.current?.(node ?? undefined);
     if (node) {
       const crossfade = takeMotionHint() === "crossfade";
+      // Bring the first messages into view early while the chat panel completes its slide.
+      const opening = node.classList.contains("chat-pane")
+        ? { duration: smallDuration, easing: easeOut }
+        : { duration: pageDuration, easing: easeInOut };
       const returning = closingDepth.current > (Number(node.dataset.panelDepth) || 1);
       if (swiped) closingDepth.current = 0;
       const animation = swiped ? undefined : reducedMotion()
@@ -106,7 +110,7 @@ export function usePaneMotion(
           ? node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pageDuration, easing: easeInOut })
           : returning ? undefined : node.animate(
               [{ transform: `translateX(${slideDistance(node)})` }, { transform: "translateX(0)" }],
-              { duration: pageDuration, easing: easeInOut },
+              opening,
             );
       // Geometry-dependent helpers (scroll-edge fades) re-measure once the pane is in place.
       animation?.finished.then(
