@@ -22,6 +22,7 @@ test('@phone contact invite from an imported entry requires consent, links the s
   test.setTimeout(240_000);
   const owner = account('inviteowner');
   const recipient = account('invitefriend');
+  await page.context().route('https://wa.me/**', (route) => route.fulfill({ status: 204 }));
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.addInitScript(() => { window.open = () => null; });
   await signUp(page, owner);

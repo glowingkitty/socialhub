@@ -224,10 +224,10 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 - Contact invites use the shared Rust core and the same API as web. `InviteLinksTests`,
   `LiveSessionTests`, `InviteLinksUITests`, and `ContactInviteUITests` cover fragment links, channel addresses, separate
-  inspection and redemption, the imported-contact chooser, and the consent and connected screens.
+  inspection and redemption, the About messenger taps, and the consent and connected screens.
   Named references are `contact-invite-messengers`, `contact-invite-consent`, and
-  `contact-invite-connected`. The share button opens the OS share sheet on iPhone, iPad and Mac.
-  Browsers without a system share sheet copy the invite. This is the share-sheet platform exception.
+  `contact-invite-connected`. The Apple app uses the system pasteboard and opens the chat through the OS.
+  The web app uses the browser clipboard API and external links.
 
 ### Password recovery and security settings
 

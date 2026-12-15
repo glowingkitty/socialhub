@@ -3458,10 +3458,12 @@ mod tests {
             "contact"
         );
         assert_eq!(c.contacts_pending(), 0);
+        assert_eq!(c.contact_show(&imported).unwrap()["imported"], true);
 
         let existing = c
             .contact_save_form(None, &json!({"name":"Existing person"}), None, false)
             .unwrap();
+        assert_eq!(c.contact_show(&existing).unwrap()["imported"], false);
         c.contact_import_form(Some(&existing), &json!({"phone":"+12025550102"}), None)
             .unwrap();
         c.contact_save_form(
@@ -3472,6 +3474,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(c.contact_show(&existing).unwrap()["phone"], "+12025550102");
+        assert_eq!(c.contact_show(&existing).unwrap()["imported"], true);
         assert_eq!(c.contact_show(&existing).unwrap()["notes"], "Private edit");
         let pending = c.contacts()["pending"].to_string();
         assert!(!pending.contains("+1202555010"));

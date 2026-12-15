@@ -15,3 +15,9 @@ const shared: MessengerEntry[] = [
 ];
 
 export default { person, shared };
+export const variants = {
+  imported: { contact: {
+    id: "imported-preview", imported: true, name: "Robin Example", phone: "+49 151 5550101",
+    email: "", notes: "",
+  } },
+};

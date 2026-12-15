@@ -143,6 +143,7 @@ impl<T: Transport> Client<T> {
         v["background"] = self.state["contact_backgrounds"][id]["id"].clone();
         let s = self.contacts();
         v["revision"] = s["known"][id]["revision"].clone();
+        v["imported"] = json!(!s["device_only"][id].is_null());
         v["sync"] = json!(if s["pending"][id].is_null() {
             "synced"
         } else {

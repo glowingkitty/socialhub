@@ -912,6 +912,7 @@ public struct LinkedAccount: Codable, Hashable, Identifiable, Sendable {
 
 /// A contact you created on this device (add-contact flow).
 public struct SavedContact: Codable, Hashable, Identifiable, Sendable {
+    public var imported: Bool?
     public var notMet: Bool?
     public var importSource: String?
     public var backgroundId: String?

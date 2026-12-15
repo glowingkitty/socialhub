@@ -1,7 +1,6 @@
 import { useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { openContactChat, copyContactInvite, DEMO_INVITE_LINK } from "#lib/invite";
 import { friendlyError } from "#lib/backend/errors";
-import { importedWithoutMeeting } from "#lib/contact-cards";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { demo, draftFromContact, emptyDraft, notify, type ContactDraft } from "#lib/demo";
 import { useStore } from "#lib/store";
@@ -74,7 +73,7 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
   const own = messengerEntries(record);
   const known = new Set(own.map((entry) => `${entry.field}:${entry.value}`));
   const entries = [...shared.filter((entry) => !known.has(`${entry.field}:${entry.value}`)), ...own];
-  const imported = !!record && (!!record.importSource || importedWithoutMeeting(record));
+  const imported = !!record && (record.imported ?? (!!record.importSource || !!record.notMet));
   const invites = backend().invites;
   const canInvite = !!contact && imported && !linkedProfileId(contact)
     && !contact.accounts?.some((account) => account.kind === "socialhub-peer")
@@ -235,9 +234,9 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
       ) : null}
       {canInvite && invites?.revokeContact ? (
         <div className="contact-invite-options">
-          <button type="button" className="edit-toggle" aria-label={t("invites.options")} aria-expanded={options}
+          <button type="button" className="edit-toggle" data-component="PrivateMessengers" aria-label={t("invites.options")} aria-expanded={options}
             onClick={() => setOptions(!options)}>…</button>
-          {options ? <button type="button" className="edit-toggle" onClick={() => void revokeInvite()}>{t("invites.revoke")}</button> : null}
+          {options ? <button type="button" className="edit-toggle" data-component="PrivateMessengers" onClick={() => void revokeInvite()}>{t("invites.revoke")}</button> : null}
         </div>
       ) : null}
       {form ? (

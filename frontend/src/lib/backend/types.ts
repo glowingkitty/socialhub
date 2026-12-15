@@ -91,6 +91,7 @@ export interface CoreAccount {
 }
 /** `contact_show` / `contacts` item (`contact_model::view` in the core). */
 export interface CoreContact {
+  imported?: boolean;
   background?: string | null;
   id: string;
   name: string;
