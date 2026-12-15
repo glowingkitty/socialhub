@@ -81,7 +81,7 @@ export function createDemoGroupCalls() {
       text: callLabel({ media: call.media, outcome, seconds, group: true }),
       time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       sentAt: now.toISOString(),
-      call: { media: call.media, outcome, seconds, outgoing, group: true },
+      call: { id: call.id, media: call.media, outcome, seconds, outgoing, group: true },
     });
     saveDemo();
   }

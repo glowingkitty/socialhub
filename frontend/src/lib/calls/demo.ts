@@ -85,7 +85,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       text: callLabel({ media: call.media, outcome, seconds }),
       time: formatTime(now, { hour: "2-digit", minute: "2-digit" }),
       sentAt: now.toISOString(),
-      call: { media: call.media, outcome, seconds, outgoing: call.direction === "outgoing" },
+      call: { id: call.id, media: call.media, outcome, seconds, outgoing: call.direction === "outgoing" },
     });
     saveDemo();
   }

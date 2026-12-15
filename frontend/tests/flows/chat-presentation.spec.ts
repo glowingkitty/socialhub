@@ -9,7 +9,7 @@ test("group pins cycle through the history and the latest button returns to the 
   const edited = log.locator('[data-message-id="makers-table"]');
   await expect(edited.getByRole("button", { name: "❤️ 2 reactions" })).toBeInViewport();
   await expect(edited.locator(".message-author-avatar")).toBeInViewport();
-  await expect(edited.locator("time")).toHaveText(/^Edited /);
+  await expect(edited.locator("time")).toHaveText(/ · Edited$/);
   await expect(latest).toHaveCount(0);
   await expect(pin).toContainText("The workshop opens at six");
   await pin.click();

@@ -1123,7 +1123,7 @@ type ChatMessage = {
   /** Spaces and events named with "@" (core snapshot, snake_case). */
   mentions?: { kind: "space" | "event" | "project"; id: string; name: string; starts_at?: string; area?: string }[] | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
-  call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string; group?: boolean } | null;
+  call?: { id?: string; media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string; group?: boolean } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
   /** A call's summary (core `call_summary_ok`), made on a participant's device. */
   call_summary?: { call: string; bullets: string[]; model: import("../types").SummaryModel; again?: boolean } | null;
@@ -1429,7 +1429,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
     ...(message.created_at ? { sentAt: message.created_at } : {}),
     ...(message.expires_at ? { expiresAt: message.expires_at } : {}),
     ...(message.sticker && (ownSticker(message.sticker) ?? stickerById(message.sticker.id)) ? { sticker: ownSticker(message.sticker) ?? stickerById(message.sticker.id) } : {}),
-    ...(message.call ? { call: { media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === (session.status?.account?.id ?? cachedAccount), ...(message.call.group === true ? { group: true } : {}) } } : {}),
+    ...(message.call ? { call: { id: message.call.id, media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === (session.status?.account?.id ?? cachedAccount), ...(message.call.group === true ? { group: true } : {}) } } : {}),
     ...(message.call_transcript ? {
       callTranscript: {
         media: message.call_transcript.media,

@@ -44,8 +44,11 @@ const connected = (m: Message) => m.call?.outcome === "started" || m.call?.outco
 export function chatEntries(messages: Message[]): ChatEntry[] {
   const entries: ChatEntry[] = [];
   const cards: CallCard[] = [];
+  const identified = new Map<string, CallCard>();
   const newCard = (m: Message, media: "audio" | "video", group: boolean) => {
     const card: CallCard = { id: m.id, media, group, outgoing: !!m.call?.outgoing, startedAt: null, seconds: null, transcriptAt: null };
+    const callId = m.call?.id ?? m.callTranscript?.call;
+    if (callId) identified.set(callId, card);
     cards.push(card);
     entries.push({ kind: "call", card });
     return card;
@@ -54,7 +57,7 @@ export function chatEntries(messages: Message[]): ChatEntry[] {
     if (m.call && connected(m)) {
       const group = !!m.call.group;
       // A call that is still open (started, not ended) of the same kind takes this line.
-      const open = [...cards].reverse().find((c) => !c.ended && c.media === m.call!.media && c.group === group && (c.started || c.transcript));
+      const open = m.call.id ? identified.get(m.call.id) : [...cards].reverse().find((c) => !c.ended && c.media === m.call!.media && c.group === group && (c.started || c.transcript));
       if (m.call.outcome === "started") {
         const card = open && !open.ended ? open : newCard(m, m.call.media, group);
         card.started ??= m;
@@ -68,7 +71,8 @@ export function chatEntries(messages: Message[]): ChatEntry[] {
     } else if (m.callTranscript) {
       const t = m.callTranscript;
       // The latest call of this kind without a transcript; else a card of its own.
-      const card = [...cards].reverse().find((c) => !c.transcript && c.media === t.media) ?? newCard(m, t.media, false);
+      const card = (t.call ? identified.get(t.call) : undefined) ?? [...cards].reverse().find((c) => !c.transcript && c.media === t.media && !c.started?.call?.id && !c.ended?.call?.id) ?? newCard(m, t.media, false);
+      if (t.call) identified.set(t.call, card);
       card.transcript = m;
       card.transcriptAt = known(ms(m));
       if (card.startedAt === null && t.sections.length) card.startedAt = Math.min(...t.sections.map((s) => s.startedAt));

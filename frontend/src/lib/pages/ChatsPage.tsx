@@ -36,9 +36,8 @@ import Icon from "#lib/components/Icon";
 import CallIcon from "#lib/components/CallIcons";
 import CallLine from "#lib/components/CallLine";
 import CallCard from "#lib/components/CallCard";
-import { chatEntries } from "#lib/calls/call-card";
+import { useChatPresentation } from "./chat-window-presentation";
 import { messageSummaryPart, SharedSummaries, summaryKey } from "#lib/summaries";
-import { sharedSummaries } from "#lib/message-summary";
 
 import { callInChat, callRunningIn, calls, joinCall, joinableCall, startCall } from "#lib/calls/state";
 import { callLockedReason } from "#lib/calls/met";
@@ -283,6 +282,7 @@ export default function ChatsPage({
 
   const remoteChats = backend().chats;
   const timeline = useChatWindow(selected, remoteChats, refs);
+  const presentation = useChatPresentation(selected, timeline.rows, remoteChats);
   // No rows yet and no sync confirmed the list: skeleton rows, never "no chats".
   const listLoading = chatListLoading(demo.conversations.filter((chat) => !chat.request).length);
   const meetingLine = selected && chatMeetingLine(selected);
@@ -820,7 +820,7 @@ export default function ChatsPage({
     return () => clearTimeout(timer);
   }, [voiceJump]);
   function jump(message: string) {
-    void timeline.reveal(message).catch((error) => notify(friendlyError(error, t("chats.messageUpdateError"))));
+    void timeline.reveal(presentation.byMessage.get(message)?.id ?? message).catch((error) => notify(friendlyError(error, t("chats.messageUpdateError"))));
   }
   function releasePendingURLs(message: Pick<Message, "media">) {
     for (const item of message.media ?? []) {
@@ -1017,6 +1017,17 @@ export default function ChatsPage({
 
   // The shared plus button (app shell) opens the new-chat chooser via ?new=1.
   const page = usePage();
+  useEffect(() => {
+    void timeline.refresh().catch(() => {});
+  }, [selected?.listSequence, selected?.messages]);
+  useEffect(() => {
+    if (!timeline.older && !timeline.newer) return;
+    const expiries = timeline.rows.flatMap(row => row.expiresAt ? [Date.parse(row.expiresAt)] : []);
+    if (!expiries.length) return;
+    const delay = Math.min(2147483647, Math.max(0, Math.min(...expiries) - Date.now() + 1));
+    const timer = setTimeout(() => { void timeline.refresh().catch(() => {}); }, delay);
+    return () => clearTimeout(timer);
+  }, [timeline.rows]);
   const targetMessage = page.url.searchParams.get("message");
   const openedTarget = useRef("");
   useEffect(() => {
@@ -1607,9 +1618,9 @@ export default function ChatsPage({
                   )
                 ) : null}
                 </>}
-                <SharedSummaries.Provider value={sharedSummaries(timeline.rows)}>
+                <SharedSummaries.Provider value={presentation.summaries}>
                 {selected.messages.length ? (
-                  chatEntries(timeline.rows).map((entry) => {
+                  presentation.entries.map((entry) => {
                     if (entry.kind === "call") {
                       const card = <CallCard card={entry.card} chatId={selected.id} otherName={groupChat ? undefined : selected.title} otherAvatar={groupChat ? undefined : chatAvatar(selected)} />;
                       const anchor = entry.card.transcript;

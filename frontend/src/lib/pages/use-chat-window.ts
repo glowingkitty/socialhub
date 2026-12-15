@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { chatEntries } from "#lib/calls/call-card";
 import type { ChatBackend } from "#lib/backend/types";
 import type { Conversation, Message } from "#lib/types";
 
@@ -78,9 +79,20 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
       setPage({ chat: chat.id, first: Math.max(0, Math.min(tail, index - step)), older: false, newer: false });
       return true;
     } else if (pageApi) {
-      const result = await pageApi(chat.id, { around: id, limit: size });
-      if (token !== generation.current || !result.some(message => message.id === id)) return;
-      position.current = target;
+      let result = await pageApi(chat.id, { around: id, limit: size });
+      const hit = result.find(message => message.id === id);
+      if (token !== generation.current || !hit) return;
+      let displayId = hit.messageSummary?.target ?? id;
+      if (hit.call || hit.callSummary || hit.callTranscript) {
+        const related = await pageApi(chat.id, { related: [id], limit: 200 });
+        for (const entry of chatEntries(related)) {
+          if (entry.kind === "call" && [entry.card.started, entry.card.ended, entry.card.summary, entry.card.transcript]
+              .some(part => part?.id === id)) displayId = entry.card.id;
+        }
+      }
+      if (displayId !== id) result = await pageApi(chat.id, { around: displayId, limit: size });
+      if (token !== generation.current || !result.some(message => message.id === displayId)) return;
+      position.current = { ...target, id: displayId };
       setPage({ chat: chat.id, first: 0, rows: result, older: true, newer: result.at(-1)?.id !== chat.messages.at(-1)?.id });
       return true;
     }
