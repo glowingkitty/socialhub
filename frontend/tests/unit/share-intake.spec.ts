@@ -69,10 +69,17 @@ test('at most ten files', () => {
   expect(parseIncomingShare({ files }).files).toHaveLength(MAX_SHARE_FILES);
 });
 
-test('a photo with caption and link', () => {
+test('a file suppresses the share host caption and URL', () => {
   const share = parseIncomingShare({ files: [file('a.jpg', 'image/jpeg')], text: 'Look at this', url: 'https://example.org/p' });
-  expect(shareKinds(share)).toEqual(['link', 'text', 'image']);
-  expect(composedText(share)).toBe('Look at this\nhttps://example.org/p');
+  expect(shareKinds(share)).toEqual(['image']);
+  expect(composedText(share)).toBe('');
+  expect(shareItemCount(share)).toBe(1);
+  expect(allowsEvent(share)).toBe(false);
+});
+
+test('direct file links cannot create events', () => {
+  for (const url of ['https://example.org/paper%2Epdf?token=sample', 'https://example.org/photo.PNG', 'https://example.org/clip.mp4'])
+    expect(allowsEvent(parseIncomingShare({ url })), url).toBe(false);
 });
 
 test('event platforms', () => {
@@ -122,5 +129,5 @@ test('a shared link goes as its own message with the sharing app\'s title', () =
   expect(chatShareParts({ title: ' A  talk ', text: `Watch ${url}`, url }, ' Look ', false))
     .toEqual({ text: 'Look\nWatch', link: { url, preview: { title: 'A talk' } } });
   expect(chatShareParts({ url }, '', false)).toEqual({ text: '', link: { url, preview: undefined } });
-  expect(chatShareParts({ title: 'T', url }, 'Hi', true)).toEqual({ text: `Hi\n${url}`, link: undefined });
+  expect(chatShareParts({ title: 'T', url }, 'Hi', true)).toEqual({ text: 'Hi', link: undefined });
 });

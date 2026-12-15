@@ -92626,6 +92626,23 @@
         }
       }
     },
+    "shareIn.sendToCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send to %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An %1$@ senden"
+          }
+        }
+      }
+    },
     "shareIn.sending": {
       "extractionState": "manual",
       "localizations": {
@@ -92639,6 +92656,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wird gesendet …"
+          }
+        }
+      }
+    },
+    "shareIn.sentSeparately": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent separately to each – no group is created."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird einzeln an alle gesendet. Es wird keine Gruppe erstellt."
           }
         }
       }

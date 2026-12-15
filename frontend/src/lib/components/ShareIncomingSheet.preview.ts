@@ -1,3 +1,4 @@
+import { samplePdf } from './ChatPdfViewer.preview';
 import { parseIncomingShare, type ShareTarget } from '#lib/share-intake';
 
 const act = (detail: string) => document.dispatchEvent(new CustomEvent('preview-action', { detail }));
@@ -13,14 +14,14 @@ const targets: ShareTarget[] = [
 ];
 const callbacks = {
   onClose: () => act('close'),
-  onChat: (id: string, message: string) => act(`chat:${id}:${message}`),
+  onChat: (ids: string[], message: string) => act(`chat:${ids.join(",")}:${message}`),
   onPost: () => act('post'),
   onEvent: () => act('event'),
 };
 export default { ...callbacks, targets, share: parseIncomingShare({ title: 'How to grow tomatoes on a balcony', url: 'https://example.org/balcony-tomatoes' }) };
 export const variants = {
   event: { ...callbacks, targets, share: parseIncomingShare({ title: 'Winter makers meetup', text: 'https://lu.ma/winter-makers' }) },
-  media: { ...callbacks, targets, share: parseIncomingShare({ text: 'From the weekend', files: [photo(), new File(['%PDF-1.4'], 'ticket.pdf', { type: 'application/pdf' })] }) },
+  media: { ...callbacks, targets, share: parseIncomingShare({ text: 'From the weekend', files: [photo(), new File([samplePdf()], 'ticket.pdf', { type: 'application/pdf' })] }) },
   text: { ...callbacks, targets, share: parseIncomingShare({ text: 'Remember to bring snacks on Saturday.' }) },
   empty: { ...callbacks, targets: [], share: parseIncomingShare({ text: 'Just a note' }) },
 };

@@ -22,7 +22,8 @@
 .share-incoming-file img,
 .share-incoming-file-mark { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
 .share-incoming-file-mark { display: grid; place-items: center; background: var(--accent-soft); }
-.share-incoming-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.share-incoming-file[data-kind="pdf"] img { width: 48px; height: 64px; object-fit: contain; }
+.share-incoming-choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .share-incoming-choices button {
   display: grid;
   justify-items: center;
@@ -44,7 +45,6 @@
 .share-incoming-pane { display: grid; gap: 10px; }
 .share-incoming-pane h3 { margin: 4px 0 0; font-size: 0.9rem; font-weight: 600; color: var(--muted); }
 .share-incoming-note { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.45; }
-.share-incoming-pane blockquote { margin: 0; padding: 8px 10px; border-inline-start: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
 .share-incoming-search {
   display: flex;
   align-items: center;
@@ -96,7 +96,7 @@
   color: var(--surface);
 }
 /* Pinned at the bottom once a chat is chosen: message, microphone (empty message) and Send. */
-.share-incoming-sheet .bottom-sheet-footer:has(.share-incoming-compose) { justify-content: stretch; }
+.share-incoming-sheet .bottom-sheet-footer:has(.share-incoming-compose) { flex-direction: column; gap: 6px; }
 .share-incoming-compose { display: flex; flex: 1; align-items: flex-end; gap: 8px; min-width: 0; }
 .share-incoming-compose textarea {
   flex: 1;

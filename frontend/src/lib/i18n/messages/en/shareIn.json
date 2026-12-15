@@ -38,5 +38,7 @@
   "lookingUp": "Reading the event page on this device…",
   "lookupDone": "Title, date and place come from the page, read on this device. Check them before saving.",
   "lookupFailed": "Couldn’t read details from this page. Fill them in yourself.",
-  "sharedFromApp": "Shared to SocialHub"
+  "sharedFromApp": "Shared to SocialHub",
+  "sentSeparately": "Sent separately to each – no group is created.",
+  "sendToCount": "Send to {count}"
 }

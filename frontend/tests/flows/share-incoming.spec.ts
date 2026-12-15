@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview";
 
 /**
  * Sharing into SocialHub through the installed web app's share target
@@ -60,6 +61,7 @@ test("a shared link goes to a chat found by search, with a message, and arrives 
   await expect(footer.getByRole("button", { name: "Record a voice message" })).toHaveCount(0);
   await footer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(sheet).toBeHidden();
+  await page.getByRole("button", { name: /Open conversation with Christopher/ }).click();
   const chat = page.getByRole("region", { name: "Conversation with Christopher", exact: true });
   const log = chat.getByRole("log", { name: "Messages" });
   await expect(log).toContainText("Look at this");
@@ -80,6 +82,7 @@ test("a voice message recorded in the share sheet is sent to the chat", async ({
   await expect(sheet.getByRole("button", { name: "Cancel recording" })).toBeVisible();
   await sheet.getByRole("button", { name: "Send", exact: true }).click();
   await expect(sheet).toBeHidden();
+  await page.getByRole("button", { name: /Open conversation with Christopher/ }).click();
   const log = page.getByRole("region", { name: "Conversation with Christopher", exact: true }).getByRole("log", { name: "Messages" });
   await expect(log.locator(".cf-voice").last()).toBeVisible({ timeout: 10_000 });
   await expect(log.locator('[data-component="ChatLinkCard"]').last()).toContainText("Balcony tomatoes");
@@ -89,28 +92,54 @@ test("a search with no match says so", async ({ page }) => {
   const sheet = await share(page, { text: "Remember the snacks" });
   await sheet.getByRole("searchbox", { name: "Search chats, groups and channels" }).fill("zzzz");
   await expect(sheet.getByRole("status")).toHaveText("No chats match “zzzz”.");
-  await expect(sheet.getByRole("button", { name: "New event" })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "New event" })).toHaveCount(0);
 });
 
-test("text and a photo open the post composer prefilled", async ({ page }) => {
+test("a photo opens the post composer directly", async ({ page }) => {
   const sheet = await share(page, { text: "From the weekend" }, [{ name: "IMG_0412.png", type: "image/png", base64: PIXEL }]);
   await expect(sheet.getByText("IMG_0412.png")).toBeVisible();
   await sheet.getByRole("button", { name: "New post", exact: true }).click();
-  await sheet.getByRole("button", { name: "Continue", exact: true }).click();
   const composer = page.getByRole("dialog", { name: "Create post" });
   await expect(composer).toBeVisible();
-  await expect(composer.locator("textarea").first()).toHaveValue("From the weekend");
+  await expect(composer.locator("textarea").first()).toHaveValue("");
 });
 
 test("an event page link opens the event composer with the link and title", async ({ page }) => {
   const sheet = await share(page, { title: "Winter makers meetup", text: "https://lu.ma/winter-makers" });
   await expect(sheet.getByTestId("share-event-page")).toHaveText(/Looks like an event page/);
-  await expect(sheet.getByRole("button", { name: "New event", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await sheet.getByRole("button", { name: "Continue", exact: true }).click();
+  await sheet.getByRole("button", { name: "New event", exact: true }).click();
   const composer = page.locator('[data-component="EventComposer"]');
   await expect(composer).toBeVisible();
   await expect(composer.getByTestId("event-prefill-note")).toBeVisible();
   await expect(composer.getByRole("textbox", { name: "Event name" })).toHaveValue("Winter makers meetup");
   await expect.poll(() => composer.locator('input[type="url"]').evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value)))
     .toContain("https://lu.ma/winter-makers");
+});
+
+test("a PDF and its source arrive as a single file in two separate chats", async ({ page }) => {
+  const source = "https://example.org/workshop.pdf";
+  const sheet = await share(page, { url: source, text: source }, [
+    { name: "Workshop plan.pdf", type: "application/pdf", base64: Buffer.from(samplePdf()).toString("base64") },
+  ]);
+  const preview = sheet.getByRole("region", { name: "1 item" });
+  await expect(preview.getByText("2 pages", { exact: false })).toBeVisible();
+  await expect(preview.locator("img")).toBeVisible();
+  await expect(preview).not.toContainText("example.org");
+  await expect(sheet.getByRole("button", { name: "New event" })).toHaveCount(0);
+  const first = sheet.getByRole("button", { name: /^Christopher, / });
+  const second = sheet.locator("[data-chat-id]").filter({ hasNotText: "Christopher" }).first();
+  const secondName = (await second.locator("strong").innerText()).trim();
+  await first.click();
+  await second.click();
+  await expect(sheet.getByText("Sent separately to each – no group is created.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Send to 2" }).click();
+  await expect(sheet).toBeHidden();
+  for (const name of ["Christopher", secondName]) {
+    await page.goto("/#chats");
+    await page.getByRole("button", { name: `Open conversation with ${name}`, exact: false }).first().click();
+    const log = page.getByRole("log", { name: "Messages" });
+    await expect(log.getByText("Workshop plan.pdf", { exact: true })).toHaveCount(1);
+    await expect(log.getByRole("button", { name: /Download.*Workshop plan/ })).toHaveCount(0);
+    await expect(log).not.toContainText(source);
+  }
 });

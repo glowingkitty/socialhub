@@ -3,11 +3,12 @@ import { chatActivity } from "#lib/chat-actions";
 import { groupAvatar } from "#lib/group-chats";
 import { demo, notify } from "#lib/demo";
 import { t } from "#lib/i18n";
-import { openPanel } from "#lib/panels";
+import { useGuestAccount } from "#lib/backend/guest";
+import { createShareDelivery } from "#lib/share-delivery";
 import { usePage } from "#lib/router";
 import { useStore } from "#lib/store";
 import {
-  chatShareParts, composedText, isEmptyShare, queueChatShare, shareTargets, takeCachedShare, type IncomingShare,
+  composedText, isEmptyShare, shareTargets, takeCachedShare, type IncomingShare,
 } from "#lib/share-intake";
 import BottomSheet from "./BottomSheet";
 import EventComposer from "./EventComposer";
@@ -25,6 +26,7 @@ const reads = new Map<string, Promise<IncomingShare | undefined>>();
  */
 export default function IncomingShareHost() {
   useStore();
+  const guest = !!useGuestAccount();
   const page = usePage();
   const id = page.url.searchParams.get("share");
   const [share, setShare] = useState<IncomingShare>();
@@ -53,7 +55,8 @@ export default function IncomingShareHost() {
   }, [id]);
 
   const targets = useMemo(() => shareTargets(demo.conversations, { activity: chatActivity, groupPicture: groupAvatar }), [share, demo.conversations]);
-  if (!share) return null;
+  const delivery = useMemo(() => share && createShareDelivery(share), [share]);
+  if (!share || !delivery) return null;
   const close = () => setShare(undefined);
   const text = composedText(share);
 
@@ -73,12 +76,20 @@ export default function IncomingShareHost() {
   return (
     <ShareIncomingSheet share={share} targets={targets} onClose={close}
       onPost={() => setStep("post")} onEvent={() => setStep("event")}
-      onChat={(chatId, message, voice) => {
-        const files = share.files.map(({ file }) => file);
-        const parts = chatShareParts(share, message, files.length > 0);
-        queueChatShare({ chatId, text: parts.text, files, link: parts.link, voice });
-        close();
-        void openPanel({ kind: "chat", id: chatId });
+      guest={guest} onChat={async (chatIds, message, voice) => {
+        const failed: string[] = [];
+        for (const chatId of chatIds) {
+          const chat = demo.conversations.find(({ id }) => id === chatId);
+          try {
+            if (!chat) throw new Error("chat_unavailable");
+            await delivery(chat, message, voice, guest);
+            notify(t("shareIn.sentTo", { name: chat.title }));
+          } catch {
+            failed.push(chatId);
+          }
+        }
+        if (!failed.length) close();
+        return failed;
       }} />
   );
 }

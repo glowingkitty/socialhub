@@ -10534,8 +10534,12 @@ extension L10n {
         public static var search: String { L10n.string("shareIn.search", "Search chats, groups and channels") }
         /// Couldn’t send to {name}. Try again.
         public static func sendFailed(name: String) -> String { L10n.format("shareIn.sendFailed", "Couldn’t send to %1$@. Try again.", [L10n.Arg.string(name)]) }
+        /// Send to {count}
+        public static func sendToCount(count: String) -> String { L10n.format("shareIn.sendToCount", "Send to %1$@", [L10n.Arg.string(count)]) }
         /// Sending…
         public static var sending: String { L10n.string("shareIn.sending", "Sending…") }
+        /// Sent separately to each – no group is created.
+        public static var sentSeparately: String { L10n.string("shareIn.sentSeparately", "Sent separately to each – no group is created.") }
         /// Sent to {name}.
         public static func sentTo(name: String) -> String { L10n.format("shareIn.sentTo", "Sent to %1$@.", [L10n.Arg.string(name)]) }
         /// Shared to SocialHub

@@ -5345,7 +5345,9 @@ export interface MessageParams {
   "shareIn.readFailed": undefined;
   "shareIn.search": undefined;
   "shareIn.sendFailed": { "name": string | number };
+  "shareIn.sendToCount": { "count": string | number };
   "shareIn.sending": undefined;
+  "shareIn.sentSeparately": undefined;
   "shareIn.sentTo": { "name": string | number };
   "shareIn.sharedFromApp": undefined;
   "shareIn.signedOut": undefined;

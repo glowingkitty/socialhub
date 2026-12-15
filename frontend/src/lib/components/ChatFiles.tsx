@@ -309,7 +309,10 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
   const pdf = isPdf(name, item.mime);
   const community = communityMediaProtected(chat, message);
   const thumb = ready && item.thumbnail && !community ? chatMediaUrl(chat, message, index, "thumb").url : undefined;
+  const [saved, setSaved] = useState(false);
+  const local = !!(saved || item.local?.full || item.stored?.full || chatMediaUrl(chat, message, index, "full", true).url);
   const viewable = pdf || !!item.thumbnail;
+
   async function save() {
     setWarning(false);
     setBusy(true);
@@ -319,6 +322,7 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
       const link = Object.assign(document.createElement("a"), { href, download: name });
       document.body.append(link);
       link.click();
+      setSaved(true);
       link.remove();
       setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch (error) {
@@ -352,10 +356,10 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
             aria-label={t("chats.a11yOpenFile", { file: name, size: item.size ? formatBytes(item.size) : t("chats.fileWord") })} data-component="ChatFiles">{body}</button>
         ) : <span className="cf-file-main" data-component="ChatFiles">{body}</span>;
       })()}
-      <button type="button" className="cf-download" aria-label={t("chats.a11yDownloadFile", { file: name })} onClick={download} disabled={busy} data-component="ChatFiles">
+      {!local && <button type="button" className="cf-download" aria-label={t("chats.a11yDownloadFile", { file: name })} onClick={download} disabled={busy} data-component="ChatFiles">
         {busy ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
           : <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-      </button>
+      </button>}
       {ready && pdf && !community && <DocumentSummary chat={chat} message={message} index={index} legacy={item.summary} />}
       {warning ? <RiskyFileDialog name={name} onCancel={() => setWarning(false)} onConfirm={() => void save()} /> : null}
     </div>

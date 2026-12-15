@@ -6,7 +6,7 @@
  * Apple counterpart: apple/SocialHubKit/Sources/SocialHubKit/ShareIntake.swift.
  */
 import { matchesSearch } from "./search-text";
-import type { PreparedChatFile } from "./chat-files";
+import { isDocumentFile } from "./chat-files";
 import type { Conversation, LinkPreview } from "./types";
 
 export type SharedItemKind = "link" | "text" | "image" | "video" | "pdf" | "file";
@@ -98,6 +98,10 @@ export function parseIncomingShare({ title, text, url, files = [] }: { title?: s
     const kind = fileKind(file.type, name);
     share.files.push({ name, kind, mimeType: file.type || "application/octet-stream", file });
   }
+  if (share.files.length) {
+    // Share hosts can repeat the attachment's source in several fields. Keep only the files.
+    return { files: share.files };
+  }
   if (!share.url && texts[0]) share.url = firstLink(texts[0]);
   const kept = texts.filter((entry) => entry !== share.url);
   if (kept.length) share.text = kept.join("\n");
@@ -121,7 +125,15 @@ export function shareKinds(share: IncomingShare): SharedItemKind[] {
 export const shareItemCount = (share: IncomingShare) => (share.url ? 1 : 0) + (share.text ? 1 : 0) + share.files.length;
 
 /** Events are made from links only. */
-export const allowsEvent = (share: IncomingShare) => !!share.url;
+export function allowsEvent(share: IncomingShare) {
+  if (!share.url || share.files.length) return false;
+  const path = new URL(share.url).pathname;
+  const name = path.split("/").at(-1) ?? "";
+  let decoded = name;
+  try { decoded = decodeURIComponent(name); } catch { /* malformed escapes do not change the path */ }
+  return fileKind("", decoded) === "file" && !isDocumentFile(decoded)
+    && !/\.(svg|avif|ico|mp3|m4a|wav|flac|ogg|aac|zip|gz|7z)$/i.test(decoded);
+}
 
 /** The text a new post or chat message starts with: the text, then the link (once). */
 export function composedText(share: IncomingShare) {
@@ -207,42 +219,10 @@ export async function takeCachedShare(id: string): Promise<IncomingShare | undef
   return parseIncomingShare({ title: field("title"), text: field("text"), url: field("url"), files });
 }
 
-// Hand-over to the chat screen: it sends through its own pipeline (the same as its composer).
-
-/** A link shared on its own goes as its own message with its card (title from the sharing app). */
-export interface SharedLink { url: string; preview?: LinkPreview }
-
-export interface ChatShare {
-  chatId: string;
-  /** The person's message and the shared text (and the link when files go along), sent first. */
-  text: string;
-  files: File[];
-  link?: SharedLink;
-  /** A voice message recorded in the share sheet. */
-  voice?: PreparedChatFile;
-}
-
-let pendingChatShare: ChatShare | undefined;
-
-export function queueChatShare(share: ChatShare) {
-  pendingChatShare = share;
-}
-
-/** The chat screen takes the share queued for this chat (once). */
-export function takeChatShare(chatId: string) {
-  if (pendingChatShare?.chatId !== chatId) return undefined;
-  const share = pendingChatShare;
-  pendingChatShare = undefined;
-  return share;
-}
-
-/**
- * What a share sends to a chat, in order: the person's message, the shared text, the link as its
- * own message (so its card can show, built on this device from what the sharing app gave), then
- * the files; with files the link goes in their caption instead.
- */
+/** Shares containing files omit host-supplied text and URLs. The user's own caption is kept. */
 export function chatShareParts(share: Pick<IncomingShare, "title" | "text" | "url">, message: string, hasFiles: boolean) {
-  if (!share.url || hasFiles) return { text: [message.trim(), composedText(share as IncomingShare)].filter(Boolean).join("\n"), link: undefined };
+  if (hasFiles) return { text: message.trim(), link: undefined };
+  if (!share.url) return { text: [message.trim(), share.text].filter(Boolean).join("\n"), link: undefined };
   // Hosts often repeat the link in the text: it goes once, as the card's message.
   const text = [message.trim(), share.text?.replace(share.url, "").trim()].filter(Boolean).join("\n");
   const title = share.title?.trim();

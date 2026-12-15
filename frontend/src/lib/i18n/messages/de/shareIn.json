@@ -38,5 +38,7 @@
   "lookingUp": "Event-Seite wird auf diesem Gerät gelesen …",
   "lookupDone": "Titel, Datum und Ort stammen von der Seite, gelesen auf diesem Gerät. Prüf sie vor dem Speichern.",
   "lookupFailed": "Konnte keine Details von dieser Seite lesen. Trag sie selbst ein.",
-  "sharedFromApp": "In SocialHub geteilt"
+  "sharedFromApp": "In SocialHub geteilt",
+  "sentSeparately": "Wird einzeln an alle gesendet. Es wird keine Gruppe erstellt.",
+  "sendToCount": "An {count} senden"
 }
