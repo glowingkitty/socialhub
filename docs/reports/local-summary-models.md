@@ -87,7 +87,7 @@ The physical iPhone 13 Pro ran iOS 27.2.1, and the engine reported **Apple A15 G
 
 | Qwen3.5 0.8B Q4_K_M fixture | Cold elapsed | Output | Observed process footprint peak |
 | --- | ---: | --- | ---: |
-| Short English chat | 5.96 s | Too many sentences. Introduced a volunteer deadline. | 721.8 MiB |
+| Short English chat | 5.96 s | Too many sentences. Converted the written times to digits. | 721.8 MiB |
 | Short and long German transcripts | — | Both reached the output cap. | — |
 | Long English voice transcript | 6.20 s | Mostly copied the opening, including the superseded time. Missed the key-return correction. | 167.3 MiB |
 | English call transcript | 1.53 s | Repeated the first speaker’s proposal and missed the correction. | 163.9 MiB |
