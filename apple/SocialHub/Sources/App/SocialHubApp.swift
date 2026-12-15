@@ -224,6 +224,9 @@ struct RootView: View {
                 ContactDiscoveryPreview(match: arguments.contains("-SHContactDiscoveryMatch"))
             } else if arguments.contains("-SHUITest") && arguments.contains("-SHCommunityReviewPreview") {
                 CommunityReviewFixture()
+            } else if arguments.contains("-SHUITest") && arguments.contains("-SHPhotoEditorPreview"),
+                      let photo = try? PhotoEditorPreview.standIn() {
+                PhotoEditorView(source: photo, initial: nil, onCancel: {}, onDone: { _ in })
             } else if arguments.contains("-SHUITest") && arguments.contains("-SHCommunityCreatePreview") {
                 CommunityCreatePreview(fromSpace: arguments.contains("-SHCommunityFromSpace"),
                                        long: arguments.contains("-SHCommunityLongList"))

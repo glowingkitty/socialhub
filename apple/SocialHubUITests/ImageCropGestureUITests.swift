@@ -25,21 +25,15 @@ final class ImageCropGestureUITests: XCTestCase {
     }
 
     func testDoubleTapAndDragMoveTheImageInsideTheFixedFrame() {
-        #if os(macOS)
-        let app = launch(["-SHSection", "posts", "-SHTestPostPhoto"])
-        app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
-        element(app, "post-media-open").click()
-        element(app, "media-edit").click()
-        let originalSize = "480 by 300 pixels"
-        let zoomedSize = "240 by 150 pixels"
-        let screenshotName = "mac-light-photo-editor-attachment-zoomed"
-        #else
-        let app = launch(["-SHSection", "posts", "-SHComposerPreview", "photoEditor"])
+        let app = launch(["-SHPhotoEditorPreview"])
         let originalSize = "1200 by 900 pixels"
         let zoomedSize = "600 by 450 pixels"
+        #if os(macOS)
+        let device = "mac"
+        #else
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
-        let screenshotName = "\(device)-light-photo-editor-zoomed"
         #endif
+        let screenshotName = "\(device)-light-photo-editor-zoomed"
         let crop = element(app, "photo-editor-crop")
         let frame = crop.frame
         XCTAssertEqual(crop.value as? String, originalSize)
@@ -78,17 +72,29 @@ final class ImageCropGestureUITests: XCTestCase {
     }
 
     #if os(iOS)
-    func testPinchInsideProfileSheetChangesZoomWithoutMovingTheStage() {
+    func testPinchInsideProfileSheetChangesZoomWithoutMovingTheStage() throws {
         let app = launch(["-SHSection", "posts", "-SHProfileImagePreview", "cropping"])
         let stage = element(app, "profile-crop-picture")
         let frame = stage.frame
         XCTAssertEqual(stage.value as? String, "100 %")
         stage.pinch(withScale: 1.65, velocity: 1)
-        XCTAssertNotEqual(stage.value as? String, "100 %")
+        let zoomed = try XCTUnwrap(zoomPercent(stage))
+        XCTAssertGreaterThan(zoomed, 100)
         XCTAssertEqual(stage.frame, frame)
-        stage.pinch(withScale: 0.45, velocity: -1)
+        // Keep both starting touch points within the photo stage on the smallest simulator.
+        stage.pinch(withScale: 0.8, velocity: -0.5)
+        let reduced = try XCTUnwrap(zoomPercent(stage))
+        XCTAssertLessThan(reduced, zoomed)
+        XCTAssertGreaterThanOrEqual(reduced, 100)
+        XCTAssertEqual(stage.frame, frame)
+        stage.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
         XCTAssertEqual(stage.value as? String, "100 %")
         XCTAssertEqual(stage.frame, frame)
+    }
+
+    private func zoomPercent(_ stage: XCUIElement) -> Int? {
+        guard let value = stage.value as? String else { return nil }
+        return Int(value.prefix(while: \.isNumber))
     }
     #endif
 }
