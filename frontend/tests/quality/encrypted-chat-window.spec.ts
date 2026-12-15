@@ -92,6 +92,9 @@ test("opens a 10k mixed encrypted device journal with the API offline", async ({
   const memoryOpen = await rendererMiB(browser);
   console.log("10k encrypted journal", JSON.stringify({ ...measured, rendererPssBeforeMiB: memoryBefore,
     rendererPssOpenMiB: memoryOpen, rendererPssDeltaMiB: memoryOpen - memoryBefore }));
+  // Capture the transcript after handling the first-visit notification prompt, as a user would.
+  const later = page.getByRole("button", { name: "Not now", exact: true }).first();
+  if (await later.isVisible()) await later.click();
   await page.screenshot({ animations: "disabled", path: info.outputPath("encrypted-chat-bottom.png") });
   expect.soft(measured.visibleId).toBe("long-9999");
   expect(measured.mountedRows).toBeLessThanOrEqual(64);
