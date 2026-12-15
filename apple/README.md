@@ -188,6 +188,11 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Sketch viewport and angle snapping (15 Dec 2026). `DrawingTests` covers fitted paper bounds,
+  gesture anchoring, and snapping on either side of the angle tolerance. `DrawingUITests` adds
+  drawing above the fitted paper when enlarged, percentage fade and both fit controls. Named
+  states match `sketch-zoom-pen-width` and `sketch-zoom-reset` in `apple-reference.mjs`.
+
 - Long chat history on iPhone, iPad and Mac. The native and web opening window is 40
   messages. Native uses stable SwiftUI row IDs and a lazy stack. Both clients fetch
   earlier pages near the top and preserve the visible message while prepending. Apple
@@ -4473,6 +4478,11 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
   render if the annotation host has no model. The exact crash and reported new-user login
   failure still need a native reproduction. The December 10 voice-call report is tracked in
   the direct-call investigation.
+- Sketch zoom parity (15 Dec 2026). The web preview and SwiftUI source use a viewport between the
+  toolbars, centered 4:3 paper with bounded two-finger pan, the transient zoom percentage and a
+  separate fit button. Both export 1440 × 1080 and use the same snap tolerance. The Apple safe areas
+  and Pencil input are allowed platform differences. Rendered comparison on iPhone, iPad and Mac
+  remains pending the queued Apple run.
 - Drawing parity. Shared tools, local shape snapping, gesture zoom, the post and chat attachment
   paths, and the profile photo eligibility rules were checked against the web states. Apple Pencil
   and system photo pickers are native input differences. The Apple views and Pencil input still

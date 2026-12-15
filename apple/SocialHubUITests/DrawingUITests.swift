@@ -9,6 +9,16 @@ final class DrawingUITests: SocialHubUITestCase {
         )).firstMatch
     }
 
+    private func paperCoordinate(_ board: XCUIElement, x: CGFloat, y: CGFloat) -> XCUICoordinate {
+        let frame = board.frame
+        let width = min(frame.width, frame.height * 4 / 3)
+        let height = width * 3 / 4
+        return board.coordinate(withNormalizedOffset: CGVector(
+            dx: 0.5 + (x - 0.5) * width / frame.width,
+            dy: 0.5 + (y - 0.5) * height / frame.height
+        ))
+    }
+
     func testMultipleSketchesOnOnePost() {
         let app = launch(section: "posts")
         let sketch = app.buttons["post-add-sketch"]
@@ -20,8 +30,8 @@ final class DrawingUITests: SocialHubUITestCase {
             sketch.tap()
             waitFor(canvas(app))
             XCTAssertTrue(app.buttons["Shape correction"].isSelected)
-            let start = canvas(app).coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
-            let end = canvas(app).coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.65))
+            let start = paperCoordinate(canvas(app), x: 0.2, y: 0.3)
+            let end = paperCoordinate(canvas(app), x: 0.75, y: 0.65)
             start.press(forDuration: 0.05, thenDragTo: end)
             waitFor(app.buttons["Add sketch"])
             XCTAssertTrue(app.buttons["Add sketch"].isEnabled)
@@ -49,8 +59,8 @@ final class DrawingUITests: SocialHubUITestCase {
         let board = canvas(app)
         waitFor(board)
         for (height, end) in [(0.23, 0.22), (0.45, 0.46), (0.73, 0.72)] {
-            let start = board.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: height))
-            let finish = board.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: end))
+            let start = paperCoordinate(board, x: 0.15, y: height)
+            let finish = paperCoordinate(board, x: 0.82, y: end)
             start.press(forDuration: 0.05, thenDragTo: finish)
         }
         let add = app.buttons["Add sketch"]
@@ -82,19 +92,35 @@ final class DrawingUITests: SocialHubUITestCase {
         waitFor(board)
         app.buttons["Thick pen"].tap()
         XCTAssertTrue(app.buttons["Thick pen"].isSelected)
-        let start = board.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.35))
-        let end = board.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.6))
+        let start = paperCoordinate(board, x: 0.25, y: 0.35)
+        let end = paperCoordinate(board, x: 0.75, y: 0.6)
         start.press(forDuration: 0.05, thenDragTo: end)
         let add = app.buttons["Add sketch"]
         XCTAssertTrue(add.isEnabled)
 
-        board.pinch(withScale: 1.25, velocity: 1)
         let fit = app.buttons["drawing-fit"]
-        waitFor(fit)
+        let zoom = app.buttons["drawing-zoom-level"]
+        board.pinch(withScale: 3, velocity: 3)
+        waitFor(zoom)
+        XCTAssertTrue(zoom.label.hasSuffix("%"))
+        XCTAssertNotEqual(zoom.label, "100%")
         snapshot(app, "\(device)-light-sketch-zoom-pen-width")
+        XCTAssertTrue(zoom.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(fit.exists)
+
+        let top = board.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.1))
+        let topEnd = board.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.15))
+        top.press(forDuration: 0.05, thenDragTo: topEnd)
+        app.buttons["Undo drawing"].tap()
+        XCTAssertTrue(add.isEnabled, "The zoomed viewport accepted a stroke above the fitted paper")
         fit.tap()
         XCTAssertFalse(fit.exists)
-        XCTAssertTrue(add.isEnabled)
+        board.pinch(withScale: 1.5, velocity: 2)
+        waitFor(zoom)
+        zoom.tap()
+        XCTAssertEqual(zoom.label, "100%")
+        XCTAssertFalse(fit.exists)
+        snapshot(app, "\(device)-light-sketch-zoom-reset")
         app.buttons["Undo drawing"].tap()
         XCTAssertFalse(add.isEnabled, "Pinching should leave only the original stroke in history")
 

@@ -61,26 +61,38 @@ public struct DrawingViewport: Equatable, Sendable {
     public private(set) var offset = CGPoint.zero
     public init() {}
 
-    public func pixelOffset(in size: CGSize) -> CGPoint {
-        CGPoint(x: offset.x * size.width, y: offset.y * size.height)
+    public func canvasBounds(in size: CGSize, canvas: CGSize) -> CGRect {
+        let width = canvas.width * scale, height = canvas.height * scale
+        func origin(_ available: CGFloat, _ length: CGFloat, _ translation: CGFloat) -> CGFloat {
+            let limit = max(0, (length - available) / 2)
+            return (available - length) / 2 + max(-limit, min(limit, translation))
+        }
+        return CGRect(x: origin(size.width, width, offset.x * canvas.width),
+                      y: origin(size.height, height, offset.y * canvas.height), width: width, height: height)
     }
 
-    public func canvasPoint(at location: CGPoint, in size: CGSize) -> InkPoint? {
-        guard size.width > 0, size.height > 0 else { return nil }
-        return InkPoint(x: min(1, max(0, (location.x / size.width - offset.x) / scale)),
-                        y: min(1, max(0, (location.y / size.height - offset.y) / scale)))
+    public func canvasPoint(at location: CGPoint, in size: CGSize, canvas: CGSize? = nil, clamp: Bool = true) -> InkPoint? {
+        let bounds = canvasBounds(in: size, canvas: canvas ?? size)
+        guard bounds.width > 0, bounds.height > 0 else { return nil }
+        let x = (location.x - bounds.minX) / bounds.width, y = (location.y - bounds.minY) / bounds.height
+        guard clamp || ((0...1).contains(x) && (0...1).contains(y)) else { return nil }
+        return InkPoint(x: min(1, max(0, x)), y: min(1, max(0, y)))
     }
 
-    public func transformed(by ratio: CGFloat, from anchor: CGPoint, to center: CGPoint, in size: CGSize) -> Self {
-        guard size.width > 0, size.height > 0 else { return self }
+    public func transformed(by ratio: CGFloat, from anchor: CGPoint, to center: CGPoint, in size: CGSize, canvas: CGSize? = nil) -> Self {
+        let canvas = canvas ?? size
+        guard canvas.width > 0, canvas.height > 0 else { return self }
+        let bounds = canvasBounds(in: size, canvas: canvas)
         var result = self
         let next = max(1, min(5, scale * ratio))
-        func position(_ start: CGFloat, _ end: CGFloat, _ old: CGFloat, _ length: CGFloat) -> CGFloat {
-            max(1 - next, min(0, end / length - (start / length - old) * next / scale))
+        func position(_ start: CGFloat, _ end: CGFloat, _ oldCenter: CGFloat, _ available: CGFloat, _ length: CGFloat) -> CGFloat {
+            let limit = max(0, (next - available / length) / 2)
+            let translation = (end - available / 2) / length - (start - oldCenter) / length * next / scale
+            return max(-limit, min(limit, translation))
         }
         result.scale = next
-        result.offset = CGPoint(x: position(anchor.x, center.x, offset.x, size.width),
-                                y: position(anchor.y, center.y, offset.y, size.height))
+        result.offset = CGPoint(x: position(anchor.x, center.x, bounds.midX, size.width, canvas.width),
+                                y: position(anchor.y, center.y, bounds.midY, size.height, canvas.height))
         return result
     }
 }
@@ -167,20 +179,31 @@ public enum ShapeCorrection {
         return simplify(points[...split], tolerance: tolerance).dropLast() + simplify(points[split...], tolerance: tolerance)
     }
 
+    private static let compass: [InkPoint] = {
+        let diagonal = sqrt(0.5)
+        return [InkPoint(x: 1, y: 0), InkPoint(x: diagonal, y: diagonal),
+                InkPoint(x: 0, y: 1), InkPoint(x: -diagonal, y: diagonal),
+                InkPoint(x: -1, y: 0), InkPoint(x: -diagonal, y: -diagonal),
+                InkPoint(x: 0, y: -1), InkPoint(x: diagonal, y: -diagonal)]
+    }()
+
+    private static func snappedDirection(_ angle: Double, diagonals: Bool = false) -> InkPoint? {
+        let step = Double.pi / (diagonals ? 4 : 2)
+        let nearest = (angle / step).rounded()
+        guard abs(angle - nearest * step) <= .pi / 18 else { return nil }
+        return compass[(Int(nearest) * (diagonals ? 1 : 2) + 8) % 8]
+    }
+
     private static func line(_ samples: [InkPoint], gap: Double, length: Double) -> [InkPoint]? {
         guard gap / length >= 0.76 else { return nil }
         let start = samples[0], end = samples[samples.count - 1]
         let errors = samples.map { $0.distance(toSegment: start, end) }
         guard errors.max()! <= max(3, gap * 0.067),
               errors.reduce(0, +) / Double(errors.count) <= max(1.6, gap * 0.036) else { return nil }
+        guard let direction = snappedDirection(atan2(end.y - start.y, end.x - start.x), diagonals: true) else { return [start, end] }
         let middle = mix(start, end, 0.5)
-        if abs(end.x - start.x) < gap * 0.09 {
-            return [InkPoint(x: middle.x, y: start.y), InkPoint(x: middle.x, y: end.y)]
-        }
-        if abs(end.y - start.y) < gap * 0.09 {
-            return [InkPoint(x: start.x, y: middle.y), InkPoint(x: end.x, y: middle.y)]
-        }
-        return [start, end]
+        let dx = direction.x * gap / 2, dy = direction.y * gap / 2
+        return [InkPoint(x: middle.x - dx, y: middle.y - dy), InkPoint(x: middle.x + dx, y: middle.y + dy)]
     }
 
     private static func polygon(_ ring: [InkPoint], size: Double) -> [InkPoint]? {
@@ -214,14 +237,30 @@ public enum ShapeCorrection {
         let angles = corners.indices.map { turn(corners[($0 + count - 1) % count], corners[$0], corners[($0 + 1) % count]) }
         guard corners.indices.allSatisfy({ corners[$0].distance(to: corners[($0 + 1) % count]) >= size * 0.18 }),
               angles.allSatisfy({ $0.sign == angles[0].sign && abs($0) > 0.52 && abs($0) < 2.85 }) else { return nil }
-        if count == 3 { return corners + [corners[0]] }
+        if count == 3 {
+            var fitted = corners
+            for i in corners.indices {
+                let j = (i + 1) % count
+                let a = corners[i], b = corners[j]
+                let direction = snappedDirection(atan2(b.y - a.y, b.x - a.x))
+                if direction?.x == 0 {
+                    let x = (a.x + b.x) / 2
+                    fitted[i].x = x; fitted[j].x = x
+                }
+                if direction?.y == 0 {
+                    let y = (a.y + b.y) / 2
+                    fitted[i].y = y; fitted[j].y = y
+                }
+            }
+            return fitted + [fitted[0]]
+        }
         guard angles.allSatisfy({ abs(abs($0) - .pi / 2) <= 0.43 }) else { return nil }
 
         let a = corners[0], b = corners[1], c = corners[2], d = corners[3]
         let u = mix(minus(b, a), minus(c, d), 0.5), v = mix(minus(d, a), minus(c, b), 0.5)
         let handedness = angles[0] > 0 ? 1.0 : -1.0
         let theta = atan2(u.y - handedness * v.x, u.x + handedness * v.y)
-        let x = InkPoint(x: cos(theta), y: sin(theta))
+        let x = snappedDirection(theta) ?? InkPoint(x: cos(theta), y: sin(theta))
         let y = InkPoint(x: -handedness * x.y, y: handedness * x.x)
         var halfWidth = dot(u, x) / 2, halfHeight = dot(v, y) / 2
         if min(halfWidth, halfHeight) / max(halfWidth, halfHeight) > 0.88 {
@@ -292,10 +331,16 @@ public enum ShapeCorrection {
               wings[0].side * wings[1].side < 0 else { return nil }
         let back = (wings[0].back + wings[1].back) / 2
         let side = (abs(wings[0].side) + abs(wings[1].side)) / 2
+        let axis = snappedDirection(atan2(dy, dx))
+        let direction = axis ?? InkPoint(x: dx, y: dy)
+        let middle = mix(start, tip, 0.5)
+        let tail = axis.map { InkPoint(x: middle.x - $0.x * shaft / 2, y: middle.y - $0.y * shaft / 2) } ?? start
+        let head = axis.map { InkPoint(x: middle.x + $0.x * shaft / 2, y: middle.y + $0.y * shaft / 2) } ?? tip
         func wing(_ sign: Double) -> InkPoint {
-            InkPoint(x: tip.x - back * dx - sign * side * dy, y: tip.y - back * dy + sign * side * dx)
+            InkPoint(x: head.x - back * direction.x - sign * side * direction.y,
+                     y: head.y - back * direction.y + sign * side * direction.x)
         }
-        return [start, tip, wing(1), tip, wing(-1)]
+        return [tail, head, wing(1), head, wing(-1)]
     }
 }
 
