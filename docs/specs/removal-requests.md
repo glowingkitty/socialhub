@@ -69,6 +69,27 @@ Server:
 Open legal point: Art. 16(2)(c) also asks for the notifier's name (except for child sexual abuse
 offences). The form asks only for an email, as decided; a name field is a one-line addition.
 
+## Space, event and photograph requests
+
+A space or event's options menu opens the notice form with its listing attached. A space photo's
+credit panel opens the form for that photo alone. These forms accept a reason and explanation,
+the good-faith statement, and an optional contact email. The unauthenticated form still validates
+that the target is public. Reporting an audience-restricted event requires access to the event.
+
+The existing moderation queue lists the target and the member event's revision where applicable.
+Privacy and photo copyright cases go first. Submitting a request leaves the listing visible.
+An operator who confirms a report can choose `remove` to hide the target and record their
+decision, or `dismiss` to close it. A member event edited after the request needs another look
+before removal. An accepted photo request hides only that photo.
+
+For urgent cases, the proposed practice is immediate human review and a recorded hide as soon
+as the reviewer confirms exposure of private information, intimate imagery shared without
+consent, or a clear legal obligation. Selecting a reason alone does not hide a listing.
+
+To enable Discord delivery on staging, set `catalog_removal_discord_webhook` in the staging Vault
+to a private review channel. The worker retries delivery and sends the notice reference only.
+The existing queue and configured admin email remain available while webhook delivery is pending.
+
 ## Nude image blurring (Apple only)
 
 No switch of our own and no scanning by us. The Apple app follows the system setting through

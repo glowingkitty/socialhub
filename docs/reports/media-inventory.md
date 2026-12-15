@@ -350,3 +350,12 @@ The chat place card uses the Google Maps, OpenStreetMap and Apple marks from
 The web copies live in `frontend/src/lib/components/map-icons/`. Native copies live in
 `apple/SocialHub/Resources/Assets.xcassets/map-*.imageset/`. The Apple mark identifies the
 Apple Maps destination.
+
+
+## Catalog space photographs
+
+Reviewed Wikimedia Commons images are stored in the project's object store. The catalog
+`space_photos` table is the per-file inventory. It records the venue, canonical source URL,
+author, licence URL and required attribution. The apps show this credit and link to the original
+source. Media-off mode skips the catalog photos. The operator import accepts bytes on standard
+input and keeps the attribution and object reference in Postgres.

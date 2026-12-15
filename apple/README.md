@@ -202,6 +202,12 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Space event links and catalog removal requests (15 Dec 2026). `CatalogVenueTests` checks the
+  shared event view and the image request without contact email. `CatalogRemovalUITests` covers
+  the event card on a space page and the removal menu, with reference states
+  `space-linked-events` and `space-removal-request`. The Foundation kit and its test targets
+  compiled. iPhone, iPad and Mac screenshots and runtime checks are pending.
+
 - Contact invites use the shared Rust core and the same API as web. `InviteLinksTests`,
   `LiveSessionTests`, `InviteLinksUITests`, and `ContactInviteUITests` cover fragment links, channel addresses, separate
   inspection and redemption, the imported-contact chooser, and the consent and connected screens.
@@ -4293,6 +4299,13 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
   metadata and the signed-in create-and-save request.
 
 ## Pending web changes
+
+- Space photo and removal parity. Apple and web consume the same venue links, photo credits,
+  event cover fallback and notice endpoint. Apple shows credit in the detail view. Web also
+  shows it on the catalog card. Follow-up defect: add credit to the Apple card and compare the
+  named detail states on iPhone, iPad and Mac. The native action uses a bottom sheet while the
+  web uses a centered dialog. Compare the placement across form factors when screenshots are
+  available.
 
 - Discovery map clusters open the regular page list scoped to the pins at that location.
   The list uses the existing cards and a removable location filter on web and Apple. Compare
