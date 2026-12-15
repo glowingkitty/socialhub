@@ -85,11 +85,19 @@ The physical iPhone 13 Pro ran iOS 27.2.1, and the engine reported **Apple A15 G
 | English call transcript | 5.35 s | One sentence. Kept the corrected meeting time and entrance, omitted the equipment assignments, and mentioned the old entrance as context. | 162.8 MiB |
 | German call transcript | 8.55 s | Three sentences. Kept the revised plan and assignments, but repeated the superseded time and entrance. The app’s sentence-count guard would reject this response. | 162.5 MiB |
 
+| Qwen3.5 0.8B Q4_K_M fixture | Cold elapsed | Output | Observed process footprint peak |
+| --- | ---: | --- | ---: |
+| Short English chat | 5.96 s | Too many sentences. Introduced a volunteer deadline. | 721.8 MiB |
+| Short and long German transcripts | — | Both reached the output cap. | — |
+| Long English voice transcript | 6.20 s | Mostly copied the opening, including the superseded time. Missed the key-return correction. | 167.3 MiB |
+| English call transcript | 1.53 s | Repeated the first speaker’s proposal and missed the correction. | 163.9 MiB |
+| German call transcript | 2.45 s | Reported both meeting times and confused which entrance was closed. | 164.2 MiB |
+
 These are raw, single-pass benchmark outputs. The app applies its checks and retry after
 generation. The measured process footprint comes from `TASK_VM_INFO`. It does not represent
 the total RAM required to run the model, including file-backed weights and memory used by Metal
 outside the process footprint. The iPhone harness times loading and inference after the
-download. Results for the other two models and the Mac are pending.
+download. Gemma 4 E2B and the Mac readings are pending.
 
 Web staging serves revision `4fea92cc2c92`. Verification includes the frontend suite
 (`E2B frontend passed 4fea92cc2c92 2m02s`), focused Chromium phone and laptop flows, and the
