@@ -309,6 +309,9 @@ export const STATES = [
   { id: "chat-read-aloud-complete", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "older" },
     devices: composerDevices, explicit: true, measure: [".bubble", ".bubble p"] },
   // "Transcribed on device:" above a voice message's transcript (Apple `voice-transcript-label`).
+  // "Pauses removed" under a voice message shortened by its sender (Apple `voice-pauses-removed`).
+  { id: "chat-voice-pauses-removed", path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "pausesRemoved" },
+    devices: composerDevices, explicit: true, measure: [".cf-pauses-removed", ".cf-transcript-label"] },
   { id: "chat-voice-transcript-label", path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "pauses" },
     devices: composerDevices, explicit: true, measure: [".cf-transcript-label", ".cf-transcript"] },
   { id: "chat-voice-progress", path: "/dev/preview/ChatFiles", query: { chrome: "0" },

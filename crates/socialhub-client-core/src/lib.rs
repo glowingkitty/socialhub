@@ -3032,6 +3032,12 @@ pub const MAX_WAVEFORM: usize = 128;
 pub const MAX_TRANSCRIPT_CHARS: usize = 20_000;
 /// A voice message's optional transcript. It can arrive with the audio or be attached
 /// during projection from an encrypted companion. Browser transcripts carry a rough flag.
+/// A voice message's optional mark that long pauses were shortened on the sender's device before
+/// sending (docs/specs/chat-files.md "Pauses"): absent or `true`.
+fn pauses_removed_ok(v: &Value) -> bool {
+    v.is_null() || *v == true
+}
+
 fn transcript_ok(v: &Value) -> bool {
     v.is_null()
         || (v["text"]
@@ -3087,7 +3093,8 @@ fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
                         && w.iter().all(|v| v.as_u64().is_some_and(|n| n <= 255)))
                     && mime_ok(&item["mime"])
                     && name_ok(&item["filename"])
-                    && transcript_ok(&item["transcript"]),
+                    && transcript_ok(&item["transcript"])
+                    && pauses_removed_ok(&item["pauses_removed"]),
                 "invalid_chat_media"
             );
             return Ok(());
@@ -3213,6 +3220,15 @@ mod tests {
         assert!(!transcript_ok(&json!({"text": "Hi", "audio": "…"})));
         assert!(!transcript_ok(&json!({"text": "Hi", "rough": "yes"})));
         assert!(!transcript_ok(&json!({"lang": "de"})));
+    }
+
+    #[test]
+    fn the_pauses_removed_mark_is_optional_and_only_true() {
+        assert!(pauses_removed_ok(&Value::Null));
+        assert!(pauses_removed_ok(&json!(true)));
+        assert!(!pauses_removed_ok(&json!(false)));
+        assert!(!pauses_removed_ok(&json!("yes")));
+        assert!(!pauses_removed_ok(&json!(1)));
     }
     #[derive(Default)]
     struct Mock {

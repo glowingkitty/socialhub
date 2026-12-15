@@ -5113,11 +5113,11 @@ Replaces the receiver-side pause skipping of 13 Dec (loudness threshold, defeate
 noise; Marco's test). Now the sender's device finds where nobody speaks with Silero VAD in the
 shared Rust core (`crates/socialhub-vad`, C entry `sh_voice_pause_cuts`, model compiled in by
 `apple/scripts/build-core.sh`), shortens gaps over 1.5 s to 0.5 s, re-encodes AAC with AVFoundation
-(`VoicePauseShortener.swift`, kit `VoicePauses`) and sends the shorter file. The preview shows
-"Shortened from 1:12 to 0:58" with "Send original" (`VoiceSession.Preview.pauses`,
-`MessageComposer.shortenedNote`); Send while recording stops at that preview when something was
-cut, hold-and-release sends the shortened file. Receivers play the file as it arrived (no chip,
-no pause map in `VoicePlaybackModel` or the read-aloud queue). Voice transcripts start with the grey
+(`VoicePauseShortener.swift`, kit `VoicePauses`) and sends the shorter file at once: no preview
+step or "Send original" (Marco, 15 Dec 2026). The upload carries `pausesRemoved`
+(`pauses_removed` in the message), and the bubble shows a small grey "Pauses removed"
+(`voice-pauses-removed`, web `.cf-pauses-removed`) for sender and recipients. Receivers play the
+file as it arrived (no pause map in `VoicePlaybackModel` or the read-aloud queue). Voice transcripts start with the grey
 label "Transcribed on device:" (`voice-transcript-label`). Web: `voice-pauses.ts`,
 `MessageComposer.tsx`, `ChatFiles.tsx` `.cf-transcript-label`.
 
@@ -5125,8 +5125,9 @@ Parity differences (allowed): model delivery (web downloads 1.25 MB once and lis
 Storage, browser storage; Apple ships it inside the app); encoder (web WebCodecs keeps the
 recording's AAC/MP4 or Opus/WebM and sends the original where the browser can't encode AAC; Apple
 AVFoundation AAC). Kit tests `VoicePausesTests`; UI tests
-`VoicePlaybackUITests.testSendStopsAtTheShortenedPreviewAndCanSendTheOriginal`,
-`testReleaseSendsTheShortenedRecording` (screenshot `voice-shortened-preview`) and the label check in
+`VoicePlaybackUITests.testSendWhileRecordingSendsTheShortenedRecordingMarkedPausesRemoved`,
+`testReleaseSendsTheShortenedRecording` (screenshot `voice-pauses-removed`, web reference
+`chat-voice-pauses-removed`) and the label check in
 `TranscriptionUITests.testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically`
 (screenshot `chat-voice-transcript-label`, web reference `chat-voice-transcript-label`).
 

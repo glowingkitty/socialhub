@@ -73,14 +73,17 @@ Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
     (detector in `voice-pauses.worker.ts`); Apple: `VoicePauseShortener.swift` with the kit's
     `VoicePauses` and the core's `sh_voice_pause_cuts`.
   - After Stop the strip shows “Checking for long pauses…” (at most 15 s, then the original).
-    When something was cut, the preview says **“Shortened from 1:12 to 0:58”** with **“Send
-    original”** (then “Original length 1:12” and “Send shortened”). Send while recording stops at
-    this preview when something was cut; the next Send sends. Hold-and-release sends the shortened
-    recording at once. A draft restored after a closed app is shortened the same way.
+    There is **no preview step and no choice** (Marco, 15 Dec 2026): Send (while recording,
+    paused or after Stop) and hold-and-release send the shortened recording at once; nobody needs
+    the long version. A draft restored after a closed app is shortened the same way.
+  - The message carries `pauses_removed: true` (encrypted with the audio; checked by the client
+    core, absent when nothing was cut), and the bubble shows a small grey **“Pauses removed”**
+    under the player for the sender and every recipient (hint: shortened on the sender's device;
+    web `.cf-pauses-removed`, Apple `voice-pauses-removed`). Older apps ignore the mark.
   - The transcript is made from the version that is sent (Apple sender: `TranscriptStore` keys it
-    by the bytes, so choosing the original transcribes that one), and word timings are measured on
+    by the bytes), and word timings are measured on
     the received file, so highlighting stays aligned with what plays.
-  - Receivers play the file as it arrived: no analysis, chip or toggle (the first version skipped
+  - Receivers play the file as it arrived: no analysis or toggle (the first version skipped
     pauses on the receiving device with a loudness threshold, which background noise defeated; it
     was removed on 14 Dec 2026).
   - Model delivery: web downloads it once from SocialHub's own origin (`models/vad/`, Cache API,

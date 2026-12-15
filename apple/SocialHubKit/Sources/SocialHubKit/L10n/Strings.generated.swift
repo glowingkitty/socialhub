@@ -2375,26 +2375,20 @@ extension L10n {
         public static var voiceExpired: String { L10n.string("chats.voiceExpired", "This voice message has expired.") }
         /// Voice message not available on this device · Open on your phone
         public static var voiceNotHere: String { L10n.string("chats.voiceNotHere", "Voice message not available on this device · Open on your phone") }
-        /// Original length {from}
-        public static func voiceOriginalChosen(from: String) -> String { L10n.format("chats.voiceOriginalChosen", "Original length %1$@", [L10n.Arg.string(from)]) }
         /// Paused
         public static var voicePaused: String { L10n.string("chats.voicePaused", "Paused") }
         /// Paused: microphone interrupted
         public static var voicePausedInterrupted: String { L10n.string("chats.voicePausedInterrupted", "Paused: microphone interrupted") }
+        /// Pauses removed
+        public static var voicePausesRemoved: String { L10n.string("chats.voicePausesRemoved", "Pauses removed") }
+        /// Long silences were shortened on the sender's device before sending.
+        public static var voicePausesRemovedHint: String { L10n.string("chats.voicePausesRemovedHint", "Long silences were shortened on the sender's device before sending.") }
         /// {time} of {duration}
         public static func voicePositionValue(time: String, duration: String) -> String { L10n.format("chats.voicePositionValue", "%1$@ of %2$@", [L10n.Arg.string(time), L10n.Arg.string(duration)]) }
         /// Recovered
         public static var voiceRecovered: String { L10n.string("chats.voiceRecovered", "Recovered") }
         /// Voice message · Requested · waiting for your other device
         public static var voiceRequested: String { L10n.string("chats.voiceRequested", "Voice message · Requested · waiting for your other device") }
-        /// Send original
-        public static var voiceSendOriginal: String { L10n.string("chats.voiceSendOriginal", "Send original") }
-        /// Send shortened
-        public static var voiceSendShortened: String { L10n.string("chats.voiceSendShortened", "Send shortened") }
-        /// Shortened from {from} to {to}
-        public static func voiceShortened(from: String, to: String) -> String { L10n.format("chats.voiceShortened", "Shortened from %1$@ to %2$@", [L10n.Arg.string(from), L10n.Arg.string(to)]) }
-        /// Long pauses without speech were shortened on this device.
-        public static var voiceShortenedHint: String { L10n.string("chats.voiceShortenedHint", "Long pauses without speech were shortened on this device.") }
         /// Checking for long pauses…
         public static var voiceShortening: String { L10n.string("chats.voiceShortening", "Checking for long pauses…") }
         /// {time} left

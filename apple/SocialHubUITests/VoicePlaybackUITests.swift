@@ -65,9 +65,10 @@ final class VoicePlaybackUITests: SocialHubUITestCase {
         shot.lifetime = .keepAlways
         add(shot)
     }
-    /// Long pauses are shortened on the sender's device before sending (docs/specs/chat-files.md
-    /// "Pauses"). `-SHTestVoicePauses`: the synthetic 10 s recording loses 5.5 s of quiet.
-    func testSendStopsAtTheShortenedPreviewAndCanSendTheOriginal() {
+    /// Long pauses are shortened on the sender's device before sending, with no preview or choice
+    /// (docs/specs/chat-files.md "Pauses"; Marco, 15 Dec 2026). `-SHTestVoicePauses`: the
+    /// synthetic 10 s recording loses 5.5 s of quiet.
+    func testSendWhileRecordingSendsTheShortenedRecordingMarkedPausesRemoved() {
         let app = launch(section: "chats", extra: ["-SHTestVoice", "-SHTestVoicePauses"])
         app.buttons["chat-christopher"].tap()
         waitFor(app.buttons["voice-record"])
@@ -75,22 +76,15 @@ final class VoicePlaybackUITests: SocialHubUITestCase {
         app.buttons["voice-record"].tap()
         waitFor(app.buttons["voice-pause"])
         app.buttons["send-message"].tap()
-        let note = app.staticTexts["voice-shortened"]
-        waitFor(note, timeout: 20)
-        XCTAssertTrue(note.label.hasPrefix("Shortened from 0:10 to 0:0"), note.label)
-        snapshot(app, "\(device)-light-voice-shortened-preview")
-        let original = app.buttons["voice-send-original"]
-        XCTAssertEqual(original.label, "Send original")
-        original.tap()
-        XCTAssertTrue(original.wait(for: \.label, toEqual: "Send shortened", timeout: 5))
-        XCTAssertEqual(note.label, "Original length 0:10")
-        app.buttons["send-message"].tap()
-        let play = app.buttons.matching(identifier: "voice-play").element(boundBy: count)
-        waitFor(play, timeout: 30)
         let waveform = app.descendants(matching: .any).matching(identifier: "voice-waveform").element(boundBy: count)
-        XCTAssertTrue((waveform.value as? String)?.hasSuffix("of 0:10") == true)
-        // A received message plays as it arrived: no pauses chip.
-        XCTAssertFalse(app.buttons["voice-skip-pauses"].exists)
+        waitFor(waveform, timeout: 30)
+        let value = waveform.value as? String ?? ""
+        XCTAssertTrue(value.hasSuffix("of 0:04") || value.hasSuffix("of 0:05"), value)
+        XCTAssertFalse(app.buttons["voice-send-original"].exists)
+        let note = app.staticTexts.matching(identifier: "voice-pauses-removed").firstMatch
+        waitFor(note)
+        XCTAssertEqual(note.label, "Pauses removed")
+        snapshot(app, "\(device)-light-voice-pauses-removed")
     }
 
     func testReleaseSendsTheShortenedRecording() {
@@ -103,6 +97,7 @@ final class VoicePlaybackUITests: SocialHubUITestCase {
         waitFor(waveform, timeout: 30)
         let value = waveform.value as? String ?? ""
         XCTAssertTrue(value.hasSuffix("of 0:04") || value.hasSuffix("of 0:05"), value)
+        XCTAssertTrue(app.staticTexts.matching(identifier: "voice-pauses-removed").firstMatch.exists)
     }
 
     #if os(iOS)

@@ -512,6 +512,9 @@ public struct ChatMedia: Codable, Hashable, Sendable {
     /// Voice messages: the transcript made on the sender's device and sent encrypted with the
     /// audio (docs/specs/voice-transcription.md); nil when the sender had none.
     public var transcript: VoiceTranscript? = nil
+    /// Voice messages: long pauses were shortened on the sender's device before sending
+    /// (docs/specs/chat-files.md "Pauses"); the bubble says "Pauses removed".
+    public var pausesRemoved: Bool? = nil
     /// Sender-generated document preview metadata, absent on older messages.
     public var thumbnail: Bool? = nil
     public var pages: Int? = nil

@@ -544,10 +544,7 @@
   "actionSummarizeAgain": "Summarize again",
   "transcribedOnDevice": "Transcribed on device:",
   "transcribedOnDeviceHint": "Made automatically on the device. It may contain mistakes.",
-  "voiceShortened": "Shortened from {from} to {to}",
-  "voiceShortenedHint": "Long pauses without speech were shortened on this device.",
-  "voiceSendOriginal": "Send original",
-  "voiceSendShortened": "Send shortened",
-  "voiceOriginalChosen": "Original length {from}",
-  "voiceShortening": "Checking for long pauses…"
+  "voiceShortening": "Checking for long pauses…",
+  "voicePausesRemoved": "Pauses removed",
+  "voicePausesRemovedHint": "Long silences were shortened on the sender's device before sending."
 }

@@ -21,6 +21,8 @@ public struct ChatFileUpload: Sendable, Equatable {
     public var thumbnail: Data? = nil
     public var pages: Int? = nil
     public var summary: [String]? = nil
+    /// Voice messages: long pauses were shortened on this device before sending (VoicePauses).
+    public var pausesRemoved = false
     /// Voice messages: made on this device right after recording (Voz), sent encrypted with the audio.
     public var transcript: VoiceTranscript?
     public init(kind: Kind, data: Data, filename: String, mime: String, duration: Double? = nil, waveform: [Int]? = nil,
@@ -35,7 +37,8 @@ public struct ChatFileUpload: Sendable, Equatable {
         case .audio:
             return ["handle": .string(handle), "kind": .string("audio"), "duration": duration.map(JSONValue.number) ?? .null,
                     "waveform": .array((waveform ?? []).map { .number(Double($0)) }), "mime": .string(mime), "filename": .string(filename),
-                    "transcript": transcript.map { ["text": .string($0.text), "lang": $0.lang.map(JSONValue.string) ?? .null] } ?? .null]
+                    "transcript": transcript.map { ["text": .string($0.text), "lang": $0.lang.map(JSONValue.string) ?? .null] } ?? .null,
+                    "pauses_removed": pausesRemoved ? .bool(true) : .null]
         case .file:
             return ["handle": .string(handle), "kind": .string("file"), "mime": .string(mime), "filename": .string(filename),
                     "pages": pages.map { .number(Double($0)) } ?? .null,

@@ -3,8 +3,8 @@
  * recording is finished, this device finds where nobody speaks (voice activity detection with
  * Silero VAD in a worker, `voice-pauses.worker.ts`, robust to background noise), shortens every
  * such stretch longer than 1.5 s to 0.5 s and encodes the result again in the recording's own
- * format. The shorter file is what gets sent, so both upload and download are smaller. The sender
- * sees "Shortened from 1:12 to 0:58" and can send the original instead.
+ * format. The shorter file is what gets sent, so both upload and download are smaller. There is no
+ * choice (Marco, 15 Dec 2026): the message carries `pausesRemoved` and the bubble says "Pauses removed".
  *
  * Audio never leaves the device. Without the model, WASM or an encoder (WebCodecs), the original
  * is sent unchanged. Apple: `VoicePauses.swift` (same Rust detector through `socialhub-apple-core`).
@@ -153,7 +153,7 @@ export async function shortenVoice(original: PreparedChatFile): Promise<Shortene
     if (!file) throw new Error("voice_pauses_no_encoder");
     const to = channels[0].length / decoded.sampleRate;
     return {
-      prepared: { ...original, id: crypto.randomUUID(), file, mime: file.type, size: file.size, duration: to,
+      prepared: { ...original, id: crypto.randomUUID(), file, mime: file.type, size: file.size, duration: to, pausesRemoved: true,
         waveform: waveformOf(channels[0]), filename: original.filename.replace(/\.\w+$/u, file.type === "audio/mp4" ? ".m4a" : ".webm") },
       cuts, from, to,
     };

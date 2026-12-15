@@ -75,30 +75,32 @@ test.describe('pauses shortened before sending', () => {
     await page.getByRole('button', { name: 'Send', exact: true }).click();
   }
   const sent = (page: import('@playwright/test').Page) =>
-    page.evaluate(() => (window as unknown as { __sentVoice?: { duration: number; size: number; mime: string } }).__sentVoice);
+    page.evaluate(() => (window as unknown as { __sentVoice?: { duration: number; size: number; mime: string; pausesRemoved?: boolean } }).__sentVoice);
 
-  test('Send stops at the preview with the shortened length, and the shorter file is sent', async ({ page }) => {
+  // Owner, 15 Dec 2026: no preview or choice; Send sends the shortened recording at once.
+  test('Send sends the shortened recording at once, marked as pauses removed', async ({ page }) => {
     await recordAndSend(page);
-    const note = page.getByRole('status').filter({ hasText: /^Shortened from 0:0\d to 0:0\d$/ });
-    await expect(note).toBeVisible({ timeout: 15_000 });
-    await expect(note).toHaveAttribute('title', 'Long pauses without speech were shortened on this device.');
-    await expect(page.getByRole('button', { name: 'Send original' })).toBeVisible();
-    expect(await sent(page)).toBeUndefined();
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect.poll(() => sent(page)).toBeTruthy();
+    await expect.poll(() => sent(page), { timeout: 15_000 }).toBeTruthy();
     const file = (await sent(page))!;
     expect(file.mime).toMatch(/^audio\/(webm|mp4)$/);
     expect(file.duration).toBeGreaterThan(1.5);
     expect(file.duration).toBeLessThan(3);
+    expect(file.pausesRemoved).toBe(true);
+    await expect(page.getByRole('button', { name: 'Send original' })).toHaveCount(0);
+    await expect(page.getByText(/^Shortened from/)).toHaveCount(0);
   });
 
-  test('Send original sends the recording at its full length', async ({ page }) => {
+  test('without long pauses the recording is sent as it is, not marked', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__socialhubVoicePauses = async (samples: Float32Array) => {
+        const duration = samples.length / 16_000;
+        return { duration, shortened: duration, speech: [[0, duration]], cuts: [] };
+      };
+    });
     await recordAndSend(page);
-    await page.getByRole('button', { name: 'Send original' }).click({ timeout: 15_000 });
-    await expect(page.getByRole('status').filter({ hasText: /^Original length 0:0\d$/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Send shortened' })).toBeVisible();
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect.poll(() => sent(page)).toBeTruthy();
-    expect((await sent(page))!.duration).toBeGreaterThan(3.5);
+    await expect.poll(() => sent(page), { timeout: 15_000 }).toBeTruthy();
+    const file = (await sent(page))!;
+    expect(file.duration).toBeGreaterThan(3.5);
+    expect(file.pausesRemoved).toBeFalsy();
   });
 });

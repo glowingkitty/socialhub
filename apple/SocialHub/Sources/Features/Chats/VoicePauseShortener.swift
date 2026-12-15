@@ -92,8 +92,9 @@ enum VoicePauseShortener {
             ], commonFormat: .pcmFormatFloat32, interleaved: false)
             try writer.write(from: buffer)
         }
-        let upload = ChatFileUpload(kind: .audio, data: try Data(contentsOf: out), filename: filename, mime: "audio/mp4", // i18n-ignore: MIME type
+        var upload = ChatFileUpload(kind: .audio, data: try Data(contentsOf: out), filename: filename, mime: "audio/mp4", // i18n-ignore: MIME type
                                     duration: Double(frames) / rate, waveform: ChatFilesLogic.waveform(channels[0]))
+        upload.pausesRemoved = true
         return Shortened(upload: upload, pauses: pauses)
     }
     #endif
@@ -114,6 +115,7 @@ enum VoicePauseShortener {
         var upload = original
         upload.data = header + body
         upload.duration = pauses.shortened
+        upload.pausesRemoved = true
         return Shortened(upload: upload, pauses: pauses)
     }
 }

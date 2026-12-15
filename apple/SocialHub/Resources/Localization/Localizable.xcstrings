@@ -20943,24 +20943,6 @@
         }
       }
     },
-    "chats.voiceOriginalChosen": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Original length %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originallänge %1$@"
-          }
-        }
-      },
-      "comment": "Shown when the original was chosen; from is a clock value"
-    },
     "chats.voicePaused": {
       "extractionState": "manual",
       "localizations": {
@@ -20995,6 +20977,42 @@
           }
         }
       }
+    },
+    "chats.voicePausesRemoved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pauses removed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausen entfernt"
+          }
+        }
+      },
+      "comment": "Small grey note under a voice message bubble: the sender’s device automatically shortened long silences before sending. Keep very short."
+    },
+    "chats.voicePausesRemovedHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Long silences were shortened on the sender's device before sending."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lange Pausen wurden vor dem Senden auf dem Gerät gekürzt."
+          }
+        }
+      },
+      "comment": "Tooltip / accessibility hint for “Pauses removed”."
     },
     "chats.voicePositionValue": {
       "extractionState": "manual",
@@ -21047,78 +21065,6 @@
           }
         }
       }
-    },
-    "chats.voiceSendOriginal": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send original"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Original senden"
-          }
-        }
-      },
-      "comment": "Button: send the recording without shortening its pauses"
-    },
-    "chats.voiceSendShortened": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send shortened"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gekürzt senden"
-          }
-        }
-      },
-      "comment": "Button: go back to the shortened recording"
-    },
-    "chats.voiceShortened": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shortened from %1$@ to %2$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gekürzt von %1$@ auf %2$@"
-          }
-        }
-      },
-      "comment": "Under the voice recording before sending: from/to are clock values like 1:12 and 0:58"
-    },
-    "chats.voiceShortenedHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Long pauses without speech were shortened on this device."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lange Pausen ohne Sprache wurden auf diesem Gerät gekürzt."
-          }
-        }
-      },
-      "comment": "Tooltip explaining what was shortened"
     },
     "chats.voiceShortening": {
       "extractionState": "manual",

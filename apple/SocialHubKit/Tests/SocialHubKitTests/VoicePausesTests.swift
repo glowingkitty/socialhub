@@ -37,4 +37,12 @@ final class VoicePausesTests: XCTestCase {
         let channel: [Float] = [0.1, 0.2, 0.3]
         XCTAssertEqual(VoicePauses(duration: 3, cuts: []).cut([channel], rate: 1), [channel])
     }
+
+    /// "Pauses removed" travels with the message (encrypted), absent when nothing was shortened.
+    func testTheUploadCarriesThePausesRemovedMark() {
+        var upload = ChatFileUpload(kind: .audio, data: Data([1]), filename: "Voice message.m4a", mime: "audio/mp4", duration: 4, waveform: [1])
+        XCTAssertEqual(upload.json(handle: "h")["pauses_removed"], .null)
+        upload.pausesRemoved = true
+        XCTAssertEqual(upload.json(handle: "h")["pauses_removed"], .bool(true))
+    }
 }

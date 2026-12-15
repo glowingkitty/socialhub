@@ -28,21 +28,10 @@ final class VoiceSession {
         var interrupted = false
     }
     struct Preview: Equatable {
-        /// What Send sends: the shortened recording, or the original when chosen or nothing was cut.
+        /// What Send sends: the recording with long pauses shortened (`pausesRemoved`), else the original.
         var upload: ChatFileUpload
         /// Restored from a draft after the app was closed mid-recording.
         var recovered: Bool
-        /// Long pauses were shortened on this device (VoicePauseShortener): both versions, so
-        /// "Send original" can switch back (web `VoicePreview.pauses`).
-        var pauses: Pauses? = nil
-
-        struct Pauses: Equatable {
-            var original: ChatFileUpload
-            var shortened: ChatFileUpload
-            var from: Double
-            var to: Double
-            var useOriginal = false
-        }
     }
 
     private(set) var live: Live?
@@ -278,20 +267,8 @@ final class VoiceSession {
             group.cancelAll()
             return first
         }
-        guard let shortened else { return Preview(upload: upload, recovered: recovered) }
-        return Preview(upload: shortened.upload, recovered: recovered,
-                       pauses: .init(original: upload, shortened: shortened.upload, from: shortened.from, to: shortened.to))
-    }
-
-    /// "Send original" / "Send shortened": which version of this chat's recording Send sends.
-    func chooseOriginal(_ chatId: String, _ useOriginal: Bool) {
-        guard var preview = previews[chatId], var pauses = preview.pauses, pauses.useOriginal != useOriginal else { return }
-        pauses.useOriginal = useOriginal
-        preview.upload = useOriginal ? pauses.original : pauses.shortened
-        preview.pauses = pauses
-        previews[chatId] = preview
-        // The sender's transcript is made per version (TranscriptStore keys it by the bytes).
-        onRecorded(chatId, preview.upload)
+        // Owner, 15 Dec 2026: no choice; the shortened recording is what gets sent ("Pauses removed").
+        return Preview(upload: shortened?.upload ?? upload, recovered: recovered)
     }
 
     /// Cancel: the recording is discarded (nothing kept).

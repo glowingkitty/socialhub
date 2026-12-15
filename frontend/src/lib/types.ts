@@ -136,6 +136,8 @@ export interface ChatMedia {
   thumbnail?: boolean; pages?: number; summary?: string[];
   kind: "image" | "video" | "audio" | "file"; width: number; height: number; duration?: number; blur?: string; filename?: string; mime?: string;
   waveform?: number[]; size?: number;
+  /** Voice messages: long pauses were shortened on the sender's device before sending. */
+  pausesRemoved?: boolean;
   /** Voice messages: the sender's on-device transcript, sent encrypted with the audio (native apps). */
   transcript?: VoiceTranscript;
   local?: { thumb?: string; feed?: string; full: string; poster?: string };

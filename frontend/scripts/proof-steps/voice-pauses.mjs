@@ -46,38 +46,24 @@ export default async function steps(page, { caption, checkpoint, armAudio }) {
   caption("Recording: a sentence, six seconds of background noise without speech, the sentence again.");
   await page.getByRole("timer", { name: "Recording time" }).waitFor({ timeout: 15_000 });
   await page.waitForTimeout(13_500);
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  const note = page.locator(".voice-shortened [role=status]");
-  const toggle = page.locator(".voice-shortened-switch");
-  await expect(note).toHaveText(/^Shortened from/, { timeout: 30_000 });
-  caption(`Send stops at a preview: ${await note.textContent()}. Nothing has been sent yet.`);
-  await checkpoint("shortened-preview");
-  const play = page.getByRole("button", { name: "Play recording" });
-
-  await toggle.click();
-  await expect(note).toHaveText(/^Original length/);
-  caption("Before: the original recording, with the long noisy pause.");
-  await checkpoint("original");
-  const before = await armAudio(".message-composer audio, [data-component='MessageComposer'] audio");
-  await play.click();
-  await before();
-
-  await toggle.click();
-  await expect(note).toHaveText(/^Shortened from/);
-  caption("After: the same recording shortened on this device. Speech is untouched; the pause is half a second.");
-  const after = await armAudio(".message-composer audio, [data-component='MessageComposer'] audio");
-  await play.click();
-  await after();
+  const timer = await page.getByRole("timer", { name: "Recording time" }).textContent();
+  caption(`Before: the recording is ${timer} long. One tap on Send, no extra step.`);
+  await checkpoint("recording");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   const sent = page.getByRole("log", { name: "Messages" }).locator(".cf-voice").last();
-  await sent.waitFor();
-  caption("The shorter file is what gets sent, so upload and download are smaller.");
+  await expect(sent.locator(".cf-pauses-removed")).toHaveText("Pauses removed", { timeout: 30_000 });
+  const length = await sent.locator(".cf-time").textContent();
+  caption(`After: sent at ${length}. The long silence was cut on this device; the bubble says “Pauses removed”.`);
   await page.waitForTimeout(1_200);
   await checkpoint("sent");
+  const listen = await armAudio("audio[data-voice-player]");
+  await sent.getByRole("button", { name: "Play voice message" }).click();
+  caption("Listen: both sentences are complete; the six-second gap is half a second.");
+  await listen();
   // The transcript label (Marco's third point): a voice message with a transcript.
-  await page.goto(new URL("/dev/preview/ChatFiles?chrome=0&variant=pauses", page.url()).href);
+  await page.goto(new URL("/dev/preview/ChatFiles?chrome=0&variant=pausesRemoved", page.url()).href);
   await page.locator(".cf-transcript-label").waitFor();
-  caption("Transcripts now start with a small grey label: “Transcribed on device:”.");
+  caption("How it looks for the recipient: “Pauses removed”, and the transcript labelled “Transcribed on device:”.");
   await page.waitForTimeout(1_500);
-  await checkpoint("transcript-label");
+  await checkpoint("bubble");
 }

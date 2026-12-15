@@ -172,6 +172,7 @@ extension AppModel {
             var entry = ChatMedia(kind: item.kind == .audio ? .audio : .file, width: 1, height: 1, duration: item.duration,
                                   filename: item.filename, mime: item.mime, local: ["full": url.path])
             entry.waveform = item.waveform
+            if item.pausesRemoved { entry.pausesRemoved = true }
             entry.size = item.data.count
             entry.pages = item.pages
             entry.summary = item.summary

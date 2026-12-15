@@ -1125,7 +1125,7 @@ type ChatMessage = {
   call_summary?: { call: string; bullets: string[]; model: "apple" | "offline" | "browser"; again?: boolean } | null;
   message_summary?: { target: string; part: string; text: string; model: "apple" | "offline" | "browser"; again?: boolean } | null;
   call_transcript?: { call?: string; media: "audio" | "video"; truncated?: boolean; rough?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
-  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; summary?: string[] | null; transcript?: { text?: string; lang?: string | null; rough?: boolean } | null }[];
+  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; pauses_removed?: boolean | null; size?: number | null; thumbnail?: boolean; pages?: number | null; summary?: string[] | null; transcript?: { text?: string; lang?: string | null; rough?: boolean } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
 /** A received own-pack sticker: its artwork comes with the message (decrypted on demand). */
@@ -1416,6 +1416,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
         ...(m.blur ? { blur: m.blur } : {}), ...(m.filename ? { filename: m.filename } : {}), ...(m.mime ? { mime: m.mime } : {}),
         // Voice messages: the sender's waveform; files: their size (docs/specs/chat-files.md).
         ...(m.waveform?.length ? { waveform: m.waveform } : {}), ...(m.size ? { size: m.size } : {}),
+        ...(m.pauses_removed ? { pausesRemoved: true } : {}),
         ...(m.thumbnail ? { thumbnail: true } : {}), ...(m.pages ? { pages: m.pages } : {}),
         ...(m.summary?.length ? { summary: m.summary } : {}),
         ...(m.transcript?.text ? { transcript: { text: m.transcript.text, ...(m.transcript.lang ? { lang: m.transcript.lang } : {}), ...(m.transcript.rough ? { rough: true } : {}) } } : {}),
@@ -3111,7 +3112,7 @@ const realBackend: Backend = {
       const sent = await core<{ id: string }>("chat_send_media", {
         id, text, expiry: options?.expiry, reply_to: options?.replyTo, message_id: options?.messageId,
         media: items.map((item, index) => item.kind === "audio"
-          ? { handle: handles[index], kind: "audio", duration: item.duration ?? null, waveform: item.waveform ?? [], mime: item.mime, filename: item.filename }
+          ? { handle: handles[index], kind: "audio", duration: item.duration ?? null, waveform: item.waveform ?? [], mime: item.mime, filename: item.filename, ...(item.pausesRemoved ? { pauses_removed: true } : {}) }
           : item.kind === "file"
           ? { handle: handles[index], kind: "file", mime: item.mime, filename: item.filename, pages: item.pages, summary: item.summary }
           : ((visual: import("../chat-media").PreparedChatMedia) => ({

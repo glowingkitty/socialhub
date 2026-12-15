@@ -99,6 +99,7 @@ function extension(type: string, kind: string) {
 export function localChatMedia(items: ChatItem[]): ChatMedia[] {
   return items.map((item) => isPlain(item) ? {
     kind: item.kind, width: 1, height: 1, duration: item.duration, waveform: item.waveform, filename: item.filename, mime: item.mime, size: item.size,
+    ...(item.pausesRemoved ? { pausesRemoved: true } : {}),
     thumbnail: !!item.thumbnail, pages: item.pages, summary: item.summary,
     local: { full: URL.createObjectURL(item.file), thumb: item.thumbnail && URL.createObjectURL(item.thumbnail) },
   } : ({
@@ -111,6 +112,7 @@ export function localChatMedia(items: ChatItem[]): ChatMedia[] {
 export async function storeDemoChatMedia(items: ChatItem[]): Promise<ChatMedia[]> {
   return Promise.all(items.map(async (item) => isPlain(item) ? {
     kind: item.kind, width: 1, height: 1, duration: item.duration, waveform: item.waveform, filename: item.filename, mime: item.mime, size: item.size,
+    ...(item.pausesRemoved ? { pausesRemoved: true } : {}),
     thumbnail: !!item.thumbnail, pages: item.pages,
     stored: { full: await putPhoto(item.file), thumb: item.thumbnail && await putPhoto(item.thumbnail) },
   } : ({

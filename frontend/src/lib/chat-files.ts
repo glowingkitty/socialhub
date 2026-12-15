@@ -46,6 +46,8 @@ export interface PreparedChatFile {
   /** Voice: seconds and 0…255 bars. */
   duration?: number;
   waveform?: number[];
+  /** Voice: long pauses without speech were shortened on the sender's device (voice-pauses.ts). */
+  pausesRemoved?: boolean;
 }
 
 export const formatBytes = (bytes: number) => {

@@ -1180,16 +1180,13 @@ export interface MessageParams {
   "chats.viewProfile": undefined;
   "chats.voiceExpired": undefined;
   "chats.voiceNotHere": undefined;
-  "chats.voiceOriginalChosen": { "from": string | number };
   "chats.voicePaused": undefined;
   "chats.voicePausedInterrupted": undefined;
+  "chats.voicePausesRemoved": undefined;
+  "chats.voicePausesRemovedHint": undefined;
   "chats.voicePositionValue": { "time": string | number; "duration": string | number };
   "chats.voiceRecovered": undefined;
   "chats.voiceRequested": undefined;
-  "chats.voiceSendOriginal": undefined;
-  "chats.voiceSendShortened": undefined;
-  "chats.voiceShortened": { "from": string | number; "to": string | number };
-  "chats.voiceShortenedHint": undefined;
   "chats.voiceShortening": undefined;
   "chats.voiceTimeLeft": { "time": string | number };
   "chats.waitingConfirm": { "name": string | number };

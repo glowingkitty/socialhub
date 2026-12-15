@@ -423,33 +423,6 @@ textarea[data-component="MessageComposer"]:focus { outline: none; }
   font-weight: 600;
   color: var(--muted);
 }
-/* "Shortened from 1:12 to 0:58 · Send original" on its own line under the preview. */
-.voice-strip[data-shortened][data-component="MessageComposer"] {
-  flex-wrap: wrap;
-  row-gap: 0.1rem;
-}
-.voice-shortened[data-component="MessageComposer"] {
-  flex: 1 0 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.1rem 0.6rem;
-  padding-inline: 2.7rem 0.3rem;
-  font-size: 0.72rem;
-  color: var(--muted);
-}
-.voice-strip[data-component="MessageComposer"] .voice-shortened-switch {
-  width: auto;
-  height: auto;
-  min-height: 1.75rem;
-  display: inline;
-  padding: 0;
-  border-radius: 0;
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  color: var(--accent);
-}
 .voice-time[data-component="MessageComposer"] {
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;

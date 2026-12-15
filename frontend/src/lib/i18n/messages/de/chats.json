@@ -544,10 +544,7 @@
   "actionSummarizeAgain": "Neu zusammenfassen",
   "transcribedOnDevice": "Auf dem Gerät transkribiert:",
   "transcribedOnDeviceHint": "Automatisch auf dem Gerät erstellt. Kann Fehler enthalten.",
-  "voiceShortened": "Gekürzt von {from} auf {to}",
-  "voiceShortenedHint": "Lange Pausen ohne Sprache wurden auf diesem Gerät gekürzt.",
-  "voiceSendOriginal": "Original senden",
-  "voiceSendShortened": "Gekürzt senden",
-  "voiceOriginalChosen": "Originallänge {from}",
-  "voiceShortening": "Lange Pausen werden gesucht…"
+  "voiceShortening": "Lange Pausen werden gesucht…",
+  "voicePausesRemoved": "Pausen entfernt",
+  "voicePausesRemovedHint": "Lange Pausen wurden vor dem Senden auf dem Gerät gekürzt."
 }
