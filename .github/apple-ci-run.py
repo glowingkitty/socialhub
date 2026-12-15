@@ -117,6 +117,7 @@ def main():
     failures = []
     builds = {}
     suites = []
+    other_early_checks = []
     release_launch = None
     if mode in {"apple-unit", "apple-ui"} and package and run(["swift", "test", "--package-path", package]):
         failures.append("Swift package unit tests")
@@ -128,6 +129,7 @@ def main():
         target = device.get("unit" if mode == "apple-unit" else "ui")
         if (mode == "apple-ui" and not target) or (key in builds and (mode == "apple-build" or not target)):
             continue
+        udid = None
         if platform.endswith(" Simulator"):
             model = dest.split("name=", 1)[1]
             udid = sims.get((platform.removeprefix("platform=").removesuffix(" Simulator"), model))
@@ -159,17 +161,25 @@ def main():
             selection = [f"-only-testing:{target}"]
             early = [f"{target}/{case}" for case in EARLY_UI_TESTS.get(target, [])] if mode == "apple-ui" else []
             if early:
-                # Report the targeted checks on each device before running the full suites.
-                print(f"{name}: running {', '.join(early)}", flush=True)
-                if run_tests(common, derived, [f"-only-testing:{case}" for case in early],
-                             output / f"{name}-early-ui.xcresult", settings):
-                    failures.append(f"{name}: early UI checks")
-                if platform == "platform=iOS Simulator":
-                    run(["xcrun", "simctl", "spawn", udid, "log", "show", "--last", "60m",
-                         "--style", "compact", "--predicate",
-                         'subsystem == "dev.socialhub.app" AND category == "profile-pan"'])
+                benchmark = f"{target}/LongChatUITests/testOpeningTenThousandMixedMessages"
+                if benchmark in early:
+                    print(f"{name}: measuring first visible chat messages", flush=True)
+                    if run_tests(common, derived, [f"-only-testing:{benchmark}"], output / f"{name}-chat-opening.xcresult", settings):
+                        failures.append(f"{name}: chat opening benchmark")
+                remaining = [case for case in early if case != benchmark]
+                if remaining:
+                    other_early_checks.append((name, common, derived, remaining, settings, udid))
                 selection.extend(f"-skip-testing:{case}" for case in early)
             suites.append((name, common, derived, target, selection, settings))
+    for name, common, derived, cases, settings, udid in other_early_checks:
+        print(f"{name}: running {', '.join(cases)}", flush=True)
+        if run_tests(common, derived, [f"-only-testing:{case}" for case in cases],
+                     output / f"{name}-early-ui.xcresult", settings):
+            failures.append(f"{name}: early UI checks")
+        if udid:
+            run(["xcrun", "simctl", "spawn", udid, "log", "show", "--last", "60m",
+                 "--style", "compact", "--predicate",
+                 'subsystem == "dev.socialhub.app" AND category == "profile-pan"'])
     if release_launch and run(release_launch):
         failures.append("iphone: Release launch, Posts and message menu")
     for name, common, derived, target, selection, settings in suites:
