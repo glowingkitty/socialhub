@@ -597,9 +597,10 @@ final class LiveSessionTests: XCTestCase {
         let session = makeSession()
         let token = String(repeating: "A", count: 43)
         let fingerprint = String(repeating: "0a", count: 32)
-        _ = try await session.passwordLogin(email: "ari@example.org", password: "correct horse battery")
         bridge.stubs["contact_invite_create"] = ["token": .string(token), "fingerprint": .string(fingerprint)]
         bridge.stubs["contact_invite_inspect"] = ["name": "Marco"]
+        bridge.stubs["contact_invite_redeem"] = ["id": "inviter"]
+        bridge.stubs["contact_invite_revoke"] = .null
         let url = try await session.contactInviteLink("imported")
         let link = try XCTUnwrap(InviteLinks.parse(url))
         let name = try await session.inspectContactInvite(link)
