@@ -16,6 +16,7 @@ pub mod calls;
 pub mod chat_backup;
 pub mod chat_clear;
 pub mod chat_history;
+mod chat_journal;
 pub mod chat_messages;
 pub mod chat_place;
 pub mod community;
@@ -190,7 +191,7 @@ pub trait Journal {
     fn save(&mut self, record: &Value) -> Result<()>;
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 pub struct Session {
     pub token: Value,
     pub account: Value,
@@ -198,6 +199,8 @@ pub struct Session {
     pub email: Value,
     pub adapter: String,
     pub state: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    page_directory: Option<chat_journal::Directory>,
 }
 
 pub struct Client<T: Transport> {
@@ -221,6 +224,7 @@ pub struct Client<T: Transport> {
     pub media_check: Option<fn(&Value) -> Result<()>>,
     /// Push contact changes in batches (`POST /records/batch`); `false` sends one request each.
     pub contact_batch: bool,
+    sealed_history: Option<chat_journal::SealedHistory>,
     pub(crate) history_indexes: BTreeMap<String, chat_messages::HistoryIndex>,
     audience_cache: BTreeMap<String, Value>,
     /// Recipient notification keys by `chat:<id>` / `post:<id>`, with when they were fetched
@@ -296,6 +300,7 @@ impl<T: Transport> Client<T> {
             wall_clock: contact_sync::system_ms,
             media_check: None,
             contact_batch: true,
+            sealed_history: None,
             history_indexes: BTreeMap::new(),
             audience_cache: BTreeMap::new(),
             notify_keys: BTreeMap::new(),
@@ -323,44 +328,53 @@ impl<T: Transport> Client<T> {
     /// The sealed device journal: v1 (one envelope) while it fits, v2 (parts) beyond.
     pub fn encrypted_record(&self) -> Result<Value> {
         self.healthy()?;
-        let payload = json!({"token":self.token,"account":self.account,"revision":self.revision,"email":self.email,"adapter":self.adapter,"state":self.state});
-        let context = purpose(
+        let mut payload = json!({"token":self.token,"account":self.account,"revision":self.revision,"email":self.email,"adapter":self.adapter,"state":self.state});
+        let mut context = purpose(
             "device-journal",
             json!({"account_id":self.account["id"],"device_id":self.device_id}),
         );
         // Byte API: a journal with thousands of contacts exceeds the JSON API's 8 MiB guard.
         let key = socialhub_crypto::stream::Zeroizing::new(decoded(&self.master)?);
+        let (directory, pages, page_bytes) = self.pack_chat_pages(&mut payload["state"], &key)?;
+        if let Some(directory) = directory {
+            context["format"] = json!(3);
+            payload["page_directory"] = serde_json::to_value(directory)?;
+        }
         let plain = socialhub_crypto::stream::Zeroizing::new(canonical(&payload)?);
         // Device-owned history grows past one envelope (docs/specs/chat-history.md "Storage"):
         // refuse before anything is overwritten (the platform then keeps its last journal and
         // sends no acknowledgements) rather than write a journal nobody can open again.
-        ensure!(plain.len() <= JOURNAL_MAX_BYTES, "journal_too_large");
+        ensure!(
+            plain.len() + page_bytes <= JOURNAL_MAX_BYTES,
+            "journal_too_large"
+        );
+        let mut record =
+            json!({"v":1,"api_url":self.api_url,"device_id":self.device_id,"bundle":self.bundle});
         if plain.len() <= JOURNAL_PART_BYTES {
-            // One part: the v1 record older app versions open.
-            let envelope = socialhub_crypto::seal_bytes(&key, &plain, &context)?;
-            return Ok(
-                json!({"v":1,"api_url":self.api_url,"device_id":self.device_id,"bundle":self.bundle,"envelope":envelope}),
-            );
+            record["envelope"] = socialhub_crypto::seal_bytes(&key, &plain, &context)?;
+        } else {
+            let write = uid();
+            let parts: Vec<_> = plain.chunks(JOURNAL_PART_BYTES).collect();
+            let envelopes = parts
+                .iter()
+                .enumerate()
+                .map(|(index, part)| {
+                    socialhub_crypto::seal_bytes(
+                        &key,
+                        part,
+                        &journal_part_context(&context, &write, index, parts.len()),
+                    )
+                })
+                .collect::<Result<Vec<_>>>()?;
+            record["v"] = json!(2);
+            record["write"] = json!(write);
+            record["envelopes"] = Value::Array(envelopes);
         }
-        // v2: parts under the open cap, each bound to this write, its index and the count, so
-        // parts can't be reordered, dropped or mixed with another write's.
-        let write = uid();
-        let parts: Vec<&[u8]> = plain.chunks(JOURNAL_PART_BYTES).collect();
-        let envelopes = parts
-            .iter()
-            .enumerate()
-            .map(|(index, part)| {
-                socialhub_crypto::seal_bytes(
-                    &key,
-                    part,
-                    &journal_part_context(&context, &write, index, parts.len()),
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-        Ok(
-            json!({"v":2,"api_url":self.api_url,"device_id":self.device_id,"bundle":self.bundle,
-                  "write":write,"envelopes":envelopes}),
-        )
+        if !pages.is_empty() {
+            record["v"] = json!(3);
+            record["pages"] = Value::Array(pages);
+        }
+        Ok(record)
     }
     pub fn from_record(record: &Value, password: &str, transport: T) -> Result<Self> {
         Self::restore(record, Some(password), None, transport)
@@ -373,16 +387,37 @@ impl<T: Transport> Client<T> {
         master: Option<&Value>,
         transport: T,
     ) -> Result<Self> {
-        ensure!(record["v"] == 1 || record["v"] == 2, "unsupported journal");
+        Self::open_journal(record, password, master, transport, false)
+    }
+
+    pub fn restore_chat_reader(record: &Value, master: &Value, transport: T) -> Result<Self> {
+        Self::open_journal(record, None, Some(master), transport, true)
+    }
+
+    fn open_journal(
+        record: &Value,
+        password: Option<&str>,
+        master: Option<&Value>,
+        transport: T,
+        reader: bool,
+    ) -> Result<Self> {
+        ensure!(
+            matches!(record["v"].as_u64(), Some(1..=3)),
+            "unsupported journal"
+        );
         let mut c = Self::new(text(&record["api_url"])?, transport)?;
         c.unlock(&record["bundle"], password, master)?;
         c.device_id = text(&record["device_id"])?.into();
-        let context = purpose(
+        let mut context = purpose(
             "device-journal",
             json!({"account_id":c.bundle["account_id"],"device_id":c.device_id}),
         );
         let key = socialhub_crypto::stream::Zeroizing::new(decoded(&c.master)?);
-        let plain = if record["v"] == 1 {
+        let paged = record["v"] == 3;
+        if paged {
+            context["format"] = json!(3)
+        }
+        let plain = if record["v"] == 1 || (paged && !record["envelope"].is_null()) {
             socialhub_crypto::open_bytes(&key, &record["envelope"], &context)?
         } else {
             let write = text(&record["write"])?;
@@ -419,9 +454,27 @@ impl<T: Transport> Client<T> {
             payload.adapter
         };
         c.state = payload.state;
+        if paged {
+            let mut sealed = chat_journal::SealedHistory::new(
+                payload.page_directory.context("missing_journal_index")?,
+                record["pages"]
+                    .as_array()
+                    .context("missing_journal_pages")?,
+                &mut c.history_indexes,
+            )?;
+            if reader {
+                c.sealed_history = Some(sealed);
+            } else {
+                sealed.restore_all(&c.device_id, &c.master, &mut c.state["history"])?;
+            }
+        }
         if let Some(history) = c.state.get_mut("history").and_then(Value::as_object_mut) {
-            for chat in history.values_mut().filter_map(Value::as_array_mut) {
-                chat.retain(|message| !message_summaries::is_retired_summary(message));
+            for (id, value) in history.iter_mut() {
+                if let Some(chat) = value.as_array_mut() {
+                    let before = chat.len();
+                    chat.retain(|message| !message_summaries::is_retired_summary(message));
+                    if chat.len() != before { c.history_indexes.remove(id); }
+                }
             }
         }
         Ok(c)
@@ -2218,7 +2271,7 @@ impl<T: Transport> Client<T> {
         // A backup restored offline still owes the account's current deletions and clears.
         self.apply_pending_history_floors();
         self.prune_expired(chat_id);
-        let receipts = loop {
+        let (receipts, has_more) = loop {
             let response = self.query(
                 &format!("/chats/{chat_id}/messages"),
                 "after",
@@ -2332,7 +2385,7 @@ impl<T: Transport> Client<T> {
             self.state["cursor"][chat_id] = json!(after);
             self.persist()?;
             if single_page || response["has_more"] != true {
-                break response["receipts"].clone();
+                break (response["receipts"].clone(), response["has_more"] == true);
             }
         };
         if replenish {
@@ -2343,7 +2396,7 @@ impl<T: Transport> Client<T> {
             self.note_receipts(chat_id, &info, &receipts);
         }
         Ok(
-            json!({"sequence":after,"live_state":if self.state["groups"][chat_id].is_null(){"device_enrollment_pending"}else{"ready"}}),
+            json!({"sequence":after,"has_more":has_more,"live_state":if self.state["groups"][chat_id].is_null(){"device_enrollment_pending"}else{"ready"}}),
         )
     }
     /// The body of a verified application packet, from its archive copy.
@@ -2524,7 +2577,7 @@ impl<T: Transport> Client<T> {
         index: usize,
         part: &str,
     ) -> Result<Vec<u8>> {
-        let local = self.local_chat_history(chat_id);
+        let local = self.chat_page(chat_id, &json!({"around":message_id,"limit":1}))?;
         let history = if chat_messages::find(&local, message_id).is_ok() {
             local
         } else {
@@ -3372,6 +3425,45 @@ mod tests {
             Client::from_record(&tampered, "sufficiently long password", Mock::default()).is_err()
         );
     }
+    #[test]
+    fn encrypted_chat_pages_reopen_and_verify_only_referenced_pages_on_read() {
+        let mut c = unlocked();
+        c.state["history"]["long"] = Value::Array(
+            (1..=201)
+                .map(|id| {
+                    json!({"id":id.to_string(),
+            "sequence":id,"sender_id":"peer","body":{"text":format!("private line {id}")}})
+                })
+                .collect(),
+        );
+        let record = c.encrypted_record().unwrap();
+        assert_eq!(record["v"], 3);
+        assert_eq!(record["pages"].as_array().unwrap().len(), 6);
+        assert!(!record.to_string().contains("private line"));
+        let full = Client::restore(&record, None, Some(&c.master), Mock::default()).unwrap();
+        assert_eq!(full.state, c.state);
+        let mut corrupted = record;
+        corrupted["pages"].as_array_mut().unwrap().swap(0, 1);
+        assert!(Client::restore(&corrupted, None, Some(&c.master), Mock::default()).is_err());
+        let mut reader =
+            Client::restore_chat_reader(&corrupted, &c.master, Mock::default()).unwrap();
+        assert_eq!(reader.state["history"]["long"], json!([]));
+        assert_eq!(
+            reader.chat_page("long", &json!({"limit":40})).unwrap()[0]["sequence"],
+            162
+        );
+        assert_eq!(
+            reader
+                .chat_page("long", &json!({"limit":1,"unreadAfter":120}))
+                .unwrap()[0]["sequence"],
+            121
+        );
+        assert!(reader
+            .chat_page("long", &json!({"limit":1,"around":"10"}))
+            .is_err());
+        assert!(reader.encrypted_record().is_err());
+    }
+
     #[test]
     fn journal_larger_than_the_json_api_limit_roundtrips() {
         let mut c = unlocked();

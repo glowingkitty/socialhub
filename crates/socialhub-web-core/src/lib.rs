@@ -69,6 +69,7 @@ pub struct Session<T: Transport + Clone> {
     clock: fn() -> u64,
     client: Client<T>,
     signed_in: bool,
+    chat_reader: Option<Box<Session<T>>>,
     pairing: Option<Pairing>,
     /// Key material released for an emailed code, kept so a mistyped password can be retried
     /// without a new code: `(email, verification_id, material)`.
@@ -224,6 +225,7 @@ impl<T: Transport + Clone> Session<T> {
             clock,
             client,
             signed_in: false,
+            chat_reader: None,
             pairing: None,
             material: None,
             journal: BufferJournal::default(),
@@ -354,6 +356,28 @@ impl<T: Transport + Clone> Session<T> {
     }
 
     pub fn call(&mut self, op: &str, args: &Value, bytes: Option<&[u8]>) -> Result<Value> {
+        if op == "chat_reader_restore" {
+            let record = &args["record"];
+            ensure!(
+                !self.signed_in && record["api_url"] == self.api_url,
+                "invalid_chat_reader"
+            );
+            let mut reader = Self::new(&self.api_url, self.transport.clone(), self.clock)?;
+            reader.client =
+                Client::restore_chat_reader(record, &args["master"], self.transport.clone())?;
+            reader.client.wall_clock = self.clock;
+            reader.signed_in = true;
+            let status = reader.status();
+            self.chat_reader = Some(Box::new(reader));
+            return Ok(status);
+        }
+        if let Some(reader) = self.chat_reader.as_mut() {
+            ensure!(
+                op == "chat_messages" && args["local"] == true && args["limit"].is_u64(),
+                "read_only_chat_journal"
+            );
+            return reader.call(op, args, None);
+        }
         Ok(match op {
             "status" => self.status(),
             "diagnostic_report" => self.client.submit_diagnostic_report(args)?,
@@ -1352,7 +1376,7 @@ impl<T: Transport + Clone> Session<T> {
                     message["system"] = message["body"]["system"].clone();
                     // Someone who joined through the invite link named themselves in that line:
                     // members who aren't connected with them show that name.
-                    if message["system"]["type"] == "joined" {
+                    if (!local || !paged) && message["system"]["type"] == "joined" {
                         if let (Some(sender), Some(name)) = (message["sender_id"].as_str(), message["system"]["name"].as_str()) {
                             let name: String = name.trim().chars().take(60).collect();
                             if !name.is_empty() && self.client.state["group_names"][id][sender] != name.as_str() {
@@ -1403,10 +1427,15 @@ impl<T: Transport + Clone> Session<T> {
                         .context("invalid_message")?
                         .remove("body");
                 }
-                if names_changed {
+                if names_changed && !local {
                     let _ = self.client.persist();
                 }
-                messages
+                if paged && args["cache_projection"] == true {
+                    let deadline = self.client.chat_page_cache_deadline(id, &messages);
+                    json!({"rows":messages,"account":self.client.account["id"],"validUntil":deadline})
+                } else {
+                    messages
+                }
             }
             // Calls (docs/specs/calls.md): start, sealed signals, media keys, history line.
             "call_start" => {
@@ -1583,7 +1612,7 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.group_link_request_state(arg(args, "id")?))?
             }
             "group_link_announce" => self.authed(|c| c.group_link_announce(arg(args, "id")?))?,
-            "group_maintain" => self.authed(|c| c.maintain_group(arg(args, "id")?))?,
+            "group_maintain" => self.authed(|c| c.maintain_group_pages(arg(args, "id")?, args["limit"].is_u64()))?,
             // A new device (a paired watch, a second phone): joins every chat it was added to
             // and keeps a key package free per chat it still waits for (`{joined, pending}`).
             "chats_enrol" => {

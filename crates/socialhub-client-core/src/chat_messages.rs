@@ -357,27 +357,38 @@ fn valid_reaction(emoji: &str) -> bool {
 
 /// Positions in the ordered journal. Control events are indexed separately so an edit,
 /// deletion or pin affects its target even when it arrived outside the requested page.
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 pub(crate) struct HistoryIndex {
     rows: Vec<usize>,
+    sequences: Vec<u64>,
+    pin_targets: std::collections::BTreeSet<String>,
     ids: BTreeMap<String, usize>,
     controls: BTreeMap<String, Vec<usize>>,
     clears: Vec<usize>,
+    has_timed_controls: bool,
 }
 
 impl HistoryIndex {
-    fn build(history: &[Value]) -> Self {
+    pub(crate) fn build(history: &[Value]) -> Self {
         let mut index = Self::default();
         for (offset, event) in history.iter().enumerate() {
             let control = &event["body"]["control"];
+            index.has_timed_controls |=
+                !control.is_null() && disappearing::expires_at_ms(event).is_some();
             if control.is_null() {
                 if let Some(id) = event["id"].as_str() {
                     index.ids.insert(id.to_owned(), index.rows.len());
                     index.rows.push(offset);
+                    index
+                        .sequences
+                        .push(event["sequence"].as_u64().unwrap_or(0));
                 }
             } else if control["kind"] == "clear" {
                 index.clears.push(offset);
             } else if let Some(id) = control["message"].as_str() {
+                if control["kind"] == "pin" {
+                    index.pin_targets.insert(id.to_owned());
+                }
                 index
                     .controls
                     .entry(id.to_owned())
@@ -403,6 +414,32 @@ impl HistoryIndex {
 }
 
 impl<T: Transport> Client<T> {
+    /// Last safe time for reusing this projected page from the same durable journal revision.
+    /// Volatile media and expiring control packets always require a fresh projection.
+    pub fn chat_page_cache_deadline(&self, chat: &str, rows: &Value) -> Option<u64> {
+        if self.history_indexes.get(chat)?.has_timed_controls {
+            return None;
+        }
+        let now = (self.wall_clock)();
+        let mut deadline = now + DAY_MS;
+        for row in rows.as_array()? {
+            if !row["media_expiry"].is_null() || !row["expires_at"].is_null() {
+                return None;
+            }
+            if row["sender_id"] == self.account["id"] {
+                if let Some(sent) = timestamp(row) {
+                    let end = sent.saturating_add(DAY_MS + 1);
+                    if sent > now {
+                        deadline = deadline.min(sent);
+                    } else if end > now {
+                        deadline = deadline.min(end);
+                    }
+                }
+            }
+        }
+        Some(deadline)
+    }
+
     /// Return a chronological window from the local journal. Cursors name messages and stay
     /// valid when sync inserts an earlier packet. Control packets never consume a row.
     pub fn chat_page(&mut self, chat: &str, args: &Value) -> Result<Value> {
@@ -439,81 +476,130 @@ impl<T: Transport> Client<T> {
         let now = (self.wall_clock)();
         let search = args["search"].as_str().map(str::to_lowercase);
         let pinned = args["pinned"] == true;
-        let cleared = index
-            .clears
-            .iter()
-            .map(|&i| &raw[i])
-            .filter(|event| event["sender_id"] == account && !disappearing::expired(event, now))
-            .filter_map(|event| {
-                let MessageAction::Clear { through } =
-                    serde_json::from_value(event["body"]["control"].clone()).ok()?
-                else {
-                    return None;
-                };
-                (through < event["sequence"].as_u64()?).then_some(through)
-            })
-            .max()
-            .unwrap_or(0);
-        let row = |position: usize| -> Option<Value> {
+        let mut sealed = self
+            .sealed_history
+            .as_mut()
+            .filter(|store| store.contains(chat));
+        let key = if sealed.is_some() {
+            Some(socialhub_crypto::stream::Zeroizing::new(crate::decoded(
+                &self.master,
+            )?))
+        } else {
+            None
+        };
+        let mut event = |offset: usize| -> Result<std::borrow::Cow<'_, Value>> {
+            match (sealed.as_deref_mut(), key.as_deref()) {
+                (Some(store), Some(key)) => Ok(std::borrow::Cow::Owned(store.event(
+                    chat,
+                    offset,
+                    &self.device_id,
+                    key,
+                )?)),
+                _ => Ok(std::borrow::Cow::Borrowed(
+                    raw.get(offset).context("invalid_history_index")?,
+                )),
+            }
+        };
+        let mut cleared = floor;
+        for &offset in &index.clears {
+            let item = event(offset)?;
+            if item["sender_id"] != account || disappearing::expired(&item, now) {
+                continue;
+            }
+            if let Ok(MessageAction::Clear { through }) =
+                serde_json::from_value(item["body"]["control"].clone())
+            {
+                if item["sequence"].as_u64().is_some_and(|seq| through < seq) {
+                    cleared = cleared.max(through)
+                }
+            }
+        }
+        let unread = args["unreadAfter"].as_u64();
+        let mut row = |position: usize| -> Result<Option<Value>> {
             let value = if position < shift {
-                first.clone()?
+                first.clone()
             } else {
                 let offset = index.rows[position - shift];
-                let original = &raw[offset];
-                if floor.max(cleared) > 0 && original["sequence"].as_u64()? <= floor.max(cleared) {
-                    return None;
+                if cleared != 0 && index.sequences[position - shift] <= cleared {
+                    return Ok(None);
                 }
-                let controls = index.controls.get(original["id"].as_str()?);
-                if pinned
-                    && !controls.is_some_and(|list| {
-                        list.iter()
-                            .any(|&i| raw[i]["body"]["control"]["kind"] == "pin")
-                    })
+                let original = event(offset)?;
+                let id = original["id"].as_str().context("invalid_message")?;
+                if pinned && !index.pin_targets.contains(id) {
+                    return Ok(None);
+                }
+                let mut events = Vec::new();
+                for &i in index
+                    .controls
+                    .get(id)
+                    .into_iter()
+                    .flatten()
+                    .filter(|&&i| i > offset)
                 {
-                    return None;
+                    events.push(event(i)?);
                 }
-                let events = std::iter::once(original).chain(
-                    controls
-                        .into_iter()
-                        .flatten()
-                        .filter(|&&i| i > offset)
-                        .map(|&i| &raw[i]),
-                );
-                project(events, account, &self.device_id, open, now, roles).pop()?
+                let selected = std::iter::once(original.as_ref())
+                    .chain(events.iter().map(|value| value.as_ref()));
+                project(selected, account, &self.device_id, open, now, roles).pop()
             };
-            if pinned && value["pinned_at"].is_null() {
-                return None;
-            }
-            if search.as_ref().is_some_and(|query| {
-                !value["body"]["text"]
-                    .as_str()
-                    .unwrap_or("")
-                    .to_lowercase()
-                    .contains(query)
-            }) {
-                return None;
-            }
-            Some(value)
+            Ok(value.filter(|v| {
+                (!pinned || !v["pinned_at"].is_null())
+                    && (unread.is_none()
+                        || (v["sender_id"] != account
+                            && v["deleted"] != true
+                            && v["body"]["call"].is_null()
+                            && v["body"]["system"].is_null()))
+                    && search.as_ref().is_none_or(|query| {
+                        v["body"]["text"]
+                            .as_str()
+                            .unwrap_or("")
+                            .to_lowercase()
+                            .contains(query)
+                    })
+            }))
         };
-        let rows: Vec<Value> = if let Some(id) = args["around"].as_str() {
+        let mut collect =
+            |range: &mut dyn Iterator<Item = usize>, count: usize| -> Result<Vec<Value>> {
+                range
+                    .filter_map(|pos| row(pos).transpose())
+                    .take(count)
+                    .collect()
+            };
+        let rows = if pinned
+            && args["before"].is_null()
+            && args["after"].is_null()
+            && args["around"].is_null()
+        {
+            let positions: std::collections::BTreeSet<_> = index
+                .pin_targets
+                .iter()
+                .filter_map(|id| cursor(id))
+                .collect();
+            let mut rows = collect(&mut positions.into_iter().rev(), limit)?;
+            rows.reverse();
+            rows
+        } else if let Some(sequence) = unread {
+            let start = index.sequences.partition_point(|seq| *seq <= sequence) + shift;
+            collect(&mut (start..count), limit)?
+        } else if let Some(id) = args["around"].as_str() {
             let Some(center) = cursor(id) else {
                 return Ok(json!([]));
             };
-            let mut older: Vec<_> = (0..center).rev().filter_map(row).take(limit / 2).collect();
+            let mut older = collect(&mut (0..center).rev(), limit / 2)?;
             older.reverse();
-            older.extend((center..count).filter_map(row).take(limit - older.len()));
+            older.extend(collect(&mut (center..count), limit - older.len())?);
             older
         } else if let Some(id) = args["after"].as_str() {
             let Some(previous) = cursor(id) else {
                 return Ok(json!([]));
             };
-            (previous + 1..count).filter_map(row).take(limit).collect()
+            collect(&mut (previous + 1..count), limit)?
         } else {
             let end = match args["before"].as_str() {
                 Some(id) => cursor(id).unwrap_or(0),
                 None => count,
             };
-            let mut rows: Vec<_> = (0..end).rev().filter_map(row).take(limit).collect();
+            let mut rows = collect(&mut (0..end).rev(), limit)?;
             rows.reverse();
             rows
         };

@@ -890,10 +890,18 @@ impl<T: Transport> Client<T> {
     /// Reconcile devices in an existing chat. In a direct chat either participant can enroll
     /// the other's newly registered devices. Group maintenance also handles membership and info.
     pub fn maintain_group(&mut self, chat: &str) -> Result<Value> {
+        self.maintain_group_pages(chat, false)
+    }
+
+    pub fn maintain_group_pages(&mut self, chat: &str, single_page: bool) -> Result<Value> {
         if !self.state["outbox"].is_null() {
             self.retry_outbox()?;
         }
-        self.sync_chat(chat)?;
+        // An MLS membership change needs every preceding commit. If this interactive
+        // refresh has more packets to consume, defer membership work to a later refresh.
+        if self.sync_chat_pages(chat, single_page)?["has_more"] == true {
+            return Ok(json!({"id":chat, "changed":false}));
+        }
         let info = self.get(&format!("/chats/{chat}"))?;
         if self.state["groups"][chat].is_null() {
             return Ok(json!({"id":chat,"changed":false}));
