@@ -116,7 +116,14 @@ run_suite() {
       fi
       browsers chromium
       step "Production chat window benchmark"
-      pn build
+      if [[ "$name" == chat-window-core ]]; then
+        # The offline chat needs the production core and import bridge. The PWA suite similarly
+        # builds with Vite directly when the unrelated verification and speech models are absent.
+        scripts/build-signal-import.sh
+        pn exec vite build
+      else
+        pn build
+      fi
       local result=0
       SH_CHAT_BENCH_BUILD=1 pn exec playwright test "$spec" \
         --project=phone --workers=1 --retries=0 --reporter=list "$@" || result=$?
