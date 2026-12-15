@@ -8,7 +8,7 @@
  * no buttons to buy here, a link to Apple's subscriptions page instead. Native: `PlansView.swift`.
  */
 import { useEffect, useRef, useState } from "react";
-import { t } from "#lib/i18n";
+import { t, useLanguage } from "#lib/i18n";
 import { formatDate, formatNumber } from "#lib/i18n/format";
 import { backend } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
@@ -30,7 +30,7 @@ export interface PlansSettingsProps {
   /** The plan (or "portal") whose Stripe page is opening. */
   busy: PaidPlan | "portal" | null;
   notice: PlansNotice | null;
-  onChoose: (plan: PaidPlan) => void;
+  onChoose: (plan: PaidPlan, interval?: BillingInterval) => void;
   onManage: () => void;
   /** This quota month's usage (`post_quota`); null while it loads or without an account. */
   quota: PostQuota | null;
@@ -109,6 +109,7 @@ const PLAN_FOR: Record<PaidPlan, () => string> = {
 };
 
 export default function PlansSettings({ status, interval, onInterval, busy, notice, onChoose, onManage, quota, quotaLoading, onRetry }: PlansSettingsProps) {
+  useLanguage();
   const [expanded, setExpanded] = useState(false);
   const [activeTier, setActiveTier] = useState(0);
   const carousel = useRef<HTMLUListElement>(null);
@@ -166,7 +167,7 @@ export default function PlansSettings({ status, interval, onInterval, busy, noti
           <h4 data-component="PlansSettings">{t("settings.plansOfferTitle")}</h4>
           <p data-component="PlansSettings">{t("settings.plansOfferBody", { price: money(plus.price.month, catalog.currency) })}</p>
           {catalog.available ? (
-            <button type="button" className="button primary" disabled={busy !== null} onClick={() => { onInterval("month"); onChoose("plus"); }} data-component="PlansSettings">
+            <button type="button" className="button primary" disabled={busy !== null} onClick={() => { onInterval("month"); onChoose("plus", "month"); }} data-component="PlansSettings">
               {busy === "plus" ? t("settings.plansOpening") : t("settings.plansOfferButton")}
             </button>
           ) : null}
@@ -269,7 +270,9 @@ function BillingNotice({ notice, onRetry }: { notice: PlansNotice; onRetry?: () 
 
 /** The live page: loads the plan, handles the return from Stripe and opens its pages. */
 export function PlansPage() {
-  const api = backend().billing;
+  const client = backend();
+  const api = client.billing;
+  const hasBilling = Boolean(api);
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [interval, setInterval] = useState<BillingInterval>("month");
   const [busy, setBusy] = useState<PaidPlan | "portal" | null>(null);
@@ -279,6 +282,7 @@ export function PlansPage() {
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
+    const api = client.billing;
     if (!api) return;
     let live = true;
     const url = new URL(window.location.href);
@@ -306,7 +310,7 @@ export function PlansPage() {
       else if (changed) setNotice({ kind: "ok", text: t("settings.plansChangeDone") });
     }).catch((error: Error) => live && setNotice({ kind: "error", text: friendlyError(error, t("settings.plansError")) }));
     return () => { live = false; };
-  }, [api, reload]);
+  }, [client, hasBilling, reload]);
 
   useEffect(() => {
     let live = true;
@@ -334,7 +338,7 @@ export function PlansPage() {
       onInterval={setInterval}
       busy={busy}
       notice={notice}
-      onChoose={(plan) => open(plan, () => api.checkout(plan, status?.offer && plan === "plus" ? "month" : interval))}
+      onChoose={(plan, chosenInterval = interval) => open(plan, () => api.checkout(plan, chosenInterval))}
       onManage={() => open("portal", () => api.portal())}
       quota={quota}
       quotaLoading={quotaLoading}
