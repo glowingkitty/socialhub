@@ -114,7 +114,7 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
     setPage({ ...current, rows: result, newer: result.at(-1)?.id !== chat.messages.at(-1)?.id });
   }
 
-  async function advance(direction: "older" | "newer") {
+  async function advance(direction: "older" | "newer", fillViewport = false) {
     const list = refs.messagesElement;
     if (!chat || !list || busy.current || !(direction === "older" ? older : newer) || !rows.length) return;
     busy.current = true;
@@ -128,9 +128,11 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
         const batch = await pageApi(chat.id, { [back ? "before" : "after"]: edge.id, limit: step });
         if (token !== generation.current) return;
         const merged = back ? [...batch, ...rows] : [...rows, ...batch];
-        next = { chat: chat.id, first: 0, rows: back ? merged.slice(0, size) : merged.slice(-size),
-          older: back ? batch.length === step : older || merged.length > size,
-          newer: back ? newer || merged.length > size : batch.length === step && merged.at(-1)?.id !== chat.messages.at(-1)?.id };
+        const capacity = fillViewport ? Math.min(200, size + batch.length) : size;
+        if (capacity > size) setMinimum({ chatId: chat.id, size: capacity });
+        next = { chat: chat.id, first: 0, rows: back ? merged.slice(0, capacity) : merged.slice(-capacity),
+          older: back ? batch.length === step : older || merged.length > capacity,
+          newer: back ? newer || merged.length > capacity : batch.length === step && merged.at(-1)?.id !== chat.messages.at(-1)?.id };
       } else {
         next = { chat: chat.id, first: back ? Math.max(0, first - step) : Math.min(tail, first + step),
           older: false, newer: false };
@@ -158,7 +160,7 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
     if (total > size && !current?.rows) {
       setMinimum({ chatId: chat.id, size: Math.min(total, size + step) });
     } else if (pageApi && rows.length) {
-      void advance("older").catch(() => {});
+      void advance("older", true).catch(() => {});
     }
   }, [chat?.id, rows[0]?.id, rows.at(-1)?.id, size, older, total]);
 
