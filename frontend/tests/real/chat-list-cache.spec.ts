@@ -208,7 +208,7 @@ test('the recovery key recommendation appears once after three sent messages @ph
       await expect(card).toHaveCount(0);
       await composer.fill(text);
       await send.click();
-      await expect(friend.getByRole("log", { name: "Messages" }).getByText(text, { exact: true })).toBeVisible();
+      await expect(friend.getByRole('log', { name: 'Messages' }).getByText(text, { exact: true })).toBeVisible();
     }
     await expect(card).toBeVisible();
     captions.endStep('After three sent messages, SocialHub recommends a recovery key in the chat.');
@@ -221,7 +221,8 @@ test('the recovery key recommendation appears once after three sent messages @ph
     await page.reload();
     await opened(page);
     await signedIn(page, a);
-    if (await row(page, friendName).isVisible()) await row(page, friendName).click();
+    await expect(page.getByRole('log', { name: 'Messages' })
+      .getByText('I will send them tomorrow', { exact: true })).toBeVisible();
     await expect(card).toHaveCount(0);
   } finally {
     await captions.save();
