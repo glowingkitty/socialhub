@@ -3,6 +3,8 @@ import { seedLongChat } from "../fixtures/long-chat";
 
 test.use({ video: "on" });
 
+test.describe.configure({ mode: "default" });
+
 test("10k cached fixture messages open promptly and older pages preserve the reading position", async ({ page }) => {
   test.setTimeout(180_000);
   await seedLongChat(page);
@@ -39,7 +41,7 @@ test("10k cached fixture messages open promptly and older pages preserve the rea
   console.log("10k chat open", JSON.stringify({ ...measurement, jsHeapBeforeMiB: before.usedSize / 1048576,
     jsHeapOpenMiB: after.usedSize / 1048576, jsHeapDeltaMiB: (after.usedSize - before.usedSize) / 1048576 }));
   expect(measurement.mountedRows).toBeLessThanOrEqual(64);
-  expect(measurement.firstVisibleMs).toBeLessThan(200);
+  expect.soft(measurement.firstVisibleMs).toBeLessThan(200);
 
   const log = page.getByRole("log", { name: "Messages" });
   // Put the top of the loaded page into view. Capture an already visible row and its Y position
