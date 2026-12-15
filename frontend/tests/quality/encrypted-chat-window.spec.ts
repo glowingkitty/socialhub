@@ -70,10 +70,10 @@ test("opens a 10k mixed encrypted device journal with the API offline", async ({
 
     const listKey = await key();
     const partner = `acct:${peer}`;
-    const list = { v: 1, savedAt: new Date().toISOString(), account,
+    const list = { v: 2, savedAt: new Date().toISOString(), account,
       chats: [{ id: chat, title: "Benchmark friend", personIds: [partner], messages: [], unread: 0 }],
       people: [{ id: partner, name: "Benchmark friend", handle: "fixturefriend" }] };
-    const snapshot = await seal(listKey, "socialhub-chat-list:1", encoder.encode(JSON.stringify(list)));
+    const snapshot = await seal(listKey, "socialhub-chat-list:2", encoder.encode(JSON.stringify(list)));
     const listDb = await open("socialhub-chat-list-v1", 1, ["keys", "lists"]);
     const save = listDb.transaction(["keys", "lists"], "readwrite");
     save.objectStore("keys").put(listKey, "list");
