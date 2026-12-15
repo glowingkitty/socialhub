@@ -3,7 +3,7 @@ import XCTest
 
 final class ProfileSectionsUITests: SocialHubUITestCase {
     func testContentPagingAndSwitcherScrub() {
-        let app = launch(section: "profile", reduceMotion: false)
+        let app = launch(section: "profile", extra: ["-SHProfilePanTrace"], reduceMotion: false)
         let profile = app.scrollViews["own-profile"].firstMatch
         let posts = app.buttons["profile-tab-Posts"]
         let about = app.buttons["profile-tab-About me"]
@@ -48,8 +48,9 @@ final class ProfileSectionsUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-profile-section-scrubbed")
     }
 
-    private func expectSelected(_ tab: XCUIElement) {
+    private func expectSelected(_ tab: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let selection = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: tab)
-        XCTAssertEqual(XCTWaiter.wait(for: [selection], timeout: 4), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [selection], timeout: 4), .completed,
+                       "Expected \(tab.identifier) to be selected", file: file, line: line)
     }
 }
