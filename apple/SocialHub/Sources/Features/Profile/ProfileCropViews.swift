@@ -120,6 +120,7 @@ struct ProfileCropEditor: View {
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .opacity(disabled ? 0.7 : 1)
             .accessibilityElement(children: drawingEnabled ? .contain : .ignore)
+            .contentShape(.accessibility, Rectangle())
             .accessibilityLabel(label)
             .accessibilityHint(ProfileCrop.hint)
             .accessibilityValue("\(point.zoomPercent) %")
