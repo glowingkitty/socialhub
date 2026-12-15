@@ -1454,6 +1454,8 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
 /** Chats whose history this tab already showed from the encrypted journal (docs/specs/offline.md). */
 const locallyReadChats = new Set<string>();
 
+// Only the primary Rust session can project the one-time attachment currently open in this tab.
+let openOnceChat: string | null = null;
 let readerEpoch = 0;
 const epochWaiters = new Set<(epoch: number) => void>();
 function setReaderEpoch(epoch: number) {
@@ -1466,6 +1468,7 @@ type DevicePage = { rows: ChatMessage[] | null; cached?: boolean };
 const reads = new Map<number, (page: DevicePage) => void>();
 
 function closePageReader() {
+  openOnceChat = null;
   setReaderEpoch(0);
   pageReader?.terminate();
   pageReader = undefined;
@@ -1495,7 +1498,7 @@ async function localMessagePage(query: PageQuery): Promise<ChatMessage[]> {
   // choosing the fast reader, independently of WASM compilation and journal restoration.
   const epoch = account && !readerEpoch && session.phase === "starting" && worker
     ? await new Promise<number>(resolve => epochWaiters.add(resolve)) : readerEpoch;
-  if (account && epoch) {
+  if (account && epoch && openOnceChat !== query.id) {
     const { rows, cached } = await readPageFromDevice(account, query, epoch);
     if (readerEpoch !== epoch || account !== (cacheAccount() ?? cachedAccount)) return [];
     if (rows !== null) {
@@ -3172,7 +3175,13 @@ const realBackend: Backend = {
       }
     },
     async messageAction(id, action) {
+      // Read-only sessions project unopened, closed and timed media from the durable journal
+      // and the current clock. An active view-once attachment lives only in the writer.
+      const policy = action.kind === "open_media" ? demo.conversations.find(chat => chat.id === id)
+        ?.messages.find(row => row.id === action.message)?.expiry?.policy.kind : undefined;
       await core("chat_message_action", { id, action });
+      if (action.kind === "open_media" && policy !== "timed") openOnceChat = id;
+      if (action.kind === "close_media" && openOnceChat === id) openOnceChat = null;
       await readChat(id);
     },
     async forwardMessage(id, message, destination) {

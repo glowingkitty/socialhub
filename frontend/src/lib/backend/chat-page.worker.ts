@@ -49,7 +49,7 @@ async function project(req: Request) {
         opened = { core, epoch: req.epoch, account: req.account, revision: revision.result };
       } finally { secret.fill(0); }
     }
-    let rows: { media_expiry?: unknown }[];
+    let rows: unknown[];
     const supplied = new Set<number>();
     for (;;) {
       try {
@@ -70,8 +70,6 @@ async function project(req: Request) {
         supplied.add(slot);
       }
     }
-    // Only the active writer knows whether a one-time attachment is open in this tab.
-    if (rows.some(row => row.media_expiry)) return null;
     const final = db.transaction("keys", "readonly");
     const currentRevision = final.objectStore("keys").get(PAGE_REVISION);
     const currentEpoch = final.objectStore("keys").get("epoch");
