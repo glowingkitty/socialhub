@@ -344,11 +344,7 @@ struct SignalImportView: View {
             if owner == nil {
                 draft.name = contact.name
                 draft.importSource = source.rawValue
-                draft.phone = contact.id
                 draft.notes = contact.lastMessageDate.map { L10n.AddContact.importNote(date: $0) }
-                draft.accounts = accounts(contact.links)
-                index.insert(model.saveContact(draft, id: nil))
-                created += 1
             }
             let links = source == .addressBook ? plan.extraLinks : plan.links
             draft.accounts += accounts(links)

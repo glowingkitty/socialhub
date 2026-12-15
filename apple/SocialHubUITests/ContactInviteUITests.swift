@@ -58,8 +58,11 @@ final class ContactInviteUITests: XCTestCase {
         press(app.buttons["signal-save"])
         waitFor(app.staticTexts["1 contact imported."])
         press(app.buttons["Done"])
-        let card = app.buttons["View Juniper Vale's profile"].firstMatch
-        press(card)
+        press(app.buttons["task-back"])
+        let cards = app.buttons.matching(NSPredicate(format: "label == %@", "View Juniper Vale's profile"))
+        waitFor(cards.firstMatch)
+        XCTAssertEqual(cards.count, 1)
+        press(cards.firstMatch)
         let invite = app.buttons["profile-invite"]
         press(invite)
         for channel in ["whatsapp", "signal", "sms", "share"] {
