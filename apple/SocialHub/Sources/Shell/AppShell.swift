@@ -198,7 +198,7 @@ struct AppShell: View {
                         ContextPane()
                             // The recording pill floats over the top edge: the pane moves down (web margin-top).
                             .padding(.top, Self.paneGap + (model.voice.pillVisible ? 30 : 0)).padding(.trailing, Self.paneGap).padding(.bottom, Self.paneGap)
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                            .transition(chatInsertion(.move(edge: .trailing).combined(with: .opacity), route: model.topRoute))
                     }
                     .zIndex(model.sectionModalOpen ? 4 : 0)
                 } else {
@@ -233,7 +233,7 @@ struct AppShell: View {
                                     .allowsHitTesting(top)
                                     .accessibilityHidden(!top)
                                     .id(RouteKey(index: index, route: routes[index]))
-                                    .transition(reduced ? .opacity : .move(edge: .trailing))
+                                    .transition(chatInsertion(reduced ? .opacity : .move(edge: .trailing), route: routes[index]))
                             }
                         }
                         // A dialog on the page (group info, Invite people) covers the bars too.
@@ -631,6 +631,11 @@ struct AppShell: View {
                 animate(reduced, Motion.section(reduced:)) { model.select(next, retainPane: retainPane) }
             }
         }
+    }
+
+    private func chatInsertion(_ transition: AnyTransition, route: Route?) -> AnyTransition {
+        guard case .chat? = route, !reduced else { return transition }
+        return .asymmetric(insertion: transition.animation(Motion.chatOpening), removal: transition)
     }
 
     private func back() {

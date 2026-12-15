@@ -15,6 +15,7 @@ enum Motion {
     static let chrome = animation(DesignTokens.easeInOut, milliseconds: DesignTokens.durationChrome)
     static let fade = Animation.easeInOut(duration: DesignTokens.durationFade / 1000)
     static let press = animation(DesignTokens.easePress, milliseconds: DesignTokens.durationPress)
+    static let chatOpening = animation(DesignTokens.easeOut, milliseconds: DesignTokens.durationSmall)
     static let easeOut = animation(DesignTokens.easeOut, milliseconds: DesignTokens.durationPage)
 
     private static func animation(_ curve: DesignTokens.Curve, milliseconds: Double) -> Animation {
