@@ -103,7 +103,7 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
     await composer.locator(".composer-action-toggle").click();
     await composer.getByRole('button', { name: 'Add a sketch' }).click();
     const sketchEditor = page.getByRole('dialog', { name: 'Sketch' });
-    const canvas = (await sketchEditor.getByRole('group', { name: 'Drawing canvas' }).boundingBox())!;
+    const canvas = (await sketchEditor.locator('.drawing-paper').boundingBox())!;
     await page.mouse.move(canvas.x + canvas.width * 0.2, canvas.y + canvas.height * 0.2);
     await page.mouse.down();
     await page.mouse.move(canvas.x + canvas.width * 0.7, canvas.y + canvas.height * 0.65, { steps: 12 });

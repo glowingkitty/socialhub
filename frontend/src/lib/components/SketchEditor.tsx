@@ -22,7 +22,7 @@ export default function SketchEditor({ onCancel, onDone }: { onCancel: () => voi
         }}><EditorIconSvg name="done" /></button>
     </header>
     <div className="photo-editor-stage">
-      <div className="photo-editor-area"><DrawingSurface strokes={strokes} tools={tools} width={1440} height={1080} zoomable /></div>
+      <div className="sketch-viewport"><DrawingSurface strokes={strokes} tools={tools} width={1440} height={1080} zoomable /></div>
     </div>
     <div className="photo-editor-controls">
       <DrawingTools tools={tools} />

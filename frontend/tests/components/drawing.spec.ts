@@ -6,7 +6,7 @@ test("sketch snaps, erases, and restores strokes", async ({ page }) => {
   const board = page.getByRole("group", { name: "Drawing canvas" });
   await expect(board).toBeVisible();
   await expect(page.getByRole("button", { name: "Shape correction" })).toHaveAttribute("aria-pressed", "true");
-  const box = (await board.boundingBox())!;
+  const box = (await board.locator(".drawing-paper").boundingBox())!;
   const x = box.x + box.width * 0.2, y = box.y + box.height * 0.4;
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -90,7 +90,7 @@ test("shape correction snaps a near-closed circle after a rectangle", async ({ p
   await page.goto("/dev/preview/SketchEditor?chrome=0");
   const board = page.getByRole("group", { name: "Drawing canvas" });
   await expect(board).toBeVisible();
-  const box = (await board.boundingBox())!;
+  const box = (await board.locator(".drawing-paper").boundingBox())!;
   const left = box.x + box.width * 0.1;
   const top = box.y + box.height * 0.2;
   await page.mouse.move(left, top);
@@ -118,18 +118,26 @@ test("pinching and panning a sketch preserve canvas coordinates and leave no str
   const board = page.getByRole("group", { name: "Drawing canvas" });
   await expect(board).toHaveAttribute("data-zoom", "1.00");
   const box = (await board.boundingBox())!;
+  const fitted = (await board.locator(".drawing-paper").boundingBox())!;
+  expect(fitted.width / fitted.height).toBeCloseTo(4 / 3);
+  expect(box.height).toBeGreaterThanOrEqual(fitted.height);
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   const session = await page.context().newCDPSession(page);
   const pair = (radius: number, dx = 0, dy = 0) => [
     { x: x + dx - radius, y: y + dy, id: 1 }, { x: x + dx + radius, y: y + dy, id: 2 },
   ];
   await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pair(30) });
-  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pair(60) });
-  await expect(board).toHaveAttribute("data-zoom", "2.00");
-  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pair(60, 32, 24) });
-  await expect(board).toHaveAttribute("data-zoom", "2.00");
-  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [pair(60, 32, 24)[0]] });
-  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [pair(60, 20, 24)[0]] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pair(90) });
+  await expect(board).toHaveAttribute("data-zoom", "3.00");
+  await expect(page.getByRole("button", { name: "300%" })).toBeVisible();
+  const enlarged = (await board.locator(".drawing-layer").boundingBox())!;
+  expect(enlarged.y).toBeLessThan(box.y + 1);
+  expect(enlarged.y + enlarged.height).toBeGreaterThan(box.y + box.height - 1);
+  expect(enlarged.width).toBeCloseTo(fitted.width * 3);
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pair(90, 32, 24) });
+  await expect(board).toHaveAttribute("data-zoom", "3.00");
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [pair(90, 32, 24)[0]] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [pair(90, 20, 24)[0]] });
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   const marks = board.locator("polyline, circle");
   await expect(marks).toHaveCount(0);
@@ -165,7 +173,7 @@ test("pen presets preview their size, survive reopening, and keep width when sna
   await page.reload();
   await expect(thick).toHaveAttribute("aria-pressed", "true");
   const board = page.getByRole("group", { name: "Drawing canvas" });
-  const box = (await board.boundingBox())!;
+  const box = (await board.locator(".drawing-paper").boundingBox())!;
   const x = box.x + box.width * 0.2, y = box.y + box.height * 0.35;
   await board.focus();
   await page.keyboard.press("+");
@@ -183,4 +191,21 @@ test("pen presets preview their size, survive reopening, and keep width when sna
   expect(Number(await line.getAttribute("stroke-width"))).toBeCloseTo(25.92);
   await page.mouse.click(x, y + 50);
   expect(Number(await board.locator("circle").getAttribute("r"))).toBeCloseTo(2.7);
+});
+
+
+test("the zoom percentage fades and tapping it resets the sketch to 100%", async ({ page }) => {
+  await page.goto("/dev/preview/SketchEditor?chrome=0");
+  const board = page.getByRole("group", { name: "Drawing canvas" });
+  await board.focus();
+  await page.keyboard.press("+");
+  const percentage = page.getByRole("button", { name: "125%" });
+  await expect(percentage).toBeVisible();
+  await expect(percentage).toHaveCount(0);
+  await expect(board).toHaveAttribute("data-zoom", "1.25");
+  await page.keyboard.press("+");
+  await page.getByRole("button", { name: "156%" }).click();
+  await expect(page.getByRole("button", { name: "100%" })).toBeVisible();
+  await expect(board).toHaveAttribute("data-zoom", "1.00");
+  await expect(page.getByRole("button", { name: "Fit canvas to screen" })).toHaveCount(0);
 });

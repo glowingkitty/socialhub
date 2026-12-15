@@ -10,7 +10,7 @@ async function draw(page, points) {
 export default async function steps(page, { caption, checkpoint }) {
   const canvas = page.getByRole("group", { name: "Drawing canvas" });
   await expect(canvas).toBeVisible();
-  const { x, y, width, height } = await canvas.boundingBox();
+  const { x, y, width, height } = await canvas.locator(".drawing-paper").boundingBox();
   const coords = (pairs) => pairs.map(([u, v]) => [x + width * u, y + height * v]);
   const ink = canvas.locator("polyline");
   caption("Draw several imperfect shapes in one sketch.");
