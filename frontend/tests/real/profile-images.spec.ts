@@ -1,6 +1,6 @@
 import { mockPrivatePhotoChecker } from './profile-photo-fixture';
 import { expect, test, type Page } from '@playwright/test';
-import { acceptProfileSheet, account, cliDevice, guestName, opened, signUp, startSignUp, type Account, openAccount } from './backend';
+import { acceptProfileSheet, account, cliDevice, dismissPlanWelcomeWhenShown, guestName, opened, signUp, startSignUp, type Account, openAccount } from './backend';
 import { API_URL } from '../../playwright.real.config';
 
 // Profile images against the real server (WASM core). The E2B stack runs the server with mock
@@ -124,6 +124,7 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
+  await dismissPlanWelcomeWhenShown(page);
 
   // The own avatar shows the private photo (decrypted on this device).
   const own = page.getByRole('button', { name: 'Your profile', exact: true });

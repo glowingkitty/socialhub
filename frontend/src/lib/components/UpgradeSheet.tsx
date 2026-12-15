@@ -16,6 +16,7 @@ import { friendlyError } from "#lib/backend/errors";
 import { horizonMonths, money, monthsFree, planName, type BillingCatalog, type BillingInterval, type PaidPlan } from "#lib/billing";
 import { billingState, closeUpgrade, refreshBilling, useBilling, type UpgradeReason, type UpgradeRequest } from "#lib/upgrade";
 import { useStore } from "#lib/store";
+import { signupPhotos } from "#lib/signup-steps";
 import ActionIcon, { type ActionIconName } from "./ActionIcon";
 import BottomSheet from "./BottomSheet";
 import PlanWelcomeSheet from "./PlanWelcomeSheet";
@@ -171,7 +172,7 @@ export function UpgradeHost({ account }: { account: string | null }) {
   const status = billingState.status;
   const request = billingState.request;
   if (request) return <LiveUpgradeSheet key={request.kind} request={request} onClose={closeUpgrade} />;
-  if (status?.welcome && !welcomed) {
+  if (status?.welcome && !welcomed && !signupPhotos.step) {
     const plus = status.catalog.plans.find(({ id }) => id === "plus");
     return <PlanWelcomeSheet price={money(plus?.price.month ?? 0, status.catalog.currency)} onOk={() => {
       setWelcomed(true);

@@ -8,7 +8,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "qrcode";
 import Modal from "../Modal";
 import { GuestAccount, type GuestAccountTab, type OpenGuestAccount } from "./guest";
-import { observable, useStore } from "../store";
+import { useStore } from "../store";
 import { ContactImportFlow } from "../pages/SignalImportPage";
 import ProfilePhotosStep from "../components/ProfilePhotosStep";
 import ProfileBackgroundsEditor from "../components/ProfileBackgroundsEditor";
@@ -23,7 +23,7 @@ import { notify } from "../demo";
 import { adoptStatus, answerUseHere, claimDevice, core, deviceLock, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow, useHere } from "./real";
 import type { CoreConnection, CorePerson, CoreStatus } from "./types";
 import { dismissLocalProfile, localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
-import { nextSignupStep, signupProgress, type ProfileStepId } from "../signup-steps";
+import { nextSignupStep, signupPhotos, signupProgress } from "../signup-steps";
 import { accountSheet } from "./account-sheet";
 import { ReauthDialog } from "../components/SecuritySettings";
 import { ProtectAccountDialog, RecoveryKeySave } from "../components/AccountProtection";
@@ -33,8 +33,6 @@ import type { PlainMessageKey } from "./errors";
 import { formatTime } from "#lib/i18n/format";
 import "./AccountGate.css";
 
-/** The steps right after "Create account", in the order of lib/signup-steps.ts. */
-const signupPhotos = observable({ step: null as ProfileStepId | null });
 
 type UsernameCheck = { valid: boolean; available: boolean; suggestions: string[] };
 /**
