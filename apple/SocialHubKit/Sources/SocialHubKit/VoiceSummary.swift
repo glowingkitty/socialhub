@@ -122,7 +122,7 @@ public enum VoiceSummary {
         guard isEligible(text: text) else { throw Failure.short }
         var source = text
         var completed = 0.0
-        while source.utf8.count > chunkBytes {
+        while needsSections(source) {
             let pieces = chunks(source).filter { $0.contains { !$0.isWhitespace } }
             guard pieces.count > 1 else { break }
             let weight = (1 - completed) / 2
@@ -164,6 +164,60 @@ public enum VoiceSummary {
             return candidate
         }
     }
+
+    /// Selects complete source sentences in chronological batches. The model returns only
+    /// indexes. Every sentence shown to the reader comes directly from the transcript.
+    public static func extract(_ sentences: [String], source: String,
+                               select: (_ input: [String], _ limit: Int, _ final: Bool) throws -> [Int],
+                               progress: (Double) -> Void) throws -> String {
+        var candidates = sentences
+        var completed = 0.0
+        while candidates.reduce(0, { $0 + $1.utf8.count + 8 }) > chunkBytes {
+            let batches = sentenceBatches(candidates)
+            let weight = (1 - completed) / 2
+            var selected: [String] = []
+            for (index, batch) in batches.enumerated() {
+                try Task.checkCancellation()
+                let limit = min(3, max(1, batch.count / 2))
+                selected += try selectedSentences(batch, limit: limit, final: false, select: select)
+                progress(completed + weight * Double(index + 1) / Double(batches.count))
+            }
+            guard selected.count < candidates.count else { throw Failure.context }
+            guard !selected.isEmpty else { throw Failure.empty }
+            candidates = selected
+            completed += weight
+        }
+        try Task.checkCancellation()
+        let final = try selectedSentences(candidates, limit: 2, final: true, select: select)
+        return try validated(final.joined(separator: " "), source: source, kind: .voice)
+    }
+
+    private static func sentenceBatches(_ sentences: [String]) -> [[String]] {
+        var batches: [[String]] = []
+        var batch: [String] = []
+        var bytes = 0
+        for sentence in sentences {
+            let size = sentence.utf8.count + 8
+            if !batch.isEmpty, bytes + size > chunkBytes {
+                batches.append(batch)
+                batch = []
+                bytes = 0
+            }
+            batch.append(sentence)
+            bytes += size
+        }
+        if !batch.isEmpty { batches.append(batch) }
+        return batches
+    }
+
+    private static func selectedSentences(_ candidates: [String], limit: Int, final: Bool,
+                                          select: ([String], Int, Bool) throws -> [Int]) throws -> [String] {
+        let indexes = Set(try select(candidates, limit, final))
+        guard indexes.count <= limit, indexes.allSatisfy(candidates.indices.contains) else { throw Failure.format }
+        return indexes.sorted().map { candidates[$0] }
+    }
+
+    public static func needsSections(_ text: String) -> Bool { text.utf8.count > chunkBytes }
 
     private static func retry(_ instructions: String, generate: (String, Int) throws -> String) throws -> String {
         try Task.checkCancellation()

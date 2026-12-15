@@ -122,4 +122,21 @@ final class VoiceSummaryTests: XCTestCase {
         XCTAssertEqual(progress.sorted(), progress)
     }
 
+    func testExtractiveSummaryKeepsTheOriginalLateCorrection() throws {
+        let earlier = Array(repeating: "We discussed where to find the supplies for the workshop.", count: 100)
+        let updated = "Return the key to reception by one fifteen on Saturday."
+        let sentences = earlier + [updated]
+        let source = sentences.joined(separator: " ")
+        var seenLateCorrection = false
+        let result = try VoiceSummary.extract(sentences, source: source) { choices, _, final in
+            if let index = choices.firstIndex(of: updated) {
+                if final { seenLateCorrection = true }
+                return [index]
+            }
+            return [0]
+        } progress: { _ in }
+        XCTAssertTrue(seenLateCorrection)
+        XCTAssertEqual(result, updated)
+    }
+
 }
