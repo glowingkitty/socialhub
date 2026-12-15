@@ -46,3 +46,12 @@ export function senderColorSlots(ids: readonly string[]) {
   }
   return slots;
 }
+
+
+/** Find the newest matching row without copying the conversation for a list preview. */
+export function lastMatchingMessage<T>(messages: readonly T[], matches: (message: T) => boolean) {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (matches(message)) return message;
+  }
+}

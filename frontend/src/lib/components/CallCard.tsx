@@ -102,7 +102,7 @@ export default function CallCard({ card, chatId, otherName, otherAvatar, now: fi
     void saveTranscriptFile(text, transcriptFileName(started));
   };
   return (
-    <article className="sc-chatspage call-card" data-component="CallCard" data-system="call" data-body={body} data-open={open || undefined}
+    <article className="sc-chatspage call-card" data-component="CallCard" data-message-id={card.id} data-system="call" data-body={body} data-open={open || undefined}
       data-media={card.media} data-direction={card.outgoing ? "outgoing" : "incoming"} data-group={card.group ? "" : undefined}
       aria-label={header}>
       <p className="call-card-head">

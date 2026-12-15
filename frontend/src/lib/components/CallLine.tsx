@@ -13,6 +13,7 @@ export default function CallLine({ message, by }: { message: Message; by?: strin
   return (
     <p
       className={["sc-chatspage", "call-line", missed ? "missed" : ""].filter(Boolean).join(" ")}
+      data-message-id={message.id}
       data-system="call"
       data-outcome={call.outcome}
       data-direction={call.outgoing ? "outgoing" : "incoming"}

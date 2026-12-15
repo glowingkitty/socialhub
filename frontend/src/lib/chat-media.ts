@@ -266,6 +266,7 @@ export function forgetChatMedia(chat: string, message: string) {
  */
 export function pruneChatMedia(chat: Conversation) {
   const prefix = `${chat.id}/`;
+  if (!cache.size) return;
   const kept = new Set(chat.messages.map(({ id }) => id));
   for (const [k, entry] of cache) {
     if (!k.startsWith(prefix) || kept.has(k.slice(prefix.length).split("/")[0])) continue;

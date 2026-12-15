@@ -31,6 +31,7 @@ import {
   untrack,
 } from "./page-state";
 import "./ChatsPage.css";
+import { readingPosition, useChatWindow } from "./use-chat-window";
 import Icon from "#lib/components/Icon";
 import CallIcon from "#lib/components/CallIcons";
 import CallLine from "#lib/components/CallLine";
@@ -160,7 +161,7 @@ function toLocalInput(date: Date) {
 type ReactionAction = Extract<MessageAction, { kind: "react" }>;
 
 const chatDrafts = new Map<string, MessageDraft>();
-const chatScrolls = new Map<string, { top: number; atBottom: boolean }>();
+const chatScrolls = new Map<string, { top: number; atBottom: boolean; anchor?: { id: string; offset: number } }>();
 
 export default function ChatsPage({
   initialSelectedId,
@@ -201,7 +202,7 @@ export default function ChatsPage({
     // The full-screen viewer of a chat photo or video.
     viewer: null as null | { messageId: string; index: number; once?: boolean },
     reply: null as Message | null,
-    checked: null as string[] | null,
+    checked: null as Message[] | null,
     textSelection: null as string | null,
     reactions: [] as { token: symbol; chatId: string; action: ReactionAction }[],
     pinnedIndex: 0,
@@ -277,6 +278,7 @@ export default function ChatsPage({
   };
 
   const remoteChats = backend().chats;
+  const timeline = useChatWindow(selected, remoteChats, refs);
   // No rows yet and no sync confirmed the list: skeleton rows, never "no chats".
   const listLoading = chatListLoading(demo.conversations.filter((chat) => !chat.request).length);
   const meetingLine = selected && chatMeetingLine(selected);
@@ -674,6 +676,7 @@ export default function ChatsPage({
   function captureUnread(chat: Conversation) {
     if (openingChat.current === chat.id) return;
     openingChat.current = chat.id;
+    if (!chat.unread && chat.deviceReadThrough === undefined) { setUnread(undefined); return; }
     const incoming = chat.messages.filter((message) =>
       message.authorId !== "me" && !message.system && !message.call && !message.deleted);
     const cursor = chat.deviceReadThrough;
@@ -736,15 +739,29 @@ export default function ChatsPage({
   // (docs/specs/last-seen.md); never groups, communities or requests.
   const headerLastSeen = selected && !isGroup(selected) && !isRequestChat(selected) && !selected.community && selected.personIds.length === 1
     ? lastSeenLine(personById(selected.personIds[0])) : null;
-  const pins = selected?.messages.filter(({ pinnedAt }) => !!pinnedAt).sort((a, b) => b.pinnedAt! - a.pinnedAt!) ?? [];
+  const [localPins, setLocalPins] = useState<{ chatId: string; messages: Message[] }>();
+  const pinChanges = selected?.messages === undefined || !remoteChats?.page ? undefined
+    : selected.messages.filter(m => m.pinnedAt).map(m => m.id + "/" + m.pinnedAt).join();
+  const [pinRevision, setPinRevision] = useState(0);
+  useEffect(() => {
+    if (!chatId || !remoteChats?.page) return;
+    let active = true;
+    void remoteChats.page(chatId, { pinned: true, limit: 40 }).then(messages => {
+      if (active) setLocalPins({ chatId, messages });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [chatId, remoteChats, pinChanges, pinRevision, selected?.listSequence]);
+  const pins = (remoteChats?.page && !selected?.request
+    ? localPins?.chatId === chatId ? localPins?.messages ?? [] : []
+    : selected?.messages.filter(m => m.pinnedAt) ?? []).slice().sort((a, b) => b.pinnedAt! - a.pinnedAt!);
   const pin = pins[state.pinnedIndex % pins.length];
   const groupChat = !!selected && isGroup(selected);
   const authorColors = selected && groupChat ? senderColorSlots([
     ...selected.personIds,
-    ...selected.messages.filter(message => !message.system && !message.call).map(message => message.authorId),
+    ...timeline.rows.filter(message => !message.system && !message.call).map(message => message.authorId),
   ].filter(id => id !== "me")) : undefined;
   // Messages cleared for everyone (or expired) on another device: their decrypted media goes too.
-  if (selected) pruneChatMedia(selected);
+  useEffect(() => { if (selected && !selected.hasOlder) pruneChatMedia(selected); }, [chatId, selected?.messages, selected?.messages.length, selected?.hasOlder]);
   // Media sync (docs/specs/media-sync.md): refills your other devices sent for items whose server
   // copy was gone, on opening a chat and every 30 s while some are still awaited.
   useEffect(() => {
@@ -753,15 +770,32 @@ export default function ChatsPage({
     const timer = setInterval(() => { if (waitingForRefills()) void applyMediaRefills(); }, 30_000);
     return () => clearInterval(timer);
   }, [chatId]);
-  const keepNoteShown = !!selected && mediaSync.native === false && !keepNote.dismissed && selected.messages.some((message) => showsAvailability(message));
-  const checked = selected?.messages.filter(({ id }) => state.checked?.includes(id)) ?? [];
+  const keepNoteShown = !!selected && mediaSync.native === false && !keepNote.dismissed && timeline.rows.some((message) => showsAvailability(message));
+  const checked = state.checked?.map(message => timeline.rows.find(row => row.id === message.id) ?? message) ?? [];
   /** "Sent" goes under the newest own message the server has. */
-  const sentForRecoveryPrompt = selected?.messages.filter((message) =>
+  const sentForRecoveryPrompt = remoteChats ? selected?.messages.filter((message) =>
     message.authorId === "me" && !message.system && !message.call && !message.deleted && !isUnsent(message)
-  ).length ?? 0;
-  const lastOwnSent = [...(selected?.messages ?? [])].reverse().find((m) => m.authorId === "me" && !m.system && !m.call
+  ).length ?? 0 : 0;
+  const lastOwnSent = [...timeline.rows].reverse().find((m) => m.authorId === "me" && !m.system && !m.call
     && (!m.upload || m.upload.phase === "sent"))?.id;
-  const quoted = state.reply && selected?.messages.find(({ id }) => id === state.reply?.id);
+  const [quotedRows, setQuotedRows] = useState<{ chatId: string; messages: Message[] }>();
+  const missingQuotes = remoteChats?.page ? [...new Set(timeline.rows.flatMap(row =>
+    row.replyTo && !timeline.rows.some(target => target.id === row.replyTo) ? [row.replyTo] : []))] : [];
+  const quoteKey = JSON.stringify(missingQuotes);
+  useEffect(() => {
+    if (!chatId || !remoteChats?.page || !missingQuotes.length) return;
+    let active = true;
+    const load = remoteChats.page;
+    void Promise.all(missingQuotes.map(around => load(chatId, { around, limit: 1 }))).then(pages => {
+      if (active) setQuotedRows({ chatId, messages: pages.flat() });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [chatId, quoteKey, remoteChats]);
+  function replyTarget(id: string) {
+    return timeline.rows.find(row => row.id === id)
+      ?? (remoteChats?.page && quotedRows?.chatId === chatId ? quotedRows?.messages : selected?.messages)?.find(row => row.id === id);
+  }
+  const quoted = state.reply && (timeline.rows.find(({ id }) => id === state.reply?.id) ?? state.reply);
 
   // Voice messages and read-aloud keep playing when this chat closes; the mini-player shows them
   // outside it and brings you back to the message (Marco, 15 Dec 2026).
@@ -775,11 +809,7 @@ export default function ChatsPage({
     return () => clearTimeout(timer);
   }, [voiceJump]);
   function jump(message: string) {
-    const row = refs.messagesElement?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(message)}"]`);
-    if (!row) return;
-    const reduced = reducedMotion();
-    row.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "center" });
-    row.animate([{ background: "var(--accent-soft)" }, { background: "transparent" }], { duration: reduced ? 500 : 1100 });
+    void timeline.reveal(message).catch((error) => notify(friendlyError(error, t("chats.messageUpdateError"))));
   }
   function releasePendingURLs(message: Pick<Message, "media">) {
     for (const item of message.media ?? []) {
@@ -819,6 +849,8 @@ export default function ChatsPage({
     }
     if (action.kind !== "react") {
       await remoteChats.messageAction(chat.id, action);
+      if (action.kind === "pin") setPinRevision(value => value + 1);
+      await timeline.refresh();
       return;
     }
 
@@ -831,6 +863,7 @@ export default function ChatsPage({
     reactionWrites.set(chat.id, write);
     try {
       await write;
+      await timeline.refresh();
     } finally {
       if (reactionWrites.get(chat.id) === write) reactionWrites.delete(chat.id);
       state.reactions = state.reactions.filter((entry) => entry.token !== token);
@@ -851,7 +884,7 @@ export default function ChatsPage({
   const exitTextSelection = useCallback(() => { state.textSelection = null; }, [state]);
   function toggleSelected(message: Message) {
     const list = state.checked ?? [];
-    state.checked = list.includes(message.id) ? list.filter((id) => id !== message.id) : [...list, message.id];
+    state.checked = list.some(row => row.id === message.id) ? list.filter(row => row.id !== message.id) : [...list, message];
   }
   async function copyMessages(messages: Message[]) {
     const copyable = messages.filter((message) => message.text && !message.expiry && !message.deleted);
@@ -971,6 +1004,8 @@ export default function ChatsPage({
 
   // The shared plus button (app shell) opens the new-chat chooser via ?new=1.
   const page = usePage();
+  const targetMessage = page.url.searchParams.get("message");
+  useEffect(() => { if (chatId && targetMessage) jump(targetMessage); }, [chatId, targetMessage, selected?.messages.length]);
   useEffect(() => {
     if (panel || !page.url.searchParams.get("new")) return;
     state.chooserOpen = true;
@@ -983,22 +1018,12 @@ export default function ChatsPage({
   // you were already there or sent it. Reading older messages is never interrupted by a jump
   // (a sync that adds or replaces messages while you scroll back).
   const stick = useRef({ id: "", count: 0, first: "", fromBottom: 0 });
-  // Older messages arriving above (a new device's archive): keep what you are reading in place.
-  // Safari has no CSS scroll anchoring, so hold the distance from the bottom by hand.
-  useLayoutEffect(() => {
-    const list = refs.messagesElement;
-    const first = selected?.messages[0]?.id ?? "";
-    const prev = stick.current;
-    if (list && prev.id === selected?.id && prev.first && first !== prev.first && prev.fromBottom > 120)
-      list.scrollTop = list.scrollHeight - prev.fromBottom;
-    stick.current.first = first;
-  }, [selected?.id, selected?.messages[0]?.id]);
   useLayoutEffect(() => {
     const list = refs.messagesElement;
     if (!list) return;
     const measure = () => {
       stick.current.fromBottom = list.scrollHeight - list.scrollTop;
-      setShowLatest(stick.current.fromBottom - list.clientHeight > 24);
+      setShowLatest(stick.current.fromBottom - list.clientHeight > 24 || timeline.newer);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -1006,15 +1031,22 @@ export default function ChatsPage({
     const onScroll = () => {
       measure();
       if (panel && chatId) chatScrolls.set(chatId, {
-        top: list.scrollTop, atBottom: stick.current.fromBottom - list.clientHeight <= 2,
+        top: list.scrollTop, atBottom: !timeline.newer && stick.current.fromBottom - list.clientHeight <= 2,
+        anchor: readingPosition(list),
       });
+      const threshold = Math.min(360, list.clientHeight * 0.6);
+      if (timeline.older && list.scrollTop < threshold) {
+        void timeline.advance("older").catch(error => notify(friendlyError(error, t("chats.messageUpdateError"))));
+      } else if (timeline.newer && stick.current.fromBottom - list.clientHeight < threshold) {
+        void timeline.advance("newer").catch(error => notify(friendlyError(error, t("chats.messageUpdateError"))));
+      }
     };
     list.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       observer.disconnect();
       list.removeEventListener("scroll", onScroll);
     };
-  }, [chatId, panel, selected?.messages.length, refs.messagesElement]);
+  }, [chatId, panel, timeline.rows[0]?.id, timeline.rows.at(-1)?.id, timeline.newer, timeline.older, refs.messagesElement]);
   const positionedUnread = useRef<typeof unread>(undefined);
   const resumedChat = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
@@ -1028,7 +1060,8 @@ export default function ChatsPage({
     const saved = opened && panel && history.state?.tabPaneOwner ? chatScrolls.get(id) : undefined;
     if (opened) resumedChat.current = saved ? id : undefined;
     if (saved) {
-      list.scrollTop = saved.atBottom ? list.scrollHeight : saved.top;
+      if (!saved.atBottom && saved.anchor) void timeline.reveal(saved.anchor.id, saved.anchor.offset).catch(() => {});
+      else list.scrollTop = saved.atBottom ? list.scrollHeight : saved.top;
       positionedUnread.current = unread;
       return;
     }
@@ -1040,8 +1073,11 @@ export default function ChatsPage({
         positionedUnread.current = unread;
         return;
       }
+      positionedUnread.current = unread;
+      void timeline.reveal(firstUnread, 12).catch(() => {});
+      return;
     }
-    if (!playingMessage && (opened || (grew && (nearBottom || messages.at(-1)?.authorId === "me"))))
+    if (!timeline.newer && !playingMessage && (opened || (grew && (nearBottom || messages.at(-1)?.authorId === "me"))))
       list.scrollTop = list.scrollHeight;
   }, [chatId, panel, selected?.messages.length, firstUnread, state.chatInfo]);
 
@@ -1049,7 +1085,8 @@ export default function ChatsPage({
     if (!playingMessage || state.chatInfo) return;
     const list = refs.messagesElement;
     const row = list?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(playingMessage)}"]`);
-    if (!list || !row) return;
+    if (!list) return;
+    if (!row) { void timeline.reveal(playingMessage, 12).catch(() => {}); return; }
     const frame = list.getBoundingClientRect();
     const target = row.getBoundingClientRect();
     if (target.top < frame.top || target.bottom > frame.bottom) {
@@ -1478,6 +1515,7 @@ export default function ChatsPage({
                   messageEdges(node);
                 }}
               >
+                {!timeline.older && <>
                 {selected.community?.moderation?.tier !== "cloud_review" && <p
                   className={["sc-chatspage", "device-note"]
                     .filter(Boolean)
@@ -1537,9 +1575,10 @@ export default function ChatsPage({
                     </p>
                   )
                 ) : null}
-                <SharedSummaries.Provider value={sharedSummaries(selected.messages)}>
+                </>}
+                <SharedSummaries.Provider value={sharedSummaries(timeline.rows)}>
                 {selected.messages.length ? (
-                  chatEntries(selected.messages).map((entry) => {
+                  chatEntries(timeline.rows).map((entry) => {
                     if (entry.kind === "call") {
                       const card = <CallCard card={entry.card} chatId={selected.id} otherName={groupChat ? undefined : selected.title} otherAvatar={groupChat ? undefined : chatAvatar(selected)} />;
                       const anchor = entry.card.transcript;
@@ -1557,14 +1596,14 @@ export default function ChatsPage({
                     return message.call ? (
                     <CallLine key={message.id} message={message} by={author?.name} />
                   ) : message.system ? (
-                    <p key={message.id} className="sc-chatspage system-line" data-system={message.system.type}>
+                    <p key={message.id} className="sc-chatspage system-line" data-message-id={message.id} data-system={message.system.type}>
                       {systemText(message.system, message.authorId)}
                       <time className="sc-chatspage" dateTime={message.sentAt}>{messageTime(message)}</time>
                     </p>
                   ) : (
                     <Fragment key={message.id}>
                     {firstUnread === message.id && <div className="chat-unread-divider">{t("chats.actionUnread")}</div>}
-                    <ChatMessageActions message={message} playing={playingMessage === message.id} checked={state.checked ? state.checked.includes(message.id) : undefined}
+                    <ChatMessageActions message={message} playing={playingMessage === message.id} checked={state.checked ? state.checked.some(row => row.id === message.id) : undefined}
                       selectingText={state.textSelection === message.id}
                       summaryPart={messageSummaryPart(selected.id, message)}
                       summaryShown={!!message.media?.some((item) => item.summary?.length)}
@@ -1587,7 +1626,7 @@ export default function ChatsPage({
                         quote={message.pictureReply ? (
                           <PictureQuote reply={message.pictureReply}
                             label={pictureReplyLabel(message.pictureReply, personById(message.pictureReply.owner).name.split(" ")[0], message.authorId === "me", message.pictureReply.owner === "me")} />
-                        ) : message.replyTo && <Quote message={selected.messages.find(({ id }) => id === message.replyTo)} onClick={() => jump(message.replyTo!)} />}
+                        ) : message.replyTo && <Quote message={replyTarget(message.replyTo)} onClick={() => jump(message.replyTo!)} />}
                         media={message.expiry && message.expiry.status !== "opened" && !message.upload ? (
                           <MediaExpiryTile message={message} onOpen={() => openMedia(message, 0)} />
                         ) : message.media?.length ? (
@@ -1655,10 +1694,10 @@ export default function ChatsPage({
                 )}
                 </SharedSummaries.Provider>
               </div>
+              {timeline.loading && <small className="chat-page-progress" role="status">{t("common.loading")}</small>}
               {showLatest && <button type="button" className="chat-jump-latest" aria-label={t("chats.a11yJumpToLatest")}
                 aria-controls="chat-messages" onClick={() => {
-                  const list = refs.messagesElement;
-                  if (list) list.scrollTo({ top: list.scrollHeight, behavior: reducedMotion() ? "instant" : "smooth" });
+                  timeline.latest();
                 }}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m6 9 6 6 6-6" />
@@ -1899,11 +1938,11 @@ export default function ChatsPage({
         />
       ) : null}
       {selected && state.viewer ? (
-        <ChatMediaViewer chat={selected} messageId={state.viewer.messageId} index={state.viewer.index} onClose={closeMedia} />
+        <ChatMediaViewer chat={remoteChats?.page ? { ...selected, messages: timeline.rows } : selected} messageId={state.viewer.messageId} index={state.viewer.index} onClose={closeMedia} />
       ) : null}
       {selected && state.messageDialog && <ChatMessageDialog
         kind={state.messageDialog.kind}
-        messages={state.messageDialog.messages.map((message) => selected.messages.find(({ id }) => id === message.id) ?? message)}
+        messages={state.messageDialog.messages.map((message) => timeline.rows.find(({ id }) => id === message.id) ?? message)}
         emoji={state.messageDialog.emoji}
         destinations={demo.conversations.filter((chat) => !chat.group?.pending)}
         onClose={() => (state.messageDialog = null)}

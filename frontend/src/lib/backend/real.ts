@@ -1457,8 +1457,9 @@ const locallyReadChats = new Set<string>();
 async function readLocalChat(chat: Conversation) {
   if (loadedChats.has(chat.id) || locallyReadChats.has(chat.id)) return;
   locallyReadChats.add(chat.id);
-  const list = await core<ChatMessage[]>("chat_messages", { id: chat.id, local: true }).catch(() => [] as ChatMessage[]);
+  const list = await core<ChatMessage[]>("chat_messages", { id: chat.id, local: true, limit: 40 }).catch(() => [] as ChatMessage[]);
   if (!list.length || loadedChats.has(chat.id)) return;
+  chat.hasOlder = list.length === 40;
   const sending = chat.messages.filter((message) => message.upload);
   chat.messages = [...chatMessagesFrom(list, chat), ...sending];
 }
@@ -1475,14 +1476,15 @@ async function readChat(id: string) {
     // A newly signed-in device can read a direct chat but only send once it has been added
     // (Marco's "Not sent · Retry", 5 Dec 2026): the chat says so.
     if (!chat.group) {
-      const state = await core<{ live_state?: string }>("chat_live_state", { id }).catch(() => null);
+      const state = await core<{ live_state?: string }>("chat_live_state", { id, limit: 40 }).catch(() => null);
       const enrolling = state?.live_state === "device_enrollment_pending";
       if (state && !!chat.enrolling !== enrolling) chat.enrolling = enrolling || undefined;
     }
   }
   let list: ChatMessage[];
   try {
-    list = await core<ChatMessage[]>("chat_messages", { id, archive: !loadedChats.has(id) });
+    list = await core<ChatMessage[]>("chat_messages", { id, limit: 40 });
+    chat.hasOlder = list.length === 40;
   } catch (error) {
     // Removed from the group (or it closed): the list refresh drops it and says so once.
     if (chat.group && /^404\b/.test((error as Error).message)) {
@@ -1499,7 +1501,8 @@ async function readChat(id: string) {
   const sending = chat.messages.filter((message) => message.upload && !arrived.has(message.id));
   const known = chat.messages.filter((message) => !message.upload || arrived.has(message.id));
   if (messages.length !== known.length || messages.some((message, index) => JSON.stringify(known[index]) !== JSON.stringify(message))) {
-    const fresh = messages.slice(known.length);
+    const knownIds = new Set(known.map(message => message.id));
+    const fresh = messages.filter(message => !knownIds.has(message.id));
     chat.messages = [...messages, ...sending];
     const received = fresh.filter((message) => message.authorId !== "me" &&
       message.media?.some((item) => item.kind === "audio" && !item.transcript?.text));
@@ -3069,6 +3072,12 @@ const realBackend: Backend = {
       await core("chat_mute", { id, until });
     },
     read: readChat,
+    async page(id, query) {
+      const chat = demo.conversations.find(entry => entry.id === id);
+      if (!chat) return [];
+      const list = await core<ChatMessage[]>("chat_messages", { id, local: true, ...query });
+      return chatMessagesFrom(list, chat);
+    },
     async shareSummary(chatId, summary) {
       if ("call" in summary) {
         await core("call_summary_record", { chat_id: chatId, call_id: summary.call, bullets: [summary.text], model: summary.model, again: summary.again });

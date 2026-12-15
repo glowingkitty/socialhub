@@ -12,6 +12,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { chatMediaUrl } from "./chat-media";
+import { backend } from "./backend";
 import { mediaPolicy } from "./media-sync";
 import { demo } from "./demo";
 import { subscribeStore } from "./store";
@@ -200,9 +201,23 @@ export function nextVoice(chat: Conversation, slot: VoiceSlot): VoiceSlot | null
 /** It played to the end: the next voice message from the same sender starts by itself. */
 export function ended(chat: Conversation | undefined, slot: VoiceSlot) {
   if (!sameSlot(state.current, slot)) return;
-  const next = chat ? nextVoice(chat, slot) : null;
-  set(next ? { current: next, held: next, auto: true } : { current: null, held: null, auto: false, loading: false });
-  if (next) load();
+  function continueWith(next: VoiceSlot | null) {
+    if (!sameSlot(state.current, slot)) return;
+    set(next ? { current: next, held: next, auto: true } : { current: null, held: null, auto: false, loading: false });
+    if (next) load();
+  }
+  const page = backend().chats?.page;
+  const message = messageOf(slot)?.message;
+  if (page && chat && message && !chat.request && !chat.messages.some(row => row.id === slot.messageId)) {
+    // A long-playing sequence can outlive its mounted page. Read the one following journal row.
+    set({ loading: true });
+    void page(chat.id, { after: slot.messageId, limit: 1 }).then(rows => {
+      if (!sameSlot(state.current, slot)) return;
+      const next = nextVoice({ ...chat, messages: [message, ...rows] }, slot);
+      if (next && rows[0]?.id === next.messageId) started.set(`${chat.id}/${next.messageId}`, rows[0]);
+      continueWith(next);
+    }).catch(() => continueWith(null));
+  } else continueWith(chat ? nextVoice(chat, slot) : null);
 }
 
 /** Seek within a voice message (the playing one moves at once; another keeps it for later). */

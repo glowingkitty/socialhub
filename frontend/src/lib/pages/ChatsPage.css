@@ -228,6 +228,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  overflow-anchor: none;
   /* The bounce at either end stays in the list (no page scroll chaining behind it). */
   overscroll-behavior: contain;
   padding: 1rem 0.3rem;
@@ -999,3 +1000,5 @@ button.disappearing-top.sc-chatspage span:where(.sc-chatspage) { color: var(--ac
 .chat-blocked.sc-chatspage .button { flex: none; min-height: 36px; padding: 6px 14px; font-size: 0.8rem; }
 
 .sc-chatspage.bottom-sheet { --bottom-sheet-width: 28rem; }
+
+.chat-page-progress { position: absolute; inset: .5rem auto auto 50%; translate: -50% 0; color: var(--muted); background: var(--surface); padding: .2rem .6rem; border-radius: .5rem; pointer-events: none; }

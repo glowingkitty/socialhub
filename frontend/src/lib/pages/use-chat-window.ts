@@ -1,0 +1,143 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import type { ChatBackend } from "#lib/backend/types";
+import type { Conversation, Message } from "#lib/types";
+
+const SIZE = 40;
+const STEP = 16;
+type Page = { chat: string; first: number; rows?: Message[]; older: boolean; newer: boolean };
+type Position = { id: string; offset: number } | { id: string; center: true } | { bottom: true };
+
+export function transcriptRow(list: HTMLElement, id: string) {
+  return list.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+}
+
+/** Anchor to an actual message, including while images are changing the row heights. */
+export function readingPosition(list: HTMLElement) {
+  const top = list.getBoundingClientRect().top;
+  for (const row of list.querySelectorAll<HTMLElement>("[data-message-id]")) {
+    const rect = row.getBoundingClientRect();
+    if (rect.bottom > top) return { id: row.dataset.messageId!, offset: rect.top - top };
+  }
+}
+
+/** Move a bounded strip of rows through either the demo fixture or the device's encrypted journal. */
+export function useChatWindow(chat: Conversation | undefined, api: ChatBackend | undefined,
+  refs: { messagesElement?: HTMLElement }) {
+  const [page, setPage] = useState<Page>();
+  const [loading, setLoading] = useState(false);
+  const position = useRef<Position | undefined>(undefined);
+  const generation = useRef(0);
+  const busy = useRef(false);
+  const pageApi = chat?.request ? undefined : api?.page;
+  const current = page?.chat === chat?.id ? page : undefined;
+  const total = chat?.messages.length ?? 0;
+  const tail = Math.max(0, total - SIZE);
+  const first = Math.min(tail, current?.first ?? tail);
+  const rows = current?.rows ?? chat?.messages.slice(first, first + SIZE) ?? [];
+  const older = current?.rows ? current.older : first > 0 || !!chat?.hasOlder;
+  const newer = current?.rows ? current.newer : first < tail;
+  useLayoutEffect(() => {
+    generation.current++;
+    busy.current = false;
+    position.current = undefined;
+    setLoading(false);
+    setPage(undefined);
+    return () => { generation.current++; };
+  }, [chat?.id]);
+
+  function latest() {
+    generation.current++;
+    busy.current = false;
+    setLoading(false);
+    position.current = { bottom: true };
+    if (current) setPage(undefined);
+    else if (refs.messagesElement) {
+      refs.messagesElement.scrollTop = refs.messagesElement.scrollHeight;
+      position.current = undefined;
+    }
+  }
+
+  async function reveal(id: string, offset?: number) {
+    if (!chat) return;
+    const target: Position = offset === undefined ? { id, center: true } : { id, offset };
+    const list = refs.messagesElement;
+    const node = list && transcriptRow(list, id);
+    if (node && list) {
+      if ("center" in target) node.scrollIntoView({ block: "center", behavior: "instant" });
+      else list.scrollTop += node.getBoundingClientRect().top - list.getBoundingClientRect().top - target.offset;
+      return;
+    }
+    const token = ++generation.current;
+    busy.current = false;
+    setLoading(false);
+    const index = chat.messages.findIndex(row => row.id === id);
+    if (index >= 0 && !pageApi) {
+      position.current = target;
+      setPage({ chat: chat.id, first: Math.max(0, Math.min(tail, index - STEP)), older: false, newer: false });
+    } else if (pageApi) {
+      const result = await pageApi(chat.id, { around: id, limit: SIZE });
+      if (token !== generation.current || !result.some(message => message.id === id)) return;
+      position.current = target;
+      setPage({ chat: chat.id, first: 0, rows: result, older: true, newer: result.at(-1)?.id !== chat.messages.at(-1)?.id });
+    }
+  }
+
+  async function refresh() {
+    if (!chat || !pageApi || !current?.rows?.length) return;
+    const token = generation.current;
+    const list = refs.messagesElement;
+    const anchor = list && readingPosition(list);
+    const around = anchor?.id ?? current.rows[Math.floor(current.rows.length / 2)].id;
+    const result = await pageApi(chat.id, { around, limit: SIZE });
+    if (token !== generation.current) return;
+    if (!result.length) { latest(); return; }
+    if (JSON.stringify(result) === JSON.stringify(current.rows)) return;
+    position.current = list && readingPosition(list);
+    setPage({ ...current, rows: result, newer: result.at(-1)?.id !== chat.messages.at(-1)?.id });
+  }
+
+  async function advance(direction: "older" | "newer") {
+    const list = refs.messagesElement;
+    if (!chat || !list || busy.current || !(direction === "older" ? older : newer) || !rows.length) return;
+    busy.current = true;
+    const token = ++generation.current;
+    const timer = window.setTimeout(() => { if (token === generation.current) setLoading(true); }, 450);
+    try {
+      const back = direction === "older";
+      let next: Page;
+      if (pageApi) {
+        const edge = back ? rows[0] : rows.at(-1)!;
+        const batch = await pageApi(chat.id, { [back ? "before" : "after"]: edge.id, limit: STEP });
+        if (token !== generation.current) return;
+        const merged = back ? [...batch, ...rows] : [...rows, ...batch];
+        next = { chat: chat.id, first: 0, rows: back ? merged.slice(0, SIZE) : merged.slice(-SIZE),
+          older: back ? batch.length === STEP : older || merged.length > SIZE,
+          newer: back ? newer || merged.length > SIZE : batch.length === STEP && merged.at(-1)?.id !== chat.messages.at(-1)?.id };
+      } else {
+        next = { chat: chat.id, first: back ? Math.max(0, first - STEP) : Math.min(tail, first + STEP),
+          older: false, newer: false };
+      }
+      position.current = readingPosition(list);
+      setPage(next);
+    } finally {
+      clearTimeout(timer);
+      if (token === generation.current) {
+        busy.current = false;
+        setLoading(false);
+      }
+    }
+  }
+
+  useLayoutEffect(() => {
+    const list = refs.messagesElement;
+    const target = position.current;
+    if (!target || !list) return;
+    position.current = undefined;
+    if ("bottom" in target) { list.scrollTop = list.scrollHeight; return; }
+    const row = transcriptRow(list, target.id);
+    if (!row) return;
+    if ("center" in target) row.scrollIntoView({ block: "center", behavior: "instant" });
+    else list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - target.offset;
+  }, [page]);
+  return { rows, older, newer, advance, latest, reveal, refresh, loading };
+}

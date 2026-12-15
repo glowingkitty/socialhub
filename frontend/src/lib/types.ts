@@ -240,6 +240,8 @@ export interface ChatReceipts {
 
 export interface Conversation {
   id: string; personIds: string[]; title: string; unread: number; messages: Message[];
+  /** The encrypted journal may have messages before the cached tail. */
+  hasOlder?: boolean;
   /** Live chats: delivered and read receipts. */
   receipts?: ChatReceipts;
   deviceReadThrough?: number;

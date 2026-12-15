@@ -1,3 +1,4 @@
+import { lastMatchingMessage } from "#lib/message-presentation";
 /**
  * Reply reminders: a chat where someone else wrote last waits for your reply. Unless the chat
  * has a manual reminder (swipe → Remind), you're reminded once per wait after a delay you
@@ -55,7 +56,7 @@ export function delayLabel(minutes: number | null) {
 /** Someone else wrote last (account chats: the server says so). */
 export function isUnanswered(chat: Conversation) {
   if (chat.waitingSince !== undefined) return chat.waitingSince !== null;
-  const last = [...chat.messages].reverse().find((message) => !message.messageSummary);
+  const last = lastMatchingMessage(chat.messages, (message) => !message.messageSummary);
   return !!last && last.authorId !== "me";
 }
 

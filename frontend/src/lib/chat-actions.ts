@@ -1,3 +1,4 @@
+import { lastMatchingMessage } from "#lib/message-presentation";
 /**
  * Chat list actions (swipe, ⋯ menu, right-click), as pure helpers over browser-local
  * conversations. Swipe right reveals Unread → Pin → Remind; swipe left Archive → Delete →
@@ -57,7 +58,7 @@ export const sideOf = (offset: number): SwipeSide => (offset > 0 ? "start" : "en
  * known yet (a chat just started on this device).
  */
 export function chatActivity(chat: Conversation): number | undefined {
-  const last = chat.messages.filter((message) => !message.upload || message.sentAt).at(-1);
+  const last = lastMatchingMessage(chat.messages, message => !message.upload || !!message.sentAt);
   const sent = Date.parse(last?.sentAt ?? "");
   const server = Date.parse(chat.lastActivityAt ?? "");
   const times = [sent, server].filter(Number.isFinite);
