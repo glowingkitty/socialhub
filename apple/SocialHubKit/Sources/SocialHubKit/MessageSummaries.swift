@@ -87,6 +87,6 @@ public enum MessageSummaries {
 
     /// The newest message that is not a shared summary (chat list preview, reply reminders).
     public static func lastVisible(_ messages: [Message]) -> Message? {
-        messages.last { $0.upload == nil && $0.messageSummary == nil && $0.callSummary == nil }
+        messages.last { $0.messageSummary == nil && $0.callSummary == nil }
     }
 }

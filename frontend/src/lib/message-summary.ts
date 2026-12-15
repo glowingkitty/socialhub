@@ -46,10 +46,10 @@ export function summaryParagraph(items: readonly string[]): string {
 }
 
 /** Summary companions belong to the original message or call, including in the sealed chat-list preview. */
-export function lastPreviewMessage(messages: readonly import("./types").Message[]) {
+export function lastPreviewMessage(messages: readonly import("./types").Message[], includeUploads = true) {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
-    if (!message.upload && !message.messageSummary && !message.callSummary) return message;
+    if ((includeUploads || !message.upload) && !message.messageSummary && !message.callSummary) return message;
   }
 }
 

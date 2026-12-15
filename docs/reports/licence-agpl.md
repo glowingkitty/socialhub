@@ -211,6 +211,10 @@ licence traffic and enforced network restrictions.
   (`argmaxinc/whisperkit-coreml`, `openai_whisper-small_216MB`) is MIT.
 - `LiveKitWebRTC` 150.7871.06 (calls, already in `apple/project.yml`): **BSD-3-Clause**.
 
+- `llama.cpp` b13171 (native summary inference): MIT. The notice is in the app resources. The
+  separate text-only Gemma 4 E2B and Qwen3.5 weights use Apache-2.0 and are opt-in downloads
+  from their pinned upstream releases. See the [summary model report](local-summary-models.md).
+
 
 ## Read-aloud model
 

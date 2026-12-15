@@ -3649,7 +3649,7 @@ function listSignature() {
   return JSON.stringify([
     cacheAccount(),
     demo.conversations.filter((chat) => !chat.request).map((chat) => {
-      const last = lastPreviewMessage(chat.messages);
+      const last = lastPreviewMessage(chat.messages, false);
       return [chat.id, chat.title, chat.personIds, chat.unread, chat.pinned, chat.archived, chat.mutedUntil, chat.reminder,
         chat.waitingSince, chat.lastActivityAt, chat.listSequence, chat.group?.name, chat.group?.photo, last?.id, last?.text, last?.deleted,
         last?.attachment, last?.media?.map((m, index) => [m.kind, m.filename, m.duration,
@@ -3665,7 +3665,7 @@ async function snapshotChatList(account: string) {
     if (chat.request) continue;
     // Receipts are never cached (docs/specs/chat-receipts.md); neither is a message still on its way.
     const { group, messages, receipts: _receipts, ...rest } = chat;
-    const last = lastPreviewMessage(messages);
+    const last = lastPreviewMessage(messages, false);
     let cachedGroup: CachedChat["group"];
     if (group) {
       const { photo, joinRequests: _requests, inviteLink: _link, ...meta } = group;
