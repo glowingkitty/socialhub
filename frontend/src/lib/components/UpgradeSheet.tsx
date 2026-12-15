@@ -165,20 +165,22 @@ export function LiveUpgradeSheet({ request, onClose }: { request: UpgradeRequest
  * Mounted once in the app shell: loads the billing status while signed in, shows the upgrade
  * sheet for a request from anywhere in the app, and the launch promo's one-time welcome note.
  */
-export function UpgradeHost({ account }: { account: string | null }) {
+export function UpgradeHost({ account, onSeePlans }: { account: string | null; onSeePlans: () => void }) {
   useStore();
   const [welcomed, setWelcomed] = useState(false);
   useEffect(() => { void refreshBilling(); }, [account]);
   const status = billingState.status;
   const request = billingState.request;
   if (request) return <LiveUpgradeSheet key={request.kind} request={request} onClose={closeUpgrade} />;
-  if (status?.welcome && !welcomed && !signupPhotos.step) {
+  if (status?.welcome && status.promo_until && !welcomed && !signupPhotos.step) {
     const plus = status.catalog.plans.find(({ id }) => id === "plus");
-    return <PlanWelcomeSheet price={money(plus?.price.month ?? 0, status.catalog.currency)} onOk={() => {
+    const acknowledge = () => {
       setWelcomed(true);
       void backend().billing?.welcomeSeen().catch(() => {});
       if (billingState.status) billingState.status = { ...billingState.status, welcome: false };
-    }} />;
+    };
+    return <PlanWelcomeSheet until={status.promo_until} price={plus?.price} currency={status.catalog.currency}
+      onOk={acknowledge} onSeePlans={() => { acknowledge(); onSeePlans(); }} />;
   }
   return null;
 }

@@ -1391,7 +1391,10 @@ export default function AppShell({
       ) : null}
       {/* Paid plans: the upgrade sheet where a Free account tries to publish, and the launch
           promo's one-time welcome note (docs/specs/subscriptions.md). */}
-      <UpgradeHost account={signedIn ? demo.me.id : null} />
+      <UpgradeHost account={signedIn ? demo.me.id : null} onSeePlans={() => {
+        state.settingsGroup = "plan";
+        state.menuOpen = true;
+      }} />
       {state.composingEvent ? (
         <EventComposer onClose={() => (state.composingEvent = false)}
           onSaved={(id) => openPanel({ kind: "event", id })} />

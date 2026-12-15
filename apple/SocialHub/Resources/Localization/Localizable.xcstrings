@@ -6793,6 +6793,159 @@
         }
       }
     },
+    "billing.giftAfter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@/month or %2$@/year, only if you choose a plan."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@/Monat oder %2$@/Jahr, wenn du dich für ein Abo entscheidest."
+          }
+        }
+      }
+    },
+    "billing.giftCommunity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host a community"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Community leiten"
+          }
+        }
+      }
+    },
+    "billing.giftEuroReference": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reference prices in EUR. Your App Store price may vary."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richtpreise in EUR. Dein Preis im App Store kann abweichen."
+          }
+        }
+      }
+    },
+    "billing.giftEvent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veranstaltungen erstellen"
+          }
+        }
+      }
+    },
+    "billing.giftFreeUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free until %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kostenlos bis %1$@"
+          }
+        }
+      }
+    },
+    "billing.giftHeadline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re one of the first 100"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist unter den ersten 100"
+          }
+        }
+      }
+    },
+    "billing.giftNoCard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No card needed. Nothing is charged automatically."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Karte nötig. Es wird nichts automatisch abgebucht."
+          }
+        }
+      }
+    },
+    "billing.giftPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post publicly"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentlich posten"
+          }
+        }
+      }
+    },
+    "billing.giftSeePlans": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See plans"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abos ansehen"
+          }
+        }
+      }
+    },
     "billing.groupBilling": {
       "extractionState": "manual",
       "localizations": {
@@ -7375,6 +7528,23 @@
         }
       }
     },
+    "billing.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut versuchen"
+          }
+        }
+      }
+    },
     "billing.upgradeChoose": {
       "extractionState": "manual",
       "localizations": {
@@ -7609,6 +7779,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Warum es Geld kostet"
+          }
+        }
+      }
+    },
+    "billing.usageLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading usage…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzung wird geladen …"
           }
         }
       }
@@ -89082,6 +89269,40 @@
         }
       }
     },
+    "settings.plansAfterGift": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After the gift ends, you’ll return to Free."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach dem Geschenk nutzt du wieder Free."
+          }
+        }
+      }
+    },
+    "settings.plansAllUsage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all usage"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesamte Nutzung anzeigen"
+          }
+        }
+      }
+    },
     "settings.plansBilling": {
       "extractionState": "manual",
       "localizations": {
@@ -89252,6 +89473,23 @@
         }
       }
     },
+    "settings.plansForFree": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For chatting, reading and joining"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Chatten, Lesen und Mitmachen"
+          }
+        }
+      }
+    },
     "settings.plansGibPerMonth": {
       "extractionState": "manual",
       "localizations": {
@@ -89333,6 +89571,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Übrig bis %1$@"
+          }
+        }
+      }
+    },
+    "settings.plansLessUsage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show less usage"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weniger anzeigen"
           }
         }
       }
@@ -89582,6 +89837,23 @@
         }
       }
     },
+    "settings.plansNoCatalog": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan details are currently unavailable."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Tarifdetails sind derzeit nicht verfügbar."
+          }
+        }
+      }
+    },
     "settings.plansNoLimit": {
       "extractionState": "manual",
       "localizations": {
@@ -89595,6 +89867,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unbegrenzt"
+          }
+        }
+      }
+    },
+    "settings.plansNoUsage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage is currently unavailable."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Nutzungsdaten sind derzeit nicht verfügbar."
           }
         }
       }
@@ -89854,6 +90143,23 @@
         }
       }
     },
+    "settings.plansShowTier": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ anzeigen"
+          }
+        }
+      }
+    },
     "settings.plansSwitch": {
       "extractionState": "manual",
       "localizations": {
@@ -89884,6 +90190,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bezahltarife gibt es noch nicht. Hier siehst du, was jeder Tarif erlauben wird."
+          }
+        }
+      }
+    },
+    "settings.plansUsageUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resets on %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurückgesetzt am %1$@"
           }
         }
       }

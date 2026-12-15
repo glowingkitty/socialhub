@@ -385,6 +385,15 @@ export interface MessageParams {
   "addContact.whereDidYouMeet": undefined;
   "addContact.yourPeople": undefined;
   "billing.appStoreUnavailable": undefined;
+  "billing.giftAfter": { "monthly": string | number; "yearly": string | number };
+  "billing.giftCommunity": undefined;
+  "billing.giftEuroReference": undefined;
+  "billing.giftEvent": undefined;
+  "billing.giftFreeUntil": { "date": string | number };
+  "billing.giftHeadline": undefined;
+  "billing.giftNoCard": undefined;
+  "billing.giftPost": undefined;
+  "billing.giftSeePlans": undefined;
   "billing.groupBilling": undefined;
   "billing.horizonBody": { "days": number };
   "billing.horizonTitle": undefined;
@@ -415,6 +424,7 @@ export interface MessageParams {
   "billing.purchaseFailed": undefined;
   "billing.purchasePending": undefined;
   "billing.restorePurchases": undefined;
+  "billing.retry": undefined;
   "billing.upgradeChoose": undefined;
   "billing.upgradeClose": undefined;
   "billing.upgradeContinue": undefined;
@@ -429,6 +439,7 @@ export interface MessageParams {
   "billing.upgradeTitle": undefined;
   "billing.upgradeWhy": undefined;
   "billing.upgradeWhyTitle": undefined;
+  "billing.usageLoading": undefined;
   "billing.usageOf": { "used": string | number; "limit": string | number };
   "billing.usageTitle": undefined;
   "billing.welcomeBody": { "price": string | number };
@@ -5145,6 +5156,8 @@ export interface MessageParams {
   "settings.planMax": undefined;
   "settings.planPlus": undefined;
   "settings.planPro": undefined;
+  "settings.plansAfterGift": undefined;
+  "settings.plansAllUsage": undefined;
   "settings.plansBilling": undefined;
   "settings.plansChangeDone": undefined;
   "settings.plansCheckoutCancelled": undefined;
@@ -5155,11 +5168,13 @@ export interface MessageParams {
   "settings.plansCurrent": { "plan": string | number };
   "settings.plansEnds": { "date": string | number };
   "settings.plansError": undefined;
+  "settings.plansForFree": undefined;
   "settings.plansGibPerMonth": { "amount": string | number };
   "settings.plansGiftUntil": { "date": string | number };
   "settings.plansHideLeft": undefined;
   "settings.plansLeftOf": { "left": string | number; "limit": string | number };
   "settings.plansLeftTitle": { "date": string | number };
+  "settings.plansLessUsage": undefined;
   "settings.plansLimitPrivateMedia": undefined;
   "settings.plansLimitPrivatePosts": undefined;
   "settings.plansLimitPublicMedia": undefined;
@@ -5173,7 +5188,9 @@ export interface MessageParams {
   "settings.plansMonthAndDay": { "month": string | number; "day": string | number };
   "settings.plansMonthly": undefined;
   "settings.plansMonthsFree": { "count": number };
+  "settings.plansNoCatalog": undefined;
   "settings.plansNoLimit": undefined;
+  "settings.plansNoUsage": undefined;
   "settings.plansOfferBody": { "price": string | number };
   "settings.plansOfferButton": undefined;
   "settings.plansOfferTitle": undefined;
@@ -5189,8 +5206,10 @@ export interface MessageParams {
   "settings.plansRenewsMonthly": { "date": string | number };
   "settings.plansRenewsYearly": { "date": string | number };
   "settings.plansSeeLeft": undefined;
+  "settings.plansShowTier": { "plan": string | number };
   "settings.plansSwitch": { "plan": string | number };
   "settings.plansUnavailable": undefined;
+  "settings.plansUsageUntil": { "date": string | number };
   "settings.plansVatNote": undefined;
   "settings.plansYearly": undefined;
   "settings.plansYourPlan": undefined;

@@ -50,5 +50,16 @@
   "purchasePending": "Warte auf die Bestätigung von Apple …",
   "purchaseFailed": "Der Kauf hat nicht geklappt. Es wurde nichts abgebucht.",
   "purchaseDone": "Du hast jetzt {plan}.",
-  "appStoreUnavailable": "Der App Store ist gerade nicht erreichbar. Versuch es später noch mal."
+  "appStoreUnavailable": "Der App Store ist gerade nicht erreichbar. Versuch es später noch mal.",
+  "giftHeadline": "Du bist unter den ersten 100",
+  "giftPost": "Öffentlich posten",
+  "giftEvent": "Veranstaltungen erstellen",
+  "giftCommunity": "Eine Community leiten",
+  "giftFreeUntil": "Kostenlos bis {date}",
+  "giftAfter": "{monthly}/Monat oder {yearly}/Jahr, wenn du dich für ein Abo entscheidest.",
+  "giftNoCard": "Keine Karte nötig. Es wird nichts automatisch abgebucht.",
+  "giftSeePlans": "Abos ansehen",
+  "giftEuroReference": "Richtpreise in EUR. Dein Preis im App Store kann abweichen.",
+  "retry": "Erneut versuchen",
+  "usageLoading": "Nutzung wird geladen …"
 }

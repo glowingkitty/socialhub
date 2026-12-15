@@ -25,6 +25,7 @@ const callbacks = {
   onInterval: (interval: string) => action(`interval ${interval}`),
   onChoose: (plan: string) => action(`choose ${plan}`),
   onManage: () => action("manage"),
+  onRetry: () => action("retry"),
 };
 const props: PlansSettingsProps = { status: open, interval: "month", busy: null, notice: null, quota: null, ...callbacks };
 export default props;
