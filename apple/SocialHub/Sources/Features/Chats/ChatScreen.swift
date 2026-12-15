@@ -1130,13 +1130,6 @@ struct ChatMessageLog: View {
                             .blur(radius: focusedMessage == nil ? 0 : 7)
                         } else {
                             messageRow(message, authorColor: senderColors[message.authorId])
-                                .background {
-                                    if conversation.id == LongChatBenchmark.chatID && message.id == LongChatBenchmark.lastID {
-                                        Color.clear.onScrollVisibilityChange(threshold: 0.1) { visible in
-                                            if visible { LongChatBenchmark.shared.visible() }
-                                        }
-                                    }
-                                }
                                 .padding(.vertical, 3.2)
                                 .blur(radius: focusedMessage == nil || focusedMessage == message.id ? 0 : 7)
                                 .accessibilityHidden(focusedMessage != nil && focusedMessage != message.id)
@@ -1674,6 +1667,11 @@ struct MessageBubble: View {
                 .tint(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .modifier(ChatMouseTextSelection())
+                .background {
+                    if message.id == LongChatBenchmark.lastID && chat?.id == LongChatBenchmark.chatID {
+                        LongChatVisibilityProbe()
+                    }
+                }
                 .accessibilityIdentifier("message-text")
         }
     }

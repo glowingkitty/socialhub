@@ -110,3 +110,79 @@ final class LongChatBenchmark {
         result = "\(milliseconds) \(status == KERN_SUCCESS ? info.phys_footprint : 0)"
     }
 }
+
+// A scroll visibility callback can fire while its entire chat panel is sliding in offscreen.
+// Sample the leading part of the actual text at its presentation-layer position in the window.
+#if os(macOS)
+import AppKit
+private typealias BenchmarkNativeView = NSView
+#else
+import UIKit
+private typealias BenchmarkNativeView = UIView
+#endif
+import SwiftUI
+import QuartzCore
+
+@MainActor
+private final class BenchmarkTextView: BenchmarkNativeView {
+    var sampling: Task<Void, Never>?
+
+    func update(visible: Bool) {
+        guard visible else { sampling?.cancel(); sampling = nil; return }
+        guard sampling == nil else { return }
+        sampling = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(8))
+                if Task.isCancelled { return }
+                guard let self else { return }
+                if self.textVisible() { LongChatBenchmark.shared.visible(); return }
+            }
+        }
+    }
+
+    private func textVisible() -> Bool {
+        #if os(macOS)
+        guard let source = layer?.presentation(), let root = window?.contentView?.layer?.presentation() else { return false }
+        #else
+        guard let source = layer.presentation(), let root = window?.layer.presentation() else { return false }
+        #endif
+        let box = source.convert(source.bounds, to: root)
+        guard !box.isEmpty else { return false }
+        let visible = box.intersection(root.bounds)
+        return visible.width >= min(64, box.width) && visible.height >= min(6, box.height)
+    }
+}
+
+#if os(macOS)
+private struct BenchmarkTextProbe: NSViewRepresentable {
+    let visible: Bool
+    func makeNSView(context: Context) -> BenchmarkTextView {
+        let view = BenchmarkTextView()
+        view.wantsLayer = true
+        return view
+    }
+    func updateNSView(_ view: BenchmarkTextView, context: Context) { view.update(visible: visible) }
+    static func dismantleNSView(_ view: BenchmarkTextView, coordinator: ()) { view.update(visible: false) }
+}
+#else
+private struct BenchmarkTextProbe: UIViewRepresentable {
+    let visible: Bool
+    func makeUIView(context: Context) -> BenchmarkTextView {
+        let view = BenchmarkTextView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+    func updateUIView(_ view: BenchmarkTextView, context: Context) { view.update(visible: visible) }
+    static func dismantleUIView(_ view: BenchmarkTextView, coordinator: ()) { view.update(visible: false) }
+}
+#endif
+
+struct LongChatVisibilityProbe: View {
+    @State private var visible = false
+    var body: some View {
+        BenchmarkTextProbe(visible: visible)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onScrollVisibilityChange(threshold: 0.1) { visible = $0 }
+    }
+}
