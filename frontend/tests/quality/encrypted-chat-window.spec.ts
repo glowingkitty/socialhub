@@ -86,11 +86,12 @@ test("opens a 10k mixed encrypted device journal with the API offline", async ({
   await expect(opener).toBeVisible({ timeout: 45_000 });
   await expect(page.locator("html[data-signed-in]")).toHaveCount(1, { timeout: 45_000 });
   const memoryBefore = await rendererMiB(browser);
-  const measured = await measureChatOpen(opener);
+  const measured = await measureChatOpen(opener, true);
   const memoryOpen = await rendererMiB(browser);
   console.log("10k encrypted journal", JSON.stringify({ ...measured, rendererPssBeforeMiB: memoryBefore,
     rendererPssOpenMiB: memoryOpen, rendererPssDeltaMiB: memoryOpen - memoryBefore }));
   await page.screenshot({ animations: "disabled", path: info.outputPath("encrypted-chat-bottom.png") });
+  expect.soft(measured.visibleId).toBe("long-9999");
   expect(measured.mountedRows).toBeLessThanOrEqual(64);
   expect(measured.firstVisibleMs).toBeLessThan(200);
 });
