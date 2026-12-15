@@ -62,6 +62,7 @@ export default async function steps(page, { caption, checkpoint, armWebAudio }) 
   await camera.getByRole("button", { name: "Stop recording" }).click();
   const useVideo = camera.getByRole("button", { name: "Use video" });
   await useVideo.waitFor();
+  await page.waitForFunction(() => document.querySelector("video.chat-camera-review")?.readyState >= 2);
   caption("Preview the clip, retake it, or use it");
   await pause(page, 1900);
   await checkpoint?.("video-review");

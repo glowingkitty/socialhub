@@ -15,6 +15,10 @@ test('the video message camera waits for Record and lets the user retake', async
   await expect(timer).toHaveText(/0:01/);
   await camera.getByRole('button', { name: 'Stop recording' }).click();
   await expect(camera.getByRole('button', { name: 'Use video' })).toBeVisible();
+  const review = camera.locator('video[controls]');
+  await expect.poll(() => review.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(2);
+  await expect(review).toHaveJSProperty('srcObject', null);
+  await expect.poll(() => review.evaluate((element: HTMLVideoElement) => element.videoWidth)).toBeGreaterThan(0);
   await camera.getByRole('button', { name: 'Retake' }).click();
   await expect(start).toBeEnabled();
   await expect(timer).toHaveCount(0);

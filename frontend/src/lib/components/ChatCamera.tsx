@@ -267,14 +267,14 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
     <Modal aria-label={t("chats.a11yCamera")} className="chat-camera" onClose={() => { if (message || !recording) onClose(); }}>
       <div className="chat-camera-stage">
         {review ? (
-          <video src={review.url} controls playsInline aria-label={t("chats.camVideo")} className="chat-camera-review" />
+          <video key="review" src={review.url} controls playsInline preload="auto" aria-label={t("chats.camVideo")} className="chat-camera-review" />
         ) : problem ? (
           <div className="chat-camera-problem" role="alert">
             <p>{t(problemText[problem])}</p>
             {problem !== "denied" && problem !== "missing" ? <button type="button" onClick={() => void open(facing)}>{t("chats.tryAgain")}</button> : null}
           </div>
         ) : (
-          <video ref={video} autoPlay playsInline muted data-mirrored={mirrored || undefined}
+          <video key="live" ref={video} autoPlay playsInline muted data-mirrored={mirrored || undefined}
             onLoadedData={() => setReady(true)} aria-label={t("chats.a11yCameraPreview")} />
         )}
         {recording ? <span className="chat-camera-time" role="timer" aria-label={t("chats.a11yRecordingTime")}>
