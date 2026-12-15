@@ -615,7 +615,11 @@ async fn recovery_code(
         )
         .await?;
         crate::security::rate_strict(&s, &format!("recovery-ip:{}", ip.key()), 20).await?;
-        let eligible = account(&s, &email).await?.is_some();
+        let eligible: bool =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE email=$1)")
+                .bind(&email)
+                .fetch_one(&s.pool)
+                .await?;
         let id =
             crate::api::reserve_email_code(&s, &email, EmailPurpose::Recovery, eligible).await?;
         Ok(Json(json!({"verification_id":id})))

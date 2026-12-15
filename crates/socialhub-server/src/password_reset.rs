@@ -330,6 +330,14 @@ struct Complete {
     signature: String,
 }
 
+fn reset_proof(payload: &Value, revision: i64) -> Result<RecoveryProof> {
+    let invalid = || ApiError::new(403, "invalid_reset_challenge");
+    if payload["purpose"] != RESET_PURPOSE || payload["revision"] != revision {
+        return Err(invalid());
+    }
+    serde_json::from_value(payload["proof"].clone()).map_err(|_| invalid())
+}
+
 async fn complete(
     State(s): State<AppState>,
     h: HeaderMap,
@@ -346,9 +354,7 @@ async fn complete(
         return Err(invalid());
     }
     let account = lock_account(&mut tx, row.get::<&str, _>("account_id")).await?;
-    if payload["revision"] != account.revision {
-        return Err(invalid());
-    }
+    let factor = reset_proof(&payload, account.revision.into())?;
     let proof = json!({"purpose":RESET_PURPOSE,"challenge_id":d.challenge_id,"account_id":account.id,
         "wrapper":d.wrapper,"password_verifier":d.password_verifier});
     verify(&account.auth_public_key, &proof, &d.signature)?;
@@ -359,9 +365,7 @@ async fn complete(
     }
     validate_bundle(&bundle, Some(&account.id))?;
     let verifier = crate::login::verifier(&d.password_verifier)?;
-    let proof: RecoveryProof =
-        serde_json::from_value(payload["proof"].clone()).map_err(|_| invalid())?;
-    let (session_method, alert) = match proof {
+    let (session_method, alert) = match factor {
         RecoveryProof::Backup { id, verifier } => {
             let used = sqlx::query(
                 "DELETE FROM account_backup_codes WHERE account_id=$1 AND id=$2 AND verifier=$3",
@@ -427,16 +431,26 @@ mod tests {
 
     #[test]
     fn only_a_verified_recovery_factor_can_be_recorded_in_a_grant() {
-        for invalid in [
-            json!({"method":"email"}),
-            json!({"method":"backup","id":"missing-verifier"}),
-            json!({"method":"totp"}),
-        ] {
-            assert!(serde_json::from_value::<RecoveryProof>(invalid).is_err());
-        }
-        let passkey =
-            serde_json::from_value::<RecoveryProof>(json!({"method":"passkey","id":"credential"}))
-                .unwrap();
-        assert!(matches!(passkey, RecoveryProof::Passkey { .. }));
+        let checked = |proof| {
+            reset_proof(
+                &json!({"purpose":RESET_PURPOSE,"revision":3,"proof":proof}),
+                3,
+            )
+        };
+        assert!(checked(json!({"method":"email"})).is_err());
+        assert!(checked(json!({"method":"backup","id":"missing-verifier"})).is_err());
+        assert!(checked(json!({"method":"totp"})).is_err());
+        assert!(matches!(
+            checked(json!({"method":"passkey","id":"credential"})),
+            Ok(RecoveryProof::Passkey { .. })
+        ));
+        assert!(matches!(
+            checked(json!({"method":"authenticator"})),
+            Ok(RecoveryProof::Authenticator)
+        ));
+
+        let grant = |purpose, revision| json!({"purpose":purpose,"revision":revision,"proof":{"method":"passkey","id":"credential"}});
+        assert!(reset_proof(&grant("login", 3), 3).is_err());
+        assert!(reset_proof(&grant(RESET_PURPOSE, 2), 3).is_err());
     }
 }
