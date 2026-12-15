@@ -102,6 +102,7 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
   useLanguage();
   const id = useId();
   const guestAccount = useGuestAccount();
+  const compact = !!prefill && !event;
   const [step, setStep] = useState(preview?.step ?? 0);
   const body = event?.body;
   const start = fromRfc3339(body?.starts_at ?? event?.startsAt ?? prefill?.startsAt);
@@ -124,10 +125,10 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
   const [found, setFound] = useState<MeetingPlace[] | null>(null);
   const tags = useTags(body?.interests ?? event?.interests ?? [], title, text);
   const [searching, setSearching] = useState(false);
-  const [onlineUrl, setOnlineUrl] = useState(body?.online?.url ?? "");
+  const [onlineUrl, setOnlineUrl] = useState(body?.online?.url ?? prefill?.externalUrl ?? "");
   const [external, setExternal] = useState(preview?.external ?? !!(body?.external ?? event?.externalUrl ?? prefill?.externalUrl));
   const [externalUrl, setExternalUrl] = useState(body?.external?.url ?? event?.externalUrl ?? prefill?.externalUrl ?? "");
-  const [audience, setAudience] = useState<ItemAudience>(preview?.audience ?? event?.audience ?? "public");
+  const [audience, setAudience] = useState<ItemAudience>(preview?.audience ?? event?.audience ?? (compact ? "close" : "public"));
   // New events keep the address for people who sign up; existing ones keep their choice.
   const [addressFor, setAddressFor] = useState<AddressVisibility>(preview?.addressFor ?? (event ? body?.place?.visibility ?? "everyone" : "attendees"));
   const signup = preview?.signup ?? body?.signup;
@@ -152,7 +153,7 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
   const similarStart = dateSet ? toRfc3339(startDate, startTime) : "";
   const similarPoint = !online && point ? `${point.lat_e6},${point.lon_e6}` : "";
   useEffect(() => {
-    if (event || preview || dismissed) return;
+    if (event || compact || preview || dismissed) return;
     const request = ++similarRequest.current;
     const query = title.trim();
     if (!shouldSearchSimilar(query) || !backend().events?.similar) {
@@ -203,11 +204,11 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
     setError("");
     const starts_at = toRfc3339(startDate, startTime), ends_at = toRfc3339(endDate, endTime);
     if (!starts_at || !ends_at || !(new Date(ends_at) > new Date(starts_at))) return setError(itemError("invalid_event_time"));
-    if (!editing && step === 0) { setStep(1); return; }
+    if (!compact && !editing && step === 0) { setStep(1); return; }
     if (!online && address.trim().length < 3) return setError(itemError("address_required"));
     if (online && !validHttps(onlineUrl)) return setError(itemError("online_link_required"));
     if (external && !validHttps(externalUrl)) return setError(itemError("invalid_external_link"));
-    if (!editing && step === 1) { setStep(2); return; }
+    if (!compact && !editing && step === 1) { setStep(2); return; }
     if (preview) return;
     if (guestAccount) { guestAccount("signup"); return; }
     const events = backend().events;
@@ -263,12 +264,12 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
     <Presentation className={editing ? "item-composer" : "item-composer item-compose-sheet"} aria-label={editing ? t("events.editEvent") : t("events.createEvent")} onClose={onClose} data-component="EventComposer">
       <form onSubmit={submit} aria-label={editing ? t("events.editEvent") : t("events.createEvent")} noValidate>
         <header className="item-composer-header">
-          <h2>{editing ? t("events.editEvent") : t("events.composerHeading")}</h2>
+          <h2>{editing ? t("events.editEvent") : compact ? t("events.createEvent") : t("events.composerHeading")}</h2>
           <button type="button" className="item-composer-close" aria-label={t("common.close")} onClick={onClose}>×</button>
         </header>
-        {!editing && <progress className="item-compose-progress" aria-label={t("events.creationProgress")} max={3} value={step + 1} />}
+        {!compact && !editing && <progress className="item-compose-progress" aria-label={t("events.creationProgress")} max={3} value={step + 1} />}
         {prefill?.note && step === 0 ? <p className="item-compose-note" role="note" data-testid="event-prefill-note">{prefill.note}</p> : null}
-        <div className="item-compose-step" hidden={!editing && step !== 0}>
+        <div className="item-compose-step" hidden={!compact && !editing && step !== 0}>
           <label>{t("events.fieldName")}
             <input required maxLength={200} value={title} onChange={(e) => setTitle(e.currentTarget.value)} />
           </label>
@@ -300,7 +301,7 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
           <label>{t("events.fieldDescription")}
             <textarea maxLength={4000} rows={3} value={text} onChange={(e) => setText(e.currentTarget.value)} />
           </label>
-          {(parentEvents.length > 0 || parent) && <label>{t("events.parentPicker")}
+          {!compact && (parentEvents.length > 0 || parent) && <label>{t("events.parentPicker")}
             <select value={parent} onChange={(event) => setParent(event.currentTarget.value)}>
               <option value="">{t("events.standalone")}</option>
               {parent && !parentEvents.some((event) => event.id === parent) && <option value={parent}>{t("events.currentConference")}</option>}
@@ -316,8 +317,8 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
             <small className="item-hint">{t("events.timesAreIn", { zone: zone.replace(/_/g, " ") })}</small>
           </fieldset>
         </div>
-        <div className="item-compose-step" hidden={!editing && step !== 1}>
-          <ItemMediaField max={1} value={media} onChange={setMedia} itemId={event?.id} label={t("events.addCover")} disabled={saving} preview={!!preview} onBusy={setBusy} />
+        <div className="item-compose-step" hidden={!compact && !editing && step !== 1}>
+          {!compact && <ItemMediaField max={1} value={media} onChange={setMedia} itemId={event?.id} label={t("events.addCover")} disabled={saving} preview={!!preview} onBusy={setBusy} />}
           <fieldset className="item-where">
             <legend>{t("events.where")}</legend>
             <div className="item-choice" role="radiogroup" aria-label={t("events.where")}>
@@ -375,21 +376,21 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
               </>
             )}
           </fieldset>
-          <label className="item-check">
+          {!compact && <label className="item-check">
             <input type="checkbox" checked={external} onChange={(e) => setExternal(e.currentTarget.checked)} />
             {t("events.externalCheck")}
-          </label>
+          </label>}
           {external ? (
             <>
               <label>{t("events.externalPageLink")}
-                <input type="url" inputMode="url" placeholder={URL_PLACEHOLDER} value={externalUrl} onChange={(e) => setExternalUrl(e.currentTarget.value)} />
+                <input type="url" inputMode="url" placeholder={URL_PLACEHOLDER} value={externalUrl} readOnly={compact} onChange={(e) => setExternalUrl(e.currentTarget.value)} />
               </label>
               <small className="item-hint">{t("events.externalHint")}</small>
             </>
           ) : null}
-          <TagEditor {...tags} gathering />
+          {!compact && <TagEditor {...tags} gathering />}
         </div>
-        <div className="item-compose-step" hidden={!editing && step !== 2}>
+        <div className="item-compose-step" hidden={!compact && !editing && step !== 2}>
           {!online && (audience === "public" ? (
                   <div className="item-address-choice" role="radiogroup" aria-label={t("events.addressChoiceLegend")} data-testid="address-choice">
                     <strong>{t("events.addressChoiceLegend")}</strong>
@@ -401,7 +402,7 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
                     ))}
                   </div>
                 ) : <small className="item-hint">{t("events.addressPrivateHint")}</small>)}
-          <fieldset className="item-signup" data-testid="signup-settings">
+          {!compact && <fieldset className="item-signup" data-testid="signup-settings">
             <legend>{t("events.signupLegend")}</legend>
             <label className="item-check">
               <input type="checkbox" checked={approval} onChange={(e) => setApproval(e.currentTarget.checked)} />
@@ -427,10 +428,10 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
                 onClick={() => setQuestions((list) => [...list, { id: questionId(list), text: "", required: true }])}>{t("events.addQuestion")}</button>
             ) : null}
             {questions.length ? <small className="item-hint">{t("events.questionsHint")}</small> : null}
-          </fieldset>
+          </fieldset>}
           <fieldset className="item-audience">
             <legend>{t("events.whoCanSee")}</legend>
-            {EVENT_AUDIENCES.map(([value, label, hint]) => (
+            {EVENT_AUDIENCES.filter(([value]) => !compact || value !== "invited").map(([value, label, hint]) => (
               <label key={value} className="item-audience-option">
                 <input type="radio" name={`${id}-audience`} value={value} checked={audience === value} disabled={editing && audience !== value}
                   onChange={() => setAudience(value)} />
@@ -459,11 +460,11 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
               ? tRich("events.publicChecked", { link: (chunks) => <a href="/legal/guidelines" onClick={(e) => { e.preventDefault(); setGuidelines(true); }}>{chunks}</a> })
               : t("events.privateEncrypted")}
           </small>
-          <button type="button" className="button" onClick={!editing && step > 0 ? () => { setError(""); setStep(step - 1); } : onClose} disabled={saving}>
-            {!editing && step > 0 ? t("common.back") : t("common.cancel")}
+          <button type="button" className="button" onClick={!compact && !editing && step > 0 ? () => { setError(""); setStep(step - 1); } : onClose} disabled={saving}>
+            {!compact && !editing && step > 0 ? t("common.back") : t("common.cancel")}
           </button>
           <button type="submit" className="button primary" disabled={saving || busy || !title.trim()}>
-            {!editing && step < 2 ? t("common.continue") : saving ? t("events.saving") : editing ? t("events.saveChanges") : t("events.createEvent")}
+            {!compact && !editing && step < 2 ? t("common.continue") : saving ? t("events.saving") : editing ? t("events.saveChanges") : t("events.createEvent")}
           </button>
         </footer>
       </form>

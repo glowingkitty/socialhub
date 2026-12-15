@@ -110,6 +110,9 @@ test("an event page link opens the event composer with the link and title", asyn
   await sheet.getByRole("button", { name: "New event", exact: true }).click();
   const composer = page.locator('[data-component="EventComposer"]');
   await expect(composer).toBeVisible();
+  await expect(composer.getByRole("button", { name: "Continue", exact: true })).toHaveCount(0);
+  await expect(composer.getByRole("button", { name: "Create event", exact: true })).toBeVisible();
+  await expect(composer.getByRole("searchbox", { name: "Address" })).toBeVisible();
   await expect(composer.getByTestId("event-prefill-note")).toBeVisible();
   await expect(composer.getByRole("textbox", { name: "Event name" })).toHaveValue("Winter makers meetup");
   await expect.poll(() => composer.locator('input[type="url"]').evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value)))

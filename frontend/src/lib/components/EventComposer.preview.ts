@@ -9,6 +9,7 @@ const editing = {
 import { events as sampleEvents } from "#lib/fixtures";
 export default { onClose, preview: {} };
 export const variants = {
+  shared: { onClose, preview: {}, prefill: { externalUrl: "https://lu.ma/sample-meetup", title: "Sample meetup" } },
   online: { onClose, preview: { step: 1, online: true } },
   external: { onClose, preview: { step: 1, external: true } },
   invited: { onClose, preview: { step: 2, audience: "invited" } },
