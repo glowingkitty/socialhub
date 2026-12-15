@@ -30,9 +30,9 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   await checkpoint("rough");
   const voiceAudio = await armAudio("audio[data-voice-player]");
   await page.getByRole("button", { name: "Play voice message" }).click();
-  const spoken = page.getByLabel("Transcript").locator("mark");
+  const spoken = page.getByLabel("Transcript").locator('[data-spoken="true"]').first();
   await spoken.waitFor();
-  caption("The highlighted word follows the playback position.");
+  caption("The transcript highlights words as they are spoken.");
   await checkpoint("spoken-word");
   await voiceAudio();
   const video = execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x304459:s=480x270:r=24",
