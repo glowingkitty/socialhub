@@ -54,7 +54,10 @@ final class LongChatUITests: SocialHubUITestCase {
         waitFor(chat)
         chat.tap()
         let sample = app.descendants(matching: .any)["benchmark-sample"].firstMatch
-        waitFor(sample, timeout: 120)
+        guard sample.waitForExistence(timeout: 30) else {
+            XCTFail("The visible-message probe did not publish a sample")
+            return
+        }
         let fields = sample.label.split(separator: " ").compactMap { Double($0) }
         XCTAssertEqual(fields.count, 2)
         guard fields.count == 2 else { return }

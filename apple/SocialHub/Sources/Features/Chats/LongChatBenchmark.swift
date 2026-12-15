@@ -121,8 +121,8 @@ final class LongChatBenchmark {
     }
 }
 
-// A scroll visibility callback can fire while its entire chat panel is sliding in offscreen.
-// Sample the leading part of the actual text at its presentation-layer position in the window.
+// The native probe sits behind the last message's text. Sample only after it has a window
+// and intersect its presentation bounds with the scroll clip and the visible window.
 #if os(macOS)
 import AppKit
 private typealias BenchmarkNativeView = NSView
@@ -135,64 +135,89 @@ import QuartzCore
 
 @MainActor
 private final class BenchmarkTextView: BenchmarkNativeView {
-    var sampling: Task<Void, Never>?
+    private var sampling: Task<Void, Never>?
 
-    func update(visible: Bool) {
-        guard visible else { sampling?.cancel(); sampling = nil; return }
+    #if os(macOS)
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateSampling()
+    }
+    #else
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        updateSampling()
+    }
+    #endif
+
+    func stopSampling() {
+        sampling?.cancel()
+        sampling = nil
+    }
+
+    private func updateSampling() {
+        guard window != nil else { stopSampling(); return }
         guard sampling == nil else { return }
         sampling = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(8))
-                if Task.isCancelled { return }
-                guard let self else { return }
+                guard !Task.isCancelled, let self else { return }
                 if self.textVisible() { LongChatBenchmark.shared.visible(); return }
             }
         }
     }
 
+    private func displayedRect(_ rect: CGRect, from view: BenchmarkNativeView, in root: BenchmarkNativeView) -> CGRect {
+        #if os(macOS)
+        let source = view.layer?.presentation()
+        let destination = root.layer?.presentation()
+        #else
+        let source = view.layer.presentation()
+        let destination = root.layer.presentation()
+        #endif
+        if let source, let destination { return source.convert(rect, to: destination) }
+        return view.convert(rect, to: root)
+    }
+
     private func textVisible() -> Bool {
         #if os(macOS)
-        guard let source = layer?.presentation(), let root = window?.contentView?.layer?.presentation() else { return false }
+        guard let root = window?.contentView else { return false }
         #else
-        guard let source = layer.presentation(), let root = window?.layer.presentation() else { return false }
+        guard let root = window else { return false }
         #endif
-        let box = source.convert(source.bounds, to: root)
+        let box = displayedRect(bounds, from: self, in: root)
         guard !box.isEmpty else { return false }
-        let visible = box.intersection(root.bounds)
-        return visible.width >= min(64, box.width) && visible.height >= min(6, box.height)
+        var visible = box.intersection(root.bounds)
+        #if os(macOS)
+        visible = visible.intersection(displayedRect(visibleRect, from: self, in: root))
+        #else
+        var ancestor = superview
+        while let view = ancestor, view !== root {
+            if view.clipsToBounds { visible = visible.intersection(displayedRect(view.bounds, from: view, in: root)) }
+            ancestor = view.superview
+        }
+        #endif
+        return !visible.isNull && visible.width >= min(64, box.width) && visible.height >= min(6, box.height)
     }
 }
 
 #if os(macOS)
-private struct BenchmarkTextProbe: NSViewRepresentable {
-    let visible: Bool
-    func makeNSView(context: Context) -> BenchmarkTextView {
+struct LongChatVisibilityProbe: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
         let view = BenchmarkTextView()
         view.wantsLayer = true
         return view
     }
-    func updateNSView(_ view: BenchmarkTextView, context: Context) { view.update(visible: visible) }
-    static func dismantleNSView(_ view: BenchmarkTextView, coordinator: ()) { view.update(visible: false) }
+    func updateNSView(_ view: NSView, context: Context) {}
+    static func dismantleNSView(_ view: NSView, coordinator: ()) { (view as? BenchmarkTextView)?.stopSampling() }
 }
 #else
-private struct BenchmarkTextProbe: UIViewRepresentable {
-    let visible: Bool
-    func makeUIView(context: Context) -> BenchmarkTextView {
+struct LongChatVisibilityProbe: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
         let view = BenchmarkTextView()
         view.isUserInteractionEnabled = false
         return view
     }
-    func updateUIView(_ view: BenchmarkTextView, context: Context) { view.update(visible: visible) }
-    static func dismantleUIView(_ view: BenchmarkTextView, coordinator: ()) { view.update(visible: false) }
+    func updateUIView(_ view: UIView, context: Context) {}
+    static func dismantleUIView(_ view: UIView, coordinator: ()) { (view as? BenchmarkTextView)?.stopSampling() }
 }
 #endif
-
-struct LongChatVisibilityProbe: View {
-    @State private var visible = false
-    var body: some View {
-        BenchmarkTextProbe(visible: visible)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .onScrollVisibilityChange(threshold: 0.1) { visible = $0 }
-    }
-}

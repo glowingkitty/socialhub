@@ -35,6 +35,8 @@ EARLY_UI_TESTS = {
         *BILLING_PHONE_TESTS,
         "LongChatUITests/testOpeningTenThousandMixedMessages",
         "LongChatUITests/testOpeningAtAnOlderUnreadMessageShowsTheDivider",
+        "LongChatUITests/testPrependingKeepsTheVisibleMessageInPlace",
+        "LongChatUITests/testReadAloudContinuesAcrossAnEntirePageOfSkippedMessages",
         "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
         "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
         "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
@@ -224,12 +226,13 @@ def main():
                     selection.extend(f"-skip-testing:{case}" for case in tab_checks)
             early = [f"{target}/{case}" for case in EARLY_UI_TESTS.get(target, [])] if mode == "apple-ui" else []
             if early:
-                benchmark = f"{target}/LongChatUITests/testOpeningTenThousandMixedMessages"
-                if benchmark in early:
-                    print(f"{name}: measuring first visible chat messages", flush=True)
-                    if run_tests(common, derived, [f"-only-testing:{benchmark}"], output / f"{name}-chat-opening.xcresult", settings):
-                        failures.append(f"{name}: chat opening benchmark")
-                remaining = [case for case in early if case != benchmark]
+                chat_checks = [case for case in early if case.startswith(f"{target}/LongChatUITests/")]
+                if chat_checks:
+                    print(f"{name}: checking long-chat opening and history navigation", flush=True)
+                    if run_tests(common, derived, [f"-only-testing:{case}" for case in chat_checks],
+                                 output / f"{name}-chat-opening.xcresult", settings):
+                        failures.append(f"{name}: long-chat UI checks")
+                remaining = [case for case in early if case not in chat_checks]
                 if remaining:
                     other_early_checks.append((name, common, derived, remaining, settings, udid))
                 selection.extend(f"-skip-testing:{case}" for case in early)
