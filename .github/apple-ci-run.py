@@ -25,6 +25,10 @@ EARLY_UI_TESTS = {
         "CommunityReviewUITests/testCommunityReviewDisclosureAndSave",
         "ProfileSectionsUITests/testContentPagingAndSwitcherScrub",
         "DetailNavigationUITests/testEdgeSwipeBackFromAProfileToItsSection",
+        "DetailNavigationUITests/testReselectingPeopleEventsAndSpacesReturnsToTheirLists",
+        "DetailNavigationUITests/testReselectingPostsClosesThePostThenScrollsToTop",
+        "DetailNavigationUITests/testReselectingMapTabsRestoresTheDefaultView",
+        "ChatsUITests/testTabSwitchRestoresOpenChatScrollAndDraft",
         "ChatsUITests/testComposerDocksToTheSoftwareKeyboard",
         "CrosspostUITests/testOwnPostDetailsShowsAccountPlatformOpenAndUnfinishedDelivery",
         "LoginFormUITests/testProfileImageOpensLoginAndBackKeepsDraft",
@@ -50,6 +54,7 @@ EARLY_UI_TESTS = {
         "ChatMediaUITests/testMessageActionsReplyPinAndScreenshot",
     ],
     "SocialHubMacUITests": [
+        "WideShellControlsUITests/testReselectingTabClosesItsPaneAndPreservesTheBorrowedChat",
         "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
         "SpotlightSettingsUITests/testSpotlightSettingOnMac",
         "ChatPDFUITests/testPDFPreviewOpensAndPages",

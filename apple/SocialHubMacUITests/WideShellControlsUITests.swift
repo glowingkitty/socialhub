@@ -35,6 +35,37 @@ final class WideShellControlsUITests: XCTestCase {
         snapshot(app.windows.firstMatch, "mac-light-legal-privacy-csam")
     }
 
+    func testReselectingTabClosesItsPaneAndPreservesTheBorrowedChat() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                               "-SHAppearance", "light", "-SHSection", "chats",
+                               "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+
+        let row = app.buttons["chat-makers"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        let window = app.windows.firstMatch
+        XCTAssertGreaterThanOrEqual(window.frame.width, 900)
+        row.click()
+        let messages = app.descendants(matching: .any)["chat-messages"].firstMatch
+        XCTAssertTrue(messages.waitForExistence(timeout: 5))
+
+        let posts = app.buttons["tab-posts"]
+        posts.click()
+        XCTAssertTrue(posts.isSelected)
+        XCTAssertTrue(messages.exists, "The wide Posts tab borrows the open conversation")
+        posts.click()
+        XCTAssertTrue(messages.waitForNonExistence(timeout: 5))
+
+        let chats = app.buttons["tab-chats"]
+        chats.click()
+        XCTAssertTrue(messages.waitForExistence(timeout: 5), "The original tab still owns the conversation")
+        chats.click()
+        XCTAssertTrue(messages.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.isHittable)
+        snapshot(window, "mac-light-active-tab-chats-root")
+    }
+
     func testChatHeaderOpensTheProfile() {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
