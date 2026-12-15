@@ -68,7 +68,7 @@ private struct BenchmarkJob: Sendable {
     init?(arguments: [String]) {
         guard let index = arguments.firstIndex(of: "--fixture"), arguments.count > index + 3,
               ["gemma", "qwen08", "qwen2", "lfm3"].contains(arguments[index + 1]),
-              ["en-short", "de-short", "en-long", "de-long"].contains(arguments[index + 2]),
+              ["en-short", "de-short", "en-long", "de-long", "en-call", "de-call"].contains(arguments[index + 2]),
               let id = UUID(uuidString: arguments[index + 3]) else { return nil }
         candidate = arguments[index + 1]
         fixture = arguments[index + 2]
@@ -93,7 +93,7 @@ private struct BenchmarkJob: Sendable {
             let language: LocalSummaryEngine.Language = fixture.hasPrefix("de-") ? .german : .english
             let result = try LocalSummaryEngine.generate(modelURL: modelURL, template: model, source: source,
                                                          language: language, outputLimit: 128,
-                                                         instructions: "Write one or two short sentences in the source language. Use the final corrected information only. Copy names, dates, places and times as written. Use only facts from the source. Finish the sentences. No bullets or heading.")
+                                                         instructions: "Write one or two short sentences in the source language. Use the final corrected information only. Copy names, dates, places and times as written. Use only facts from the source and preserve who agreed to each task. Finish the sentences. No bullets or heading.")
             let report = Report(fixture: fixture, peakFootprintBytes: peakFootprint(),
                                 osVersion: ProcessInfo.processInfo.operatingSystemVersionString,
                                 physicalMemoryBytes: ProcessInfo.processInfo.physicalMemory, result: result)
