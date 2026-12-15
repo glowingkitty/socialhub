@@ -243,6 +243,7 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
     }, HOLD_MS);
   }
   function release(event?: React.PointerEvent<HTMLButtonElement>) {
+    if (message) return;
     const pending = holdTimer.current !== null;
     if (holdTimer.current) { clearTimeout(holdTimer.current); holdTimer.current = null; }
     if (held.current) { held.current = false; finishVideo(); return; }
