@@ -2407,7 +2407,7 @@ impl<T: Transport + Clone> Session<T> {
                 let medium = socialhub_client_core::decoded(&args["medium"])?;
                 // `same_picture`: Reposition, the same picture in a new crop (no past picture,
                 // likes kept; docs/specs/profile-picture-history.md).
-                let result = if args["same_picture"] == true {
+                if args["same_picture"] == true {
                     self.authed(|client| client.reposition_private_profile_image_checked(
                         &small, &medium, large, args.get("evidence"),
                     ))?
@@ -2415,9 +2415,7 @@ impl<T: Transport + Clone> Session<T> {
                     self.authed(|client| client.set_private_profile_image_after_check(
                         &small, &medium, large, args.get("evidence"),
                     ))?
-                };
-                let _ = self.authed(|client| client.sync_peer_cards());
-                result
+                }
             }
             "private_photo_attest_challenge" => {
                 let key = arg(args, "key_id")?.to_owned();
@@ -2480,7 +2478,6 @@ impl<T: Transport + Clone> Session<T> {
             }
             "profile_image_restore_previous" => {
                 let r = self.authed(|c| c.restore_previous_profile_image())?;
-                let _ = self.authed(|c| c.sync_peer_cards());
                 self.client.persist()?;
                 r
             }
