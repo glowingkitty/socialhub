@@ -1,0 +1,73 @@
+import { finished, openDeviceDatabase, PAGE_REVISION, readPage, type PageQuery } from "./chat-page-store";
+import type { WebCore } from "socialhub-web-core";
+
+type Request = { id: number; account: string; query: PageQuery; epoch: number; apiUrl: string };
+let opened: { core: WebCore; epoch: number; account: string; revision: string } | undefined;
+let bindings: Promise<typeof import("socialhub-web-core")> | undefined;
+const decode = (value: string) => Uint8Array.from(atob(value), char => char.charCodeAt(0));
+
+/** On a presentation-cache miss, keep a read-only Rust session for this generation. The v3
+ * journal directory lets the core decrypt only the pages that contain the rows and controls. */
+async function project(req: Request) {
+  const db = await openDeviceDatabase();
+  try {
+    const tx = db.transaction("keys", "readonly");
+    const keys = tx.objectStore("keys");
+    const revision = keys.get(PAGE_REVISION);
+    const epoch = keys.get("epoch");
+    await finished(tx);
+    if (!revision.result || epoch.result !== req.epoch) return null;
+    if (opened?.revision !== revision.result || opened?.epoch !== req.epoch || opened?.account !== req.account) {
+      opened?.core.free();
+      opened = undefined;
+      const snapshot = db.transaction(["journal", "keys"], "readonly");
+      const record = snapshot.objectStore("journal").get("record");
+      const state = snapshot.objectStore("keys");
+      const master = state.get("master");
+      const deviceKey = state.get("device");
+      const version = state.get(PAGE_REVISION);
+      const lease = state.get("epoch");
+      await finished(snapshot);
+      if (version.result !== revision.result || lease.result !== req.epoch || !master.result || !record.result) return null;
+      const label = new TextEncoder().encode("socialhub-master-v1");
+      const bytes = await crypto.subtle.decrypt({ name: "AES-GCM", iv: decode(master.result.iv), additionalData: label },
+        deviceKey.result, decode(master.result.sealed));
+      const secret = new Uint8Array(bytes);
+      try {
+        bindings ??= Promise.all([import("socialhub-web-core"), import("socialhub-web-core-wasm?url")]).then(async ([mod, url]) => {
+          await mod.default({ module_or_path: url.default });
+          return mod;
+        });
+        const { WebCore } = await bindings;
+        const core = new WebCore(req.apiUrl, () => { throw new Error("offline_chat_reader"); });
+        try {
+          const status = JSON.parse(core.call("chat_reader_restore", JSON.stringify({
+            record: JSON.parse(record.result), master: btoa(String.fromCharCode(...secret)),
+          })));
+          if (status.account?.id !== req.account) { core.free(); return null; }
+        } catch (error) { core.free(); throw error; }
+        opened = { core, epoch: req.epoch, account: req.account, revision: revision.result };
+      } finally { secret.fill(0); }
+    }
+    const rows = JSON.parse(opened.core.call("chat_messages", JSON.stringify({ ...req.query, local: true }))) as { media_expiry?: unknown }[];
+    // Only the active writer knows whether a one-time attachment is open in this tab.
+    if (rows.some(row => row.media_expiry)) return null;
+    const final = db.transaction("keys", "readonly");
+    const currentRevision = final.objectStore("keys").get(PAGE_REVISION);
+    const currentEpoch = final.objectStore("keys").get("epoch");
+    await finished(final);
+    return currentEpoch.result === req.epoch && currentRevision.result === revision.result ? rows : null;
+  } finally { db.close(); }
+}
+
+let queue = Promise.resolve();
+self.onmessage = (event: MessageEvent<Request>) => {
+  const req = event.data;
+  queue = queue.then(async () => {
+    try {
+      const hit = await readPage(req.account, req.query, req.epoch);
+      const rows = hit ?? await project(req);
+      self.postMessage({ id: req.id, rows });
+    } catch { self.postMessage({ id: req.id, rows: null }); }
+  });
+};

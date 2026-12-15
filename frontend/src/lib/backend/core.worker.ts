@@ -24,12 +24,14 @@ import { requestFields } from "#lib/diagnostics/log";
 // without a WASM build fall back to the checked-in declarations in web-core.d.ts.
 import init, { mediaProvenance, WebCore } from "socialhub-web-core";
 import wasmUrl from "socialhub-web-core-wasm?url";
+import { openDeviceDatabase as db, PAGE_REVISION, sealPage, type PageQuery, type Projection } from "./chat-page-store";
 
 declare const self: DedicatedWorkerGlobalScope;
 
 type Incoming = { id: number; op: string; args?: unknown; bytes?: ArrayBuffer; apiUrl?: string; testAccount?: string | null; cancellable?: boolean; allowed?: boolean };
 
-const DB = "socialhub-device-v1";
+let revision = "";
+let recentChat: PageQuery | undefined;
 let core: WebCore | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 let sendPermission: { id: number; reply: (allowed: boolean) => void } | undefined;
@@ -41,17 +43,6 @@ let apiUrl = "";
 /** Accounts made by this browser are test accounts (docs/specs/test-accounts.md). */
 let testAccount: string | null = null;
 
-function db(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB, 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore("journal");
-      request.result.createObjectStore("keys");
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(new Error("journal_unavailable"));
-  });
-}
 async function tx<T>(stores: string[], mode: IDBTransactionMode, run: (t: IDBTransaction) => IDBRequest<T> | void): Promise<T | undefined> {
   const d = await db();
   try {
@@ -100,16 +91,45 @@ async function commit() {
   if (!record) return;
   const master = masterStored ? null : core.master();
   const wrapped = master ? await wrapMaster(master) : null;
-  await fenced((t) => {
+  const next = crypto.randomUUID();
+  const writeJournal = (t: IDBTransaction) => {
     t.objectStore("journal").put(record, "record");
     if (wrapped) t.objectStore("keys").put(wrapped, "master");
-  });
+    t.objectStore("keys").put(next, PAGE_REVISION);
+    t.objectStore("pages").clear();
+  };
+  // Keep the most recently read chat ready even when an unrelated durable write advances the
+  // revision. Reproject only its bounded tail. A failed optional cache write can never lose the journal.
+  const hot = recentChat ? await preparePage(recentChat, next).catch(() => undefined) : undefined;
+  if (hot) {
+    try {
+      await fenced(t => {
+        writeJournal(t);
+        t.objectStore("pages").put(hot.sealed, hot.slot);
+      });
+    } catch (error) {
+      if ((error as Error).message === "locked_elsewhere") throw error;
+      await fenced(writeJournal);
+    }
+  } else await fenced(writeJournal);
+  revision = next;
   if (wrapped) masterStored = true;
 }
+async function preparePage(query: PageQuery, stamp: string) {
+  if (!core) return;
+  const page = JSON.parse(core.call("chat_messages", JSON.stringify({ ...query, local: true, cache_projection: true }))) as Projection;
+  if (!page.validUntil || !page.rows.length) return;
+  return sealPage(page, query, stamp, await deviceKey());
+}
+
 async function clearDevice() {
   masterStored = false;
+  recentChat = undefined;
+  revision = "";
   await fenced((t) => {
     t.objectStore("journal").clear();
+    t.objectStore("pages").clear();
+    t.objectStore("keys").delete(PAGE_REVISION);
     t.objectStore("keys").delete("master");
   });
 }
@@ -124,7 +144,7 @@ async function fenced(write: (t: IDBTransaction) => void) {
   const d = await db();
   try {
     await new Promise<void>((resolve, reject) => {
-      const t = d.transaction(["journal", "keys"], "readwrite", { durability: "strict" });
+      const t = d.transaction(["journal", "keys", "pages"], "readwrite", { durability: "strict" });
       let lost = false;
       const check = t.objectStore("keys").get("epoch");
       check.onsuccess = () => {
@@ -268,6 +288,8 @@ async function passive() {
     // Preempted already: the newer owner's journal wins.
   } finally {
     epoch = 0;
+    revision = "";
+    recentChat = undefined;
     core?.free();
     core = null;
     masterStored = false;
@@ -281,6 +303,9 @@ async function passive() {
 /** Open the device journal as its owner (the lock is held). */
 async function open() {
   await bumpEpoch();
+  self.postMessage({ event: "reader_epoch", epoch });
+  await wasm;
+  revision = await get<string>("keys", PAGE_REVISION) ?? "";
   core = new WebCore(apiUrl, request);
   let status = JSON.parse(core.call("status", "{}"));
   const record = await get<string>("journal", "record");
@@ -302,14 +327,13 @@ async function start(url: string, mode: "quiet" | "take") {
   apiUrl = url;
   const t0 = performance.now();
   wasm ??= init({ module_or_path: wasmUrl });
-  await wasm;
-  const loaded = performance.now();
+  const loaded = wasm.then(() => performance.now());
   if (core) return { ...JSON.parse(core.call("status", "{}")) };
   if (mode === "take") await takeOver();
   else if (!(await claimQuietly())) return { locked_elsewhere: true };
   const status = await open();
   const ready = performance.now();
-  return { ...status, timings: { wasm_ms: Math.round(loaded - t0), restore_ms: Math.round(ready - loaded) } };
+  return { ...status, timings: { wasm_ms: Math.round((await loaded) - t0), restore_ms: Math.round(ready - await loaded) } };
 }
 
 async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transferable[] }> {
@@ -403,9 +427,15 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     const bytes = core.contactPhoto(String((m.args as { id: string }).id));
     return { result: bytes.buffer, transfer: [bytes.buffer] };
   }
+  const args = m.args as (PageQuery & { local?: boolean; search?: string }) | undefined;
+  const query = m.op === "chat_messages" && args?.limit && args.limit <= 40 && args.search === undefined ? args : undefined;
+  if (query?.limit === 40 && !query.around && !query.after && !query.before && !query.pinned && query.unreadAfter === undefined) {
+    recentChat = { id: query.id, limit: query.limit };
+  }
+  const previous = revision;
   let result: unknown;
   try {
-    result = JSON.parse(core.call(m.op, JSON.stringify(m.args ?? {}), m.bytes ? new Uint8Array(m.bytes) : undefined));
+    result = JSON.parse(core.call(m.op, JSON.stringify(query ? { ...query, cache_projection: true } : m.args ?? {}), m.bytes ? new Uint8Array(m.bytes) : undefined));
   } catch (error) {
     // A failed call may still have written (a session refresh, a contact restore before the
     // error); commit it so the journal never lags behind the core.
@@ -414,13 +444,25 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
   }
   // This projection reads the already durable journal and cannot change it. Pending relay
   // acknowledgements are flushed by the next live call, after the cached history is shown.
-  if (m.op === "chat_messages" && (m.args as { local?: boolean } | undefined)?.local === true) return { result };
+  const local = m.op === "chat_messages" && args?.local === true;
   if (m.op === "sign_out") await clearDevice();
-  else {
+  else if (!local) {
     // A fresh sign-in replaces older device state: its first commit stores the new master key.
-    if (SIGN_IN.has(m.op)) masterStored = false;
+    if (SIGN_IN.has(m.op)) { masterStored = false; recentChat = undefined; }
     await commit();
     result = await afterCommit(m.op, result);
+  }
+  if (query) {
+    const projection = result as Projection;
+    if (revision && previous === revision && projection.validUntil && projection.rows.length) {
+      // Additional cursor pages can share the current journal generation. Core calls execute
+      // serially; the epoch in fenced() prevents a preempted tab from adding a stale page.
+      try {
+        const page = await sealPage(projection, query, revision, await deviceKey());
+        if (page) await fenced(t => t.objectStore("pages").put(page.sealed, page.slot));
+      } catch { /* Optional display cache. The authoritative journal is already durable. */ }
+    }
+    result = projection.rows;
   }
   return { result };
 }

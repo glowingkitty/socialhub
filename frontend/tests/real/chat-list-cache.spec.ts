@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { API_URL } from '../../playwright.real.config';
 import { proofCaptions } from './proof';
 import { acceptProfileSheet, account, guestName, logIn, opened, openAccount, showToCamera, signUp, signedIn, type Account } from './backend';
 
@@ -228,5 +229,55 @@ test('the recovery key recommendation appears once after three sent messages @ph
     await captions.save();
     await friend.close();
     await desktop.close();
+  }
+});
+
+test('a cached transcript opens after reload while all API requests are held', async ({ page, browser }, info) => {
+  test.setTimeout(240_000);
+  const a = account('pagecache');
+  const friendName = guestName('pagefriend');
+  const friend = await browser.newPage();
+  const captions = proofCaptions(info);
+  const api = (url: URL) => url.href.startsWith(API_URL);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await signUp(page, a);
+    await connectByQr(page, friend, friendName);
+    await friend.goto('/#chats');
+    await friend.getByRole('button', { name: 'Start a new chat' }).click();
+    await friend.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(a.username) }).click();
+    const notes = ['A message outside the list preview', 'A second local message', 'The last line of the chat'];
+    for (const note of notes) {
+      await friend.getByRole('textbox', { name: 'Message', exact: true }).fill(note);
+      await friend.getByRole('button', { name: 'Send', exact: true }).click();
+      await expect(friend.getByRole('log').getByText(note, { exact: true })).toBeVisible();
+      await expect(friend.getByRole('log').getByText('Sending…', { exact: true })).toHaveCount(0, { timeout: 45_000 });
+    }
+    await reloadChats(page, a);
+    await expect.poll(async () => (await stored(page))?.opened, { timeout: 45_000 }).toContain(notes[2]);
+    // The list cache alone can show the latest line, never the older two.
+    expect((await stored(page))!.opened).not.toContain(notes[0]);
+    let held = 0;
+    await page.context().route(api, async route => {
+      held++;
+      await gate;
+      await route.continue().catch(() => {});
+    });
+    captions.begin();
+    await page.reload();
+    await row(page, friendName).click({ timeout: 10_000 });
+    const log = page.getByRole('log', { name: 'Messages' });
+    for (const note of notes) await expect(log.getByText(note, { exact: true })).toBeVisible({ timeout: 8_000 });
+    await expect.poll(() => page.evaluate(() => performance.getEntriesByName('socialhub:chat-page:device').length)).toBeGreaterThan(0);
+    await expect.poll(() => held).toBeGreaterThan(0);
+    captions.endStep('With every API request held, all three messages appear from this device after reload.');
+    release();
+    await page.context().unroute(api);
+    await signedIn(page, a);
+  } finally {
+    release();
+    await captions.save();
+    await friend.close();
   }
 });
