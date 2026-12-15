@@ -120,8 +120,15 @@ final class CallsTests: XCTestCase {
         let core = FakeCallCore()
         let media = FakeCallMedia()
         let engine = CallEngine(core: core, media: { media }, sleep: noSleep)
+        var reported: [String] = []
+        engine.onOutgoing = { view in
+            reported.append(view.id)
+            XCTAssertNil(media.prepared, "CallKit must be requested before WebRTC setup")
+            XCTAssertTrue(core.signals("offer").isEmpty)
+        }
         await engine.start(chatId: "chat", media: .audio)
         XCTAssertEqual(engine.current?.id, "call-1")
+        XCTAssertEqual(reported, ["call-1"])
         XCTAssertEqual(engine.current?.phase, .calling)
         // Not met in person: relay only; our own key is set before the offer leaves.
         XCTAssertEqual(media.prepared?.relayOnly, true)

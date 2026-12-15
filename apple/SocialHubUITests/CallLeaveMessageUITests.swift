@@ -1,6 +1,6 @@
 // "Leave a message" on unanswered calls (docs/specs/calls.md "Leave a message"; Marco, 12 Dec 2026),
 // demo mode with `-SHCallAnswer never|decline|busy` (nobody answers): after 5 seconds of ringing
-// (at once when declined or busy) the call screen shows "Leave a voice message" or "Record a
+// (at once when declined or busy) the call screen shows "Leave a voice message" or "Leave a
 // video message"; tapping it ends the call and records in the chat (the voice recorder; for video
 // the camera, here a synthetic capture with `-SHTestChatCamera`, into the media composer). Group
 // calls offer it only while nobody has joined. Named screenshots call-leave-message-voice /
@@ -60,10 +60,16 @@ final class CallLeaveMessageUITests: SocialHubUITestCase {
         app.buttons["chat-call"].press(forDuration: 0.8)
         let leave = app.buttons["call-leave-message"]
         waitFor(leave, timeout: 8)
-        XCTAssertEqual(leave.label, "Record a video message")
+        XCTAssertEqual(leave.label, "Leave a video message")
         snapshot(app, "call-leave-message-video-light")
         leave.tap()
         waitFor(app.descendants(matching: .any)["chat-media-composer"], timeout: 10)
+        let send = app.buttons["Send"]
+        waitFor(send, timeout: 30)
+        XCTAssertTrue(send.isEnabled)
+        send.tap()
+        let video = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open video")).lastMatch
+        waitFor(video, timeout: 30)
     }
 
     func testAnAnsweredCallNeverOffersIt() {

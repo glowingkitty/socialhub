@@ -23,12 +23,13 @@ final class CallTonesTests: XCTestCase {
     }
 
     func testCuesFollowTheCall() {
-        // Outgoing: ringback from the first moment, once; it stops when answered, then the chime.
+        // Outgoing: ringback from the first moment, once; it continues during connection setup, then the chime.
         XCTAssertEqual(CallTone.cue(from: nil, to: call(.calling), systemRings: true), .loop(.ringback))
         XCTAssertNil(CallTone.cue(from: call(.calling), to: call(.ringing), systemRings: true))
         // The live call gets its server id after the start: still the same call.
         XCTAssertNil(CallTone.cue(from: call(.calling, id: "pending-1"), to: call(.calling, id: "c9"), systemRings: true))
-        XCTAssertEqual(CallTone.cue(from: call(.ringing), to: call(.connecting), systemRings: true), .stop)
+        XCTAssertNil(CallTone.cue(from: call(.ringing), to: call(.connecting), systemRings: true))
+        XCTAssertEqual(CallTone.cue(from: nil, to: call(.connecting), systemRings: true), .loop(.ringback))
         XCTAssertEqual(CallTone.cue(from: call(.connecting), to: call(.active), systemRings: true), .play(.connect))
         XCTAssertNil(CallTone.cue(from: call(.active), to: call(.active), systemRings: true))
         // Ends.
@@ -44,6 +45,17 @@ final class CallTonesTests: XCTestCase {
         XCTAssertEqual(CallTone.cue(from: call(.incoming, incoming: true), to: call(.connecting, incoming: true), systemRings: false), .stop)
         // A new call after an ended one in the same chat rings back again.
         XCTAssertEqual(CallTone.cue(from: call(.ended, ended: .busy), to: call(.calling, id: "c2"), systemRings: true), .loop(.ringback))
+    }
+
+    func testOnlySwitchingOnTheLocalCameraPlaysTheVideoConfirmation() {
+        let audio = call(.active)
+        var video = audio
+        video.camera = true
+        XCTAssertEqual(CallTone.cue(from: audio, to: video, systemRings: true), .play(.connect))
+        XCTAssertNil(CallTone.cue(from: video, to: audio, systemRings: true))
+        var flipped = video
+        flipped.facing = .back
+        XCTAssertNil(CallTone.cue(from: video, to: flipped, systemRings: true))
     }
 
     func testLeaveAMessageAfterFiveSecondsOrAtOnceWhenUnreached() {

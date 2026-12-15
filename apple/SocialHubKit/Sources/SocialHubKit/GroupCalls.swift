@@ -898,11 +898,11 @@ extension CallEngine {
         s.me = started["participant"].string ?? ""
         view.id = id
         update(s) { $0.id = id }
+        onOutgoing?(s.view)
         groupHandled.insert(id)
         do { try await prepare(s, started, media: media) } catch { return await finishGroup(s, .failed, leave: true) }
         if kind == .video, s.seat { await setGroupCamera(true) }
         await send(s, ["kind": "join", "media": .string(kind.rawValue)])
-        onRinging?()
         let ring = (started["ring_seconds"].int ?? 45) + 15
         s.ringTask = Task { [weak self] in
             try? await self?.sleep(.seconds(ring))

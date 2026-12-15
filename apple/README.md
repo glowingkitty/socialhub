@@ -731,6 +731,13 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   `CallScreen?variant=networkPeer|networkServer`). The app reports the end of candidate gathering
   (`CallMediaEvent.gathered`). No parity differences.
 
+- Call feedback and video messages (15 Dec 2026). `CallTonesTests` covers ringback through
+  connection and the local video confirmation. `CallsTests` checks that CallKit receives the
+  outgoing call before WebRTC setup. `CallLeaveMessageUITests` sends a synthetic video through
+  the normal chat media composer. Physical sound, haptics and built-in camera switching need
+  device verification. Allowed differences: iPhone and iPad use CallKit audio routing and the
+  system camera with its own timer, Retake and Use Video controls. Apple reopens the microphone
+  and camera after ending the call. Web can reuse the existing tracks.
 - Leave a message and call sounds (12 Dec 2026, docs/specs/calls.md "Leave a message", "Call
   sounds"). Kit: `CallTonesTests` (the tones, which sound for which call change, the 5-second
   offer, unreached ends, group calls only while nobody joined); compiled on Linux (the Linux test

@@ -449,7 +449,7 @@ public final class CallEngine: CallSurface {
 
     /// The app: CallKit and tones (iOS), sounds (macOS).
     @ObservationIgnored public var onIncoming: ((CallView) -> Void)?
-    @ObservationIgnored public var onRinging: (() -> Void)?
+    @ObservationIgnored public var onOutgoing: ((CallView) -> Void)?
     @ObservationIgnored public var onConnected: ((CallView) -> Void)?
     @ObservationIgnored public var onEnded: ((CallView) -> Void)?
     /// The app's on-device transcriber (nil: this device can't transcribe calls).
@@ -947,7 +947,7 @@ public final class CallEngine: CallSurface {
         if let to = sig["to"].string, to != s.me { return }
         switch kind {
         case "ringing":
-            if s.view.phase == .calling { update(s) { $0.phase = .ringing }; onRinging?() }
+            if s.view.phase == .calling { update(s) { $0.phase = .ringing } }
         case "accept":
             if s.peer == nil { s.peer = from }
             if s.view.phase == .calling || s.view.phase == .ringing { await connecting(s) }
@@ -1023,6 +1023,7 @@ public final class CallEngine: CallSurface {
         }
         guard session === s, let id = started["id"].string else { return }
         update(s) { $0.id = id; $0.videoAllowed = started["video_allowed"].bool ?? true }
+        onOutgoing?(s.view)
         s.epoch = started["epoch_id"].string ?? ""
         s.me = started["participant"].string ?? ""
         s.recorded = false

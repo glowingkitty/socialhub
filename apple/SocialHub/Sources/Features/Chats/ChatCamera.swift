@@ -13,7 +13,7 @@ import SocialHubKit
 
 struct ChatCameraRequest: Identifiable {
     let id = UUID()
-    /// "Record a video message" after an unanswered video call (LeaveMessage.swift): the front
+    /// "Leave a video message" after an unanswered video call (LeaveMessage.swift): the front
     /// camera in video mode, at most this many seconds (nil: the normal camera).
     var messageSeconds: Int?
 }
@@ -62,6 +62,7 @@ struct ChatCameraView: View {
 }
 #elseif os(macOS)
 import AppKit
+import AVKit
 
 @MainActor
 private final class MacCameraSession: NSObject, ObservableObject, AVCapturePhotoCaptureDelegate, AVCaptureFileOutputRecordingDelegate {
@@ -98,12 +99,14 @@ private final class MacCameraSession: NSObject, ObservableObject, AVCapturePhoto
             return
         }
         guard !Task.isCancelled else { return }
-        select(device)
-        guard session.canAddOutput(photoOutput) else { error = L10n.Chats.cameraOpenFailed; return }
-        session.beginConfiguration()
-        session.addOutput(photoOutput)
-        if session.canAddOutput(movieOutput) { session.addOutput(movieOutput) }
-        session.commitConfiguration()
+        if videoInput == nil { select(device) }
+        if !session.outputs.contains(photoOutput) {
+            guard session.canAddOutput(photoOutput) else { error = L10n.Chats.cameraOpenFailed; return }
+            session.beginConfiguration()
+            session.addOutput(photoOutput)
+            if session.canAddOutput(movieOutput) { session.addOutput(movieOutput) }
+            session.commitConfiguration()
+        }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             queue.async { [session] in
                 session.startRunning()
@@ -146,12 +149,7 @@ private final class MacCameraSession: NSObject, ObservableObject, AVCapturePhoto
     }
 
     /// Sound is asked for only now; refused, the video is recorded without it and the camera says so.
-    /// A video message: at most this many seconds.
-    func limit(_ seconds: Int) {
-        movieOutput.maxRecordedDuration = CMTime(seconds: Double(seconds), preferredTimescale: 1)
-    }
-
-    func startVideo(_ done: @escaping (URL) -> Void) async {
+    func startVideo(limit: Int? = nil, _ done: @escaping (URL) -> Void) async {
         guard ready, !recording, session.outputs.contains(movieOutput) else { return }
         if await AVCaptureDevice.requestAccess(for: .audio), let mic = AVCaptureDevice.default(for: .audio),
            let input = try? AVCaptureDeviceInput(device: mic), audioInput == nil, session.canAddInput(input) {
@@ -163,9 +161,10 @@ private final class MacCameraSession: NSObject, ObservableObject, AVCapturePhoto
         } else if audioInput == nil {
             silent = true
         }
+        guard ready, !Task.isCancelled, !recording else { return }
         onVideo = done
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("mov")
-        movieOutput.maxRecordedDuration = CMTime(seconds: Double(PostMediaLimits.maxVideoSeconds), preferredTimescale: 1)
+        movieOutput.maxRecordedDuration = CMTime(seconds: limit.map { Double($0) } ?? PostMediaLimits.maxVideoSeconds, preferredTimescale: 1)
         movieOutput.startRecording(to: file, recordingDelegate: self)
         recording = true
     }
@@ -182,14 +181,19 @@ private final class MacCameraSession: NSObject, ObservableObject, AVCapturePhoto
             recording = false
             let callback = onVideo
             onVideo = nil
-            if saved { callback?(outputFileURL) } else { self.error = L10n.Chats.cameraRecordingFailed }
+            if saved, let callback { callback(outputFileURL) }
+            else {
+                try? FileManager.default.removeItem(at: outputFileURL)
+                if callback != nil { self.error = L10n.Chats.cameraRecordingFailed }
+            }
         }
     }
 
     func stop() {
         ready = false
         onPhoto = nil
-        if movieOutput.isRecording { onVideo = nil; movieOutput.stopRecording() }
+        onVideo = nil
+        if movieOutput.isRecording { movieOutput.stopRecording() }
         queue.async { [session] in if session.isRunning { session.stopRunning() } }
     }
 }
@@ -210,20 +214,24 @@ struct ChatCameraView: View {
     @Environment(\.theme) private var theme
     @StateObject private var camera = MacCameraSession()
     @State private var video = false
+    @State private var review: URL?
+    @State private var player: AVPlayer?
     @State private var elapsed = 0
     @State private var holdTask: Task<Void, Never>?
     @State private var held = false
     let onPhoto: (Data) -> Void
     let onVideo: (URL) -> Void
     let onClose: () -> Void
-    /// A video message (LeaveMessage.swift): Video mode, recording starts by itself, at most this long.
+    /// A video message (LeaveMessage.swift): Video mode with a review and a recording limit.
     var messageSeconds: Int?
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if camera.error.isEmpty {
+            if let player {
+                VideoPlayer(player: player).padding(.bottom, 80)
+            } else if camera.error.isEmpty {
                 MacCameraSurface(layer: camera.preview).ignoresSafeArea()
             } else {
                 VStack(spacing: 12) {
@@ -233,7 +241,7 @@ struct ChatCameraView: View {
             }
             VStack {
                 HStack {
-                    control("xmark", "Close camera", id: "chat-camera-close") { onClose() }.disabled(camera.recording)
+                    control("xmark", "Close camera", id: "chat-camera-close") { onClose() }.disabled(messageSeconds == nil && camera.recording)
                     Spacer()
                     if camera.recording {
                         Text("● \(String(format: "%d:%02d", elapsed / 60, elapsed % 60))")
@@ -249,7 +257,28 @@ struct ChatCameraView: View {
                     Text(L10n.Chats.camNoSound).font(.lexend(13)).foregroundStyle(.white)
                         .padding(.horizontal, 12).padding(.vertical, 6).background(Capsule().fill(.black.opacity(0.55)))
                 }
-                if let messageSeconds {
+                if let review {
+                    HStack(spacing: 12) {
+                        Button(L10n.Calls.retakeVideoMessage) {
+                            clearReview()
+                            Task { await camera.start() }
+                        }
+                        .buttonStyle(.pressable)
+                        Button {
+                            player?.pause()
+                            player = nil
+                            self.review = nil
+                            onVideo(review)
+                            onClose()
+                        } label: {
+                            Text(L10n.Calls.useVideoMessage)
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(Capsule().fill(theme.accent))
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                    .font(.lexend(14, .semibold)).foregroundStyle(.white)
+                } else if let messageSeconds {
                     Text(L10n.Calls.videoMessageLimit(seconds: messageSeconds)).font(.lexend(13)).foregroundStyle(.white)
                         .padding(.horizontal, 12).padding(.vertical, 6).background(Capsule().fill(.black.opacity(0.55)))
                         .accessibilityIdentifier("chat-camera-message")
@@ -259,26 +288,26 @@ struct ChatCameraView: View {
                         mode("Video", on: video) { video = true }
                     }.disabled(camera.recording)
                 }
-                HStack {
-                    Color.clear.frame(width: 44, height: 44)
-                    Spacer()
-                    shutter
-                    Spacer()
-                    if camera.cameras.count > 1 {
-                        control("arrow.triangle.2.circlepath.camera", "Switch camera", id: "chat-camera-flip") { camera.flip() }
-                            .disabled(camera.recording)
-                    } else { Color.clear.frame(width: 44, height: 44) }
-                }.padding(.horizontal, 24)
+                if review == nil {
+                    HStack {
+                        Color.clear.frame(width: 44, height: 44)
+                        Spacer()
+                        shutter
+                        Spacer()
+                        if camera.cameras.count > 1 {
+                            control("arrow.triangle.2.circlepath.camera", L10n.Chats.a11ySwitchCamera, id: "chat-camera-flip") { camera.flip() }
+                                .disabled(camera.recording)
+                        } else { Color.clear.frame(width: 44, height: 44) }
+                    }.padding(.horizontal, 24)
+                }
             }
             .padding(16)
         }
         .task {
-            if let messageSeconds { video = true; camera.limit(messageSeconds) }
+            if messageSeconds != nil { video = true }
             await camera.start()
-            // A video message starts recording as soon as the camera shows.
-            if messageSeconds != nil, camera.ready { await camera.startVideo(onVideo) }
         }
-        .onDisappear { holdTask?.cancel(); camera.stop() }
+        .onDisappear { holdTask?.cancel(); camera.stop(); clearReview() }
         .onReceive(ticker) { _ in elapsed = camera.recording ? elapsed + 1 : 0 }
         .accessibilityIdentifier("chat-camera")
     }
@@ -295,7 +324,7 @@ struct ChatCameraView: View {
         // A tap takes a photo (Video mode: starts or stops a recording); holding records while pressed.
         .gesture(DragGesture(minimumDistance: 0)
             .onChanged { _ in
-                guard holdTask == nil, !camera.recording, camera.ready else { return }
+                guard messageSeconds == nil, holdTask == nil, !camera.recording, camera.ready else { return }
                 held = false
                 holdTask = Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(350))
@@ -320,8 +349,27 @@ struct ChatCameraView: View {
     private func tap() {
         guard camera.ready else { return }
         if camera.recording { camera.finishVideo() }
-        else if video { Task { await camera.startVideo(onVideo) } }
+        else if video {
+            Task {
+                await camera.startVideo(limit: messageSeconds) { url in
+                    if messageSeconds != nil {
+                        camera.stop()
+                        review = url
+                        player = AVPlayer(url: url)
+                    } else {
+                        onVideo(url)
+                    }
+                }
+            }
+        }
         else { camera.photo(onPhoto) }
+    }
+
+    private func clearReview() {
+        player?.pause()
+        player = nil
+        if let review { try? FileManager.default.removeItem(at: review) }
+        review = nil
     }
 
     private func control(_ symbol: String, _ label: String, id: String, action: @escaping () -> Void) -> some View {

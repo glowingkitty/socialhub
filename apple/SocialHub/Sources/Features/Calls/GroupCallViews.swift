@@ -318,7 +318,7 @@ struct GroupCallScreenView: View {
                 RoundCallButton(label: L10n.Calls.camera, systemImage: call.camera ? "video" : "video.slash",
                                 fill: call.camera ? theme.surface : theme.ink, ink: call.camera ? theme.ink : theme.page,
                                 accessibility: call.camera ? L10n.Calls.a11yCameraOff : cameraAvailable ? L10n.Calls.a11yCameraOn : L10n.Calls.groupCameraUnavailable) {
-                    if call.camera || cameraAvailable { Task { await calls.setCamera(!call.camera) } } else { seatNote = true }
+                    if call.camera || cameraAvailable { model.toggleCallCamera(call, using: calls) } else { seatNote = true }
                 }
                 .accessibilityIdentifier("call-camera")
                 if call.camera && call.canSwitch {

@@ -623,14 +623,20 @@ struct MessageComposer: View {
         .accessibilityIdentifier("chat-camera-button")
     }
 
-    /// "Record a video message" from an unanswered video call in this chat (AppModel.leaveMessage).
+    /// "Leave a video message" from an unanswered video call in this chat (AppModel.leaveMessage).
     private func takeVideoMessage() {
         guard let id = voiceChat?.id, model.pendingVideoMessage == id else { return }
         model.pendingVideoMessage = nil
         guard allowAttachment() else { return }
-        // UI tests: the simulator has no camera; a synthetic photo stands in (like openCamera).
-        if ProcessInfo.processInfo.arguments.contains("-SHTestChatCamera") || !ChatCameraAccess.available {
-            if ProcessInfo.processInfo.arguments.contains("-SHTestChatCamera") { add([.testPhoto]) }
+        // The simulator has no camera; exercise the real video preparation instead.
+        if ProcessInfo.processInfo.arguments.contains("-SHTestChatCamera") {
+            add([.testVideo])
+            return
+        }
+        focused = false
+        panelOpen = false
+        guard ChatCameraAccess.available else {
+            fileError = L10n.Chats.camMissing
             return
         }
         if ChatCameraAccess.denied {

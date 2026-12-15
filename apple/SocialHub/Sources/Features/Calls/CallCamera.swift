@@ -43,7 +43,14 @@ final class CallCamera {
 
     // MARK: devices
 
-    static var canSwitch: Bool { LKRTCCameraVideoCapturer.captureDevices().count > 1 }
+    static var canSwitch: Bool {
+        let devices = LKRTCCameraVideoCapturer.captureDevices()
+        #if os(iOS)
+        return devices.contains { $0.position == .front } && devices.contains { $0.position == .back }
+        #else
+        return devices.count > 1
+        #endif
+    }
     static func device(_ facing: CameraFacing) -> AVCaptureDevice? {
         let devices = LKRTCCameraVideoCapturer.captureDevices()
         #if os(iOS)
@@ -107,7 +114,8 @@ final class CallCamera {
         guard devices.count > 1, let current = device, let capturer else { return nil }
         #if os(iOS)
         let facing: CameraFacing = current.position == .front ? .back : .front
-        guard let next = Self.device(facing) else { return nil }
+        let position: AVCaptureDevice.Position = facing == .front ? .front : .back
+        guard let next = devices.first(where: { $0.position == position }) else { return nil }
         #else
         let next = devices[((devices.firstIndex(of: current) ?? 0) + 1) % devices.count]
         let facing: CameraFacing = .front

@@ -379,10 +379,11 @@ Like FaceTime: when you call and nobody answers, the call screen offers to leave
   opens the chat and starts the voice recorder at once with the call's already open microphone
   (pause, resume, cancel, send). It goes out as a normal end-to-end encrypted voice message with
   its transcript.
-- **Video calls**: "Record a video message". The chat camera opens in Video mode on the front
-  camera, using the call's open camera and microphone, starts recording by itself and stops after
-  at most **60 seconds** ("Video message · up to 60 seconds"); stopping shows the media preview and
-  Send sends it as an encrypted video.
+- **Video calls**: "Leave a video message". The camera opens full-screen in Video mode,
+  using the front camera where available. Switch cameras before recording, tap Record to begin,
+  and tap Stop or wait for the **60-second** limit. Review, retake or cancel the clip, or use it
+  and tap Send in the chat's encrypted media composer. Guests see the same sign-up prompt as for
+  chat attachments.
 - Web: `lib/calls/leave-message.ts` (the rules), `CallScreen`/`GroupCallScreen` (the button),
   `ChatCamera` (`message` mode), the engine's `leaveMessage()` hands over the live tracks. Apple:
   SocialHubKit `LeaveMessage` (the same rules), `LeaveMessageButton` in `CallViews.swift`,
@@ -435,9 +436,12 @@ sandbox). Now:
 Generated in code on every platform (no audio files, no copyrighted tones; web
 `lib/calls/ringtone.ts`, Apple SocialHubKit `CallTones.swift` and the app's `CallTonePlayer`).
 - **Ringback** while your call rings: the familiar European ringing tone, 425 Hz, 1 second on and
-  4 seconds off, from the moment you tap Call until it is answered, declined, fails or the
-  45-second ring time runs out.
-- **Connect**: a soft rising two-note chime when the call connects.
+  4 seconds off, through dialing and while the outgoing call connects. It stops when the call
+  connects, ends or times out.
+- **Connect**: a soft rising two-note chime when the call connects or the local camera is enabled
+  during an active call. Starting a call and enabling the camera also give an impact haptic on
+  supported iPhones. During video calls, Flip switches between the front and back cameras when
+  both are available.
 - **Ends**: busy is three 425 Hz pulses (0.5 s on, 0.5 s off); declined and failed three short
   falling notes; anything else a short falling pair.
 - **Incoming**: iPhone and iPad ring with the system ringtone through CallKit, which follows the

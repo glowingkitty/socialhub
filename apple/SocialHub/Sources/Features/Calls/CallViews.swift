@@ -532,7 +532,7 @@ struct CallScreenView: View {
                     RoundCallButton(label: L10n.Calls.camera, systemImage: call.camera ? "video" : "video.slash",
                                     fill: call.camera ? theme.surface : theme.ink, ink: call.camera ? theme.ink : theme.page,
                                     accessibility: call.camera ? L10n.Calls.a11yCameraOff : L10n.Calls.a11yCameraOn, size: size, labelInk: labelInk) {
-                        Task { await calls.setCamera(!call.camera) }
+                        model.toggleCallCamera(call, using: calls)
                     }
                     .accessibilityIdentifier("call-camera")
                 }
@@ -561,7 +561,7 @@ struct CallScreenView: View {
     }
 }
 
-/// "Leave a voice message" / "Record a video message" on an unanswered outgoing call (FaceTime;
+/// "Leave a voice message" / "Leave a video message" on an unanswered outgoing call (FaceTime;
 /// LeaveMessage.swift; web `.call-leave-message`): an accent pill above the call buttons.
 struct LeaveMessageButton: View {
     @Environment(\.theme) private var theme

@@ -6,6 +6,9 @@
 // frontend/src/lib/components/CallLayer.tsx
 import Foundation
 import SocialHubKit
+#if os(iOS)
+import UIKit
+#endif
 
 extension AppModel {
     static let relayPreference = "calls_always_relay"
@@ -110,7 +113,7 @@ extension AppModel {
         if !isChatOnScreen(chatId) { openChat(chatId) }
     }
 
-    /// "Leave a voice message" / "Record a video message" on an unanswered outgoing call
+    /// "Leave a voice message" / "Leave a video message" on an unanswered outgoing call
     /// (docs/specs/calls.md "Leave a message"; web lib/calls/leave-message.ts): end the attempt,
     /// open the chat and record there right away. The call's microphone and camera are already
     /// allowed, so the recorder and the camera start without asking again.
@@ -134,7 +137,8 @@ extension AppModel {
     }
 
     func startCall(_ chatId: String, media: CallMediaKind = .audio) {
-        guard let calls else { return }
+        guard let calls, calls.current == nil || calls.current?.phase == .ended else { return }
+        Self.callImpact()
         // A voice message being recorded pauses and keeps its draft (VoiceSession).
         voice.pauseForCall()
         donateContactInteraction(chatId: chatId, call: media)
@@ -142,10 +146,22 @@ extension AppModel {
             await calls.start(chatId: chatId, media: media)
             #if os(iOS)
             if let engine = calls as? CallEngine, let view = engine.current, view.phase != .ended {
-                CallKitController.shared.startOutgoing(view)
+                // A concurrent group dial can turn this attempt into a join.
+                if view.incoming { CallKitController.shared.startOutgoing(view) }
             }
             #endif
         }
+    }
+
+    private static func callImpact() {
+        #if os(iOS)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
+    }
+
+    func toggleCallCamera(_ call: CallView, using calls: any CallSurface) {
+        if !call.camera { Self.callImpact() }
+        Task { await calls.setCamera(!call.camera) }
     }
 
     /// Join the group call running in a chat (its Join button; web `joinCall`).
@@ -156,7 +172,7 @@ extension AppModel {
             await calls.join(chatId: chatId, media: media)
             #if os(iOS)
             if let engine = calls as? CallEngine, let view = engine.current, view.phase != .ended {
-                CallKitController.shared.startJoined(view)
+                CallKitController.shared.startOutgoing(view)
             }
             #endif
         }

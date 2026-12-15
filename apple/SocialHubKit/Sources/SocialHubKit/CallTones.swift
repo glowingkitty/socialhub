@@ -92,7 +92,9 @@ public extension CallTone {
         }
         let same = old?.id == new.id || (old != nil && old!.chatId == new.chatId && old!.incoming == new.incoming && old!.phase != .ended)
         let before = same ? old?.phase : nil
-        if new.phase == before { return nil }
+        if new.phase == before {
+            return new.phase == .active && old?.camera == false && new.camera ? .play(.connect) : nil
+        }
         switch new.phase {
         case .calling, .ringing:
             guard !new.incoming else { return nil }
@@ -100,7 +102,8 @@ public extension CallTone {
         case .incoming:
             return systemRings ? nil : .loop(.ring)
         case .connecting:
-            return .stop
+            if new.incoming { return .stop }
+            return before == .calling || before == .ringing ? nil : .loop(.ringback)
         case .active:
             return .play(.connect)
         case .ended:

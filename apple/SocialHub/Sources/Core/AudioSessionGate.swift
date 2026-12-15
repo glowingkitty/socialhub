@@ -104,7 +104,7 @@ enum AudioSessionGate {
         #if os(iOS)
         try Task.checkCancellation()
         try await run {
-            guard recorderInUse == nil, !callActive else { return }
+            guard recorderInUse == nil, !callActive, !callPending else { return }
             try configure(use)
             do {
                 try AVAudioSession.sharedInstance().setActive(true)
@@ -130,7 +130,7 @@ enum AudioSessionGate {
     private static func releaseOnQueue(_ use: Use? = nil) {
         #if os(iOS)
         guard recorderInUse == nil, let activeUse, use == nil || use == activeUse else { return }
-        if !callActive {
+        if !callActive && !callPending {
             try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         }
         self.activeUse = nil
@@ -174,7 +174,7 @@ enum AudioSessionGate {
         return try await run {
             guard recorderInUse == nil else { throw VoiceRecorder.RecorderError.failed }
             #if os(iOS)
-            guard !callActive else { throw VoiceRecorder.RecorderError.failed }
+            guard !callActive, !callPending else { throw VoiceRecorder.RecorderError.failed }
             try configure(.recording)
             do {
                 try AVAudioSession.sharedInstance().setActive(true)

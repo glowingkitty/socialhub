@@ -21,7 +21,7 @@ final class CallTonePlayer: @unchecked Sendable {
     private let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
     /// Only on `queue`: the tone that should be playing and whether the engine runs.
     private var wanted: CallToneCue?
-    private var running = false
+    private var playbackID = 0
     private var buffers: [CallTone: AVAudioPCMBuffer] = [:]
     /// Real calls on iPhone and iPad: CallKit owns the session (false: the demo, the Mac).
     private var callSession = false
@@ -36,8 +36,7 @@ final class CallTonePlayer: @unchecked Sendable {
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
             guard let self else { return }
             self.queue.async {
-                self.running = false
-                if case .loop(_)? = self.wanted, let cue = self.wanted { self.apply(cue) }
+                if let cue = self.wanted { self.apply(cue) }
             }
         }
         return engine
@@ -82,13 +81,16 @@ final class CallTonePlayer: @unchecked Sendable {
         return buffer
     }
 
-    private func apply(_ cue: CallToneCue) {
-        if running { node.stop() }
+    private func apply(_ cue: CallToneCue, retries: Int = 8) {
+        playbackID += 1
+        let playbackID = self.playbackID
+        if engine.isRunning { node.stop() }
         let tone: CallTone
         let loops: Bool
         switch cue {
         case .stop:
             wanted = nil
+            halt()
             return
         case .loop(let t):
             tone = t
@@ -97,10 +99,26 @@ final class CallTonePlayer: @unchecked Sendable {
             tone = t
             loops = false
         }
-        guard prepare(), let buffer = buffer(tone) else { return }
-        node.scheduleBuffer(buffer, at: nil, options: loops ? .loops : []) { [weak self] in
+        #if os(iOS)
+        guard !callSession || sessionActive else { return }
+        #endif
+        guard let buffer = buffer(tone) else { return }
+        guard prepare() else {
+            // CallKit hands off to WebRTC, which can still be opening the hardware route.
+            guard retries > 0 else { return }
+            queue.asyncAfter(deadline: .now() + .milliseconds(150)) { [weak self] in
+                guard let self, self.playbackID == playbackID, self.wanted == cue else { return }
+                self.apply(cue, retries: retries - 1)
+            }
+            return
+        }
+        node.scheduleBuffer(buffer, at: nil, options: loops ? .loops : [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
             guard !loops, let self else { return }
-            self.queue.async { if self.wanted == cue { self.wanted = nil } }
+            self.queue.async {
+                guard self.playbackID == playbackID, self.engine.isRunning else { return }
+                self.wanted = nil
+                self.halt()
+            }
         }
         node.play()
     }
@@ -109,26 +127,21 @@ final class CallTonePlayer: @unchecked Sendable {
     private func prepare() -> Bool {
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
-        if callSession {
-            guard sessionActive else { return false }
-        } else if session.category != .playAndRecord {
+        if !callSession, session.category != .playAndRecord {
             // The demo: ambient (silent switch honoured), mixed with other audio.
             if session.category != .ambient { try? session.setCategory(.ambient, options: [.mixWithOthers]) }
             try? session.setActive(true)
         }
         #endif
-        if running && engine.isRunning { return true }
+        if engine.isRunning { return true }
         engine.prepare()
         do { try engine.start() } catch { return false }
-        running = true
         return true
     }
 
     private func halt() {
-        if running {
-            node.stop()
-            if engine.isRunning { engine.stop() }
-            running = false
-        }
+        playbackID += 1
+        node.stop()
+        engine.stop()
     }
 }

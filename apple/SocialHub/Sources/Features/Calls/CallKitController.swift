@@ -45,6 +45,7 @@ final class CallKitController: NSObject {
     private let registry = PKPushRegistry(queue: .main)
     private var uuids: [String: UUID] = [:]
     private var reported = Set<String>()
+    private var outgoingConnecting = Set<UUID>()
     private weak var engine: CallEngine?
     private var token: String?
     /// The system changed mute or hold: the engine's echo isn't sent back to CallKit.
@@ -106,13 +107,10 @@ final class CallKitController: NSObject {
         self.engine = engine
         engine.onIncoming = { [weak self] view in self?.reportIncoming(view) }
         engine.onConnected = { [weak self] view in
-            guard let self, let uuid = self.uuids[view.id], !view.incoming else { return }
+            guard let self, let uuid = self.uuids[view.id], self.outgoingConnecting.contains(uuid) else { return }
             self.provider.reportOutgoingCall(with: uuid, connectedAt: Date())
         }
-        engine.onRinging = { [weak self] in
-            guard let self, let view = self.engine?.current else { return }
-            self.provider.reportOutgoingCall(with: self.uuid(view.id), startedConnectingAt: Date())
-        }
+        engine.onOutgoing = { [weak self] view in self?.startOutgoing(view) }
         engine.onEnded = { [weak self] view in
             CallPictureInPicture.shared.stop()
             self?.ended(view)
@@ -126,28 +124,17 @@ final class CallKitController: NSObject {
         CXHandle(type: .generic, value: view.chatId.isEmpty ? view.id : view.chatId)
     }
 
-    /// Starting a call from the app: tell CallKit (audio routing, the green bar, other calls on hold).
+    /// Starting or joining from the app: tell CallKit before setting up media.
     func startOutgoing(_ view: CallView) {
+        guard uuids[view.id] == nil else { return }
         let uuid = uuid(view.id)
         let action = CXStartCallAction(call: uuid, handle: Self.handle(view))
         action.isVideo = view.media == .video
         controller.request(CXTransaction(action: action)) { [weak self] error in
-            guard error == nil else { return }
-            Task { @MainActor in self?.named(uuid, view) }
-        }
-    }
-
-    /// Joining a running group call from the app (docs/specs/calls.md "Group calls"): tell CallKit
-    /// and report it connected at once (nobody rings; the others are already talking).
-    func startJoined(_ view: CallView) {
-        let uuid = uuid(view.id)
-        let action = CXStartCallAction(call: uuid, handle: Self.handle(view))
-        action.isVideo = view.media == .video
-        controller.request(CXTransaction(action: action)) { [weak self] error in
-            guard error == nil else { return }
             Task { @MainActor in
-                self?.named(uuid, view)
-                self?.provider.reportOutgoingCall(with: uuid, connectedAt: Date())
+                guard let self, self.uuids[view.id] == uuid else { return }
+                if error == nil { self.named(uuid, view) }
+                else { self.uuids[view.id] = nil }
             }
         }
     }
@@ -245,6 +232,7 @@ final class CallKitController: NSObject {
         }
         provider.reportCall(with: uuid, endedAt: Date(), reason: reason)
         uuids[view.id] = nil
+        outgoingConnecting.remove(uuid)
         reported.remove(view.id)
         heldState = nil
         // Declined, missed or failed before CallKit activated the audio: give the session back.
@@ -370,13 +358,26 @@ extension CallKitController: CXProviderDelegate {
         Task { @MainActor in
             self.uuids = [:]
             self.reported = []
+            self.outgoingConnecting = []
+            CallTonePlayer.shared.sessionDeactivated()
+            AudioSessionGate.setCallActive(false)
+            AudioSessionGate.setCallPending(false)
             self.heldState = nil
             await self.engine?.hangUp()
         }
     }
     nonisolated func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
-        Self.configureCallAudio()
-        action.fulfill()
+        Task { @MainActor in
+            guard let current = self.engine?.current, current.phase != .ended,
+                  self.uuids[current.id] == action.callUUID else { action.fail(); return }
+            Self.configureCallAudio()
+            action.fulfill()
+            self.provider.reportOutgoingCall(with: action.callUUID, startedConnectingAt: Date())
+            self.outgoingConnecting.insert(action.callUUID)
+            if current.phase == .active {
+                self.provider.reportOutgoingCall(with: action.callUUID, connectedAt: Date())
+            }
+        }
     }
     /// Fulfilled at once, so CallKit activates the audio session while the call connects. The
     /// session is set up for a call first (CallKit activates it, never the app).
