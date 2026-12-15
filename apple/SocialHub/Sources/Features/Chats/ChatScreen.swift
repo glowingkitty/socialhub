@@ -1679,7 +1679,7 @@ struct MessageBubble: View {
                 .modifier(ChatMouseTextSelection())
                 .background {
                     if message.id == LongChatBenchmark.lastID && chat?.id == LongChatBenchmark.chatID {
-                        LongChatVisibilityProbe()
+                        LongChatVisibilityProbe().allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
                 .accessibilityIdentifier("message-text")
