@@ -173,7 +173,7 @@ impl<T: Transport> Client<T> {
         let response = self.get("/contact-invites")?;
         let active = crate::array(&response["active"])?;
         let claims = crate::array(&response["claims"])?;
-        let mut legacy = None;
+        let mut legacy = Value::Null;
         let mut changed = false;
         let mut dirty = false;
         for claim in claims {
@@ -188,11 +188,10 @@ impl<T: Transport> Client<T> {
             } else {
                 // Older clients wrote the encrypted association before creating the invite.
                 // If there is no record, another device created this invite locally.
-                let records = match &legacy {
-                    Some(records) => records,
-                    None => legacy.insert(self.records("contact_invite")?),
-                };
-                crate::array(records)?
+                if legacy.is_null() {
+                    legacy = self.records("contact_invite")?;
+                }
+                crate::array(&legacy)?
                     .iter()
                     .find(|r| r["data"]["token_hash"] == hash)
                     .and_then(|r| r["data"]["contact_id"].as_str())

@@ -29,8 +29,8 @@ struct InviteSheet: View {
         .task(id: signedIn) { await inspect() }
     }
 
-    private func openAccount(_ tab: String) {
-        model.guest.signupTab = tab
+    private func openAccount(_ tab: InvitePromptView.AccountAction) {
+        model.guest.signupTab = tab.rawValue
         model.guest.signupOpen = true
     }
 
@@ -70,6 +70,10 @@ struct InviteSheet: View {
 
 struct InvitePromptView: View {
     enum Step: Equatable { case loading, consent(String?), connected, error(String) }
+    enum AccountAction: String {
+        case signUp = "Sign up" // i18n-ignore: account tab id
+        case login = "Log in" // i18n-ignore: account tab id
+    }
 
     @Environment(\.theme) private var theme
     let fingerprint: String
@@ -78,7 +82,7 @@ struct InvitePromptView: View {
     var connecting = false
     let close: () -> Void
     let connect: () -> Void
-    var openAccount: ((String) -> Void)?
+    var openAccount: ((AccountAction) -> Void)?
 
     private var title: String {
         guard signedIn else { return InviteLinks.invited }
@@ -113,8 +117,8 @@ struct InvitePromptView: View {
         if !signedIn {
             line(InviteLinks.signUp)
             if let openAccount {
-                action(L10n.Invites.signUpButton, .primary, "invite-sign-up") { openAccount("Sign up") }
-                action(L10n.Invites.logIn, .outline, "invite-log-in") { openAccount("Log in") }
+                action(L10n.Invites.signUpButton, .primary, "invite-sign-up") { openAccount(.signUp) }
+                action(L10n.Invites.logIn, .outline, "invite-log-in") { openAccount(.login) }
             } else {
                 action(L10n.Common.close, .outline, "invite-close", close)
             }
