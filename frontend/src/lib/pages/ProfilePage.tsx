@@ -99,7 +99,7 @@ import PhotoConfirmation from "#lib/components/PhotoConfirmation";
 import type { PhotoConfirmation as Confirmation } from "#lib/backend/types";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
-import { messageTarget } from "#lib/invite";
+import { browserInviteEnvironment, messageTarget } from "#lib/invite";
 import ContactInviteChooser from "#lib/components/ContactInviteChooser";
 import type { HomeAddress, Post, SavedContact } from "#lib/types";
 interface Props {
