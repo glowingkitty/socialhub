@@ -69,6 +69,7 @@ final class LongChatBenchmark {
         chat.pinned = true
         chat.unread = 0
         let date = Date(timeIntervalSince1970: 1_767_225_600)
+        let pagePlayback = ProcessInfo.processInfo.arguments.contains("-SHLongChatReadAloud")
         chat.messages = (0..<10_000).map { i in
             var row = Message(id: "benchmark-row-\(i)", authorId: i.isMultiple(of: 2) ? "me" : chat.personIds.first ?? "peer",
                               text: "", time: "09:30", sentAt: date.addingTimeInterval(Double(i * 60)))
@@ -84,6 +85,10 @@ final class LongChatBenchmark {
             case 4:
                 row.call = CallRecord(outcome: .completed, seconds: 45, outgoing: true)
             default: row.text = "Workshop note \(i + 1): meet at the front entrance." // i18n-ignore: UI test fixture
+            }
+            if pagePlayback {
+                if i == 9957 { details.pinnedAt = 1 }
+                if (9958...9998).contains(i) { details.deleted = true }
             }
             row.details = details
             return row

@@ -16,6 +16,21 @@ final class LongChatUITests: SocialHubUITestCase {
         XCTAssertTrue(newest.isHittable)
     }
 
+    func testReadAloudContinuesAcrossAnEntirePageOfSkippedMessages() {
+        let app = launch(section: "chats", extra: ["-SHLongChatBenchmark", "-SHLongChatReadAloud", "-SHTestReadAloudPlayback"])
+        app.buttons["chat-benchmark-10k"].tap()
+        let pin = app.buttons["chat-message-pin"]
+        waitFor(pin)
+        pin.tap()
+        let first = app.descendants(matching: .any)["chat-message-row-benchmark-row-9957"].buttons["read-aloud-message"]
+        waitFor(first)
+        first.tap()
+        XCTAssertTrue(first.wait(for: \.label, toEqual: "Stop speaking", timeout: 4))
+        let last = app.descendants(matching: .any)["chat-message-row-benchmark-row-9999"].buttons["read-aloud-message"]
+        XCTAssertTrue(last.wait(for: \.label, toEqual: "Stop speaking", timeout: 12))
+        XCTAssertTrue(last.isHittable)
+    }
+
     func testOpeningTenThousandMixedMessages() throws {
         let app = launch(section: "chats", extra: ["-SHLongChatBenchmark"], reduceMotion: false)
         let chat = app.buttons["chat-benchmark-10k"]
