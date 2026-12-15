@@ -5,15 +5,16 @@
  * "Protect your account" card. Apple: apple/SocialHub/Sources/Features/Security/AccountProtectionViews.swift
  * (same copy in `ProtectionCopy`).
  */
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import QRCode from "qrcode";
 import Modal from "#lib/Modal";
 import { notify } from "#lib/demo";
 import type { AccountProtection as Protection, SecondFactor, SecurityBackend } from "#lib/backend/types";
 import { lastFour, recoveryKeyPdf } from "#lib/recovery-key-pdf";
-import { dismissed, loadProtectState, PROTECT_COPY, protectAsk, saveProtectState, type ProtectAsk } from "#lib/protect-account";
+import { PROTECT_COPY, recoveryPromptDeferred } from "#lib/protect-account";
 import { backend } from "#lib/backend";
-import { useStore } from "#lib/store";
+import { core } from "#lib/backend/real";
+import { latestNotificationPrompt, notificationAsk } from "#lib/notification-ask-flow";
 import { ReauthDialog as ReauthLazy } from "./SecuritySettings";
 import { t } from "#lib/i18n";
 import "./NotificationAskCard.css";
@@ -269,22 +270,22 @@ export function passkeyFirst() {
   return /Chrome\/|Chromium\//.test(ua) || (/Safari\//.test(ua) && /Apple/.test(navigator.vendor));
 }
 
-/** The floating card (like the notification ask). */
-export function ProtectAccountCard({ onPrimary, onDismiss, inline = false }: { onPrimary: () => void; onDismiss: () => void; inline?: boolean }) {
+/** The in-chat recommendation to create a recovery key. */
+export function ProtectAccountCard({ onPrimary, onDismiss }: { onPrimary: () => void; onDismiss: () => void }) {
   const id = useId();
   return (
-    <section className="notification-ask protect-card" data-inline={inline || undefined} role="dialog" aria-modal="false"
+    <section className="notification-ask protect-card" data-inline=""
       aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`} data-component="ProtectAccountCard">
       <span className="notification-ask-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z" /><path d="m9 12 2 2 4-4" /></svg>
       </span>
       <div className="notification-ask-text">
-        <h2 id={`${id}-title`}>{PROTECT_COPY.title}</h2>
-        <p id={`${id}-body`}>{PROTECT_COPY.body}</p>
+        <h2 id={`${id}-title`}>{t("privacy.recoveryPromptTitle")}</h2>
+        <p id={`${id}-body`}>{t("privacy.recoveryPromptBody")}</p>
       </div>
       <div className="notification-ask-actions">
         <button type="button" className="button outline" onClick={onDismiss}>{PROTECT_COPY.notNow}</button>
-        <button type="button" className="button primary" onClick={onPrimary}>{PROTECT_COPY.primary}</button>
+        <button type="button" className="button primary" onClick={onPrimary}>{t("privacy.recoveryPromptAction")}</button>
       </div>
     </section>
   );
@@ -294,12 +295,13 @@ export function ProtectAccountCard({ onPrimary, onDismiss, inline = false }: { o
  * Passkey first (Apple, Chrome), recovery key second. `signOut`: asked before signing out of an
  * unprotected account, with "Sign out anyway".
  */
-export function ProtectAccountDialog({ security, email, onClose, onProtected, signOut }: {
+export function ProtectAccountDialog({ security, email, onClose, onProtected, signOut, recoveryOnly = false }: {
   security: SecurityBackend;
   email: string;
   onClose: () => void;
   onProtected: () => void;
   signOut?: () => void;
+  recoveryOnly?: boolean;
 }) {
   const [key, setKey] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -331,7 +333,7 @@ export function ProtectAccountDialog({ security, email, onClose, onProtected, si
       <strong>{PROTECT_COPY.recoveryTitle}</strong><small>{PROTECT_COPY.recoveryNote}</small>
     </button>,
   ];
-  const title = signOut ? PROTECT_COPY.signOutTitle : PROTECT_COPY.dialogTitle;
+  const title = signOut ? PROTECT_COPY.signOutTitle : recoveryOnly ? t("privacy.recoveryPromptTitle") : PROTECT_COPY.dialogTitle;
   return (
     <Modal className="privacy-dialog protect-dialog" aria-label={key ? PROTECTION_COPY.savedTitle : title} onClose={busy ? undefined : onClose} data-component="ProtectAccountDialog">
       {key ? <>
@@ -339,8 +341,8 @@ export function ProtectAccountDialog({ security, email, onClose, onProtected, si
         <RecoveryKeySave keyText={key} email={email} onDone={() => { notify(PROTECT_COPY.done); onProtected(); }} />
       </> : <>
         <h2>{title}</h2>
-        <p>{signOut ? PROTECT_COPY.signOutBody : PROTECT_COPY.body}</p>
-        <div className="protect-options">{passkeyFirst() ? options : [...options].reverse()}</div>
+        <p>{signOut ? PROTECT_COPY.signOutBody : recoveryOnly ? t("privacy.recoveryPromptBody") : PROTECT_COPY.body}</p>
+        <div className="protect-options">{recoveryOnly ? options[1] : passkeyFirst() ? options : [...options].reverse()}</div>
         {error ? <p className="privacy-error" role="alert">{error}</p> : null}
         <div className="privacy-actions">
           {signOut ? <button type="button" className="button outline" onClick={signOut}>{PROTECT_COPY.signOutAnyway}</button>
@@ -366,46 +368,51 @@ const cardOff = () => {
   }
 };
 
-/** Shows the card when `protectAsk` says so (AppShell mounts it; real accounts only). */
-export function ProtectAccountHost() {
-  useStore();
+/** Claim the recommendation only from an open chat. Server claims are shared by all devices. */
+export function ProtectAccountHost({ messageCount }: { messageCount: number }) {
   const security = backend().security;
   const mode = security?.mode();
-  const [state, setState] = useState<{ ask: ProtectAsk; email: string } | null>(null);
+  const blocked = !!notificationAsk.card;
+  const [email, setEmail] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const done = useRef(false);
+  const checking = useRef(false);
   useEffect(() => {
-    if (mode !== "account" || !security || cardOff()) return;
-    let live = true;
-    const check = () => security.protection().then((p) => {
-      const email = p.email ?? "";
-      if (live) setState({ ask: protectAsk(p, loadProtectState(email)), email });
-    }, () => {});
+    if (mode !== "account" || blocked || cardOff()) return;
+    const check = () => {
+      if (done.current || checking.current || recoveryPromptDeferred(latestNotificationPrompt())) return;
+      checking.current = true;
+      void core<{ show: boolean; email?: string }>("recovery_prompt_claim").then((result) => {
+        if (result.show) {
+          done.current = true;
+          setEmail(result.email ?? "");
+        }
+      }).catch(() => {}).finally(() => { checking.current = false; });
+    };
     void check();
-    const timer = setInterval(check, 10 * 60_000);
-    return () => { live = false; clearInterval(timer); };
-  }, [mode, security]);
-  if (!state?.ask || !security) return null;
+    const timer = setInterval(check, 60_000);
+    return () => clearInterval(timer);
+  }, [mode, blocked, messageCount]);
+  if (mode !== "account" || email === null || !security) return null;
   const close = () => {
-    saveProtectState(state.email, dismissed(loadProtectState(state.email), state.ask));
-    setState(null);
+    setEmail(null);
     setOpen(false);
   };
-  return open
-    ? <ProtectAccountDialog security={security} email={state.email} onClose={close} onProtected={() => { setState(null); setOpen(false); }} />
-    : <ProtectAccountCard onPrimary={() => setOpen(true)} onDismiss={close} />;
+  if (open) return <ProtectAccountDialog recoveryOnly security={security} email={email} onClose={close} onProtected={close} />;
+  return blocked ? null : <ProtectAccountCard onPrimary={() => setOpen(true)} onDismiss={close} />;
 }
 
 /** Previews and proof (`/dev/preview/AccountProtection`): the card, the dialog, the sign-out ask, a new key. */
-export default function AccountProtectionPreview({ view, security }: { view: "card" | "dialog" | "sign-out" | "recovery-key"; security: SecurityBackend }) {
+export default function AccountProtectionPreview({ view, security }: { view: "card" | "dialog" | "sign-out" | "recovery-key" | "recovery-prompt"; security: SecurityBackend }) {
   const [shown, setShown] = useState<typeof view | null>(view);
   if (!shown) return <p role="status">{PROTECTION_COPY.protected}</p>;
-  if (shown === "card") return <ProtectAccountCard inline onPrimary={() => setShown("dialog")} onDismiss={() => {}} />;
+  if (shown === "card") return <ProtectAccountCard onPrimary={() => setShown("recovery-prompt")} onDismiss={() => setShown(null)} />;
   if (shown === "recovery-key") return (
     <div className="privacy-dialog" style={{ maxWidth: 440, margin: "16px auto", padding: 16 }}>
       <h2>{PROTECTION_COPY.savedTitle}</h2>
       <RecoveryKeySave keyText="7K3M-Q9XA-2PRT-W8CD-5HNE-V4JB-6YFG-ZT2K-M8QS-3DXW-P7RA-9CVE-4HJN" email="you@example.org" onDone={() => notify(PROTECT_COPY.done)} />
     </div>
   );
-  return <ProtectAccountDialog security={security} email="you@example.org" onClose={() => setShown("card")} onProtected={() => setShown(null)}
+  return <ProtectAccountDialog recoveryOnly={shown === "recovery-prompt"} security={security} email="you@example.org" onClose={() => setShown("card")} onProtected={() => setShown(null)}
     signOut={shown === "sign-out" ? () => notify(t("privacy.signedOut")) : undefined} />;
 }

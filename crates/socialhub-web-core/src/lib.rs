@@ -806,6 +806,7 @@ impl<T: Transport + Clone> Session<T> {
                 let password = arg(args, "password")?.to_owned();
                 self.authed(|c| c.change_password(&password))?
             }
+            "recovery_prompt_claim" => self.authed(|c| c.claim_recovery_prompt())?,
             "recovery_status" => {
                 self.signed_in()?;
                 self.client.recovery_status()

@@ -35,6 +35,31 @@ pub fn router() -> Router<AppState> {
         .route("/me/security/reauth/options", post(reauth_options))
         .route("/me/security/reauth/email-code", post(reauth_email_code))
         .route("/me/security/reauth", post(reauth))
+        .route("/me/security/recovery-prompt", post(claim_recovery_prompt))
+}
+
+/// Claim the in-chat recommendation once across the account's devices. Only count
+/// retained application messages, without opening their E2E ciphertext.
+async fn claim_recovery_prompt(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = security::current(&s, &h).await?;
+    if a.anonymous() {
+        return Ok(Json(json!({"show":false})));
+    }
+    let updated = sqlx::query(
+        "UPDATE accounts SET recovery_prompt_shown=true
+         WHERE id=$1 AND NOT recovery_prompt_shown AND bundle->>'recovery_wrapper' IS NULL
+           AND 3 = (SELECT count(*) FROM (
+               SELECT 1 FROM chat_messages
+               WHERE sender_id=$1 AND kind='application' AND expires_at>now() LIMIT 3
+           ) AS recent)",
+    )
+    .bind(&a.id)
+    .execute(&s.pool)
+    .await?;
+    let show = updated.rows_affected() == 1;
+    Ok(Json(
+        json!({"show": show, "email": if show { a.email } else { None }}),
+    ))
 }
 
 // ---- device header ---------------------------------------------------------------------------

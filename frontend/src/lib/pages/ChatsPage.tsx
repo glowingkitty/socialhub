@@ -51,6 +51,7 @@ import { demo, ui, notify, personById, saveDemo, startChat } from "#lib/demo";
 import { lastSeenLine } from "#lib/last-seen";
 import type { Person } from "#lib/types";
 import ChatListItem from "#lib/components/ChatListItem";
+import { ProtectAccountHost } from "#lib/components/AccountProtection";
 import ActionIcon from "#lib/components/ActionIcon";
 import CommunityChatRow from "#lib/components/CommunityChatRow";
 import CommunityDetailSheet from "#lib/components/CommunityDetailSheet";
@@ -1646,6 +1647,7 @@ export default function ChatsPage({
                 {quoted && <div className="chat-reply-draft"><Quote message={quoted} reply onClick={() => jump(quoted.id)} />
                   <button type="button" className="button outline" aria-label={t("chats.a11yDismissReply")} onClick={() => (state.reply = null)}>×</button></div>}
                 {keepNoteShown && !state.checked ? <MediaKeepNote onDismiss={dismissKeepNote} /> : null}
+                {!state.checked && !selected.request && !keepNoteShown && <ProtectAccountHost messageCount={selected.messages.length} />}
                 {state.checked ? null : selected.request ? (
                   <RequestComposer chat={selected} draft={draft} />
                 ) : !isGroup(selected) && isBlocked(selected.personIds[0]) ? (

@@ -4279,6 +4279,9 @@ export interface MessageParams {
   "privacy.readReceiptsHelp": undefined;
   "privacy.readReceiptsTitle": undefined;
   "privacy.readReceiptsToggle": undefined;
+  "privacy.recoveryPromptAction": undefined;
+  "privacy.recoveryPromptBody": undefined;
+  "privacy.recoveryPromptTitle": undefined;
   "privacy.removalReceived": { "id": string | number };
   "privacy.saveSettingFailed": undefined;
   "privacy.saved": undefined;

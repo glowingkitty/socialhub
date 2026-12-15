@@ -1609,6 +1609,7 @@ STATES.push(
   { id: "account-recover", path: "/dev/preview/AccountLoginPreview", query: { chrome: "0", variant: "recover" },
     devices: composerDevices, measure: [".ag-card", ".ag-form", ".ag-form input"] },
   { ...protectionPreview, id: "protect-card", query: { chrome: "0" } },
+  { ...protectionPreview, id: "recovery-prompt-dialog", query: { chrome: "0", variant: "recoveryPrompt" } },
   { ...protectionPreview, id: "protect-dialog", query: { chrome: "0", variant: "dialog" } },
   { ...protectionPreview, id: "security-recovery-save", query: { chrome: "0", variant: "recoveryKey" } },
   { ...securityPreview, id: "security-authenticator-setup", steps: [

@@ -103,6 +103,10 @@ impl<T: Transport> Client<T> {
         self.persist()?;
         Ok(result)
     }
+    pub fn claim_recovery_prompt(&mut self) -> Result<Value> {
+        self.post_json("/me/security/recovery-prompt", json!({}))
+    }
+
     /// Create (or replace) the recovery key. Returns the only copy: it is never stored locally.
     pub fn create_recovery_key(&mut self) -> Result<String> {
         let key = decoded(&crypto(json!({}), "random_key")?["key"])?;
