@@ -1,4 +1,5 @@
 import ActionIcon from "./ActionIcon";
+import CallIcon from "./CallIcons";
 import { t } from "#lib/i18n";
 import { meetingSummary } from "#lib/meeting-date";
 import VerifiedBadge from "./VerifiedBadge";
@@ -119,13 +120,6 @@ const icons = {
       <path d="M2.8 19c.5-2.9 2.6-4.6 5.2-4.6 1.3 0 2.5.4 3.4 1.2M12.9 15.6c.9-.8 2.1-1.2 3.4-1.2 2.6 0 4.7 1.7 5.2 4.6" />
     </>,
   ),
-  connected: icon(
-    <>
-      <circle cx="8" cy="8.3" r="3" fill="currentColor" />
-      <circle cx="16.3" cy="8.3" r="3" fill="currentColor" />
-      <path d="M2.8 19c.5-2.9 2.6-4.6 5.2-4.6 1.3 0 2.5.4 3.4 1.2M12.9 15.6c.9-.8 2.1-1.2 3.4-1.2 2.6 0 4.7 1.7 5.2 4.6" />
-    </>,
-  ),
   pending: icon(
     <>
       <circle cx="12" cy="12" r="8.2" />
@@ -243,10 +237,10 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
         data-relation={relation}
         data-component="ProfileHeader"
       >
-        {icons.connected}
+        <AudienceIcon kind={relation === "close-friend" ? "close" : "met"} size={22} />
         <span className="side-label" data-component="ProfileHeader">
           <span className="sr-only">{t("profile.a11yConnectionState", { status: t(RELATION_NAME[relation]) })}</span>
-          <AudienceIcon kind={relation === "close-friend" ? "close" : "met"} size={16} /><span aria-hidden="true">{t(RELATION_LABEL[relation])}</span>
+          <span aria-hidden="true">{t(RELATION_LABEL[relation])}</span>
           {icons.chevron}
         </span>
       </button>
@@ -411,6 +405,9 @@ export default function ProfileHeader(props: Props) {
   const bio = contact ? "" : person?.tagline;
   // Met or close friend (demo filler never counts, whatever its data says).
   const met = !contact && relationOf(person) !== "other";
+  const call = met ? props.onCall : undefined;
+  const centered = !!call && !!onMessage;
+  const share = onShare && !contact && !own && !readOnly ? onShare : undefined;
   const relation: Relation = (contact ? contact.closeFriend : person?.closeFriend) ? "close-friend" : "met";
 
   return (
@@ -452,6 +449,12 @@ export default function ProfileHeader(props: Props) {
         ) : null}
         {onEditPicture && badges ? <span className="edit-badge portrait-badge" aria-hidden="true" data-edit-badge="picture" data-component="ProfileHeader"><UploadIcon /></span> : null}
         {props.dummy ? <DummyLabel overlay /> : null}
+        {met && share ? (
+          <button type="button" className="button outline portrait-share" onClick={share}
+            aria-label={t("profile.a11ySharePublicProfile", { name: first })}>
+            {icons.share}
+          </button>
+        ) : null}
       </div>
       {props.photoConfirmation}
       <h1 id={contact ? "saved-contact-name" : undefined} aria-label={onEditName ? name : undefined} data-component="ProfileHeader">
@@ -481,7 +484,7 @@ export default function ProfileHeader(props: Props) {
         </p>
       ) : null}
       {readOnly && props.dummy ? <DummyHint>{FILLER_HINT.profile}</DummyHint> : null}
-      {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : "", onShare && !contact && !own ? "with-share" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
+      {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : "", share && !met ? "with-share" : "", centered ? "with-call" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
         {own ? null : contact ? (
           <>
             <SideAction label={t("people.inviteToSocialHub")} onClick={onInvite} title={t("people.a11yInviteName", { name: first })}>
@@ -502,21 +505,19 @@ export default function ProfileHeader(props: Props) {
               </SideAction>
             ) : null}
             {/* Share their PUBLIC profile (owner, 5 Dec 2026): only for signed-up users who have one. */}
-            {onShare ? (
-              <SideAction label={t("common.share")} onClick={onShare} title={t("profile.a11ySharePublicProfile", { name: first })}>
+            {!met && share ? (
+              <SideAction label={t("common.share")} onClick={share} title={t("profile.a11ySharePublicProfile", { name: first })}>
                 {icons.share}
               </SideAction>
             ) : null}
+            {call ? <SideAction label={t("profile.callPerson")} onClick={call}>
+              <CallIcon name="phone" size={22} />
+            </SideAction> : null}
             {/* Hidden for people who don't take message requests (docs/specs/message-requests.md). */}
             {onMessage ? <button type="button" onClick={onMessage} title={messageTitle} className="primary-action" data-component="ProfileHeader">
               {icons.message}
               <span data-component="ProfileHeader">{pendingMessage ? t("profile.requestSent") : messageLabel ?? t("profile.message")}</span>
             </button> : null}
-            {met && props.onCall ? <SideAction label={t("profile.callPerson")} onClick={props.onCall}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                <path d="M5 3h4l2 5-2 2c1 3 2 4 5 5l2-2 5 2v4c0 1-1 2-2 2C10 20 4 14 3 5c0-1 1-2 2-2z"/>
-              </svg>
-            </SideAction> : null}
             {met ? (
               <RelationMenu relation={relation} onRelation={onRelation} onRemove={() => setSheet("remove")} />
             ) : props.onConfirmMet ? (

@@ -889,7 +889,7 @@ export default function ProfilePage({
           {state.closeFriendNote}
         </p>
         {!guestPerson && (
-          <ProfileSections key={tabKey} tabs={tabs} selected={state.tab}
+          <ProfileSections key={tabKey} fitTabs tabs={tabs} selected={state.tab}
             label={t("profile.a11yTabs")} title={tabLabel} select={selectTab}>
             {renderSection}
           </ProfileSections>

@@ -443,8 +443,9 @@ export default function AppShell({
     !(section === "posts" && panel?.kind === "profile");
   const hasItems = !!guestAccount && (section === "people" || section === "posts" || section === "events" || section === "spaces")
     || sectionHasItems(section);
-  const filterVisible = hasItems && FILTER_SECTIONS.includes(section);
-  const mapVisible = hasItems && MAP_SECTIONS.includes(section);
+  const peopleProfileOpen = section === "people" && (panel?.kind === "profile" || panel?.kind === "contact");
+  const filterVisible = !peopleProfileOpen && hasItems && FILTER_SECTIONS.includes(section);
+  const mapVisible = !peopleProfileOpen && hasItems && MAP_SECTIONS.includes(section);
   const mapOn = !!floating.maps[section];
   const hasGrid = hasItems && section === "posts";
   const gridOn = floating.postsGrid;
