@@ -44,6 +44,11 @@ extension LiveSession {
         onChange?()
     }
 
+    public func events(at space: String) async throws -> [EventItem] {
+        let result = try await call("events_at_space", ["space": .string(space)])
+        return mapEvents(result["items"].array ?? [])
+    }
+
     /// One event, fresh from the core (also one that is not in the list, e.g. from a notice).
     public func event(_ id: String) async throws -> EventItem? {
         let view = try await call("event_get", ["id": .string(id)])

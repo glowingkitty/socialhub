@@ -448,7 +448,7 @@ struct EventComposer: View {
         initialStart = start
         online = body?.online != nil || PreviewFlag.online
         address = body?.place?.address ?? event?.address ?? ""
-        point = body?.place.flatMap { $0.latE6 == nil ? nil : $0 }
+        point = body?.place
         onlineUrl = body?.online?.url ?? ""
         external = body?.external != nil || event?.externalUrl != nil || PreviewFlag.external
         externalUrl = body?.external?.url ?? event?.externalUrl ?? ""
@@ -507,18 +507,24 @@ struct EventComposer: View {
         searching = true
         Task {
             defer { searching = false }
-            let results = (try? await PlaceLookup.search(query, near: model.hereCenter)) ?? []
-            if query == address.trimmingCharacters(in: .whitespaces) { found = results }
+            let spaces = model.catalogSpaces.lazy.filter {
+                $0.live == true && !$0.address.isEmpty && $0.title.localizedCaseInsensitiveContains(query)
+            }.prefix(5).map {
+                MeetingPlace(name: $0.title, address: $0.address, latitude: $0.latitude, longitude: $0.longitude,
+                             source: "search", spaceId: $0.id)
+            }
+            let results = spaces.count == 5 ? [] : (try? await PlaceLookup.search(query, near: model.hereCenter)) ?? []
+            if query == address.trimmingCharacters(in: .whitespaces) { found = Array(spaces) + results }
         }
     }
 
     private func choose(_ place: MeetingPlace, label: String) {
         settingAddress = true
         if let street = place.address, !street.isEmpty, place.name != street { address = "\(place.name), \(street)" } else { address = label } // i18n-ignore: no words (ids, values or translated parts)
-        if let lat = place.latitude, let lon = place.longitude {
-            point = EventPlace(address: address, label: place.name.isEmpty ? nil : String(place.name.prefix(120)),
-                               latE6: Int((lat * 1e6).rounded()), lonE6: Int((lon * 1e6).rounded()))
-        }
+        point = EventPlace(address: address, label: place.name.isEmpty ? nil : String(place.name.prefix(120)),
+                           latE6: place.latitude.map { Int(($0 * 1e6).rounded()) },
+                           lonE6: place.longitude.map { Int(($0 * 1e6).rounded()) },
+                           spaceId: place.spaceId, osmId: place.osmId)
         found = nil
         DispatchQueue.main.async { settingAddress = false }
     }
@@ -539,7 +545,8 @@ struct EventComposer: View {
         }
         let place = online ? nil : EventPlace(address: address.trimmingCharacters(in: .whitespaces), label: point?.label,
                                               latE6: point?.latE6, lonE6: point?.lonE6,
-                                              visibility: audience == .everyone ? addressFor : nil)
+                                              visibility: audience == .everyone ? addressFor : nil,
+                                              spaceId: point?.spaceId, osmId: point?.osmId)
         let cleaned = questions.map { SignupQuestion(id: $0.id, text: $0.text.trimmingCharacters(in: .whitespacesAndNewlines), required: $0.required) }
         let signup = approval || !cleaned.isEmpty ? EventSignup(approval: approval, questions: cleaned) : nil
         let body = EventBody(title: title.trimmingCharacters(in: .whitespacesAndNewlines), text: text.trimmingCharacters(in: .whitespacesAndNewlines),

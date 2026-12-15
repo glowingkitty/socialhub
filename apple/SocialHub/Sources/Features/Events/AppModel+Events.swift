@@ -62,6 +62,21 @@ extension AppModel {
         return try JSONDecoder().decode(JSONValue.self, from: data)
     }
 
+    func events(at space: String) async throws -> [EventItem] {
+        if let live = liveItems { return try await live.events(at: space) }
+        if guest.isLive {
+            let value = try await publicCatalog("events?space=\(space)")
+            return ((value["events"].array ?? []) + (value["community_events"].array ?? [])).compactMap { view in
+                ItemViews.event(view, ownId: nil, hostPerson: view["author"].text.map { PublicPreviewAPI.authorPrefix + $0 }) { id, name in
+                    ItemPerson(id: id, name: name)
+                }
+            }.sorted { (ItemDates.date($0.startsAt) ?? .distantFuture) < (ItemDates.date($1.startsAt) ?? .distantFuture) }
+        }
+        return catalogEvents.filter {
+            $0.spaceId == space && (ItemDates.date($0.endsAt) ?? .distantFuture) > Date()
+        }.sorted { (ItemDates.date($0.startsAt) ?? .distantFuture) < (ItemDates.date($1.startsAt) ?? .distantFuture) }
+    }
+
     /// "Is it one of these?" while creating an event (web EventComposer, `events.similar`):
     /// accounts ask the server, signed-out visitors the public endpoint, the demo its own events.
     func similarEvents(_ query: SimilarEvents.Query) async -> [EventItem] {

@@ -53,6 +53,7 @@ public struct MeetingPlace: Codable, Hashable, Sendable {
     public var streetAddress: String?
     public var postcode: String?
     public var osmId: String?
+    public var spaceId: String?
     public var date: String?
     public var address: String?
     public var city: String?
@@ -63,8 +64,8 @@ public struct MeetingPlace: Codable, Hashable, Sendable {
     public var source: String
     public init(name: String, address: String? = nil, city: String? = nil, country: String? = nil,
                 latitude: Double? = nil, longitude: Double? = nil, source: String = "typed", date: String? = nil,
-                category: String? = nil, streetAddress: String? = nil, postcode: String? = nil, osmId: String? = nil) {
-        self.category = category; self.streetAddress = streetAddress; self.postcode = postcode; self.osmId = osmId
+                category: String? = nil, streetAddress: String? = nil, postcode: String? = nil, osmId: String? = nil, spaceId: String? = nil) {
+        self.category = category; self.streetAddress = streetAddress; self.postcode = postcode; self.osmId = osmId; self.spaceId = spaceId
         self.name = name; self.date = date; self.address = address; self.city = city; self.country = country
         self.latitude = latitude; self.longitude = longitude; self.source = source
     }
@@ -764,11 +765,18 @@ public struct EventPlace: Codable, Hashable, Sendable {
     public var visibility: AddressVisibility?
     public var hidden: Bool?
     public var area: EventArea?
-    enum CodingKeys: String, CodingKey { case address, label, latE6 = "lat_e6", lonE6 = "lon_e6", visibility, hidden, area }
+    public var spaceId: String?
+    public var osmId: String?
+    enum CodingKeys: String, CodingKey {
+        case address, label, latE6 = "lat_e6", lonE6 = "lon_e6", visibility, hidden, area
+        case spaceId = "space_id", osmId = "osm_id"
+    }
     public init(address: String, label: String? = nil, latE6: Int? = nil, lonE6: Int? = nil,
-                visibility: AddressVisibility? = nil, hidden: Bool? = nil, area: EventArea? = nil) {
+                visibility: AddressVisibility? = nil, hidden: Bool? = nil, area: EventArea? = nil,
+                spaceId: String? = nil, osmId: String? = nil) {
         self.address = address; self.label = label; self.latE6 = latE6; self.lonE6 = lonE6
         self.visibility = visibility; self.hidden = hidden; self.area = area
+        self.spaceId = spaceId; self.osmId = osmId
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -779,6 +787,8 @@ public struct EventPlace: Codable, Hashable, Sendable {
         visibility = try c.decodeIfPresent(AddressVisibility.self, forKey: .visibility)
         hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden)
         area = try c.decodeIfPresent(EventArea.self, forKey: .area)
+        spaceId = try c.decodeIfPresent(String.self, forKey: .spaceId)
+        osmId = try c.decodeIfPresent(String.self, forKey: .osmId)
     }
     /// Saving sends what the host typed and chose; the circle and the hidden flag are the server's.
     public func encode(to encoder: Encoder) throws {
@@ -788,6 +798,8 @@ public struct EventPlace: Codable, Hashable, Sendable {
         try c.encodeIfPresent(latE6, forKey: .latE6)
         try c.encodeIfPresent(lonE6, forKey: .lonE6)
         try c.encodeIfPresent(visibility, forKey: .visibility)
+        try c.encodeIfPresent(spaceId, forKey: .spaceId)
+        try c.encodeIfPresent(osmId, forKey: .osmId)
     }
 }
 

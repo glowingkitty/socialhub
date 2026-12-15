@@ -65,14 +65,8 @@ struct SpaceDetailScreen: View {
                 case .about:
                     information(space)
                 case .events:
-                    let events = model.catalogEvents.filter { $0.spaceId == space.id }
-                    VStack(alignment: .leading, spacing: 12) {
-                        if events.isEmpty { Text(L10n.Spaces.noLinkedEvents).font(.lexend(14)) }
-                        ForEach(events) { event in
-                            ItemButton(title: event.title, kind: .outline, identifier: "space-event-" + event.id) { model.openEvent(event.id) }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    SpaceEventCards(space: space.id)
+                        .id(space.id)
                 case .communities:
                     SpaceCommunitiesView(space: space.id, create: {
                         if model.mayPublish(.community) { model.communitySheet = .create(space: space.id) }
@@ -159,6 +153,40 @@ struct SpaceDetailScreen: View {
                 .id("space-location")
             FamiliarPeople(title: L10n.Spaces.familiarFaces, personIds: space.visitors,
                            empty: L10n.Spaces.noFamiliarVisits)
+        }
+    }
+}
+
+
+private struct SpaceEventCards: View {
+    @Environment(AppModel.self) private var model
+    let space: String
+    @State private var events: [EventItem]?
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let error { Text(error).font(.lexend(14)) }
+            if let events {
+                if events.isEmpty { Text(L10n.Spaces.noLinkedEvents).font(.lexend(14)) }
+                ForEach(events) { event in
+                    Button { model.openSimilarEvent(event) } label: {
+                        GatheringCard(card: model.gatheringCard(event))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("space-event-" + event.id)
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: space) {
+            do {
+                let found = try await model.events(at: space)
+                if !Task.isCancelled { events = found }
+            } catch {
+                if !Task.isCancelled { self.error = CoreErrors.message(error) }
+            }
         }
     }
 }

@@ -430,7 +430,7 @@ public enum ItemViews {
         let cover = (view["media"].array ?? []).first.map { ($0["mime"].string ?? "").hasPrefix("video/") ? "video" : "image" }
         var item = EventItem(host: own || source != nil ? nil : view["author"].string,
                              hostId: source == nil ? hostPerson : nil, id: id, title: body.title,
-                             venue: body.place?.label ?? "", spaceId: "",
+                             venue: body.place?.label ?? "", spaceId: view["space_id"].text ?? "",
                              date: ItemDates.dateLabel(body.startsAt, timeZone: timeZone),
                              time: ItemDates.timeLabel(body.startsAt, body.endsAt, timeZone: timeZone),
                              image: "", description: body.text, category: "", attendees: [],
