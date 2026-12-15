@@ -16,8 +16,12 @@ const shared: MessengerEntry[] = [
 
 export default { person, shared };
 export const variants = {
-  imported: { contact: {
+  imported: { person: undefined, shared: [], contact: {
     id: "imported-preview", imported: true, name: "Robin Example", phone: "+49 151 5550101",
     email: "", notes: "",
+    accounts: [{
+      id: "saved-username", platform: "signal", kind: "username", raw: "robin.42",
+      label: "robin.42", href: null, via: "typed", addedAt: "",
+    }],
   } },
 };

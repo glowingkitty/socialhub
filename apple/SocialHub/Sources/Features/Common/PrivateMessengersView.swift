@@ -375,13 +375,15 @@ struct MessengerCirclesView: View {
             ChipFlow(spacing: 16, lineSpacing: 14, centered: true) {
                 ForEach(entries) { entry in cell(entry) }
                 if !editMode {
-                    ForEach(extraChats, id: \.kind) { target in
+                    ForEach(extraChats.filter { target in
+                        !entries.contains { $0.field.rawValue == target.kind.rawValue }
+                    }, id: \.kind) { target in
                         VStack(spacing: 4) {
                             Button { openMessenger?(target.href) } label: {
                                 switch target.kind {
                                 case .whatsapp: PlatformIconView(.whatsapp, size: 48)
                                 case .signal: PlatformIconView(.signal, size: 48)
-                                default: PlatformIconView(phone: 48)
+                                default: PlatformIconView(sms: 48)
                                 }
                             }
                             .buttonStyle(.pressableFlat)
@@ -448,6 +450,7 @@ struct MessengerCirclesView: View {
     }
 
     private func cell(_ entry: PrivateMessengers.Entry) -> some View {
+        let chatHref = entry.href ?? extraChats.first { $0.kind.rawValue == entry.field.rawValue }?.href
         let locked = locks && mine(entry)
         // VoiceOver: "<label>, only visible to you" for your own private entries.
         let privacy: (String) -> String = { label in locked ? L10n.AddContact.a11yOnlyYou(label: label) : label }
@@ -464,7 +467,7 @@ struct MessengerCirclesView: View {
                         .buttonStyle(.pressableFlat)
                         .accessibilityLabel(L10n.AddContact.a11yEditField(field: entry.field.label, value: entry.value))
                         .accessibilityIdentifier("private-edit-\(entry.field.rawValue)")
-                    } else if opensLinks ?? locks, let href = entry.href, let url = URL(string: href) {
+                    } else if opensLinks ?? locks, let href = chatHref, let url = URL(string: href) {
                         Button {
                             if let openMessenger, entry.field == .whatsapp || entry.field == .signal {
                                 openMessenger(href)

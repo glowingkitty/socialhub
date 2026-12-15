@@ -78,7 +78,7 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
   const canInvite = !!contact && imported && !linkedProfileId(contact)
     && !contact.accounts?.some((account) => account.kind === "socialhub-peer")
     && (!REAL_BACKEND || !!invites?.available());
-  const phone = record?.phone?.trim().replace(/[ ()-]/g, "").replace(/^00/, "+") ?? "";
+  const phone = record?.phone?.trim().replace(/[ ().-]/g, "").replace(/^00/, "+") ?? "";
   const international = /^\+[1-9]\d{6,14}$/.test(phone);
   const extraChats = [
     { field: "whatsapp", href: international ? `https://wa.me/${phone.slice(1)}` : "" },
@@ -176,6 +176,7 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
       <ul className="messenger-circles" data-component="PrivateMessengers">
         {entries.map((entry) => {
           const mine = !entry.shared;
+          const href = entry.href ?? (imported ? extraChats.find((target) => target.field === entry.field)?.href : undefined);
           return (
             <li key={entry.id} data-field={entry.field} data-private={mine || undefined} data-component="PrivateMessengers">
               {editing && mine ? (
@@ -183,9 +184,9 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
                   onClick={() => { setError(""); setForm({ field: entry.field, value: entry.profilePlatform || entry.field === "signal" ? entry.href ?? entry.value : entry.value, replacing: entry.id }); }} data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry)} />
                 </button>
-              ) : entry.href ? (
-                <a href={entry.href} target={entry.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
-                  onClick={(entry.field === "whatsapp" || entry.field === "signal") ? (event) => openChat(event, entry.href!) : undefined}
+              ) : href ? (
+                <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
+                  onClick={(entry.field === "whatsapp" || entry.field === "signal") ? (event) => openChat(event, href) : undefined}
                   aria-label={openLabel(entry)} title={entry.value} className="messenger-circle" data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry)} />
                 </a>
@@ -208,13 +209,13 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
           );
         })}
         {imported && !editing ? extraChats.filter(({ field, href }) =>
-          href && !entries.some((entry) => entry.field === field && entry.href)
+          href && !entries.some((entry) => entry.field === field)
         ).map(({ field, href }) => (
           <li key={field} data-field={field} data-private data-component="PrivateMessengers">
             <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
               aria-label={field === "sms" ? t("invites.sms") : fieldLabel(field)}
               onClick={(event) => openChat(event, href)} className="messenger-circle">
-              <PlatformIcon platform={field === "sms" ? "phone" : field} />
+              <PlatformIcon platform={field} />
             </a>
             <small>{field === "sms" ? t("invites.sms") : fieldLabel(field)}</small>
           </li>
