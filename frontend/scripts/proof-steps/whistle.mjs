@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
-export default async (page, { caption, checkpoint, armAudio }) => {
+export async function voiceWhistleProof(page, { caption, checkpoint, armAudio }) {
   const clip = process.env.SOCIALHUB_PROOF_SPEECH;
   if (!clip) throw new Error("SOCIALHUB_PROOF_SPEECH: the speech clip is missing (run through scripts/e2b.sh proof)");
   // Give the real first download a visible loading interval on fast sandbox connections.
@@ -35,6 +35,12 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   caption("The transcript highlights words as they are spoken.");
   await checkpoint("spoken-word");
   await voiceAudio();
+  return clip;
+}
+
+export default async (page, proof) => {
+  const { caption, checkpoint, armAudio } = proof;
+  const clip = await voiceWhistleProof(page, proof);
   const video = execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x304459:s=480x270:r=24",
     "-i", clip, "-shortest", "-codec:v", "libx264", "-pix_fmt", "yuv420p", "-codec:a", "aac",
     "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"]);
