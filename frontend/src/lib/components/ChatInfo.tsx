@@ -8,12 +8,13 @@ import { messageTime } from "#lib/message-presentation";
  * Links, each with its own empty state. Under Clear chat: Disappearing messages (6 Dec 2026). Group chats get the same page without Block.
  * Apple: `ChatInfoView.swift` (same order, wording and empty states).
  */
+import { friendlyError } from "#lib/backend/errors";
 import { useState, type KeyboardEvent } from "react";
 import { useStore } from "#lib/store";
-import { personById } from "#lib/demo";
+import { notify, personById } from "#lib/demo";
 import { chatAvatar } from "#lib/group-chats";
 import { chatMediaUrl, mediaClock } from "#lib/chat-media";
-import { chatInfoLinks, chatInfoItems, type ChatInfoTab, CHAT_INFO_TABS, CHAT_INFO_EMPTY } from "#lib/chat-info";
+import { chatInfoLinks, chatInfoItems, linksIn, type ChatInfoTab, CHAT_INFO_TABS, CHAT_INFO_EMPTY } from "#lib/chat-info";
 import type { Conversation, Message } from "#lib/types";
 import Icon from "./Icon";
 import { FileRow, Voice } from "./ChatFiles";
@@ -36,7 +37,8 @@ interface Props {
   blocked: boolean;
   onBack: () => void;
   onOpenProfile: () => void;
-  onOpenMedia: (message: Message, index: number) => void;
+  onOpenMedia: (message: Message, index: number, gallery?: Message[]) => void;
+  olderPage?: (before: string) => Promise<Message[]>;
   onClear: () => void;
   onBlock: () => Promise<void>;
   onUnblock: () => Promise<void>;
@@ -53,15 +55,31 @@ interface Props {
   onReadReceipts?: (on: boolean | null) => Promise<void>;
 }
 
-export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfile, onOpenMedia, onClear, onBlock, onUnblock, initialTab = "media", live = false, onDisappearing, onReadReceipts }: Props) {
+export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfile, onOpenMedia, olderPage, onClear, onBlock, onUnblock, initialTab = "media", live = false, onDisappearing, onReadReceipts }: Props) {
   useStore();
   useLanguage();
   const [tab, setTab] = useState<ChatInfoTab>(initialTab);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const first = chat.title.trim().split(/\s+/)[0] || chat.title;
-  const items = chatInfoItems(chat);
-  const links = chatInfoLinks(chat);
+  const [history, setHistory] = useState<{ before?: string; items: Message[]; end: boolean }>({ items: [], end: false });
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const gallery = history.items.length ? [...history.items, ...chat.messages] : chat.messages;
+  const sharedChat = history.items.length ? { ...chat, messages: gallery } : chat;
+  const items = chatInfoItems(sharedChat);
+  const links = chatInfoLinks(sharedChat);
+  async function loadOlder() {
+    const before = history.before ?? chat.messages[0]?.id;
+    if (!before || !olderPage || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const page = await olderPage(before);
+      const older = page.filter(message => message.media?.length || linksIn(message.text).length);
+      setHistory({ before: page[0]?.id, items: [...older, ...history.items], end: page.length < 40 });
+    } catch (error) {
+      notify(friendlyError(error, t("chats.messageUpdateError")));
+    } finally { setLoadingOlder(false); }
+  }
   const counts: Record<ChatInfoTab, number> = { media: items.media.length, files: items.files.length, voice: items.voice.length, links: links.length };
 
   function keys(event: KeyboardEvent<HTMLDivElement>) {
@@ -143,14 +161,14 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
             <ul className="ci-grid" aria-label={t("chats.a11yPhotosAndVideos")} data-component="ChatInfo">
               {items.media.map(({ message, index }) => {
                 return <ChatHistoryMedia key={`${message.id}:${index}`} chat={chat} message={message} index={index}
-                  open={() => onOpenMedia(message, index)} />;
+                  open={() => onOpenMedia(message, index, gallery)} />;
               })}
             </ul>
           ) : tab === "files" ? (
             <ul className="ci-list" aria-label={t("chats.infoTabFiles")} data-component="ChatInfo">
               {items.files.map(({ message, index }) => (
                 <li key={`${message.id}:${index}`} data-component="ChatInfo">
-                  <FileRow chat={chat} message={message} index={index} item={message.media![index]} onOpen={() => onOpenMedia(message, index)} />
+                  <FileRow chat={chat} message={message} index={index} item={message.media![index]} onOpen={() => onOpenMedia(message, index, gallery)} />
                   <small className="ci-meta" data-component="ChatInfo">{metaLine(message)}</small>
                 </li>
               ))}
@@ -180,6 +198,8 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
               ))}
             </ul>
           )}
+          {olderPage && !history.end && <button type="button" className="button outline" disabled={loadingOlder}
+            onClick={() => void loadOlder()}>{t("common.showMore")}</button>}
         </div>
       </div>
       {asking ? (

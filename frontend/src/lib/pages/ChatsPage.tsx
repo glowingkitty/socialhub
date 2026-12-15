@@ -200,7 +200,7 @@ export default function ChatsPage({
     disappearingPicker: false,
     groupInvite: false,
     // The full-screen viewer of a chat photo or video.
-    viewer: null as null | { messageId: string; index: number; once?: boolean },
+    viewer: null as null | { messageId: string; index: number; once?: boolean; gallery?: Message[] },
     reply: null as Message | null,
     checked: null as Message[] | null,
     textSelection: null as string | null,
@@ -922,11 +922,11 @@ export default function ChatsPage({
     if (panel || inShell) openPanel({ kind: "profile", id });
     else void goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }));
   }
-  function openMedia(message: Message, index: number) {
+  function openMedia(message: Message, index: number, gallery?: Message[]) {
     const chat = selected;
     if (!chat) return;
     const show = () => {
-      if (lastChatId.current === chat.id) state.viewer = { messageId: message.id, index, once: message.expiry?.policy.kind === "once" };
+      if (lastChatId.current === chat.id) state.viewer = { messageId: message.id, index, gallery, once: message.expiry?.policy.kind === "once" };
     };
     if (message.expiry?.status === "unopened") {
       void runMessageAction(chat, { kind: "open_media", message: message.id }).then(show, (error) => notify(friendlyError(error, t("chats.mediaUnavailable"))));
@@ -1359,7 +1359,7 @@ export default function ChatsPage({
           className={["sc-chatspage", "conversation"].filter(Boolean).join(" ")}
         >
           {selected && state.chatInfo ? (
-            <ChatInfo
+            <ChatInfo key={selected.id} olderPage={remoteChats?.page && selected.hasOlder ? before => remoteChats.page!(selected!.id, { before, limit: 40 }) : undefined}
               chat={selected}
               live={!!remoteChats && !selected.request}
               canBlock={!isGroup(selected)}
@@ -1375,7 +1375,7 @@ export default function ChatsPage({
                 if (panel || inShell) openPanel({ kind: "profile", id });
                 else void goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }));
               }}
-              onOpenMedia={(message, index) => openMedia(message, index)}
+              onOpenMedia={openMedia}
               onClear={() => (state.messageDialog = { kind: "clear", messages: [] })}
               onReadReceipts={remoteChats?.setReadReceipts ? async (on) => {
                 const scope = isGroup(selected!) ? "group" : "chat";
@@ -1950,7 +1950,7 @@ export default function ChatsPage({
         />
       ) : null}
       {selected && state.viewer ? (
-        <ChatMediaViewer chat={remoteChats?.page ? { ...selected, messages: timeline.rows } : selected} messageId={state.viewer.messageId} index={state.viewer.index} onClose={closeMedia} />
+        <ChatMediaViewer chat={remoteChats?.page ? { ...selected, messages: state.viewer.gallery ?? timeline.rows } : selected} messageId={state.viewer.messageId} index={state.viewer.index} onClose={closeMedia} />
       ) : null}
       {selected && state.messageDialog && <ChatMessageDialog
         kind={state.messageDialog.kind}

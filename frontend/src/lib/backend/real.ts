@@ -46,6 +46,7 @@ import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } fro
 import { createMediaUploads } from "./post-uploads";
 import { createSyncedDrafts } from "./post-drafts-real";
 import { clearChatList, loadChatList, saveChatList, sealedRecord, type CachedChat, type CachedPerson } from "./chat-list-cache";
+import type { PageQuery } from "./chat-page-store";
 import { chatReadAt, onReconnect } from "../offline";
 import { lastPreviewMessage } from "../message-summary";
 import { cachedMediaLoader, cancelFeedSave, clearFeed, FEED_AVATAR_LIMIT, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
@@ -134,7 +135,7 @@ export async function refreshContacts() {
   applyContacts(await core<CoreContact[]>("contacts"));
 }
 const AUTHOR_PREFIX = "acct:";
-const personId = (id: string) => id === session.status?.account?.id ? "me" : AUTHOR_PREFIX + id;
+const personId = (id: string) => id === (session.status?.account?.id ?? cachedAccount) ? "me" : AUTHOR_PREFIX + id;
 
 /**
  * A connection's private name (how they introduce themselves), else the username they sent
@@ -1352,7 +1353,7 @@ async function maintainAll(ids: string[]) {
       const now = Date.now();
       if (now - (lastChatMaintenance.get(id) ?? 0) < 600_000) continue;
       lastChatMaintenance.set(id, now);
-      const result = await core<{ changed?: boolean }>("group_maintain", { id }).catch(() => null);
+      const result = await core<{ changed?: boolean }>("group_maintain", { id, limit: 40 }).catch(() => null);
       if (result?.changed) added = true;
     }
     // A device was just added: a new device has more key packages by the next minute, so every
@@ -1428,7 +1429,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
     ...(message.created_at ? { sentAt: message.created_at } : {}),
     ...(message.expires_at ? { expiresAt: message.expires_at } : {}),
     ...(message.sticker && (ownSticker(message.sticker) ?? stickerById(message.sticker.id)) ? { sticker: ownSticker(message.sticker) ?? stickerById(message.sticker.id) } : {}),
-    ...(message.call ? { call: { media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === session.status?.account?.id, ...(message.call.group === true ? { group: true } : {}) } } : {}),
+    ...(message.call ? { call: { media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === (session.status?.account?.id ?? cachedAccount), ...(message.call.group === true ? { group: true } : {}) } } : {}),
     ...(message.call_transcript ? {
       callTranscript: {
         media: message.call_transcript.media,
@@ -1453,11 +1454,53 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
 /** Chats whose history this tab already showed from the encrypted journal (docs/specs/offline.md). */
 const locallyReadChats = new Set<string>();
 
+let readerEpoch = 0;
+let pageReader: Worker | undefined;
+const reads = new Map<number, (rows: ChatMessage[] | null) => void>();
+
+function closePageReader() {
+  readerEpoch = 0;
+  pageReader?.terminate();
+  pageReader = undefined;
+  for (const resolve of reads.values()) resolve(null);
+  reads.clear();
+}
+
+function readPageFromDevice(account: string, query: PageQuery, epoch: number) {
+  if (!pageReader) {
+    pageReader = new Worker(new URL("./chat-page.worker.ts", import.meta.url), { type: "module", name: "socialhub-chat-pages" });
+    pageReader.onmessage = (event: MessageEvent<{ id: number; rows: ChatMessage[] | null }>) => {
+      reads.get(event.data.id)?.(event.data.rows);
+      reads.delete(event.data.id);
+    };
+    pageReader.onerror = closePageReader;
+  }
+  const id = nextId++;
+  return new Promise<ChatMessage[] | null>(resolve => {
+    reads.set(id, resolve);
+    pageReader!.postMessage({ id, account, query, epoch, apiUrl: API_URL });
+  });
+}
+
+async function localMessagePage(query: PageQuery): Promise<ChatMessage[]> {
+  const account = cacheAccount() ?? cachedAccount;
+  const epoch = readerEpoch;
+  if (account && epoch) {
+    const rows = await readPageFromDevice(account, query, epoch);
+    if (readerEpoch !== epoch || account !== (cacheAccount() ?? cachedAccount)) return [];
+    if (rows !== null) {
+      performance.mark("socialhub:chat-page:device");
+      return rows;
+    }
+  }
+  return core<ChatMessage[]>("chat_messages", { ...query, local: true });
+}
+
 /** The history this device already decrypted, without the network: at once and offline. */
 async function readLocalChat(chat: Conversation) {
   if (loadedChats.has(chat.id) || locallyReadChats.has(chat.id)) return;
   locallyReadChats.add(chat.id);
-  const list = await core<ChatMessage[]>("chat_messages", { id: chat.id, local: true, limit: 40 }).catch(() => [] as ChatMessage[]);
+  const list = await localMessagePage({ id: chat.id, limit: 40 }).catch(() => [] as ChatMessage[]);
   if (!list.length || loadedChats.has(chat.id)) return;
   chat.hasOlder = list.length === 40;
   const sending = chat.messages.filter((message) => message.upload);
@@ -1472,7 +1515,7 @@ async function readChat(id: string) {
   const now = Date.now();
   if (now - (lastChatMaintenance.get(id) ?? 0) >= 30_000) {
     lastChatMaintenance.set(id, now);
-    await core("group_maintain", { id }).catch(() => {});
+    await core("group_maintain", { id, limit: 40 }).catch(() => {});
     // A newly signed-in device can read a direct chat but only send once it has been added
     // (Marco's "Not sent · Retry", 5 Dec 2026): the chat says so.
     if (!chat.group) {
@@ -1512,7 +1555,7 @@ async function readChat(id: string) {
   }
   // Disappearing messages: the chat's setting (first load, or after a change line).
   if (!loadedChats.has(id) || messages.some((message) => message.system?.type === "timer" && !known.some((old) => old.id === message.id)))
-    await readDisappearing(id).catch(() => {});
+    await readDisappearing(id, true).catch(() => {});
   loadedChats.add(id);
   await readReceipts(chat).catch(() => {});
   // The sync just opened the other person's record: their rough last seen (one-to-one only).
@@ -1567,10 +1610,10 @@ async function readReceipts(chat: Conversation) {
 }
 
 /** Disappearing messages (docs/specs/disappearing-messages.md): the setting from the core. */
-async function readDisappearing(id: string) {
+async function readDisappearing(id: string, local = false) {
   const chat = demo.conversations.find((entry) => entry.id === id);
   if (!chat) return;
-  const timer = await core<{ seconds: number; can_change: boolean }>("chat_disappearing", { chat: id });
+  const timer = await core<{ seconds: number; can_change: boolean }>("chat_disappearing", { chat: id, local });
   if ((chat.disappearing ?? 0) !== timer.seconds) chat.disappearing = timer.seconds || undefined;
   if (chat.disappearingCanChange !== timer.can_change) chat.disappearingCanChange = timer.can_change;
 }
@@ -2052,7 +2095,7 @@ const socialSource = {
       const chat = demo.conversations.find((entry) => entry.id === id);
       if (join_requests && Date.now() - (lastJoinPass.get(id) ?? 0) >= 4000) {
         lastJoinPass.set(id, Date.now());
-        void core("group_maintain", { id }).then(() => refreshGroup(id)).catch(() => {});
+        void core("group_maintain", { id, limit: 40 }).then(() => refreshGroup(id)).catch(() => {});
         // Admins see who asks (Accept / Decline in the chat).
         if (chat?.group?.admins.includes("me")) void refreshJoinRequests(id).catch(() => {});
       } else if (!join_requests && joinRequests.get(id)?.length) {
@@ -2080,6 +2123,7 @@ const socialSource = {
 /** Sign out and clear this browser completely: the device key, the journal, the local username,
  * consent record, preferences and every other SocialHub storage (owner decision 28 Nov 2026). */
 export async function signOut() {
+  closePageReader();
   // This browser stops getting the account's reminders.
   await dropPush(reminders).catch(() => {});
   reminderWakes = {};
@@ -3075,7 +3119,7 @@ const realBackend: Backend = {
     async page(id, query) {
       const chat = demo.conversations.find(entry => entry.id === id);
       if (!chat) return [];
-      const list = await core<ChatMessage[]>("chat_messages", { id, local: true, ...query });
+      const list = await localMessagePage({ id, ...query });
       return chatMessagesFrom(list, chat);
     },
     async shareSummary(chatId, summary) {
@@ -3223,6 +3267,7 @@ let deletePasskey: Options | null = null;
 let wiping = false;
 /** Stop the core so its databases can be deleted. */
 export function stopCore() {
+  closePageReader();
   stopSyncLoop();
   forgetProfileImages();
   void clearOwnPhotos();
@@ -3468,11 +3513,12 @@ async function initializeRealBackend() {
     return new Blob([buffer]);
   });
   worker = new Worker(new URL("./core.worker.ts", import.meta.url), { type: "module", name: "socialhub-core" });
-  worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string; fields?: number[] }>) => {
+  worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string; epoch?: number; fields?: number[] }>) => {
     if (event.data.event === "diagnostic-request") {
       if (event.data.fields) record(events.request, ...event.data.fields);
       return;
     }
+    if (event.data.event === "reader_epoch") { readerEpoch = event.data.epoch ?? 0; return; }
     if (event.data.event === "owner") return void (holdsLock = true);
     if (event.data.event === "passive") return becomePassive();
     const w = waiting.get(event.data.id);
@@ -3754,6 +3800,7 @@ if (typeof BroadcastChannel !== "undefined") {
 
 /** The worker handed the device to another tab: stop background work and go passive. */
 function becomePassive() {
+  closePageReader();
   holdsLock = false;
   saverStop?.();
   forgetProfileImages();
