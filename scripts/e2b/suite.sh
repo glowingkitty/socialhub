@@ -105,12 +105,20 @@ run_suite() {
       step "unit specs"; (pn exec playwright test tests/unit --project=phone --reporter=list)
       step "production build"; pn build
       step "web model policy"; (cd frontend && node scripts/check-web-models.mjs) ;;
-    chat-window)
+    chat-window|chat-window-core)
+      local spec=tests/flows/long-chat-window.spec.ts
+      if [[ "$name" == chat-window-core ]]; then
+        rust_toolchain; wasm_bindgen
+        cargo build --locked -p socialhub-client-core --example long_chat_journal
+        scripts/build-web-core.sh
+        export VITE_BACKEND_MODE=real VITE_SOCIALHUB_API_URL=http://localhost:8017 SH_CHAT_ENCRYPTED=1
+        spec=tests/quality/encrypted-chat-window.spec.ts
+      fi
       browsers chromium
       step "Production chat window benchmark"
       pn build
       local result=0
-      SH_CHAT_BENCH_BUILD=1 pn exec playwright test tests/flows/long-chat-window.spec.ts \
+      SH_CHAT_BENCH_BUILD=1 pn exec playwright test "$spec" \
         --project=phone --workers=1 --retries=0 --reporter=list "$@" || result=$?
       if [[ "${SOCIALHUB_EXPORT_PROOF:-}" == 1 ]]; then
         mkdir -p .e2b-out

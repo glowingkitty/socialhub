@@ -28,6 +28,7 @@
 #                         --proof-dir DIR brings the screenshots and videos back
 #   shell -- <command>    with --proof-dir DIR, files the command writes to $SOCIALHUB_OUT
 #                         come back (rendered PDFs, images)
+#   chat-window-core     encrypted 10k device journal in the production WASM build, offline
 #   chat-window          production bundle, 10k mixed rows, latency/heap and stable scrolling
 #   bench [chat_list [RTT_MS]]  scale + media benchmarks (release) and WASM benchmarks; or one scenario
 #   all                   frontend, playwright, motion, rust-lint, rust-test, web-core (not bench)
@@ -82,7 +83,7 @@ if [[ -n "$relay_only" ]]; then
   command=(env SOCIALHUB_CHAT_RELAY_EARLY_DELETE=true "${command[@]}")
 fi
 if [[ -n "$proof_dir" ]]; then
-  [[ "$suite" =~ ^(web-core|proof|shell|chat-window)$ ]] || { echo "e2b: --proof-dir requires web-core, proof, shell or chat-window" >&2; exit 2; }
+  [[ "$suite" =~ ^(web-core|proof|shell|chat-window|chat-window-core)$ ]] || { echo "e2b: --proof-dir requires web-core, proof, shell or chat-window" >&2; exit 2; }
   mkdir -p -- "$proof_dir"
   proof_data="$(mktemp)"
   trap 'rm -f -- "$proof_data"' EXIT
