@@ -1040,7 +1040,7 @@ export default function ChatsPage({
   // Without an unread divider opening a chat shows the newest message; a new message keeps you there when
   // you were already there or sent it. Reading older messages is never interrupted by a jump
   // (a sync that adds or replaces messages while you scroll back).
-  const stick = useRef({ id: "", count: 0, first: "", fromBottom: 0 });
+  const stick = useRef({ id: "", count: 0, last: "", fromBottom: 0, atBottom: true, anchor: undefined as ReturnType<typeof readingPosition> });
   useLayoutEffect(() => {
     const list = refs.messagesElement;
     if (!list) return;
@@ -1056,9 +1056,10 @@ export default function ChatsPage({
       const delta = list.scrollTop - previousTop;
       previousTop = list.scrollTop;
       measure();
+      stick.current.atBottom = !timeline.newer && stick.current.fromBottom - list.clientHeight <= 2;
+      stick.current.anchor = readingPosition(list);
       if (panel && chatId) chatScrolls.set(chatId, {
-        top: list.scrollTop, atBottom: !timeline.newer && stick.current.fromBottom - list.clientHeight <= 2,
-        anchor: readingPosition(list),
+        top: list.scrollTop, atBottom: stick.current.atBottom, anchor: stick.current.anchor,
       });
       const threshold = Math.min(360, list.clientHeight * 0.6);
       if (delta < 0 && timeline.older && list.scrollTop < threshold) {
@@ -1080,9 +1081,11 @@ export default function ChatsPage({
     if (!list || !selected || state.chatInfo) return;
     const { id, messages } = selected;
     const opened = stick.current.id !== id;
-    const nearBottom = list.scrollHeight - list.clientHeight - list.scrollTop < 120;
+    const last = messages.at(-1);
+    const changedTail = !!last && last.id !== stick.current.last;
     const grew = messages.length > stick.current.count;
-    stick.current = { ...stick.current, id, count: messages.length };
+    stick.current = { ...stick.current, id, count: messages.length, last: last?.id ?? "" };
+    if (opened) { stick.current.atBottom = true; stick.current.anchor = undefined; }
     const saved = opened && panel && history.state?.tabPaneOwner ? chatScrolls.get(id) : undefined;
     if (opened) resumedChat.current = saved ? id : undefined;
     if (saved) {
@@ -1103,9 +1106,14 @@ export default function ChatsPage({
       void timeline.reveal(firstUnread, 12).catch(() => {});
       return;
     }
-    if (!timeline.newer && !playingMessage && (opened || (grew && (nearBottom || messages.at(-1)?.authorId === "me"))))
-      list.scrollTop = list.scrollHeight;
-  }, [chatId, panel, selected?.messages.length, firstUnread, state.chatInfo]);
+    if (playingMessage || targetMessage) return;
+    if (changedTail && !opened && last?.authorId === "me" && last.upload) timeline.latest();
+    else if (!timeline.newer && (opened || ((grew || changedTail) && stick.current.atBottom))) list.scrollTop = list.scrollHeight;
+    else if (!opened && (grew || changedTail) && stick.current.anchor) {
+      const { id, offset } = stick.current.anchor;
+      void timeline.reveal(id, offset).catch(() => {});
+    }
+  }, [chatId, panel, selected?.messages.length, selected?.messages.at(-1)?.id, firstUnread, state.chatInfo]);
 
   useLayoutEffect(() => {
     if (!playingMessage || state.chatInfo) return;

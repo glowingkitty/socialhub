@@ -37,7 +37,7 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
   const first = Math.min(tail, current?.first ?? tail);
   const rows = current?.rows ?? chat?.messages.slice(first, first + size) ?? [];
   const older = current?.rows ? current.older : first > 0 || !!chat?.hasOlder;
-  const newer = current?.rows ? current.newer : first < tail;
+  const newer = current?.rows ? current.newer || current.rows.at(-1)?.id !== chat?.messages.at(-1)?.id : first < tail;
   useLayoutEffect(() => {
     generation.current++;
     busy.current = false;
@@ -126,7 +126,7 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
       // The user may have reversed direction while a local page was being decrypted.
       if (anchor && !nextRows.some(message => message.id === anchor.id)) return;
       position.current = anchor;
-      setPage(next);
+      setPage(!back && next.rows?.at(-1)?.id === chat.messages.at(-1)?.id ? undefined : next);
     } finally {
       clearTimeout(timer);
       if (token === generation.current) {
