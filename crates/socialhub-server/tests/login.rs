@@ -382,3 +382,178 @@ fn recovery_key_login_releases_only_the_recovery_wrapper_and_rotates_the_key() {
         "email_code"
     );
 }
+
+#[test]
+fn recovery_email_codes_are_purpose_bound_even_without_a_recovery_key() {
+    let s = System::configured(|settings| settings.allow_development_fixtures = false);
+    let mut owner = s.user("recover_scoped", false);
+    let who = address(&owner);
+    let mut fresh = s.client();
+    let request = |client: &mut Sdk, email: &str| {
+        client
+            .post_json("/auth/recovery/email-code", json!({"email":email}))
+            .unwrap()["verification_id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let known = request(&mut fresh, &who);
+    let unknown = request(&mut fresh, &email(&s, "recover_unknown"));
+    assert_eq!(known.len(), unknown.len());
+    let code = mailbox_code(&known);
+    fail(
+        fresh.fetch_key_material(&who, &known, &code),
+        "no_recovery_key",
+    );
+
+    owner.create_recovery_key().unwrap();
+    let reauth_id = owner
+        .post_json("/me/security/reauth/email-code", json!({}))
+        .unwrap()["verification_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    fail(
+        fresh.fetch_key_material(&who, &reauth_id, &mailbox_code(&reauth_id)),
+        "invalid_verification",
+    );
+    let recovery_id = request(&mut fresh, &who);
+    let recovery_code = mailbox_code(&recovery_id);
+    fail(
+        owner.post_json(
+            "/me/security/reauth",
+            json!({"method":"email","verification_id":recovery_id,"code":recovery_code}),
+        ),
+        "invalid_verification",
+    );
+    let material = fresh
+        .fetch_key_material(&who, &recovery_id, &recovery_code)
+        .unwrap();
+    assert!(material["bundle"]["recovery_wrapper"].is_object());
+    assert!(material["bundle"]["master_wrapper"].is_null());
+    fail(
+        fresh.fetch_key_material(&who, &recovery_id, &recovery_code),
+        "invalid_verification",
+    );
+}
+
+#[test]
+fn backup_code_requires_email_preserves_the_master_and_is_consumed_on_reset() {
+    let s = System::configured(|settings| settings.allow_development_fixtures = false);
+    let mut owner = s.user("backup_reset", false);
+    let email = address(&owner);
+    let mut peer = s.user("backup_chat_peer", false);
+    connect(&mut owner, &mut peer);
+    owner.publish_device().unwrap();
+    peer.publish_device().unwrap();
+    let chat = owner.create_chat(&[id(&peer.account)]).unwrap();
+    owner
+        .send_chat(&chat, "Encrypted before password reset")
+        .unwrap();
+
+    let codes = owner.replace_backup_codes().unwrap();
+    let code = codes["codes"][0].as_str().unwrap();
+    assert_eq!(owner.backup_code_count().unwrap()["count"], 5);
+    let verification = |client: &mut Sdk| {
+        let issued = client
+            .post_json("/auth/recovery/email-code", json!({"email":email}))
+            .unwrap();
+        let id = issued["verification_id"].as_str().unwrap().to_owned();
+        let code = mailbox_code(&id);
+        (id, code)
+    };
+
+    let mut fresh = s.client();
+    let (vid, email_code) = verification(&mut fresh);
+    fail(
+        fresh.recover_with_backup_code(&email, &vid, "000000x", code, "new private password 2026"),
+        "invalid_request",
+    );
+    fail(
+        fresh.fetch_key_material(&email, &vid, &email_code),
+        "no_recovery_key",
+    );
+
+    // A purpose-bound fresh email code and the independent saved code authorize the reset.
+    let (vid, email_code) = verification(&mut fresh);
+    fresh
+        .recover_with_backup_code(&email, &vid, &email_code, code, "new private password 2026")
+        .unwrap();
+    assert_eq!(fresh.master, owner.master);
+    assert_eq!(
+        messages(&mut fresh, &chat),
+        ["Encrypted before password reset"]
+    );
+    assert_eq!(
+        fresh.bundle["auth_public_key"],
+        owner.bundle["auth_public_key"]
+    );
+    assert_eq!(fresh.backup_code_count().unwrap()["count"], 4);
+
+    let (vid, email_code) = verification(&mut fresh);
+    fail(
+        s.client().recover_with_backup_code(
+            &email,
+            &vid,
+            &email_code,
+            code,
+            "different private password 2026",
+        ),
+        "invalid_backup_code",
+    );
+    let next = fresh.replace_backup_codes().unwrap();
+    assert_eq!(next["count"], 5);
+    let old_unused = codes["codes"][1].as_str().unwrap();
+    fail(
+        s.client().recover_with_backup_code(
+            &email,
+            &vid,
+            &email_code,
+            old_unused,
+            "different private password 2026",
+        ),
+        "invalid_backup_code",
+    );
+    assert_eq!(
+        s.client()
+            .password_login(&email, "new private password 2026")
+            .unwrap()["step"],
+        "email_code"
+    );
+}
+
+#[test]
+fn email_and_totp_reset_the_password_on_a_device_that_holds_the_master() {
+    let s = System::configured(|settings| settings.allow_development_fixtures = false);
+    let mut owner = s.user("totp_reset", false);
+    let email = address(&owner);
+    let pending = owner.authenticator_start().unwrap();
+    let secret = pending["secret"].as_str().unwrap();
+    owner.authenticator_confirm(&totp(secret, 0)).unwrap();
+    let master = owner.master.clone();
+    let sent = owner
+        .post_json("/auth/recovery/email-code", json!({"email":email}))
+        .unwrap();
+    let id = sent["verification_id"].as_str().unwrap();
+    let code = mailbox_code(id);
+    let mut anon = s.client();
+    fail(
+        anon.post_json(
+            "/me/security/recover-authenticator",
+            json!({"verification_id":id,"code":code,"authenticator_code":totp(secret, 1)}),
+        ),
+        "authentication_required",
+    );
+    fail(
+        owner.recover_with_authenticator(id, &code, "invalid", "updated password via totp"),
+        "invalid_authenticator_code",
+    );
+    owner
+        .recover_with_authenticator(id, &code, &totp(secret, 1), "updated password via totp")
+        .unwrap();
+    assert_eq!(owner.master, master);
+    fail(
+        owner.recover_with_authenticator(id, &code, &totp(secret, 1), "a different new password"),
+        "invalid_verification",
+    );
+}

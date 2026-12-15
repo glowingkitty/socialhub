@@ -8,9 +8,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import PasswordStrength, { passwordProblem } from "./PasswordStrength";
 import Modal from "#lib/Modal";
+import { Recover } from "#lib/backend/AccountGate";
 import { notify } from "#lib/demo";
 import { useStore } from "#lib/store";
-import type { AccountProtection, ReauthOptions, ReauthProof, SecurityBackend, SecurityDevice } from "#lib/backend/types";
+import type { AccountProtection, ReauthOptions, ReauthProof, SecurityBackend, SecurityDevice, SecurityPasskey } from "#lib/backend/types";
 import { PROTECTION_COPY, ProtectionSummary, RecoveryKeySave, SecondFactorChoice } from "./AccountProtection";
 import { appLock, disableAppLock, enableAppLock, LOCK_AFTER, setLockAfter, DEFAULT_LOCK_AFTER } from "#lib/app-lock";
 import { t } from "#lib/i18n";
@@ -78,6 +79,7 @@ export function securityError(error: unknown): string {
   const text = String((error as Error)?.message ?? error);
   if (text.includes("invalid_verification")) return t("settings.errorInvalidCode");
   if (text.includes("invalid_authenticator_code")) return t("settings.errorAuthenticatorCode");
+  if (text.includes("last_passkey")) return t("settings.lastPasskeyError");
   if (text.includes("passkey_cancelled")) return t("settings.errorPasskeyCancelled");
   if (text.includes("too_many_attempts")) return t("settings.errorTooManyAttempts");
   if (text.includes("reauthentication_required")) return t("settings.errorConfirmFirst");
@@ -163,6 +165,10 @@ type Dialog =
   | { kind: "sign-out"; device: SecurityDevice }
   | { kind: "sign-out-others" }
   | { kind: "password" }
+  | { kind: "authenticator-reset"; email: string }
+  | { kind: "backup-replace" }
+  | { kind: "backup-codes"; codes: string[] }
+  | { kind: "passkey-rename" | "passkey-remove"; key: SecurityPasskey; label: string }
   | { kind: "recovery-key"; key: string }
   | null;
 
@@ -174,6 +180,8 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
   const mode = security?.mode() ?? "guest";
   const account = mode !== "guest" && !!security;
   const [devices, setDevices] = useState<SecurityDevice[] | null>(null);
+  const [passkeys, setPasskeys] = useState<SecurityPasskey[]>([]);
+  const [backupCount, setBackupCount] = useState<number | null>(null);
   const [recovery, setRecovery] = useState<boolean | null>(null);
   const [protection, setProtection] = useState<AccountProtection | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -185,7 +193,11 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
   async function refresh() {
     if (!account) return;
     try {
-      const [list, hasKey, state] = await Promise.all([security!.devices(), security!.recoveryKey(), security!.protection()]);
+      const [list, hasKey, state, keys, count] = await Promise.all([
+        security!.devices(), security!.recoveryKey(), security!.protection(), security!.passkeys(), security!.backupCodeCount(),
+      ]);
+      setBackupCount(count);
+      setPasskeys(keys);
       setDevices(list);
       setRecovery(hasKey);
       setProtection(state);
@@ -207,6 +219,15 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function generateBackupCodes() {
+    setDialog(null);
+    void guarded(async () => {
+      const codes = await security!.replaceBackupCodes();
+      setBackupCount(codes.length);
+      setDialog({ kind: "backup-codes", codes });
+    });
   }
 
   const others = devices?.filter((device) => !device.current) ?? [];
@@ -249,7 +270,27 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
               notify(t("settings.securityPasskeyAdded"));
               await refresh();
             })}>{COPY.addPasskey}</button>
+            {mode === "account" && protection?.authenticatorEnrolled && protection.email ? (
+              <button type="button" className="button outline" disabled={busy}
+                onClick={() => setDialog({ kind: "authenticator-reset", email: protection.email! })}>
+                {t("onboarding.resetWithAuthenticator")}
+              </button>
+            ) : null}
           </div>
+          {passkeys.length ? <ul className="security-devices">
+            {passkeys.map((key, index) => {
+              const label = key.name ?? t("settings.passkeyDefault", { number: String(index + 1) });
+              return <li key={key.id}>
+                <span className="name">{label}</span>
+                <div className="security-actions">
+                  <button type="button" className="button outline" disabled={busy}
+                    onClick={() => setDialog({ kind: "passkey-rename", key, label })}>{t("settings.passkeyRename")}</button>
+                  <button type="button" className="button outline" disabled={busy}
+                    onClick={() => setDialog({ kind: "passkey-remove", key, label })}>{t("settings.passkeyRemove")}</button>
+                </div>
+              </li>;
+            })}
+          </ul> : null}
         </section>
         <SecondFactorChoice security={security!} protection={protection} run={guarded} onChanged={refresh} />
         <section aria-labelledby="security-recovery-title">
@@ -268,6 +309,15 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
               notify(COPY.recoveryRemoved);
             })}>{COPY.recoveryRemove}</button> : null}
           </div>
+        </section>
+        <section aria-labelledby="security-backup-title">
+          <h3 id="security-backup-title">{t("settings.backupCodesTitle")}</h3>
+          <p className="note">{t("settings.backupCodesNote")}</p>
+          {backupCount !== null ? <p className="note">{t("settings.backupCodesRemaining", { count: backupCount })}</p> : null}
+          <button type="button" className="button outline" disabled={busy || backupCount === null}
+            onClick={() => backupCount ? setDialog({ kind: "backup-replace" }) : generateBackupCodes()}>
+            {t(backupCount ? "settings.backupCodesReplace" : "settings.backupCodesCreate")}
+          </button>
         </section>
         <section aria-labelledby="security-alerts-title">
           <h3 id="security-alerts-title">{COPY.alertsTitle}</h3>
@@ -297,6 +347,47 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
           </div>
         </Modal>
       ) : null}
+      {dialog?.kind === "backup-replace" ? (
+        <Modal className="privacy-dialog" aria-label={t("settings.backupCodesReplace")} onClose={() => setDialog(null)}>
+          <h2>{t("settings.backupCodesReplace")}</h2>
+          <p>{t("settings.backupCodesReplaceNote")}</p>
+          <div className="privacy-actions">
+            <button type="button" className="button outline" onClick={() => setDialog(null)}>{t("common.cancel")}</button>
+            <button type="button" className="button primary" onClick={generateBackupCodes}>{t("settings.backupCodesReplace")}</button>
+          </div>
+        </Modal>
+      ) : null}
+      {dialog?.kind === "backup-codes" ? (
+        <Modal className="privacy-dialog" aria-label={t("settings.backupCodesSave")} onClose={() => setDialog(null)}>
+          <h2>{t("settings.backupCodesSave")}</h2>
+          <p>{t("settings.backupCodesShownOnce")}</p>
+          <ul className="security-backup-codes">{dialog.codes.map((code) => <li key={code}><code>{code}</code></li>)}</ul>
+          <div className="privacy-actions">
+            <button type="button" className="button outline" onClick={() => {
+              void navigator.clipboard.writeText(dialog.codes.join("\n")).catch(() => setStatus(t("common.errorGeneric")));
+            }}>{t("common.copy")}</button>
+            <button type="button" className="button primary" onClick={() => setDialog(null)}>{t("common.done")}</button>
+          </div>
+        </Modal>
+      ) : null}
+      {dialog?.kind === "passkey-rename" || dialog?.kind === "passkey-remove" ? (
+        <PasskeyDialog key={dialog.key.id} rename={dialog.kind === "passkey-rename"}
+          label={dialog.label} onClose={() => setDialog(null)} onSubmit={(name) => {
+            const target = dialog;
+            setDialog(null);
+            void guarded(async () => {
+              if (target.kind === "passkey-rename") await security!.renamePasskey(target.key.id, name);
+              else await security!.removePasskey(target.key.id);
+              await refresh();
+            });
+          }} />
+      ) : null}
+      {dialog?.kind === "authenticator-reset" ? (
+        <Modal className="privacy-dialog" aria-label={t("onboarding.resetWithAuthenticator")} onClose={() => setDialog(null)}>
+          <h2>{t("onboarding.resetWithAuthenticator")}</h2>
+          <Recover authenticatorOnly initialEmail={dialog.email} onBack={() => setDialog(null)} />
+        </Modal>
+      ) : null}
       {dialog?.kind === "password" ? (
         <PasswordDialog onClose={() => setDialog(null)} onSave={(password) => {
           setDialog(null);
@@ -320,6 +411,30 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
         }} />
       ) : null}
     </div>
+  );
+}
+
+function PasskeyDialog({ rename, label, onSubmit, onClose }: {
+  rename: boolean; label: string; onSubmit: (name: string) => void; onClose: () => void;
+}) {
+  const [name, setName] = useState(label);
+  const title = t(rename ? "settings.passkeyRename" : "settings.passkeyRemove");
+  return (
+    <Modal className="privacy-dialog" aria-label={title} onClose={onClose}>
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        if (!rename || name.trim()) onSubmit(name.trim());
+      }}>
+        <h2>{title}</h2>
+        {rename ? <label className="privacy-field">{t("settings.passkeyName")}
+          <input value={name} onChange={(event) => setName(event.target.value)} maxLength={64} required />
+        </label> : <><p>{label}</p><p>{t("settings.passkeyRemoveNote")}</p></>}
+        <div className="privacy-actions">
+          <button type="button" className="button outline" onClick={onClose}>{t("common.cancel")}</button>
+          <button type="submit" className={rename ? "button primary" : "button danger"} disabled={rename && !name.trim()}>{title}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

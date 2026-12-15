@@ -72,7 +72,7 @@ test('the device list, signing out another browser, and credential changes', asy
     const requested = Date.now();
     await form.getByRole('button', { name: 'Send code' }).click();
     await form.getByLabel('Code from the email').fill(await mailCode(a.email, requested));
-    await form.getByLabel('Recovery key', { exact: true }).fill(text);
+    await form.getByLabel('Recovery key or backup code', { exact: true }).fill(text);
     await form.getByLabel('New password', { exact: true }).fill('Password123!');
     await form.getByLabel('Confirm password', { exact: true }).fill('Correct the mismatch');
     await form.getByRole('button', { name: 'Recover account' }).click();

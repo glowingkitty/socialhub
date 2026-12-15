@@ -40,6 +40,8 @@ final class NotificationAskFlow {
     private(set) var state: NotificationAsk.State
     private(set) var permission: NotificationAsk.Permission = .default
     private(set) var shown: NotificationAskShown?
+    private(set) var lastShownAt: Date?
+    private static let lastShownKey = "socialhub.notificationAsk.lastShown"
 
     /// The chat list banner (spec "Chats banner").
     var bannerVisible: Bool { active && NotificationAsk.banner(permission: permission, state: state) }
@@ -67,6 +69,7 @@ final class NotificationAskFlow {
         } else {
             active = true
             state = NotificationAsk.load()
+            lastShownAt = UserDefaults.standard.object(forKey: Self.lastShownKey) as? Date
         }
     }
 
@@ -117,6 +120,9 @@ final class NotificationAskFlow {
             let decision = NotificationAsk.decide(moment: moment, permission: permission, state: state)
             guard let card = decision.card, let primary = decision.primary else { return }
             update(decision.state)
+            let now = Date()
+            lastShownAt = now
+            if !testing { UserDefaults.standard.set(now, forKey: Self.lastShownKey) }
             shown = NotificationAskShown(moment: moment, card: card, primary: primary,
                                          title: NotificationAsk.title(moment, chatTitle: chatTitle),
                                          body: NotificationAsk.body(moment, card: card))

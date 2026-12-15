@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
-import { account, addContact, cliDevice, enrollAuthenticator, expectContact, logIn, opened, openGuestLogin, signUp, signedIn, openAccount } from './backend';
+import { openSettings } from '../settings';
+import { account, addContact, cliDevice, enrollAuthenticator, mailCode, expectContact, logIn, opened, openGuestLogin, signUp, signedIn, openAccount } from './backend';
 
 test('add a passkey, sign out, log in with it (PRF unlocks the account)', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'virtual authenticator with PRF is a Chromium DevTools feature');
@@ -58,6 +59,43 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   expect(assertions).toBe(2);
   expect(bodies.some((body) => body.includes('clientExtensionResults'))).toBe(false);
   await expectContact(page, 'Fia Holm');
+
+  await openAccount(page);
+  await sheet.getByRole('button', { name: 'Sign out' }).click();
+  await openGuestLogin(page);
+  await page.getByText('Forgot your password?', { exact: true }).click();
+  const recovery = page.getByRole('form', { name: 'Recover your account' });
+  await recovery.getByLabel('Email', { exact: true }).fill(a.email);
+  const started = Date.now();
+  await recovery.getByRole('button', { name: 'Send code', exact: true }).click();
+  await recovery.getByLabel('Code from the email').fill(await mailCode(a.email, started));
+  await recovery.getByLabel('New password', { exact: true }).fill('a passkey-recovered password 42');
+  await recovery.getByLabel('Confirm password').fill('a passkey-recovered password 42');
+  await recovery.getByRole('button', { name: 'Reset with a passkey' }).click();
+  await signedIn(page, a);
+  await expectContact(page, 'Fia Holm');
+
+  const security = await openSettings(page, 'Security');
+  await security.getByRole('button', { name: 'Rename passkey' }).click();
+  const rename = page.getByRole('dialog', { name: 'Rename passkey' });
+  await rename.getByLabel('Passkey name').fill('Travel key');
+  await rename.getByRole('button', { name: 'Rename passkey' }).click();
+  await expect(security.getByText('Travel key', { exact: true })).toBeVisible();
+  expect(bodies.some((body) => body.includes('Travel key'))).toBe(false);
+
+  await security.getByRole('button', { name: 'Remove passkey' }).click();
+  const remove = page.getByRole('dialog', { name: 'Remove passkey' });
+  await remove.getByRole('button', { name: 'Remove passkey' }).click();
+  await expect(security.getByText('Travel key', { exact: true })).toHaveCount(0);
+
+  await page.goto('/#people');
+  await openAccount(page);
+  await sheet.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('dialog', { name: 'Before you sign out' }).getByRole('button', { name: 'Sign out anyway' }).click();
+  await openGuestLogin(page);
+  await form.getByRole('button', { name: 'Log in with a passkey' }).click();
+  await expect(form.getByRole('alert')).toBeVisible();
+
 });
 
 test('posts from this account appear in its profile across devices', async ({ page }) => {

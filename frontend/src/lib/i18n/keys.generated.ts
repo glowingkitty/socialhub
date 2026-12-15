@@ -1742,6 +1742,7 @@ export interface MessageParams {
   "errors.invalidAccount": undefined;
   "errors.invalidAccounts": undefined;
   "errors.invalidAuthenticatorCode": undefined;
+  "errors.invalidBackupCode": undefined;
   "errors.invalidCredentials": undefined;
   "errors.invalidEmail": undefined;
   "errors.invalidGroupName": undefined;
@@ -1760,6 +1761,7 @@ export interface MessageParams {
   "errors.loginExpired": undefined;
   "errors.messageRateLimited": undefined;
   "errors.messageTooLarge": undefined;
+  "errors.noRecoveryPasskey": undefined;
   "errors.ownConnectionCode": undefined;
   "errors.ownConnectionCodeScan": undefined;
   "errors.pairingNeedsLink": undefined;
@@ -1794,6 +1796,7 @@ export interface MessageParams {
   "errors.recoveryFailed": undefined;
   "errors.registrationRateLimited": undefined;
   "errors.removedFromGroup": { "title": string | number };
+  "errors.resetExpired": undefined;
   "errors.savedSessionUnavailable": undefined;
   "errors.scanExpired": undefined;
   "errors.scanFailed": undefined;
@@ -3464,12 +3467,17 @@ export interface MessageParams {
   "onboarding.recoverAccount": undefined;
   "onboarding.recoverCodeSent": { "email": string | number };
   "onboarding.recoverIntro": undefined;
+  "onboarding.recoverLinkedDevice": undefined;
   "onboarding.recoverTitle": undefined;
+  "onboarding.recoverWithPasskey": undefined;
   "onboarding.recoveredNote": undefined;
   "onboarding.recoveryKey": undefined;
+  "onboarding.recoveryKeyOrBackupCode": undefined;
+  "onboarding.recoveryUnavailable": undefined;
   "onboarding.removeCloseFriend": { "username": string | number };
   "onboarding.repeatNewPassword": undefined;
   "onboarding.requestSent": { "username": string | number };
+  "onboarding.resetWithAuthenticator": undefined;
   "onboarding.reviewDevice": undefined;
   "onboarding.sendCode": undefined;
   "onboarding.sendNewCode": undefined;
@@ -4286,6 +4294,9 @@ export interface MessageParams {
   "privacy.readReceiptsHelp": undefined;
   "privacy.readReceiptsTitle": undefined;
   "privacy.readReceiptsToggle": undefined;
+  "privacy.recoveryPromptAction": undefined;
+  "privacy.recoveryPromptBody": undefined;
+  "privacy.recoveryPromptTitle": undefined;
   "privacy.removalReceived": { "id": string | number };
   "privacy.saveSettingFailed": undefined;
   "privacy.saved": undefined;
@@ -4916,6 +4927,8 @@ export interface MessageParams {
   "server.restrictionPublicPause": undefined;
   "server.restrictionReview": undefined;
   "server.restrictionSuspended": undefined;
+  "server.securityBackupCodeUsed": { "device": string | number; "time": string | number };
+  "server.securityBackupCodesChanged": { "device": string | number; "time": string | number };
   "server.securityKeyRelease": { "device": string | number; "time": string | number };
   "server.securityKeyReleaseAuthenticator": { "device": string | number; "time": string | number };
   "server.securityKeyReleaseEmailCode": { "device": string | number; "time": string | number };
@@ -4924,6 +4937,7 @@ export interface MessageParams {
   "server.securityKeyReleasePassword": { "device": string | number; "time": string | number };
   "server.securityNewDevice": { "device": string | number; "time": string | number };
   "server.securityPasskeyAdded": { "device": string | number; "time": string | number };
+  "server.securityPasskeyRemoved": { "device": string | number; "time": string | number };
   "server.securityPasswordChanged": { "device": string | number; "time": string | number };
   "server.securityRecoveryKeyChanged": { "device": string | number; "time": string | number };
   "server.securityRecoveryKeyRemoved": { "device": string | number; "time": string | number };
@@ -4956,6 +4970,14 @@ export interface MessageParams {
   "settings.autoDownloadType": undefined;
   "settings.backToAccount": undefined;
   "settings.backToSettings": undefined;
+  "settings.backupCodesCreate": undefined;
+  "settings.backupCodesNote": undefined;
+  "settings.backupCodesRemaining": { "count": number };
+  "settings.backupCodesReplace": undefined;
+  "settings.backupCodesReplaceNote": undefined;
+  "settings.backupCodesSave": undefined;
+  "settings.backupCodesShownOnce": undefined;
+  "settings.backupCodesTitle": undefined;
   "settings.backups": undefined;
   "settings.bigFileNote": undefined;
   "settings.byChat": undefined;
@@ -5044,6 +5066,7 @@ export interface MessageParams {
   "settings.keepNoteLabel": undefined;
   "settings.keepNoteText": undefined;
   "settings.largestFiles": undefined;
+  "settings.lastPasskeyError": undefined;
   "settings.limitedMedia": { "size": string | number };
   "settings.linkDevice": undefined;
   "settings.lockAfterHours": { "count": number };
@@ -5081,7 +5104,12 @@ export interface MessageParams {
   "settings.paletteTerracotta": undefined;
   "settings.paletteTerracottaDescription": undefined;
   "settings.passkeyBrowserNote": undefined;
+  "settings.passkeyDefault": { "number": string | number };
   "settings.passkeyDeviceNote": undefined;
+  "settings.passkeyName": undefined;
+  "settings.passkeyRemove": undefined;
+  "settings.passkeyRemoveNote": undefined;
+  "settings.passkeyRename": undefined;
   "settings.passkeysDevices": undefined;
   "settings.peopleCardStyle": undefined;
   "settings.pin": undefined;

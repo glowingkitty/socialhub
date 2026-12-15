@@ -20,7 +20,7 @@ import { backend } from ".";
 import { useProfileImagePicker, type ProfileImageKind } from "../profile-images";
 import type { CropPoint } from "../profile-crop";
 import { notify } from "../demo";
-import { adoptStatus, answerUseHere, claimDevice, core, deviceLock, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow, useHere } from "./real";
+import { adoptStatus, answerUseHere, claimDevice, core, deviceLock, enrollPasskey, parsePairLink, passkeyLogin, recoverUsingPasskey, refreshConnections, refreshFeed, session, signOut, syncNow, useHere } from "./real";
 import type { CoreConnection, CorePerson, CoreStatus } from "./types";
 import { dismissLocalProfile, localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
 import { nextSignupStep, signupPhotos, signupProgress } from "../signup-steps";
@@ -99,6 +99,9 @@ const ACCOUNT_ERRORS: Record<string, PlainMessageKey> = {
   account_not_found: "errors.recoveryFailed",
   invalid_recovery_key: "errors.invalidRecoveryKey",
   wrong_recovery_key: "errors.invalidRecoveryKey",
+  invalid_backup_code: "errors.invalidBackupCode",
+  invalid_reset_challenge: "errors.resetExpired",
+  no_recovery_passkey: "errors.noRecoveryPasskey",
   email_already_registered: "errors.emailAlreadyRegistered",
   guest_data_requires_signup: "errors.guestDataRequiresSignup",
   username_taken: "errors.usernameTakenPickAnother",
@@ -236,12 +239,15 @@ export function LogIn() {
  * Forgotten password with the recovery key: email → code → key + new password. The code is
  * only sent when the address has a recovery key; the screen reads the same either way.
  */
-export function Recover({ initialEmail, onBack }: { initialEmail: string; onBack: () => void }) {
+export function Recover({ initialEmail, onBack, authenticatorOnly = false }: {
+  initialEmail: string; onBack: () => void; authenticatorOnly?: boolean;
+}) {
   const { busy, error, run, setError } = useBusy();
   const [email, setEmail] = useState(initialEmail);
   const [verification, setVerification] = useState("");
   const [code, setCode] = useState("");
   const [key, setKey] = useState("");
+  const [authenticator, setAuthenticator] = useState("");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [newKey, setNewKey] = useState<{ key: string; status: CoreStatus } | null>(null);
@@ -262,28 +268,61 @@ export function Recover({ initialEmail, onBack }: { initialEmail: string; onBack
     void run(async () => {
       const problem = await passwordProblem(password);
       if (problem) return setError(problem);
-      const result = await core<CoreStatus & { recovery_key: string }>("recover", {
+      if (authenticatorOnly) {
+        const status = await core<CoreStatus>("recover_authenticator", {
+          verification_id: verification, code: code.trim(), authenticator_code: authenticator.trim(), password,
+        });
+        adoptStatus(status);
+        notify(t("settings.securityPasswordChanged"));
+        onBack();
+        return;
+      }
+      const result = await core<CoreStatus & { recovery_key?: string }>("recover", {
         email: email.trim(), verification_id: verification, code: code.trim(), recovery_key: key, password,
       });
-      setNewKey({ key: result.recovery_key, status: result });
+      if (result.recovery_key) setNewKey({ key: result.recovery_key, status: result });
+      else adoptStatus(result);
+    });
+  }
+  function usePasskey() {
+    if (password !== repeat) return setError(t("onboarding.passwordsDontMatch"));
+    void run(async () => {
+      const problem = await passwordProblem(password);
+      if (problem) return setError(problem);
+      await recoverUsingPasskey(email.trim(), verification, code.trim(), password);
     });
   }
   return (
-    <form className="ag-form" onSubmit={submit} aria-label={t("onboarding.recoverTitle")} noValidate>
+    <form className="ag-form" onSubmit={submit} aria-label={t(authenticatorOnly ? "onboarding.resetWithAuthenticator" : "onboarding.recoverTitle")} noValidate>
       <p className="ag-note">{verification
         ? t("onboarding.recoverCodeSent", { email: email.trim() })
-        : t("onboarding.recoverIntro")}</p>
-      <Field label={t("onboarding.email")} type="email" autoComplete="username" required disabled={!!verification} value={email} onChange={(e) => setEmail(e.target.value)} />
+        : t(authenticatorOnly ? "onboarding.recoverLinkedDevice" : "onboarding.recoverIntro")}</p>
+      <Field label={t("onboarding.email")} type="email" autoComplete="username" required disabled={authenticatorOnly || !!verification} value={email} onChange={(e) => setEmail(e.target.value)} />
       {verification ? <>
         <Field label={t("onboarding.emailCodeLabel")} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code}
           onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ""))} />
-        <Field label={t("onboarding.recoveryKey")} autoComplete="off" autoCapitalize="characters" spellCheck={false} required value={key} onChange={(e) => setKey(e.target.value)} />
+        {authenticatorOnly ? <Field label={t("onboarding.authenticatorCodeLabel")} inputMode="numeric"
+          autoComplete="off" maxLength={6} required value={authenticator}
+          onChange={(event) => setAuthenticator(event.target.value.replace(/[^0-9]/g, ""))} />
+          : <Field label={t("onboarding.recoveryKeyOrBackupCode")} autoComplete="off" autoCapitalize="characters"
+            spellCheck={false} required value={key} onChange={(event) => setKey(event.target.value)} />}
+
         <Field label={t("onboarding.newPassword")} type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
         <PasswordStrength password={password} />
         <Field label={t("onboarding.confirmPassword")} type="password" autoComplete="new-password" required value={repeat} onChange={(e) => setRepeat(e.target.value)} />
-        <button className="button primary" disabled={busy || code.length !== 6 || !key.trim() || !password}>{t("onboarding.recoverAccount")}</button>
+        <button className="button primary" disabled={busy || code.length !== 6 || (authenticatorOnly ? authenticator.length !== 6 : !key.trim()) || !password}>{t("onboarding.recoverAccount")}</button>
+        {!authenticatorOnly && typeof PublicKeyCredential !== "undefined" ? (
+          <button type="button" className="button outline" disabled={busy || code.length !== 6 || !password} onClick={usePasskey}>{t("onboarding.recoverWithPasskey")}</button>
+        ) : null}
+        <button type="button" className="ag-link" disabled={busy} onClick={() => void run(async () => {
+          const sent = await core<{ verification_id: string }>("recover_email_code", { email: email.trim() });
+          setVerification(sent.verification_id);
+          setCode("");
+        })}>{t("onboarding.sendNewCode")}</button>
+        {!authenticatorOnly ? <><p className="ag-note">{t("onboarding.recoverLinkedDevice")}</p>
+          <p className="ag-note">{t("onboarding.recoveryUnavailable")}</p></> : null}
       </> : <button className="button primary" disabled={busy || !email.trim()}>{t("onboarding.sendCode")}</button>}
-      <button type="button" className="ag-link" onClick={onBack}>{t("onboarding.backToLogIn")}</button>
+      <button type="button" className="ag-link" onClick={onBack}>{t(authenticatorOnly ? "common.cancel" : "onboarding.backToLogIn")}</button>
       {error ? <p className="ag-error" role="alert">{error}</p> : null}
     </form>
   );

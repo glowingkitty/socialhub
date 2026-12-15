@@ -35,6 +35,31 @@ pub fn router() -> Router<AppState> {
         .route("/me/security/reauth/options", post(reauth_options))
         .route("/me/security/reauth/email-code", post(reauth_email_code))
         .route("/me/security/reauth", post(reauth))
+        .route("/me/security/recovery-prompt", post(claim_recovery_prompt))
+}
+
+/// Claim the in-chat recommendation once across the account's devices. Only count
+/// retained application messages, without opening their E2E ciphertext.
+async fn claim_recovery_prompt(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = security::current(&s, &h).await?;
+    if a.anonymous() {
+        return Ok(Json(json!({"show":false})));
+    }
+    let updated = sqlx::query(
+        "UPDATE accounts SET recovery_prompt_shown=true
+         WHERE id=$1 AND NOT recovery_prompt_shown AND bundle->>'recovery_wrapper' IS NULL
+           AND 3 = (SELECT count(*) FROM (
+               SELECT 1 FROM chat_messages
+               WHERE sender_id=$1 AND kind='application' AND expires_at>now() LIMIT 3
+           ) AS recent)",
+    )
+    .bind(&a.id)
+    .execute(&s.pool)
+    .await?;
+    let show = updated.rows_affected() == 1;
+    Ok(Json(
+        json!({"show": show, "email": if show { a.email } else { None }}),
+    ))
 }
 
 // ---- device header ---------------------------------------------------------------------------
@@ -146,7 +171,7 @@ pub async fn issue(
     let verified_login = login != Login::Renew;
     let recent_factor = matches!(
         login,
-        Login::Signup | Login::Strong("email_code" | "authenticator" | "passkey")
+        Login::Signup | Login::Strong("email_code" | "authenticator" | "passkey" | "backup_code")
     );
     let gated: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM account_device_gate WHERE account_id=$1)")
@@ -474,8 +499,9 @@ async fn reauth_email_code(State(s): State<AppState>, h: HeaderMap) -> Result<Js
         use rand::Rng;
         format!("{:06}", rand::thread_rng().gen_range(0..1_000_000))
     };
-    sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used)VALUES($1,$2,$3,now()+interval '10 minutes',0,false)")
-        .bind(&id).bind(&email).bind(hash(format!("{id}{code}").as_bytes())).execute(&s.pool).await?;
+    let purpose = crate::key_release::EmailPurpose::Reauth;
+    sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used,purpose)VALUES($1,$2,$3,now()+interval '10 minutes',0,false,$4)")
+        .bind(&id).bind(&email).bind(purpose.verifier(&id, &code)).bind(purpose.as_str()).execute(&s.pool).await?;
     let lang = crate::i18n::of(&a);
     let args = [
         ("product", s.settings.product_name.as_str()),
@@ -550,10 +576,16 @@ async fn verify(s: &AppState, a: &Account, d: &Reauth) -> Result<()> {
         "email" => {
             let email = a.email.as_deref().ok_or_else(ApiError::unavailable)?;
             let id = d.verification_id.as_deref().unwrap_or("");
-            match crate::key_release::verify_code(s, id, email, d.code.as_deref().unwrap_or(""))
-                .await
+            match crate::key_release::verify_code(
+                s,
+                id,
+                email,
+                d.code.as_deref().unwrap_or(""),
+                &[crate::key_release::EmailPurpose::Reauth],
+            )
+            .await
             {
-                Ok(()) => {
+                Ok(_) => {
                     let mut conn = s.pool.acquire().await?;
                     crate::key_release::consume(&mut conn, id).await
                 }
@@ -579,6 +611,9 @@ pub enum Alert {
     KeyRelease,
     PasswordChanged,
     PasskeyAdded,
+    PasskeyRemoved,
+    BackupCodesChanged,
+    BackupCodeUsed,
     RecoveryKeyChanged,
     RecoveryKeyRemoved,
     RecoveryKeyUsed,
@@ -593,6 +628,9 @@ impl Alert {
             Alert::KeyRelease => "key_release",
             Alert::PasswordChanged => "password_changed",
             Alert::PasskeyAdded => "passkey_added",
+            Alert::PasskeyRemoved => "passkey_removed",
+            Alert::BackupCodesChanged => "backup_codes_changed",
+            Alert::BackupCodeUsed => "backup_code_used",
             Alert::RecoveryKeyChanged => "recovery_key_changed",
             Alert::RecoveryKeyRemoved => "recovery_key_removed",
             Alert::RecoveryKeyUsed => "recovery_key_used",
@@ -623,6 +661,9 @@ pub fn text(
         },
         Alert::PasswordChanged => "server.securityPasswordChanged",
         Alert::PasskeyAdded => "server.securityPasskeyAdded",
+        Alert::PasskeyRemoved => "server.securityPasskeyRemoved",
+        Alert::BackupCodesChanged => "server.securityBackupCodesChanged",
+        Alert::BackupCodeUsed => "server.securityBackupCodeUsed",
         Alert::RecoveryKeyChanged => "server.securityRecoveryKeyChanged",
         Alert::RecoveryKeyRemoved => "server.securityRecoveryKeyRemoved",
         Alert::RecoveryKeyUsed => "server.securityRecoveryKeyUsed",

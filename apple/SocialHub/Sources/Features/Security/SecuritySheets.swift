@@ -18,16 +18,116 @@ struct SecuritySheetLayer: View {
         case .signOut(let device): SignOutDeviceSheet(device: device, close: close)
         case .signOutOthers: SignOutDeviceSheet(device: nil, close: close)
         case .changePassword: ChangePasswordSheet(close: close)
+        case .authenticatorReset(let email):
+            CompactSheet(label: L10n.Onboarding.resetWithAuthenticator, maxWidth: 480, onClose: close) {
+                Text(L10n.Onboarding.resetWithAuthenticator).accessibilityAddTraits(.isHeader)
+                LiveRecoverForm(initialEmail: email, done: close, back: close, authenticatorOnly: true)
+            }
+        case .backupReplace: BackupCodesSheet(codes: nil, close: close)
+        case .backupCodes(let codes): BackupCodesSheet(codes: codes, close: close)
+        case .passkey(let key, let label, let rename):
+            ManagePasskeySheet(key: key, label: label, rename: rename, close: close)
         case .reauth(let action): ReauthSheet(action: action, close: close)
         case .recoveryKey(let key): RecoveryKeySheet(key: key, close: close)
         case .authenticatorSetup: AuthenticatorSetupSheet(close: close)
         case .secondFactorOff: TurnOffSecondFactorSheet(close: close)
-        case .protectAccount(let signOut): ProtectAccountSheet(signOut: signOut, close: close)
+        case .protectAccount(let signOut, let recoveryOnly): ProtectAccountSheet(signOut: signOut, recoveryOnly: recoveryOnly, close: close)
         case .protectRecoveryKey(let key): ProtectRecoveryKeySheet(key: key, close: close)
         }
     }
 
     private func close() { withAnimation(Motion.fade) { model.securitySheet = nil } }
+}
+
+struct BackupCodesSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let codes: [String]?
+    let close: () -> Void
+    @State private var working = false
+    @State private var error: String?
+
+    var body: some View {
+        let title = codes == nil ? L10n.Settings.backupCodesReplace : L10n.Settings.backupCodesSave
+        CompactSheet(label: title, maxWidth: 480, onClose: close) {
+            Text(title).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+            if let codes {
+                Text(L10n.Settings.backupCodesShownOnce)
+                ForEach(codes, id: \.self) { code in
+                    Text(code)
+                        .font(.system(.footnote, design: .monospaced))
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("backup-code-value")
+                }
+                HStack {
+                    Spacer()
+                    ProfileButton(title: L10n.Common.copy, kind: .outline, identifier: "backup-codes-copy") {
+                        if !Pasteboard.copy(codes.joined(separator: "\n")) { error = L10n.Common.errorGeneric }
+                    }
+                    ProfileButton(title: L10n.Common.done, kind: .primary, identifier: "backup-codes-done", action: close)
+                }
+            } else {
+                Text(L10n.Settings.backupCodesReplaceNote)
+                HStack {
+                    Spacer()
+                    ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "backup-codes-cancel", action: close)
+                    ProfileButton(title: title, kind: .primary, identifier: "backup-codes-confirm") {
+                        working = true
+                        Task {
+                            error = await model.runSecurity(.replaceBackupCodes)
+                            working = false
+                        }
+                    }
+                    .disabled(working)
+                }
+            }
+            if let error { Text(error).foregroundStyle(theme.accent) }
+        }
+        .accessibilityIdentifier(codes == nil ? "backup-codes-replace-sheet" : "backup-codes-save-sheet")
+    }
+}
+
+struct ManagePasskeySheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let key: SecurityPasskey
+    let label: String
+    let rename: Bool
+    let close: () -> Void
+    @State private var name = ""
+    @State private var working = false
+    @State private var error: String?
+
+    var body: some View {
+        let title = rename ? L10n.Settings.passkeyRename : L10n.Settings.passkeyRemove
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        CompactSheet(label: title, maxWidth: 480, onClose: close) {
+            Text(title).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+            if rename {
+                TextField(L10n.Settings.passkeyName, text: $name)
+                    .accessibilityIdentifier("passkey-name")
+                    .onChange(of: name) { _, value in name = String(value.prefix(64)) }
+            } else {
+                Text(label)
+                Text(L10n.Settings.passkeyRemoveNote)
+            }
+            if let error { Text(error).foregroundStyle(theme.accent) }
+            HStack {
+                Spacer()
+                ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "passkey-cancel", action: close)
+                ProfileButton(title: title, kind: rename ? .primary : .danger, identifier: "passkey-confirm") {
+                    working = true
+                    Task {
+                        error = await model.runSecurity(rename ? .renamePasskey(key.id, trimmed) : .removePasskey(key.id))
+                        working = false
+                    }
+                }
+                .disabled(working || (rename && trimmed.isEmpty))
+            }
+        }
+        .onAppear { name = label }
+        .accessibilityIdentifier(rename ? "passkey-rename-sheet" : "passkey-remove-sheet")
+    }
 }
 
 /// One device (`device`), or every other device (`nil`).

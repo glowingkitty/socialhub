@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { proofCaptions } from './proof';
-import { acceptProfileSheet, account, guestName, opened, openAccount, showToCamera, signUp, signedIn, type Account } from './backend';
+import { acceptProfileSheet, account, guestName, logIn, opened, openAccount, showToCamera, signUp, signedIn, type Account } from './backend';
 
 // Marco, 6 Dec 2026: Chats must never flash "no chats" and must show the list at once. The list
 // comes from this browser's encrypted cache (IndexedDB, non-extractable AES-GCM key) while the
@@ -175,4 +175,57 @@ test('with no cached list: skeleton rows until the sync confirms there are no ch
   await expect(skeleton(page)).toHaveCount(0);
   captions.endStep('The sync confirmed there are no chats: now the empty state.');
   await captions.save();
+});
+
+test('the recovery key recommendation appears once after three sent messages @phone', async ({ page, browser }, info) => {
+  test.setTimeout(180_000);
+  const a = account('recoverychat');
+  const friendName = guestName('rkfriend');
+  const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const friend = await browser.newPage();
+  const captions = proofCaptions(info);
+  try {
+    await page.addInitScript(() => localStorage.setItem("socialhub-test-protect-card", "1"));
+    await signUp(desktop, a);
+    await logIn(page, a);
+    await connectByQr(desktop, friend, friendName);
+    await friend.goto('/#chats');
+    await friend.getByRole('button', { name: 'Start a new chat' }).click();
+    await friend.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(a.username) }).click({ timeout: 30_000 });
+    await friend.getByRole('textbox', { name: 'Message', exact: true }).fill('Hello there');
+    await friend.getByRole('button', { name: 'Send', exact: true }).click();
+
+    await reloadChats(page, a);
+    await row(page, friendName).click();
+    const conversation = page.getByRole('log', { name: 'Messages' });
+    await expect(conversation.getByText('Hello there', { exact: true })).toBeVisible();
+    await expect(conversation.getByText(/^This device is being added/)).toHaveCount(0);
+    const card = page.getByRole('region', { name: 'Protect your chat history' });
+    const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+    const send = page.getByRole('button', { name: 'Send', exact: true });
+    captions.begin();
+    for (const text of ['Good to hear from you', 'I have a few photos', 'I will send them tomorrow']) {
+      await expect(card).toHaveCount(0);
+      await composer.fill(text);
+      await send.click();
+      await expect(friend.getByRole("log", { name: "Messages" }).getByText(text, { exact: true })).toBeVisible();
+    }
+    await expect(card).toBeVisible();
+    captions.endStep('After three sent messages, SocialHub recommends a recovery key in the chat.');
+    if (process.env.SOCIALHUB_EXPORT_PROOF === '1') {
+      await page.screenshot({ path: info.outputPath('recovery-key-chat-card.png') });
+    }
+    await card.getByRole('button', { name: 'Not now' }).click();
+    await expect(card).toHaveCount(0);
+    captions.endStep('Dismiss the card. The recovery key stays available in Security settings.');
+    await page.reload();
+    await opened(page);
+    await signedIn(page, a);
+    if (await row(page, friendName).isVisible()) await row(page, friendName).click();
+    await expect(card).toHaveCount(0);
+  } finally {
+    await captions.save();
+    await friend.close();
+    await desktop.close();
+  }
 });

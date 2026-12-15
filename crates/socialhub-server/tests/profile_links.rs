@@ -289,7 +289,7 @@ fn new_link_chats_are_capped_per_owner_and_per_guest() {
         s.anonymous_pow_bits = 0;
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
         s.limits.profile_links.guest_chats =
-            socialhub_server::limits::Window::new(Some(1), None, None);
+            socialhub_server::limits::Window::new(None, None, Some(1));
     });
     let mut g = guest(&s, "Hopper");
     for (i, name) in ["pl_hop_a", "pl_hop_b"].iter().enumerate() {

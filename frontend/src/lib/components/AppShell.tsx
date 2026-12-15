@@ -65,7 +65,6 @@ import PersonIcon from "./PersonIcon";
 import { AiLabel } from "./MediaBadges";
 import NotificationBanners from "./NotificationBanner";
 import NotificationAskCard from "./NotificationAskCard";
-import { ProtectAccountHost } from "./AccountProtection";
 import { answerCard, dismissCard, notificationAsk } from "#lib/notification-ask-flow";
 import CallLayer from "./CallLayer";
 import VoiceRecordingPill from "./VoiceRecordingPill";
@@ -1223,7 +1222,6 @@ export default function AppShell({
           <NotificationAskCard kind={notificationAsk.card.kind} title={notificationAsk.card.title} body={notificationAsk.card.body}
             primaryLabel={notificationAsk.card.primaryLabel} onPrimary={answerCard} onDismiss={dismissCard} />
         ) : null}
-        {notificationAsk.card ? null : <ProtectAccountHost />}
         <InviteSheet />
         <GroupJoinSheet />
         <ProfileLinkSheet />

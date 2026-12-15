@@ -5,11 +5,67 @@
 //! Enrol: `passkey_register_options` → create credential → `passkey_register_finish` →
 //! get assertion with PRF (`next.options`) → `passkey_enroll`.
 //! Login: `passkey_login_options` → get assertion with PRF → `passkey_login_finish`.
-use crate::{crypto, purpose, text, Client, Transport};
+use crate::{crypto, decoded, encoded, purpose, text, Client, Transport};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
 
 impl<T: Transport> Client<T> {
+    pub fn passkeys(&mut self) -> Result<Value> {
+        let rows = self.get("/me/passkeys")?;
+        let rows = rows.as_array().context("invalid_response")?;
+        let keys = rows
+            .iter()
+            .map(|row| {
+                let id = text(&row["id"])?;
+                let name = if row["encrypted_name"].is_null() {
+                    None
+                } else {
+                    crypto(
+                        json!({
+                            "key": self.master, "envelope": row["encrypted_name"],
+                            "context": self.passkey_name_context(id),
+                        }),
+                        "open",
+                    )
+                    .ok()
+                    .and_then(|opened| decoded(&opened["plaintext"]).ok())
+                    .and_then(|bytes| String::from_utf8(bytes).ok())
+                };
+                Ok(json!({"id":id,"name":name}))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(json!(keys))
+    }
+
+    pub fn rename_passkey(&mut self, id: &str, name: &str) -> Result<Value> {
+        let name = name.trim();
+        ensure!(
+            !name.is_empty() && name.chars().count() <= 64 && !name.chars().any(char::is_control),
+            "invalid_passkey_name"
+        );
+        let sealed = crypto(
+            json!({
+                "key": self.master, "plaintext": encoded(name.as_bytes()), "context": self.passkey_name_context(id),
+            }),
+            "seal",
+        )?;
+        self.post_json(
+            "/me/passkeys/rename",
+            json!({"id": id, "encrypted_name":sealed}),
+        )
+    }
+
+    pub fn remove_passkey(&mut self, id: &str) -> Result<Value> {
+        self.post_json("/me/passkeys/remove", json!({"id":id}))
+    }
+
+    fn passkey_name_context(&self, id: &str) -> Value {
+        purpose(
+            "passkey-name",
+            json!({"account_id":self.account["id"],"credential_id":id}),
+        )
+    }
+
     /// Creation options for a new passkey on the signed-in account.
     pub fn passkey_register_options(&mut self) -> Result<Value> {
         self.post_json("/passkeys/register/options", json!({}))

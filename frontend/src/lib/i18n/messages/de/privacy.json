@@ -136,5 +136,8 @@
   "publicAudioAskAgain": "Erneut fragen",
   "lastSeenTitle": "Zuletzt aktiv",
   "lastSeenToggle": "Zeigen, wann ich zuletzt aktiv war",
-  "lastSeenHelp": "Standardmäßig an. Nur Leute, die du persönlich getroffen hast, sehen in eurem Chat und auf deinem Profil ungefähr „Heute aktiv“ oder „Diese Woche aktiv“, nie eine genaue Uhrzeit; nie Fremde oder Gruppen. Schaltest du es aus, siehst du es bei anderen auch nicht. Es ist Ende-zu-Ende-verschlüsselt: Der Server kann es nicht lesen."
+  "lastSeenHelp": "Standardmäßig an. Nur Leute, die du persönlich getroffen hast, sehen in eurem Chat und auf deinem Profil ungefähr „Heute aktiv“ oder „Diese Woche aktiv“, nie eine genaue Uhrzeit; nie Fremde oder Gruppen. Schaltest du es aus, siehst du es bei anderen auch nicht. Es ist Ende-zu-Ende-verschlüsselt: Der Server kann es nicht lesen.",
+  "recoveryPromptTitle": "Schütze deinen Chatverlauf",
+  "recoveryPromptBody": "Mit einem Wiederherstellungsschlüssel kannst du deine verschlüsselten Chats öffnen, falls du dein Passwort vergisst. Du kannst ihn jederzeit in den Sicherheitseinstellungen einrichten.",
+  "recoveryPromptAction": "Wiederherstellungsschlüssel einrichten"
 }

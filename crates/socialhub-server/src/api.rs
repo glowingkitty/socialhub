@@ -380,7 +380,7 @@ async fn email_request(
     let id = create_email_code(
         &s,
         &email,
-        "verification",
+        crate::key_release::EmailPurpose::Signup,
         CodeDelivery::Required,
         Some(hint),
     )
@@ -400,7 +400,11 @@ fn delivery(s: &AppState) -> &'static str {
 
 /// Email a 6-digit, single-use, 10-minute code (signup, login on a new device, re-auth).
 /// At most 5 requests a minute and 5 live codes per address. Returns the verification id.
-pub(crate) async fn issue_email_code(s: &AppState, email: &str, kind: &str) -> Result<String> {
+pub(crate) async fn issue_email_code(
+    s: &AppState,
+    email: &str,
+    kind: crate::key_release::EmailPurpose,
+) -> Result<String> {
     create_email_code(s, email, kind, CodeDelivery::Required, None).await
 }
 
@@ -413,7 +417,7 @@ enum CodeDelivery {
 pub(crate) async fn reserve_email_code(
     s: &AppState,
     email: &str,
-    kind: &str,
+    kind: crate::key_release::EmailPurpose,
     deliver: bool,
 ) -> Result<String> {
     create_email_code(s, email, kind, CodeDelivery::Anonymous { deliver }, None).await
@@ -422,16 +426,22 @@ pub(crate) async fn reserve_email_code(
 async fn create_email_code(
     s: &AppState,
     email: &str,
-    kind: &str,
+    kind: crate::key_release::EmailPurpose,
     delivery: CodeDelivery,
     hint: Option<&str>,
 ) -> Result<String> {
     crate::security::rate_strict(s, &crate::security::email_key(email), 5).await?;
+    let mut tx = s.pool.begin().await?;
+    // Serialize the live-code count with the reservation for this address.
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(email)
+        .execute(&mut *tx)
+        .await?;
     let count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM email_verifications WHERE email=$1 AND expires_at>now() AND NOT used",
     )
     .bind(email)
-    .fetch_one(&s.pool)
+    .fetch_one(&mut *tx)
     .await?;
     if count >= 5 {
         return Err(ApiError::new(429, "rate_limited"));
@@ -439,43 +449,62 @@ async fn create_email_code(
     let id = uid();
     use rand::Rng;
     let code = format!("{:06}", rand::thread_rng().gen_range(0..1_000_000));
-    let verifier = hash(format!("{id}{code}").as_bytes());
-    let mut tx = s.pool.begin().await?;
-    sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used)VALUES($1,$2,$3,now()+interval '10 minutes',0,false)").bind(&id).bind(email).bind(verifier).execute(&mut *tx).await?;
+    let verifier = kind.verifier(&id, &code);
+    sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used,purpose)VALUES($1,$2,$3,now()+interval '10 minutes',0,false,$4)")
+        .bind(&id).bind(email).bind(verifier).bind(kind.as_str()).execute(&mut *tx).await?;
+    tx.commit().await?;
     if !matches!(delivery, CodeDelivery::Anonymous { deliver: false }) {
-        // The account's language, else the request's (signup), else English.
-        let lang = crate::i18n::email_language(s, email, hint).await;
-        let (subject_key, body_key) = match kind {
-            "login" => ("email.codeLoginSubject", "email.codeLoginBody"),
-            "legacy login" => ("email.codeLegacyLoginSubject", "email.codeLegacyLoginBody"),
-            "recovery" => ("email.codeRecoverySubject", "email.codeRecoveryBody"),
-            _ => (
-                "email.codeVerificationSubject",
-                "email.codeVerificationBody",
-            ),
+        let state = s.clone();
+        let hint = hint.map(str::to_owned);
+        let address = email.to_owned();
+        let verification = id.clone();
+        let send = async move {
+            use crate::key_release::EmailPurpose;
+            let lang = crate::i18n::email_language(&state, &address, hint.as_deref()).await;
+            let (subject_key, body_key) = match kind {
+                EmailPurpose::Login => ("email.codeLoginSubject", "email.codeLoginBody"),
+                EmailPurpose::LegacyLogin => {
+                    ("email.codeLegacyLoginSubject", "email.codeLegacyLoginBody")
+                }
+                EmailPurpose::Recovery => ("email.codeRecoverySubject", "email.codeRecoveryBody"),
+                _ => (
+                    "email.codeVerificationSubject",
+                    "email.codeVerificationBody",
+                ),
+            };
+            let args = [
+                ("product", state.settings.product_name.as_str()),
+                ("code", code.as_str()),
+            ];
+            let subject = crate::i18n::t(lang, subject_key, &args);
+            let body = crate::i18n::t(lang, body_key, &args);
+            let mailbox = json!({"email":address,"code":code,"subject":subject,"body":body});
+            deliver_email(&state, &address, &subject, &body, &verification, mailbox).await
         };
-        let args = [
-            ("product", s.settings.product_name.as_str()),
-            ("code", code.as_str()),
-        ];
-        let subject = crate::i18n::t(lang, subject_key, &args);
-        let body = crate::i18n::t(lang, body_key, &args);
-        let sent = deliver_email(
-            s,
-            email,
-            &subject,
-            &body,
-            &id,
-            json!({"email":email,"code":code,"subject":subject,"body":body}),
-        )
-        .await;
-        // Anonymous flows retain a reservation when delivery fails, so a failed provider
-        // does not change the rate limits or response for an eligible address.
-        if matches!(delivery, CodeDelivery::Required) {
-            sent?;
+        match delivery {
+            CodeDelivery::Required => {
+                if let Err(error) = send.await {
+                    sqlx::query("DELETE FROM email_verifications WHERE id=$1")
+                        .bind(&id)
+                        .execute(&s.pool)
+                        .await?;
+                    return Err(error);
+                }
+            }
+            CodeDelivery::Anonymous { .. } if !s.settings.development => {
+                // Keep provider latency and failures out of the unauthenticated response.
+                tokio::spawn(async move {
+                    if send.await.is_err() {
+                        eprintln!("anonymous email-code delivery failed");
+                    }
+                });
+            }
+            CodeDelivery::Anonymous { .. } => {
+                // Local mailbox readers can fetch the code as soon as the API responds.
+                let _ = send.await;
+            }
         }
     }
-    tx.commit().await?;
     Ok(id)
 }
 /// Send one plain-text email through Brevo, SMTP, or (development only) the local mailbox, where
@@ -711,7 +740,14 @@ async fn signup(
     let email = signup_fields(&s, &d).await?;
     username_free(&s, &d.username).await?;
     validate_bundle(&d.bundle, None)?;
-    crate::key_release::verify_code(&s, &d.verification_id, &email, &d.code).await?;
+    crate::key_release::verify_code(
+        &s,
+        &d.verification_id,
+        &email,
+        &d.code,
+        &[crate::key_release::EmailPurpose::Signup],
+    )
+    .await?;
     signup_ip_limit(&s, &ip, &headers).await?;
     let mut tx = s.pool.begin().await?;
     let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE email=$1)")

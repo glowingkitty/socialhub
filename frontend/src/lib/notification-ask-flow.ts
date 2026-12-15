@@ -43,6 +43,15 @@ export const askBody = (moment: AskMoment, card: AskCardKind) => t(card === "exp
 export const primaryLabel = (primary: AskPrimary) => t(primary === "settings" ? "notifications.askPrimarySettings" : "notifications.askPrimaryPrompt");
 export const bannerText = () => t("notifications.askBannerText");
 
+const PROMPT_TIME_KEY = "socialhub.notificationAsk.lastShown";
+export function latestNotificationPrompt(): number {
+  try {
+    return Number(localStorage.getItem(PROMPT_TIME_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 export interface AskCard {
   kind: AskCardKind;
   moment: AskMoment;
@@ -81,6 +90,11 @@ export function askAt(moment: AskMoment, chatTitle?: string) {
   if (!decision.card || !decision.primary) return;
   notificationAsk.state = decision.state;
   saveAskState(decision.state);
+  try {
+    localStorage.setItem(PROMPT_TIME_KEY, String(Date.now()));
+  } catch {
+    // The visible card still takes priority when storage is unavailable.
+  }
   notificationAsk.card = {
     kind: decision.card,
     moment,

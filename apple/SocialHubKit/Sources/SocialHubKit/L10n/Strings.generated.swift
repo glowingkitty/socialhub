@@ -3449,6 +3449,8 @@ extension L10n {
         public static var invalidAccounts: String { L10n.string("errors.invalidAccounts", "Your ways to reach you can’t be saved. Remove the last one and try again.") }
         /// That code is wrong. Enter the current code from your authenticator app.
         public static var invalidAuthenticatorCode: String { L10n.string("errors.invalidAuthenticatorCode", "That code is wrong. Enter the current code from your authenticator app.") }
+        /// That backup code is invalid or has already been used.
+        public static var invalidBackupCode: String { L10n.string("errors.invalidBackupCode", "That backup code is invalid or has already been used.") }
         /// Wrong email or password.
         public static var invalidCredentials: String { L10n.string("errors.invalidCredentials", "Wrong email or password.") }
         /// Type an email address, e.g. name@example.org.
@@ -3485,6 +3487,8 @@ extension L10n {
         public static var messageRateLimited: String { L10n.string("errors.messageRateLimited", "You’re sending messages very fast. Try again in a moment.") }
         /// That message is too long to send.
         public static var messageTooLarge: String { L10n.string("errors.messageTooLarge", "That message is too long to send.") }
+        /// This account has no recovery passkey. Try a recovery key or backup code.
+        public static var noRecoveryPasskey: String { L10n.string("errors.noRecoveryPasskey", "This account has no recovery passkey. Try a recovery key or backup code.") }
         /// This is your own connection code. Show it to someone else to connect.
         public static var ownConnectionCode: String { L10n.string("errors.ownConnectionCode", "This is your own connection code. Show it to someone else to connect.") }
         /// This is your QR code. Scan someone else’s to connect.
@@ -3553,6 +3557,8 @@ extension L10n {
         public static var registrationRateLimited: String { L10n.string("errors.registrationRateLimited", "Too many new devices from this network right now. Try again later.") }
         /// You’re no longer in “{title}”.
         public static func removedFromGroup(title: String) -> String { L10n.format("errors.removedFromGroup", "You’re no longer in “%1$@”.", [L10n.Arg.string(title)]) }
+        /// This reset expired or your security settings changed. Request a new email code.
+        public static var resetExpired: String { L10n.string("errors.resetExpired", "This reset expired or your security settings changed. Request a new email code.") }
         /// This device's saved session couldn't be opened. Please log in again.
         public static var savedSessionUnavailable: String { L10n.string("errors.savedSessionUnavailable", "This device's saved session couldn't be opened. Please log in again.") }
         /// That QR code expired. Ask them to show it again and scan once more.
@@ -6928,22 +6934,32 @@ extension L10n {
         public static var passwordsDontMatch: String { L10n.string("onboarding.passwordsDontMatch", "The passwords don’t match.") }
         /// Recover account
         public static var recoverAccount: String { L10n.string("onboarding.recoverAccount", "Recover account") }
-        /// If {email} has an account with a recovery key, we sent it a 6-digit code.
-        public static func recoverCodeSent(email: String) -> String { L10n.format("onboarding.recoverCodeSent", "If %1$@ has an account with a recovery key, we sent it a 6-digit code.", [L10n.Arg.string(email)]) }
-        /// Use the recovery key you saved to get back in and choose a new password.
-        public static var recoverIntro: String { L10n.string("onboarding.recoverIntro", "Use the recovery key you saved to get back in and choose a new password.") }
+        /// If {email} has an account, we sent a 6-digit code.
+        public static func recoverCodeSent(email: String) -> String { L10n.format("onboarding.recoverCodeSent", "If %1$@ has an account, we sent a 6-digit code.", [L10n.Arg.string(email)]) }
+        /// We’ll email you a code. To restore encrypted history you’ll also need your saved recovery key, a backup code, or a passkey that can unlock your keys. If you have none of these, try a device that’s still signed in.
+        public static var recoverIntro: String { L10n.string("onboarding.recoverIntro", "We’ll email you a code. To restore encrypted history you’ll also need your saved recovery key, a backup code, or a passkey that can unlock your keys. If you have none of these, try a device that’s still signed in.") }
+        /// On a device that’s still signed in, or after linking a new device, choose Reset with authenticator in Security settings. You’ll need an email code and a code from your authenticator app.
+        public static var recoverLinkedDevice: String { L10n.string("onboarding.recoverLinkedDevice", "On a device that’s still signed in, or after linking a new device, choose Reset with authenticator in Security settings. You’ll need an email code and a code from your authenticator app.") }
         /// Recover your account
         public static var recoverTitle: String { L10n.string("onboarding.recoverTitle", "Recover your account") }
+        /// Reset with a passkey
+        public static var recoverWithPasskey: String { L10n.string("onboarding.recoverWithPasskey", "Reset with a passkey") }
         /// You’re back in. Your old recovery key no longer works. Save the new one now.
         public static var recoveredNote: String { L10n.string("onboarding.recoveredNote", "You’re back in. Your old recovery key no longer works. Save the new one now.") }
         /// Recovery key
         public static var recoveryKey: String { L10n.string("onboarding.recoveryKey", "Recovery key") }
+        /// Recovery key or backup code
+        public static var recoveryKeyOrBackupCode: String { L10n.string("onboarding.recoveryKeyOrBackupCode", "Recovery key or backup code") }
+        /// Without a recovery key, an unused backup code, a supported passkey, or a device that still holds your keys, old encrypted messages can’t be restored.
+        public static var recoveryUnavailable: String { L10n.string("onboarding.recoveryUnavailable", "Without a recovery key, an unused backup code, a supported passkey, or a device that still holds your keys, old encrypted messages can’t be restored.") }
         /// Remove {username} from close friends
         public static func removeCloseFriend(username: String) -> String { L10n.format("onboarding.removeCloseFriend", "Remove %1$@ from close friends", [L10n.Arg.string(username)]) }
         /// Repeat new password
         public static var repeatNewPassword: String { L10n.string("onboarding.repeatNewPassword", "Repeat new password") }
         /// Connection request sent to {username}.
         public static func requestSent(username: String) -> String { L10n.format("onboarding.requestSent", "Connection request sent to %1$@.", [L10n.Arg.string(username)]) }
+        /// Reset with authenticator
+        public static var resetWithAuthenticator: String { L10n.string("onboarding.resetWithAuthenticator", "Reset with authenticator") }
         /// Review device
         public static var reviewDevice: String { L10n.string("onboarding.reviewDevice", "Review device") }
         /// Send code
@@ -8591,6 +8607,12 @@ extension L10n {
         public static var readReceiptsTitle: String { L10n.string("privacy.readReceiptsTitle", "Read receipts") }
         /// Show when I’ve read messages
         public static var readReceiptsToggle: String { L10n.string("privacy.readReceiptsToggle", "Show when I’ve read messages") }
+        /// Set up recovery key
+        public static var recoveryPromptAction: String { L10n.string("privacy.recoveryPromptAction", "Set up recovery key") }
+        /// A recovery key can unlock your encrypted chats if you forget your password. You can set one up any time in Security settings.
+        public static var recoveryPromptBody: String { L10n.string("privacy.recoveryPromptBody", "A recovery key can unlock your encrypted chats if you forget your password. You can set one up any time in Security settings.") }
+        /// Protect your chat history
+        public static var recoveryPromptTitle: String { L10n.string("privacy.recoveryPromptTitle", "Protect your chat history") }
         /// Thanks. We received your request. Reference: {id}. A person will review it and answer you by email.
         public static func removalReceived(id: String) -> String { L10n.format("privacy.removalReceived", "Thanks. We received your request. Reference: %1$@. A person will review it and answer you by email.", [L10n.Arg.string(id)]) }
         /// Couldn’t save the setting.
@@ -9759,6 +9781,22 @@ extension L10n {
         public static var backToAccount: String { L10n.string("settings.backToAccount", "‹ Account and profile") }
         /// Back to Settings
         public static var backToSettings: String { L10n.string("settings.backToSettings", "Back to Settings") }
+        /// Generate backup codes
+        public static var backupCodesCreate: String { L10n.string("settings.backupCodesCreate", "Generate backup codes") }
+        /// Each code works once with an email code and unlocks your encrypted history. Store them somewhere safe.
+        public static var backupCodesNote: String { L10n.string("settings.backupCodesNote", "Each code works once with an email code and unlocks your encrypted history. Store them somewhere safe.") }
+        /// Unused codes: {count, number}
+        public static func backupCodesRemaining(count: Int) -> String { L10n.format("settings.backupCodesRemaining", "Unused codes: %1$lld", [L10n.Arg.int(count)]) }
+        /// Regenerate backup codes
+        public static var backupCodesReplace: String { L10n.string("settings.backupCodesReplace", "Regenerate backup codes") }
+        /// Regenerating disables all previously issued backup codes.
+        public static var backupCodesReplaceNote: String { L10n.string("settings.backupCodesReplaceNote", "Regenerating disables all previously issued backup codes.") }
+        /// Save your backup codes
+        public static var backupCodesSave: String { L10n.string("settings.backupCodesSave", "Save your backup codes") }
+        /// These codes are shown once. Copy them to a safe place before closing.
+        public static var backupCodesShownOnce: String { L10n.string("settings.backupCodesShownOnce", "These codes are shown once. Copy them to a safe place before closing.") }
+        /// Backup codes
+        public static var backupCodesTitle: String { L10n.string("settings.backupCodesTitle", "Backup codes") }
         /// Backups
         public static var backups: String { L10n.string("settings.backups", "Backups") }
         /// Files over 100 MB always wait for a tap.
@@ -9935,6 +9973,8 @@ extension L10n {
         public static var keepNoteText: String { L10n.string("settings.keepNoteText", "Photos and videos are kept on the server for 30 days. Install the app on your phone to keep them for good.") }
         /// Largest files
         public static var largestFiles: String { L10n.string("settings.largestFiles", "Largest files") }
+        /// Set a password or add another passkey before removing this one.
+        public static var lastPasskeyError: String { L10n.string("settings.lastPasskeyError", "Set a password or add another passkey before removing this one.") }
         /// Limited to {size} by the free space on this device.
         public static func limitedMedia(size: String) -> String { L10n.format("settings.limitedMedia", "Limited to %1$@ by the free space on this device.", [L10n.Arg.string(size)]) }
         /// Link a device
@@ -10009,8 +10049,18 @@ extension L10n {
         public static var paletteTerracottaDescription: String { L10n.string("settings.paletteTerracottaDescription", "Warm cream, forest green & burnt orange") }
         /// Your browser asks for your passkey.
         public static var passkeyBrowserNote: String { L10n.string("settings.passkeyBrowserNote", "Your browser asks for your passkey.") }
+        /// Passkey {number}
+        public static func passkeyDefault(number: String) -> String { L10n.format("settings.passkeyDefault", "Passkey %1$@", [L10n.Arg.string(number)]) }
         /// Your device asks for your passkey.
         public static var passkeyDeviceNote: String { L10n.string("settings.passkeyDeviceNote", "Your device asks for your passkey.") }
+        /// Passkey name
+        public static var passkeyName: String { L10n.string("settings.passkeyName", "Passkey name") }
+        /// Remove passkey
+        public static var passkeyRemove: String { L10n.string("settings.passkeyRemove", "Remove passkey") }
+        /// This passkey will no longer sign in to SocialHub. You can also remove it from your password manager.
+        public static var passkeyRemoveNote: String { L10n.string("settings.passkeyRemoveNote", "This passkey will no longer sign in to SocialHub. You can also remove it from your password manager.") }
+        /// Rename passkey
+        public static var passkeyRename: String { L10n.string("settings.passkeyRename", "Rename passkey") }
         /// Passkeys, authenticator and devices
         public static var passkeysDevices: String { L10n.string("settings.passkeysDevices", "Passkeys, authenticator and devices") }
         /// People card style

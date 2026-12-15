@@ -6,7 +6,7 @@
  * Apple counterpart: SecurityCopy.demoDevices in apple/SocialHubKit/Sources/SocialHubKit/LiveSecurity.swift.
  */
 import { t } from "#lib/i18n";
-import type { AppLockPinBackend, SecondFactor, SecurityBackend, SecurityDevice } from "./backend/types";
+import type { AppLockPinBackend, SecondFactor, SecurityBackend, SecurityDevice, SecurityPasskey } from "./backend/types";
 
 const DAY = 86_400_000;
 function sample(now = Date.now()): SecurityDevice[] {
@@ -16,7 +16,8 @@ function sample(now = Date.now()): SecurityDevice[] {
   ];
 }
 const state = {
-  devices: null as SecurityDevice[] | null, recovery: false, confirmedUntil: 0, passkeys: 0,
+  devices: null as SecurityDevice[] | null, recovery: false, confirmedUntil: 0, passkeys: [] as SecurityPasskey[],
+  backupCount: 0,
   factor: "email" as SecondFactor, authenticator: false, pendingAuthenticator: false,
 };
 const confirmed = () => {
@@ -68,11 +69,33 @@ export const demoSecurity: SecurityBackend = {
   },
   async addPasskey() {
     confirmed();
-    state.passkeys += 1;
+    state.passkeys.push({ id: crypto.randomUUID(), name: null });
+  },
+  async passkeys() {
+    return [...state.passkeys];
+  },
+  async renamePasskey(id, name) {
+    confirmed();
+    state.passkeys = state.passkeys.map((passkey) => passkey.id === id ? { id, name } : passkey);
+  },
+  async removePasskey(id) {
+    confirmed();
+    state.passkeys = state.passkeys.filter((passkey) => passkey.id !== id);
+  },
+  async backupCodeCount() {
+    return state.backupCount;
+  },
+  async replaceBackupCodes() {
+    confirmed();
+    state.backupCount = 5;
+    return Array.from({ length: state.backupCount }, () => {
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(52)), (b) => KEY_ALPHABET[b % 32]).join("");
+      return "B-" + code.match(/.{1,4}/g)!.join("-");
+    });
   },
   async protection() {
     return {
-      secondFactor: state.factor, authenticatorEnrolled: state.authenticator, passkeys: state.passkeys,
+      secondFactor: state.factor, authenticatorEnrolled: state.authenticator, passkeys: state.passkeys.length,
       recoveryKey: state.recovery, createdAt: new Date(Date.now() - 12 * DAY).toISOString(), hasConnections: true, email: "you@example.org",
     };
   },

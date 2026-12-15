@@ -719,9 +719,35 @@ impl<T: Transport + Clone> Session<T> {
                 "/auth/recovery/email-code",
                 json!({"email":arg(args,"email")?}),
             )?,
+            "recover_authenticator" => {
+                self.authed(|client| client.recover_with_authenticator(
+                    arg(args,"verification_id")?, arg(args,"code")?, arg(args,"authenticator_code")?, arg(args,"password")?,
+                ))?;
+                self.status()
+            }
+            "recover_passkey_options" => self.client.reset_passkey_options(
+                arg(args, "email")?, arg(args, "verification_id")?, arg(args, "code")?,
+            )?,
+            "recover_passkey_finish" => {
+                let email = arg(args, "email")?.trim().to_lowercase();
+                self.fresh()?;
+                self.client.recover_with_passkey(
+                    &email, arg(args, "challenge_id")?, &args["credential"],
+                    arg(args, "prf")?, arg(args, "password")?,
+                )?;
+                self.finish_device()?
+            }
             "recover" => {
                 let email = arg(args, "email")?.trim().to_lowercase();
                 self.fresh()?;
+                let recovery_key = arg(args, "recovery_key")?;
+                if socialhub_client_core::recovery::is_backup_code(recovery_key) {
+                    self.client.recover_with_backup_code(
+                        &email, arg(args, "verification_id")?, arg(args, "code")?,
+                        recovery_key, arg(args, "password")?,
+                    )?;
+                    return self.finish_device();
+                }
                 let material = self.client.fetch_key_material(
                     &email,
                     arg(args, "verification_id")?,
@@ -759,6 +785,9 @@ impl<T: Transport + Clone> Session<T> {
                 )?;
                 self.finish_device()?
             }
+            "passkeys" => self.authed(|c| c.passkeys())?,
+            "passkey_rename" => self.authed(|c| c.rename_passkey(arg(args, "id")?, arg(args, "name")?))?,
+            "passkey_remove" => self.authed(|c| c.remove_passkey(arg(args, "id")?))?,
             "passkey_register_options" => self.authed(|c| c.passkey_register_options())?,
             "passkey_register_finish" => {
                 self.signed_in()?;
@@ -807,6 +836,9 @@ impl<T: Transport + Clone> Session<T> {
                 let password = arg(args, "password")?.to_owned();
                 self.authed(|c| c.change_password(&password))?
             }
+            "recovery_prompt_claim" => self.authed(|c| c.claim_recovery_prompt())?,
+            "backup_code_count" => self.authed(|c| c.backup_code_count())?,
+            "backup_codes_replace" => self.authed(|c| c.replace_backup_codes())?,
             "recovery_status" => {
                 self.signed_in()?;
                 self.client.recovery_status()

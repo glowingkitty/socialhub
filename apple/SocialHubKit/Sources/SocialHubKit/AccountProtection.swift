@@ -186,14 +186,8 @@ public enum LoginCopy {
     }
 }
 
-/// "Protect your account so you never lose your chats" (web `protect-account.ts`): never at
-/// signup; once the account has something to lose (a connection) or is 7 days old, and only
-/// while it has neither a passkey nor a recovery key. "Not now" shows it once more after 7
-/// days; signing out of an unprotected account asks again first.
+/// Recovery-key setup and the warning before sign-out. Web counterpart: `protect-account.ts`.
 public enum ProtectAccountPolicy {
-    public static var title: String { L10n.Privacy.protectTitle }
-    public static var body: String { L10n.Privacy.protectBody }
-    public static var primary: String { L10n.Privacy.protectPrimary }
     public static var notNow: String { L10n.Onboarding.notNow }
     public static var dialogTitle: String { L10n.Privacy.protectDialogTitle }
     public static var passkeyTitle: String { L10n.Onboarding.addPasskey }
@@ -206,49 +200,11 @@ public enum ProtectAccountPolicy {
     public static var done: String { L10n.Privacy.protectionProtected }
     public static var passkeyAdded: String { L10n.Onboarding.passkeyAdded }
 
-    public static let day: TimeInterval = 86_400
-
-    public enum Ask: String, Sendable { case first, reminder }
-
-    /// The answer kept per account on this device.
-    public struct State: Codable, Equatable, Sendable {
-        /// Milliseconds since 1970, like the web's `dismissedAt`.
-        public var dismissedAt: Double?
-        public var reminded: Bool?
-        public init(dismissedAt: Double? = nil, reminded: Bool? = nil) { self.dismissedAt = dismissedAt; self.reminded = reminded }
+    public static func recoveryPromptDeferred(lastPromptAt: Date?, now: Date = Date()) -> Bool {
+        guard let lastPromptAt else { return false }
+        return now.timeIntervalSince(lastPromptAt) < 86_400
     }
 
-    public static func ask(_ protection: AccountProtection, _ state: State, now: Date = Date()) -> Ask? {
-        if protection.isProtected { return nil }
-        let nowMs = now.timeIntervalSince1970 * 1000
-        guard let dismissedAt = state.dismissedAt else {
-            let age = protection.createdAt.map { now.timeIntervalSince($0) } ?? 0
-            return protection.hasConnections || age >= 7 * day ? .first : nil
-        }
-        return state.reminded != true && nowMs - dismissedAt >= 7 * day * 1000 ? .reminder : nil
-    }
-
-    /// "Not now": the first time starts the 7-day wait, the reminder ends the asking.
-    public static func dismissed(_ state: State, _ ask: Ask?, now: Date = Date()) -> State {
-        if ask == .reminder {
-            var next = state
-            next.reminded = true
-            return next
-        }
-        return State(dismissedAt: now.timeIntervalSince1970 * 1000)
-    }
-
-    public static func key(_ account: String) -> String { "socialhub-protect-account:\(account)" }
-
-    public static func load(_ account: String, defaults: UserDefaults = .standard) -> State {
-        guard let data = defaults.data(forKey: key(account)) else { return State() }
-        return (try? JSONDecoder().decode(State.self, from: data)) ?? State()
-    }
-
-    public static func save(_ account: String, _ state: State, defaults: UserDefaults = .standard) {
-        guard let data = try? JSONEncoder().encode(state) else { return }
-        defaults.set(data, forKey: key(account))
-    }
 }
 
 /// The recovery key as a one-page PDF ("Download PDF"): the same text, sizes and positions as
@@ -376,7 +332,7 @@ extension LiveSession {
         try await call("password_login_resend")
     }
 
-    /// Forgotten password: emails a code when the address has a recovery key (same answer either way).
+    /// Forgotten password: emails a code when the address belongs to an account.
     public func recoverEmailCode(_ email: String) async throws -> String {
         await start()
         let result = try await call("recover_email_code", ["email": .string(email.trimmingCharacters(in: .whitespacesAndNewlines))])
@@ -393,6 +349,28 @@ extension LiveSession {
             "password": .string(password),
         ])
         return RecoveredAccount(recoveryKey: result["recovery_key"].string ?? "", status: CoreStatus(result))
+    }
+
+    public func recoverWithAuthenticator(verificationId: String, code: String, authenticatorCode: String,
+                                         password: String) async throws {
+        let result = try await call("recover_authenticator", [
+            "verification_id": .string(verificationId), "code": .string(code),
+            "authenticator_code": .string(authenticatorCode), "password": .string(password),
+        ])
+        adopt(CoreStatus(result))
+    }
+
+    public func recoverWithPasskey(email: String, verificationId: String, code: String,
+                                   password: String, authorizer: PasskeyAuthorizer) async throws -> RecoveredAccount {
+        let start = try await call("recover_passkey_options", [
+            "email": .string(email), "verification_id": .string(verificationId), "code": .string(code),
+        ])
+        let assertion = try await authorizer.assert(try WebAuthnJSON.request(start["options"]))
+        let result = try await call("recover_passkey_finish", [
+            "email": .string(email), "password": .string(password), "challenge_id": start["challenge_id"],
+            "credential": WebAuthnJSON.credential(assertion), "prf": .string(try WebAuthnJSON.prf(assertion)),
+        ])
+        return RecoveredAccount(recoveryKey: "", status: CoreStatus(result))
     }
 
     public func finishRecovery(_ recovered: RecoveredAccount) async {

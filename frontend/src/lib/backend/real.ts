@@ -2176,6 +2176,15 @@ export async function passkeyLogin() {
   if (!credential) throw new Error("passkey_cancelled");
   adoptStatus(await core<CoreStatus>("passkey_login_finish", { challenge_id: next.challenge_id, credential: credentialJson(credential), prf: prfOf(credential) }));
 }
+export async function recoverUsingPasskey(email: string, verificationId: string, code: string, password: string) {
+  const started = await core<Options>("recover_passkey_options", { email, verification_id: verificationId, code });
+  const credential = (await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(started.options) })) as PublicKeyCredential | null;
+  if (!credential) throw new Error("passkey_cancelled");
+  adoptStatus(await core<CoreStatus>("recover_passkey_finish", {
+    email, password, challenge_id: started.challenge_id, credential: credentialJson(credential), prf: prfOf(credential),
+  }));
+}
+
 export async function enrollPasskey() {
   const start = await core<{ challenge_id: string; options: PublicKeyCredentialCreationOptionsJSON }>("passkey_register_options");
   const created = (await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(start.options) })) as PublicKeyCredential | null;
@@ -3346,6 +3355,19 @@ const security: NonNullable<Backend["security"]> = {
     await core("recovery_key_remove");
   },
   addPasskey: () => enrollPasskey(),
+  passkeys: () => core("passkeys"),
+  async renamePasskey(id, name) {
+    await core("passkey_rename", { id, name });
+  },
+  async removePasskey(id) {
+    await core("passkey_remove", { id });
+  },
+  async backupCodeCount() {
+    return (await core<{ count: number }>("backup_code_count")).count;
+  },
+  async replaceBackupCodes() {
+    return (await core<{ codes: string[] }>("backup_codes_replace")).codes;
+  },
   async protection() {
     const p = await core<{ second_factor: import("./types").SecondFactor; authenticator_enrolled: boolean; passkeys: number; recovery_key: boolean; created_at: string | null; has_connections: boolean; email: string | null }>("account_protection");
     return { secondFactor: p.second_factor, authenticatorEnrolled: p.authenticator_enrolled, passkeys: p.passkeys, recoveryKey: p.recovery_key, createdAt: p.created_at, hasConnections: p.has_connections, email: p.email };

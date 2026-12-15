@@ -231,7 +231,7 @@ async fn material(
     ))
 }
 
-async fn use_totp(
+pub(crate) async fn use_totp(
     state: &AppState,
     tx: &mut sqlx::PgConnection,
     account_id: &str,

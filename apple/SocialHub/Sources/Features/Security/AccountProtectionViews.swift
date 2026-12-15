@@ -404,7 +404,7 @@ struct RecoveryKeySaveView: View {
 
 // MARK: Protect your account
 
-/// The floating card (like the notification ask), `ProtectAccountCard`.
+/// The recovery-key recommendation inside an open chat.
 struct ProtectAccountCard: View {
     @Environment(\.theme) private var theme
     let primary: () -> Void
@@ -419,11 +419,11 @@ struct ProtectAccountCard: View {
                     .background(Circle().fill(theme.accentSoft))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(ProtectAccountPolicy.title)
+                    Text(L10n.Privacy.recoveryPromptTitle)
                         .font(.lexend(16, .bold)).foregroundStyle(theme.ink)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("protect-card-title")
-                    Text(ProtectAccountPolicy.body)
+                    Text(L10n.Privacy.recoveryPromptBody)
                         .font(.lexend(13.6)).foregroundStyle(theme.muted)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -442,7 +442,7 @@ struct ProtectAccountCard: View {
                 .buttonStyle(.pressableFlat)
                 .accessibilityIdentifier("protect-card-not-now")
                 Button(action: primary) {
-                    Text(ProtectAccountPolicy.primary)
+                    Text(L10n.Privacy.recoveryPromptAction)
                         .font(.lexend(14, .bold)).foregroundStyle(theme.inverse)
                         .padding(.horizontal, 18).frame(minHeight: 44)
                         .background(Capsule().fill(theme.accent))
@@ -459,33 +459,30 @@ struct ProtectAccountCard: View {
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         .padding(.horizontal, 12)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(ProtectAccountPolicy.title)
+        .accessibilityLabel(L10n.Privacy.recoveryPromptTitle)
         .accessibilityIdentifier("protect-card")
     }
 }
 
-/// The shell's layer (`ProtectAccountHost`): checks on start, after security changes and every
-/// 10 minutes; hidden while the notification card is up.
+/// Mounted inside the chat above its composer, with the notification ask taking priority.
 struct ProtectAccountLayer: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.reducedMotion) private var reduced
+    let messageCount: Int
 
     var body: some View {
-        ZStack(alignment: .top) {
-            if model.protectAsk != nil, NotificationAskFlow.shared.shown == nil, model.securitySheet == nil {
-                ProtectAccountCard(primary: { animate(reduced, Motion.small(reduced:)) { model.securitySheet = .protectAccount(signOut: false) } },
-                                   notNow: { animate(reduced, Motion.small(reduced:)) { model.dismissProtectCard() } })
-                    .transition(reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
-            }
+        let notifications = NotificationAskFlow.shared
+        if model.protectAsk, model.recoveryPromptOwner == model.securityAccount?.status?.accountId,
+           notifications.shown == nil, model.securitySheet == nil {
+            ProtectAccountCard(primary: { model.securitySheet = .protectAccount(signOut: false, recoveryOnly: true) },
+                               notNow: { model.dismissProtectCard() })
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(Motion.small(reduced: reduced), value: model.protectAsk)
-        .task(id: "\(model.guest.live?.isSignedIn == true)-\(model.securityRevision)") {
-            while !Task.isCancelled {
-                await model.refreshProtectAsk()
-                try? await Task.sleep(for: .seconds(600))
+        Color.clear.frame(height: 0)
+            .task(id: "\(messageCount)-\(notifications.shown != nil)-\(model.securityAccount?.status?.accountId ?? "")") {
+                while !Task.isCancelled {
+                    await model.refreshProtectAsk()
+                    try? await Task.sleep(for: .seconds(60))
+                }
             }
-        }
     }
 }
 
@@ -494,22 +491,28 @@ struct ProtectAccountSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let signOut: Bool
+    let recoveryOnly: Bool
     let close: () -> Void
     @State private var working = false
     @State private var error = ""
 
-    private var title: String { signOut ? ProtectAccountPolicy.signOutTitle : ProtectAccountPolicy.dialogTitle }
+    private var title: String {
+        if signOut { return ProtectAccountPolicy.signOutTitle }
+        return recoveryOnly ? L10n.Privacy.recoveryPromptTitle : ProtectAccountPolicy.dialogTitle
+    }
 
     var body: some View {
         CompactSheet(label: title, maxWidth: 480, onClose: { if !working { dismiss() } }) {
             Text(title).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
-            Text(signOut ? ProtectAccountPolicy.signOutBody : ProtectAccountPolicy.body)
+            Text(signOut ? ProtectAccountPolicy.signOutBody : recoveryOnly ? L10n.Privacy.recoveryPromptBody : ProtectAccountPolicy.body)
                 .font(.lexend(14.4)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 8) {
-                option(ProtectAccountPolicy.passkeyTitle, ProtectAccountPolicy.passkeyNote, first: true,
-                       identifier: "protect-option-passkey") { run(.protectWithPasskey) }
-                option(ProtectAccountPolicy.recoveryTitle, ProtectAccountPolicy.recoveryNote, first: false,
+                if !recoveryOnly {
+                    option(ProtectAccountPolicy.passkeyTitle, ProtectAccountPolicy.passkeyNote, first: true,
+                           identifier: "protect-option-passkey") { run(.protectWithPasskey) }
+                }
+                option(ProtectAccountPolicy.recoveryTitle, ProtectAccountPolicy.recoveryNote, first: recoveryOnly,
                        identifier: "protect-option-recovery") { run(.protectWithRecoveryKey) }
             }
             if !error.isEmpty {
@@ -581,8 +584,8 @@ struct ProtectRecoveryKeySheet: View {
         // Closing it counts as "Not now" for the card, like closing the web dialog.
         CompactSheet(label: ProtectionCopy.savedTitle, maxWidth: 480, onClose: { model.dismissProtectCard(); close() }) {
             Text(ProtectionCopy.savedTitle).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
-            RecoveryKeySaveView(key: key, email: model.protectEmail.isEmpty ? (model.securityAccount?.status?.email ?? "") : model.protectEmail) {
-                model.protectAsk = nil
+            RecoveryKeySaveView(key: key, email: model.securityAccount?.status?.email ?? "") {
+                model.protectAsk = false
                 close()
                 model.notify(ProtectAccountPolicy.done)
             }

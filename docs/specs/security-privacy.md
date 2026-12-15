@@ -112,6 +112,75 @@ Original proposals:
 
 The question 6 follow-up confirms email/password support and recommends passkeys with PRF. Advise password-only users to add OTP 2FA; exact OTP enrollment/recovery details remain open. OTP verifies a login factor and must not be treated as the content-decryption secret.
 
+### Password reset and encrypted history (December 2026)
+
+**Policy.** The encrypted identity and account master survive a password reset. SocialHub
+requires a recovery-specific email code plus proof of a recovery method that can unlock the
+current master. A verified passkey uses PRF on the client to unwrap the master. An unused
+backup code or the saved recovery key unwraps its own encrypted copy of the same master.
+For TOTP, start on a signed-in device, or link a new device to an already signed-in one
+through the encrypted pairing flow. Then use **Settings → Security → Reset with authenticator**
+and give both the email code and the authenticator code. TOTP authorizes the operation.
+The device supplies the encryption key.
+
+| Recovery evidence | Outcome |
+|---|---|
+| Email code and a working PRF passkey | Replace the password wrapper. Keep the existing identity and recoverable encrypted data. |
+| Email code and a saved recovery key | Rewrap the same master and replace the used recovery key. |
+| Email code and one unused backup code | Rewrap the same master and consume that backup code as part of the update. |
+| Email code and TOTP, with the master on this device or transferred by a linked device | Rewrap the same master. The TOTP time step is consumed. |
+| Email code only, or all means of decrypting the master lost | Leave the old account and ciphertext intact. Explain that SocialHub cannot restore the encrypted history. |
+
+Recovery accesses history that still has an encrypted copy and the necessary grants.
+Messages that have expired, were deleted, or existed only on an unavailable device are
+outside the guarantee. The account master and private signing keys never go to the
+service in plaintext. Password reset preserves peer-verification pins and does not
+replace the account identity or rotate the master. A manual remote sign-out stops a device's
+service access under the device gate. Copies it already downloaded can still exist.
+
+**Threat model.**
+
+- **Mailbox compromise or address guessing.** A code is useful only for the operation
+  that issued it. Forgot password reserves the same short-lived record and returns the
+  same response for known and unknown addresses. Production delivery runs outside the
+  response. Six-digit codes expire after ten minutes, have a five-attempt record limit,
+  and are subject to address and network throttles. Their verifiers use a server-keyed MAC.
+  A reset challenge on its own cannot become a login session. There is no email-only
+  replacement of the password wrapper or permission to enroll factors.
+- **Replay and races.** Passkey assertions must match the RP, challenge, account and
+  enrolled credential. TOTP checks the last accepted time step under a database lock.
+  Password reset grants expire, bind the factor and account revision, and require a
+  signature from the current encrypted identity. The grant, password wrapper, password
+  verifier and used backup code change in one transaction. Regenerating a batch invalidates
+  all prior unused codes. A revoked passkey cannot finish a pending reset.
+- **Database theft or credential theft.** Each backup code is independently random with
+  256 bits of entropy. Separate derived values identify it, prove possession and open its
+  wrapper. The provider receives only the short-lived email code. The server stores hashes
+  of the backup proofs and the wrappers. It receives neither the backup codes themselves
+  nor their decryption keys. A person with a backup or recovery code and an earlier copy
+  of its wrapper may retain access to keys from that copy after revocation. A malicious
+  endpoint or compromised application release can read plaintext on that endpoint.
+- **Account takeover and impersonation.** Recovery uses the existing public identity.
+  Reset and factor-change alerts notify the existing devices and mailbox. A waiting
+  period improves detection, but an attacker with the only inbox can outwait it. SocialHub
+  should decline recovery for an account with missing factors and no surviving encryption
+  key. Support should have no manual bypass.
+
+**Recovery key recommendation.** After three retained outgoing encrypted chat messages,
+  offer a single dismissible card inside a chat. A recent notification prompt defers it
+  for a day. The server records one claim per account. The same key remains available
+  from Security settings at any time.
+
+**Open decisions for Marco.** Decide whether to offer a separately named fresh-account
+flow after explicit acknowledgement that the old encrypted history and verified
+connections stay behind. This needs rules for the old email binding, username and
+billing, public identity, peer warnings, and retention. Also decide whether to revoke
+other devices automatically after a reset with theft indicators and whether to rotate
+the master and device grants after confirmed compromise. A delay with device alerts, if
+adopted, must have a cancellation path and must never grant the missing decryption key.
+[NIST SP 800-63B-4, Account recovery](https://pages.nist.gov/800-63-4/sp800-63b.html#account-recovery).
+[OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
+
 ### Signup, invitation and message-request abuse controls
 
 **Confirmed product boundary, 2026-10-11:** A free email-confirmed account is absent from in-app people search/nearby/swipe/suggestions and cannot initiate a cold request from a directory profile. Its routes to a new connection are (a) a connection invitation issued by a paying member, scoped to that member, or (b) another member's SocialHub QR. The invitation or scan only starts a consent request; it does not create a met relationship, verify both identities, or release private profile/post keys. Free-to-free chat via QR and accepted conversations remain free. Only an active subscription plus completed/validated profile permits in-app discoverability and remote profile requests. Previously accepted chats and owner contact records persist if the subscription lapses.

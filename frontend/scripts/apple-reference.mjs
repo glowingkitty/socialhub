@@ -1614,6 +1614,7 @@ STATES.push(
   { id: "account-recover", path: "/dev/preview/AccountLoginPreview", query: { chrome: "0", variant: "recover" },
     devices: composerDevices, measure: [".ag-card", ".ag-form", ".ag-form input"] },
   { ...protectionPreview, id: "protect-card", query: { chrome: "0" } },
+  { ...protectionPreview, id: "recovery-prompt-dialog", query: { chrome: "0", variant: "recoveryPrompt" } },
   { ...protectionPreview, id: "protect-dialog", query: { chrome: "0", variant: "dialog" } },
   { ...protectionPreview, id: "security-recovery-save", query: { chrome: "0", variant: "recoveryKey" } },
   { ...securityPreview, id: "security-password-mismatch", steps: [
@@ -1621,6 +1622,18 @@ STATES.push(
     { fill: '[role="dialog"] input[autocomplete="new-password"] >> nth=0', value: "correct horse battery" },
     { fill: '[role="dialog"] input[autocomplete="new-password"] >> nth=1', value: "correct horse batterz" },
     { click: '[role="dialog"] button[type="submit"]', waitFor: '[role="alert"]' },
+  ] },
+  { ...securityPreview, id: "security-passkey-rename", query: { chrome: "0", variant: "passkeys" }, steps: [
+    { click: 'role=button[name="Rename passkey"]', waitFor: 'role=dialog[name="Rename passkey"]' },
+  ] },
+  { ...securityPreview, id: "security-passkey-remove", query: { chrome: "0", variant: "passkeys" }, steps: [
+    { click: 'role=button[name="Remove passkey"]', waitFor: 'role=dialog[name="Remove passkey"]' },
+  ] },
+  { ...securityPreview, id: "security-backup-codes-save", steps: [
+    { click: 'role=button[name="Generate backup codes"]', waitFor: 'role=dialog[name="Confirm it’s you"]' },
+    { click: 'role=button[name=/^Send a code to /]' },
+    { fill: 'role=textbox[name="Code from the email"]', value: "123456" },
+    { click: 'role=button[name="Confirm"]', waitFor: 'role=dialog[name="Save your backup codes"]' },
   ] },
   { ...securityPreview, id: "security-authenticator-setup", steps: [
     { click: 'role=radio[name=/^Authenticator app/]', waitFor: 'role=img[name="Authenticator setup QR code"]' },

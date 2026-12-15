@@ -57,7 +57,7 @@ Other channels closed in the same change:
 | `/auth/challenge` (session renewal) | public keys for any address, 401 for unknown | needs the account's `auth_public_key` (the device already has it); unknown address and wrong key → the same 401 |
 | `/passkeys/login/options {email}` | credential ids for accounts with passkeys, 401 otherwise | the email is ignored; always a discoverable challenge |
 | `/auth/email/request` (signup code) for a registered address | `409 email_already_registered` | the same answer as a new address; the address gets "You already have an account: log in instead" instead of a code |
-| `/auth/recovery/email-code` | (new) | a code only when the account has a recovery key; same answer and a 2.5 s floor either way |
+| `/auth/recovery/email-code` | a code only when the account has a recovery key | reserves the same response for every address and delivers only to accounts |
 | `/auth/authenticator/key-material` (older apps) | same 403 for unknown/wrong | unchanged |
 
 **Timing.** `/auth/login/start` and `/auth/login/password` take at least 350 ms
@@ -108,10 +108,12 @@ the password proof plus the account's second step, a passkey, or a device link.
 
 ## Recovery
 
-"Forgot your password?" on the login form: email → code (sent only when the account has a
-recovery key) → recovery key + new password twice. The device unlocks with the recovery key,
-signs in, sets the new password and **replaces the recovery key** in the same update; the new
-key is shown once with the save flow below.
+**Forgot your password?** sends a short-lived recovery code to the account email. Use the
+code with a saved recovery key, a one-time backup code, or a PRF passkey. A recovery key
+is replaced after use. A backup code is consumed as part of the reset. A signed-in or newly
+linked device can also reset with email plus TOTP from **Settings → Security**. The account
+master, encryption identity and recoverable history are preserved. See the [recovery
+policy and threat model](security-privacy.md#password-reset-and-encrypted-history-december-2026).
 
 ## Account protection (Settings → Security)
 
@@ -127,17 +129,11 @@ messages. Not recommended." plus the password field and "Turn off".
 entry; Apple: shared web credentials), "Download PDF" (one page, made on the device), "Copy",
 and "Type the last 4 characters of the key" before "Done".
 
-## "Protect your account" card
+## Recovery key card
 
-- No prompt at signup.
-- Shown once the account has something to lose (a connection) or is 7 days old, while it has
-  neither a passkey nor a recovery key: "Protect your account so you never lose your chats."
-- The dialog offers a passkey first on Apple and in Chrome/Safari (synced by iCloud Keychain or
-  Google Password Manager), the recovery key second (first elsewhere).
-- "Not now": one reminder after 7 days, then no more cards. Signing out of an unprotected
-  account asks first ("Before you sign out" / "Sign out anyway"). The status stays in Settings →
-  Security. The dismissal is kept per account on the device (web `localStorage`, Apple
-  `UserDefaults`), so another device may show its own card once.
+The app offers the recovery key once in a chat after the sender has three retained
+messages. A notification prompt takes priority and defers the recommendation for
+one day. Dismissal is final. **Settings → Security** always offers key setup.
 
 ## Tests
 

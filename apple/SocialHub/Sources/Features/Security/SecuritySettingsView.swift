@@ -15,6 +15,8 @@ struct SecuritySettingsView: View {
     @State private var devices: [SecurityDevice]?
     @State private var recovery: RecoveryStatus?
     @State private var protection: AccountProtection?
+    @State private var backupCount: Int?
+    @State private var passkeys: [SecurityPasskey] = []
     @State private var error = ""
 
     private var hasAccountSections: Bool { model.securityAccount != nil || model.securityDemo }
@@ -27,6 +29,7 @@ struct SecuritySettingsView: View {
                 passwordSection
                 SecondFactorChoiceView(protection: protection, error: $error)
                 recoverySection
+                backupSection
                 alertsSection
             } else {
                 Text(SecurityCopy.guestNote)
@@ -46,6 +49,8 @@ struct SecuritySettingsView: View {
         do {
             devices = try await model.securityDevices()
             recovery = try await model.recoveryStatus()
+            passkeys = try await model.securityPasskeys()
+            backupCount = try await model.securityBackupCodeCount()
             protection = try await model.accountProtection()
             error = ""
         } catch {
@@ -148,6 +153,30 @@ struct SecuritySettingsView: View {
                 Task { if let message = await model.runSecurity(.addPasskey) { model.notify(message) } }
             }
             .accessibilityIdentifier("security-add-passkey")
+            if model.securityAccount != nil, let protection, protection.authenticatorEnrolled,
+               let email = protection.email {
+                MenuRow(title: L10n.Onboarding.resetWithAuthenticator, trailing: "") {
+                    model.securitySheet = .authenticatorReset(email)
+                }
+                .accessibilityIdentifier("security-authenticator-reset")
+            }
+            ForEach(Array(passkeys.enumerated()), id: \.element.id) { index, key in
+                let label = key.name ?? L10n.Settings.passkeyDefault(number: String(index + 1))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(label).font(.lexend(14, .semibold)).foregroundStyle(theme.ink)
+                    HStack(spacing: 8) {
+                        ProfileButton(title: L10n.Settings.passkeyRename, kind: .outline, identifier: "passkey-rename") {
+                            model.securitySheet = .passkey(key, label: label, rename: true)
+                        }
+                        ProfileButton(title: L10n.Settings.passkeyRemove, kind: .outline, identifier: "passkey-remove") {
+                            model.securitySheet = .passkey(key, label: label, rename: false)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 8)
+            }
+
         }
     }
 
@@ -171,6 +200,22 @@ struct SecuritySettingsView: View {
                 }
             }
             .padding(.top, 4)
+        }
+    }
+
+    @ViewBuilder private var backupSection: some View {
+        heading(L10n.Settings.backupCodesTitle)
+        note(L10n.Settings.backupCodesNote)
+        if let backupCount {
+            note(L10n.Settings.backupCodesRemaining(count: backupCount))
+            ProfileButton(title: backupCount == 0 ? L10n.Settings.backupCodesCreate : L10n.Settings.backupCodesReplace,
+                          kind: .outline, identifier: "backup-codes-generate") {
+                if backupCount > 0 {
+                    model.securitySheet = .backupReplace
+                } else {
+                    Task { if let message = await model.runSecurity(.replaceBackupCodes) { error = message } }
+                }
+            }
         }
     }
 
