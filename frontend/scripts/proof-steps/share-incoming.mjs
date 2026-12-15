@@ -80,4 +80,13 @@ export default async function (page, { caption, checkpoint }) {
   caption("New event opens the prefilled form in one tap.");
   await checkpoint("event-composer");
   await page.waitForTimeout(1500);
+
+  const postShare = await openCachedShare(page, { url: source }, await samplePdf());
+  await postShare.getByRole("button", { name: "New post", exact: true }).click();
+  const post = page.getByRole("dialog", { name: "Create post" });
+  await expect(post.getByRole("img", { name: "Photo preview", exact: true })).toBeVisible();
+  await expect(post.locator("textarea")).toHaveValue("");
+  caption("New post opens with the PDF attached and its caption ready to edit.");
+  await checkpoint("post-composer");
+  await page.waitForTimeout(1500);
 }
