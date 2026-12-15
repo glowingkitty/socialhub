@@ -87,10 +87,15 @@ test("pins, reply targets and jump to latest can cross thousands of unmounted ro
   await expect(row(9999)).toBeInViewport();
   await page.getByRole("button", { name: "Jump to pinned message" }).click();
   await expect(row(125)).toBeInViewport();
+  await expect(row(125).locator(".call-summary-text")).toHaveText("Distant call summary");
+  await expect(row(125)).toContainText("45");
   await expect(row(9999)).toHaveCount(0);
   await page.getByRole("button", { name: "Jump to latest message" }).click();
   await expect(row(9999)).toBeInViewport();
   await row(9999).getByRole("button", { name: /Workshop note 211/ }).click();
   await expect(row(210)).toBeInViewport();
+  await expect(row(210).locator(".message-summary-text")).toHaveText("Distant text summary");
+  await row(210).getByRole("button", { name: "Show full message" }).click();
+  await expect(row(210)).toContainText("Workshop note 211");
   await expect(row(9999)).toHaveCount(0);
 });

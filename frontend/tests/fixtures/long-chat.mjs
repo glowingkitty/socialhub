@@ -48,7 +48,15 @@ export async function seedLongChat(page, withTargets = false, base = "", beforeR
       }
     });
     if (withTargets) {
-      chat.messages[125].pinnedAt = 1;
+      Object.assign(chat.messages[125], { text: "", pinnedAt: 1,
+        call: { id: "shared-call", media: "audio", outcome: "started", seconds: 0, outgoing: false } });
+      Object.assign(chat.messages[4005], { text: "",
+        call: { id: "shared-call", media: "audio", outcome: "completed", seconds: 45, outgoing: false } });
+      Object.assign(chat.messages[5005], { text: "", callTranscript: { call: "shared-call", media: "audio", rough: true,
+        sections: [{ startedAt: 1_700_000_000_000, seconds: 4, lines: [{ speaker: "christopher", at: 0, text: "Distant transcript" }] }] } });
+      Object.assign(chat.messages[6005], { text: "", callSummary: { call: "shared-call", bullets: ["Distant call summary"], model: "apple" } });
+      Object.assign(chat.messages[7005], { text: "", messageSummary: {
+        target: "long-210", part: "text", text: "Distant text summary", model: "apple" } });
       chat.messages[9999].replyTo = chat.messages[210].id;
     }
     saved.selectedChat = "";
