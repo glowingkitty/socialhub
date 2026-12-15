@@ -12,9 +12,20 @@ final class ImageCropGestureUITests: XCTestCase {
 
     private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light",
-                               "-ApplePersistenceIgnoreState", "YES"] + arguments
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light"] + arguments
         app.launch()
+        #if os(macOS)
+        app.activate()
+        if !app.windows.firstMatch.exists {
+            app.typeKey("n", modifierFlags: .command)
+        }
+        let window = app.windows.firstMatch
+        guard window.waitForExistence(timeout: 10) else {
+            print(app.debugDescription)
+            XCTFail("Photo editor window did not open")
+            return app
+        }
+        #endif
         return app
     }
 
@@ -38,9 +49,6 @@ final class ImageCropGestureUITests: XCTestCase {
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         #endif
         let screenshotName = "\(device)-light-photo-editor-zoomed"
-        #if os(macOS)
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 10), "Photo editor window")
-        #endif
         _ = element(app, "photo-editor")
         _ = element(app, "photo-editor-preview")
         let crop = element(app, "photo-editor-crop")
