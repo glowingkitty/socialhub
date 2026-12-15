@@ -1,25 +1,34 @@
+import { execFileSync } from "node:child_process";
+import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview";
 import type { Page } from "@playwright/test";
-import type { Message } from "../../src/lib/types";
+import type { Conversation, Message } from "../../src/lib/types";
 
 /** A repeatable, browser-local conversation. Every 40 messages include all five rich row types. */
-export async function seedLongChat(page: Page) {
+export async function seedLongChat(page: Page, withTargets = false) {
   await page.goto("/#chats");
-  await page.evaluate(async () => {
-    const { demo } = await import("/src/lib/demo.ts" as string) as typeof import("../../src/lib/demo");
-    const { samplePdf } = await import("/src/lib/components/ChatPdfViewer.preview.ts" as string);
-    const { postAudioWav } = await import("/src/lib/post-audio.ts" as string);
-    const { waveformOf } = await import("/src/lib/chat-files.ts" as string);
+  // Populate the demo's ordinary saved record through its own send action. A reload will now
+  // hydrate the same long conversation in both the Vite test server and the production bundle.
+  await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
+  const field = page.getByRole("textbox", { name: "Message", exact: true });
+  await field.fill("Prepare cached conversation");
+  await field.press("Enter");
+  await page.getByRole("log").getByText("Prepare cached conversation", { exact: true }).waitFor();
+  const voice = execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "flite=text=On my way:voice=slt",
+    "-ar", "16000", "-ac", "1", "-f", "wav", "pipe:1"]);
+  await page.route("**/__chat_fixture__/voice.wav", route => route.fulfill({ contentType: "audio/wav", body: voice }));
+  await page.route("**/__chat_fixture__/plan.pdf", route => route.fulfill({ contentType: "application/pdf", body: samplePdf() }));
+  await page.goto("/#chats");
+  await page.addInitScript(({ withTargets, bars, duration }) => {
+    const key = "socialhub-ui-demo-v1";
+    const saved = JSON.parse(localStorage.getItem(key)!);
     const canvas = Object.assign(document.createElement("canvas"), { width: 96, height: 64 });
     const ctx = canvas.getContext("2d")!;
     ctx.fillStyle = "#36817a";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const image = canvas.toDataURL();
-    const pcm = Float32Array.from({ length: 16_000 }, (_, i) => 0.1 * Math.sin(i / 12));
-    const { file, duration } = postAudioWav(pcm);
-    const audio = URL.createObjectURL(file);
-    const waveform = waveformOf(pcm);
-    const pdf = URL.createObjectURL(new Blob([samplePdf()], { type: "application/pdf" }));
-    const chat = demo.conversations.find(chat => chat.id === "christopher")!;
+    const audio = "/__chat_fixture__/voice.wav";
+    const pdf = "/__chat_fixture__/plan.pdf";
+    const chat = (saved.conversations as Conversation[]).find(chat => chat.id === "christopher")!;
     chat.unread = 0;
     chat.messages = Array.from({ length: 10_000 }, (_, index): Message => {
       const row = {
@@ -31,7 +40,7 @@ export async function seedLongChat(page: Page) {
         case 0: return { ...row, text: "", media: [{ kind: "image", width: 96, height: 64,
           local: { thumb: image, feed: image, full: image } }] };
         case 1: return { ...row, text: "", media: [{ kind: "audio", width: 0, height: 0, duration,
-          waveform, mime: "audio/wav", local: { full: audio } }] };
+          waveform: bars, mime: "audio/wav", local: { full: audio } }] };
         case 2: return { ...row, text: "", media: [{ kind: "file", width: 0, height: 0, pages: 2,
           filename: "Workshop plan.pdf", mime: "application/pdf", local: { full: pdf, thumb: image } }] };
         case 3: return { ...row, text: "https://example.test/workshop",
@@ -40,5 +49,16 @@ export async function seedLongChat(page: Page) {
         default: return row;
       }
     });
-  });
+    if (withTargets) {
+      chat.messages[125].pinnedAt = 1;
+      chat.messages[9999].replyTo = chat.messages[210].id;
+    }
+    saved.selectedChat = "";
+    localStorage.setItem(key, JSON.stringify(saved));
+  }, { withTargets, duration: voice.byteLength / 32_000,
+    bars: Array.from({ length: 48 }, (_, index) => {
+      const offset = Math.min(voice.length - 2, 78 + 2 * Math.floor((voice.length - 80) / 2 * (index / 48)));
+      return Math.round(Math.abs(voice.readInt16LE(offset)) / 128);
+    }) });
+  await page.reload();
 }

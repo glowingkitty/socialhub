@@ -51,7 +51,7 @@ export default defineConfig({
     { name: 'iphone-webkit', testMatch: /iphone-.*\.spec\.ts/, use: { ...devices['iPhone 15'] } },
   ],
   webServer: deployed ? undefined : {
-    command: 'pnpm dev',
+    command: process.env.SH_CHAT_BENCH_BUILD ? 'pnpm preview' : 'pnpm dev',
     // VITE_SOCIALHUB_MEDIA=none runs the suite in media-off mode (src/lib/media.ts, tests/media.ts).
     env: { VITE_SOCIALHUB_TEST: '1', VITE_SOCIALHUB_MEDIA: process.env.VITE_SOCIALHUB_MEDIA ?? '' },
     url: 'http://127.0.0.1:5187/people',

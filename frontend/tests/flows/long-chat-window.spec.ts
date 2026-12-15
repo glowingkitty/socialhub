@@ -6,7 +6,7 @@ test.use({ video: "on" });
 
 test.describe.configure({ mode: "default" });
 
-test("10k cached fixture messages open promptly and older pages preserve the reading position", async ({ page }) => {
+test("10k cached fixture messages open promptly and older pages preserve the reading position", async ({ page }, info) => {
   test.setTimeout(180_000);
   await seedLongChat(page);
   const opener = page.getByRole("button", { name: /^Open conversation with Christopher/ }).first();
@@ -50,6 +50,7 @@ test("10k cached fixture messages open promptly and older pages preserve the rea
   const after = await cdp.send("Runtime.getHeapUsage");
   console.log("10k chat open", JSON.stringify({ ...measurement, jsHeapBeforeMiB: before.usedSize / 1048576,
     jsHeapOpenMiB: after.usedSize / 1048576, jsHeapDeltaMiB: (after.usedSize - before.usedSize) / 1048576 }));
+  if (process.env.SOCIALHUB_EXPORT_PROOF) await page.screenshot({ path: info.outputPath("long-chat-latest.png") });
   expect(measurement.mountedRows).toBeLessThanOrEqual(64);
   expect.soft(measurement.firstVisibleMs).toBeLessThan(200);
 
@@ -78,13 +79,7 @@ test("10k cached fixture messages open promptly and older pages preserve the rea
 });
 
 test("pins, reply targets and jump to latest can cross thousands of unmounted rows", async ({ page }) => {
-  await seedLongChat(page);
-  await page.evaluate(async () => {
-    const { demo } = await import("/src/lib/demo.ts" as string) as typeof import("../../src/lib/demo");
-    const rows = demo.conversations.find(chat => chat.id === "christopher")!.messages;
-    rows[125].pinnedAt = 1;
-    rows[9999].replyTo = rows[210].id;
-  });
+  await seedLongChat(page, true);
   await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
   const log = page.getByRole("log", { name: "Messages" });
   const row = (index: number) => log.locator(`[data-message-id="long-${index}"]`);

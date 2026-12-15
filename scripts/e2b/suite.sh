@@ -105,6 +105,20 @@ run_suite() {
       step "unit specs"; (pn exec playwright test tests/unit --project=phone --reporter=list)
       step "production build"; pn build
       step "web model policy"; (cd frontend && node scripts/check-web-models.mjs) ;;
+    chat-window)
+      browsers chromium
+      step "Production chat window benchmark"
+      pn build
+      local result=0
+      SH_CHAT_BENCH_BUILD=1 pn exec playwright test tests/flows/long-chat-window.spec.ts \
+        --project=phone --workers=1 --retries=0 --reporter=list "$@" || result=$?
+      if [[ "${SOCIALHUB_EXPORT_PROOF:-}" == 1 ]]; then
+        mkdir -p .e2b-out
+        (cd frontend/test-results/browser && find . -type f \( -name '*.webm' -o -name '*.png' \) \
+          -exec cp --parents {} "$root/.e2b-out" \;)
+        export_out_dir
+      fi
+      return "$result" ;;
     playwright)
       [[ $# -gt 0 ]] || set -- tests/components tests/flows
       playwright_specs skip "$@" ;;
