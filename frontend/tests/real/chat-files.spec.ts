@@ -41,8 +41,14 @@ test('a PDF shared through the installed web target arrives in two independent e
   try {
     await signUp(page, sender);
     const peers = await Promise.all(contexts.map((context) => context.newPage()));
+    for (const [index, peer] of peers.entries()) await signUp(peer, recipients[index]);
+    // Remote username discovery requires a validated profile with a subscription in this stack.
+    for (const user of [sender, ...recipients]) {
+      const cli = cliDevice();
+      await cli.login(user.email);
+      cli.run(['development-entitlement']);
+    }
     for (const [index, peer] of peers.entries()) {
-      await signUp(peer, recipients[index]);
       await connect(page, peer, sender, recipients[index]);
       await page.goto('/#chats');
       await page.getByRole('button', { name: 'Start a new chat' }).click();
