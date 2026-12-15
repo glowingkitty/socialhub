@@ -10385,6 +10385,10 @@ extension L10n {
         public static var summaryCompact: String { L10n.string("settings.summaryCompact", "Small download for a first comparison.") }
         /// Download
         public static var summaryDownload: String { L10n.string("settings.summaryDownload", "Download") }
+        /// Download {model} ({size}) over Wi-Fi or Ethernet. Summaries are generated on this device.
+        public static func summaryDownloadConfirm(model: String, size: String) -> String { L10n.format("settings.summaryDownloadConfirm", "Download %1$@ (%2$@) over Wi-Fi or Ethernet. Summaries are generated on this device.", [L10n.Arg.string(model), L10n.Arg.string(size)]) }
+        /// Download summary model
+        public static var summaryDownloadTitle: String { L10n.string("settings.summaryDownloadTitle", "Download summary model") }
         /// Larger multilingual model. Uses more memory.
         public static var summaryLarge: String { L10n.string("settings.summaryLarge", "Larger multilingual model. Uses more memory.") }
         /// Summary model

@@ -315,6 +315,8 @@
   "summaryCompact": "Small download for a first comparison.",
   "summaryBalanced": "Mid-sized multilingual model.",
   "summaryLarge": "Larger multilingual model. Uses more memory.",
+  "summaryDownloadTitle": "Download summary model",
+  "summaryDownloadConfirm": "Download {model} ({size}) over Wi-Fi or Ethernet. Summaries are generated on this device.",
   "summaryDownload": "Download",
   "summaryUse": "Use",
   "summaryWaiting": "Waiting for Wi-Fi",

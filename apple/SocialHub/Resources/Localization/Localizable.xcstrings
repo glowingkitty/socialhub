@@ -91360,6 +91360,40 @@
         }
       }
     },
+    "settings.summaryDownloadConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download %1$@ (%2$@) over Wi-Fi or Ethernet. Summaries are generated on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lade %1$@ (%2$@) über WLAN oder Ethernet herunter. Zusammenfassungen werden auf diesem Gerät erstellt."
+          }
+        }
+      }
+    },
+    "settings.summaryDownloadTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download summary model"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammenfassungsmodell herunterladen"
+          }
+        }
+      }
+    },
     "settings.summaryLarge": {
       "extractionState": "manual",
       "localizations": {

@@ -37,6 +37,10 @@ final class SettingsMenuUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-settings-summary-model")
         let download = app.buttons["summary-model-download-qwen3.5-0.8b"]
         download.tap()
+        let confirm = app.buttons["confirm-ok"]
+        waitFor(confirm)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "580 MB")).firstMatch.exists)
+        confirm.tap()
         let cancel = app.buttons["summary-model-cancel-qwen3.5-0.8b"]
         waitFor(cancel)
         cancel.tap()
