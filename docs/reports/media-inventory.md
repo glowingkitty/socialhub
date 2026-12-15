@@ -40,6 +40,12 @@ The Apple asset catalog holds **byte copies** of the web files, written by
 name mapping `/images/marco.jpg → photo-marco`, `/stickers/hello/wave.svg → sticker-hello-wave`,
 `/figma/x.svg → figma-x` (`apple/SocialHubKit/Sources/SocialHubKit/Models.swift:326`).
 
+### Design studies added after the inventory snapshot
+
+| Path | Kind | Origin | Class | Action |
+| --- | --- | --- | --- | --- |
+| [mascot-ideas.pdf](mascot-ideas.pdf) | PDF with embedded vector artwork | Original SVG paths drawn for the mascot brainstorm using SocialHub palette tokens. Includes illustrative UI mock-ups and the existing Lexend Deca font. | generated-by-project-code | keep |
+
 ## 1. Photos and video
 
 | Path(s) | Count | Kind | Where used | Origin + evidence | Class | Action |
