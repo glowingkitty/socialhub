@@ -93,6 +93,8 @@ const tapVoiceMic = { click: 'role=button[name="Record a voice message"]', waitF
 const voiceStates = ["voice-tap-hint", "voice-paused", "voice-locked"];
 const voiceComposer = [".voice-strip", ".voice-bars", ".voice-time", ".voice-cancel", ".voice-pause", ".voice-play", ".send"];
 export const STATES = [
+  { id: "share-sheet-compact-event", path: "/dev/preview/EventComposer", query: { chrome: "0", variant: "shared" },
+    measure: [".item-times", ".item-where", ".item-audience", ".item-composer-actions"] },
   { id: "share-sheet-pdf", path: "/dev/preview/ShareIncomingSheet", query: { chrome: "0", variant: "pdf" },
     measure: [".share-incoming-preview", ".share-incoming-file img", ".share-incoming-choices"] },
   { id: "share-sheet-pdf-multiple", path: "/dev/preview/ShareIncomingSheet", query: { chrome: "0", variant: "pdf" },

@@ -262,7 +262,7 @@ pub unsafe extern "C" fn sh_share_stage_file(args: *const c_char) -> *mut c_char
         anyhow::ensure!(api.starts_with("https://"), "invalid_share_origin");
         let headers = serde_json::from_value(args["identity"]["headers"].clone())?;
         let transport = ShareTransport {
-            native: PlatformTransport::new(api)?,
+            native: PlatformTransport::with_timeout(api, std::time::Duration::from_secs(4))?,
             headers,
         };
         let mut client = Client::new(api, transport)?;

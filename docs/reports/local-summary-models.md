@@ -71,8 +71,8 @@ in that earlier report.
 
 On 15 December, the benchmark build signed successfully after a retry with the configured
 keychain. The build Mac is an Apple M1 with 8 GiB. Its first fixture stalled waiting for a
-SwiftUI window over SSH. The command-line fixture uses the same engine and is queued behind
-the phone run. TestFlight build `202612151249` from `4fea92cc2c92` processed on iOS and macOS.
+SwiftUI window over SSH. The command-line fixture completed using the same engine. TestFlight
+build `202612151249` from `4fea92cc2c92` processed on iOS and macOS.
 
 The physical iPhone 13 Pro ran iOS 27.2.1, and the engine reported **Apple A15 GPU**:
 
@@ -97,7 +97,33 @@ These are raw, single-pass benchmark outputs. The app applies its checks and ret
 generation. The measured process footprint comes from `TASK_VM_INFO`. It does not represent
 the total RAM required to run the model, including file-backed weights and memory used by Metal
 outside the process footprint. The iPhone harness times loading and inference after the
-download. Gemma 4 E2B and the Mac readings are pending.
+download. Gemma 4 E2B made no measurable iPhone response in this pass. Its first fixture timed out
+with a partial download of about 3.12 GB of 3.35 GB, and the locked phone denied the next
+launch. That establishes neither model fit nor latency. The temporary benchmark app was
+removed and the device app inventory confirmed its absence.
+
+The command-line run on the **Apple M1** returned the same Qwen outputs as the iPhone
+where both devices finished a fixture. The additional Qwen3.5 2B short English result
+had more than two sentences. Both Qwen variants reached the output cap on the short and
+long German inputs.
+
+| Mac candidate | Short English | Long English | English call | German call | Largest observed process footprint |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen3.5 2B Q4_K_M | 6.50 s | 4.09 s | 1.90 s | 3.48 s | 1,490.3 MiB |
+| Qwen3.5 0.8B Q4_K_M | 2.16 s | 2.95 s | 0.81 s | 1.29 s | 725.1 MiB |
+| Gemma 4 E2B QAT Q4_0 | 10.54 s | 3.54 s | 3.83 s | Reached output cap | 3,385.8 MiB |
+
+Gemma produced two sentences for each English fixture. For the short chat it preserved the
+18:30 access time, the entrance and the key pickup, but omitted the volunteer deadline. For
+the long voice transcript it kept the corrected opening times and omitted the repair restrictions
+and key-return deadline. For the call it kept the final meeting time and entrance, and Ben’s
+projector assignment. It omitted Nora’s cable assignment and moved the explanation for the
+closed entrance from Iris to Nora. All three German Gemma fixtures reached the 128-token cap
+and the engine withheld their outputs.
+
+The largest footprints above include the first process’s download and verification work, which
+the elapsed inference figures exclude. Gemma’s reported footprint for the two cached runs that
+produced a response was 190.3–200.5 MiB. File-backed and Metal memory caveats still apply.
 
 Web staging serves revision `4fea92cc2c92`. Verification includes the frontend suite
 (`E2B frontend passed 4fea92cc2c92 2m02s`), focused Chromium phone and laptop flows, and the
@@ -112,7 +138,8 @@ synthetic text. Score English and German fixtures for factual fidelity, final ti
 correct attribution, completion and source language. Repeat successful runs to distinguish
 stable behavior from a single good response.
 
-Keep Off as the default. Start the comparison with Qwen3.5 2B for its smaller download and earlier
-memory footprint, and compare the same messages with Gemma 4 E2B when there is enough headroom.
-Treat Qwen3.5 0.8B as the small baseline. The earlier evaluation does not justify a default-on
-model, and a German time or speaker error should count as a failed result even when the prose reads well.
+Keep Off as the default. Start on iPhone with Qwen3.5 2B, which produced a result on both tested
+English voice and call fixtures. On the Mac, try Gemma 4 E2B for English chats and calls if the
+larger download fits. It preserved more key details on those two fixtures but still made an
+attribution error. Qwen3.5 0.8B is the small baseline. None of the three was dependable on the
+German fixtures. Count any incorrect corrected time or speaker attribution as a failed result.

@@ -122,7 +122,7 @@ final class ShareSheetUITests: XCTestCase {
     }
 
     func testFilePreviewAndMultipleRecipients() {
-        let app = launch("pdf")
+        let app = launch("pdf", extra: ["-SHShareExtensionSheet"])
         defer { app.terminate() }
         let preview = element(app, "share-preview")
         XCTAssertTrue(preview.label.contains("Workshop plan.pdf"))
@@ -138,6 +138,7 @@ final class ShareSheetUITests: XCTestCase {
         activate(app.buttons["share-chat-makers"])
         XCTAssertTrue(app.staticTexts["Sent separately to each – no group is created."].exists)
         XCTAssertEqual(app.buttons["share-send"].label, "Send to 2")
+        XCTAssertFalse(app.buttons["share-voice"].exists)
         snapshot(app, "share-sheet-pdf-multiple")
     }
 

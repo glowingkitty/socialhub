@@ -1,13 +1,23 @@
-// The hand-over between the Share Extension and the app (docs/specs/share-extension.md
-// "Hand-over"). The extension can't run the shared Rust core (memory, the MLS state lives in the
-// app), so it stores the share in the App Group container and opens the app, which encrypts and
-// sends it like any message, post or event. Manifests (text, links, the chosen chat, the message)
-// and the chat list the extension shows are sealed with AES-GCM under a key from the share key in
-// the shared Keychain group; files are copied with complete-until-first-unlock file protection,
-// excluded from backups and deleted when the app finished the share (or after a day).
+// The durable hand-off between the extension and the app (docs/specs/share-extension.md).
+// The share key seals requests, chat pictures and the temporary upload authorization snapshot.
+// The app's live Rust core sends chat messages and acknowledges completed recipients.
 import Foundation
 #if canImport(CryptoKit)
 import CryptoKit
+import Darwin
+
+/// A process-death-safe lease on a single queued share. The extension releases it after
+/// staging and the app releases it after recording the outcome.
+public final class ShareInboxLease {
+    private var fd: Int32?
+    fileprivate init(_ fd: Int32) { self.fd = fd }
+    public func release() {
+        guard let fd else { return }
+        self.fd = nil
+        Darwin.close(fd)
+    }
+    deinit { release() }
+}
 
 public struct ShareAccess: Codable, Equatable, Sendable {
     public var accountID: String
@@ -55,6 +65,19 @@ public struct ShareInbox {
         let folder = folder(id)
         try ensure(folder)
         return folder
+    }
+
+    public func lease(_ id: UUID) throws -> ShareInboxLease? {
+        let path = folder(id).appendingPathComponent("delivery.lock").path
+        let fd = Darwin.open(path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, mode_t(0o600))
+        guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
+        guard Darwin.flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+            let busy = errno == EWOULDBLOCK
+            Darwin.close(fd)
+            if busy { return nil }
+            throw CocoaError(.fileWriteUnknown)
+        }
+        return ShareInboxLease(fd)
     }
 
     public func write(_ request: ShareRequest) throws {

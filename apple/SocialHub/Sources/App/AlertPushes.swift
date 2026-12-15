@@ -435,7 +435,6 @@ extension AlertPushes {
 }
 
 #if canImport(UIKit)
-/// Receives the APNs device token (SwiftUI has no scene-level callback for it).
 /// UIKit's completion is invoked on the main actor after the app has handled the events.
 @MainActor
 private final class ShareUploadCompletion {
@@ -444,6 +443,7 @@ private final class ShareUploadCompletion {
     func finish() { completion() }
 }
 
+/// Receives APNs tokens and background transfer callbacks omitted by the SwiftUI scene.
 final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Become the delegate before a launch-by-tap response is delivered.

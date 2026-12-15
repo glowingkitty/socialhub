@@ -137,15 +137,34 @@ final class ShareViewController: PlatformViewController {
         let identity = snapshot?["account"].string == access.accountID ? snapshot : nil
         request.delivery?.accountID = access.accountID
         let folder = inbox.folder(request.id)
+        let lease: ShareInboxLease
+        do {
+            guard let claimed = try inbox.lease(request.id) else { throw CoreError("share_already_queued") }
+            lease = claimed
+            try inbox.write(request)
+        } catch {
+            model.busy = false
+            model.status = L10n.ShareIn.readFailed
+            return
+        }
+        defer {
+            lease.release()
+            ShareContainer.requestDelivery()
+        }
+        #if os(iOS)
+        ShareContainer.requestDelivery()
+        #endif
         var uploads: [JSONValue] = []
         if let identity, case let .chats(ids, _, _) = destination,
            !request.share.files.isEmpty,
            request.share.files.allSatisfy({ $0.kind != .image && $0.kind != .video && $0.byteCount <= ChatFilesLogic.maxBytes }) {
             var staged: [String: [JSONValue]] = [:]
+            let deadline = ContinuousClock.now.advanced(by: .seconds(8))
             do {
                 for recipient in ids {
                     var prepared: [JSONValue] = []
                     for file in request.share.files {
+                        guard ContinuousClock.now < deadline else { throw CoreError("share_staging_time") }
                         let descriptor = try await ShareBackgroundTransfer.prepare(file, for: recipient, identity: identity, in: folder)
                         prepared.append(descriptor)
                     }
@@ -157,16 +176,14 @@ final class ShareViewController: PlatformViewController {
             }
             request.delivery?.staged = staged.isEmpty ? nil : staged
         }
-        do {
-            guard inbox.readAccess()?.accountID == access.accountID else { throw CoreError.accountRequired }
-            try inbox.write(request)
-        } catch {
-            model.busy = false
-            model.status = L10n.ShareIn.readFailed
-            return
+        if let identity, !uploads.isEmpty, inbox.readAccess()?.accountID == access.accountID {
+            do {
+                try inbox.write(request)
+                ShareBackgroundTransfer.enqueue(uploads, identity: identity, share: request.id, folder: folder)
+            } catch {
+                // The original durable request can still be dispatched by the app.
+            }
         }
-        if let identity { ShareBackgroundTransfer.enqueue(uploads, identity: identity, share: request.id, folder: folder) }
-        ShareContainer.requestDelivery()
         extensionContext?.completeRequest(returningItems: nil)
     }
 

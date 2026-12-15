@@ -34,6 +34,7 @@ export default async function (page, { caption, checkpoint }) {
   await expect(sheet.getByRole("button", { name: "New event" })).toHaveCount(0);
   caption("The first page, filename, size and page count identify one shared PDF.");
   await checkpoint("pdf-preview");
+  await page.waitForTimeout(1700);
 
   const first = sheet.getByRole("button", { name: /^Christopher, / });
   const second = sheet.locator("[data-chat-id]").filter({ hasNotText: "Christopher" }).first();
@@ -43,6 +44,7 @@ export default async function (page, { caption, checkpoint }) {
   await expect(sheet.getByText("Sent separately to each – no group is created.")).toBeVisible();
   caption("Choose two recipients. Each chat gets its own message.");
   await checkpoint("two-recipients");
+  await page.waitForTimeout(1600);
   await sheet.getByRole("button", { name: "Send to 2" }).click();
   await expect(sheet).toBeHidden();
 
@@ -57,6 +59,7 @@ export default async function (page, { caption, checkpoint }) {
     await file.scrollIntoViewIfNeeded();
     caption(`${name} received the PDF. The source URL is absent.`);
     await checkpoint(`recipient-${index + 1}`);
+    await page.waitForTimeout(1500);
   }
 
   const event = await share(page, { title: "Winter makers meetup", text: "https://lu.ma/winter-makers" });
@@ -65,4 +68,5 @@ export default async function (page, { caption, checkpoint }) {
   await expect(composer.getByRole("textbox", { name: "Event name" })).toHaveValue("Winter makers meetup");
   caption("New event opens the prefilled form in one tap.");
   await checkpoint("event-composer");
+  await page.waitForTimeout(1500);
 }
