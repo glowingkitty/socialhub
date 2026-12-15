@@ -49,7 +49,7 @@ async function stored(page: Page) {
     // Opened here only to check what was saved (the key works inside this page, never outside it).
     let opened = '';
     try {
-      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv as Uint8Array<ArrayBuffer>, additionalData: new TextEncoder().encode('socialhub-chat-list:1') }, key, bytes as Uint8Array<ArrayBuffer>);
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv as Uint8Array<ArrayBuffer>, additionalData: new TextEncoder().encode('socialhub-chat-list:2') }, key, bytes as Uint8Array<ArrayBuffer>);
       opened = new TextDecoder().decode(plain);
     } catch { /* stays empty */ }
     return { size: bytes.length, text: new TextDecoder('latin1').decode(bytes), opened, extractable: key.extractable, algorithm: key.algorithm.name };
