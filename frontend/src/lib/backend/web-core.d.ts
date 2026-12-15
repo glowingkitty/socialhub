@@ -22,4 +22,4 @@ export class WebCore {
   takeJournal(): string | undefined;
 }
 export function mediaProvenance(file: Blob, format: string): string | undefined;
-export default function init(options?: { module_or_path: string | URL | Response | BufferSource }): Promise<unknown>;
+export default function init(options?: { module_or_path: string | URL | Response | BufferSource | WebAssembly.Module }): Promise<unknown>;

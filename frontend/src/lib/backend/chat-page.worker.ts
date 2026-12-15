@@ -1,9 +1,11 @@
 import { finished, openDeviceDatabase, PAGE_REVISION, readPage, type PageQuery } from "./chat-page-store";
-import type { WebCore } from "socialhub-web-core";
+import init, { WebCore } from "socialhub-web-core";
 
 type Request = { id: number; account: string; query?: PageQuery; epoch: number; apiUrl: string };
 let opened: { core: WebCore; epoch: number; account: string; revision: string } | undefined;
-let bindings: Promise<typeof import("socialhub-web-core")> | undefined;
+let receiveModule: (module: WebAssembly.Module) => void;
+const moduleReady = new Promise<WebAssembly.Module>(resolve => { receiveModule = resolve; });
+let bindings: Promise<unknown> | undefined;
 const decode = (value: string) => Uint8Array.from(atob(value), char => char.charCodeAt(0));
 
 /** On a presentation-cache miss, keep a read-only Rust session for this generation. The v3
@@ -38,11 +40,7 @@ async function project(req: Request) {
         deviceKey.result, decode(master.result.sealed));
       const secret = new Uint8Array(bytes);
       try {
-        bindings ??= Promise.all([import("socialhub-web-core"), import("socialhub-web-core-wasm?url")]).then(async ([mod, url]) => {
-          await mod.default({ module_or_path: url.default });
-          return mod;
-        });
-        const { WebCore } = await bindings;
+        await (bindings ??= moduleReady.then(module => init({ module_or_path: module })));
         const core = new WebCore(req.apiUrl, () => { throw new Error("offline_chat_reader"); });
         try {
           const status = JSON.parse(core.call("chat_reader_restore", JSON.stringify({
@@ -93,8 +91,9 @@ async function project(req: Request) {
 }
 
 let queue = Promise.resolve();
-self.onmessage = async (event: MessageEvent<Request>) => {
+self.onmessage = async (event: MessageEvent<Request | { module: WebAssembly.Module }>) => {
   const req = event.data;
+  if ("module" in req) { receiveModule(req.module); return; }
   if (req.query) {
     // A hit need not wait for WASM or for another cursor's directory/page decryption.
     try {

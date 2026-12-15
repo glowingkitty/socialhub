@@ -92,6 +92,10 @@ async function dismissNotificationPrompt(page: Page) {
 
 test("opens a 10k mixed encrypted device journal with the API offline", async ({ page, browser }, info) => {
   test.setTimeout(180_000);
+  const coreWasmRequests: string[] = [];
+  page.context().on("request", request => {
+    if (/\/socialhub_web_core_bg[^/]*\.wasm$/.test(new URL(request.url()).pathname)) coreWasmRequests.push(request.url());
+  });
   await seedEncryptedChat(page);
   const opener = page.getByRole("button", { name: /^Open conversation with Benchmark friend/ }).first();
   await expect(opener).toBeVisible({ timeout: 45_000 });
@@ -106,6 +110,7 @@ test("opens a 10k mixed encrypted device journal with the API offline", async ({
   await dismissNotificationPrompt(page);
   await page.screenshot({ animations: "disabled", path: info.outputPath("encrypted-chat-bottom.png") });
   expect.soft(measured.visibleId).toBe("long-9999");
+  expect(coreWasmRequests).toHaveLength(1);
   expect(measured.mountedRows).toBeLessThanOrEqual(64);
   expect.soft(measured.firstVisibleMs).toBeLessThan(200);
   await expect.poll(() => page.evaluate(() => performance.getEntriesByName("socialhub:chat-page:primed").length),

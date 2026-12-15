@@ -327,11 +327,24 @@ async function open() {
 }
 
 let wasm: Promise<unknown> | undefined;
+function loadWasm() {
+  return wasm ??= (async () => {
+    const response = await fetch(wasmUrl);
+    if (!response.ok) throw new Error("core_wasm_unavailable");
+    const module = response.headers.get("Content-Type")?.split(";")[0] === "application/wasm"
+      ? await WebAssembly.compileStreaming(response)
+      : await WebAssembly.compile(await response.arrayBuffer());
+    // Both workers can instantiate the same compiled code. The chat reader owns its own
+    // memory and session, and never needs a second download or compilation during opening.
+    self.postMessage({ event: "reader_wasm", module });
+    return init({ module_or_path: module });
+  })();
+}
+
 async function start(url: string, mode: "quiet" | "take") {
   apiUrl = url;
   const t0 = performance.now();
-  wasm ??= init({ module_or_path: wasmUrl });
-  const loaded = wasm.then(() => performance.now());
+  const loaded = loadWasm().then(() => performance.now());
   if (core) return { ...JSON.parse(core.call("status", "{}")) };
   if (mode === "take") await takeOver();
   else if (!(await claimQuietly())) return { locked_elsewhere: true };
@@ -345,16 +358,14 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
   if (m.op === "start") return { result: await start(m.apiUrl!, "quiet") };
   if (m.op === "take_over") return { result: await start(m.apiUrl!, "take") };
   if (m.op === "media_provenance") {
-    wasm ??= init({ module_or_path: wasmUrl });
-    await wasm;
+    await loadWasm();
     const { file } = m.args as { file: Blob };
     const format = file.type || (file instanceof File ? file.name.split(".").at(-1) : "");
     return { result: mediaProvenance(file, format || "") };
   }
   if (m.op === "diagnostic_report") {
     apiUrl = m.apiUrl!;
-    wasm ??= init({ module_or_path: wasmUrl });
-    await wasm;
+    await loadWasm();
     const reporter = new WebCore(apiUrl, request);
     try { return { result: JSON.parse(reporter.call(m.op, JSON.stringify(m.args))) }; }
     finally { reporter.free(); }

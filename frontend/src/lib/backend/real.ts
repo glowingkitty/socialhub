@@ -1465,6 +1465,7 @@ function setReaderEpoch(epoch: number) {
   epochWaiters.clear();
 }
 let pageReader: Worker | undefined;
+let readerModule: WebAssembly.Module | undefined;
 type DevicePage = { rows: ChatMessage[] | null; cached?: boolean };
 const reads = new Map<number, (page: DevicePage) => void>();
 
@@ -1485,13 +1486,16 @@ function ensurePageReader() {
       reads.delete(event.data.id);
     };
     pageReader.onerror = closePageReader;
+    if (readerModule) pageReader.postMessage({ module: readerModule });
   }
   return pageReader;
 }
 
 function prepareReaderDirectory() {
   const account = cacheAccount() ?? cachedAccount;
-  if (readerEpoch && account) ensurePageReader().postMessage({ id: 0, account, epoch: readerEpoch, apiUrl: API_URL });
+  if (!account) return;
+  const reader = ensurePageReader();
+  if (readerEpoch) reader.postMessage({ id: 0, account, epoch: readerEpoch, apiUrl: API_URL });
 }
 
 function readPageFromDevice(account: string, query: PageQuery, epoch: number) {
@@ -3563,9 +3567,14 @@ async function initializeRealBackend() {
     return new Blob([buffer]);
   });
   worker = new Worker(new URL("./core.worker.ts", import.meta.url), { type: "module", name: "socialhub-core" });
-  worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string; epoch?: number; fields?: number[] }>) => {
+  worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string; epoch?: number; fields?: number[]; module?: WebAssembly.Module }>) => {
     if (event.data.event === "diagnostic-request") {
       if (event.data.fields) record(events.request, ...event.data.fields);
+      return;
+    }
+    if (event.data.event === "reader_wasm" && event.data.module) {
+      readerModule = event.data.module;
+      pageReader?.postMessage({ module: readerModule });
       return;
     }
     if (event.data.event === "reader_epoch") { setReaderEpoch(event.data.epoch ?? 0); return; }
