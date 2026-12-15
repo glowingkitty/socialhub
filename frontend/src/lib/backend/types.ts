@@ -752,6 +752,8 @@ export interface Backend {
     requests(): Promise<{ id: string; name: string }[]>;
     accept(id: string): Promise<void>;
     decline(id: string): Promise<void>;
+    cancel?(id: string): Promise<void>;
+    remind?(id: string): Promise<void>;
   };
   /**
    * After scanning a connection QR: fetch the owner's private profile and decrypt it with the key

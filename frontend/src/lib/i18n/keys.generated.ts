@@ -4380,6 +4380,7 @@ export interface MessageParams {
   "profile.blockFailed": undefined;
   "profile.blockTitle": { "name": string | number };
   "profile.blocked": { "name": string | number };
+  "profile.callPerson": undefined;
   "profile.changePhoto": undefined;
   "profile.changePicture": undefined;
   "profile.channelEmail": undefined;
@@ -4395,6 +4396,7 @@ export interface MessageParams {
   "profile.closeFriendNowHome": { "name": string | number };
   "profile.closeFriendNowNoHome": { "name": string | number };
   "profile.closesConnectionMenu": undefined;
+  "profile.confirmMet": undefined;
   "profile.connectionLinkCopied": undefined;
   "profile.connectionMenu": undefined;
   "profile.connectionRequestSent": undefined;
@@ -4507,6 +4509,7 @@ export interface MessageParams {
   "profile.messengersEmptyPublic": undefined;
   "profile.messengersHeading": undefined;
   "profile.metNow": { "name": string | number };
+  "profile.metReminderSent": undefined;
   "profile.nameLabel": undefined;
   "profile.namesFormLabel": undefined;
   "profile.newHere": { "button": RichTag };
@@ -4591,6 +4594,7 @@ export interface MessageParams {
   "profile.relationClose": undefined;
   "profile.relationCloseShort": undefined;
   "profile.relationMet": undefined;
+  "profile.remindMet": undefined;
   "profile.removeConnection": undefined;
   "profile.removeConnectionBody": undefined;
   "profile.removeConnectionTitle": { "name": string | number };

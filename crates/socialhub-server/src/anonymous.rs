@@ -278,6 +278,11 @@ async fn upgrade(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(|| ApiError::new(409, "already_has_account"))?;
+    // Existing contacts consume deltas, so their cached guest metadata needs a new revision.
+    sqlx::query("UPDATE connections SET revision=revision WHERE peer_id=$1")
+        .bind(&actor.id)
+        .execute(&mut *tx)
+        .await?;
     key_release::consume(&mut tx, &d_signup.verification_id).await?;
     crate::quota::grant_launch_promo(&mut tx, &s, &actor.id).await?;
     key_release::succeed(&s, &key_release::email_key(&email)).await?;

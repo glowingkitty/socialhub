@@ -22,7 +22,7 @@ interface Common {
 }
 /**
  * Step 1, the private profile: the private name (required) together with the private photo
- * (optional). Step 2, the public photo (optional). Step 3, interests (ProfileInterestsStep).
+ * (required). Step 2, the public photo (optional). Step 3, interests (ProfileInterestsStep).
  */
 type Props = Common & (
   | { kind: "private"; name: string; onNameChange: (name: string) => void; nameError: string; saving: boolean }
@@ -31,8 +31,7 @@ type Props = Common & (
 
 /**
  * The steps right after signup: first how you introduce yourself (private name and photo, for
- * people you meet), then the public photo. Only the private name is required; everything can be
- * changed later in Edit profile.
+ * people you meet), then the optional public photo. Both private fields are required.
  */
 export default function ProfilePhotosStep(props: Props) {
   useLanguage();
@@ -42,7 +41,7 @@ export default function ProfilePhotosStep(props: Props) {
   if (props.kind === "private") {
     function submit(event: FormEvent) {
       event.preventDefault();
-      if (!busy && !(props.kind === "private" && props.saving)) onContinue();
+      if (state.step === "done" && props.kind === "private" && !props.saving) onContinue();
     }
     return (
       <form className="profile-photos-step" onSubmit={submit} noValidate data-component="ProfilePhotosStep">
@@ -53,7 +52,7 @@ export default function ProfilePhotosStep(props: Props) {
         <ProfileImagePicker kind="private" state={state} onChoose={onChoose} onSave={onSave} onRemove={onRemove} onCancel={onCancel} />
         <p className="pps-later" data-component="ProfilePhotosStep">{t("profile.stepLaterPrivate")}</p>
         <div className="pps-actions" data-component="ProfilePhotosStep">
-          <button type="submit" className="button primary" disabled={busy || props.saving} data-component="ProfilePhotosStep">
+          <button type="submit" className="button primary" disabled={state.step !== "done" || props.saving} data-component="ProfilePhotosStep">
             {props.saving ? t("profile.saving") : t("common.continue")}
           </button>
         </div>

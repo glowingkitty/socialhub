@@ -178,7 +178,27 @@ fn a_guest_with_the_code_chats_without_meeting_and_without_an_account() {
     let again = owner.profile_link_met(&guest_id).unwrap();
     assert_eq!(again["id"], asked["id"]);
     assert_eq!(s.count("SELECT count(*) FROM connections"), 0);
-    let request = g.get("/connections/requests").unwrap()["requests"][0].clone();
+    owner
+        .call(
+            "DELETE",
+            &format!("/connections/requests/{}", field(&asked, "id")),
+            None,
+            Default::default(),
+        )
+        .unwrap();
+    assert!(g.get("/connections/requests").unwrap()["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|request| request["state"] != "pending"));
+    owner.profile_link_met(&guest_id).unwrap();
+    let requests = g.get("/connections/requests").unwrap();
+    let request = requests["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|request| request["state"] == "pending")
+        .unwrap();
     assert_eq!(request["via"], "chat");
     assert_eq!(owner.person(&guest_id).unwrap()["anonymous"], true);
     let email = "profile-link-upgrade@example.test";

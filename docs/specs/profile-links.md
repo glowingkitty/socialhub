@@ -85,10 +85,10 @@ connection with the private profile. The share link doesn't touch it.
   confirm. Once they do, you're connected and see each other's private profiles.") with **Yes,
   we've met** / **Not now**. Yes sends the **normal met request** (core `profile_link_met` →
   `POST /connections/request`, stored with `via = 'chat'`; no paid-plan check for a linked pair).
-  The button then reads "Waiting for <name> to confirm". The other person sees the usual request
-  card at the top of People, labelled "From your chat", and accepts or ignores it. Only an
-  accepted request connects them; then both see each other's private profiles through the normal
-  met flow, and the owner's top disappears. Nothing is automatic.
+  The chat and profile display the sent request as “Waiting for <name> to confirm.” In the profile
+  the person who sent it can remind or cancel. The recipient can confirm in the chat, profile, or
+  People. The active connection drives the banner, profile and People list. Both sides remove the
+  banner when the connection is active and exchange their private pictures end-to-end encrypted.
 - **Sender side**: a guest (no account) sees at the very top of the history: "This is SocialHub.
   A private social network for the people you've met in person. Your chats are end-to-end
   encrypted. Sign up to keep your chats on all your devices, post, and use everything else. This

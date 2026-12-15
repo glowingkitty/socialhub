@@ -78,9 +78,9 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
   const timings = useVoiceTimings(chat.id, message.id, index, transcript);
   const sharedVoice = useSharedSummary(message.id, `voice-${index}`);
   const policy = mediaPolicy(chat, message, index);
-  const automatic = !!backend().chats?.saveVoiceTranscript && !transcript && !message.upload &&
-    !message.expiry && !requireOpen && policy === "auto";
-  const source = wanted || automatic ? chatMediaUrl(chat, message, index, "full") : null;
+  const prefetch = !!backend().chats?.media && !message.upload && !message.expiry && !requireOpen && policy === "auto";
+  const automatic = prefetch && !!backend().chats?.saveVoiceTranscript && !transcript;
+  const source = wanted || prefetch ? chatMediaUrl(chat, message, index, "full") : null;
   const sourceUrl = source?.url;
   const roughState = useRoughState(chat.id, message.id, index);
   useEffect(() => {

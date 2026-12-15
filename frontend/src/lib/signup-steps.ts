@@ -6,7 +6,7 @@
  *   the password; "Create account" turns the guest identity into an account and keeps its data,
  *   including the private name entered as a guest.
  * - `private`: the private name (prefilled from the guest phase, editable, required) and the
- *   optional private photo (face and AI checks).
+ *   required private photo (face and AI checks).
  * - `public`: the optional public photo (AI check).
  * - `background`: the optional private and public profile backgrounds (same checks, no face).
  * - `interests`: optional interests.

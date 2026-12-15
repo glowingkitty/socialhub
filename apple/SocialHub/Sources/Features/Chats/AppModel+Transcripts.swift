@@ -23,9 +23,8 @@ extension AppModel {
         TranscriptStore.shared.notice(in: chatId, owner: transcriptionOwner)
     }
 
-    /// Call when a voice message appears: a received one without a transcript is transcribed on
-    /// this device automatically (queued until the model is ready) and saved encrypted for the
-    /// account (a guest's stays on this device).
+    /// When eligible audio appears without a transcript, queue on-device transcription and
+    /// publish the result encrypted to the participants.
     func ensureTranscript(for message: Message, index: Int) {
         guard TranscriptLookup.needsFallback(message: message, index: index, saved: TranscriptStore.shared.saved),
               let chat = state.conversations.first(where: { chat in chat.messages.contains { $0.id == message.id } }) else { return }

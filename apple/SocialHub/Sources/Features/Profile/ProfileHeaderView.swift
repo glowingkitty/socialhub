@@ -22,7 +22,7 @@ import SocialHubKit
 // MARK: Glyphs (the web's inline 24×24 stroke SVGs)
 
 enum ProfileGlyphKind {
-    case follow, following, message, invite, met, connected, pending, chevron, check, share
+    case follow, following, message, invite, met, connected, pending, chevron, check, share, call
 }
 
 /// Stroke part of a glyph, drawn in its own viewBox (24, chevron 12, check 16).
@@ -76,6 +76,13 @@ struct ProfileGlyphShape: Shape {
 
     private func strokes(_ p: inout Path) {
         switch kind {
+        case .call:
+            p.move(to: CGPoint(x: 4, y: 3))
+            p.addLines([CGPoint(x: 8, y: 3), CGPoint(x: 10, y: 8), CGPoint(x: 8, y: 10)])
+            p.addQuadCurve(to: CGPoint(x: 14, y: 16), control: CGPoint(x: 10, y: 14))
+            p.addLines([CGPoint(x: 16, y: 14), CGPoint(x: 21, y: 16), CGPoint(x: 21, y: 20), CGPoint(x: 19, y: 21)])
+            p.addQuadCurve(to: CGPoint(x: 3, y: 5), control: CGPoint(x: 5, y: 19))
+            p.closeSubpath()
         case .follow:
             circle(&p, 9.5, 8, 3.6)
             person(&p)

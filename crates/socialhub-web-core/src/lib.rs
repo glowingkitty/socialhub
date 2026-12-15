@@ -1026,6 +1026,15 @@ impl<T: Transport + Clone> Session<T> {
                 let receipt = self.authed(|c| c.post_json(&path, json!({})))?;
                 receipt["claimed"].clone()
             }
+            "connection_request_cancel" | "connection_request_remind" => {
+                let id = arg(args, "id")?;
+                ensure!(id.len() <= 64 && id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_'), "invalid_request");
+                self.authed(|c| if op == "connection_request_cancel" {
+                    c.call("DELETE", &format!("/connections/requests/{id}"), None, BTreeMap::new())
+                } else {
+                    c.post_json(&format!("/connections/requests/{id}/remind"), json!({}))
+                })?
+            }
             "connection_decline" => self.authed(|c| c.decline_connection(arg(args, "id")?))?,
             // Invite links and silent rejects (docs/specs/invite-links.md).
             "contact_invite_create" => self.authed(|c| c.create_contact_invite(arg(args, "contact_id")?))?,

@@ -65,12 +65,12 @@ export function takeVideoMessage(chatId: string) {
 }
 
 /** The button: end the call attempt and record the message in the chat. */
-export async function leaveMessage(call: CallView) {
+export async function leaveMessage(call: CallView, signup?: () => void) {
   const kind: LeaveMessageKind = call.media === "video" ? "video" : "voice";
   const engine = callEngine();
   let stream: MediaStream | null = null;
   if (calls.current?.id === call.id && call.phase !== "ended") {
-    if (!call.group && engine?.leaveMessage) stream = await engine.leaveMessage();
+    if (!signup && !call.group && engine?.leaveMessage) stream = await engine.leaveMessage();
     else await hangUp();
   }
   dialled.delete(call.id);
@@ -78,6 +78,7 @@ export async function leaveMessage(call: CallView) {
   dismissCall();
   if (calls.current?.id === call.id) calls.current = null;
   openPanel({ kind: "chat", id: call.chatId });
+  if (signup) { signup(); return; }
   if (kind === "voice") {
     for (const track of stream?.getVideoTracks() ?? []) track.stop();
     await startRecording(call.chatId, call.title, stream);

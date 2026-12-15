@@ -124,6 +124,7 @@ extension AppModel {
             calls.dismiss()
             leaveMessages.forget(call)
             openCallChat(call.chatId)
+            if guest.active { guest.signupForChatFiles(); return }
             if video {
                 pendingVideoMessage = call.chatId
             } else {

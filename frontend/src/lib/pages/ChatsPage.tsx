@@ -1477,7 +1477,7 @@ export default function ChatsPage({
                 </p>}
                 {meetingLine && <p className="sc-chatspage system-line" data-system="meeting">{meetingLine}</p>}
                 {/* A chat that started through a profile link (docs/specs/profile-links.md). */}
-                {!isGroup(selected) && selected.link && !selected.met && selected.personIds[0] ? (() => {
+                {!isGroup(selected) && selected.link && selected.personIds[0] && !demo.people.some((person) => person.id === selected.personIds[0] && person.connected) ? (() => {
                   const peer = selected.personIds[0];
                   const incoming = incomingMetRequest(peer);
                   if (incoming && backend().connectionCodes) {

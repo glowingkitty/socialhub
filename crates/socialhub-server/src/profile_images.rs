@@ -668,11 +668,8 @@ async fn remove_public(State(s): State<AppState>, h: HeaderMap) -> Result<Json<V
     Ok(Json(json!({"removed":"public"})))
 }
 async fn remove_private(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = current_device(&s, &h).await?;
-    remove(&s, &a.id, "private").await?;
-    crate::verification::invalidate(&s, &a.id).await?;
-    crate::verification::forget_previous(&s, &a.id).await?;
-    Ok(Json(json!({"removed":"private"})))
+    current_device(&s, &h).await?;
+    Err(ApiError::new(409, "private_photo_required"))
 }
 /// Bring back the kept previous private picture (and its badge, if it had one that still counts).
 async fn restore_private(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {

@@ -351,7 +351,9 @@ extension AppModel {
 
     /// Unknown senders: nothing downloads without a tap (docs/specs/media-sync.md §1).
     func mediaKnown(_ chat: Conversation) -> Bool {
-        MediaSyncLogic.isKnown(chat, people: state.people)
+        if chat.request == nil, chat.link != nil, let peer = chat.personIds.first,
+           chat.met == true || askedToMeet(peer) { return true }
+        return MediaSyncLogic.isKnown(chat, people: state.people)
     }
 
     /// The person tapped "Tap to download" (or a voice message's or file's download button).

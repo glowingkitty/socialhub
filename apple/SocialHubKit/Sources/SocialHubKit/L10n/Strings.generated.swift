@@ -8782,6 +8782,8 @@ extension L10n {
         public static func blockTitle(name: String) -> String { L10n.format("profile.blockTitle", "Block %1$@?", [L10n.Arg.string(name)]) }
         /// {name} is blocked. They won’t be told.
         public static func blocked(name: String) -> String { L10n.format("profile.blocked", "%1$@ is blocked. They won’t be told.", [L10n.Arg.string(name)]) }
+        /// Call
+        public static var callPerson: String { L10n.string("profile.callPerson", "Call") }
         /// Change photo
         public static var changePhoto: String { L10n.string("profile.changePhoto", "Change photo") }
         /// Change picture
@@ -8812,6 +8814,8 @@ extension L10n {
         public static func closeFriendNowNoHome(name: String) -> String { L10n.format("profile.closeFriendNowNoHome", "%1$@ is now a close friend. No home address shared.", [L10n.Arg.string(name)]) }
         /// Closes the connection menu
         public static var closesConnectionMenu: String { L10n.string("profile.closesConnectionMenu", "Closes the connection menu") }
+        /// Confirm you’ve met
+        public static var confirmMet: String { L10n.string("profile.confirmMet", "Confirm you’ve met") }
         /// Connection link copied.
         public static var connectionLinkCopied: String { L10n.string("profile.connectionLinkCopied", "Connection link copied.") }
         /// Connection
@@ -9036,6 +9040,8 @@ extension L10n {
         public static var messengersHeading: String { L10n.string("profile.messengersHeading", "Ways to reach me") }
         /// {name} is now a person you’ve met.
         public static func metNow(name: String) -> String { L10n.format("profile.metNow", "%1$@ is now a person you’ve met.", [L10n.Arg.string(name)]) }
+        /// Reminder sent.
+        public static var metReminderSent: String { L10n.string("profile.metReminderSent", "Reminder sent.") }
         /// Name
         public static var nameLabel: String { L10n.string("profile.nameLabel", "Name") }
         /// Your names
@@ -9204,6 +9210,8 @@ extension L10n {
         public static var relationCloseShort: String { L10n.string("profile.relationCloseShort", "Close") }
         /// Met
         public static var relationMet: String { L10n.string("profile.relationMet", "Met") }
+        /// Remind
+        public static var remindMet: String { L10n.string("profile.remindMet", "Remind") }
         /// Remove connection
         public static var removeConnection: String { L10n.string("profile.removeConnection", "Remove connection") }
         /// You’ll no longer be connected as people who’ve met. You can send a new request later.
@@ -9302,14 +9310,14 @@ extension L10n {
         public static var stepLaterPrivate: String { L10n.string("profile.stepLaterPrivate", "You can change both any time in Edit profile.") }
         /// You can change or remove it any time in Edit profile.
         public static var stepLaterPublic: String { L10n.string("profile.stepLaterPublic", "You can change or remove it any time in Edit profile.") }
-        /// Your private name and photo are for people you meet, so they know it’s really you.
-        public static var stepLeadPrivate: String { L10n.string("profile.stepLeadPrivate", "Your private name and photo are for people you meet, so they know it’s really you.") }
+        /// Add your private name and a clear photo of yourself to continue. People you’ve met will see both.
+        public static var stepLeadPrivate: String { L10n.string("profile.stepLeadPrivate", "Add your private name and a clear photo of yourself to continue. People you’ve met will see both.") }
         /// Your public photo is what everyone sees. It can be anything that feels like you.
         public static var stepLeadPublic: String { L10n.string("profile.stepLeadPublic", "Your public photo is what everyone sees. It can be anything that feels like you.") }
         /// Step {index, number} of {total, number} · optional
         public static func stepProgressOptional(index: Int, total: Int) -> String { L10n.format("profile.stepProgressOptional", "Step %1$lld of %2$lld · optional", [L10n.Arg.int(index), L10n.Arg.int(total)]) }
-        /// Step {index, number} of {total, number} · photo optional
-        public static func stepProgressPrivate(index: Int, total: Int) -> String { L10n.format("profile.stepProgressPrivate", "Step %1$lld of %2$lld · photo optional", [L10n.Arg.int(index), L10n.Arg.int(total)]) }
+        /// Step {index, number} of {total, number} · photo required
+        public static func stepProgressPrivate(index: Int, total: Int) -> String { L10n.format("profile.stepProgressPrivate", "Step %1$lld of %2$lld · photo required", [L10n.Arg.int(index), L10n.Arg.int(total)]) }
         /// Introduce yourself
         public static var stepTitlePrivate: String { L10n.string("profile.stepTitlePrivate", "Introduce yourself") }
         /// Add a public photo

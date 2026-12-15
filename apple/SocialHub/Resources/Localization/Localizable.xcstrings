@@ -77517,6 +77517,23 @@
         }
       }
     },
+    "profile.callPerson": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anrufen"
+          }
+        }
+      }
+    },
     "profile.changePhoto": {
       "extractionState": "manual",
       "localizations": {
@@ -77771,6 +77788,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schließt das Verbindungsmenü"
+          }
+        }
+      }
+    },
+    "profile.confirmMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm you’ve met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Treffen bestätigen"
           }
         }
       }
@@ -79689,6 +79723,23 @@
         }
       }
     },
+    "profile.metReminderSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminder sent."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnerung gesendet."
+          }
+        }
+      }
+    },
     "profile.nameLabel": {
       "extractionState": "manual",
       "localizations": {
@@ -81171,6 +81222,23 @@
       },
       "comment": "connection state: you have met this person in person"
     },
+    "profile.remindMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remind"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnern"
+          }
+        }
+      }
+    },
     "profile.removeConnection": {
       "extractionState": "manual",
       "localizations": {
@@ -82013,13 +82081,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your private name and photo are for people you meet, so they know it’s really you."
+            "value": "Add your private name and a clear photo of yourself to continue. People you’ve met will see both."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dein privater Name und dein Foto sind für Leute, die du triffst, damit sie wissen, dass du es wirklich bist."
+            "value": "Füge deinen privaten Namen und ein klares Foto von dir hinzu. Beides sehen nur Leute, die du getroffen hast."
           }
         }
       }
@@ -82064,13 +82132,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Step %1$lld of %2$lld · photo optional"
+            "value": "Step %1$lld of %2$lld · photo required"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schritt %1$lld von %2$lld · Foto optional"
+            "value": "Schritt %1$lld von %2$lld · Foto erforderlich"
           }
         }
       }

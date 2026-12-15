@@ -148,6 +148,7 @@ public enum SecurityCopy {
         if text.contains("passkey_cancelled") { return L10n.Settings.errorPasskeyCancelled }
         if text.contains("too_many_attempts") { return L10n.Settings.errorTooManyAttempts }
         if text.contains("reauthentication_required") { return L10n.Settings.errorConfirmFirst }
+        if text.contains("password_too_common") { return L10n.Onboarding.passwordStrengthCommon }
         if text.contains("password_too_short") { return passwordTooShort }
         if text.contains("current_device") { return L10n.Settings.errorCurrentDevice }
         return L10n.Common.errorGeneric

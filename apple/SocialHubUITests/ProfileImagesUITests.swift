@@ -173,10 +173,8 @@ final class ProfileImagesUITests: SocialHubUITestCase {
     func testPickerSavedStatesOfferChangeAndRemoveAndLabelAiPictures() {
         picker("done") { app in
             XCTAssertTrue(text(app, containing: "Saved.").exists)
-            XCTAssertTrue(app.buttons["Remove private photo"].exists)
+            XCTAssertFalse(app.buttons["Remove private photo"].exists)
             XCTAssertFalse(element(app, "media-ai-label").exists)
-            app.buttons["Remove private photo"].tap()
-            XCTAssertEqual(element(app, "preview-action").label, "remove")
         }
         picker("publicDone") { app in
             XCTAssertTrue(app.buttons["Remove public photo"].exists)
@@ -190,22 +188,21 @@ final class ProfileImagesUITests: SocialHubUITestCase {
 
     func testSignupPhotoStepsPrivateThenPublic() {
         step("default") { app in
-            XCTAssertTrue(text(app, containing: "Step 1 of 5 · photo optional").exists)
+            XCTAssertTrue(text(app, containing: "Step 1 of 5 · photo required").exists)
             XCTAssertEqual(element(app, "profile-photos-title").label, "Introduce yourself")
-            XCTAssertTrue(text(app, containing: "Your private name and photo are for people you meet, so they know it’s really you.").exists)
+            XCTAssertTrue(text(app, containing: "Add your private name and a clear photo of yourself to continue. People you’ve met will see both.").exists)
             XCTAssertTrue(text(app, containing: "You can change both any time in Edit profile.").exists)
             // The private name sits in the same step; no skipping it.
             XCTAssertTrue(element(app, "signup-private-name").exists)
             XCTAssertFalse(app.buttons["profile-photos-skip"].exists)
             let next = app.buttons["profile-photos-continue"]
             XCTAssertEqual(next.label, "Continue")
-            next.tap()
-            XCTAssertEqual(element(app, "preview-action").label, "continue")
+            XCTAssertFalse(next.isEnabled)
         }
         step("privateCropping") { app in
             XCTAssertTrue(element(app, "profile-crop-editor-picture").exists)
             XCTAssertTrue(app.buttons["profile-image-use-private"].exists)
-            XCTAssertTrue(app.buttons["profile-photos-continue"].isEnabled)
+            XCTAssertFalse(app.buttons["profile-photos-continue"].isEnabled)
         }
         step("privateChecking") { app in
             XCTAssertFalse(app.buttons["profile-photos-continue"].isEnabled, "no continuing while the photo is checked")

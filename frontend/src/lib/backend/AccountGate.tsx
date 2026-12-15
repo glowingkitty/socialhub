@@ -376,6 +376,7 @@ function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () 
     onSave: (point?: CropPoint, strokes?: InkStroke[]) => void picker.save(point, strokes), onRemove: () => void picker.remove(), onCancel: picker.reset };
   if (kind === "public") return <ProfilePhotosStep kind="public" {...pickerProps} onSkip={onNext} onContinue={onNext} />;
   async function saveName() {
+    if (!backend().profileImages?.current("private")) return;
     const problem = privateNameProblem(name, true);
     if (problem) return setNameError(problem);
     const api = backend().sharedProfile;
@@ -422,7 +423,7 @@ function SignupPhotos() {
     </Modal>
   );
   return (
-    <Modal className="ag-card ag-guest-dialog ag-photos-dialog" aria-labelledby={step === "interests" ? "profile-interests-title" : "profile-photos-title"} onClose={() => (signupPhotos.step = null)}>
+    <Modal className="ag-card ag-guest-dialog ag-photos-dialog" aria-labelledby={step === "interests" ? "profile-interests-title" : "profile-photos-title"} onClose={step === "private" ? undefined : () => (signupPhotos.step = null)}>
       {step === "interests"
         ? <ProfileInterestsStep step={signupProgress("interests")} onDone={next} />
         : step === "background"
@@ -755,6 +756,9 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     if (guestRoute?.fromProfile) dismissLocalProfile();
     setGuestRoute(null);
   }, [phase, guestRoute]);
+  useEffect(() => {
+    if (phase === "signed_in" && session.ownPrivateMissing && !signupPhotos.step) signupPhotos.step = "private";
+  }, [phase, session.ownPrivateMissing, signupPhotos.step]);
   // No username on screen (owner, 28 Nov 2026); tests and styles read the signed-in state here.
   const signedInAs = phase === "signed_in" ? session.status?.account?.username ?? "" : null;
   useEffect(() => {

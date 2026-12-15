@@ -392,7 +392,7 @@ final class TranscriptStore {
         guard !loaded.contains(chatId) else { return }
         loaded.insert(chatId)
         if let live {
-            // Rough ones from the web keep their mark; `ensure` replaces them with this device's own.
+            // Read locally stored transcripts from earlier releases.
             let all = (try? await live.savedTranscripts(chatId)) ?? [:]
             for (key, transcript) in all where saved[key] == nil { saved[key] = transcript }
         } else if let stored = UserDefaults.standard.dictionary(forKey: demoKey) as? [String: String] {
@@ -435,7 +435,7 @@ final class TranscriptStore {
         do {
             let audio = try await request.audio()
             defer { try? FileManager.default.removeItem(at: audio) }
-            let result = try await TranscriptionLogic.receivedTranscript(message: request.message, audio: audio, model: speech)
+            let result = try await TranscriptionLogic.transcribe(audio: audio, model: speech)
             localWords[key] = result.words
             recordNotice(in: request.chatId, owner: request.owner)
             let language = TranscriptionLanguage.tag(detected: result.language)
@@ -446,8 +446,8 @@ final class TranscriptStore {
                 var stored = (UserDefaults.standard.dictionary(forKey: demoKey) as? [String: String]) ?? [:]
                 stored["\(request.chatId)/\(key)"] = result.text // i18n-ignore: cache key
                 UserDefaults.standard.set(stored, forKey: demoKey)
+                saved[key] = VoiceTranscript(text: result.text, lang: language)
             }
-            saved[key] = VoiceTranscript(text: result.text, lang: language)
         } catch {
             // Expired audio, silence or a model error: not retried in this launch.
             failed.insert(key)

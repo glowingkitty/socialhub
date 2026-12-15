@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, acceptProfileSheet, account, mailCode, opened, showToCamera } from './backend';
+import { skipProfilePhotos, PASSWORD, acceptProfileSheet, account, mailCode, opened, showToCamera } from './backend';
 
 // Guest onboarding against the real server (owner, 30 Nov 2026): a guest enters only their
 // private name (no username), connects with another guest by QR, and the other sees that name;
@@ -89,14 +89,11 @@ test('guests connect by their private name, then one signs up and keeps it @phon
     // Step 1 keeps the name from the guest phase (editable).
     const first = page.getByRole('dialog', { name: 'Introduce yourself' });
     // Five steps since the contact-import step (f2b92855).
-    await expect(first.getByText('Step 1 of 5 · photo optional')).toBeVisible();
+    await expect(first.getByText('Step 1 of 5 · photo required')).toBeVisible();
     await expect(first.getByRole('textbox', { name: 'Private name' })).toHaveValue(marco);
     await page.screenshot({ path: info.outputPath('signup-keeps-guest-name-phone.png') });
-    await first.getByRole('button', { name: 'Continue' }).click();
-    await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
-    await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
-    await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
-    await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
+    await expect(first.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await skipProfilePhotos(page, marco);
 
     // The connection still sees the name, not the new username.
     await other.goto('/#people');

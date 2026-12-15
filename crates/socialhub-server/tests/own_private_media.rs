@@ -175,14 +175,15 @@ fn a_second_own_device_shows_the_private_picture_and_background_replaced_on_anot
         third[0]
     );
 
-    // Removing it on the phone removes it on the iPad (no stale keys, nothing pending).
-    phone.remove_profile_image("private").unwrap();
-    let status = ipad.profile_image_status("me").unwrap();
-    assert_eq!(
-        (status["private"].clone(), status["pending"].clone()),
-        (json!(false), json!(false))
+    // A signed-up account can replace its current private picture.
+    fail(
+        phone.remove_profile_image("private"),
+        "private_photo_required",
     );
-    assert!(ipad.state["profile"]["image"].is_null());
+    assert_eq!(
+        ipad.profile_image("me", "private", "small").unwrap(),
+        third[0]
+    );
 }
 
 #[test]
@@ -246,5 +247,72 @@ fn a_private_picture_whose_keys_have_not_arrived_is_pending_not_public() {
     assert!(
         meta.get("private_check").is_none(),
         "check ids only for the owner and connections"
+    );
+}
+
+#[test]
+fn met_confirmation_exchanges_both_private_pictures_and_replacements() {
+    let s = system();
+    let mut owner = s.user("photoowner", false);
+    let mut friend = s.user("photofriend", false);
+    owner.publish_device().unwrap();
+    friend.publish_device().unwrap();
+    let owner_id = id(&owner.account);
+    let friend_id = id(&friend.account);
+    let yours = face(SKY, 0.2);
+    let theirs = face(FIELD, 0.2);
+    owner
+        .set_private_profile_image_checked(&yours[0], &yours[1], &yours[2])
+        .unwrap();
+    friend
+        .set_private_profile_image_checked(&theirs[0], &theirs[1], &theirs[2])
+        .unwrap();
+
+    let link = owner.profile_link(false).unwrap();
+    let chat = field(
+        &friend
+            .profile_link_chat(&field(&link, "code"), Some(&owner_id), None, None)
+            .unwrap(),
+        "chat_id",
+    );
+    friend.send_chat(&chat, "Hi").unwrap();
+    for (client, other) in [(&mut owner, &friend_id), (&mut friend, &owner_id)] {
+        client.sync_peer_cards().unwrap();
+        assert_eq!(client.group_info(&chat).unwrap()["met"], false);
+        assert!(client.profile_image(other, "private", "small").is_err());
+    }
+    let asked = owner.profile_link_met(&friend_id).unwrap();
+    let request = field(&asked, "id");
+    assert_eq!(
+        owner
+            .post_json(
+                &format!("/connections/requests/{request}/remind"),
+                json!({})
+            )
+            .unwrap()["sent"],
+        true
+    );
+    friend.accept_connection(&request).unwrap();
+    owner.sync_peer_cards().unwrap();
+    friend.sync_peer_cards().unwrap();
+    owner.sync_peer_cards().unwrap();
+    for (client, other, thumbnail) in [
+        (&mut owner, &friend_id, &theirs[0]),
+        (&mut friend, &owner_id, &yours[0]),
+    ] {
+        assert_eq!(client.group_info(&chat).unwrap()["met"], true);
+        assert_eq!(
+            &client.profile_image(other, "private", "small").unwrap(),
+            thumbnail
+        );
+    }
+    let newer = face([115, 77, 189], 0.3);
+    friend
+        .set_private_profile_image_checked(&newer[0], &newer[1], &newer[2])
+        .unwrap();
+    owner.sync_peer_cards().unwrap();
+    assert_eq!(
+        owner.profile_image(&friend_id, "private", "small").unwrap(),
+        newer[0]
     );
 }

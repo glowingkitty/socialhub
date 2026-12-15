@@ -886,8 +886,11 @@ impl<T: Transport> Client<T> {
         )?;
         self.persist()?;
         if !self.is_anonymous() {
-            self.share_audiences()?;
+            self.state["audiences_due"] = json!(true);
+            self.persist()?;
+            let _ = self.share_audiences();
         }
+        let _ = self.sync_peer_cards();
         Ok(result)
     }
     pub fn grant_packet(&self, key: &Value, recipient: &Value, context: Value) -> Result<Value> {
@@ -920,8 +923,11 @@ impl<T: Transport> Client<T> {
         // Older journals only retained the pinned keys. Reload those rows once to recover names.
         let cached = connections["revision"].as_u64().filter(|_| {
             connections["rows"].as_object().is_some_and(|rows| {
-                rows.values()
-                    .all(|row| row["username"].is_string() && row.get("connected_at").is_some())
+                rows.values().all(|row| {
+                    row["username"].is_string()
+                        && row.get("connected_at").is_some()
+                        && row["anonymous"].is_boolean()
+                })
             })
         });
         let response = match cached {
@@ -942,7 +948,7 @@ impl<T: Transport> Client<T> {
             if row["active"] == false {
                 rows.remove(&id);
             } else {
-                let mut cached = json!({"username":peer["username"],"min_met_version":row["min_met_version"],"min_close_version":row["min_close_version"],"connected_at":row["connected_at"]});
+                let mut cached = json!({"username":peer["username"],"anonymous":peer["anonymous"] == true,"min_met_version":row["min_met_version"],"min_close_version":row["min_close_version"],"connected_at":row["connected_at"]});
                 // Public interests (docs/specs/interests.md); a change bumps the row's revision.
                 if peer["interests"].is_object() {
                     cached["interests"] = peer["interests"].clone();
@@ -973,8 +979,10 @@ impl<T: Transport> Client<T> {
                 .context("invalid_state")?
                 .remove("username");
             let interests = c.as_object_mut().and_then(|o| o.remove("interests"));
+            let anonymous = c.as_object_mut().and_then(|o| o.remove("anonymous"));
             c["peer"] = self.state["peers"][id].clone();
             c["peer"]["username"] = username.unwrap_or(Value::Null);
+            c["peer"]["anonymous"] = anonymous.unwrap_or(json!(false));
             if let Some(interests) = interests {
                 c["peer"]["interests"] = interests;
             }

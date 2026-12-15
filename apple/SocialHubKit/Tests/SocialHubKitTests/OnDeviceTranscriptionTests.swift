@@ -118,18 +118,17 @@ final class TranscriptLookupTests: XCTestCase {
         XCTAssertTrue(TranscriptLookup.needsFallback(message: voice(author: "lena"), index: 0, saved: [:]))
         XCTAssertFalse(TranscriptLookup.needsFallback(message: voice(author: "lena"), index: 0, saved: saved))
         XCTAssertFalse(TranscriptLookup.needsFallback(message: voice(author: "lena", transcript: sent), index: 0, saved: [:]))
-        // Your own messages show what you sent; they are never transcribed afterwards.
-        XCTAssertFalse(TranscriptLookup.needsFallback(message: voice(author: "me"), index: 0, saved: [:]))
+        // The sender can supply a transcript after a successful send.
+        XCTAssertTrue(TranscriptLookup.needsFallback(message: voice(author: "me"), index: 0, saved: [:]))
         XCTAssertEqual(TranscriptLookup.transcript(message: voice(author: "me", transcript: sent), index: 0, saved: [:]), sent)
         // Still sending: not yet.
         var pending = voice(author: "lena")
         pending.upload = MessageUpload(phase: .uploading)
         XCTAssertFalse(TranscriptLookup.needsFallback(message: pending, index: 0, saved: [:]))
-        // A rough one from the web (docs/specs/voice-transcription.md "Web") shows until this
-        // device replaces it with its own.
+        // A valid rough transcript remains the chat’s result.
         let rough = [TranscriptionLogic.key(message: "m1", index: 0): VoiceTranscript(text: "Rough here", rough: true)]
         XCTAssertEqual(TranscriptLookup.transcript(message: voice(author: "lena"), index: 0, saved: rough)?.isRough, true)
-        XCTAssertTrue(TranscriptLookup.needsFallback(message: voice(author: "lena"), index: 0, saved: rough))
+        XCTAssertFalse(TranscriptLookup.needsFallback(message: voice(author: "lena"), index: 0, saved: rough))
         XCTAssertFalse(TranscriptLookup.needsFallback(message: voice(author: "me"), index: 0, saved: rough))
     }
 }

@@ -128,20 +128,27 @@ extension AppModel {
 
     // MARK: The owner's side
 
-    /// People you sent "We’ve met in person" to from this device (the button's memory: "Waiting for
-    /// … to confirm"; the request itself goes through the core; web link-chats.ts `metAsked`).
-    static let metAskedKey = "socialhub-link-met-asked"
+    func askedToMeet(_ personId: String) -> Bool {
+        guard let live = guest.live else { return fixtureMetAsked.contains(personId) }
+        return live.outgoing.contains { $0.via == "chat" && $0.personId == personId }
+    }
 
-    var metAsked: Set<String> {
-        _ = metAskedVersion
-        return Set(UserDefaults.standard.stringArray(forKey: Self.metAskedKey) ?? [])
+    func incomingMetRequest(_ personId: String) -> PendingRequest? {
+        guest.requests.first { $0.via == "chat" && $0.personId == personId }
     }
 
     func profileLinkMet(_ personId: String) async throws {
-        if let live = guest.live { try await live.profileLinkMet(personId) }
-        var asked = metAsked
-        asked.insert(personId)
-        UserDefaults.standard.set(asked.sorted(), forKey: Self.metAskedKey)
-        metAskedVersion += 1
+        if let live = guest.live {
+            try await live.profileLinkMet(personId)
+            await live.poll()
+        } else {
+            fixtureMetAsked.insert(personId)
+        }
+    }
+
+    func confirmProfileLinkMet(_ request: PendingRequest) async throws {
+        try await acceptRequest(request)
+        if let live = guest.live { _ = try? await live.refreshChats() }
+        mirrorLive()
     }
 }

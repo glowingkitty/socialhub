@@ -1603,6 +1603,12 @@ STATES.push(
   { ...protectionPreview, id: "protect-card", query: { chrome: "0" } },
   { ...protectionPreview, id: "protect-dialog", query: { chrome: "0", variant: "dialog" } },
   { ...protectionPreview, id: "security-recovery-save", query: { chrome: "0", variant: "recoveryKey" } },
+  { ...securityPreview, id: "security-password-mismatch", steps: [
+    { click: 'role=button[name="Change password"]', waitFor: 'role=dialog[name="Change password"]' },
+    { fill: '[role="dialog"] input[autocomplete="new-password"] >> nth=0', value: "correct horse battery" },
+    { fill: '[role="dialog"] input[autocomplete="new-password"] >> nth=1', value: "correct horse batterz" },
+    { click: '[role="dialog"] button[type="submit"]', waitFor: '[role="alert"]' },
+  ] },
   { ...securityPreview, id: "security-authenticator-setup", steps: [
     { click: 'role=radio[name=/^Authenticator app/]', waitFor: 'role=img[name="Authenticator setup QR code"]' },
   ] },

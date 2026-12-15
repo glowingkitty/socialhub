@@ -433,7 +433,10 @@ export default function MessageComposer(props: Props) {
   useEffect(() => (voiceChatId ? showingChat(voiceChatId) : undefined), [voiceChatId]);
   useEffect(() => {
     const pending = voiceChatId ? takeVideoMessage(voiceChatId) : null;
-    if (pending) setCallVideo({ stream: pending.stream });
+    if (pending && attachLockedReason) {
+      pending.stream?.getTracks().forEach((track) => track.stop());
+      onLockedAttachment?.();
+    } else if (pending) setCallVideo({ stream: pending.stream });
   }, [voiceChatId, videoMessage.pending]);
 
   function update(id: string, change: Partial<Attachment>) {
@@ -986,7 +989,7 @@ export default function MessageComposer(props: Props) {
             )}
           </button>
         </div>
-          {onSendFile && cameraKind !== "none" && !voice && !hasContent ? (
+          {onSendFile && (cameraKind !== "none" || onLockedAttachment) && !voice && !hasContent ? (
             <button type="button" className="camera composer-circle" aria-label={t("chats.a11yTakePhotoVideo")}
               aria-disabled={attachLockedReason && !onLockedAttachment ? true : undefined}
               aria-describedby={attachLockedReason ? "composer-attach-hint" : undefined}

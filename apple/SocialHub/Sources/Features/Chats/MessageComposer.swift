@@ -31,6 +31,7 @@ struct MessageComposer: View {
     var onSharePlace: ((ChatPlace) -> Void)? = nil
     /// Files are for accounts only: the attach button stays visible but dimmed and explains why.
     var attachLockedReason: String? = nil
+    var onLockedAttachment: (() -> Void)? = nil
     /// Live accounts: the picked file is sent with the text (instead of the local note).
     var onSendFile: ((String, URL) -> Void)? = nil
     /// Photos and videos (docs/specs/chat-media.md): several at once, sent as one message with the
@@ -259,7 +260,7 @@ struct MessageComposer: View {
         // The recording runs on when the chat closes; the pill shows it elsewhere.
         .onAppear {
             // Ready for a mic tap: permission read and recording category set off the main thread.
-            if onSendVoice != nil { AudioSessionGate.prewarmRecording() }
+            if onSendVoice != nil, attachLockedReason == nil { AudioSessionGate.prewarmRecording() }
             guard let id = voiceChat?.id else { return }
             voiceSession?.showing(id)
             voiceSession?.restoreDraft(id)
@@ -432,7 +433,7 @@ struct MessageComposer: View {
                                                      perform: pickPhotos), at: 0)
         }
         var items = [ComposerAction(id: "attach-file", icon: "paperclip", label: L10n.Composer.addAttachment,
-                                    unavailable: attachLockedReason != nil,
+                                    unavailable: attachLockedReason != nil && onLockedAttachment == nil,
                                     menu: attachLockedReason == nil ? pickerChoices : [], perform: pickFile)]
         if onSharePlace != nil {
             items.append(ComposerAction(id: "chat-share-place", icon: "mappin.circle.fill", label: L10n.Chats.sharePlace) {
@@ -466,8 +467,11 @@ struct MessageComposer: View {
 
     private func allowAttachment() -> Bool {
         guard let attachLockedReason else { return true }
-        withAnimation(Motion.fade) { attachHint = true }
-        AccessibilityNotification.Announcement(attachLockedReason).post()
+        if let onLockedAttachment { onLockedAttachment() }
+        else {
+            withAnimation(Motion.fade) { attachHint = true }
+            AccessibilityNotification.Announcement(attachLockedReason).post()
+        }
         return false
     }
 
@@ -603,7 +607,7 @@ struct MessageComposer: View {
     /// Photos and videos can be sent, a camera exists, and nothing is being typed or recorded
     /// (Signal: the camera steps aside for text; web `cameraKind`).
     private var showsCamera: Bool {
-        (onSendMedia != nil || onSendEditedMedia != nil) && ChatCameraAccess.available
+        (onSendMedia != nil || onSendEditedMedia != nil) && (ChatCameraAccess.available || onLockedAttachment != nil)
             && live == nil && voice == nil && !hasContent
     }
 
@@ -623,6 +627,7 @@ struct MessageComposer: View {
     private func takeVideoMessage() {
         guard let id = voiceChat?.id, model.pendingVideoMessage == id else { return }
         model.pendingVideoMessage = nil
+        guard allowAttachment() else { return }
         // UI tests: the simulator has no camera; a synthetic photo stands in (like openCamera).
         if ProcessInfo.processInfo.arguments.contains("-SHTestChatCamera") || !ChatCameraAccess.available {
             if ProcessInfo.processInfo.arguments.contains("-SHTestChatCamera") { add([.testPhoto]) }
@@ -636,10 +641,7 @@ struct MessageComposer: View {
     }
 
     private func openCamera() {
-        if attachLockedReason != nil {
-            animate(reduced, Motion.small(reduced:)) { attachHint = true }
-            return
-        }
+        guard allowAttachment() else { return }
         focused = false
         panelOpen = false
         secondaryPanel = nil
@@ -659,24 +661,34 @@ struct MessageComposer: View {
     // MARK: Voice messages
 
     /// Tap for hands-free recording. Hold to send on release, slide left to cancel or up to lock.
-    private var micButton: some View {
-        ComposerCircle {
-            Image(systemName: "mic.fill").opacity(attachLockedReason == nil ? (holding ? 0 : 1) : 0.45)
+    @ViewBuilder private var micButton: some View {
+        if let onLockedAttachment {
+            Button(action: onLockedAttachment) {
+                    ComposerCircle { Image(systemName: "mic.fill").opacity(0.45) }
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(L10n.Chats.a11yRecordVoice)
+                .accessibilityHint(attachLockedReason ?? "")
+                .accessibilityIdentifier("voice-record")
+            } else {
+            ComposerCircle {
+                Image(systemName: "mic.fill").opacity(attachLockedReason == nil ? (holding ? 0 : 1) : 0.45)
+            }
+                .overlay { if holding, let hold { holdFloat(hold).allowsHitTesting(false) } }
+                .gesture(
+                    DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                        .updating($pressing) { _, state, _ in state = true }
+                        .onChanged(holdChanged)
+                        .onEnded { _ in holdEnded() }
+                )
+                .onAppear { holdStarted = nil; hold = nil; holdDone = false }
+                .accessibilityElement()
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(L10n.Chats.a11yRecordVoice)
+                .accessibilityHint(attachLockedReason ?? L10n.Chats.recordHintDevice)
+                .accessibilityAction { record() }
+                .accessibilityIdentifier("voice-record")
         }
-            .overlay { if holding, let hold { holdFloat(hold).allowsHitTesting(false) } }
-            .gesture(
-                DragGesture(minimumDistance: 0, coordinateSpace: .global)
-                    .updating($pressing) { _, state, _ in state = true }
-                    .onChanged(holdChanged)
-                    .onEnded { _ in holdEnded() }
-            )
-            .onAppear { holdStarted = nil; hold = nil; holdDone = false }
-            .accessibilityElement()
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(L10n.Chats.a11yRecordVoice)
-            .accessibilityHint(attachLockedReason ?? L10n.Chats.recordHintDevice)
-            .accessibilityAction { record() }
-            .accessibilityIdentifier("voice-record")
     }
 
     /// While held: the red dot, the time and "‹ Slide to cancel" following the finger.
@@ -915,10 +927,7 @@ struct MessageComposer: View {
 
     private func record() {
         secondaryPanel = nil
-        if attachLockedReason != nil {
-            animate(reduced, Motion.small(reduced:)) { attachHint = true }
-            return
-        }
+        guard allowAttachment() else { return }
         guard let voiceChat, let voiceSession, live == nil, voice == nil else { return }
         if panelOpen { panelOpen = false }
         voiceSession.start(chatId: voiceChat.id, title: voiceChat.title)

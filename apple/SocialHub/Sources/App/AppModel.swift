@@ -295,8 +295,9 @@ final class AppModel: DemoStateHolder {
     var profileLink: ProfileLink?
     /// The name sheet for Message on that profile without an identity on this device (person id).
     var profileLinkSheet: String?
-    /// Bumped when you send "We’ve met in person" from a link chat (its button reads UserDefaults).
-    var metAskedVersion = 0
+    /// Fixture met requests are local. Live requests come from the server.
+    var profileLinkMetChat: String?
+    var fixtureMetAsked: Set<String> = []
     /// A group invite link the app opened (docs/specs/group-invite-links.md): kept in memory only,
     /// never logged; the join sheet shows over Chats while it is set
     /// (Features/Chats/GroupJoinSheet.swift).

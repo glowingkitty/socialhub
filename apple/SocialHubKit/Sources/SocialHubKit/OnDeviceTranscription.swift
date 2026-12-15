@@ -216,15 +216,14 @@ public enum TranscriptLookup {
         return saved[TranscriptionLogic.key(message: message.id, index: index)]
     }
 
-    /// The receiver's device transcribes only as a fallback: a received, delivered voice message
-    /// that has no transcript yet, or only a rough one from the web (replaced by this device's own;
-    /// docs/specs/voice-transcription.md "Web"). Your own messages show the transcript you sent (or none).
+    /// Transcribe delivered audio with no transcript. A shared rough transcript is already a
+    /// valid result and must remain the same for everyone in the chat.
     public static func needsFallback(message: Message, index: Int, saved: [String: VoiceTranscript]) -> Bool {
-        guard message.authorId != "me", message.upload == nil,
+        guard message.upload == nil, message.details?.expiry == nil,
               let item = message.media?[safe: index], item.kind == .audio else { return false }
-        guard let found = transcript(message: message, index: index, saved: saved) else { return true }
-        return found.isRough
+        return transcript(message: message, index: index, saved: saved) == nil
     }
+
 }
 
 // MARK: - Engine routing

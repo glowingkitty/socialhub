@@ -157,6 +157,11 @@ struct VoiceMessageView: View {
             && model.mediaStore.parts(chat.id, message.id, index).isEmpty
     }
 
+    private var canTranscribe: Bool {
+        !requireOpen && !needsTap && !expired && syncState == nil &&
+            TranscriptLookup.needsFallback(message: message, index: index, saved: store.saved)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if expired {
@@ -202,8 +207,8 @@ struct VoiceMessageView: View {
                 if !requireOpen { transcript }
             }
         }
-        .task(id: needsTap) {
-            guard received, !CommunityReviewPolicy.protects(chat, message), !needsTap, !expired, syncState == nil else { return }
+        .task(id: canTranscribe) {
+            guard canTranscribe else { return }
             model.ensureTranscript(for: message, index: index)
         }
         // The time label (the waveform reads the player every frame itself). The end comes from

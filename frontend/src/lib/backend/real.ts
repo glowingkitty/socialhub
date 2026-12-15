@@ -69,6 +69,7 @@ export const session = observable({
    * "Use here" at the first step that opens the encrypted state. `passive`: this tab had it and
    * handed it over; it shows the full-screen "open in another tab" state.
    */
+  ownPrivateMissing: false,
   phase: "starting" as "starting" | "signed_out" | "guest" | "signed_in" | "elsewhere" | "passive" | "failed",
   status: null as CoreStatus | null,
   error: "",
@@ -245,6 +246,11 @@ export async function refreshConnections() {
     // The chooser puts the newest connections first (lib/chat-candidates.ts).
     const at = connectedAt.get(person.id);
     if (person.connectedAt !== at) person.connectedAt = at;
+  }
+  for (const chat of demo.conversations) {
+    if (!chat.group && !chat.request && chat.personIds[0]?.startsWith(AUTHOR_PREFIX)) {
+      chat.met = connections.has(chat.personIds[0]);
+    }
   }
   void refreshPeerImages();
   void refreshPeerBackgrounds();
@@ -522,6 +528,7 @@ async function syncOwnImages() {
   ]);
   if (generation !== ownPhotoGeneration || session.phase !== "signed_in" || session.status?.account?.id !== account
       || before[0] !== ownImages.private || before[1] !== ownImages.public) return;
+  session.ownPrivateMissing = !status.private && !status.pending;
   let pending = !!status.pending;
   if (!status.private) {
     setOwnImage("private", null);
@@ -666,6 +673,7 @@ function forgetProfileImages() {
   lastPeerImagePoll = 0;
   lastOwnImagePoll = 0;
   ownPrivatePending = false;
+  session.ownPrivateMissing = false;
   ownPrivateKey = null;
   ownPublicVersion = null;
   for (const t of [ownRetry, peerRetry]) if (t) clearTimeout(t);
@@ -716,6 +724,7 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
     if (generation !== ownPhotoGeneration || session.status?.account?.id !== account) throw new Error("403: account_required");
     const url = setOwnImage(kind, { bytes: new Uint8Array(smallBytes), ai: kind === "public" && !!r.ai, sizes: 3 });
     if (kind === "private") {
+      session.ownPrivateMissing = false;
       ownPrivatePending = false;
       ownPrivateKey = privateKey;
     } else ownPublicVersion = r.version ?? null;
@@ -1238,11 +1247,17 @@ function refreshChats(): Promise<ChatRow[]> {
     const chats = withoutDeleting((await core<{ chats: ChatRow[] }>("chat_overview")).chats);
     const active = new Set(chats.map(({ id }) => id));
     const photos: ChatRecord[] = [];
+    let connectionsChanged = false;
     for (const row of chats) {
       // A chat whose details the core couldn't read inline loads on its own.
       const info = row.info ?? await chatInfo(row.id).catch(() => null);
       if (!info) continue;
       await applyChat(info, shownGroupPhoto(info) ?? null);
+      const peer = info.members.find((member) => personId(member.id) !== "me");
+      if (peer && typeof info.met === "boolean" &&
+          info.met !== !!demo.people.find((person) => person.id === personId(peer.id))?.connected) {
+        connectionsChanged = true;
+      }
       if (info.photo && groupPhotos.get(info.id)?.version !== (info.version ?? 0)) photos.push(info);
       else if (!info.photo && groupPhotos.has(info.id)) void groupPhoto(info);
     }
@@ -1253,6 +1268,7 @@ function refreshChats(): Promise<ChatRow[]> {
     // Request chats (lib/request-chats.ts) live on this device until the request is accepted.
     demo.conversations = demo.conversations.filter((chat) => active.has(chat.id) || chat.request);
     applyWaiting(chats);
+    if (connectionsChanged) await refreshConnections().catch(() => {});
     // A newer message than the preview shows (or none loaded yet): marked, and read below.
     const stale: [string, number][] = [];
     for (const { id, sequence = 0 } of chats) {
@@ -1925,8 +1941,7 @@ type CoreRequest = { id: string; sender?: CorePerson; peer?: CorePerson; name?: 
 function requestView(row: CoreRequest): PendingRequest {
   const person = row.sender ?? row.peer!;
   const name = row.intro?.name || row.name || peerName(person);
-  const id = personId(person.id);
-  rememberIdentityKey(id, person.signing_public_key);
+  const id = rememberPerson(person);
   const photo = row.intro?.photo ? `data:${row.intro.photo.mime};base64,${row.intro.photo.data}` : "";
   // Their private photo from the request, else one known already, else the generated avatar.
   const known = demo.people.find((entry) => entry.id === id);
@@ -2732,6 +2747,8 @@ const realBackend: Backend = {
   },
   requestConnection: async (id) => {
     await core("connection_request", { id: id.slice(AUTHOR_PREFIX.length) });
+    const { outgoing } = await socialSource.requests();
+    social.outgoing = outgoing;
   },
   setClose: async (id, close) => {
     await core("connection_close", { id: id.slice(AUTHOR_PREFIX.length), close });
@@ -2914,6 +2931,13 @@ const realBackend: Backend = {
       await socialSource.names().catch(() => {});
       await refreshConnections();
       await refreshChats();
+    },
+    async cancel(id) {
+      await core("connection_request_cancel", { id });
+      social.outgoing = social.outgoing.filter((request) => request.id !== id);
+    },
+    async remind(id) {
+      await core("connection_request_remind", { id });
     },
     async decline(id) {
       await core("connection_decline", { id });

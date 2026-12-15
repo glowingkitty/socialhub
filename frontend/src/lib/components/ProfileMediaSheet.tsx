@@ -179,7 +179,7 @@ function PictureSlot({ kind, picture }: { kind: ProfileImageKind; picture?: Prof
         {state.step === "done" ? (
           <>
             <button type="button" className="button outline" onClick={() => void picker.reposition()} aria-label={kind === "private" ? t("profile.a11yRepositionPrivatePhoto") : t("profile.a11yRepositionPublicPhoto")} data-component="ProfileMediaSheet">{t("profile.reposition")}</button>
-            <button type="button" className="button outline" onClick={() => void picker.remove()} aria-label={kind === "private" ? t("profile.a11yRemovePrivatePhoto") : t("profile.a11yRemovePublicPhoto")} data-component="ProfileMediaSheet">{t("common.remove")}</button>
+            {kind !== "private" && <button type="button" className="button outline" onClick={() => void picker.remove()} aria-label={t("profile.a11yRemovePublicPhoto")} data-component="ProfileMediaSheet">{t("common.remove")}</button>}
           </>
         ) : null}
         {state.step === "rejected" && picker.canRetry && (state.reason === "unavailable" || state.reason === "failed") ? (

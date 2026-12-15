@@ -29,18 +29,63 @@ extension AppModel {
 
     /// "We've met", confirmed in the sheet: they'll be asked to confirm.
     func profileSendMeetingRequest(_ id: String) {
-        state.meetingRequests[id] = "We’ve met" // i18n-ignore: stored request kind
         let first = ProfileInfo.firstName(person(id)?.name ?? "")
-        notify(L10n.Profile.meetRequestSent(name: first))
+        if let live = guest.live {
+            let fromLink = state.conversations.contains { $0.link != nil && $0.personIds.first == id }
+            Task {
+                do {
+                    try await live.sendMetRequest(id, fromLinkChat: fromLink)
+                    notify(L10n.Profile.meetRequestSent(name: first))
+                } catch { notify(CoreErrors.message(error)) }
+            }
+        } else {
+            state.meetingRequests[id] = "We’ve met" // i18n-ignore: stored request kind
+            notify(L10n.Profile.meetRequestSent(name: first))
+        }
     }
 
     func profileWithdrawMeetingRequest(_ id: String) {
-        state.meetingRequests[id] = nil
-        notify(L10n.Profile.requestWithdrawn)
+        if let live = guest.live, let request = live.outgoing.first(where: { $0.personId == id }) {
+            Task {
+                do {
+                    try await live.cancelMetRequest(request.id)
+                    notify(L10n.Profile.requestWithdrawn)
+                } catch { notify(CoreErrors.message(error)) }
+            }
+        } else if !guest.isLive {
+            state.meetingRequests[id] = nil
+            notify(L10n.Profile.requestWithdrawn)
+        }
     }
 
     func profileRequestPending(_ id: String) -> Bool {
-        state.meetingRequests[id] != nil
+        guard let live = guest.live else { return state.meetingRequests[id] != nil }
+        return live.outgoing.contains { $0.personId == id }
+    }
+
+    func profileRemindMeeting(_ id: String) {
+        guard let live = guest.live, let pending = live.outgoing.first(where: { $0.personId == id }) else { return }
+        Task {
+            do {
+                try await live.remindMetRequest(pending.id)
+                notify(L10n.Profile.metReminderSent)
+            } catch { notify(CoreErrors.message(error)) }
+        }
+    }
+
+    func profileCall(_ person: Person) {
+        Task {
+            do {
+                let id: String
+                if let live = guest.live {
+                    id = try await live.createChat(with: person.id)
+                    mirrorLive()
+                } else {
+                    id = state.startChat(with: person)
+                }
+                startCall(id)
+            } catch { notify(CoreErrors.message(error)) }
+        }
     }
 
     /// The one-to-one conversation with this person (created when missing), opened as a page.

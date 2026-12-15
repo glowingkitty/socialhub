@@ -130,6 +130,10 @@ struct SocialHubApp: App {
         // UI tests: a demo chat that started through your profile link (LinkChatTop.swift).
         if testing, let id = value("-SHLinkChatReceived"), let index = model.state.conversations.firstIndex(where: { $0.id == id }) {
             model.state.conversations[index].link = "received"
+            if let peer = model.state.conversations[index].personIds.first,
+               let person = model.state.people.firstIndex(where: { $0.id == peer }) {
+                model.state.people[person].connected = false
+            }
         }
         // UI tests: open a person's profile in People (web `/people?person=<id>`).
         if testing, let id = value("-SHOpenPerson") { model.show(.person(id)) }
@@ -284,6 +288,8 @@ struct RootView: View {
                         DeviceApprovalView(code: code) { model.deviceApprovalCode = nil }
                     }
                     .transition(.opacity)
+                } else if let chatId = model.profileLinkMetChat, let chat = model.conversation(chatId) {
+                    LinkChatMetSheet(conversation: chat).id(chatId)
                 } else if model.guest.profileLoginOpen {
                     GuestSignupPreview(initialTab: "Log in", fromProfile: true, onClose: model.guest.closeProfileLogin) // i18n-ignore: tab id
                         .transition(.opacity)

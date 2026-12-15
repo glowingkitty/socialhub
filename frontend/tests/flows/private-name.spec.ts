@@ -7,7 +7,7 @@ import { events, healthy, listen, preview } from '../helpers';
 
 const HELP = 'How you introduce yourself. People you meet see it instead of your username. End-to-end encrypted.';
 
-test('signup step 1 asks for the private name together with the optional private photo', async ({ page }) => {
+test('signup step 1 asks for the private name with the required private photo', async ({ page }) => {
   await preview(page, 'ProfilePhotosStep');
   await listen(page);
   const step = page.locator('.profile-photos-step');
@@ -23,7 +23,7 @@ test('signup step 1 asks for the private name together with the optional private
   await expect(step.getByRole('button', { name: /Skip/ })).toHaveCount(0);
   await name.pressSequentially('C');
   await name.press('Enter');
-  await expect.poll(() => events(page)).toEqual(['name:C', 'continue']);
+  await expect.poll(() => events(page)).toEqual(['name:C']);
   await healthy(page);
 });
 
