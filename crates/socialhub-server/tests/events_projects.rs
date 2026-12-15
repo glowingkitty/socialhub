@@ -255,7 +255,7 @@ fn community_spaces_carry_attribution_sort_by_distance_and_prune() {
 fn events_at_a_space_match_by_id_osm_or_nearby_text() {
     let s = system();
     let mut guest = s.client();
-    let mut host = s.user("venue-host", true);
+    let mut host = s.user("venue_host", true);
     let berlin = "0b6a2b1e-8f2c-4d6a-9b1e-2f3c4d5e6f70";
     let other = "1c7b3c2f-9a3d-4e7b-8c2f-3a4d5e6f7a81";
     let imported_id = "db6d7564-6b56-5eff-8c6b-89218cf19c7c";
@@ -319,6 +319,120 @@ fn events_at_a_space_match_by_id_osm_or_nearby_text() {
     assert_eq!(public["community_events"][0]["space_id"], berlin);
     let signed_in = host.events_at_space(berlin).unwrap();
     assert_eq!(signed_in.as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn catalog_photo_and_removal_review_use_the_specific_target() {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let s = system();
+    let mut guest = s.client();
+    let space = "0b6a2b1e-8f2c-4d6a-9b1e-2f3c4d5e6f70";
+    let photo = "1c7b3c2f-9a3d-4e7b-8c2f-3a4d5e6f7a81";
+    let event_id = "db6d7564-6b56-5eff-8c6b-89218cf19c7c";
+    let source = json!({"name":"Example","url":"https://example.org/"});
+    let mut listing = event("At the workshop");
+    listing["place"]["space_id"] = json!(space);
+    let inputs = json!({"events":[{"source":source,"id":event_id,"item":listing}],
+        "spaces":[{"id":space,"source":source,"title":"Workshop","category":"Makerspace",
+        "description":"A workshop.","address":"Workshop Road 3","city":"Berlin",
+        "lat_e6":52_500_000,"lon_e6":13_400_000}]});
+    s.runtime
+        .block_on(socialhub_server::community_catalog::import(
+            &s.state.pool,
+            &serde_json::to_vec(&inputs).unwrap(),
+        ))
+        .unwrap();
+    let photo_bytes = png(12, 12, [12, 200, 80]);
+    let mut manifest = json!({"id":photo,"space_id":space,
+        "source_url":"https://commons.wikimedia.org/wiki/File:Test-fixture.png",
+        "author":"Synthetic author","licence":"CC-BY-SA-4.0","licence_url":"https://creativecommons.org/licenses/by-sa/4.0/",
+        "attribution":"Synthetic author · CC BY-SA 4.0","data":STANDARD.encode(&photo_bytes)});
+    let import = |data: &Value| {
+        s.runtime.block_on(socialhub_server::space_photos::import(
+            &s.state,
+            &serde_json::to_vec(data).unwrap(),
+        ))
+    };
+    manifest["licence"] = json!("CC-BY-NC-4.0");
+    assert!(import(&manifest).is_err());
+    manifest["licence"] = json!("CC-BY-SA-4.0");
+    import(&manifest).unwrap();
+    let photos = &guest.get("/public/spaces").unwrap()["spaces"][0]["photos"];
+    assert_eq!(photos[0]["licence"], "CC-BY-SA-4.0");
+    assert_eq!(photos[0]["attribution"], "Synthetic author · CC BY-SA 4.0");
+    assert!(photos[0]["object_key"].is_null());
+    let event_list = format!("/public/events?space={space}");
+    assert_eq!(
+        guest.get(&event_list).unwrap()["community_events"][0]["space_photos"][0]["id"],
+        photo
+    );
+    let photo_url = format!("{}/public/space-photos/{photo}", s.base);
+    let fetched = reqwest::blocking::get(&photo_url)
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    assert_eq!(fetched.bytes().unwrap().as_ref(), photo_bytes);
+
+    let notice = |kind: &str, target: &str, reason: &str| json!({"target":{"kind":kind,"id":target},"reason":reason,"explanation":"Please review this listing.","good_faith":true});
+    assert!(guest
+        .post_json(
+            "/notices",
+            notice("space_photo", photo, "wrong_information")
+        )
+        .is_err());
+    let receipt = guest
+        .post_json("/notices", notice("space_photo", photo, "image_copyright"))
+        .unwrap();
+    let notice_id = id(&receipt);
+    assert_eq!(receipt["status"], "received");
+    assert_eq!(reqwest::blocking::get(&photo_url).unwrap().status(), 200);
+    let queue = s
+        .runtime
+        .block_on(socialhub_server::notices::open(&s.state))
+        .unwrap();
+    assert_eq!(queue[0]["target_id"], photo);
+    assert_eq!(queue[0]["target_kind"], "space_photo");
+    assert_eq!(queue[0]["priority"], true);
+    assert!(queue[0]["email"].is_null());
+    s.runtime
+        .block_on(socialhub_server::reports::decide(
+            &s.state,
+            &notice_id,
+            "remove",
+            "Review complete",
+        ))
+        .unwrap();
+    assert_eq!(reqwest::blocking::get(&photo_url).unwrap().status(), 404);
+    import(&manifest).unwrap();
+    assert_eq!(
+        guest.get(&event_list).unwrap()["community_events"][0]["space_photos"],
+        json!([])
+    );
+    assert_eq!(
+        guest.get("/public/spaces").unwrap()["spaces"][0]["id"],
+        space
+    );
+    let audit = s.json(&format!(
+        "SELECT row_to_json(n) FROM removal_notices n WHERE id='{notice_id}'"
+    ));
+    assert_eq!(audit["status"], "actioned");
+    assert_eq!(audit["decision"]["by"], "person");
+
+    let receipt = guest
+        .post_json("/notices", notice("event", event_id, "wrong_information"))
+        .unwrap();
+    s.runtime
+        .block_on(socialhub_server::reports::decide(
+            &s.state,
+            &id(&receipt),
+            "remove",
+            "Review complete",
+        ))
+        .unwrap();
+    assert_eq!(
+        guest.get(&event_list).unwrap()["community_events"],
+        json!([])
+    );
 }
 
 #[test]
