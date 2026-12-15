@@ -156,33 +156,4 @@ struct ChatTouchHold: UIGestureRecognizerRepresentable {
         open()
     }
 }
-#elseif os(macOS)
-struct ChatMessageHoverMenu: ViewModifier {
-    @Environment(\.theme) private var theme
-    @State private var hovered = false
-    let enabled: Bool
-    let own: Bool
-    let open: () -> Void
-
-    func body(content: Content) -> some View {
-        content
-            .onHover { hovered = $0 }
-            .overlay(alignment: own ? .leading : .trailing) {
-                if hovered && enabled {
-                    Button(action: open) {
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(theme.ink)
-                            .frame(width: 32, height: 32)
-                            .background(theme.surface, in: RoundedRectangle(cornerRadius: 9))
-                            .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(theme.line) }
-                            .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
-                    }
-                    .buttonStyle(.pressableFlat)
-                    .accessibilityLabel(L10n.Chats.messageActions)
-                    .accessibilityIdentifier("chat-message-hover-menu")
-                }
-            }
-    }
-}
 #endif

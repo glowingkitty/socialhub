@@ -184,8 +184,6 @@ export function ChatMessageActions({ message, checked, selectingText, playing, o
     }}>
     {checked !== undefined && <button type="button" role="checkbox" className="chat-message-check"
       aria-label={t("chats.a11ySelectMessage")} aria-checked={checked}><span aria-hidden="true">{checked ? "✓" : ""}</span></button>}
-    {menuable && <button type="button" className="chat-message-hover-menu" aria-label={t("chats.messageActions")}
-      aria-haspopup="dialog" onClick={open}><ActionIcon name="more" /></button>}
     {children}
     {!summaryOnly && !!message.reactions?.length && <div className="chat-reactions">
       {message.reactions.map(({ emoji, people, mine }) => <button key={emoji} type="button"

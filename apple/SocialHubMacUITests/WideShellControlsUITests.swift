@@ -123,11 +123,10 @@ final class WideShellControlsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["message-action-select"].exists)
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
+        // With a mouse the menu opens only by right-click: hovering shows no button (Marco, 15 Dec 2026).
         start.hover()
-        let more = app.buttons["chat-message-hover-menu"]
-        XCTAssertTrue(more.waitForExistence(timeout: 5))
-        more.click()
-        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["chat-message-hover-menu"].waitForExistence(timeout: 1))
+        XCTAssertFalse(menu.exists)
     }
 
     func testGroupChatPinnedHistoryAndMessageFocus() {

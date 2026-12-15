@@ -2,7 +2,7 @@
 .chat-message-row[data-checked="true"] { background: color-mix(in srgb, currentColor 12%, transparent); }
 .chat-message-row button { cursor: pointer; }
 .chat-message-row[data-checked] { padding-left: 2.5rem; }
-.chat-message-check, .chat-message-hover-menu {
+.chat-message-check {
   position: absolute;
   top: 0.25rem;
   z-index: 1;
@@ -29,18 +29,6 @@
   background: var(--accent);
   border-color: var(--accent);
   color: var(--inverse);
-}
-.chat-message-hover-menu {
-  display: none;
-  right: 0;
-  top: 50%;
-  translate: 0 -50%;
-}
-.chat-message-row[data-own="true"] > .chat-message-hover-menu { right: auto; left: 0; }
-@media (hover: hover) and (pointer: fine) {
-  .chat-message-hover-menu { display: grid; opacity: 0; pointer-events: none; }
-  .chat-message-row:hover > .chat-message-hover-menu,
-  .chat-message-row:focus-within > .chat-message-hover-menu { opacity: 1; pointer-events: auto; }
 }
 .chat-message-row:focus-visible { outline: 3px solid #5080b7; outline-offset: 2px; }
 @media (any-pointer: coarse) {

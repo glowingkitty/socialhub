@@ -1229,7 +1229,9 @@ struct ChatMessageLog: View {
         // ChatTouchHold recognizes simultaneously (its delegate), so inner swipe and tap gestures don't swallow the hold.
         .gesture(ChatTouchHold(enabled: menuEnabled, open: { showActions(message) }))
         #elseif os(macOS)
-        .modifier(ChatMessageHoverMenu(enabled: menuEnabled, own: own, open: { showActions(message) }))
+        // With a mouse the menu opens only by right-click (MessageSecondaryClick): no hover button on
+        // messages (Marco, 15 Dec 2026). VoiceOver keeps a named action for it.
+        .accessibilityAction(named: L10n.Chats.messageActions) { if menuEnabled { showActions(message) } }
         #endif
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-message-row-\(message.id)")

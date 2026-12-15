@@ -26,9 +26,9 @@ test("mouse hold and drag select text without opening message actions", async ({
   await expect(menu).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
+  // With a mouse the menu opens only by right-click: hovering shows no button (Marco, 15 Dec 2026).
   await text.hover();
-  await text.locator("xpath=ancestor::div[@data-message-id]").getByRole("button", { name: "Message actions" }).click();
-  await expect(menu).toBeVisible();
+  await expect(text.locator("xpath=ancestor::div[@data-message-id]").getByRole("button", { name: "Message actions" })).toHaveCount(0);
 });
 
 test.describe("touch input", () => {
