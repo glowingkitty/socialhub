@@ -4,9 +4,12 @@ import { groupAvatar } from "#lib/group-chats";
 import { demo, notify } from "#lib/demo";
 import { t } from "#lib/i18n";
 import { useGuestAccount } from "#lib/backend/guest";
+import { REAL_BACKEND } from "#lib/backend/mode";
+import { session } from "#lib/backend/real";
 import { createShareDelivery } from "#lib/share-delivery";
 import { usePage } from "#lib/router";
 import { useStore } from "#lib/store";
+import { needsUpgrade } from "#lib/upgrade";
 import {
   composedText, isEmptyShare, shareTargets, takeCachedShare, type IncomingShare,
 } from "#lib/share-intake";
@@ -29,11 +32,14 @@ export default function IncomingShareHost() {
   const guest = !!useGuestAccount();
   const page = usePage();
   const id = page.url.searchParams.get("share");
+  const accountReady = !REAL_BACKEND || session.phase === "signed_in" || session.phase === "guest" || session.phase === "signed_out";
   const [share, setShare] = useState<IncomingShare>();
   const [step, setStep] = useState<"choose" | "post" | "event">("choose");
 
   useEffect(() => {
-    if (!id) return;
+    // AccountGate can remount its children while restoring a signed-in device. Leave
+    // the queued share in the service worker cache until the account state is settled.
+    if (!id || !accountReady) return;
     const url = new URL(location.href);
     url.searchParams.delete("share");
     history.replaceState(history.state, "", url);
@@ -52,7 +58,7 @@ export default function IncomingShareHost() {
         setStep("choose");
       }
     }, () => notify(t("shareIn.readFailed")));
-  }, [id]);
+  }, [id, accountReady]);
 
   const targets = useMemo(() => shareTargets(demo.conversations, { activity: chatActivity, groupPicture: groupAvatar }), [share, demo.conversations]);
   const delivery = useMemo(() => share && createShareDelivery(share), [share]);
@@ -75,7 +81,7 @@ export default function IncomingShareHost() {
   );
   return (
     <ShareIncomingSheet share={share} targets={targets} onClose={close}
-      onPost={() => setStep("post")} onEvent={() => setStep("event")}
+      onPost={() => { if (!needsUpgrade("post")) setStep("post"); }} onEvent={() => setStep("event")}
       guest={guest} onChat={async (chatIds, message, voice) => {
         const failed: string[] = [];
         for (const chatId of chatIds) {
