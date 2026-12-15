@@ -58,6 +58,12 @@ export async function seedLongChat(page, withTargets = false, base = "", beforeR
       Object.assign(chat.messages[6005], { text: "", callSummary: { call: "shared-call", bullets: ["Distant call summary"], model: "gemma-4-e2b" } });
       Object.assign(chat.messages[7005], { text: "", messageSummary: {
         target: "long-210", part: "text", text: "Distant text summary", model: "gemma-4-e2b" } });
+      // This separate navigation case starts with all five rich message types near the viewport.
+      // Keep the measured corpus in the opening benchmark identical before and after the change.
+      for (let i = 0; i < 5; i++) {
+        const { text, media, linkPreview, call } = chat.messages[i];
+        Object.assign(chat.messages[9994 + i], { text, media, linkPreview, call });
+      }
       chat.messages[9999].replyTo = chat.messages[210].id;
     }
     saved.selectedChat = "";

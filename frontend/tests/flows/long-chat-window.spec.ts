@@ -61,11 +61,17 @@ test("10k cached fixture messages open promptly and older pages preserve the rea
   }
 });
 
-test("pins, reply targets and jump to latest can cross thousands of unmounted rows", async ({ page }) => {
+test("pins, reply targets and jump to latest can cross thousands of unmounted rows", async ({ page }, info) => {
   await seedLongChat(page, true);
   await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
   const log = page.getByRole("log", { name: "Messages" });
   const row = (index: number) => log.locator(`[data-message-id="long-${index}"]`);
+  await expect(row(9994).locator(".cm-tile")).toBeAttached();
+  await expect(row(9995).locator(".cf-voice")).toBeAttached();
+  await expect(row(9996).locator(".cf-file")).toBeAttached();
+  await expect(row(9997).getByRole("link")).toHaveAccessibleName(/Workshop/);
+  await expect(row(9998)).toHaveAttribute("data-component", "CallCard");
+  if (process.env.SOCIALHUB_EXPORT_PROOF) await page.screenshot({ animations: "disabled", path: info.outputPath("long-chat-mixed.png") });
   await expect(row(125)).toHaveCount(0);
   await expect(row(9999)).toBeInViewport();
   await page.getByRole("button", { name: "Jump to pinned message" }).click();
