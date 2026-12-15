@@ -1462,27 +1462,28 @@ function setReaderEpoch(epoch: number) {
   epochWaiters.clear();
 }
 let pageReader: Worker | undefined;
-const reads = new Map<number, (rows: ChatMessage[] | null) => void>();
+type DevicePage = { rows: ChatMessage[] | null; cached?: boolean };
+const reads = new Map<number, (page: DevicePage) => void>();
 
 function closePageReader() {
   setReaderEpoch(0);
   pageReader?.terminate();
   pageReader = undefined;
-  for (const resolve of reads.values()) resolve(null);
+  for (const resolve of reads.values()) resolve({ rows: null });
   reads.clear();
 }
 
 function readPageFromDevice(account: string, query: PageQuery, epoch: number) {
   if (!pageReader) {
     pageReader = new Worker(new URL("./chat-page.worker.ts", import.meta.url), { type: "module", name: "socialhub-chat-pages" });
-    pageReader.onmessage = (event: MessageEvent<{ id: number; rows: ChatMessage[] | null }>) => {
-      reads.get(event.data.id)?.(event.data.rows);
+    pageReader.onmessage = (event: MessageEvent<DevicePage & { id: number }>) => {
+      reads.get(event.data.id)?.(event.data);
       reads.delete(event.data.id);
     };
     pageReader.onerror = closePageReader;
   }
   const id = nextId++;
-  return new Promise<ChatMessage[] | null>(resolve => {
+  return new Promise<DevicePage>(resolve => {
     reads.set(id, resolve);
     pageReader!.postMessage({ id, account, query, epoch, apiUrl: API_URL });
   });
@@ -1495,10 +1496,18 @@ async function localMessagePage(query: PageQuery): Promise<ChatMessage[]> {
   const epoch = account && !readerEpoch && session.phase === "starting" && worker
     ? await new Promise<number>(resolve => epochWaiters.add(resolve)) : readerEpoch;
   if (account && epoch) {
-    const rows = await readPageFromDevice(account, query, epoch);
+    const { rows, cached } = await readPageFromDevice(account, query, epoch);
     if (readerEpoch !== epoch || account !== (cacheAccount() ?? cachedAccount)) return [];
     if (rows !== null) {
       performance.mark("socialhub:chat-page:device");
+      performance.mark(cached ? "socialhub:chat-page:sealed" : "socialhub:chat-page:journal");
+      if (!cached && rows.length && query.limit === 40 && !query.around && !query.after && !query.before &&
+          !query.pinned && query.unreadAfter === undefined && !query.related && query.search === undefined) {
+        // The cold read was already delivered. Fill the next-open cache on the writer's queue.
+        void core<boolean>("warm_chat_page", { id: query.id, epoch, account }).then(saved => {
+          if (saved) performance.mark("socialhub:chat-page:primed");
+        }).catch(() => {});
+      }
       return rows;
     }
   }

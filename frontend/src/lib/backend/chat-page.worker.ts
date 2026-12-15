@@ -87,7 +87,7 @@ self.onmessage = (event: MessageEvent<Request>) => {
     try {
       const hit = await readPage(req.account, req.query, req.epoch);
       const rows = hit ?? await project(req);
-      self.postMessage({ id: req.id, rows });
+      self.postMessage({ id: req.id, rows, cached: hit !== null });
     } catch { self.postMessage({ id: req.id, rows: null }); }
   });
 };

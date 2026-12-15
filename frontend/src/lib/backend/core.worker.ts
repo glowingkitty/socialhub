@@ -360,6 +360,15 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     finally { reporter.free(); }
   }
   if (!core) throw new Error(epoch || wasm ? "locked_elsewhere" : "core_not_started");
+  if (m.op === "warm_chat_page") {
+    const args = m.args as { id: string; epoch: number; account: string };
+    if (!revision || args.epoch !== epoch || JSON.parse(core.call("status", "{}")).account?.id !== args.account)
+      return { result: false };
+    recentChat = { id: args.id, limit: 40 };
+    const page = await preparePage(recentChat, revision);
+    if (page) await fenced(t => t.objectStore("pages").put(page.sealed, page.slot));
+    return { result: !!page };
+  }
   if (m.op === "chat_file") {
     const { chat, message } = m.args as { chat: string; message: string };
     const bytes = core.chatFile(chat, message);

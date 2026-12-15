@@ -93,5 +93,20 @@ test("opens a 10k mixed encrypted device journal with the API offline", async ({
   await page.screenshot({ animations: "disabled", path: info.outputPath("encrypted-chat-bottom.png") });
   expect.soft(measured.visibleId).toBe("long-9999");
   expect(measured.mountedRows).toBeLessThanOrEqual(64);
-  expect(measured.firstVisibleMs).toBeLessThan(200);
+  expect.soft(measured.firstVisibleMs).toBeLessThan(200);
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByName("socialhub:chat-page:primed").length),
+    { timeout: 30_000 }).toBeGreaterThan(0);
+  // A fresh tab load discards presentation state and the reader worker's WASM handle.
+  await page.goto("/#chats");
+  await page.reload();
+  await expect(opener).toBeVisible();
+  await expect(page.locator("html[data-signed-in]")).toHaveCount(1, { timeout: 45_000 });
+  const repeatBefore = await rendererMiB(browser);
+  const warm = await measureChatOpen(opener);
+  const repeatOpen = await rendererMiB(browser);
+  expect(await page.evaluate(() => performance.getEntriesByName("socialhub:chat-page:sealed").length)).toBeGreaterThan(0);
+  console.log("10k encrypted journal warmed", JSON.stringify({ ...warm, rendererPssBeforeMiB: repeatBefore,
+    rendererPssOpenMiB: repeatOpen, rendererPssDeltaMiB: repeatOpen - repeatBefore }));
+  await page.screenshot({ animations: "disabled", path: info.outputPath("encrypted-chat-warm.png") });
+  expect(warm.firstVisibleMs).toBeLessThan(200);
 });
