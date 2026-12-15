@@ -6,7 +6,8 @@ export default async function steps(page, { caption, checkpoint }) {
 
   const url = new URL("/", page.url());
   url.hash = "people";
-  await page.goto(url);
+  url.searchParams.set("theme", new URL(page.url()).searchParams.get("theme") ?? "light");
+  await page.goto(url.href);
   await page.getByRole("button", { name: /Open (settings|menu)/i }).click();
   await page.locator('[data-settings-group="plan"]').click();
   const billing = page.locator("section.plans");
