@@ -158,6 +158,10 @@ def main():
                 if run_tests(common, derived, [f"-only-testing:{case}" for case in early],
                              output / f"{name}-early-ui.xcresult", settings):
                     failures.append(f"{name}: early UI checks")
+                if platform == "platform=iOS Simulator":
+                    run(["xcrun", "simctl", "spawn", udid, "log", "show", "--last", "60m",
+                         "--style", "compact", "--predicate",
+                         'subsystem == "dev.socialhub.app" AND category == "profile-pan"'])
                 selection.extend(f"-skip-testing:{case}" for case in early)
             suites.append((name, common, derived, target, selection, settings))
     if release_launch and run(release_launch):
