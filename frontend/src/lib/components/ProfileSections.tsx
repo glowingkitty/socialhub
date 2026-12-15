@@ -43,6 +43,7 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
   const suppressClick = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [barFits, setBarFits] = useState(false);
+  const [barSize, setBarSize] = useState({ visible: 0, labels: 0 });
   const [centres, setCentres] = useState<number[]>([]);
   const [motion, setMotion] = useState<{ page: number; from: number; height: number; dragging: boolean } | null>(null);
   const active = Math.max(0, tabs.indexOf(selected));
@@ -50,6 +51,10 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
   const left = Math.floor(page);
   const right = Math.ceil(page);
   const centre = (centres[left] ?? 0) + ((centres[right] ?? 0) - (centres[left] ?? 0)) * (page - left);
+  const alignEnds = !!fitTabs && !barFits && barSize.visible > 0;
+  const minScroll = barSize.visible / 2 - 16;
+  const maxScroll = Math.max(minScroll, barSize.labels - barSize.visible / 2 + 16);
+  const scroll = alignEnds ? Math.max(minScroll, Math.min(maxScroll, centre)) : centre;
 
   useLayoutEffect(() => {
     const node = track.current;
@@ -61,6 +66,7 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
       const gap = Number.parseFloat(getComputedStyle(node).columnGap) || 0;
       const total = buttons.reduce((width, button) => width + button.offsetWidth, 0) +
         gap * Math.max(0, buttons.length - 1);
+      setBarSize({ visible: strip.clientWidth, labels: total });
       setBarFits(!!fitTabs && total <= strip.clientWidth);
     };
     measure();
@@ -78,7 +84,7 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
       return;
     }
     if (!measured.current || motion?.dragging || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      strip.scrollLeft = centre;
+      strip.scrollLeft = scroll;
       measured.current = centres.length > 0;
       return;
     }
@@ -88,11 +94,11 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
     function advance(now: number) {
       const progress = Math.min(1, (now - began) / snapDuration);
       const eased = progress * progress * (3 - 2 * progress);
-      if (strip) strip.scrollLeft = start + (centre - start) * eased;
+      if (strip) strip.scrollLeft = start + (scroll - start) * eased;
       if (progress < 1) frame = requestAnimationFrame(advance);
     }
     return () => cancelAnimationFrame(frame);
-  }, [barFits, centre, centres.length, motion?.dragging]);
+  }, [barFits, scroll, centres.length, motion?.dragging]);
 
   useLayoutEffect(() => () => clearTimeout(timer.current), []);
 
@@ -133,7 +139,7 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
             target.closest("input, textarea, [contenteditable]")?.contains(document.activeElement)) return;
         drag.current = {
           id: event.pointerId, surface, x: event.clientX, y: event.clientY, start: active,
-          centre: bar.current?.scrollLeft ?? 0, time: event.timeStamp,
+          centre: alignEnds ? centre : bar.current?.scrollLeft ?? 0, time: event.timeStamp,
           width: Math.max(1, pager.current?.clientWidth ?? 1), height: pager.current?.offsetHeight ?? 0,
           horizontal: false,
         };
@@ -213,7 +219,9 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
 
   return (
     <>
-      <div ref={bar} className="profile-sections-bar tabs" role="tablist" data-fit-tabs={barFits || undefined} aria-label={label} {...handlers("bar")}>
+      <div ref={bar} className="profile-sections-bar tabs" role="tablist" data-fit-tabs={barFits || undefined}
+        data-at-start={alignEnds && scroll <= minScroll + 1 || undefined} data-at-end={alignEnds && scroll >= maxScroll - 1 || undefined}
+        aria-label={label} {...handlers("bar")}>
         <div ref={track} className="profile-sections-track" data-dragging={motion?.dragging || undefined}>
           {tabs.map((tab, index) => (
             <button type="button" role="tab" data-tab={tab} key={tab} aria-selected={index === active}

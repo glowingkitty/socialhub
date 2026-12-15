@@ -18,12 +18,13 @@ interface Props {
   onGrid?: () => void;
   initiallyCollapsed?: boolean;
   restoreOnly?: boolean;
+  inline?: boolean;
   sectionCollapse?: { collapsed: boolean; collapse: () => void; restore: () => void };
 }
 
 export default function ViewControls({
   filterId, onMap, filterVisible = true, mapVisible = !!onMap, mapOn, gridOn, inert, search, onGrid, initiallyCollapsed = false, restoreOnly = false,
-  sectionCollapse,
+  sectionCollapse, inline = false,
 }: Props) {
   const filter = floating.filters[filterId];
   const chrome = useContext(ViewChromeContext);
@@ -34,7 +35,7 @@ export default function ViewControls({
   const handle = useRef<HTMLButtonElement>(null);
   const filterButton = useRef<HTMLButtonElement>(null);
   const previousScope = useRef(filterId);
-  const canCollapse = mapVisible || (filterVisible && !!sectionCollapse) || (restoreOnly && chrome?.canHide);
+  const canCollapse = !inline && (mapVisible || (filterVisible && !!sectionCollapse) || (restoreOnly && chrome?.canHide));
   const collapsed = canCollapse && !blocked && (restoreOnly ? chrome?.hidden : sectionCollapse?.collapsed ?? (collapsedFor === filterId));
   const collapseSection = sectionCollapse?.collapse;
   const restoreSection = sectionCollapse?.restore;
@@ -113,7 +114,7 @@ export default function ViewControls({
           : <span className="filter-indicator" />) : null}
       </button>
       </>}
-      <button
+      {!inline ? <button
         ref={handle}
         type="button"
         className={`sc-appshell options-fab${restoreOnly ? " detail-options-fab" : ""}`}
@@ -134,7 +135,7 @@ export default function ViewControls({
         <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <path d="m6 15 6-6 6 6" strokeLinejoin="round" />
         </svg>
-      </button>
+      </button> : null}
     </>
   );
 }

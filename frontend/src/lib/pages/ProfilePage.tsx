@@ -392,6 +392,16 @@ export default function ProfilePage({
     saveDemo();
   }
 
+  function call() {
+    const chats = backend().chats;
+    if (chats) {
+      void chats.create(person.id).then((id) => startCall(id), (error) => notify(friendlyError(error)));
+    } else if (!REAL_BACKEND) {
+      startChat(person);
+      if (demo.selectedChat) void startCall(demo.selectedChat);
+    }
+  }
+
   /** Reply to a profile picture: the same chat as Message, with the picture quoted above the composer. */
   function replyToPicture(picture: ProfilePicture) {
     state.mediaSheet = null;
@@ -663,7 +673,7 @@ export default function ProfilePage({
                   <>
                     {section === "Events" ? (
                       <>
-                        <EventsPage profile={{ personId: person.id, items: personEvents,
+                        <EventsPage profile={{ personId: person.id, items: personEvents, inlineControls: !own,
                           empty: ownEditable ? t("profile.eventsEmptyOwn") : t("profile.eventsEmpty") }} />
                         {own && !guestSample && !publicProfile ? <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateEvent")} onClick={() => setComposingEvent(true)}><AddGlyph /></button> : null}
                         {active && composingEvent ? <EventComposer onClose={() => setComposingEvent(false)}
@@ -781,9 +791,7 @@ export default function ProfilePage({
           tag={guestPerson ? t("profile.guestTag") : undefined}
           onFollow={!guestPerson && !guestAccount && canShareProfile(displayPerson) ? follow : undefined}
           onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink && !linkedChat ? undefined : () => message()}
-          onCall={otherPerson && relationOf(person) !== "other" && backend().chats ? () => {
-            void backend().chats!.create(person.id).then((id) => startCall(id), (error) => notify(friendlyError(error)));
-          } : undefined}
+          onCall={otherPerson && relationOf(person) !== "other" && (!REAL_BACKEND || backend().chats) ? call : undefined}
           onMeet={sendMeetingRequest}
           onWithdraw={withdrawMeetingRequest}
           onConfirmMet={incomingMet && backend().connectionCodes ? () => {
@@ -889,7 +897,7 @@ export default function ProfilePage({
           {state.closeFriendNote}
         </p>
         {!guestPerson && (
-          <ProfileSections key={tabKey} tabs={tabs} selected={state.tab}
+          <ProfileSections key={tabKey} fitTabs={!own} tabs={tabs} selected={state.tab}
             label={t("profile.a11yTabs")} title={tabLabel} select={selectTab}>
             {renderSection}
           </ProfileSections>

@@ -93,6 +93,28 @@ h1[data-component="ProfileHeader"] {
 .actions.own[data-component="ProfileHeader"] {
   width: 168px;
 }
+.actions.with-call[data-component="ProfileHeader"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr);
+}
+.actions.with-call[data-component="ProfileHeader"] .side-action,
+.actions.with-call[data-component="ProfileHeader"] .primary-action {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 4px;
+}
+.portrait-wrap .portrait-share {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--surface);
+}
 /* With Share (Follow, Share, Message, We've met): narrower side buttons so Message keeps room. */
 .actions.with-share[data-component="ProfileHeader"] {
   width: min(100%, 400px);

@@ -4316,6 +4316,12 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
 ## Pending web changes
 
+- Connected profiles center Message between Call and Met, show one relationship glyph, and place
+  profile view controls in the page beneath the section tabs on web and Apple. The tabs fit when
+  possible and fade while paging when wider than the screen. `ProfileUITests.testConnectedProfileCentersMessageAndKeepsControlsInThePage`
+  captures the matching `profile-connected-actions` state. Apple uses SF Symbols for the handset
+  and OS safe areas for shell navigation. The simulator screenshot comparison is pending.
+
 - AI summary settings show a device-specific provider list. Apple offers the pinned local downloads
   and their management controls. The web controls the browser-managed Summarizer and displays
   synced native model attribution. The web does not install the Apple GGUF models. Compare
