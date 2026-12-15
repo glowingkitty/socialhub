@@ -37,6 +37,37 @@ struct RouteView: View {
     }
 }
 
+private struct SectionTopRequestKey: EnvironmentKey {
+    static let defaultValue = 0
+}
+
+extension EnvironmentValues {
+    var sectionTopRequest: Int {
+        get { self[SectionTopRequestKey.self] }
+        set { self[SectionTopRequestKey.self] = newValue }
+    }
+}
+
+private struct SectionScrollToTop: ViewModifier {
+    @Environment(\.sectionTopRequest) private var request
+    @Environment(\.reducedMotion) private var reduced
+    @State private var position = ScrollPosition()
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onChange(of: request) {
+                withAnimation(reduced ? nil : Motion.page) { position.scrollTo(edge: .top) }
+            }
+    }
+}
+
+extension View {
+    func scrollsToTopOnTabReselection() -> some View {
+        modifier(SectionScrollToTop())
+    }
+}
+
 /// Standard scrolling section page: keeps clear of the top bar and the bottom chrome, 15pt
 /// side gutters (24pt in the wide list column), centred to 954pt on wide screens.
 struct SectionScroll<Content: View>: View {
@@ -72,6 +103,7 @@ struct SectionScroll<Content: View>: View {
             }
             .padding(.bottom, metrics.bottomInset)
         }
+        .scrollsToTopOnTabReselection()
         .collapsesViewOptions(onCollapse: collapseViewOptions)
         .scrollIndicators(.hidden)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in

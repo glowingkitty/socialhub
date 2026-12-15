@@ -58,6 +58,69 @@ final class DetailNavigationUITests: SocialHubUITestCase {
         expectTabBar(app)
     }
 
+    func testReselectingPeopleEventsAndSpacesReturnsToTheirLists() {
+        let app = launch()
+        for (tab, rowID) in [("people", "person-lena"), ("events", "event-crafting"), ("spaces", "space-xhain")] {
+            let item = app.buttons[rowID]
+            let active = app.buttons["tab-\(tab)"]
+            if !active.isSelected { active.tap() }
+            waitFor(item)
+            item.tap()
+            let back = app.buttons["breadcrumb"].firstMatch
+            waitFor(back)
+            active.tap()
+            XCTAssertTrue(back.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(active.isSelected)
+            waitFor(item)
+        }
+    }
+
+    func testReselectingPostsClosesThePostThenScrollsToTop() {
+        let app = launch(section: "posts", extra: ["-SHOpenURL", "https://socialhub.glowingkitty.com/p/craft-night"])
+        let post = app.descendants(matching: .any)["post-detail"].firstMatch
+        waitFor(post)
+        let tab = app.buttons["tab-posts"]
+        tab.tap()
+        XCTAssertTrue(post.waitForNonExistence(timeout: 4))
+
+        let list = app.scrollViews["posts-list"].firstMatch
+        let composer = app.descendants(matching: .any)["post-composer"].firstMatch
+        waitFor(list)
+        waitFor(composer)
+        let top = composer.frame.minY
+        #if os(iOS)
+        list.swipeUp()
+        #else
+        list.scroll(byDeltaX: 0, deltaY: -600)
+        #endif
+        XCTAssertTrue(waitForPredicate { !composer.exists || composer.frame.minY < top - 50 })
+        revealControlsIfNeeded(app)
+        tab.tap()
+        XCTAssertTrue(waitForPredicate { composer.exists && abs(composer.frame.minY - top) <= 2 })
+        snapshot(app, "\(device)-light-active-tab-posts-top")
+    }
+
+    func testReselectingMapTabsRestoresTheDefaultView() {
+        let app = launch()
+        for name in ["people", "posts", "events", "spaces"] {
+            let tab = app.buttons["tab-\(name)"]
+            if !tab.isSelected { tab.tap() }
+            let toggle = app.buttons["toggle-map"]
+            waitFor(toggle)
+            toggle.tap()
+            let zoom = app.buttons["map-zoom-in"]
+            waitFor(zoom)
+            tab.tap()
+            XCTAssertTrue(zoom.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(tab.isSelected)
+        }
+    }
+
+    private func waitForPredicate(_ predicate: @escaping () -> Bool) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in predicate() }, object: nil)
+        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
+    }
+
     /// Owner, 12 Dec 2026: an edge swipe from the left drags the page out with the finger (the
     /// list behind it), goes back past half the width and snaps back short of it
     /// (InteractivePop.swift; web tests/flows/edge-swipe-back.spec.ts).
