@@ -372,6 +372,11 @@ impl<T: Transport + Clone> Session<T> {
             return Ok(status);
         }
         if let Some(reader) = self.chat_reader.as_mut() {
+            if op == "chat_reader_supply" {
+                let slot = usize::try_from(args["slot"].as_u64().context("missing_slot")?)?;
+                reader.client.supply_chat_page(slot, &args["envelope"])?;
+                return Ok(Value::Null);
+            }
             ensure!(
                 op == "chat_messages" && args["local"] == true && args["limit"].is_u64(),
                 "read_only_chat_journal"

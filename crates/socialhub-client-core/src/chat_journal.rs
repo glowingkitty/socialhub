@@ -45,7 +45,7 @@ fn context(device: &str, write: &str, slot: usize) -> Value {
 impl SealedHistory {
     pub(crate) fn new(
         directory: Directory,
-        pages: &[Value],
+        pages: Option<&[Value]>,
         indexes: &mut BTreeMap<String, HistoryIndex>,
     ) -> Result<Self> {
         let mut ranges = BTreeMap::new();
@@ -63,13 +63,26 @@ impl SealedHistory {
             indexes.insert(chat.clone(), info.index);
             ranges.insert(chat, (info.start, info.ends));
         }
-        ensure!(count == pages.len(), "invalid_journal_page_count");
+        ensure!(
+            pages.is_none_or(|p| p.len() == count),
+            "invalid_journal_page_count"
+        );
         Ok(Self {
             write: directory.write,
             ranges,
-            pages: pages.to_vec(),
+            pages: pages.map_or_else(|| vec![Value::Null; count], |p| p.to_vec()),
             recent: VecDeque::new(),
         })
+    }
+
+    pub(crate) fn supply(&mut self, slot: usize, envelope: &Value) -> Result<()> {
+        let target = self.pages.get_mut(slot).context("invalid_journal_slot")?;
+        ensure!(
+            (target.is_null() || target == envelope) && envelope.is_object(),
+            "invalid_journal_supply"
+        );
+        *target = envelope.clone();
+        Ok(())
     }
 
     pub(crate) fn contains(&self, chat: &str) -> bool {
@@ -89,6 +102,10 @@ impl SealedHistory {
         let first = if i == 0 { 0 } else { ends[i - 1] };
         let slot = start + i;
         if !self.recent.iter().any(|(s, _)| *s == slot) {
+            ensure!(
+                !self.pages[slot].is_null(),
+                "chat_journal_page_needed:{slot}"
+            );
             let bytes = socialhub_crypto::open_bytes(
                 key,
                 &self.pages[slot],

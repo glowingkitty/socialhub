@@ -250,8 +250,16 @@ public extension CoreBridge {
 /// Where the encrypted journal record lives (a protected file in the app).
 public protocol JournalStore: Sendable {
     func load() throws -> JSONValue?
+    /// Header and encrypted slots are read independently for indexed journals.
+    func loadChatHeader() throws -> JSONValue?
+    func loadChatPage(slot: Int) throws -> JSONValue?
     func save(_ record: JSONValue) throws
     func clear() throws
+}
+
+public extension JournalStore {
+    func loadChatHeader() throws -> JSONValue? { try load() }
+    func loadChatPage(slot: Int) throws -> JSONValue? { nil }
 }
 
 /// Where the master key lives (the Keychain in the app).
@@ -298,6 +306,8 @@ public actor CoreClient {
     private let makeLocalReader: (@Sendable () throws -> any CoreBridge)?
     private var storedMaster: String?
     private var poisoned = false
+    private var journalRevision: UInt64 = 0
+    private var localReader: (account: String, bridge: any CoreBridge)?
 
     public init(apiURL: String, bridge: CoreBridge, journal: JournalStore, masterStore: MasterKeyStore,
                 makeLocalReader: (@Sendable () throws -> any CoreBridge)? = nil) {
@@ -326,9 +336,7 @@ public actor CoreClient {
             throw error
         }
         if op == "sign_out" || op == "delete_account" {
-            try? journal.clear()
-            try? masterStore.clear()
-            storedMaster = nil
+            forget()
             _ = await bridge.takeJournal()
             return result
         }
@@ -363,17 +371,47 @@ public actor CoreClient {
 
     /// A read-only view of the last durable journal. The live handle can be blocked inside
     /// an HTTP call, so the native app supplies a separate handle with its own queue.
-    func cachedChatMessages(_ id: String, account: String) async throws -> [JSONValue] {
-        let args: JSONValue = ["id": .string(id), "local": true]
+    func cachedChatMessages(_ id: String, account: String, before: String? = nil,
+                            after: String? = nil, around: String? = nil, pinned: Bool = false,
+                            unreadAfter: Int? = nil, limit: Int = 40) async throws -> [JSONValue] {
+        var fields: [String: JSONValue] = ["id": .string(id), "local": true, "limit": .number(Double(limit))]
+        if let unreadAfter { fields["unreadAfter"] = .number(Double(unreadAfter)) }
+        if let before { fields["before"] = .string(before) }
+        if let after { fields["after"] = .string(after) }
+        if let around { fields["around"] = .string(around) }
+        if pinned { fields["pinned"] = true }
+        let args = JSONValue.object(fields)
+        guard !poisoned else { throw CoreError("journal_write_failed_reopen_required") }
         guard let makeLocalReader else {
             return try await bridge.call("chat_messages", args, bytes: nil).array ?? []
         }
-        guard !poisoned, let record = try journal.load(), record["api_url"].string == apiURL,
-              let master = storedMaster else { return [] }
-        let reader = try makeLocalReader()
-        let status = CoreStatus(try await reader.restore(record: record, master: master))
-        guard status.accountId == account, storedMaster == master, !poisoned else { return [] }
-        return try await reader.call("chat_messages", args, bytes: nil).array ?? []
+        let revision = journalRevision
+        let reader: any CoreBridge
+        if let localReader, localReader.account == account {
+            reader = localReader.bridge
+        } else {
+            guard let master = storedMaster, let record = try journal.loadChatHeader(),
+                  record["api_url"].string == apiURL else { return [] }
+            reader = try makeLocalReader()
+            let status = CoreStatus(try await reader.call("chat_reader_restore", ["record": record, "master": .string(master)], bytes: nil))
+            guard status.accountId == account, storedMaster == master, !poisoned else { return [] }
+            if journalRevision == revision { localReader = (account, reader) }
+        }
+        var supplied = Set<Int>()
+        while revision == journalRevision, !poisoned, storedMaster != nil {
+            do {
+                let rows = try await reader.call("chat_messages", args, bytes: nil).array ?? []
+                guard revision == journalRevision, !poisoned else { return [] }
+                return rows
+            } catch let error as CoreError {
+                let prefix = "chat_journal_page_needed:"
+                guard error.raw.hasPrefix(prefix), let slot = Int(error.raw.dropFirst(prefix.count)),
+                      slot >= 0, supplied.insert(slot).inserted, revision == journalRevision,
+                      let envelope = try journal.loadChatPage(slot: slot) else { throw error }
+                _ = try await reader.call("chat_reader_supply", ["slot": .number(Double(slot)), "envelope": envelope], bytes: nil)
+            }
+        }
+        return []
     }
 
     /// The encrypted chat backup file; the time it was made is committed before it is handed out.
@@ -386,6 +424,8 @@ public actor CoreClient {
 
     /// Remove the journal and the master key (account deleted).
     private func forget() {
+        localReader = nil
+        journalRevision &+= 1
         try? journal.clear()
         try? masterStore.clear()
         storedMaster = nil
@@ -490,6 +530,8 @@ public actor CoreClient {
                 storedMaster = master
             }
             try journal.save(record)
+            localReader = nil
+            journalRevision &+= 1
         } catch {
             poisoned = true
             throw CoreError("journal_write_failed_reopen_required")

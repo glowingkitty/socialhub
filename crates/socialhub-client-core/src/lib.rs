@@ -394,6 +394,13 @@ impl<T: Transport> Client<T> {
         Self::open_journal(record, None, Some(master), transport, true)
     }
 
+    pub fn supply_chat_page(&mut self, slot: usize, envelope: &Value) -> Result<()> {
+        self.sealed_history
+            .as_mut()
+            .context("not_a_chat_reader")?
+            .supply(slot, envelope)
+    }
+
     fn open_journal(
         record: &Value,
         password: Option<&str>,
@@ -457,9 +464,15 @@ impl<T: Transport> Client<T> {
         if paged {
             let mut sealed = chat_journal::SealedHistory::new(
                 payload.page_directory.context("missing_journal_index")?,
-                record["pages"]
-                    .as_array()
-                    .context("missing_journal_pages")?,
+                if reader && record["detached_pages"] == true {
+                    None
+                } else {
+                    Some(
+                        record["pages"]
+                            .as_array()
+                            .context("missing_journal_pages")?,
+                    )
+                },
                 &mut c.history_indexes,
             )?;
             if reader {
@@ -3466,6 +3479,21 @@ mod tests {
         assert!(!record.to_string().contains("private line"));
         let full = Client::restore(&record, None, Some(&c.master), Mock::default()).unwrap();
         assert_eq!(full.state, c.state);
+        let mut header = record.clone();
+        let pages = header.as_object_mut().unwrap().remove("pages").unwrap();
+        header["detached_pages"] = json!(true);
+        assert!(Client::restore(&header, None, Some(&c.master), Mock::default()).is_err());
+        let mut sparse = Client::restore_chat_reader(&header, &c.master, Mock::default()).unwrap();
+        let latest = json!({"limit":1});
+        assert_eq!(
+            sparse.chat_page("long", &latest).unwrap_err().to_string(),
+            "chat_journal_page_needed:5"
+        );
+        sparse.supply_chat_page(5, &pages[5]).unwrap();
+        assert_eq!(
+            sparse.chat_page("long", &latest).unwrap()[0]["sequence"],
+            201
+        );
         let mut corrupted = record;
         corrupted["pages"].as_array_mut().unwrap().swap(0, 1);
         assert!(Client::restore(&corrupted, None, Some(&c.master), Mock::default()).is_err());
