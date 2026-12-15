@@ -49,7 +49,10 @@ export default async function (page, { caption, checkpoint }) {
   await expect(sheet).toBeHidden();
 
   for (const [index, name] of ["Christopher", secondName].entries()) {
-    if (index) await page.getByRole("button", { name: "Back to chats", exact: true }).click();
+    if (index) {
+      await page.getByRole("button", { name: "Back to chats", exact: true }).focus();
+      await page.keyboard.press("Enter");
+    }
     await page.getByRole("button", { name: `Open conversation with ${name}`, exact: false }).first().click();
     const log = page.getByRole("log", { name: "Messages" });
     const file = log.getByText("Workshop plan.pdf", { exact: true });
