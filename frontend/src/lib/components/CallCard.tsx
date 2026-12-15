@@ -87,10 +87,10 @@ export default function CallCard({ card, chatId, otherName, otherAvatar, now: fi
   const request = useSummaryRequest(key);
   const source = transcriptText(entries, otherName);
   const call = transcript?.call;
-  const share = chatId && call ? shareTo(chatId, { call }, true) : null;
+  const share = chatId && call ? shareTo(chatId, { call }) : null;
   useEffect(() => { if (chatId && source) void loadSummary(key, source, share, !!card.summary); }, [key, source]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (request && source && !transcript?.truncated) void runSummary(key, "call", undefined, async () => source, { share });
+    if (request && source && !transcript?.truncated) void runSummary(key, "call", undefined, async () => source, { share, again: true });
   }, [request]); // eslint-disable-line react-hooks/exhaustive-deps
   const shared = card.summary?.callSummary;
   const summary = local.status === "done" ? { text: local.text, model: "browser" as const }

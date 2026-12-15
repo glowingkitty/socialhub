@@ -698,16 +698,16 @@ struct DocumentSummaryView: View {
         }
         .task(id: key) {
             guard let chatId else { return }
-            await store.load(key, context: "pdf:\(messageId)/\(index)", share: share(chatId, again: false), sharedExists: shared != nil)
+            await store.load(key, context: "pdf:\(messageId)/\(index)", share: share(chatId), sharedExists: shared != nil)
         }
         .onChange(of: store.requestCount(key)) {
             guard let chatId else { return }
             let again = shared != nil || legacyText != nil || { if case .done = state { return true }; return false }()
-            store.run(key, kind: .document, context: "pdf:\(messageId)/\(index)", source: text, share: share(chatId, again: again))
+            store.run(key, kind: .document, context: "pdf:\(messageId)/\(index)", source: text, share: share(chatId), again: again)
         }
     }
 
-    private func share(_ chatId: String, again: Bool) -> MessageSummaryStore.Share? {
-        model.summaryShare(chatId: chatId, target: messageId, part: part, again: again)
+    private func share(_ chatId: String) -> MessageSummaryStore.Share? {
+        model.summaryShare(chatId: chatId, target: messageId, part: part)
     }
 }

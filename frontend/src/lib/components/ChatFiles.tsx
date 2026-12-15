@@ -370,12 +370,12 @@ function DocumentSummary({ chat, message, index, legacy }: { chat: Conversation;
   const request = useSummaryRequest(key);
   const shared = useSharedSummary(message.id, part);
   const context = { id: `pdf:${message.id}:${index}` };
-  useEffect(() => { void loadSummary(key, context, shareTo(chat.id, { target: message.id, part }, false), !!shared); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void loadSummary(key, context, shareTo(chat.id, { target: message.id, part }), !!shared); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!request) return;
     void runSummary(key, "document", undefined,
       async (signal, progress) => (await import("#lib/document-preview")).pdfSummaryText(await chatMediaBlob(chat, message, index), signal, progress),
-      { context, share: shareTo(chat.id, { target: message.id, part }, !!shared || !!legacy?.length || state.status === "done") });
+      { context, share: shareTo(chat.id, { target: message.id, part }), again: !!shared || !!legacy?.length || state.status === "done" });
   }, [request]); // eslint-disable-line react-hooks/exhaustive-deps
   const text = state.status === "done" ? state.text : shared?.text ?? (legacy?.length ? summaryParagraph(legacy) : "");
   const note = state.status === "done" ? summaryNote("browser") : shared ? summaryNote(shared.model) : null;

@@ -223,7 +223,7 @@ struct CallCardView: View {
             let text = sourceText
             // Replaces the card's summary for everyone (`again`).
             MessageSummaryStore.shared.run(summaryKey, kind: .call, source: { _ in text },
-                                           share: model.callSummaryShare(chatId: chatId, call: call))
+                                           share: model.callSummaryShare(chatId: chatId, call: call), again: true)
         }
         .frame(maxWidth: 360, alignment: .leading)
         .padding(.horizontal, 12).padding(.vertical, 9)

@@ -71,13 +71,13 @@ export default function MessageSummary({ chatId, messageId, part, shared, text, 
   hasShared.current = !!shared;
 
   useEffect(() => {
-    if (text.trim()) void loadSummary(key, text, shareTo(chatId, { target: messageId, part }, false), !!shared);
+    if (text.trim()) void loadSummary(key, text, shareTo(chatId, { target: messageId, part }), !!shared);
   }, [key, text]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // Automatic only when nobody in the chat has shared one yet; checked again before sharing.
     if (!auto || !model || suppliedSummary || shared || !isSummaryEligible(text) || state.status !== "idle") return;
     void runSummary(key, kind, lang, async () => text,
-      { share: shareTo(chatId, { target: messageId, part }, false), stillWanted: () => !hasShared.current });
+      { share: shareTo(chatId, { target: messageId, part }), stillWanted: () => !hasShared.current });
     // Only a new text or a newly available model starts an automatic summary.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auto, model, key, text]);
@@ -85,7 +85,7 @@ export default function MessageSummary({ chatId, messageId, part, shared, text, 
     if (!request || !text.trim()) return;
     setFullPreference(undefined);
     // "Summarize again" replaces the shown summary for everyone.
-    void runSummary(key, kind, lang, async () => text, { share: shareTo(chatId, { target: messageId, part }, !!shared || state.status === "done") });
+    void runSummary(key, kind, lang, async () => text, { share: shareTo(chatId, { target: messageId, part }), again: !!shared || state.status === "done" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request]);
 

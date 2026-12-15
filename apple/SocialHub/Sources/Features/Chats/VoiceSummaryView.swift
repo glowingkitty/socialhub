@@ -71,14 +71,14 @@ struct VoiceSummaryView<FullText: View>: View {
         }
         .task(id: "\(key)|\(text)") {
             guard chatId != nil, text.contains(where: { !$0.isWhitespace }) else { return }
-            await store.load(key, context: text, share: share(again: false), sharedExists: shared != nil)
+            await store.load(key, context: text, share: share(), sharedExists: shared != nil)
         }
         .task(id: Automatic(key: key, text: text, ready: automatic && scenePhase == .active && OnDeviceSummary.model != nil)) {
             // Automatic only when nobody in the chat has shared one yet; checked again before sharing.
             guard chatId != nil, automatic, scenePhase == .active, OnDeviceSummary.model != nil, shared == nil,
                   store.state(key) == .idle, VoiceSummary.isEligible(text: text) else { return }
             let messageId = messageId, part = part
-            store.run(key, kind: kind, source: { [text] _ in text }, share: share(again: false), stillWanted: { [model] in
+            store.run(key, kind: kind, source: { [text] _ in text }, share: share(), stillWanted: { [model] in
                 guard let chat = model.conversation(chatId ?? "") else { return true }
                 return MessageSummaries.shared(chat.messages)["\(messageId)/\(part)"] == nil
             })
@@ -88,13 +88,13 @@ struct VoiceSummaryView<FullText: View>: View {
             fullPreference = nil
             // "Summarize again" replaces the shown summary for everyone.
             let again = shared != nil || summary != nil
-            store.run(key, kind: kind, source: { [text] _ in text }, share: share(again: again))
+            store.run(key, kind: kind, source: { [text] _ in text }, share: share(), again: again)
         }
     }
 
-    private func share(again: Bool) -> MessageSummaryStore.Share? {
+    private func share() -> MessageSummaryStore.Share? {
         guard let chatId else { return nil }
-        return model.summaryShare(chatId: chatId, target: messageId, part: part, again: again)
+        return model.summaryShare(chatId: chatId, target: messageId, part: part)
     }
 }
 

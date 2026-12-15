@@ -97,8 +97,8 @@ export function useSummaryModel(): boolean {
 
 // i18n-ignore: model context, never displayed
 const CONTEXT: Record<SummaryKind, string> = {
-  voice: "A chat message sent to the reader. Summarise the outcome, not a play-by-play: what is decided, what is asked of the reader (who should do what, and when), and the final time and place. When the speaker corrects or updates something, state only the final version and never mention the earlier one. One plain paragraph of one or two complete sentences, no bullet points, no speaker names.",
-  call: "A call transcript; each line starts with the speaker's name. Summarise the outcome, not a play-by-play: what was decided, any open question or task (who does what, and when), and the final time and place. When someone corrects something during the call, state only the final version. One plain paragraph of one or two complete sentences, not speaker by speaker, no bullet points.",
+  voice: "A chat message sent to the reader. Summarise the outcome, not a play-by-play: what is decided, what is asked of the reader (who should do what, and when), and the final time and place. When the speaker corrects or updates something, state only the final version and never mention the earlier one. Use the source language. One plain paragraph of one or two complete sentences, no bullet points, no speaker names.",
+  call: "A call transcript; each line starts with the speaker's name. Summarise the outcome, not a play-by-play: what was decided, any open question or task (who does what, and when), and the final time and place. When someone corrects something during the call, state only the final version. Use the source language. One plain paragraph of one or two complete sentences, not speaker by speaker, no bullet points.",
   document: "A document shared in a chat. Say what it is and its most important content for the reader, in one plain paragraph of one or two complete sentences, no bullet points.",
 };
 
@@ -157,8 +157,8 @@ const digest = async (text: string) => Array.from(new Uint8Array(await crypto.su
 const noteId = (key: string) => `${key}/summary-v1`;
 
 /** Shares a summary made here with everyone in the chat (null in the demo, which has no server). */
-export type Share = ((text: string) => Promise<void>) | null;
-type Note = { text: string; shared: boolean };
+export type Share = ((text: string, again: boolean) => Promise<void>) | null;
+type Note = { text: string; shared: boolean; again?: boolean };
 const readNote = async (key: string, bound: string): Promise<Note | undefined> => {
   const raw = await getSealedNote(noteId(key), bound).catch(() => undefined);
   if (!raw) return;
@@ -171,22 +171,28 @@ const readNote = async (key: string, bound: string): Promise<Note | undefined> =
  * here and is shared now; a shared one shows from the chat instead.
  */
 export async function loadSummary(key: string, context: string | { id: string }, share: Share = null, sharedExists = false) {
-  if (states.get(key)?.status === "working" || states.get(key)?.status === "done") return;
+  if (running.has(key) || publishing.has(key)) return;
   const bound = typeof context === "string" ? await digest(context) : context.id;
   const note = await readNote(key, bound);
-  if (!note || note.shared || sharedExists || states.get(key)?.status === "working" || states.get(key)?.status === "done") return;
+  if (!note || note.shared || (sharedExists && !note.again) || running.has(key) || publishing.has(key)) return;
   set(key, { status: "done", text: note.text });
-  if (share) await publish(key, bound, note.text, share);
+  if (share) await publish(key, bound, note, share);
 }
 
-async function publish(key: string, bound: string, text: string, share: NonNullable<Share>) {
+const publishing = new Set<string>();
+async function publish(key: string, bound: string, note: Note, share: NonNullable<Share>) {
+  if (publishing.has(key)) return;
+  publishing.add(key);
   try {
-    await share(text);
-    await putSealedNote(noteId(key), bound, JSON.stringify({ text, shared: true } satisfies Note));
-    // From now on it shows from the chat, like on every other device.
-    if (states.get(key)?.status === "done") set(key, IDLE);
+    await share(note.text, note.again ?? false);
+    const current = states.get(key);
+    if (current?.status !== "done" || current.text !== note.text) return;
+    await putSealedNote(noteId(key), bound, JSON.stringify({ ...note, shared: true } satisfies Note));
+    if (states.get(key) === current) set(key, IDLE);
   } catch {
     // Offline: it stays here, marked unshared, and goes out the next time this message shows.
+  } finally {
+    publishing.delete(key);
   }
 }
 
@@ -198,7 +204,7 @@ async function publish(key: string, bound: string, text: string, share: NonNulla
  */
 export async function runSummary(key: string, kind: SummaryKind, lang: string | undefined,
   source: (signal: AbortSignal, progress: (done: number) => void) => Promise<string>,
-  options: { context?: { id: string }; share?: Share; stillWanted?: () => boolean } = {}) {
+  options: { context?: { id: string }; share?: Share; again?: boolean; stillWanted?: () => boolean } = {}) {
   running.get(key)?.abort();
   const controller = new AbortController();
   running.set(key, controller);
@@ -212,10 +218,12 @@ export async function runSummary(key: string, kind: SummaryKind, lang: string | 
     if (controller.signal.aborted) return;
     if (!summary) { set(key, { status: "failed" }); return; }
     if (options.stillWanted && !options.stillWanted()) { set(key, IDLE); return; }
-    set(key, { status: "done", text: summary });
     const bound = options.context?.id ?? await digest(text);
-    await putSealedNote(noteId(key), bound, JSON.stringify({ text: summary, shared: false } satisfies Note));
-    if (options.share) await publish(key, bound, summary, options.share);
+    if (controller.signal.aborted) return;
+    set(key, { status: "done", text: summary });
+    const note: Note = { text: summary, shared: false, again: options.again };
+    await putSealedNote(noteId(key), bound, JSON.stringify(note));
+    if (!controller.signal.aborted && options.share) await publish(key, bound, note, options.share);
   } catch {
     // Cancelled: cancelSummary already showed the earlier state again.
     if (!controller.signal.aborted) set(key, { status: "failed" });
@@ -239,10 +247,10 @@ export function messageSummaryPart(chatId: string, message: Message): string | u
  * How a summary made here reaches the chat: `target` and `part` for a message, or `{ call }` for a call.
  * `again`: "Summarize again" (replaces the shown one for everyone). Null without a server (the demo).
  */
-export function shareTo(chatId: string, to: { target: string; part: string } | { call: string }, again: boolean): Share {
+export function shareTo(chatId: string, to: { target: string; part: string } | { call: string }): Share {
   const share = backend().chats?.shareSummary;
   if (!share) return null;
-  return (text) => share(chatId, { ...to, text, model: "browser", again });
+  return (text, again) => share(chatId, { ...to, text, model: "browser", again });
 }
 
 /** The part (`text`, `voice-0`, `pdf-0`) of a summary key. */

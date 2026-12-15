@@ -29,7 +29,7 @@ final class MessageSummaryStore {
     }
 
     /// Shares a summary made here with everyone in the chat (nil in the demo, which has no server).
-    typealias Share = @MainActor (OnDeviceSummary.Output) async throws -> Void
+    typealias Share = @MainActor (OnDeviceSummary.Output, Bool) async throws -> Void
 
     private(set) var states: [String: State] = [:]
     /// "Summarize" taps per part: the view holding its text starts the work.
@@ -55,12 +55,12 @@ final class MessageSummaryStore {
     /// A summary made earlier on this device for exactly this source. One that could not be shared yet
     /// (offline) shows here and is shared now; a shared one shows from the chat instead.
     func load(_ key: String, context: String, share: Share?, sharedExists: Bool) async {
-        guard state(key) == .idle || state(key) == .failed else { return }
+        guard running[key] == nil, !isWorking(key) else { return }
         let bound = Self.digest(context)
         guard let note = Self.vault(key, bound: bound).load().flatMap({ try? JSONDecoder().decode(Note.self, from: $0) }),
-              !note.shared, !sharedExists, state(key) == .idle || state(key) == .failed else { return }
+              !note.shared, note.again || !sharedExists else { return }
         states[key] = .done(note.output)
-        if let share { await publish(key, bound: bound, output: note.output, share: share) }
+        if let share { await publish(key, bound: bound, note: note, share: share) }
     }
 
     /// Makes (or remakes, replacing the old one) the summary of a part and shares it with the chat.
@@ -69,7 +69,7 @@ final class MessageSummaryStore {
     /// automatic summary arrived meanwhile.
     func run(_ key: String, kind: VoiceSummary.Kind, context: String? = nil,
              source: @escaping @MainActor (@escaping @MainActor (Double) -> Void) async throws -> String,
-             share: Share?, stillWanted: (@MainActor () -> Bool)? = nil) {
+             share: Share?, again: Bool = false, stillWanted: (@MainActor () -> Bool)? = nil) {
         guard let model = OnDeviceSummary.model else { return }
         running[key]?.task.cancel()
         let id = UUID()
@@ -91,8 +91,9 @@ final class MessageSummaryStore {
                 if let stillWanted, !stillWanted() { self.states[key] = .idle; return }
                 self.states[key] = .done(summary)
                 let bound = Self.digest(context ?? text)
-                try? Self.vault(key, bound: bound).save(JSONEncoder().encode(Note(output: summary, shared: false)))
-                if let share { await self.publish(key, bound: bound, output: summary, share: share) }
+                let note = Note(output: summary, shared: false, again: again)
+                try? Self.vault(key, bound: bound).save(JSONEncoder().encode(note))
+                if let share { await self.publish(key, bound: bound, note: note, share: share) }
             } catch {
                 // Cancelled: cancel(_:) already showed the earlier state again.
                 if !Task.isCancelled { self.states[key] = OnDeviceSummary.model == model ? .failed : (self.before[key] ?? .idle) }
@@ -101,12 +102,19 @@ final class MessageSummaryStore {
         running[key] = (id, task)
     }
 
-    private func publish(_ key: String, bound: String, output: OnDeviceSummary.Output, share: Share) async {
+    @ObservationIgnored private var publishing = Set<String>()
+
+    private func publish(_ key: String, bound: String, note: Note, share: Share) async {
+        guard publishing.insert(key).inserted else { return }
+        defer { publishing.remove(key) }
         do {
-            try await share(output)
-            try? Self.vault(key, bound: bound).save(JSONEncoder().encode(Note(output: output, shared: true)))
+            try await share(note.output, note.again)
+            guard state(key) == .done(note.output) else { return }
+            var sent = note
+            sent.shared = true
+            try? Self.vault(key, bound: bound).save(JSONEncoder().encode(sent))
             // From now on it shows from the chat, like on every other device.
-            if state(key) == .done(output) { states[key] = .idle }
+            states[key] = .idle
         } catch {
             // Offline: it stays here, marked unshared, and goes out the next time this message shows.
         }
@@ -121,7 +129,7 @@ final class MessageSummaryStore {
 
     // MARK: Sealed notes
 
-    private struct Note: Codable { var output: OnDeviceSummary.Output; var shared: Bool }
+    private struct Note: Codable { var output: OnDeviceSummary.Output; var shared: Bool; var again: Bool }
     private static let service = "dev.socialhub.summaries"
     private static var folder: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -141,9 +149,9 @@ final class MessageSummaryStore {
 extension AppModel {
     /// How a summary made here reaches the chat: a message's part, or a call. `again` ("Summarize again")
     /// replaces the shown one for everyone. Nil without a server (the demo).
-    func summaryShare(chatId: String, target: String, part: String, again: Bool) -> MessageSummaryStore.Share? {
+    func summaryShare(chatId: String, target: String, part: String) -> MessageSummaryStore.Share? {
         guard let live = guest.live else { return nil }
-        return { output in
+        return { output, again in
             _ = try await live.callOp("message_summary_record", [
                 "chat_id": .string(chatId), "target": .string(target), "part": .string(part),
                 "text": .string(output.text), "model": .string(output.model), "again": .bool(again),
@@ -154,10 +162,10 @@ extension AppModel {
 
     func callSummaryShare(chatId: String, call: String) -> MessageSummaryStore.Share? {
         guard let live = guest.live else { return nil }
-        return { output in
+        return { output, again in
             _ = try await live.callOp("call_summary_record", [
                 "chat_id": .string(chatId), "call_id": .string(call), "model": .string(output.model),
-                "bullets": .array([.string(output.text)]), "again": true,
+                "bullets": .array([.string(output.text)]), "again": .bool(again),
             ])
             await live.callRefreshChat(chatId)
         }
