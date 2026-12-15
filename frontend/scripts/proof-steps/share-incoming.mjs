@@ -25,6 +25,9 @@ async function share(page, fields, pdf) {
 }
 
 export default async function (page, { caption, checkpoint }) {
+  await page.addLocatorHandler(page.getByRole("dialog").getByRole("button", { name: "Not now", exact: true }), async (button) => {
+    await button.click();
+  }, { times: 1 });
   const source = "https://example.org/workshop.pdf";
   const sheet = await share(page, { url: source }, await samplePdf());
   const preview = sheet.getByRole("region", { name: "1 item" });
