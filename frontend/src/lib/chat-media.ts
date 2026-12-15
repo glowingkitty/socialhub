@@ -133,8 +133,28 @@ export async function storeDemoChatMedia(items: ChatItem[]): Promise<ChatMedia[]
  * "failed". `source` says where a ready photo came from ("store": this browser's media store).
  */
 export type ChatMediaState = "loading" | "ready" | "expired" | "failed" | "tap" | "requested" | "unavailable";
-type Entry = { url?: string; state: ChatMediaState; source?: "store" | "remote" };
+type Entry = { url?: string; state: ChatMediaState; source?: "store" | "remote"; bytes?: number };
 const cache = new Map<string, Entry>();
+// Keep recent decrypted blobs for backscroll, while allowing a currently open large file to play.
+function trimDecodedMedia(protectedKey: string) {
+  let bytes = 0;
+  let count = 0;
+  for (const entry of cache.values()) {
+    if (entry.bytes !== undefined) { bytes += entry.bytes; count++; }
+  }
+  const maxBytes = 64 * 1024 * 1024;
+  if (bytes <= maxBytes && count <= 128) return;
+  const displayed = new Set(Array.from(document.querySelectorAll<HTMLImageElement | HTMLMediaElement>("img[src], audio[src], video[src]"),
+    element => element.currentSrc || element.src));
+  for (const [key, entry] of cache) {
+    if (bytes <= maxBytes && count <= 128) break;
+    if (key === protectedKey || entry.bytes === undefined || !entry.url || displayed.has(entry.url)) continue;
+    URL.revokeObjectURL(entry.url);
+    cache.delete(key);
+    bytes -= entry.bytes;
+    count--;
+  }
+}
 /** Photo sizes looked for in the media store and not found (they then follow the policy). */
 const absent = new Set<string>();
 const key = (chat: string, message: string, index: number, part: ChatMediaPart) => `${chat}/${message}/${index}/${part}`;
@@ -168,7 +188,10 @@ export function chatMediaUrl(chat: Conversation, message: Message, index: number
   }
   const k = key(chat.id, message.id, index, part);
   const known = cache.get(k);
-  if (known) return known;
+  if (known) {
+    if (known.bytes !== undefined) { cache.delete(k); cache.set(k, known); }
+    return known;
+  }
   const policy = mediaPolicy(chat, message, index, item.kind === "file" && part === "thumb");
   // Kept photos show whatever the policy: they were downloaded before.
   const kept = keptPart(item, part);
@@ -178,10 +201,14 @@ export function chatMediaUrl(chat: Conversation, message: Message, index: number
   if (cacheOnly) return { state: "loading" };
   const entry: Entry = { state: "loading" };
   cache.set(k, entry);
-  const settle = (next: Entry) => { if (cache.get(k) === entry) cache.set(k, next); };
+  const settle = (next: Entry) => {
+    if (cache.get(k) !== entry) { if (next.url) URL.revokeObjectURL(next.url); return; }
+    cache.set(k, next);
+    if (next.bytes !== undefined) trimDecodedMedia(k);
+  };
   void (async () => {
     const stored = kept ? await getMedia(chat.id, message.id, index, part) : undefined;
-    if (stored) return settle({ url: URL.createObjectURL(stored), state: "ready", source: "store" });
+    if (stored) return settle({ url: URL.createObjectURL(stored), bytes: stored.size, state: "ready", source: "store" });
     if (policy !== "auto") {
       // Not kept here and not to be fetched by itself: back to the policy's state.
       absent.add(k);
@@ -190,7 +217,7 @@ export function chatMediaUrl(chat: Conversation, message: Message, index: number
     }
     try {
       const blob = await remote(chat.id, message.id, index, part);
-      settle({ url: URL.createObjectURL(blob), state: "ready", source: "remote" });
+      settle({ url: URL.createObjectURL(blob), bytes: blob.size, state: "ready", source: "remote" });
       if (kept) void putMedia({ chat: chat.id, message: message.id, index, part, at: sentAt(message), filename: item.filename }, blob);
     } catch (error) {
       settle({ state: /^410\b|expired/.test((error as Error).message) ? await gone(chat.id, message.id, index) : "failed" });
