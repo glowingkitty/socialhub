@@ -116,3 +116,67 @@ struct ClusterBubble: View {
             .shadow(color: .black.opacity(0.33), radius: 4, x: 0, y: 2)
     }
 }
+
+
+// Web counterpart: frontend/src/lib/components/MapClusterSheet.tsx.
+struct MapClusterPresentation {
+    struct Row: Identifiable {
+        let id: String
+        let title: String
+        let detail: String
+    }
+
+    let title: String
+    let rows: [Row]
+    let open: (String) -> Void
+}
+
+struct MapClusterSheet: View {
+    @Environment(\.theme) private var theme
+    let cluster: MapClusterPresentation
+    let close: () -> Void
+
+    var body: some View {
+        BottomSheet(title: cluster.title, dragToDismiss: true, close: close) {
+            LazyVStack(spacing: 8) {
+                ForEach(cluster.rows) { row in
+                    Button {
+                        close()
+                        cluster.open(row.id)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(row.title).font(.lexend(15, .semibold)).foregroundStyle(theme.ink)
+                            if !row.detail.isEmpty {
+                                Text(row.detail).font(.lexend(13)).foregroundStyle(theme.muted)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 4)
+                        .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 12))
+                        .shadow(color: theme.shadow, radius: 3, x: 0, y: 2)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("map-cluster-item-" + row.id)
+                }
+            }
+        }
+        .accessibilityIdentifier("map-cluster-sheet")
+    }
+}
+
+struct CountedPlacePin: View {
+    @Environment(\.theme) private var theme
+    let count: Int
+
+    var body: some View {
+        PlacePin()
+            .overlay(alignment: .topTrailing) {
+                Text(String(count))
+                    .font(.lexend(11, .bold))
+                    .foregroundStyle(theme.inverse)
+                    .padding(3)
+                    .background(theme.accent, in: Capsule())
+            }
+    }
+}

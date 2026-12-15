@@ -309,7 +309,7 @@ function checkEvent(body: EventBody) {
   if (!(end > start) || end.getTime() < Date.now()) throw new Error("invalid_event_time");
 }
 
-function demoIcs(item: EventItem): string {
+export function demoIcs(item: EventItem): string {
   const utc = (value: string) => new Date(value).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const text = (value: string) => value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
   const start = item.startsAt ?? new Date().toISOString();

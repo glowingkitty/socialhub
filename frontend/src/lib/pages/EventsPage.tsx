@@ -313,13 +313,13 @@ export default function EventsPage({
                   </> : null}
                   <div className="gathering-action-row">
                     {!selected.listingSource && <EventRsvp key={selected.id} event={selected} disabled={sample || fillerSelected} round />}
-                    {!fillerSelected && !selected.listingSource && <GatheringShare kind="event" id={selected.id} audience={selected.audience}
+                    {!fillerSelected && <GatheringShare kind="event" id={selected.id} audience={selected.audience}
                       authorId={selected.hostId} own={selected.own || selected.hostId === demo.me.id} round />}
                     {!selected.addressHidden && !selected.body?.online && !selected.parentEventId && selected.address && (
                       <GatheringAction icon="navigate" label={t("spaces.navigate")}
                         href={mapsHref({ label: selected.address, ...gatheringPoint(selected) })} />
                     )}
-                    {!fillerSelected && <EventCalendar event={selected} disabled={sample && !selected.listingSource} />}
+                    {!fillerSelected && <EventCalendar event={selected} sample={sample} />}
                   </div>
                   {fillerSelected ? <DummyHint>{FILLER_HINT.event}</DummyHint> : null}
                   {!selected.listingSource ? <AudienceBadge event={selected} /> : null}

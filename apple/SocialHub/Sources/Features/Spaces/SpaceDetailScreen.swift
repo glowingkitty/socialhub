@@ -11,12 +11,12 @@ import SocialHubKit
 struct SpaceDetailScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @Environment(\.reducedMotion) private var reduced
+    @Environment(\.openURL) private var openURL
     let spaceId: String
 
     private var query: String { model.searches[.spaces] ?? "" }
 
-    @State private var websiteInfo = false
+    @State private var sectionWidth: CGFloat = 340
     private enum Tab: String, CaseIterable {
         case about, events, communities
         var title: String {
@@ -30,22 +30,15 @@ struct SpaceDetailScreen: View {
     @State private var tab: Tab = .about
 
     var body: some View {
-        ScrollViewReader { reader in
-            GatheringDetailPage(identifier: "space-detail") {
-                if let space = model.space(spaceId) {
-                    content(space, reader: reader)
-                } else {
-                    GatheringUnavailable(kind: .space)
-                }
-            }
+        GatheringDetailPage(identifier: "space-detail") {
+            if let space = model.space(spaceId) { content(space) }
+            else { GatheringUnavailable(kind: .space) }
         }
     }
 
-    private func content(_ space: SpaceItem, reader: ScrollViewProxy) -> some View {
+    private func content(_ space: SpaceItem) -> some View {
         VStack(spacing: 0) {
-            if space.listingSource == nil || !space.image.isEmpty {
-                GatheringHero(image: space.image, title: space.title, placeholderKey: "space/\(space.id)") // i18n-ignore: no words (ids, values or translated parts)
-            }
+            GatheringHero(image: space.image, title: space.title, placeholderKey: "space/\(space.id)")
             if GuestPreviewLabel.enabled, model.fixtures.spaces.contains(where: { $0.id == space.id }) {
                 GuestPreviewLabel()
             }
@@ -56,109 +49,62 @@ struct SpaceDetailScreen: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 16)
                 .accessibilityAddTraits(.isHeader)
-            Text(space.rating)
-                .font(.lexend(16))
-                .foregroundStyle(theme.ink)
-                .frame(minHeight: 24.8)
-            FamiliarRow(personIds: space.visitors,
-                        text: Gatherings.detailLabel(kind: .space, names: model.names(space.visitors), going: false))
-                .padding(.top, 19.2)
-                .padding(.bottom, 27.2)
-            actions(space, reader: reader)
-                .padding(.bottom, websiteInfo || model.isFiller(space: space) ? 16 : 32)
-            if !model.isFiller(space: space) { GatheringShareButton(kind: "space", id: space.id) }
-            if model.isFiller(space: space) {
-                DummyHint(DemoFiller.Hint.space).padding(.bottom, websiteInfo ? 16 : 32)
+            Text([space.category, space.city ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.lexend(16)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
+            if !space.visitors.isEmpty {
+                FamiliarRow(personIds: space.visitors,
+                            text: Gatherings.detailLabel(kind: .space, names: model.names(space.visitors), going: false))
+                    .padding(.top, 19.2)
             }
-            if websiteInfo && space.listingSource == nil {
-                Text(space.live == true ? L10n.Spaces.noWebsite : L10n.Spaces.noWebsiteSample)
-                    .font(.lexend(12))
-                    .foregroundStyle(theme.muted)
-                    .padding(.bottom, 16)
-                    .accessibilityAddTraits(.updatesFrequently)
-                    .accessibilityIdentifier("website-note")
-            }
-            HStack(spacing: 8) {
-                ForEach(Tab.allCases, id: \.self) { item in
-                    Button { tab = item } label: {
-                        Text(item.title).font(.lexend(14, .medium))
-                            .foregroundStyle(theme.ink)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(theme.surfaceSoft, in: Capsule())
-                            .overlay(Capsule().strokeBorder(tab == item ? theme.ink : theme.line))
+            actions(space)
+                .padding(.vertical, 16)
+            if model.isFiller(space: space) { DummyHint(DemoFiller.Hint.space).padding(.bottom, 16) }
+            ProfileSections(tabs: Tab.allCases, selected: tab, barWidth: sectionWidth, width: sectionWidth, fitTabs: true,
+                            title: { $0.title }, identifier: { "space-tab-" + $0.rawValue }, select: { tab = $0 }) { section, _ in
+                switch section {
+                case .about:
+                    information(space)
+                case .events:
+                    let events = model.catalogEvents.filter { $0.spaceId == space.id }
+                    VStack(alignment: .leading, spacing: 12) {
+                        if events.isEmpty { Text(L10n.Spaces.noLinkedEvents).font(.lexend(14)) }
+                        ForEach(events) { event in
+                            ItemButton(title: event.title, kind: .outline, identifier: "space-event-" + event.id) { model.openEvent(event.id) }
+                        }
                     }
-                    .buttonStyle(.pressable)
-                    .accessibilityAddTraits(tab == item ? .isSelected : [])
-                    .accessibilityIdentifier("space-tab-" + item.rawValue)
-                }
-            }
-            .padding(.bottom, 12)
-            switch tab {
-            case .about:
-                information(space)
-            case .events:
-                let events = model.catalogEvents.filter { $0.spaceId == space.id }
-                VStack(alignment: .leading, spacing: 12) {
-                    if events.isEmpty { Text(L10n.Spaces.noLinkedEvents).font(.lexend(14)) }
-                    ForEach(events) { event in
-                        Button(event.title) { model.openEvent(event.id) }
-                            .buttonStyle(.pressable)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-            case .communities:
-                SpaceCommunitiesView(space: space.id, create: { if model.mayPublish(.community) { model.communitySheet = .create(space: space.id) } },
-                                     open: { model.communitySheet = .detail($0) })
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                case .communities:
+                    SpaceCommunitiesView(space: space.id, create: {
+                        if model.mayPublish(.community) { model.communitySheet = .create(space: space.id) }
+                    }, open: { model.communitySheet = .detail($0) })
                     .id(model.communityRevision)
+                }
             }
         }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sectionWidth = $0 }
     }
 
-    private func actions(_ space: SpaceItem, reader: ScrollViewProxy) -> some View {
-        HStack(spacing: 11) {
-            if space.own == true && model.liveItems != nil {
-                ItemButton(title: L10n.Spaces.editSpace, kind: .outline, identifier: "space-edit") {
-                    model.itemSheet = .space(space)
-                }
+    private func actions(_ space: SpaceItem) -> some View {
+        FlowLayout(spacing: 12, alignCenter: true) {
+            GatheringRoundAction(title: L10n.Spaces.navigate, symbol: "location", identifier: "space-navigate") {
+                if let url = gatheringMapsURL(point: model.point(of: space), label: space.address) { openURL(url) }
             }
-            if space.listingSource == nil {
-                roundAction(L10n.Spaces.website, on: false, identifier: "space-website") {
-                    animate(reduced, Motion.small(reduced:)) { websiteInfo.toggle() }
-                }
-                .accessibilityValue(websiteInfo ? L10n.Spaces.a11yExpanded : L10n.Spaces.a11yCollapsed)
-            }
-            roundAction(L10n.Spaces.navigate, on: false, identifier: "space-navigate") {
-                tab = .about
-                Task { @MainActor in
-                    await Task.yield()
-                    animate(reduced, Motion.page(reduced:)) { reader.scrollTo("space-location", anchor: .center) }
-                }
-            }
-            .accessibilityHint(L10n.Spaces.a11yShowsMap)
-            roundAction(space.saved ? L10n.Spaces.saved : L10n.Spaces.save, on: space.saved, identifier: "space-save") {
+            GatheringRoundAction(title: space.saved ? L10n.Spaces.saved : L10n.Spaces.save,
+                                 symbol: "bookmark", identifier: "space-save", selected: space.saved) {
                 model.toggleSaved(space.id)
             }
             .disabled(model.isFiller(space: space) || (space.listingSource != nil && model.guest.active))
-            .accessibilityAddTraits(space.saved ? .isSelected : [])
+            if !model.isFiller(space: space) { GatheringShareButton(kind: "space", id: space.id, round: true) }
+            if let website = space.website, let url = URL(string: website) {
+                GatheringRoundAction(title: L10n.Spaces.website, symbol: "globe", identifier: "space-website") { openURL(url) }
+            }
+            if space.own == true && model.liveItems != nil {
+                GatheringRoundAction(title: L10n.Spaces.editSpace, symbol: "pencil", identifier: "space-edit") {
+                    model.itemSheet = .space(space)
+                }
+            }
         }
-    }
-
-    private func roundAction(_ title: String, on: Bool, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.lexend(14, .medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .foregroundStyle(on ? theme.inverse : theme.ink)
-                .frame(width: 58, height: 58)
-                .background(Circle().fill(on ? theme.accent : theme.surfaceStrong))
-                .shadow(color: on ? theme.shadow : .clear, radius: 9, x: 0, y: 5)
-        }
-        .buttonStyle(.pressable)
-        .accessibilityLabel(title)
-        .accessibilityIdentifier(identifier)
     }
 
     private func information(_ space: SpaceItem) -> some View {
@@ -172,7 +118,19 @@ struct SpaceDetailScreen: View {
             // Its curated interest tags; yours are highlighted (compared on this device).
             InterestChipsView(items: (space.interests ?? []).map { VisibleInterest(key: $0, isPrivate: false) },
                               mine: model.myInterestKeys)
-            if let source = space.listingSource { CommunityListingSource(source: source, website: space.website, space: true) }
+            if let source = space.listingSource {
+                HStack(spacing: 5) {
+                    if let url = URL(string: source.url) {
+                        Link(destination: url) { Text(source.name).underline() }
+                            .accessibilityIdentifier("community-listing-source")
+                    }
+                    let credit = ListingAttribution.text(source)
+                    if !credit.isEmpty {
+                        Text(credit).accessibilityIdentifier("community-listing-attribution")
+                    }
+                }
+                .font(.lexend(13)).foregroundStyle(theme.muted)
+            }
             if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let hosts = [space.host, space.hostId.flatMap { model.person($0)?.name }].compactMap { $0 }
                 ForEach(Array(Set(hosts)).sorted().filter { SearchText.matches(query, $0) }, id: \.self) { host in

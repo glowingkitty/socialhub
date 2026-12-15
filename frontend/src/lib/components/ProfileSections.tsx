@@ -4,6 +4,7 @@ import "./ProfileSections.css";
 interface Props {
   tabs: string[];
   selected: string;
+  fitTabs?: boolean;
   label: string;
   title: (tab: string) => string;
   select: (tab: string) => void;
@@ -32,7 +33,7 @@ const closest = (centres: number[], x: number) => {
   return end - (centres[end] - x) / (centres[end] - centres[end - 1]);
 };
 
-export default function ProfileSections({ tabs, selected, title, label, select, children }: Props) {
+export default function ProfileSections({ tabs, selected, fitTabs, title, label, select, children }: Props) {
   const bar = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const pager = useRef<HTMLDivElement>(null);
@@ -66,6 +67,10 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
   useLayoutEffect(() => {
     const strip = bar.current;
     if (!strip) return;
+    if (fitTabs && track.current && track.current.offsetWidth <= strip.clientWidth) {
+      strip.scrollLeft = 0;
+      return;
+    }
     if (!measured.current || motion?.dragging || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       strip.scrollLeft = centre;
       measured.current = centres.length > 0;
@@ -81,7 +86,7 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
       if (progress < 1) frame = requestAnimationFrame(advance);
     }
     return () => cancelAnimationFrame(frame);
-  }, [centre, centres.length, motion?.dragging]);
+  }, [centre, centres.length, fitTabs, motion?.dragging]);
 
   useLayoutEffect(() => () => clearTimeout(timer.current), []);
 
@@ -202,7 +207,7 @@ export default function ProfileSections({ tabs, selected, title, label, select, 
 
   return (
     <>
-      <div ref={bar} className="profile-sections-bar tabs" role="tablist" aria-label={label} {...handlers("bar")}>
+      <div ref={bar} className="profile-sections-bar tabs" role="tablist" data-fit-tabs={fitTabs || undefined} aria-label={label} {...handlers("bar")}>
         <div ref={track} className="profile-sections-track" data-dragging={motion?.dragging || undefined}>
           {tabs.map((tab, index) => (
             <button type="button" role="tab" data-tab={tab} key={tab} aria-selected={index === active}

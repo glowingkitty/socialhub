@@ -25,6 +25,7 @@ final class DemoFillerUITests: SocialHubUITestCase {
     func testSampleEventAnswersAreOffWithAHint() {
         let app = guest(section: "events")
         app.buttons["event-crafting"].tap()
+        app.buttons["event-rsvp-open"].tap()
         let going = app.buttons["event-going"]
         waitFor(going)
         XCTAssertFalse(going.isEnabled)

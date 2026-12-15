@@ -481,7 +481,7 @@ public enum PeopleMapClusters {
     }
 
     public static let radius: Double = 60
-    public static let maxZoom: Double = 17
+    public static let maxZoom: Double = 19
 
     /// Web Mercator pixel position at a (fractional) zoom with 256px tiles.
     public static func project(_ point: GeoPoint, zoom: Double) -> (x: Double, y: Double) {
@@ -505,8 +505,7 @@ public enum PeopleMapClusters {
     }
 
     public static func clusters(_ pins: [PeopleMapPin], zoom: Double) -> [Cluster] {
-        let level = zoom.rounded()
-        if level > maxZoom { return pins.map { Cluster(pins: [$0], latitude: $0.latitude, longitude: $0.longitude) } }
+        let level = min(zoom.rounded(), maxZoom)
         let projected = pins.map { project($0.point, zoom: level) }
         var used = Array(repeating: false, count: pins.count)
         var result: [Cluster] = []
@@ -528,13 +527,13 @@ public enum PeopleMapClusters {
         return result
     }
 
-    /// The zoom at which a cluster first splits (web `getClusterExpansionZoom`), capped at 18.
+    /// The first zoom that can split the cluster, or one level above the supported maximum.
     public static func expansionZoom(_ cluster: Cluster, from zoom: Double) -> Double {
         var level = zoom.isFinite ? max(0, zoom.rounded() + 1) : 11
         while level <= maxZoom {
             if clusters(cluster.pins, zoom: level).count > 1 { return level }
             level += 1
         }
-        return 18
+        return maxZoom + 1
     }
 }

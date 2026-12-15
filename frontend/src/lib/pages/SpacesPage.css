@@ -545,13 +545,6 @@
   }
 }
 
-.sc-spacespage.space-detail-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .5rem;
-  padding: .75rem 1rem;
-}
-.sc-spacespage.space-detail-tabs [aria-pressed="true"] { border-color: currentColor; }
 .space-linked-communities, .space-linked-events {
   display: grid;
   justify-items: start;

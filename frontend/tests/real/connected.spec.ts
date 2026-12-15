@@ -1,3 +1,4 @@
+import { openEventRsvp } from "../event-rsvp";
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
@@ -293,10 +294,10 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await event.getByRole('button', { name: 'Create event', exact: true }).click();
   // The new event opens right away.
   await expect(page.getByRole('heading', { name: eventName, exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Join event' }).click();
-  await expect(page.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await (await openEventRsvp(page)).getByRole('button', { name: 'Join event' }).click();
+  await expect((await openEventRsvp(page)).getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect((await openEventRsvp(page)).getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await settled(page);
   await page.screenshot({ path: info.outputPath('joined-event.png'), scale: 'css' });
   captions.endStep('Create and join a public event. Reload to verify attendance.');

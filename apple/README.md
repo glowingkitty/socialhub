@@ -211,6 +211,10 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   do. `AppVoicePlayerUITests` (web: `frontend/tests/flows/chat-voice-app-wide.spec.ts`). Parity: the
   same on web (one audio element at the app root, `VoiceMiniPlayer.tsx`); web read-aloud uses the
   browser's voice and reads one message (Apple reads the run with Supertonic voices, as before).
+- Discovery details, community creation and same-place clusters have updated XCUITests.
+  Named web references cover event and space headers, RSVP, community search and the event
+  cluster. The tests exercise icon actions, the scrollable picker with the keyboard open,
+  dismissal, and date order and opening an event from its cluster.
 - Rough last seen for people met in person (Marco, 14 Dec 2026; docs/specs/last-seen.md): "Active
   today" / "Active this week" / "Active over a week ago" under the name in a one-to-one chat header
   (the button's accessibility value; the name stays its label) and on the person's profile
@@ -4272,6 +4276,12 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
   metadata and the signed-in create-and-save request.
 
 ## Pending web changes
+
+- Discovery details, community creation and map clusters use the same action order, sections,
+  picker, and cluster list behavior on web and Apple. Allowed differences are MapKit tiles and
+  map gestures, Apple Maps launching on-device, the native calendar-file share sheet, the system
+  keyboard and window safe areas. Native rendering and simulator interaction still need visual
+  comparison against the named web references.
 
 - Questionnaire parity. The browser and SwiftUI use the same question and option limits, one
   response per question, update states, and public results. Apple uses the platform keyboard and

@@ -35729,6 +35729,23 @@
         }
       }
     },
+    "events.rsvpControl": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RSVP"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilnahme"
+          }
+        }
+      }
+    },
     "events.rsvpDeclined": {
       "extractionState": "manual",
       "localizations": {
@@ -93921,7 +93938,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "navigate"
+            "value": "Navigate"
           }
         },
         "de": {
@@ -94326,7 +94343,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "website"
+            "value": "Website"
           }
         },
         "de": {

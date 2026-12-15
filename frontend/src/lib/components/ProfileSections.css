@@ -18,6 +18,13 @@
 
 }
 
+@media (min-width: 360px) {
+  .profile-sections-bar[data-fit-tabs] .profile-sections-track {
+    margin-inline: auto;
+    gap: clamp(.85rem, 3vw, 2rem);
+  }
+}
+
 .profile-sections-bar .profile-sections-track button {
   white-space: nowrap;
   min-height: 28px;

@@ -426,10 +426,17 @@ struct GatheringShareButton: View {
     var audience: ItemAudience = .everyone
     var authorId: String?
     var own = false
+    var round = false
     @State private var open = false
 
     var body: some View {
-        ItemButton(title: L10n.Common.share, identifier: "share-\(kind)") { open = true }
+        Group {
+            if round {
+                GatheringRoundAction(title: L10n.Common.share, symbol: "share", identifier: "share-\(kind)") { open = true }
+            } else {
+                ItemButton(title: L10n.Common.share, identifier: "share-\(kind)") { open = true }
+            }
+        }
             .coverPresentation(isPresented: $open) {
                 let link = SharedPostLink.gathering(kind: kind, id: id)
                 let chats = model.recentShareChats(audience: audience, authorId: authorId, own: own)

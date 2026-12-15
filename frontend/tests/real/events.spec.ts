@@ -1,3 +1,4 @@
+import { openEventRsvp } from "../event-rsvp";
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
@@ -108,8 +109,8 @@ test('three people: public and private events, RSVP and connections going, notic
     captions.endStep('Alice creates a public event that lives on an external platform; the link is shown, never fetched.');
 
     let event = await openEvent(b, bob, walk);
-    await event.getByRole('button', { name: 'Join event', exact: true }).click();
-    await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await (await openEventRsvp(b, event)).getByRole('button', { name: 'Join event', exact: true }).click();
+    await expect((await openEventRsvp(b, event)).getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
     event = await openEvent(c, carol, walk);
     await expect(event.getByText('1 going · 0 interested')).toBeVisible();
     // Carol sees Bob (her connection) going; never a list of strangers.
@@ -133,8 +134,8 @@ test('three people: public and private events, RSVP and connections going, notic
     expect(JSON.stringify(secret.payload)).not.toContain('Oranienstraße');
     event = await openEvent(b, bob, dinner);
     await expect(event.getByText('People you’ve met', { exact: true })).toBeVisible();
-    await event.getByRole('button', { name: 'Interested', exact: true }).click();
-    await expect(event.getByRole('button', { name: 'Interested', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await (await openEventRsvp(b, event)).getByRole('button', { name: 'Interested', exact: true }).click();
+    await expect((await openEventRsvp(b, event)).getByRole('button', { name: 'Interested', exact: true })).toHaveAttribute('aria-pressed', 'true');
     const listed = c.waitForResponse((res) => res.url().startsWith(API_URL + '/events') && res.request().method() === 'GET');
     await go(c, '/#events', carol);
     expect(await (await listed).text()).not.toContain(dinner);
@@ -237,8 +238,8 @@ test('creating an event suggests the same public event of someone else: open it 
     await expect(composer).toHaveCount(0);
     const event = pane(b);
     await expect(event.getByRole('heading', { name: title, exact: true })).toBeVisible();
-    await event.getByRole('button', { name: 'Join event', exact: true }).click();
-    await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await (await openEventRsvp(b, event)).getByRole('button', { name: 'Join event', exact: true }).click();
+    await expect((await openEventRsvp(b, event)).getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
     captions.endStep('Bob opens it instead of creating a duplicate and joins: he is going.');
 
     // Alice never gets her own event suggested back. Only the run's unique word: "walk" alone
@@ -321,7 +322,7 @@ test('a house party: the address only for people who sign up, a sign-up form, th
     await b.screenshot({ path: info.outputPath('area-circle.png'), scale: 'css' });
     captions.endStep('Bob sees an area of about 500 m around a randomly offset centre, not the address.');
 
-    await event.getByRole('button', { name: 'Ask to join', exact: true }).click();
+    await (await openEventRsvp(b, event)).getByRole('button', { name: 'Ask to join', exact: true }).click();
     const form = b.getByRole('form', { name: `Sign up for ${title}` });
     await form.getByRole('button', { name: 'Ask to join', exact: true }).click();
     await expect(form.getByRole('alert')).toHaveText('Answer the required questions.');
@@ -335,7 +336,7 @@ test('a house party: the address only for people who sign up, a sign-up form, th
     // Sealed to Alice on Bob's device: the server never sees the answer.
     expect(JSON.stringify(answers)).not.toContain('Lemonade');
     expect(answers.answers.envelope).toBeTruthy();
-    await expect(event.getByRole('button', { name: 'Waiting for the host · Withdraw', exact: true })).toBeVisible();
+    await expect((await openEventRsvp(b, event)).getByRole('button', { name: 'Waiting for the host · Withdraw', exact: true })).toBeVisible();
     await expect(event.getByTestId('address-hidden')).toHaveText('You’ll see the exact address once the host accepts your sign-up.');
     captions.endStep('Bob answers the required question and asks to join: waiting for Alice, still no address.');
 
@@ -356,7 +357,7 @@ test('a house party: the address only for people who sign up, a sign-up form, th
     await expect(b.getByRole('list', { name: 'Event updates' })).toContainText(`You’re in! The host accepted your sign-up for ${title}.`);
     event = await openEvent(b, bob, title);
     await expect(event.getByText('Kastanienallee 12, Berlin')).toBeVisible();
-    await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toBeVisible();
+    await expect((await openEventRsvp(b, event)).getByRole('button', { name: 'Going · Leave event', exact: true })).toBeVisible();
     await settled(b);
     await b.screenshot({ path: info.outputPath('accepted-address.png'), scale: 'css' });
     captions.endStep('Bob is in: he gets a notice and sees the exact address.');

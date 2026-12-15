@@ -5,19 +5,22 @@ import SocialHubKit
 import UIKit
 #endif
 
-struct ProfileSections<Content: View>: View {
+struct ProfileSections<Tab: Hashable, Content: View>: View {
     private enum Surface { case bar, content }
 
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
-    let tabs: [ProfileTab]
-    let selected: ProfileTab
+    let tabs: [Tab]
+    let selected: Tab
     let barWidth: CGFloat
     let width: CGFloat
-    let select: (ProfileTab) -> Void
-    @ViewBuilder let content: (ProfileTab, Bool) -> Content
+    var fitTabs = false
+    let title: (Tab) -> String
+    let identifier: (Tab) -> String
+    let select: (Tab) -> Void
+    @ViewBuilder let content: (Tab, Bool) -> Content
 
-    @State private var labelWidths: [ProfileTab: CGFloat] = [:]
+    @State private var labelWidths: [Tab: CGFloat] = [:]
     @State private var position: CGFloat?
     @State private var start: Int?
     @State private var settlingFrom: CGFloat?
@@ -73,6 +76,12 @@ struct ProfileSections<Content: View>: View {
         }
     }
 
+    private var barOffset: CGFloat {
+        let total = tabs.reduce(0) { $0 + (labelWidths[$1] ?? 0) } + gap * CGFloat(max(0, tabs.count - 1))
+        if fitTabs, total <= barWidth, labelWidths.count == tabs.count { return (barWidth - total) / 2 }
+        return barWidth / 2 - ProfilePaging.centre(at: page, centres: centres)
+    }
+
     private var bar: some View {
         HStack(spacing: gap) {
             ForEach(Array(tabs.enumerated()), id: \.element) { index, tab in
@@ -82,10 +91,10 @@ struct ProfileSections<Content: View>: View {
                         withAnimation(snap) { select(tab) }
                     }
                 } label: {
-                    Text(tab.label)
+                    Text(title(tab))
                         .foregroundStyle(theme.ink)
                         .overlay {
-                            Text(tab.label).foregroundStyle(theme.accent)
+                            Text(title(tab)).foregroundStyle(theme.accent)
                                 .opacity(Double(emphasis))
                                 .accessibilityHidden(true)
                         }
@@ -97,12 +106,12 @@ struct ProfileSections<Content: View>: View {
                 }
                 .buttonStyle(.pressable)
                 .accessibilityAddTraits(index == active ? .isSelected : [])
-                .accessibilityIdentifier("profile-tab-\(tab.rawValue)")
+                .accessibilityIdentifier(identifier(tab))
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWidths[tab] = $0 }
             }
         }
         .fixedSize(horizontal: true, vertical: false)
-        .offset(x: barWidth / 2 - ProfilePaging.centre(at: page, centres: centres))
+        .offset(x: barOffset)
         .frame(width: barWidth, alignment: .leading)
         .padding(.top, 6)
         .clipped()

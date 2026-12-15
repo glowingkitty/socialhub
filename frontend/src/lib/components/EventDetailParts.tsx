@@ -11,7 +11,7 @@ import { t } from "#lib/i18n";
 import type { PlainKey } from "#lib/gatherings";
 import {
   APPROVAL_TEXT, AUDIENCE_BADGE, MAX_ANSWER, RSVP_LABELS,
-  checkAnswers, downloadIcs, externalLabel, itemError, needsApproval, needsSignupForm, questionsOf,
+  checkAnswers, demoIcs, downloadIcs, externalLabel, fileName, itemError, needsApproval, needsSignupForm, questionsOf,
 } from "#lib/gatherings";
 import EventComposer from "./EventComposer";
 import ReportDialog from "./ReportDialog";
@@ -89,14 +89,20 @@ export function EventRsvp({ event, disabled, round = false }: { event: EventItem
   );
   if (!round) return controls;
   return <>
-    <GatheringAction icon="select" label={t("events.yourAnswer")} onClick={() => setOptions(true)} />
+    <GatheringAction icon="select" label={t("events.rsvpControl")} onClick={() => setOptions(true)} />
     {options && <BottomSheet heading={t("events.yourAnswer")} onClose={() => setOptions(false)}>{controls}</BottomSheet>}
   </>;
 }
 
-export function EventCalendar({ event, disabled }: { event: EventItem; disabled?: boolean }) {
-  return <GatheringAction icon="calendar" label={t("events.addToCalendar")} disabled={disabled}
-    onClick={() => void backend().events!.ics(event.id).then(downloadIcs).catch(error => notify(itemError(error)))} />;
+export function EventCalendar({ event, sample }: { event: EventItem; sample: boolean }) {
+  function addToCalendar() {
+    if (sample || event.listingSource) {
+      downloadIcs({ ics: demoIcs(event), filename: fileName(event.title) });
+      return;
+    }
+    void backend().events!.ics(event.id).then(downloadIcs).catch(error => notify(itemError(error)));
+  }
+  return <GatheringAction icon="calendar" label={t("events.addToCalendar")} onClick={addToCalendar} />;
 }
 
 /** The sign-up form: the host's questions (required ones marked), answers sealed to the host. */

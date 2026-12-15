@@ -478,9 +478,9 @@ export const STATES = [
     { fill: 'role=textbox[name="Search spaces"]', value: "COMMON GROUND CAFE" }, { click: 'role=button[name="Show results"]' },
     { click: 'role=button[name="View Common Ground Café"]' },
   ], measure: [".context-pane h1", ".context-pane mark"] },
-  { id: "event-detail", hash: "events", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".attending", ".attending img", ".join", ".overview h2", ".information > p", ".venue", ".venue .eyebrow", ".venue button", ".information h3", ".people a", ".people img"] },
+  { id: "event-detail", hash: "events", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".attending", ".attending img", ".gathering-action-row", ".gathering-subtitle", ".information > p", ".venue", ".venue .eyebrow", ".venue button", ".information h3", ".people a", ".people img"] },
   { id: "event-detail-controls-hidden", hash: "events", fresh: true, click: 'role=button[name="View Neurodivergent Crafting Night"]', wheel: { owner: "#context-pane", button: ".detail-options-fab" }, measure: [...controlMeasure, ".context-pane .back", ".app-header", ".nav-position"] },
-  { id: "space-detail", hash: "spaces", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".rating", ".visitors", ".visitors img", ".space-actions button", ".information > p", ".location", ".location .eyebrow", ".location h2", ".information h3", ".people a"] },
+  { id: "space-detail", hash: "spaces", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".gathering-subtitle", ".visitors", ".visitors img", ".gathering-action-row", ".profile-sections-bar", ".information > p", ".location", ".location .eyebrow", ".location h2", ".information h3", ".people a"] },
   { id: "project-detail", hash: "people", fresh: true, click: [
     'button[aria-label="View Marco\'s profile"]', 'role=tab[name="Projects"]',
     'button[aria-label="View project The repair library"]',
@@ -502,7 +502,7 @@ export const STATES = [
   { id: "event-composer-external", hash: "events", fresh: true, click: ".add-fab", steps: [{ fill: 'role=textbox[name="Event name"]', value: "Board games" }, { click: 'role=button[name="Continue"]' }, { click: 'role=checkbox[name="This event is on an external platform"]' }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-check", ".item-hint"] },
   { id: "event-composer-similar", hash: "events", fresh: true, click: ".add-fab", steps: [{ fill: 'role=textbox[name="Event name"]', value: "Crafting night", waitFor: ".item-similar" }], measure: ["dialog.item-composer", ".item-similar", ".item-similar > strong", ".item-similar > small", ".item-similar li > button", ".item-similar img", ".item-similar > .button"] },
   { id: "event-composer-invited", hash: "events", fresh: true, click: ".add-fab", steps: [{ fill: 'role=textbox[name="Event name"]', value: "Board games" }, { click: 'role=button[name="Continue"]' }, { fill: 'role=searchbox[name="Address"]', value: "Berlin" }, { click: 'role=button[name="Continue"]' }, { click: 'role=radio[name=/^Only people I invite/]' }, { scroll: ".item-invitees" }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-invitees", ".item-invitees .item-check"] },
-  { id: "event-detail-rsvp", hash: "events", fresh: true, click: 'role=button[name="View Neurodivergent Crafting Night"]', steps: [{ click: 'role=button[name="Interested"]' }, { scroll: ".event-actions" }], measure: [".event-rsvp", ".event-rsvp .join", ".event-rsvp-more .button", ".attending", ".event-actions", ".event-action-row .button"] },
+  { id: "event-detail-rsvp", hash: "events", fresh: true, click: 'role=button[name="View Neurodivergent Crafting Night"]', steps: [{ click: 'role=button[name="RSVP"]' }, { click: 'role=button[name="Interested"]' }], measure: [".event-rsvp", ".event-rsvp .join", ".event-rsvp-more .button", ".attending", ".event-actions", ".event-action-row .button"] },
   { id: "event-created-detail", hash: "events", fresh: true, click: ".add-fab", steps: [
     { fill: 'role=textbox[name="Event name"]', value: "Riverside clean-up" },
     { fill: 'role=textbox[name="Description"]', value: "Gloves and bags provided." },
@@ -541,6 +541,11 @@ export const STATES = [
   // Group chats (docs/specs/group-chats.md; GroupChatsUITests): "New group" (the name first, then
   // "Invite people" with the 4 most recent chats and two chosen; owner, 5 Dec 2026), the Friday
   // Makers group chat, and its group info.
+  { id: "event-map-cluster", path: "/dev/preview/CommunityMap", query: { chrome: "0", variant: "stacked" },
+    steps: [{ click: 'role=button[name="2 events"]' }], measure: [".map-cluster-list", ".bottom-sheet-header"] },
+  { id: "community-create-search", path: "/dev/preview/CommunityCreateSheet", query: { chrome: "0", variant: "long" },
+    steps: [{ fill: 'role=searchbox[name="Search Spaces"]', value: "Repair Studio 30" },
+      { click: 'role=button[name="Repair Studio 30"]' }], measure: [".community-space-results", ".bottom-sheet-header"] },
   { id: "community-create", path: "/dev/preview/CommunityCreateSheet", query: { chrome: "0" },
     measure: ["dialog.community-create-sheet", ".community-create-sheet input", ".community-create-sheet textarea"] },
   { id: "community-create-from-space", path: "/dev/preview/CommunityCreateSheet", query: { chrome: "0", variant: "fromSpace" },

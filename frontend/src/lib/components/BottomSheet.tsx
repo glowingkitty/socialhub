@@ -36,7 +36,9 @@ export default function BottomSheet({ className, heading, detents, dragToDismiss
     }}>
     {heading && <header className="bottom-sheet-header">
       {(detents || dragToDismiss) && <button ref={handle} className="bottom-sheet-handle" type="button"
-        aria-label={t(!detents ? "common.close" : large ? "a11y.collapseSheet" : "a11y.expandSheet")} aria-pressed={detents ? large : undefined}
+        aria-label={detents ? t(large ? "a11y.collapseSheet" : "a11y.expandSheet") : undefined}
+        aria-hidden={!detents || undefined} tabIndex={detents ? undefined : -1}
+        aria-pressed={detents ? large : undefined}
         onClick={(event) => { if (event.detail === 0) {
           if (detents) setLarge(!large);
           else if (!closeDisabled) onClose();

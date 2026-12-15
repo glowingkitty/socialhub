@@ -46,6 +46,11 @@ struct DiagnosticTriggers: ViewModifier {
     @State private var hint: UUID?
     #endif
 
+    private var presentingForm: Bool {
+        model.sectionModalOpen || model.communitySheet != nil || model.itemSheet != nil || model.mapClusterSheet != nil
+            || !model.chromeHolds.isEmpty || model.guest.signupOpen || model.appLock.locked
+    }
+
     func body(content: Content) -> some View {
         content
             .task(id: phase) {
@@ -62,23 +67,26 @@ struct DiagnosticTriggers: ViewModifier {
             }
             #if os(iOS)
             .onChange(of: phase, initial: true) { _, value in
-                if value == .active { shake.start { model.openProblemReport() } }
+                if value == .active {
+                    shake.start { if !presentingForm { model.openProblemReport() } }
+                }
                 else { shake.stop(); hint = nil }
             }
             .onDisappear { shake.stop() }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in
-                if !model.appLock.locked && !model.guest.signupOpen { hint = UUID() }
+                if !presentingForm { hint = UUID() }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
                 Diagnostics.record(.console, [1])
             }
+            .onChange(of: presentingForm) { _, open in if open { hint = nil } }
             .task(id: hint) {
                 guard let current = hint else { return }
                 do { try await Task.sleep(for: .seconds(6)) } catch { return }
                 if hint == current { hint = nil }
             }
             .overlay(alignment: .top) {
-                if hint != nil && model.settingsGroup != .reportProblem {
+                if hint != nil && !presentingForm && model.settingsGroup != .reportProblem {
                     Button {
                         hint = nil
                         model.openProblemReport()

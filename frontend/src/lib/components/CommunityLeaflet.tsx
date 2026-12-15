@@ -51,7 +51,6 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
   const node = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
-  const index = useRef<Supercluster<PinProps> | null>(null);
   const handlers = useRef({ onSelect, onOpenCluster, onTap, gestures, fullscreen, kind, selectedId });
   handlers.current = { onSelect, onOpenCluster, onTap, gestures, fullscreen, kind, selectedId };
   const zoomControl = useRef<L.Control.Zoom | null>(null);
@@ -129,7 +128,6 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
       points
         .map(({ item, point }) => ({ type: "Feature", geometry: { type: "Point", coordinates: [point.longitude, point.latitude] }, properties: { item } })),
     );
-    index.current = clusters;
     // An event whose address only attendees see: a circle around its randomly offset centre
     // (docs/specs/events-projects.md "Address and sign-ups"), drawn under its pin.
     const circle = (item: Item) => {

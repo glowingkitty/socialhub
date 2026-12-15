@@ -2043,6 +2043,7 @@ export interface MessageParams {
   "events.required": undefined;
   "events.roomPending": undefined;
   "events.rsvpAsk": undefined;
+  "events.rsvpControl": undefined;
   "events.rsvpDeclined": undefined;
   "events.rsvpInterested": undefined;
   "events.rsvpJoin": undefined;

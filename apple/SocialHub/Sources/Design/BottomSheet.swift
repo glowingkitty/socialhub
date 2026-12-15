@@ -44,6 +44,7 @@ struct BottomSheet<Content: View>: View {
     var maxWidth: CGFloat = 560
     var title: String? = nil
     var detents = false
+    var dragToDismiss = false
     var closeDisabled = false
     var closeIdentifier = "bottom-sheet-close"
     var titleIdentifier = "bottom-sheet-title"
@@ -82,17 +83,22 @@ struct BottomSheet<Content: View>: View {
     @ViewBuilder private func sheet(height: CGFloat) -> some View {
         if let title {
             VStack(spacing: 0) {
-                if detents {
-                    Button { resize(large: !large) } label: {
+                if detents || dragToDismiss {
+                    Button {
+                        if detents { resize(large: !large) }
+                        else { dismiss() }
+                    } label: {
                         Capsule().fill(theme.muted).frame(width: 44, height: 4)
                             .frame(width: 80, height: 24)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.pressableFlat)
-                    .accessibilityLabel(large ? L10n.A11y.collapseSheet : L10n.A11y.expandSheet)
+                    .accessibilityLabel(detents ? (large ? L10n.A11y.collapseSheet : L10n.A11y.expandSheet) : L10n.Common.close)
                     .accessibilityIdentifier("bottom-sheet-detent")
+                    .accessibilityHidden(!detents)
                     .simultaneousGesture(DragGesture(minimumDistance: 28).onEnded { value in
-                        if abs(value.translation.height) >= 28 { resize(large: value.translation.height < 0) }
+                        if dragToDismiss && !large && value.translation.height > 40 { dismiss() }
+                        else if detents && abs(value.translation.height) >= 28 { resize(large: value.translation.height < 0) }
                     })
                 }
                 HStack {

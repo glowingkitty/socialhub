@@ -4054,6 +4054,8 @@ extension L10n {
         public static var roomPending: String { L10n.string("events.roomPending", "Room to be announced") }
         /// Ask to join
         public static var rsvpAsk: String { L10n.string("events.rsvpAsk", "Ask to join") }
+        /// RSVP
+        public static var rsvpControl: String { L10n.string("events.rsvpControl", "RSVP") }
         /// The host declined your sign-up.
         public static var rsvpDeclined: String { L10n.string("events.rsvpDeclined", "The host declined your sign-up.") }
         /// Interested
@@ -10683,8 +10685,8 @@ extension L10n {
         public static var filterSpaces: String { L10n.string("spaces.filterSpaces", "Filter spaces") }
         /// Loading the space…
         public static var loadingSpace: String { L10n.string("spaces.loadingSpace", "Loading the space…") }
-        /// navigate
-        public static var navigate: String { L10n.string("spaces.navigate", "navigate") }
+        /// Navigate
+        public static var navigate: String { L10n.string("spaces.navigate", "Navigate") }
         /// Spaces nearby
         public static var nearby: String { L10n.string("spaces.nearby", "Spaces nearby") }
         /// Make this your next place
@@ -10725,8 +10727,8 @@ extension L10n {
         public static func visitorsMore(count: Int, name: String) -> String { L10n.plural("spaces.visitorsMore", count: count, english: L10n.Forms(one: "%2$@ and %1$lld other were here", other: "%2$@ and %1$lld others were here"), [L10n.Arg.int(count), L10n.Arg.string(name)], countIndex: 0) }
         /// {name} was here
         public static func visitorsOne(name: String) -> String { L10n.format("spaces.visitorsOne", "%1$@ was here", [L10n.Arg.string(name)]) }
-        /// website
-        public static var website: String { L10n.string("spaces.website", "website") }
+        /// Website
+        public static var website: String { L10n.string("spaces.website", "Website") }
     }
 
     public enum Stickers {

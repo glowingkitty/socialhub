@@ -50,7 +50,7 @@ import { flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
 import type { SpaceItem } from "#lib/types";
-import { avatarSrc, pictureSrc } from "#lib/media";
+import { avatarSrc, picturePlaceholder, pictureSrc } from "#lib/media";
 import { gatheringEmptyText } from "#lib/empty-states";
 import { OfflineBanner } from "../components/OfflineBanner";
 import { connectivity, offlineFeed } from "../offline";
@@ -207,19 +207,17 @@ export default function SpacesPage({
                   .join(" ")}
               >
                 <div
-                  className={["sc-spacespage", "overview", selected.image ? "" : "no-hero"]
+                  className={["sc-spacespage", "overview"]
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {selected.image ? (
-                    <img
-                      src={pictureSrc(`space/${selected.id}`, selected.image)}
+                  <img
+                      src={selected.image ? pictureSrc(`space/${selected.id}`, selected.image) : picturePlaceholder(`space/${selected.id}`)}
                       alt={selected.title}
                       className={["sc-spacespage", "hero"]
                         .filter(Boolean)
                         .join(" ")}
                     />
-                  ) : null}
                   <h1 className={["sc-spacespage"].filter(Boolean).join(" ")}>
                     <Highlight text={selected.title} query={query} />
                   </h1>
@@ -280,7 +278,7 @@ export default function SpacesPage({
                   {fillerSelected ? <DummyHint>{FILLER_HINT.space}</DummyHint> : null}
                 </div>
                 <div className="gathering-sections">
-                <ProfileSections key={selected.id} tabs={["about", "events", "communities"]} selected={state.detailTab}
+                <ProfileSections key={selected.id} fitTabs tabs={["about", "events", "communities"]} selected={state.detailTab}
                   label={t("common.spaces")}
                   title={tab => tab === "about" ? t("spaces.tabAbout") : tab === "events" ? t("common.events") : t("groups.communityTab")}
                   select={tab => { state.detailTab = tab as typeof state.detailTab; }}>

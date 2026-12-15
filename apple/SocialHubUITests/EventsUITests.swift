@@ -16,6 +16,9 @@ final class EventsUITests: SocialHubUITestCase {
         let card = app.buttons["event-crafting"]
         waitFor(card)
         card.tap()
+        XCTAssertFalse(app.buttons["share-profile"].exists)
+        XCTAssertTrue(app.buttons["event-calendar"].exists)
+        app.buttons["event-rsvp-open"].tap()
         let join = app.buttons["event-going"]
         waitFor(join)
         XCTAssertEqual(join.label, "Join event")
@@ -25,6 +28,7 @@ final class EventsUITests: SocialHubUITestCase {
         waitFor(app.staticTexts["You’re going! Added to your events."])
         app.buttons["event-going"].tap()
         XCTAssertTrue(app.buttons["Join event"].waitForExistence(timeout: 5))
+        app.buttons["bottom-sheet-close"].tap()
         app.buttons["breadcrumb"].tap()
         XCTAssertTrue(app.buttons["event-crafting"].waitForExistence(timeout: 5))
     }
@@ -63,8 +67,11 @@ final class EventsUITests: SocialHubUITestCase {
         XCTAssertEqual(save.label, "Save")
         save.tap()
         XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5))
-        app.buttons["space-website"].tap()
-        waitFor(app.staticTexts["No website is provided for this sample space."])
+        XCTAssertTrue(app.buttons["space-navigate"].exists)
+        XCTAssertTrue(app.buttons["share-space"].exists)
+        XCTAssertFalse(app.buttons["share-profile"].exists)
+        app.buttons["space-tab-events"].tap()
+        waitFor(app.buttons["space-event-crafting"])
         app.buttons["breadcrumb"].tap()
         let card = app.buttons["space-xhain"]
         waitFor(card)
@@ -81,6 +88,28 @@ final class EventsUITests: SocialHubUITestCase {
         app.buttons["toggle-map"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "community-map-full").firstMatch.waitForNonExistence(timeout: 2))
         XCTAssertTrue(app.buttons["event-crafting"].waitForExistence(timeout: 5))
+    }
+
+    func testCoLocatedEventsOpenInChronologicalOrderFromMap() {
+        let app = launch(section: "events", extra: ["-SHDiscoveryClusterFixture"])
+        waitFor(app.buttons["toggle-map"])
+        app.buttons["toggle-map"].tap()
+        let cluster = app.buttons.matching(identifier: "map-cluster").matching(NSPredicate(format: "label == %@", "2 events")).firstMatch
+        waitFor(cluster)
+        cluster.tap()
+        let morning = app.buttons["map-cluster-item-morning"]
+        let evening = app.buttons["map-cluster-item-evening"]
+        waitFor(morning)
+        waitFor(evening)
+        XCTAssertLessThan(morning.frame.minY, evening.frame.minY)
+        XCTAssertTrue(morning.label.contains("10:00"))
+        snapshot(app, "\(device)-light-event-map-cluster")
+        app.buttons["bottom-sheet-close"].tap()
+        waitFor(cluster)
+        cluster.tap()
+        morning.tap()
+        waitFor(app.staticTexts["Morning repair"])
+        XCTAssertTrue(app.buttons["event-calendar"].exists)
     }
 
     func testAddEvent() {
@@ -174,7 +203,7 @@ final class EventsUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-events")
 
             app.buttons["event-crafting"].tap()
-            waitFor(app.buttons["event-going"])
+            waitFor(app.buttons["event-rsvp-open"])
             Thread.sleep(forTimeInterval: 1.0)
             snapshot(app, "\(device)-\(appearance)-event-detail")
             app.buttons["breadcrumb"].tap()
