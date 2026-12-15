@@ -254,7 +254,7 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
           </div>
           {passkeys.length ? <ul className="security-devices">
             {passkeys.map((key, index) => {
-              const label = key.name ?? t("settings.passkeyDefault", { number: index + 1 });
+              const label = key.name ?? t("settings.passkeyDefault", { number: String(index + 1) });
               return <li key={key.id}>
                 <span className="name">{label}</span>
                 <div className="security-actions">

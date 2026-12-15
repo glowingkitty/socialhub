@@ -87231,6 +87231,23 @@
         }
       }
     },
+    "settings.lastPasskeyError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set a password or add another passkey before removing this one."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lege ein Passwort fest oder füge einen weiteren Passkey hinzu, bevor du diesen entfernst."
+          }
+        }
+      }
+    },
     "settings.limitedMedia": {
       "extractionState": "manual",
       "localizations": {
@@ -87912,6 +87929,23 @@
         }
       }
     },
+    "settings.passkeyDefault": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passkey %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passkey %1$@"
+          }
+        }
+      }
+    },
     "settings.passkeyDeviceNote": {
       "extractionState": "manual",
       "localizations": {
@@ -87925,6 +87959,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dein Gerät fragt nach deinem Passkey."
+          }
+        }
+      }
+    },
+    "settings.passkeyName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passkey name"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name des Passkeys"
+          }
+        }
+      }
+    },
+    "settings.passkeyRemove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove passkey"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passkey entfernen"
+          }
+        }
+      }
+    },
+    "settings.passkeyRemoveNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This passkey will no longer sign in to SocialHub. You can also remove it from your password manager."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit diesem Passkey kannst du dich nicht mehr bei SocialHub anmelden. Du kannst ihn auch aus deinem Passwortmanager entfernen."
+          }
+        }
+      }
+    },
+    "settings.passkeyRename": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename passkey"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passkey umbenennen"
           }
         }
       }

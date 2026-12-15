@@ -16,6 +16,8 @@ enum SecurityAction: Equatable {
     case createRecoveryKey
     case removeRecoveryKey
     case addPasskey
+    case renamePasskey(String, String)
+    case removePasskey(String)
     /// "Login on a new device": `off` needs the password (and a recent "Confirm it’s you").
     case setSecondFactor(SecondFactor, password: String?)
     /// From the "Protect your account" dialog (the same changes, its own wording after).
@@ -28,6 +30,7 @@ enum SecuritySheetKind: Equatable, Identifiable {
     case signOut(SecurityDevice)
     case signOutOthers
     case changePassword
+    case passkey(SecurityPasskey, label: String, rename: Bool)
     case reauth(SecurityAction)
     case recoveryKey(String)
     case authenticatorSetup
@@ -42,6 +45,7 @@ enum SecuritySheetKind: Equatable, Identifiable {
         case .signOut(let device): "sign-out-\(device.id)" // i18n-ignore: id
         case .signOutOthers: "sign-out-others"
         case .changePassword: "change-password"
+        case .passkey(let key, _, let rename): "\(key.id)-\(rename)" // i18n-ignore: sheet identity
         case .reauth: "reauth"
         case .recoveryKey: "recovery-key"
         case .authenticatorSetup: "authenticator-setup"
@@ -71,6 +75,11 @@ extension AppModel {
     func securityDevices() async throws -> [SecurityDevice] {
         if let live = securityAccount { return try await live.securityDevices().ordered }
         return securityDemo ? SecurityDevices(devices: demoSecurityDevices).ordered : []
+    }
+
+    func securityPasskeys() async throws -> [SecurityPasskey] {
+        if let live = securityAccount { return try await live.securityPasskeys() }
+        return securityDemo ? demoPasskeys : []
     }
 
     func recoveryStatus() async throws -> RecoveryStatus? {
@@ -139,6 +148,12 @@ extension AppModel {
                     try await live.enrollPasskey(SystemPasskeys())
                     securitySheet = nil
                     notify(SecurityCopy.passkeyAdded)
+                case .renamePasskey(let id, let name):
+                    try await live.renamePasskey(id, name: name)
+                    securitySheet = nil
+                case .removePasskey(let id):
+                    try await live.removePasskey(id)
+                    securitySheet = nil
                 case .setSecondFactor(let method, let password):
                     try await live.setSecondFactor(method, password: password)
                     securitySheet = nil
@@ -191,9 +206,17 @@ extension AppModel {
             securitySheet = nil
             notify(SecurityCopy.recoveryRemoved)
         case .addPasskey:
-            demoPasskeys += 1
+            demoPasskeys.append(SecurityPasskey(id: UUID().uuidString))
             securitySheet = nil
             notify(SecurityCopy.passkeyAdded)
+        case .renamePasskey(let id, let name):
+            if let index = demoPasskeys.firstIndex(where: { $0.id == id }) {
+                demoPasskeys[index].name = name
+            }
+            securitySheet = nil
+        case .removePasskey(let id):
+            demoPasskeys.removeAll { $0.id == id }
+            securitySheet = nil
         case .setSecondFactor(let method, let password):
             if method == .off, (password ?? "").count < 12 { throw CoreError("wrong_password") }
             if method == .authenticator, !demoAuthenticator { throw CoreError("409: authenticator_not_enrolled") }
@@ -201,7 +224,7 @@ extension AppModel {
             securitySheet = nil
             notify(method == .off ? ProtectionCopy.offDone : ProtectionCopy.onDone)
         case .protectWithPasskey:
-            demoPasskeys += 1
+            demoPasskeys.append(SecurityPasskey(id: UUID().uuidString))
             securitySheet = nil
             protectAsk = false
             notify(ProtectAccountPolicy.passkeyAdded)
@@ -215,7 +238,7 @@ extension AppModel {
 
     /// The fixture demo's account protection (web demo-security.ts).
     private var demoProtection: AccountProtection {
-        AccountProtection(secondFactor: demoSecondFactor, authenticatorEnrolled: demoAuthenticator, passkeys: demoPasskeys,
+        AccountProtection(secondFactor: demoSecondFactor, authenticatorEnrolled: demoAuthenticator, passkeys: demoPasskeys.count,
                           recoveryKey: demoRecoveryKey, createdAt: Date().addingTimeInterval(-12 * 86_400),
                           hasConnections: true, email: "you@example.org")
     }

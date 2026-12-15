@@ -9919,6 +9919,8 @@ extension L10n {
         public static var keepNoteText: String { L10n.string("settings.keepNoteText", "Photos and videos are kept on the server for 30 days. Install the app on your phone to keep them for good.") }
         /// Largest files
         public static var largestFiles: String { L10n.string("settings.largestFiles", "Largest files") }
+        /// Set a password or add another passkey before removing this one.
+        public static var lastPasskeyError: String { L10n.string("settings.lastPasskeyError", "Set a password or add another passkey before removing this one.") }
         /// Limited to {size} by the free space on this device.
         public static func limitedMedia(size: String) -> String { L10n.format("settings.limitedMedia", "Limited to %1$@ by the free space on this device.", [L10n.Arg.string(size)]) }
         /// Link a device
@@ -9993,8 +9995,18 @@ extension L10n {
         public static var paletteTerracottaDescription: String { L10n.string("settings.paletteTerracottaDescription", "Warm cream, forest green & burnt orange") }
         /// Your browser asks for your passkey.
         public static var passkeyBrowserNote: String { L10n.string("settings.passkeyBrowserNote", "Your browser asks for your passkey.") }
+        /// Passkey {number}
+        public static func passkeyDefault(number: String) -> String { L10n.format("settings.passkeyDefault", "Passkey %1$@", [L10n.Arg.string(number)]) }
         /// Your device asks for your passkey.
         public static var passkeyDeviceNote: String { L10n.string("settings.passkeyDeviceNote", "Your device asks for your passkey.") }
+        /// Passkey name
+        public static var passkeyName: String { L10n.string("settings.passkeyName", "Passkey name") }
+        /// Remove passkey
+        public static var passkeyRemove: String { L10n.string("settings.passkeyRemove", "Remove passkey") }
+        /// This passkey will no longer sign in to SocialHub. You can also remove it from your password manager.
+        public static var passkeyRemoveNote: String { L10n.string("settings.passkeyRemoveNote", "This passkey will no longer sign in to SocialHub. You can also remove it from your password manager.") }
+        /// Rename passkey
+        public static var passkeyRename: String { L10n.string("settings.passkeyRename", "Rename passkey") }
         /// Passkeys, authenticator and devices
         public static var passkeysDevices: String { L10n.string("settings.passkeysDevices", "Passkeys, authenticator and devices") }
         /// People card style

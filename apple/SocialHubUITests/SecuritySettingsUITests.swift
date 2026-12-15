@@ -73,6 +73,36 @@ final class SecuritySettingsUITests: SocialHubUITestCase {
         waitFor(label(app, "The passwords don’t match."))
     }
 
+    func testPasskeyCanBeRenamedAndRemoved() {
+        let app = launch()
+        openSecurity(app)
+        let add = app.buttons["security-add-passkey"]
+        reveal(app, add)
+        add.tap()
+        waitFor(app.descendants(matching: .any)["reauth-sheet"])
+        app.buttons["reauth-send-code"].tap()
+        typeText(into: app.textFields["reauth-code"], "123456")
+        app.buttons["reauth-confirm"].tap()
+
+        let rename = app.buttons["passkey-rename"]
+        reveal(app, rename)
+        rename.tap()
+        let field = app.textFields["passkey-name"]
+        waitFor(field)
+        snapshot(app, "\(device)-light-security-passkey-rename")
+        typeText(into: field, " Travel")
+        app.buttons["passkey-confirm"].tap()
+        waitFor(label(app, "Passkey 1 Travel"))
+
+        let remove = app.buttons["passkey-remove"]
+        reveal(app, remove)
+        remove.tap()
+        waitFor(app.descendants(matching: .any)["passkey-remove-sheet"])
+        snapshot(app, "\(device)-light-security-passkey-remove")
+        app.buttons["passkey-confirm"].tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+    }
+
     func testRecoveryKeyIsShownOnceAndSavedWithTheLastFourCharacters() {
         let app = launch()
         openSecurity(app)

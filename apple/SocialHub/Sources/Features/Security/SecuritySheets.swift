@@ -18,6 +18,8 @@ struct SecuritySheetLayer: View {
         case .signOut(let device): SignOutDeviceSheet(device: device, close: close)
         case .signOutOthers: SignOutDeviceSheet(device: nil, close: close)
         case .changePassword: ChangePasswordSheet(close: close)
+        case .passkey(let key, let label, let rename):
+            ManagePasskeySheet(key: key, label: label, rename: rename, close: close)
         case .reauth(let action): ReauthSheet(action: action, close: close)
         case .recoveryKey(let key): RecoveryKeySheet(key: key, close: close)
         case .authenticatorSetup: AuthenticatorSetupSheet(close: close)
@@ -28,6 +30,49 @@ struct SecuritySheetLayer: View {
     }
 
     private func close() { withAnimation(Motion.fade) { model.securitySheet = nil } }
+}
+
+struct ManagePasskeySheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let key: SecurityPasskey
+    let label: String
+    let rename: Bool
+    let close: () -> Void
+    @State private var name = ""
+    @State private var working = false
+    @State private var error: String?
+
+    var body: some View {
+        let title = rename ? L10n.Settings.passkeyRename : L10n.Settings.passkeyRemove
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        CompactSheet(label: title, maxWidth: 480, onClose: close) {
+            Text(title).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+            if rename {
+                TextField(L10n.Settings.passkeyName, text: $name)
+                    .accessibilityIdentifier("passkey-name")
+                    .onChange(of: name) { _, value in name = String(value.prefix(64)) }
+            } else {
+                Text(label)
+                Text(L10n.Settings.passkeyRemoveNote)
+            }
+            if let error { Text(error).foregroundStyle(theme.accent) }
+            HStack {
+                Spacer()
+                ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "passkey-cancel", action: close)
+                ProfileButton(title: title, kind: rename ? .primary : .danger, identifier: "passkey-confirm") {
+                    working = true
+                    Task {
+                        error = await model.runSecurity(rename ? .renamePasskey(key.id, trimmed) : .removePasskey(key.id))
+                        working = false
+                    }
+                }
+                .disabled(working || (rename && trimmed.isEmpty))
+            }
+        }
+        .onAppear { name = label }
+        .accessibilityIdentifier(rename ? "passkey-rename-sheet" : "passkey-remove-sheet")
+    }
 }
 
 /// One device (`device`), or every other device (`nil`).

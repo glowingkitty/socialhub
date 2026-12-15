@@ -30,6 +30,16 @@ public struct SecurityDevice: Equatable, Sendable, Identifiable {
     }
 }
 
+public struct SecurityPasskey: Equatable, Sendable, Identifiable {
+    public var id: String
+    public var name: String?
+
+    public init(id: String, name: String? = nil) {
+        self.id = id
+        self.name = name
+    }
+}
+
 public struct SecurityDevices: Equatable, Sendable {
     public var devices: [SecurityDevice]
     public var reauthUntil: Date?
@@ -145,6 +155,7 @@ public enum SecurityCopy {
         let text = String(describing: error)
         if text.contains("invalid_verification") { return L10n.Settings.errorInvalidCode }
         if text.contains("invalid_authenticator_code") { return L10n.Settings.errorAuthenticatorCode }
+        if text.contains("last_passkey") { return L10n.Settings.lastPasskeyError }
         if text.contains("passkey_cancelled") { return L10n.Settings.errorPasskeyCancelled }
         if text.contains("too_many_attempts") { return L10n.Settings.errorTooManyAttempts }
         if text.contains("reauthentication_required") { return L10n.Settings.errorConfirmFirst }
@@ -238,6 +249,22 @@ extension LiveSession {
 
     public func changePassword(_ password: String) async throws {
         try await call("change_password", ["password": .string(password)])
+    }
+
+    public func securityPasskeys() async throws -> [SecurityPasskey] {
+        let response = try await call("passkeys")
+        return (response.array ?? []).compactMap { row in
+            guard let id = row["id"].text else { return nil }
+            return SecurityPasskey(id: id, name: row["name"].text)
+        }
+    }
+
+    public func renamePasskey(_ id: String, name: String) async throws {
+        try await call("passkey_rename", ["id": .string(id), "name": .string(name)])
+    }
+
+    public func removePasskey(_ id: String) async throws {
+        try await call("passkey_remove", ["id": .string(id)])
     }
 
     public func claimRecoveryPrompt() async throws -> Bool {

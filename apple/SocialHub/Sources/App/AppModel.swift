@@ -238,7 +238,7 @@ final class AppModel: DemoStateHolder {
     var demoRecoveryKey = false
     /// Fixture demo account protection (web demo-security.ts): passkeys added, the second step,
     /// and an authenticator set up (pending between "start" and "confirm").
-    var demoPasskeys = 0
+    var demoPasskeys: [SecurityPasskey] = []
     var demoSecondFactor: SecondFactor = .email
     var demoAuthenticator = false
     var demoAuthenticatorPending = false

@@ -1612,6 +1612,12 @@ STATES.push(
   { ...protectionPreview, id: "recovery-prompt-dialog", query: { chrome: "0", variant: "recoveryPrompt" } },
   { ...protectionPreview, id: "protect-dialog", query: { chrome: "0", variant: "dialog" } },
   { ...protectionPreview, id: "security-recovery-save", query: { chrome: "0", variant: "recoveryKey" } },
+  { ...securityPreview, id: "security-passkey-rename", query: { chrome: "0", variant: "passkeys" }, steps: [
+    { click: 'role=button[name="Rename passkey"]', waitFor: 'role=dialog[name="Rename passkey"]' },
+  ] },
+  { ...securityPreview, id: "security-passkey-remove", query: { chrome: "0", variant: "passkeys" }, steps: [
+    { click: 'role=button[name="Remove passkey"]', waitFor: 'role=dialog[name="Remove passkey"]' },
+  ] },
   { ...securityPreview, id: "security-authenticator-setup", steps: [
     { click: 'role=radio[name=/^Authenticator app/]', waitFor: 'role=img[name="Authenticator setup QR code"]' },
   ] },
