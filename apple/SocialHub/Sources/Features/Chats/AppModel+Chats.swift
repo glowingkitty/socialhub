@@ -66,7 +66,13 @@ extension AppModel {
                 if notificationChat?.id == presentation.id { notificationChat?.loading = false }
             }
             do {
+                if let message = destination.messageId, live.chat(destination.chat) != nil {
+                    _ = try await live.historyPage(destination.chat, around: message)
+                }
                 let loaded = try await live.readNotificationChat(destination.chat)
+                if let message = destination.messageId, live.chat(destination.chat)?.messages.contains(where: { $0.id == message }) != true {
+                    _ = try await live.historyPage(destination.chat, around: message)
+                }
                 if loaded, notificationChat?.id == presentation.id { clearNotificationPreview(destination) }
             } catch let error as CoreError where error.raw.hasPrefix("403") || error.raw.hasPrefix("404") {
                 if notificationChat?.id == presentation.id { clearNotificationPreview(destination) }

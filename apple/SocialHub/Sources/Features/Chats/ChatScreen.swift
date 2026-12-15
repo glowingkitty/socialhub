@@ -340,6 +340,10 @@ struct ChatScreen: View {
         .onAppear(perform: openConversation)
         // A call transcript still without its AI summary: this device writes it when it can
         // (docs/specs/voice-transcription.md "Summaries"; web: the first capable app that opens it).
+        .task(id: model.guest.live?.openChatId) {
+            guard let live = model.guest.live, live.openChatId == conversationId else { return }
+            _ = try? await live.historyPage(conversationId, pinned: true)
+        }
         .task(id: model.conversation(conversationId)?.messages.count) { await model.summarizeMissingCalls(conversationId) }
         .onChange(of: conversationId) { previous, next in
             showControls(nil)
@@ -349,10 +353,16 @@ struct ChatScreen: View {
             VoicePlaybackModel.shared.showing(next)
             openConversation()
         }
-        .onChange(of: model.guest.live?.openingReadThrough) { _, through in
+        .task(id: model.guest.live?.openingReadThrough) {
+            let through = model.guest.live?.openingReadThrough
             guard let through, model.guest.live?.openChatId == conversationId,
                   let chat = model.conversation(conversationId) else { return }
-            firstUnread = ChatUnread.first(in: chat.messages, count: openingUnreadCount, through: through)
+            if let live = model.guest.live,
+               let rows = try? await live.historyPage(conversationId, unreadAfter: through, limit: 1), !Task.isCancelled {
+                firstUnread = rows.first?.id
+            } else if !Task.isCancelled {
+                firstUnread = ChatUnread.first(in: chat.messages, count: openingUnreadCount, through: through)
+            }
         }
         .onChange(of: notification?.id) { _, id in
             guard id != nil else { return }
@@ -397,7 +407,7 @@ struct ChatScreen: View {
         openingUnreadCount = 0
         if let chat = model.conversation(conversationId) {
             openingUnreadCount = chat.unread
-            if chat.previewOnly != true {
+            if chat.previewOnly != true && openingUnreadCount > 0 {
                 firstUnread = ChatUnread.first(in: chat.messages, count: openingUnreadCount)
             }
         }
@@ -828,6 +838,13 @@ struct MessageBubbleBounds: PreferenceKey {
     }
 }
 
+private struct ChatRowOffsets: PreferenceKey {
+    static let defaultValue: [String: CGFloat] = [:]
+    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
 struct ChatMessageLog: View {
     @Environment(\.chatTextSelection) private var textSelection
     @Environment(AppModel.self) private var model
@@ -862,6 +879,100 @@ struct ChatMessageLog: View {
     @State private var resumedTabScroll = false
     @State private var handledNotificationTap: UUID?
 
+    // A nil selection follows the newest page as new messages arrive. A reader elsewhere
+    // retains stable message IDs across polls, edits and changes in measured row heights.
+    @State private var pageIDs: [String]?
+    @State private var exhaustedBefore: String?
+    @State private var exhaustedAfter: String?
+    @State private var loadingPage = false
+    @State private var showPageWait = false
+    @State private var dragging = false
+    @State private var rowFrames: [String: CGFloat] = [:]
+    @State private var retainedAnchor: (id: String, y: CGFloat)?
+    @State private var currentTop: CGFloat = 0
+    @State private var scrollRequest = 0
+    @State private var pendingScroll: (id: String, anchor: UnitPoint)?
+    @State private var loadTask: Task<Void, Never>?
+
+    private var page: [Message] {
+        guard let pageIDs else { return Array(conversation.messages.suffix(40)) }
+        let ids = Set(pageIDs)
+        return conversation.messages.filter { ids.contains($0.id) }
+    }
+
+    private func requestScroll(_ id: String, _ anchor: UnitPoint) {
+        pendingScroll = (id, anchor)
+        scrollRequest += 1
+    }
+
+    private func rowID(for id: String, in rows: [Message]) -> String {
+        for entry in CallCards.entries(rows) {
+            if case .call(let card) = entry, [card.started?.id, card.ended?.id, card.transcript?.id, card.summary?.id].contains(id) {
+                return entry.id
+            }
+        }
+        return id
+    }
+
+    private func reveal(_ id: String, anchor: UnitPoint = .center) {
+        loadTask?.cancel()
+        loadingPage = false
+        retainedAnchor = nil
+        if page.contains(where: { $0.id == id }) {
+            requestScroll(rowID(for: id, in: page), anchor)
+            return
+        }
+        let live = model.guest.live
+        loadTask = Task { @MainActor in
+            let rows: [Message]
+            if let live {
+                guard let fetched = try? await live.historyPage(conversation.id, around: id),
+                      fetched.contains(where: { $0.id == id }) else { return }
+                rows = fetched
+            } else {
+                let messages = conversation.messages
+                guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+                let start = max(0, min(messages.count - 40, index - 20))
+                rows = Array(messages.dropFirst(start).prefix(40))
+            }
+            guard !Task.isCancelled else { return }
+            pageIDs = rows.map(\.id)
+            requestScroll(rowID(for: id, in: rows), anchor)
+        }
+    }
+
+    private func loadAdjacent(older: Bool) {
+        let visible = page
+        guard !loadingPage, let cursor = (older ? visible.first : visible.last)?.id,
+              (older ? exhaustedBefore : exhaustedAfter) != cursor,
+              older || cursor != conversation.messages.last?.id else { return }
+        loadingPage = true
+        loadTask = Task { @MainActor in
+            defer { if !Task.isCancelled { loadingPage = false } }
+            let rows: [Message]
+            if let live = model.guest.live {
+                do {
+                    rows = try await live.historyPage(conversation.id, before: older ? cursor : nil, after: older ? nil : cursor)
+                } catch { return }
+            } else {
+                let messages = conversation.messages
+                guard let index = messages.firstIndex(where: { $0.id == cursor }) else { return }
+                rows = Array(older ? messages[..<index].suffix(40) : messages[(index + 1)...].prefix(40))
+            }
+            guard !Task.isCancelled else { return }
+            if rows.count < 40 {
+                if older { exhaustedBefore = rows.first?.id ?? cursor }
+                else { exhaustedAfter = rows.last?.id ?? cursor }
+            }
+            guard !rows.isEmpty else { return }
+            if let lead = rowFrames.filter({ $0.value >= 0 }).min(by: { $0.value < $1.value }) {
+                retainedAnchor = (lead.key, lead.value)
+            }
+            let joined = older ? rows + visible : visible + rows
+            pageIDs = (older ? joined.prefix(120) : joined.suffix(120)).map(\.id)
+        }
+    }
+
     private struct LogGeometry: Equatable {
         var top: CGFloat
         var distanceFromBottom: CGFloat
@@ -891,10 +1002,14 @@ struct ChatMessageLog: View {
     }
 
     var body: some View {
+        let visibleRows = page
+        let unreadRow = firstUnread.map { rowID(for: $0, in: visibleRows) }
         let senderColors = chatSenderColors(conversation)
         ScrollViewReader { reader in
             ScrollView {
-                VStack(spacing: 0) {
+                LazyVStack(spacing: 0) {
+                    if visibleRows.first?.id == conversation.messages.first?.id
+                        && (model.guest.live == nil || visibleRows.count < 40 || exhaustedBefore == visibleRows.first?.id) {
                     if conversation.community?.moderation?.tier != .cloudReview {
                         let pq = conversation.postQuantum == true
                         VStack(spacing: 3) {
@@ -957,12 +1072,15 @@ struct ChatMessageLog: View {
                     if conversation.messages.isEmpty {
                         welcome
                     }
+                    }
                     let notice = model.voiceTranscriptionNotice(in: conversation.id)
                     let firstAfterNotice = notice.flatMap { date in
-                        conversation.messages.first(where: { ($0.sentAt ?? .distantPast) >= date })?.id
+                        visibleRows.first(where: { ($0.sentAt ?? .distantPast) >= date })?.id
                     }
                     // One card per connected call (Marco, 13 Dec 2026; SocialHubKit `CallCards`).
-                    ForEach(CallCards.entries(conversation.messages)) { entry in
+                    ForEach(CallCards.entries(visibleRows)) { entry in
+                      VStack(spacing: 0) {
+                      if entry.id == unreadRow { unreadDivider.id(Self.unreadDivider) }
                       switch entry {
                       case .call(let card):
                         // A card with a transcript opens the message menu with only "Summarize" (web `summaryOnly`),
@@ -984,7 +1102,6 @@ struct ChatMessageLog: View {
                             }
                       case .message(let message):
                         if message.id == firstAfterNotice { voiceTranscriptionNote }
-                        if message.id == firstUnread { unreadDivider.id(Self.unreadDivider) }
                         if message.call != nil {
                             CallLineView(message: message, by: GroupChats.isGroup(conversation) ? model.person(message.authorId)?.name : nil)
                                 // The same spacing as message bubbles (Marco, 6 Dec 2026; web `.call-line` margin).
@@ -1016,21 +1133,29 @@ struct ChatMessageLog: View {
                                         }
                                     }
                                 }
-                                .id(message.id)
                                 .padding(.vertical, 3.2)
                                 .blur(radius: focusedMessage == nil || focusedMessage == message.id ? 0 : 7)
                                 .accessibilityHidden(focusedMessage != nil && focusedMessage != message.id)
                                 .transition(message.authorId == "me" ? .identity : reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         }
                       }
+                      }
+                      .id(entry.id)
+                      .background {
+                          GeometryReader { proxy in
+                              Color.clear.preference(key: ChatRowOffsets.self,
+                                  value: [entry.id: proxy.frame(in: .named("chat-message-log")).minY])
+                          }
+                      }
                     }
                     if notice != nil && firstAfterNotice == nil { voiceTranscriptionNote }
                     Color.clear.frame(height: 1).id(Self.bottomId)
                 }
+                .scrollTargetLayout()
                 .padding(.horizontal, sidePadding)
                 .padding(.vertical, 16)
                 // AI summaries shared by anyone in the chat show on their message (MessageSummaries.swift).
-                .environment(\.sharedSummaries, MessageSummaries.shared(conversation.messages))
+                .environment(\.sharedSummaries, MessageSummaries.shared(visibleRows))
                 .environment(\.summaryChatId, conversation.id)
             }
             // No scroll-hide in a chat (AppRoute.allowsScrollChrome); movement still restarts the
@@ -1038,10 +1163,40 @@ struct ChatMessageLog: View {
             .scrollPosition($scrollPosition)
             .defaultScrollAnchor(.top, for: .alignment)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
+            .task(id: loadingPage) {
+                showPageWait = false
+                guard loadingPage else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                if !Task.isCancelled { showPageWait = true }
+            }
+            .overlay(alignment: .top) {
+                if showPageWait { ProgressView().controlSize(.small).padding(5).allowsHitTesting(false) }
+            }
+            .onPreferenceChange(ChatRowOffsets.self) { offsets in
+                rowFrames = offsets
+                guard let anchor = retainedAnchor, let now = offsets[anchor.id] else { return }
+                let shift = now - anchor.y
+                retainedAnchor = nil
+                if abs(shift) > 0.5 { scrollPosition.scrollTo(y: max(0, currentTop + shift)) }
+            }
+            .onScrollPhaseChange { _, phase in dragging = phase == .interacting || phase == .decelerating }
+            .task(id: scrollRequest) {
+                guard let request = pendingScroll else { return }
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                reader.scrollTo(request.id, anchor: request.anchor)
+            }
+            .onChange(of: pageIDs) { _, ids in
+                var keep = Set(ids ?? [])
+                keep.formUnion(selection ?? [])
+                keep.formUnion(page.compactMap { $0.details?.replyTo })
+                model.guest.live?.retainHistory(keep, in: conversation.id)
+            }
+            .onDisappear { loadTask?.cancel() }
             .onChange(of: jumpCount) { _, _ in
-                guard let jumpId, conversation.messages.contains(where: { $0.id == jumpId }) else { return }
+                guard let jumpId else { return }
                 highlighted = jumpId
-                withAnimation(reduced ? nil : .easeInOut(duration: 0.25)) { reader.scrollTo(jumpId, anchor: .center) }
+                reveal(jumpId)
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(1))
                     if highlighted == jumpId { withAnimation { highlighted = nil } }
@@ -1053,19 +1208,19 @@ struct ChatMessageLog: View {
                 guard !Task.isCancelled else { return }
                 handledNotificationTap = tap
                 highlighted = id
-                withAnimation(reduced ? nil : .easeInOut(duration: 0.25)) { reader.scrollTo(id, anchor: .center) }
+                reveal(id)
                 try? await Task.sleep(for: .seconds(2))
                 if !Task.isCancelled && highlighted == id { withAnimation { highlighted = nil } }
             }
             .onChange(of: firstUnread) { _, id in
                 // A tapped message takes priority over the receipt's unread divider.
-                if id != nil && !resumedTabScroll && notificationTap == nil {
-                    reader.scrollTo(Self.unreadDivider, anchor: .top)
+                if let id, !resumedTabScroll && notificationTap == nil {
+                    reveal(id, anchor: .top)
                 }
             }
             .onChange(of: playingMessage) { _, id in
                 guard let id else { return }
-                withAnimation(reduced ? nil : .easeInOut(duration: 0.25)) { reader.scrollTo(id, anchor: .center) }
+                reveal(id)
             }
             .scrollDisabled(focusedMessage != nil)
             .scrollDismissesKeyboard(.interactively)
@@ -1078,17 +1233,25 @@ struct ChatMessageLog: View {
                         .accessibilityIdentifier("benchmark-sample").accessibilityLabel(LongChatBenchmark.shared.result)
                 }
             }
+            .overlay(alignment: .topTrailing) {
+                if conversation.id == LongChatBenchmark.chatID, ProcessInfo.processInfo.arguments.contains("-SHLongChatPrepend") {
+                    Button("Page") { loadAdjacent(older: true) } // i18n-ignore: UI test fixture
+                        .accessibilityIdentifier("benchmark-prepend")
+                        .accessibilityValue(Text(verbatim: visibleRows.first?.id ?? ""))
+                }
+            }
             .accessibilityIdentifier("chat-messages")
             .transformAnchorPreference(key: MessageBubbleBounds.self, value: .bounds) { $0[MessageBubbleBounds.log] = $1 }
             .onAppear {
                 if let notificationMessage {
-                    reader.scrollTo(notificationMessage, anchor: .center)
+                    reveal(notificationMessage)
                 } else if model.returningToTab, let saved = model.chatScrolls[conversation.id] {
                     resumedTabScroll = true
                     if saved.atBottom { scrollPosition.scrollTo(edge: .bottom) }
+                    else if let id = saved.message { reveal(id, anchor: .top) }
                     else { scrollPosition.scrollTo(y: saved.top) }
-                } else if firstUnread != nil {
-                    reader.scrollTo(Self.unreadDivider, anchor: .top)
+                } else if let firstUnread {
+                    reveal(firstUnread, anchor: .top)
                 } else {
                     reader.scrollTo(Self.bottomId, anchor: .bottom)
                 }
@@ -1100,23 +1263,33 @@ struct ChatMessageLog: View {
                 LogGeometry(top: max(0, g.contentOffset.y + g.contentInsets.top),
                             distanceFromBottom: g.contentSize.height - g.visibleRect.maxY)
             } action: { _, geometry in
-                nearBottom = geometry.distanceFromBottom < 120
-                showLatest = geometry.distanceFromBottom > 24
+                currentTop = geometry.top
+                let atLatest = visibleRows.last?.id == conversation.messages.last?.id
+                nearBottom = atLatest && geometry.distanceFromBottom < 120
+                showLatest = !atLatest || geometry.distanceFromBottom > 24
+                if started && dragging && retainedAnchor == nil {
+                    if geometry.top < 360 { loadAdjacent(older: true) }
+                    else if geometry.distanceFromBottom < 360 && !atLatest { loadAdjacent(older: false) }
+                }
                 if started {
-                    model.chatScrolls[conversation.id] = (geometry.top, geometry.distanceFromBottom <= 2)
+                    let first = rowFrames.filter { $0.value >= 0 }.min { $0.value < $1.value }?.key
+                    model.chatScrolls[conversation.id] = (geometry.top, atLatest && geometry.distanceFromBottom <= 2, first)
                 }
             }
-            .onChange(of: conversation.messages.count) { old, new in
+            .onChange(of: conversation.messages.last?.id) { old, new in
                 guard playingMessage == nil, notificationTap == handledNotificationTap,
-                      new > old, nearBottom || conversation.messages.last?.authorId == "me" else { return }
-                withAnimation(Motion.small(reduced: reduced)) { reader.scrollTo(Self.bottomId, anchor: .bottom) }
+                      new != old, nearBottom || conversation.messages.last?.authorId == "me" else { return }
+                pageIDs = nil
+                requestScroll(Self.bottomId, .bottom)
             }
             .overlay(alignment: .bottomTrailing) {
                 if showLatest {
                     Button {
-                        withAnimation(reduced ? nil : .easeInOut(duration: 0.25)) {
-                            reader.scrollTo(Self.bottomId, anchor: .bottom)
-                        }
+                        loadTask?.cancel()
+                        loadingPage = false
+                        pageIDs = nil
+                        retainedAnchor = nil
+                        requestScroll(Self.bottomId, .bottom)
                     } label: {
                         Image(systemName: "chevron.down")
                             .font(.system(size: 16, weight: .semibold))
@@ -1193,6 +1366,11 @@ struct ChatMessageLog: View {
                               onAuthor: groupSender ? { openAuthor(message.authorId) } : nil,
                               onMention: { openMention($0) },
                               onSharedPost: { openSharedPost($0) })
+                    .task(id: message.details?.replyTo) {
+                        if quote == nil, let reply = message.details?.replyTo, let live = model.guest.live {
+                            _ = try? await live.historyPage(conversation.id, around: reply, limit: 1)
+                        }
+                    }
                     .modifier(OutgoingMessageMotion(id: message.id))
                     .allowsHitTesting(selection == nil)
             }

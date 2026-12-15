@@ -136,7 +136,7 @@ final class AppModel: DemoStateHolder {
     var notificationChat: NotificationChatPresentation?
     var chatDrafts: [String: String] = [:]
     var chatDraftMentions: [String: [ChatMention]] = [:]
-    @ObservationIgnored var chatScrolls: [String: (top: CGFloat, atBottom: Bool)] = [:]
+    @ObservationIgnored var chatScrolls: [String: (top: CGFloat, atBottom: Bool, message: String?)] = [:]
     private(set) var returningToTab = false
     var overlay: ShellOverlay = .none {
         didSet { if overlay != .menu { settingsGroup = nil; settingsModeration = false } }

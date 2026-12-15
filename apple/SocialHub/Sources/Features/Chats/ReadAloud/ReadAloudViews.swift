@@ -164,9 +164,20 @@ struct ReadAloudStorage: View {
 extension AppModel {
     func speak(startingAt id: String, in chat: String) {
         guard let conversation = conversation(chat) else { return }
-        let ids = ReadAloud.messageIDs(in: conversation, startingAt: id)
+        guard let first = conversation.messages.first(where: { $0.id == id }), ReadAloud.canStart(first) else { return }
+        let ids = [id]
+        let live = guest.live
+        let account = live?.status?.accountId
         ReadAloudPlayer.shared.request(.init(chat: chat, ids: ids, messages: { [weak self] in
             self?.conversation(chat)?.messages ?? []
+        }, following: { [weak self] cursor in
+            if let live {
+                guard live.status?.accountId == account else { return [] }
+                return try await live.playbackPage(chat, after: cursor)
+            }
+            guard let rows = self?.conversation(chat)?.messages,
+                  let at = rows.firstIndex(where: { $0.id == cursor }) else { return [] }
+            return Array(rows.dropFirst(at + 1).prefix(40))
         }, sender: { [weak self] message in
             if !GroupChats.isGroup(conversation), message.authorId != "me" { return conversation.title }
             return self?.person(message.authorId)?.name ?? L10n.Chats.someone

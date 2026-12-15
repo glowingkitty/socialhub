@@ -119,7 +119,7 @@ final class OfflineCacheTests: XCTestCase {
         XCTAssertEqual(launch.profileImageStore.data(restored?.path), jpeg)
         XCTAssertEqual(launch.chat("g1")?.messages.map(\.id), ["m1", "m2", "m3"])
         XCTAssertNil(launch.chatReadAt["g1"])
-        XCTAssertEqual(reader.ops(), ["restore", "chat_messages"])
+        XCTAssertEqual(reader.ops(), ["chat_reader_restore", "chat_messages"])
         await network.release()
         await startup.value
         await opening.value

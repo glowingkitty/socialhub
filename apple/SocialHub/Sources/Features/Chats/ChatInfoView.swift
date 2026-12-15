@@ -31,6 +31,9 @@ struct ChatInfoView: View {
     @State private var asking = false
     @State private var busy = false
     @State private var width: CGFloat = 390
+    @State private var olderCursor: String?
+    @State private var finishedHistory = false
+    @State private var fetchingHistory = false
 
     private var isGroup: Bool { GroupChats.isGroup(chat) }
     private var partnerId: String? { chat.personIds.first }
@@ -61,6 +64,20 @@ struct ChatInfoView: View {
                     panel(items: items, links: links, count: counts[shown] ?? 0)
                         .frame(maxWidth: 768)
                         .padding(.top, 12)
+                    if let live = model.guest.live, !finishedHistory, chat.messages.count >= 40 {
+                        Button(L10n.Common.showMore) {
+                            guard !fetchingHistory, let before = olderCursor ?? chat.messages.suffix(40).first?.id else { return }
+                            fetchingHistory = true
+                            Task {
+                                defer { fetchingHistory = false }
+                                guard let page = try? await live.historyPage(chat.id, before: before) else { return }
+                                finishedHistory = page.count < 40
+                                olderCursor = page.first?.id
+                            }
+                        }
+                        .buttonStyle(.pressableFlat).disabled(fetchingHistory)
+                        .accessibilityIdentifier("chat-info-more")
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 24)

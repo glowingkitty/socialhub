@@ -90,9 +90,15 @@ public enum LiveMirror {
             // A cached preview (ChatListCache.swift) is not the history: reading it is no news.
             if let old, chat.id != openChatId, old.previewOnly != true, chat.previewOnly != true {
                 // A shared AI summary is no news: it shows on a message already counted.
-                let before = old.messages.filter { $0.authorId != "me" && $0.messageSummary == nil }.count
-                let after = messages.filter { $0.authorId != "me" && $0.messageSummary == nil }.count
-                unread += max(0, after - before)
+                if let previous = old.messages.compactMap({ $0.details?.sequence }).max() {
+                    unread += messages.filter {
+                        ($0.details?.sequence ?? 0) > previous && $0.authorId != "me" && $0.messageSummary == nil
+                    }.count
+                } else {
+                    let before = old.messages.filter { $0.authorId != "me" && $0.messageSummary == nil }.count
+                    let after = messages.filter { $0.authorId != "me" && $0.messageSummary == nil }.count
+                    unread += max(0, after - before)
+                }
             }
             if chat.id == openChatId { unread = 0 }
             // App-side media uploads stay at the end until the server returns their message id.

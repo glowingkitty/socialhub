@@ -12,6 +12,7 @@ final class ReadAloudPlayer {
         let chat: String
         let ids: [String]
         let messages: () -> [Message]
+        let following: (String) async throws -> [Message]
         let sender: (Message) -> String
         let voices: () -> [String: ReadAloud.Voice]
         let voiceData: (Message, Int) async throws -> Data
@@ -51,6 +52,9 @@ final class ReadAloudPlayer {
     private var prepared: Task<Data?, Error>?
     private var request: Request?
     private var clips: [ReadAloud.Clip] = []
+    private var spokenPage: [String: Message] = [:]
+    private var pageCursor: String?
+
     private var voices: [String: ReadAloud.Voice] = [:]
     private var index = 0
     private var transport = ReadAloud.Transport()
@@ -263,6 +267,8 @@ final class ReadAloudPlayer {
         }
         request = nil
         clips.removeAll()
+        spokenPage.removeAll()
+        pageCursor = nil
         voices.removeAll()
         transport = .init()
         currentChat = nil
@@ -296,7 +302,10 @@ final class ReadAloudPlayer {
         errorTarget = nil
         if VoicePlaybackModel.shared.active != nil { VoicePlaybackModel.shared.stopAll() }
         let requestedIDs = Set(request.ids)
-        clips = request.messages().filter { requestedIDs.contains($0.id) }.flatMap { ReadAloud.clips(for: $0) }
+        let first = request.messages().filter { requestedIDs.contains($0.id) }
+        spokenPage = Dictionary(uniqueKeysWithValues: first.map { ($0.id, $0) })
+        pageCursor = first.last?.id
+        clips = first.flatMap { ReadAloud.clips(for: $0) }
         guard !clips.isEmpty else { return }
         self.request = request
         voices = request.voices()
@@ -308,15 +317,19 @@ final class ReadAloudPlayer {
         play(from: 0, directory: directory)
     }
 
+    private func playbackMessage(_ id: String) -> Message? {
+        request?.message(id) ?? spokenPage[id]
+    }
+
     private func available(_ clip: ReadAloud.Clip) -> Bool {
-        request?.message(clip.messageID).map { clip.matches($0) } == true
+        playbackMessage(clip.messageID).map { clip.matches($0) } == true
     }
 
     private func prepare(_ clip: ReadAloud.Clip, directory: URL, request: Request) -> Task<Data?, Error> {
         let voice = voices[clip.authorID] ?? .fallback
         return Task {
             try Task.checkCancellation()
-            guard let message = request.message(clip.messageID), clip.matches(message) else { return nil }
+            guard let message = playbackMessage(clip.messageID), clip.matches(message) else { return nil }
             switch clip.source {
             case .speech(let text):
                 let data: Data
@@ -349,8 +362,21 @@ final class ReadAloudPlayer {
             guard let self else { return }
             defer { if generation == id { stop() } }
             do {
-                for position in start..<clips.count {
+                var next = start
+                while true {
                     try Task.checkCancellation()
+                    if next >= clips.count {
+                        guard let cursor = pageCursor else { break }
+                        let page = try await request.following(cursor)
+                        try Task.checkCancellation()
+                        guard let last = page.last?.id, last != cursor else { break }
+                        spokenPage = Dictionary(uniqueKeysWithValues: page.map { ($0.id, $0) })
+                        pageCursor = last
+                        clips.append(contentsOf: page.flatMap { ReadAloud.clips(for: $0) })
+                        continue
+                    }
+                    let position = next
+                    next += 1
                     index = position
                     let clip = clips[position]
                     currentMessage = clip.messageID
@@ -387,7 +413,7 @@ final class ReadAloudPlayer {
                         prepared = prepare(clips[position + 1], directory: directory, request: request)
                     }
                     let timings = slot.flatMap { slot in
-                        request.message(slot.messageId).map { message in
+                        playbackMessage(slot.messageId).map { message in
                             Task<Void, Never> { await TranscriptStore.shared.prepareTiming(message, slot.index, audio: data) }
                         }
                     }
@@ -509,7 +535,7 @@ final class ReadAloudPlayer {
 
     /// The person whose message is being read, for the mini-player.
     var speakingSender: (id: String, name: String)? {
-        guard let request, let currentMessage, let message = request.message(currentMessage) else { return nil }
+        guard let request, let currentMessage, let message = playbackMessage(currentMessage) else { return nil }
         return (message.authorId, request.sender(message))
     }
     /// How far through the messages being read (0...1).
@@ -566,7 +592,7 @@ final class ReadAloudPlayer {
     }
 
     private func updateNowPlaying() {
-        guard let request, let currentMessage, let message = request.message(currentMessage) else { return }
+        guard let request, let currentMessage, let message = playbackMessage(currentMessage) else { return }
         controls.publish(title: request.sender(message), rate: player?.isPlaying == true ? Double(player?.rate ?? 1) : 0,
                          elapsed: player?.currentTime, duration: player?.duration,
                          next: adjacent(true) != nil, previous: adjacent(false) != nil)

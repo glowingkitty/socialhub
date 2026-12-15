@@ -155,7 +155,25 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
         return try lock.withLock {
             calls.append((op, args, bytes))
             journal = ["api_url": .string(apiURL), "after": .string(op), "n": .number(Double(calls.count))]
-            if op == "chat_messages", args["local"] == true { return .array(localMessages[args["id"].string ?? ""] ?? []) }
+            if op == "chat_reader_restore" {
+                signedIn = true; anonymous = restoreAsGuest; guestOnline = true
+                return status
+            }
+            if op == "chat_messages", args["local"] == true {
+                var rows = localMessages[args["id"].string ?? ""] ?? []
+                let limit = args["limit"].int ?? rows.count
+                if let before = args["before"].text, let i = rows.firstIndex(where: { $0["id"].string == before }) {
+                    rows = Array(rows[..<i].suffix(limit))
+                } else if let after = args["after"].text, let i = rows.firstIndex(where: { $0["id"].string == after }) {
+                    rows = Array(rows.dropFirst(i + 1).prefix(limit))
+                } else if let around = args["around"].text {
+                    guard let i = rows.firstIndex(where: { $0["id"].string == around }) else { return [] }
+                    rows = Array(rows.dropFirst(max(0, i - limit / 2)).prefix(limit))
+                } else {
+                    rows = Array(rows.suffix(limit))
+                }
+                return .array(rows)
+            }
             if let error = failing[op] { throw CoreError(error) }
             if let stub = stubs[op] { return stub }
             switch op {
@@ -314,7 +332,9 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 let id = args["id"].string ?? ""
                 chatList.removeAll { $0["id"].string == id }
                 return ["left": true]
-            case "chat_messages": return .array(messages[args["id"].string ?? ""] ?? [])
+            case "chat_messages":
+                let rows = messages[args["id"].string ?? ""] ?? []
+                return .array(Array(rows.suffix(args["limit"].int ?? rows.count)))
             case "chat_receipts": return receipts[args["id"].string ?? ""] ?? ["known": false]
             case "chat_mark_read":
                 markedRead[args["id"].string ?? ""] = args["through"].int
@@ -1057,6 +1077,38 @@ final class LiveSessionTests: XCTestCase {
         XCTAssertFalse(session.chat("c1")?.messages.contains { $0.id == id } ?? true)
     }
 
+    func testLongChatPagesKeepTheAnchorAndDoNotRequestAnArchive() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.logIn(email: "ari@example.org", password: "example-phrase", code: "123456")
+        bridge.chatList = [["id": "c1", "sequence": 240]]
+        bridge.chatInfo["c1"] = ["members": [["id": "me1"], ["id": "p2"]]]
+        let rows: [JSONValue] = (1...240).map { seq in
+            ["id": .string("m\(seq)"), "sequence": .number(Double(seq)), "sender_id": "p2", "text": "row",
+             "created_at": "2026-11-27T10:00:00Z"]
+        }
+        bridge.localMessages["c1"] = rows
+        bridge.messages["c1"] = rows
+        try await session.refreshChats()
+        session.openChatId = "c1"
+        try await session.readChat("c1")
+        XCTAssertEqual(session.chat("c1")?.messages.count, 40)
+        XCTAssertEqual(session.chat("c1")?.messages.first?.id, "m201")
+        let older = try await session.historyPage("c1", before: "m201")
+        XCTAssertEqual(older.map(\.id), (161...200).map { "m\($0)" })
+        let target = try await session.historyPage("c1", around: "m12")
+        XCTAssertTrue(target.contains { $0.id == "m12" })
+        let next = try await session.playbackPage("c1", after: "m12")
+        XCTAssertEqual(next.first?.id, "m13")
+        try await session.readChat("c1")
+        XCTAssertTrue(session.chat("c1")?.messages.contains { $0.id == "m12" } == true)
+        session.retainHistory(Set(older.map(\.id)), in: "c1")
+        XCTAssertEqual(session.chat("c1")?.messages.count, 80)
+        session.openChatId = nil
+        XCTAssertEqual(session.chat("c1")?.messages.count, 40)
+        let calls = bridge.lock.withLock { bridge.calls.filter { $0.op == "chat_messages" } }
+        XCTAssertFalse(calls.contains { $0.args["archive"] == true })
+    }
+
     func testAccountSendsTextAndFilesAndChatsMapIntoDemoState() async throws {
         let session = makeSession(profile: "ari")
         try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
@@ -1070,10 +1122,9 @@ final class LiveSessionTests: XCTestCase {
         try await session.refreshChats()
         try await session.send("Here", in: "c1", file: ("plan.pdf", Data(repeating: 1, count: 10)))
         XCTAssertEqual(bridge.args(of: "chat_send")?["filename"], "plan.pdf")
-        // The first load of c1 reads the archive. The list's background preview refresh and the
-        // send's own refresh both read the chat, in either order, so look for that read.
         let reads = bridge.lock.withLock { bridge.calls.filter { $0.op == "chat_messages" && $0.args["id"] == "c1" }.map(\.args) }
-        XCTAssertTrue(reads.contains { $0["archive"] == true }, "\(reads)")
+        XCTAssertFalse(reads.isEmpty)
+        XCTAssertTrue(reads.allSatisfy { $0["archive"] != true && $0["limit"].int == 40 }, "\(reads)")
         let messages = session.chat("c1")?.messages ?? []
         // The sent message is the server's copy now (read back under the same id).
         XCTAssertEqual(messages.map(\.authorId), ["acct:p2", "me", "me"])

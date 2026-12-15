@@ -1,6 +1,21 @@
 import XCTest
 
 final class LongChatUITests: SocialHubUITestCase {
+    func testPrependingKeepsTheVisibleMessageInPlace() throws {
+        let app = launch(section: "chats", extra: ["-SHLongChatBenchmark", "-SHLongChatPrepend"])
+        app.buttons["chat-benchmark-10k"].tap()
+        let newest = app.staticTexts["Benchmark message 9999"].firstMatch
+        waitFor(newest)
+        let before = newest.frame.minY
+        let prepend = app.buttons["benchmark-prepend"]
+        XCTAssertEqual(prepend.value as? String, "benchmark-row-9960")
+        prepend.tap()
+        let prepended = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "benchmark-row-9920"), object: prepend)
+        XCTAssertEqual(XCTWaiter.wait(for: [prepended], timeout: 10), .completed)
+        XCTAssertEqual(newest.frame.minY, before, accuracy: 1)
+        XCTAssertTrue(newest.isHittable)
+    }
+
     func testOpeningTenThousandMixedMessages() throws {
         let app = launch(section: "chats", extra: ["-SHLongChatBenchmark"])
         let chat = app.buttons["chat-benchmark-10k"]

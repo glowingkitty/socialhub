@@ -297,7 +297,16 @@ public final class LiveSession {
     public var banners = BannerQueue()
     /// The chat on screen: its messages do not raise banners.
     public var openChatId: String? {
-        didSet { if oldValue != openChatId { openingReadThrough = nil } }
+        didSet {
+            if oldValue != openChatId {
+                openingReadThrough = nil
+                if let oldValue, extraHistory.removeValue(forKey: oldValue) != nil,
+                   let index = chats.firstIndex(where: { $0.id == oldValue }) {
+                    chats[index].messages = Array(chats[index].messages.suffix(40))
+                    onChange?()
+                }
+            }
+        }
     }
     public internal(set) var openingReadThrough: Int?
     public private(set) var isAppActive = true
@@ -416,6 +425,7 @@ public final class LiveSession {
     @ObservationIgnored private var polling = false
     @ObservationIgnored var loadedChats: Set<String> = []
     /// Chats whose history this launch already showed from the encrypted journal (offline.md).
+    @ObservationIgnored private var extraHistory: [String: [String: LiveMessage]] = [:]
     @ObservationIgnored var locallyReadChats: Set<String> = []
     /// When each chat's history last came from the server (the offline banner's "as of").
     public internal(set) var chatReadAt: [String: Date] = [:]
@@ -639,6 +649,7 @@ public final class LiveSession {
         stopPolling()
         loadedChats = []
         locallyReadChats = []
+        extraHistory = [:]
         chatReadAt = [:]
         chatMaintenance = [:]
         queuedSends = [:]
@@ -1376,7 +1387,7 @@ public final class LiveSession {
         var added = false
         for id in ids where Date().timeIntervalSince(chatMaintenance[id] ?? .distantPast) >= 600 {
             chatMaintenance[id] = Date()
-            if let result = try? await call("group_maintain", ["id": .string(id)]), result["changed"].bool == true { added = true }
+            if let result = try? await call("group_maintain", ["id": .string(id), "limit": 40]), result["changed"].bool == true { added = true }
         }
         // A device was just added somewhere: a new device (a paired watch) has more key packages
         // by the next minute, so every chat is checked again then instead of in 10 minutes.
@@ -1453,7 +1464,19 @@ public final class LiveSession {
 
     /// Core `chat_messages` rows → the session's messages. `fallback`: the author when a row names none.
     func liveMessages(_ list: [JSONValue], fallback: String) -> [LiveMessage] {
-        list.map { message -> LiveMessage in
+        Self.decode(list, fallback: fallback, account: status?.accountId, username: username, people: people)
+    }
+
+    private func decodeMessages(_ list: [JSONValue], fallback: String) async -> [LiveMessage] {
+        let account = status?.accountId, username = self.username, people = self.people
+        return await Task.detached(priority: .userInitiated) {
+            Self.decode(list, fallback: fallback, account: account, username: username, people: people)
+        }.value
+    }
+
+    private nonisolated static func decode(_ list: [JSONValue], fallback: String, account: String?, username: String?, people: [LivePerson]) -> [LiveMessage] {
+        func personId(_ id: String) -> String { id == account ? "me" : "acct:" + id }
+        return list.map { message -> LiveMessage in
             let sender = message["sender"].string ?? ""
             let authorId = message["sender_id"].text.map(personId)
                 ?? (sender == username ? "me" : people.first { $0.name == sender }?.id ?? fallback)
@@ -1487,7 +1510,7 @@ public final class LiveSession {
                                attachment: message["attachment"].text, system: system, media: media.isEmpty ? nil : media,
                                stickerId: message["sticker"]["id"].string,
                                ownSticker: Stickers.receivedSticker(message["sticker"]),
-                               call: CallRecord.received(message["call"], selfId: status?.accountId),
+                               call: CallRecord.received(message["call"], selfId: account),
                                callTranscript: CallTranscriptRecord.received(message["call_transcript"], personId: personId),
                                callSummary: CallSummaryRecord.received(message["call_summary"]),
                                messageSummary: MessageSummaryRecord.received(message["message_summary"]),
@@ -1496,7 +1519,55 @@ public final class LiveSession {
         }
     }
 
-    /// Loads a chat's messages (the full archive the first time).
+    /// Read and remember rows visited in the currently open conversation. The regular poll
+    /// keeps refreshing its tail while a reader is looking at earlier pages.
+    public func historyPage(_ id: String, before: String? = nil, after: String? = nil,
+                            around: String? = nil, pinned: Bool = false, unreadAfter: Int? = nil, limit: Int = 40) async throws -> [Message] {
+        guard let account = status?.accountId, let opened = chat(id), id == openChatId else { return [] }
+        let rows = try await client.cachedChatMessages(id, account: account, before: before, after: after, around: around, pinned: pinned, unreadAfter: unreadAfter, limit: limit)
+        let page = await decodeMessages(rows, fallback: opened.personIds.first ?? "")
+        guard !Task.isCancelled, account == status?.accountId, id == openChatId,
+              let index = chats.firstIndex(where: { $0.id == id }) else { return [] }
+        if !page.isEmpty {
+            for message in page { extraHistory[id, default: [:]][message.id] = message }
+            let refreshed = Set(page.map(\.id))
+            let merged = withHistory(chats[index].messages.filter { !refreshed.contains($0.id) }, in: id)
+            if merged != chats[index].messages { chats[index].messages = merged; onChange?() }
+        }
+        return page.map { $0.asMessage() }
+    }
+
+    public func retainHistory(_ ids: Set<String>, in chatID: String) {
+        guard let extra = extraHistory[chatID], let index = chats.firstIndex(where: { $0.id == chatID }) else { return }
+        let removed = Set(extra.keys.filter { !ids.contains($0) && extra[$0]?.details?.pinnedAt == nil })
+        guard !removed.isEmpty else { return }
+        let latest = Set(chats[index].messages.suffix(40).map(\.id))
+        extraHistory[chatID] = extra.filter { !removed.contains($0.key) }
+        chats[index].messages.removeAll { removed.contains($0.id) && !latest.contains($0.id) }
+        onChange?()
+    }
+
+    /// Playback continues with the next chronological page even after leaving the conversation.
+    public func playbackPage(_ id: String, after: String) async throws -> [Message] {
+        guard let account = status?.accountId, let opened = chat(id) else { return [] }
+        let rows = try await client.cachedChatMessages(id, account: account, after: after)
+        let page = await decodeMessages(rows, fallback: opened.personIds.first ?? "")
+        guard account == status?.accountId, !Task.isCancelled else { return [] }
+        return page.map { $0.asMessage() }
+    }
+
+    private func withHistory(_ tail: [LiveMessage], in id: String) -> [LiveMessage] {
+        guard var all = extraHistory[id], !all.isEmpty else { return tail }
+        for message in tail { all[message.id] = message }
+        return all.values.sorted {
+            let a = $0.details?.sequence ?? Int.max, b = $1.details?.sequence ?? Int.max
+            if a != b { return a < b }
+            if $0.createdAt != $1.createdAt { return $0.createdAt < $1.createdAt }
+            return $0.id < $1.id
+        }
+    }
+
+
     /// Notification taps can arrive before the list refresh or for a chat seen for the first time.
     /// Ask for that chat directly so it needn't wait for the rest of the list and its previews.
     public func readNotificationChat(_ id: String) async throws -> Bool {
@@ -1514,16 +1585,19 @@ public final class LiveSession {
 
     public func readChat(_ id: String) async throws {
         if phase == .starting { await start() }
-        guard let opened = chat(id), let account = status?.accountId, online else { return }
+        guard let opened = chat(id), let account = status?.accountId else { return }
         if !loadedChats.contains(id), !locallyReadChats.contains(id) {
             let opening = ContinuousClock.now
             if let local = try? await client.cachedChatMessages(id, account: account),
-               status?.accountId == account, online,
+               status?.accountId == account,
                !loadedChats.contains(id), !locallyReadChats.contains(id),
                let index = chats.firstIndex(where: { $0.id == id }) {
                 locallyReadChats.insert(id)
                 if !local.isEmpty {
-                    let shown = liveMessages(local, fallback: chats[index].personIds.first ?? "") + queuedMessages(id) + pendingMessages(id)
+                    let decoded = await decodeMessages(local, fallback: chats[index].personIds.first ?? "")
+                    guard status?.accountId == account, !loadedChats.contains(id),
+                          let index = chats.firstIndex(where: { $0.id == id }) else { return }
+                    let shown = withHistory(decoded, in: id) + queuedMessages(id) + pendingMessages(id)
                     chats[index].previewOnly = nil
                     chats[index].previewPending = nil
                     chats[index].messages = shown
@@ -1535,9 +1609,9 @@ public final class LiveSession {
         guard status?.accountId == account, online else { return }
         if Date().timeIntervalSince(chatMaintenance[id] ?? .distantPast) >= 30 {
             chatMaintenance[id] = Date()
-            _ = try? await call("group_maintain", ["id": .string(id)])
+            _ = try? await call("group_maintain", ["id": .string(id), "limit": 40])
             // A newly signed-in device reads a direct chat but sends only once it was added.
-            if opened.group == nil, let state = try? await call("chat_live_state", ["id": .string(id)]),
+            if opened.group == nil, let state = try? await call("chat_live_state", ["id": .string(id), "limit": 40]),
                let index = chats.firstIndex(where: { $0.id == id }) {
                 let enrolling: Bool? = state["live_state"].string == "device_enrollment_pending" ? true : nil
                 if chats[index].enrolling != enrolling { chats[index].enrolling = enrolling }
@@ -1545,15 +1619,15 @@ public final class LiveSession {
         }
         let list: [JSONValue]
         do {
-            list = try await call("chat_messages", ["id": .string(id), "archive": .bool(!loadedChats.contains(id))]).array ?? []
+            list = try await call("chat_messages", ["id": .string(id), "limit": 40]).array ?? []
         } catch let error as CoreError where opened.group != nil && error.raw.hasPrefix("404") {
             // Removed from the group (or it closed): the list refresh drops it and says so once.
             try await refreshChats()
             return
         }
-        guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
+        let messages = await decodeMessages(list, fallback: opened.personIds.first ?? "")
+        guard status?.accountId == account, let index = chats.firstIndex(where: { $0.id == id }) else { return }
         chatReadAt[id] = Date()
-        let messages = liveMessages(list, fallback: chats[index].personIds.first ?? "")
         // Disappearing messages: the chat's setting (first load, or after a new change line).
         let known = Set(chats[index].messages.map(\.id))
         let timerChanged = !loadedChats.contains(id)
@@ -1562,16 +1636,19 @@ public final class LiveSession {
         // Own messages on their way stay at the end until the server's copy (same id) is here,
         // which then takes their place (LiveSending.swift); texts waiting for this device to be
         // added follow (LiveEnrolment.swift).
+        if let cleared = messages.last(where: { $0.system?.type == .cleared })?.details?.sequence {
+            extraHistory[id] = extraHistory[id]?.filter { ($0.value.details?.sequence ?? 0) >= cleared }
+        }
         let arrived = Set(messages.map(\.id))
         pendingSends.removeAll { $0.chatId == id && arrived.contains($0.message.id) }
-        let shown = messages + queuedMessages(id) + pendingMessages(id)
+        let shown = withHistory(messages, in: id) + queuedMessages(id) + pendingMessages(id)
         if chats[index].previewOnly == true {
             // The cached last message gives way to the real history (never "new" messages).
             chats[index].previewOnly = nil
             chats[index].messages = []
         }
         if shown != chats[index].messages {
-            let fresh = shown.dropFirst(chats[index].messages.count)
+            let fresh = messages.filter { !known.contains($0.id) }
             chats[index].messages = shown
             // A rename, photo, membership or role change: refresh the group's details.
             if chats[index].group != nil, fresh.contains(where: { $0.system != nil }),
@@ -1591,7 +1668,7 @@ public final class LiveSession {
 
     /// The chat's setting from the core: `chat_disappearing` {chat} → {seconds, can_change}.
     public func readDisappearing(_ id: String) async throws {
-        let timer = try await call("chat_disappearing", ["chat": .string(id)])
+        let timer = try await call("chat_disappearing", ["chat": .string(id), "local": true])
         guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
         let seconds = timer["seconds"].int ?? 0
         let canChange = timer["can_change"].bool
@@ -1620,6 +1697,9 @@ public final class LiveSession {
                 DisappearingTimer.parseExpiry(message.expiresAt).map { $0 > now } ?? true
             }
             if kept.count != chats[index].messages.count {
+                let visible = Set(kept.map(\.id))
+                let id = chats[index].id
+                extraHistory[id] = extraHistory[id]?.filter { visible.contains($0.key) }
                 chats[index].messages = kept
                 changed = true
             }
@@ -2050,12 +2130,19 @@ public final class LiveSession {
             // "Clear chat" is for everyone in the chat, on all their devices (core op
             // `chat_clear`, docs/specs/chat-clear.md; web real.ts `chats.clear`).
             _ = try await call("chat_clear", ["id": .string(chatId)])
+            extraHistory[chatId] = nil
             try await readChat(chatId)
             onChange?()
             return
         }
         _ = try await call("chat_message_action", ["id": .string(chatId), "action": action.wire])
+        if case .hide(let ids) = action {
+            for id in ids { extraHistory[chatId]?[id] = nil }
+        }
         try await readChat(chatId)
+        if let id = action.wire["message"].text, extraHistory[chatId]?[id] != nil {
+            _ = try await historyPage(chatId, around: id, limit: 1)
+        }
         onChange?()
     }
 
@@ -2076,7 +2163,10 @@ public final class LiveSession {
             let action = ChatMessageAction.react(intent.message, intent.emoji, intent.active)
             _ = try await call("chat_message_action", ["id": .string(chatId), "action": action.wire])
             try Task.checkCancellation()
-            if status?.accountId == account { try await readChat(chatId) }
+            if status?.accountId == account {
+                if extraHistory[chatId]?[intent.message] != nil { _ = try await historyPage(chatId, around: intent.message, limit: 1) }
+                try await readChat(chatId)
+            }
         }
         reactionWrites[chatId] = (intent.id, task)
         onChange?()
@@ -2195,6 +2285,7 @@ public final class LiveSession {
         forgetInterests()
         loadedChats = []
         locallyReadChats = []
+        extraHistory = [:]
         chatMaintenance = [:]
         queuedSends = [:]
         pendingSends = []
