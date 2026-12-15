@@ -51,8 +51,9 @@ native model names. Native GGUF files are used by the native apps.
 Only weight requests go to the model host. Inference has no network interface or licence telemetry.
 The app shares accepted summaries through the existing end-to-end encrypted companion records.
 Prior Apple Intelligence summary notes and old list previews are invalidated locally. Clients hide
-legacy companions by their model field, preserving the original messages and transcripts. Existing
-encrypted history on other devices or in old backups cannot be globally rewritten from this client.
+legacy companions by their model field and remove them from the device journal on its next save,
+including when syncing or restoring old history. Original messages and transcripts remain readable.
+Old servers or backups can retain the original encrypted envelopes.
 
 The guard rejects outputs past the token limit, incomplete paragraphs, lists, more than two
 sentences, novel numeric expressions and, on Apple, detected language mismatches and unsupported

@@ -417,6 +417,11 @@ impl<T: Transport> Client<T> {
             payload.adapter
         };
         c.state = payload.state;
+        if let Some(history) = c.state["history"].as_object_mut() {
+            for chat in history.values_mut().filter_map(Value::as_array_mut) {
+                chat.retain(|message| !message_summaries::is_retired_summary(message));
+            }
+        }
         Ok(c)
     }
     pub fn persist(&mut self) -> Result<()> {
@@ -2148,6 +2153,9 @@ impl<T: Transport> Client<T> {
         )
     }
     pub fn remember_message(&mut self, chat_id: &str, message: Value) -> Result<()> {
+        if message_summaries::is_retired_summary(&message) {
+            return Ok(());
+        }
         // Deleted on one of this account's devices: never kept again.
         if message["sequence"]
             .as_u64()

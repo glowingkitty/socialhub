@@ -13,6 +13,14 @@ use crate::{Client, Transport};
 use anyhow::{ensure, Result};
 use serde_json::{json, Value};
 
+/// Retired Apple Intelligence output is never kept in a device journal.
+pub(crate) fn is_retired_summary(message: &Value) -> bool {
+    let body = &message["body"];
+    ["message_summary", "call_summary"]
+        .iter()
+        .any(|kind| body[*kind]["model"] == "apple")
+}
+
 /// Characters in one summary paragraph (1–3 sentences; a few hundred characters in practice).
 pub const MAX_MESSAGE_SUMMARY_CHARS: usize = 1_200;
 
@@ -73,6 +81,18 @@ impl<T: Transport> Client<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_legacy_companions_are_retired() {
+        for kind in ["message_summary", "call_summary"] {
+            let mut message = json!({"body": {"text": "AI summary"}});
+            assert!(!is_retired_summary(&message));
+            message["body"][kind] = json!({"model": "apple"});
+            assert!(is_retired_summary(&message));
+            message["body"][kind]["model"] = json!("gemma-4-e2b");
+            assert!(!is_retired_summary(&message));
+        }
+    }
 
     #[test]
     fn parts() {
