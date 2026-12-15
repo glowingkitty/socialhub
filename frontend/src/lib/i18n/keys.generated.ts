@@ -4724,6 +4724,10 @@ export interface MessageParams {
   "requests.blockedEmpty": undefined;
   "requests.blockedNote": undefined;
   "requests.blockedTitle": undefined;
+  "requests.catalogOptions": undefined;
+  "requests.catalogPhoto": { "title": string | number };
+  "requests.catalogRemoval": undefined;
+  "requests.catalogRemovalIntro": undefined;
   "requests.communityGuidelines": undefined;
   "requests.composerHint": { "name": string | number; "count": string | number };
   "requests.composerTextOnly": undefined;
@@ -4783,6 +4787,7 @@ export interface MessageParams {
   "requests.mrTitle": undefined;
   "requests.mrUnreadable": undefined;
   "requests.pendingSaysMet": { "count": number };
+  "requests.photoCredits": undefined;
   "requests.position": { "index": string | number; "count": string | number };
   "requests.privacyPolicy": undefined;
   "requests.rejectLabel": { "name": string | number };
@@ -4798,6 +4803,7 @@ export interface MessageParams {
   "requests.removalDanger": undefined;
   "requests.removalEmail": undefined;
   "requests.removalEmailHint": undefined;
+  "requests.removalEmailOptional": undefined;
   "requests.removalEmailed": undefined;
   "requests.removalFailed": undefined;
   "requests.removalGoodFaith": undefined;
@@ -4806,12 +4812,17 @@ export interface MessageParams {
   "requests.removalPublicNote": { "address": string | number };
   "requests.removalRateLimited": undefined;
   "requests.removalReasonChild": undefined;
+  "requests.removalReasonCopyright": undefined;
   "requests.removalReasonFake": undefined;
   "requests.removalReasonImpersonation": undefined;
   "requests.removalReasonIntimate": undefined;
   "requests.removalReasonLegend": undefined;
   "requests.removalReasonOther": undefined;
+  "requests.removalReasonOtherCatalog": undefined;
+  "requests.removalReasonOwner": undefined;
+  "requests.removalReasonPrivacy": undefined;
   "requests.removalReasonSextortion": undefined;
+  "requests.removalReasonWrong": undefined;
   "requests.removalReceivedBody": undefined;
   "requests.removalReceivedTitle": undefined;
   "requests.removalReference": { "id": string | number };
@@ -4822,6 +4833,7 @@ export interface MessageParams {
   "requests.removalSettingsLabel": undefined;
   "requests.removalWhy": undefined;
   "requests.removalWhyHint": undefined;
+  "requests.removePhoto": undefined;
   "requests.report": undefined;
   "requests.reported": undefined;
   "requests.requestSent": undefined;

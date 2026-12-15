@@ -1,3 +1,5 @@
+import CatalogRemoval from "#lib/components/CatalogRemoval";
+import SpacePhotos from "#lib/components/SpacePhotos";
 import SpaceComposer from "#lib/components/SpaceComposer";
 import { communityPlaces } from "#lib/community-places";
 import GatheringShare from "#lib/components/GatheringShare";
@@ -51,7 +53,7 @@ import { flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
 import type { EventItem, SpaceItem } from "#lib/types";
-import { avatarSrc, picturePlaceholder, pictureSrc } from "#lib/media";
+import { avatarSrc, mediaOff, picturePlaceholder, pictureSrc } from "#lib/media";
 import { gatheringEmptyText } from "#lib/empty-states";
 import { OfflineBanner } from "../components/OfflineBanner";
 import { connectivity, offlineFeed } from "../offline";
@@ -239,13 +241,14 @@ export default function SpacesPage({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  <img
+                  <SpacePhotos key={selected.id} title={selected.title} photos={mediaOff ? [] : selected.photos ?? []}
+                    fallback={<img
                       src={selected.image ? pictureSrc(`space/${selected.id}`, selected.image) : picturePlaceholder(`space/${selected.id}`)}
                       alt={selected.title}
                       className={["sc-spacespage", "hero"]
                         .filter(Boolean)
                         .join(" ")}
-                    />
+                    />} />
                   <h1 className={["sc-spacespage"].filter(Boolean).join(" ")}>
                     <Highlight text={selected.title} query={query} />
                   </h1>
@@ -299,6 +302,7 @@ export default function SpacesPage({
                         else toggleSpace(selected!.id);
                       }} />
                     {!selected.dummy && <GatheringShare kind="space" id={selected.id} round />}
+                    {!selected.dummy && <CatalogRemoval key={selected.id} target={{ kind: "space", id: selected.id }} />}
                     {selected.website && <GatheringAction icon="audience" label={t("spaces.website")} href={selected.website} />}
                     {selected.own && !sample && <GatheringAction icon="edit" label={t("spaces.editSpace")}
                       onClick={() => { state.editingSpace = selected!; }} />}

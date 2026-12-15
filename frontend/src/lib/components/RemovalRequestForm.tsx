@@ -7,22 +7,30 @@
  * Native: RemovalRequestForm.swift.
  */
 import { useId, useState } from "react";
-import type { RemovalReason, RemovalReceipt, RemovalRequest } from "#lib/backend/types";
+import type { CatalogRemovalReason, RemovalReason, RemovalReceipt, RemovalRequest, RemovalTarget } from "#lib/backend/types";
 import { REMOVAL_REASONS } from "#lib/report-reasons";
 import "./RemovalRequestForm.css";
 import { t, type PlainMessageKey } from "#lib/i18n";
 
 /** Shown labels of `REMOVAL_REASONS` (report-reasons.ts keeps canonical English). */
-const REASON_TEXT: Record<RemovalReason, PlainMessageKey> = {
+const REASON_TEXT: Record<RemovalRequest["reason"], PlainMessageKey> = {
   intimate_image: "requests.removalReasonIntimate",
   sextortion: "requests.removalReasonSextortion",
   fake_image: "requests.removalReasonFake",
   impersonation: "requests.removalReasonImpersonation",
   child_safety: "requests.removalReasonChild",
   illegal_content: "requests.removalReasonOther",
+  place_owner: "requests.removalReasonOwner",
+  wrong_information: "requests.removalReasonWrong",
+  privacy: "requests.removalReasonPrivacy",
+  image_copyright: "requests.removalReasonCopyright",
+  other: "requests.removalReasonOtherCatalog",
 };
 
+const CATALOG_REASONS: CatalogRemovalReason[] = ["place_owner", "wrong_information", "privacy", "image_copyright", "other"];
+
 interface Props {
+  target?: RemovalTarget;
   submit: (request: RemovalRequest) => Promise<RemovalReceipt>;
   /** Previews: start with this confirmation. */
   receipt?: RemovalReceipt;
@@ -52,9 +60,11 @@ export function RemovalRequestPage({ submit }: Pick<Props, "submit">) {
   );
 }
 
-export default function RemovalRequestForm({ submit, receipt: initial }: Props) {
+export default function RemovalRequestForm({ submit, target, receipt: initial }: Props) {
   const [about, setAbout] = useState("");
-  const [reason, setReason] = useState<RemovalReason | null>(null);
+  const onlyPhoto = target?.kind === "space_photo";
+  const reasons = target ? onlyPhoto ? ["image_copyright"] as const : CATALOG_REASONS : REMOVAL_REASONS.map(([value]) => value as RemovalReason);
+  const [reason, setReason] = useState<RemovalRequest["reason"] | null>(onlyPhoto ? "image_copyright" : null);
   const [explanation, setExplanation] = useState("");
   const [email, setEmail] = useState("");
   const [goodFaith, setGoodFaith] = useState(false);
@@ -62,7 +72,8 @@ export default function RemovalRequestForm({ submit, receipt: initial }: Props) 
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<RemovalReceipt | null>(initial ?? null);
   const ids = useId();
-  const ready = !!about.trim() && !!reason && !!explanation.trim() && /\S+@\S+\.\S+/.test(email.trim()) && goodFaith;
+  const ready = (!!target || !!about.trim()) && !!reason && !!explanation.trim()
+    && ((!!target && !email.trim()) || /\S+@\S+\.\S+/.test(email.trim())) && goodFaith;
 
   if (receipt) {
     return (
@@ -71,16 +82,16 @@ export default function RemovalRequestForm({ submit, receipt: initial }: Props) 
           <h2>{t("requests.removalReceivedTitle")}</h2>
           <p>{t("requests.removalReceivedBody")}</p>
           <p className="removal-reference">{t("requests.removalReferenceLabel")} <span data-reference>{receipt.id}</span></p>
-          <p className="removal-hint">{t("requests.removalEmailed")}</p>
+          {(!target || email) && <p className="removal-hint">{t("requests.removalEmailed")}</p>}
         </div>
-        <button type="button" className="button" onClick={() => {
+        {!target && <button type="button" className="button" onClick={() => {
           setReceipt(null);
           setAbout("");
           setReason(null);
           setExplanation("");
           setGoodFaith(false);
           setError("");
-        }}>{t("requests.removalAnother")}</button>
+        }}>{t("requests.removalAnother")}</button>}
       </section>
     );
   }
@@ -92,23 +103,23 @@ export default function RemovalRequestForm({ submit, receipt: initial }: Props) 
       setSending(true);
       setError("");
       try {
-        setReceipt(await submit({ about: about.trim(), reason, explanation: explanation.trim(), email: email.trim(), goodFaith }));
+        setReceipt(await submit({ about: about.trim(), target, reason, explanation: explanation.trim(), email: email.trim(), goodFaith }));
       } catch (problem) {
         setError(failure(problem));
       } finally {
         setSending(false);
       }
     }}>
-      <p className="removal-intro">{t("requests.removalIntro")}</p>
-      <p className="removal-hint">{t("requests.removalDanger")}</p>
+      <p className="removal-intro">{t(target ? "requests.catalogRemovalIntro" : "requests.removalIntro")}</p>
+      {!target && <><p className="removal-hint">{t("requests.removalDanger")}</p>
       <label className="removal-field">
         {t("requests.removalAbout")}
         <span className="removal-hint" id={`${ids}-about`}>{t("requests.removalAboutHint")}</span>
         <textarea rows={2} maxLength={2000} value={about} aria-describedby={`${ids}-about`} onChange={(event) => setAbout(event.currentTarget.value)} />
-      </label>
+      </label></>}
       <fieldset className="removal-reasons">
         <legend>{t("requests.removalReasonLegend")}</legend>
-        {REMOVAL_REASONS.map(([value]) => (
+        {reasons.map((value) => (
           <label key={value} className="removal-reason" data-reason={value}>
             <input type="radio" name={`${ids}-reason`} value={value} checked={reason === value} onChange={() => setReason(value)} />
             {t(REASON_TEXT[value])}
@@ -121,7 +132,7 @@ export default function RemovalRequestForm({ submit, receipt: initial }: Props) 
         <textarea rows={4} maxLength={4000} value={explanation} aria-describedby={`${ids}-why`} onChange={(event) => setExplanation(event.currentTarget.value)} />
       </label>
       <label className="removal-field">
-        {t("requests.removalEmail")}
+        {t(target ? "requests.removalEmailOptional" : "requests.removalEmail")}
         <span className="removal-hint" id={`${ids}-email`}>{t("requests.removalEmailHint")}</span>
         <input type="email" autoComplete="email" maxLength={254} value={email} aria-describedby={`${ids}-email`} onChange={(event) => setEmail(event.currentTarget.value)} />
       </label>

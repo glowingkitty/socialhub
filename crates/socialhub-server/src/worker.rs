@@ -232,6 +232,9 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     if let Err(error) = crate::diagnostic_reports::maintain(state).await {
         eprintln!("diagnostics maintenance: {}", error.detail);
     }
+    if let Err(error) = crate::notices::notify_catalog_reviews(state).await {
+        eprintln!("catalog removal notification: {}", error.detail);
+    }
     let picture_sizes =
         crate::profile_image_backfill::run(state, crate::profile_image_backfill::BATCH).await?;
     Ok(

@@ -45,7 +45,7 @@ async fn space_communities(
         "SELECT COALESCE(jsonb_agg(jsonb_build_object('id', c.id, 'title', c.title, 'description', c.description, 'official', l.official)
              ORDER BY lower(c.title), c.id) FILTER (WHERE c.id IS NOT NULL), '[]'::jsonb)
          FROM spaces s LEFT JOIN community_spaces l ON l.space_id=s.id AND l.approved
-         LEFT JOIN communities c ON c.id=l.community_id WHERE s.id=$1 GROUP BY s.id",
+         LEFT JOIN communities c ON c.id=l.community_id WHERE s.id=$1 AND s.hidden_at IS NULL GROUP BY s.id",
     )
     .bind(id)
     .fetch_optional(&s.pool)
@@ -353,7 +353,7 @@ async fn list_spaces(s: AppState, account_id: Option<&str>, q: SpaceQuery) -> Re
     // Equirectangular distance is enough to order places around a city; without a point the
     // newest first, as before.
     let query = format!("{SPACE_SELECT}
-        WHERE ($2::text IS NULL OR lower(s.city)=lower($2) OR EXISTS(
+        WHERE s.hidden_at IS NULL AND ($2::text IS NULL OR lower(s.city)=lower($2) OR EXISTS(
              SELECT 1 FROM community_meeting_places p WHERE p.community_id=s.id AND lower(p.city)=lower($2)))
         ORDER BY own DESC, CASE WHEN $4::float8 IS NULL THEN NULL ELSE
             (SELECT min(power(p.lat_e6/1e6-$4, 2) + power((p.lon_e6/1e6-$5)*cos(radians($4)), 2))
@@ -371,7 +371,7 @@ async fn list_spaces(s: AppState, account_id: Option<&str>, q: SpaceQuery) -> Re
     ))
 }
 
-const SPACE_SELECT: &str = "SELECT s.*, COALESCE(s.owner_id=$1, false) AS own,
+const SPACE_SELECT: &str = "SELECT s.*, space_photo_list(s.id) AS photos, COALESCE(s.owner_id=$1, false) AS own,
         (SELECT count(*) FROM space_saves v WHERE v.space_id=s.id) AS saves,
         EXISTS(SELECT 1 FROM space_saves v WHERE v.space_id=s.id AND v.account_id=$1) AS saved,
         COALESCE((SELECT jsonb_agg(jsonb_build_object('id',p.place_key,'address',p.address,'city',p.city,
@@ -418,6 +418,7 @@ fn space_view(r: &sqlx::postgres::PgRow) -> Value {
             source
         }),
         "meeting_places": r.get::<Value,_>("meeting_places"),
+        "photos": r.get::<Value,_>("photos"),
         "website": r.get::<Option<String>,_>("website"),
         "country": r.get::<Option<String>,_>("country"),
     })
@@ -430,16 +431,18 @@ async fn save(
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
     opaque_id(&id)?;
-    let done = sqlx::query("INSERT INTO space_saves(space_id,account_id) SELECT id,$2 FROM spaces WHERE id=$1 ON CONFLICT DO NOTHING")
+    let done = sqlx::query("INSERT INTO space_saves(space_id,account_id) SELECT id,$2 FROM spaces WHERE id=$1 AND hidden_at IS NULL ON CONFLICT DO NOTHING")
         .bind(&id)
         .bind(&a.id)
         .execute(&s.pool)
         .await?;
     if done.rows_affected() == 0 {
-        let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM spaces WHERE id=$1)")
-            .bind(&id)
-            .fetch_one(&s.pool)
-            .await?;
+        let exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM spaces WHERE id=$1 AND hidden_at IS NULL)",
+        )
+        .bind(&id)
+        .fetch_one(&s.pool)
+        .await?;
         if !exists {
             return Err(ApiError::unavailable());
         }

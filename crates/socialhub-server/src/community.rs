@@ -735,7 +735,7 @@ async fn community_links(
     };
     let rows: Vec<Value> = sqlx::query_scalar(
         "SELECT jsonb_build_object('id',s.id,'title',s.title,'approved',l.approved,'official',l.official)
-         FROM community_spaces l JOIN spaces s ON s.id=l.space_id
+         FROM community_spaces l JOIN spaces s ON s.id=l.space_id AND s.hidden_at IS NULL
          WHERE l.community_id=$1 AND (l.approved OR $2) ORDER BY lower(s.title),s.id",
     )
     .bind(&id)

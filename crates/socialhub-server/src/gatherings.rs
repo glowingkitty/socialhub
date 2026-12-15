@@ -546,14 +546,14 @@ pub(crate) async fn extend_view(
     if p.kind != "event" {
         return Ok(());
     }
-    let space_id: Option<String> =
-        sqlx::query_scalar("SELECT space_id FROM event_index WHERE post_id=$1")
+    let linked: Option<(String, Value)> =
+        sqlx::query_as("SELECT space_id,space_photo_list(space_id,1) FROM event_index WHERE post_id=$1 AND space_id IS NOT NULL")
             .bind(&p.id)
             .fetch_optional(&mut *c)
-            .await?
-            .flatten();
-    if let Some(space_id) = space_id {
+            .await?;
+    if let Some((space_id, photos)) = linked {
         view["space_id"] = json!(space_id);
+        view["space_photos"] = photos;
     }
     let row: Option<SettingsRow> = sqlx::query_as(
         "SELECT approval,answers_required,place::jsonb,area_lat_e6,area_lon_e6,area_radius_m FROM event_settings WHERE post_id=$1",
@@ -1295,7 +1295,8 @@ async fn events(
         AND (p.status IN('published','development_fixture') OR (p.author_id=$1 AND p.status IN('pending_moderation','held','restricted','removed')))
         AND {VISIBLE}
         AND (p.visibility='private' OR i.ends_at>now())
-        AND ($4::text IS NULL OR (i.space_id=$4 AND p.status IN('published','development_fixture')))
+        AND ($4::text IS NULL OR (i.space_id=$4 AND p.status IN('published','development_fixture')
+             AND EXISTS (SELECT 1 FROM spaces WHERE id=$4 AND hidden_at IS NULL)))
         AND ($3::text[] IS NULL OR (p.visibility='public' AND i.interests && $3))
         AND NOT EXISTS(SELECT 1 FROM post_hides x WHERE x.account_id=$1 AND x.post_id=p.id)
         ORDER BY i.starts_at NULLS LAST, p.sequence DESC LIMIT $2"
@@ -1344,12 +1345,12 @@ async fn public_events(
             .collect::<Vec<_>>()
     });
     let mut conn = s.pool.acquire().await?;
-    let rows: Vec<(String, String, String, Value, Option<String>)> = sqlx::query_as(
-        "SELECT p.id,p.author_id,a.username,p.payload,i.space_id FROM posts p
+    let rows: Vec<(String, String, String, Value, Option<String>, Value)> = sqlx::query_as(
+        "SELECT p.id,p.author_id,a.username,p.payload,i.space_id,space_photo_list(i.space_id,1) FROM posts p
          JOIN event_index i ON i.post_id=p.id JOIN accounts a ON a.id=p.author_id
          WHERE p.kind='event' AND p.parent_id IS NULL AND p.visibility='public' AND p.status='published'
            AND i.ends_at>now() AND a.username IS NOT NULL AND NOT a.synthetic AND ($2::text[] IS NULL OR i.interests && $2)
-           AND ($3::text IS NULL OR i.space_id=$3)
+           AND ($3::text IS NULL OR (i.space_id=$3 AND EXISTS (SELECT 1 FROM spaces WHERE id=$3 AND hidden_at IS NULL)))
          ORDER BY i.starts_at, p.sequence DESC LIMIT $1",
     ).bind(q.limit).bind(tags.as_deref()).bind(&q.space).fetch_all(&mut *conn).await?;
     let ids = rows.iter().map(|row| row.0.clone()).collect::<Vec<_>>();
@@ -1359,7 +1360,7 @@ async fn public_events(
         crate::community_catalog::events(&mut conn, q.limit, tags.as_deref(), q.space.as_deref())
             .await?;
     Ok(Json(
-        json!({"events":rows.into_iter().map(|(id, author_id, author, mut item, space_id)| {
+        json!({"events":rows.into_iter().map(|(id, author_id, author, mut item, space_id, photos)| {
         // Expose only the variant name, never the media manifest or its keys.
         let media = &item["media"][0];
         let image = |manifest: &Value| manifest["mime"].as_str().is_some_and(|mime| mime.starts_with("image/"));
@@ -1372,7 +1373,7 @@ async fn public_events(
         // A place only attendees see: the payload holds its digest, the view the area circle.
         let area = areas.remove(&id);
         json!({"id":id,"author_id":author_id,"author":author,"item":item,"rsvp":rsvp,"area":area,
-            "body_access":"available","visibility":"public","card_cover":card_cover,"space_id":space_id})
+            "body_access":"available","visibility":"public","card_cover":card_cover,"space_id":space_id,"space_photos":photos})
     }).collect::<Vec<_>>(), "community_events": listings}),
     ))
 }

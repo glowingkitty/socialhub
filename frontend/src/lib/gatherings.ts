@@ -181,6 +181,7 @@ export interface CoreItemView {
   audience_kind?: "met" | "close" | "invited" | null;
   item?: (EventBody & ProjectBody & Record<string, unknown>) | null;
   space_id?: string | null;
+  space_photos?: import("./types").SpacePhoto[] | null;
   card_cover?: "thumb" | "poster" | "full" | null;
   media?: { index: number; mime: string; size: number; preview: boolean; feed?: boolean; poster?: boolean }[] | null;
   labels?: { index: number; ai: boolean }[] | null;
@@ -229,6 +230,7 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, perso
     hostId: hostPerson,
     host: own || view.listing_source ? undefined : view.author,
     spaceId: view.space_id ?? "",
+    photos: view.space_photos ?? undefined,
     image: "",
     category: "",
     attendees: [],

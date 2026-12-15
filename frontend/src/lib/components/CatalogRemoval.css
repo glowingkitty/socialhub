@@ -1,0 +1,19 @@
+.catalog-removal-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  color: var(--ink);
+  background: var(--surface);
+}
+.catalog-removal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.catalog-removal-header h2 { font-size: 1.125rem; margin: 0; }
+.catalog-removal-row { display: inline-flex; align-items: center; gap: .5rem; }

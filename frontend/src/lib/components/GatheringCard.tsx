@@ -9,12 +9,13 @@ import { useStore } from "#lib/store";
 import "./GatheringCard.css";
 import type { EventItem, SpaceItem } from "#lib/types";
 import { personById } from "#lib/demo";
-import { avatarSrc, picturePlaceholder, pictureSrc } from "#lib/media";
+import { avatarSrc, mediaOff, picturePlaceholder, pictureSrc } from "#lib/media";
 import { API_URL } from "#lib/backend/mode";
 import { postMedia } from "#lib/demo-post-store";
 import MediaBadges from "./MediaBadges";
 import type { Post } from "#lib/types";
 import { t } from "#lib/i18n";
+import { spacePhotoUrl } from "./SpacePhotos";
 interface Props {
   kind: "event" | "space";
   item: EventItem | SpaceItem;
@@ -40,7 +41,9 @@ export default function GatheringCard(props: Props) {
     ? `${API_URL}/public/map-images/${kind}/${encodeURIComponent(item.id)}`
     : undefined;
   const [failedSources, setFailedSources] = useState<string[]>([]);
-  const source = [cover, snapshot].find((url) => url && !failedSources.includes(url));
+  const photo = !mediaOff ? item.photos?.[0] : undefined;
+  const photoSrc = photo && spacePhotoUrl(photo);
+  const source = [cover, photoSrc, snapshot].find((url) => url && !failedSources.includes(url));
   const showSnapshot = !!source && source === snapshot;
   const details = [...new Set([isEvent(item) ? item.venue : item.city, item.address, item.description,
     item.host, item.hostId ? personById(item.hostId).name : undefined, item.listingSource?.name])]
@@ -74,6 +77,7 @@ export default function GatheringCard(props: Props) {
             onError={() => { if (source) setFailedSources((failed) => [...failed, source]); }}
             data-component="GatheringCard"
           />
+          {photo && source === photoSrc && <span className="gathering-map-credit">{photo.attribution}</span>}
           {showSnapshot ? <span className="gathering-map-credit">{/* i18n-ignore: map attribution */}© OpenStreetMap</span> : null}
           {isEvent(item) && item.ai && cover && source === cover ? <MediaBadges ai compact /> : null}
           {isEvent(item) && item.going ? (

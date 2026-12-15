@@ -151,31 +151,44 @@ async fn create(
     Ok(Json(json!({"id": report.id})))
 }
 
+pub(crate) fn private_discord_url(config: Option<&str>) -> Option<reqwest::Url> {
+    let mut url = reqwest::Url::parse(config?).ok()?;
+    if url.scheme() != "https"
+        || url.host_str() != Some("discord.com")
+        || !url.path().starts_with("/api/webhooks/")
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return None;
+    }
+    url.query_pairs_mut().clear().append_pair("wait", "true");
+    Some(url)
+}
+
+pub(crate) async fn send_discord(url: reqwest::Url, message: &str) -> bool {
+    let Ok(client) = crate::http::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+    else {
+        return false;
+    };
+    client
+        .post(url)
+        .json(&json!({"content":message,"allowed_mentions":{"parse":[]}}))
+        .send()
+        .await
+        .is_ok_and(|response| response.status().is_success())
+}
+
 pub async fn maintain(state: &AppState) -> Result<()> {
     sqlx::query("DELETE FROM diagnostic_reports WHERE received_at < now() - interval '90 days'")
         .execute(&state.pool)
         .await?;
-    let Some(mut url) = state
-        .settings
-        .diagnostic_discord_webhook
-        .as_deref()
-        .and_then(|url| reqwest::Url::parse(url).ok())
-        .filter(|url| {
-            url.scheme() == "https"
-                && url.host_str() == Some("discord.com")
-                && url.path().starts_with("/api/webhooks/")
-                && url.username().is_empty()
-                && url.password().is_none()
-        })
+    let Some(url) = private_discord_url(state.settings.diagnostic_discord_webhook.as_deref())
     else {
         return Ok(());
     };
-    url.query_pairs_mut().clear().append_pair("wait", "true");
-    let client = crate::http::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(std::time::Duration::from_secs(5))
-        .build()
-        .map_err(|_| ApiError::new(500, "diagnostic_discord_unavailable"))?;
     // Hold only this row across the bounded webhook request. Another worker skips it.
     let mut tx = state.pool.begin().await?;
     let id: Option<String> = sqlx::query_scalar(
@@ -185,15 +198,7 @@ pub async fn maintain(state: &AppState) -> Result<()> {
     .fetch_optional(&mut *tx)
     .await?;
     if let Some(id) = id {
-        let delivered = client
-            .post(url)
-            .json(&json!({
-                "content": "A new problem report is available.",
-                "allowed_mentions": {"parse": []},
-            }))
-            .send()
-            .await
-            .is_ok_and(|response| response.status().is_success());
+        let delivered = send_discord(url, "A new problem report is available.").await;
         let statement = if delivered {
             "UPDATE diagnostic_reports SET notified_at=now() WHERE id=$1::text::uuid"
         } else {

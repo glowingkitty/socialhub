@@ -1,3 +1,7 @@
+import CatalogRemoval from "#lib/components/CatalogRemoval";
+import SpacePhotos from "#lib/components/SpacePhotos";
+import { mediaOff } from "#lib/media";
+import { API_URL } from "#lib/backend/mode";
 import { congressEvents } from "#lib/conference-schedule";
 import EventSchedule from "#lib/components/EventSchedule";
 import GatheringAction from "#lib/components/GatheringAction";
@@ -108,6 +112,9 @@ export default function EventsPage({
     : [];
   const familiar = selected ? (selected.rsvp ? selected.rsvp.connectionsGoing.map((p) => p.id) : selected.attendees) : [];
   const cover = selected ? (selected.cover ? postMedia({ id: selected.id } as Post)[0]?.feed : selected.image ? pictureSrc(`event/${selected.id}`, selected.image) : undefined) : undefined;
+  const spacePhotos = mediaOff ? [] : selected?.photos ?? [];
+  const snapshot = selected?.live && selected.audience === "public" && selected.latitude !== undefined && selected.longitude !== undefined
+    ? `${API_URL}/public/map-images/event/${encodeURIComponent(selected.id)}` : undefined;
   const parent = panel ? new URLSearchParams(location.search).getAll("from").at(-1) : undefined;
   const parentQuery = parent?.startsWith("profile:") ? profileViewsOf(parent.slice("profile:".length)).events.query : undefined;
   const query = profileView?.query ?? parentQuery ?? ui.search;
@@ -249,7 +256,7 @@ export default function EventsPage({
                   .join(" ")}
               >
                 <div
-                  className={["sc-eventspage", "overview", cover ? "" : "no-hero"]
+                  className={["sc-eventspage", "overview", cover || spacePhotos.length || snapshot ? "" : "no-hero"]
                     .filter(Boolean)
                     .join(" ")}
                 >
@@ -264,7 +271,12 @@ export default function EventsPage({
                     />
                     <MediaBadges ai={selected.ai} />
                     </span>
-                  ) : null}
+                  ) : <SpacePhotos key={selected.id} title={selected.title} photos={spacePhotos}
+                    fallback={snapshot && <span className="event-cover">
+                      <img className="sc-eventspage hero" src={snapshot} alt={t("places.mapOfLocation")}
+                        onError={event => { event.currentTarget.hidden = true; }} />
+                      <span className="gathering-map-credit">© OpenStreetMap</span>
+                    </span>} />}
                   <h1 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     <Highlight text={selected.title} query={query} />
                   </h1>
@@ -328,6 +340,7 @@ export default function EventsPage({
                         href={mapsHref({ label: selected.address, ...gatheringPoint(selected) })} />
                     )}
                     {!fillerSelected && <EventCalendar event={selected} sample={sample} />}
+                    {!fillerSelected && <CatalogRemoval key={selected.id} target={{ kind: "event", id: selected.id }} />}
                   </div>
                   {fillerSelected ? <DummyHint>{FILLER_HINT.event}</DummyHint> : null}
                   {!selected.listingSource ? <AudienceBadge event={selected} /> : null}

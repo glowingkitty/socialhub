@@ -36,16 +36,18 @@ pub(crate) fn router() -> Router<AppState> {
 async fn point(s: &AppState, kind: Kind, id: &str) -> Result<(i64, i64, bool)> {
     let point = match kind {
         Kind::Space => {
-            sqlx::query_as("SELECT lat_e6, lon_e6, false FROM spaces WHERE id=$1")
-                .bind(id)
-                .fetch_optional(&s.pool)
-                .await?
+            sqlx::query_as(
+                "SELECT lat_e6, lon_e6, false FROM spaces WHERE id=$1 AND hidden_at IS NULL",
+            )
+            .bind(id)
+            .fetch_optional(&s.pool)
+            .await?
         }
         Kind::Event if community_catalog::is_event_id(id) => {
             sqlx::query_as(
                 "SELECT (payload->'place'->>'lat_e6')::bigint,
                         (payload->'place'->>'lon_e6')::bigint, false
-                 FROM community_events WHERE id=$1
+                 FROM community_events WHERE id=$1 AND hidden_at IS NULL
                    AND payload->'place'->>'visibility' IS DISTINCT FROM 'attendees'",
             )
             .bind(id)

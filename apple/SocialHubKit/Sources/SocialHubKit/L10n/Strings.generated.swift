@@ -9463,6 +9463,14 @@ extension L10n {
         public static var blockedNote: String { L10n.string("requests.blockedNote", "They can’t message you, call you or send you a request, and they aren’t told that you blocked them.") }
         /// Blocked people
         public static var blockedTitle: String { L10n.string("requests.blockedTitle", "Blocked people") }
+        /// Options
+        public static var catalogOptions: String { L10n.string("requests.catalogOptions", "Options") }
+        /// Photo of {title}
+        public static func catalogPhoto(title: String) -> String { L10n.format("requests.catalogPhoto", "Photo of %1$@", [L10n.Arg.string(title)]) }
+        /// Request removal
+        public static var catalogRemoval: String { L10n.string("requests.catalogRemoval", "Request removal") }
+        /// A person will review your request. The listing stays visible during review.
+        public static var catalogRemovalIntro: String { L10n.string("requests.catalogRemovalIntro", "A person will review your request. The listing stays visible during review.") }
         /// Community Guidelines
         public static var communityGuidelines: String { L10n.string("requests.communityGuidelines", "Community Guidelines") }
         /// {name} hasn’t met you yet: your first message goes as a request (text only, up to {count} characters).
@@ -9581,6 +9589,8 @@ extension L10n {
         public static var mrUnreadable: String { L10n.string("requests.mrUnreadable", "This message couldn’t be opened on this device.") }
         /// {count, plural, one {# person says you’ve met} other {# people say you’ve met}}
         public static func pendingSaysMet(count: Int) -> String { L10n.plural("requests.pendingSaysMet", count: count, english: L10n.Forms(one: "%1$lld person says you’ve met", other: "%1$lld people say you’ve met"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Photo credits
+        public static var photoCredits: String { L10n.string("requests.photoCredits", "Photo credits") }
         /// {index} of {count}
         public static func position(index: String, count: String) -> String { L10n.format("requests.position", "%1$@ of %2$@", [L10n.Arg.string(index), L10n.Arg.string(count)]) }
         /// Privacy Policy
@@ -9611,6 +9621,8 @@ extension L10n {
         public static var removalEmail: String { L10n.string("requests.removalEmail", "Your email") }
         /// We use it only to confirm we received your request and to answer you.
         public static var removalEmailHint: String { L10n.string("requests.removalEmailHint", "We use it only to confirm we received your request and to answer you.") }
+        /// Contact email (optional)
+        public static var removalEmailOptional: String { L10n.string("requests.removalEmailOptional", "Contact email (optional)") }
         /// We also sent this confirmation to your email address.
         public static var removalEmailed: String { L10n.string("requests.removalEmailed", "We also sent this confirmation to your email address.") }
         /// Couldn’t send the request. Try again.
@@ -9627,6 +9639,8 @@ extension L10n {
         public static var removalRateLimited: String { L10n.string("requests.removalRateLimited", "You sent many requests recently. Try again later.") }
         /// Child safety
         public static var removalReasonChild: String { L10n.string("requests.removalReasonChild", "Child safety") }
+        /// Copyright of an image
+        public static var removalReasonCopyright: String { L10n.string("requests.removalReasonCopyright", "Copyright of an image") }
         /// Fake or AI image of me
         public static var removalReasonFake: String { L10n.string("requests.removalReasonFake", "Fake or AI image of me") }
         /// Impersonation
@@ -9637,8 +9651,16 @@ extension L10n {
         public static var removalReasonLegend: String { L10n.string("requests.removalReasonLegend", "Why should it be removed?") }
         /// Other illegal content
         public static var removalReasonOther: String { L10n.string("requests.removalReasonOther", "Other illegal content") }
+        /// Other
+        public static var removalReasonOtherCatalog: String { L10n.string("requests.removalReasonOtherCatalog", "Other") }
+        /// I run or own this place
+        public static var removalReasonOwner: String { L10n.string("requests.removalReasonOwner", "I run or own this place") }
+        /// Privacy
+        public static var removalReasonPrivacy: String { L10n.string("requests.removalReasonPrivacy", "Privacy") }
         /// Threatening to share intimate images (sextortion)
         public static var removalReasonSextortion: String { L10n.string("requests.removalReasonSextortion", "Threatening to share intimate images (sextortion)") }
+        /// Wrong information
+        public static var removalReasonWrong: String { L10n.string("requests.removalReasonWrong", "Wrong information") }
         /// A person will review it and answer you by email.
         public static var removalReceivedBody: String { L10n.string("requests.removalReceivedBody", "A person will review it and answer you by email.") }
         /// We received your request
@@ -9659,6 +9681,8 @@ extension L10n {
         public static var removalWhy: String { L10n.string("requests.removalWhy", "Explain why") }
         /// What it shows and why it is illegal or harms you. Don’t attach the image.
         public static var removalWhyHint: String { L10n.string("requests.removalWhyHint", "What it shows and why it is illegal or harms you. Don’t attach the image.") }
+        /// Request image removal
+        public static var removePhoto: String { L10n.string("requests.removePhoto", "Request image removal") }
         /// Report
         public static var report: String { L10n.string("requests.report", "Report") }
         /// Thanks for reporting. A person will look at it.

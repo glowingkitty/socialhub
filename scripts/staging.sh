@@ -20,13 +20,14 @@ case "${2:-}" in
   # Free an open-beta slot from a dead synthetic test/check account (never a real person's).
   erase-test-account) command=(run --rm --no-deps server erase-test-account "${@:3}") ;;
   sweep-test-accounts) command=(run --rm --no-deps server sweep-test-accounts "${@:3}") ;;
+  space-photo-import) command=(run --rm -T --no-deps server space-photo-import) ;;
   catalog-import) command=(run --rm -T --no-deps server catalog-import) ;;
   # Operator check after an APNs change: the test push to one account's Apple devices.
   push-test) command=(run --rm --no-deps server push-test "${@:3}") ;;
   community-cloud-costs) command=(run --rm -T --no-deps server community-cloud-costs "${@:3}") ;;
   # Paid plans: create/update the Stripe sandbox catalog and check the webhook endpoint.
   billing-setup) command=(run --rm -T --no-deps server billing-setup "${@:3}") ;;
-  *) echo "usage: scripts/staging.sh CONFIG check|up|build|migrate|deploy|signup-access|erase-test-account|sweep-test-accounts|catalog-import|push-test|community-cloud-costs|billing-setup" >&2; exit 2 ;;
+  *) echo "usage: scripts/staging.sh CONFIG check|up|build|migrate|deploy|signup-access|erase-test-account|sweep-test-accounts|catalog-import|space-photo-import|push-test|community-cloud-costs|billing-setup" >&2; exit 2 ;;
 esac
 token_file="${SOCIALHUB_VAULT_TOKEN_FILE:?set SOCIALHUB_VAULT_TOKEN_FILE to a scoped Vault token file}"
 vault_container="${SOCIALHUB_VAULT_CONTAINER:-vault}"
@@ -67,6 +68,7 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
     ({
       SOCIALHUB_ADMIN_EMAIL: "admin_email",
       SOCIALHUB_DIAGNOSTIC_DISCORD_WEBHOOK: "diagnostic_discord_webhook",
+      SOCIALHUB_CATALOG_REMOVAL_DISCORD_WEBHOOK: "catalog_removal_discord_webhook",
       SOCIALHUB_TYPESAFE_API_KEY: "typesafe_api_key",
       SOCIALHUB_SIGHTENGINE_API_USER: "sightengine_api_user",
       SOCIALHUB_SIGHTENGINE_API_SECRET: "sightengine_api_secret",

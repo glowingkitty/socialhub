@@ -41,7 +41,7 @@ import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, C
 import type { EventAttendee, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
-import type { EventItem, ListingSource, Project, SpaceItem } from "../types";
+import type { EventItem, ListingSource, Project, SpaceItem, SpacePhoto } from "../types";
 import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } from "../gatherings";
 import { createMediaUploads } from "./post-uploads";
 import { createSyncedDrafts } from "./post-drafts-real";
@@ -994,6 +994,7 @@ type SpaceRow = {
   id: string; title: string; category: string; description: string; address: string | null;
   hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
   listing_source?: ListingSource | null; website?: string | null; own?: boolean;
+  photos?: SpacePhoto[];
   meeting_places?: { id: string; address: string; city: string | null; latitude: number | null; longitude: number | null }[];
 };
 function toSpace(space: SpaceRow): SpaceItem {
@@ -1005,6 +1006,7 @@ function toSpace(space: SpaceRow): SpaceItem {
     interests: fromWire({ ids: space.interests }),
     listingSource: space.listing_source ?? undefined,
     website: space.website ?? undefined,
+    photos: space.photos,
     meetingPlaces: space.meeting_places?.map(({ id, address, city, latitude, longitude }) => ({
       id, address, city: city ?? undefined, latitude: latitude ?? undefined, longitude: longitude ?? undefined,
     })),
@@ -2789,8 +2791,10 @@ const realBackend: Backend = {
   profileBackgrounds,
   interests,
   checkUsername: (name) => core<{ valid: boolean; available: boolean; suggestions: string[] }>("username_check", { username: name }),
-  removalRequest: ({ about, reason, explanation, email, goodFaith }) =>
-    core<RemovalReceipt>("removal_request", { about, reason, explanation, email, good_faith: goodFaith }),
+  removalRequest: ({ about, target, reason, explanation, email, goodFaith }) =>
+    core<RemovalReceipt>(target ? "catalog_removal_request" : "removal_request", {
+      about, target, reason, explanation, email, good_faith: goodFaith,
+    }),
   canSearchPeople: () => session.phase === "signed_in" && session.peopleSearchAllowed,
   async searchPeople(query) {
     if (!realBackend.canSearchPeople?.()) return [];

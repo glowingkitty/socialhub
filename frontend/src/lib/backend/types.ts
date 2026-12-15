@@ -380,10 +380,13 @@ export type ReportCategory = "harassment" | "hate" | "violence" | "sexual" | "sp
 /** What a removal request (DSA Art. 16 notice, open to anyone) can be about. */
 export type RemovalReason = "sextortion" | "intimate_image" | "fake_image" | "impersonation" | "child_safety" | "illegal_content";
 /** A removal request from anyone, signed in or not (`removal_request` in the core). */
+export type CatalogRemovalReason = "place_owner" | "wrong_information" | "privacy" | "image_copyright" | "other";
+export interface RemovalTarget { kind: "space" | "event" | "space_photo"; id: string }
 export interface RemovalRequest {
   /** A link to the content, or where it is. */
   about: string;
-  reason: RemovalReason;
+  target?: RemovalTarget;
+  reason: RemovalReason | CatalogRemovalReason;
   explanation: string;
   /** Used only to confirm receipt and to answer. */
   email: string;

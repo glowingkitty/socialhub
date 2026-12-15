@@ -2935,6 +2935,10 @@ impl<T: Transport + Clone> Session<T> {
                 arg(args, "email")?,
                 args["good_faith"] == true,
             )?,
+            "catalog_removal_request" => self.client.post_json("/notices", json!({
+                "target": args["target"], "reason": arg(args,"reason")?,
+                "explanation": arg(args,"explanation")?, "email": args["email"], "good_faith": args["good_faith"],
+            }))?,
             // The reporter disagrees with the answer: a person reviews the report.
             "report_human_review" => {
                 let (id, note) = (arg(args, "id")?, args["note"].as_str().unwrap_or(""));

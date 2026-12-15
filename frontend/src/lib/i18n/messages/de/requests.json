@@ -135,5 +135,17 @@
   "metAt": "Getroffen: {place}",
   "followUpLabel": "{name} blockieren oder melden",
   "followUpHint": "Auch blockieren oder melden?",
-  "stackSwipeHint": "Nach rechts wischen zum Annehmen, nach links zum Ablehnen."
+  "stackSwipeHint": "Nach rechts wischen zum Annehmen, nach links zum Ablehnen.",
+  "catalogOptions": "Optionen",
+  "catalogRemoval": "Entfernung beantragen",
+  "removePhoto": "Entfernung des Bildes beantragen",
+  "photoCredits": "Bildnachweis",
+  "catalogPhoto": "Foto von {title}",
+  "removalReasonOwner": "Ich betreibe oder besitze diesen Ort",
+  "removalReasonWrong": "Falsche Informationen",
+  "removalReasonPrivacy": "Privatsphäre",
+  "removalReasonCopyright": "Urheberrecht an einem Bild",
+  "removalReasonOtherCatalog": "Sonstiges",
+  "removalEmailOptional": "Kontakt-E-Mail (optional)",
+  "catalogRemovalIntro": "Eine Person prüft deinen Antrag. Der Eintrag bleibt während der Prüfung sichtbar."
 }

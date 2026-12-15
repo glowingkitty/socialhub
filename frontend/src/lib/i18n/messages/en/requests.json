@@ -135,5 +135,17 @@
   "metAt": "Met at {place}",
   "followUpLabel": "Block or report {name}",
   "followUpHint": "Also block or report them?",
-  "stackSwipeHint": "Swipe right to accept, left to decline."
+  "stackSwipeHint": "Swipe right to accept, left to decline.",
+  "catalogOptions": "Options",
+  "catalogRemoval": "Request removal",
+  "removePhoto": "Request image removal",
+  "photoCredits": "Photo credits",
+  "catalogPhoto": "Photo of {title}",
+  "removalReasonOwner": "I run or own this place",
+  "removalReasonWrong": "Wrong information",
+  "removalReasonPrivacy": "Privacy",
+  "removalReasonCopyright": "Copyright of an image",
+  "removalReasonOtherCatalog": "Other",
+  "removalEmailOptional": "Contact email (optional)",
+  "catalogRemovalIntro": "A person will review your request. The listing stays visible during review."
 }

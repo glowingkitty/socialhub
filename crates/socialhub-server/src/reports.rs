@@ -1161,7 +1161,7 @@ pub async fn decide(state: &AppState, id: &str, action: &str, note: &str) -> any
         }
         return Ok(changed);
     }
-    // A removal notice (DSA Art. 16): the person acts on what it points at separately.
+    // A structured listing notice acts on its target in the same transaction.
     if let Some(changed) = crate::notices::decide(state, id, action, note).await? {
         return Ok(changed);
     }

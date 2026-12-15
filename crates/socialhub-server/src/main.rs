@@ -20,6 +20,8 @@ enum Command {
     Migrate,
     /// Publish or update sourced public listings from a JSON manifest on standard input.
     CatalogImport,
+    /// Import one reviewed photo with attribution and base64-encoded bytes from standard input.
+    SpacePhotoImport,
     /// Manage signup access on this server's database.
     SignupAccess {
         #[command(subcommand)]
@@ -431,6 +433,15 @@ async fn main() -> anyhow::Result<()> {
             let (spaces, events) =
                 socialhub_server::community_catalog::import(&state.pool, &manifest).await?;
             println!("Published {spaces} community spaces and {events} community events");
+        }
+        Command::SpacePhotoImport => {
+            use std::io::Read;
+            let mut manifest = Vec::new();
+            std::io::stdin()
+                .take(socialhub_server::space_photos::MAX_IMPORT_BYTES + 1)
+                .read_to_end(&mut manifest)?;
+            socialhub_server::space_photos::import(&state, &manifest).await?;
+            println!("Space photograph imported");
         }
         Command::SignupAccess { action } => signup_access(&state, action).await?,
         Command::EraseTestAccount { account, dry_run } => {

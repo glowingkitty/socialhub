@@ -1,0 +1,12 @@
+.space-photos {
+  width: 100%;
+  display: flex;
+  align-items: start;
+  gap: .5rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+.space-photos figure { margin: 0; flex: 0 0 100%; min-width: 0; scroll-snap-align: start; }
+.space-photos img { display: block; width: 100%; max-height: 23rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 1rem; }
+.space-photos figcaption { text-align: start; padding: .5rem; font-size: .875rem; overflow-wrap: anywhere; }
+.space-photos summary { cursor: pointer; }

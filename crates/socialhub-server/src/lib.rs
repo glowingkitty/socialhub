@@ -68,6 +68,7 @@ pub mod security;
 mod share_links;
 pub mod signup_access;
 pub mod social;
+pub mod space_photos;
 pub mod spaces;
 pub mod state;
 pub mod storage;
@@ -129,6 +130,7 @@ pub fn app(state: AppState) -> Router {
         .merge(profile_pictures::router())
         .merge(interests::router())
         .merge(spaces::router())
+        .merge(space_photos::router())
         .merge(chat::router())
         .merge(relay::router())
         .merge(group_links::router())

@@ -34,6 +34,21 @@ pub const REASONS: [&str; 6] = [
 /// flood someone else's inbox.
 const CONFIRMATIONS_PER_ADDRESS: Window = Window::new(None, None, Some(3));
 
+const CATALOG_REASONS: [&str; 5] = [
+    "place_owner",
+    "wrong_information",
+    "privacy",
+    "image_copyright",
+    "other",
+];
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoticeTarget {
+    kind: String,
+    id: String,
+}
+
 pub fn router() -> Router<AppState> {
     Router::new().route("/notices", post(create))
 }
@@ -42,11 +57,13 @@ pub fn router() -> Router<AppState> {
 #[serde(deny_unknown_fields)]
 struct NoticeCreate {
     /// A link to the content or a description of where it is.
+    #[serde(default)]
     about: String,
+    target: Option<NoticeTarget>,
     reason: String,
     explanation: String,
-    /// Required; used only to confirm receipt and to answer.
-    email: String,
+    /// Required for the general notice form; optional for a specific listing.
+    email: Option<String>,
     /// "I believe in good faith that the information in this request is accurate and complete."
     good_faith: bool,
     /// The sender's language for the answer and the emails (else `Accept-Language`).
@@ -65,18 +82,31 @@ async fn create(
     ApiJson(d): ApiJson<NoticeCreate>,
 ) -> Result<Json<Value>> {
     let lang = crate::i18n::request_language(d.language.as_deref(), &h);
-    let about = d.about.trim();
+    let about = d
+        .target
+        .as_ref()
+        .map(|target| format!("{}/{}", target.kind, target.id));
+    let about = about.as_deref().unwrap_or_else(|| d.about.trim());
     let explanation = d.explanation.trim();
-    let email = d.email.trim();
+    let email = d
+        .email
+        .as_deref()
+        .map(str::trim)
+        .filter(|email| !email.is_empty());
+    let reasons_valid = match d.target.as_ref() {
+        Some(target) if target.kind == "space_photo" => d.reason == "image_copyright",
+        Some(_) => CATALOG_REASONS.contains(&d.reason.as_str()),
+        None => REASONS.contains(&d.reason.as_str()),
+    };
     if about.is_empty()
         || about.chars().count() > 2000
         || explanation.is_empty()
         || explanation.chars().count() > 4000
-        || !REASONS.contains(&d.reason.as_str())
+        || !reasons_valid
     {
         return Err(ApiError::invalid("invalid_notice"));
     }
-    if !valid_email(email) {
+    if email.is_some_and(|email| !valid_email(email)) || (d.target.is_none() && email.is_none()) {
         return Err(ApiError::invalid("invalid_email"));
     }
     if !d.good_faith {
@@ -92,9 +122,14 @@ async fn create(
         "notice_rate_limited",
     )
     .await?;
+    let revision = match &d.target {
+        Some(target) => visible_target(&s, &h, target).await?,
+        None => None,
+    };
     let id = uuid::Uuid::new_v4().to_string();
     sqlx::query(
-        "INSERT INTO removal_notices(id,about,reason,explanation,email,language)VALUES($1,$2,$3,$4,$5,$6)",
+        "INSERT INTO removal_notices(id,about,reason,explanation,email,language,target_kind,target_id,target_revision)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
     )
     .bind(&id)
     .bind(about)
@@ -102,15 +137,100 @@ async fn create(
     .bind(explanation)
     .bind(email)
     .bind(lang)
+    .bind(d.target.as_ref().map(|target| &target.kind))
+    .bind(d.target.as_ref().map(|target| &target.id))
+    .bind(revision)
     .execute(&s.pool)
     .await?;
     notify_admin(&s, &id, &d.reason, about).await;
-    confirm(&s, lang, &id, email).await;
+    if let Some(email) = email {
+        confirm(&s, lang, &id, email).await;
+    }
     Ok(Json(json!({
         "id": id,
         "status": "received",
         "message": crate::i18n::t(lang, "server.noticeReceived", &[("id", &id)]),
     })))
+}
+
+async fn visible_target(s: &AppState, h: &HeaderMap, target: &NoticeTarget) -> Result<Option<i32>> {
+    if target.kind != "event" || !crate::community_catalog::is_event_id(&target.id) {
+        crate::security::opaque_id(&target.id)?;
+    }
+    let sql = match target.kind.as_str() {
+        "space" => "SELECT EXISTS(SELECT 1 FROM spaces WHERE id=$1 AND hidden_at IS NULL)",
+        "space_photo" => {
+            "SELECT EXISTS(SELECT 1 FROM space_photos p JOIN spaces s ON s.id=p.space_id
+                           WHERE p.id=$1 AND p.hidden_at IS NULL AND s.hidden_at IS NULL)"
+        }
+        "event" if crate::community_catalog::is_event_id(&target.id) => {
+            "SELECT EXISTS(SELECT 1 FROM community_events WHERE id=$1 AND hidden_at IS NULL)"
+        }
+        "event" => {
+            let reader = if h.contains_key(axum::http::header::AUTHORIZATION) {
+                Some(crate::security::current(s, h).await?.id)
+            } else {
+                None
+            };
+            let mut connection = s.pool.acquire().await?;
+            let post = crate::social::fetch_post(&mut connection, &target.id)
+                .await?
+                .filter(|post| post.kind == "event" && crate::social::published(post))
+                .ok_or_else(ApiError::unavailable)?;
+            let visible = match reader {
+                Some(reader) => crate::social::body(&mut connection, &post, &reader).await?,
+                None => post.visibility == "public" && post.status == "published",
+            };
+            return if visible {
+                Ok(Some(post.revision))
+            } else {
+                Err(ApiError::unavailable())
+            };
+        }
+        _ => return Err(ApiError::invalid("invalid_notice")),
+    };
+    if !sqlx::query_scalar::<_, bool>(sql)
+        .bind(&target.id)
+        .fetch_one(&s.pool)
+        .await?
+    {
+        return Err(ApiError::unavailable());
+    }
+    Ok(None)
+}
+
+/// A durable retry queue. The private channel receives only a notice reference.
+pub async fn notify_catalog_reviews(state: &AppState) -> Result<()> {
+    let Some(url) = crate::diagnostic_reports::private_discord_url(
+        state.settings.catalog_removal_discord_webhook.as_deref(),
+    ) else {
+        return Ok(());
+    };
+    let mut tx = state.pool.begin().await?;
+    let id: Option<String> = sqlx::query_scalar(
+        "SELECT id FROM removal_notices WHERE target_kind IS NOT NULL AND status='open'
+         AND discord_notified_at IS NULL AND discord_notify_after <= now()
+         ORDER BY discord_notify_after, id LIMIT 1 FOR UPDATE SKIP LOCKED",
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+    if let Some(id) = id {
+        let delivered = crate::diagnostic_reports::send_discord(
+            url,
+            &format!("A listing removal request needs review. Reference: {id}"),
+        )
+        .await;
+        sqlx::query(if delivered {
+            "UPDATE removal_notices SET discord_notified_at=now() WHERE id=$1"
+        } else {
+            "UPDATE removal_notices SET discord_notify_after=now()+interval '5 minutes' WHERE id=$1"
+        })
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
 }
 
 /// True the first time `key` is seen today (a Dragonfly key that lasts a day). Without
@@ -216,7 +336,7 @@ async fn send(s: &AppState, to: &str, subject: &str, body: &str, extra: Value) {
 
 /// Open removal requests for the moderation queue (priority reasons marked `priority`).
 pub async fn open(state: &AppState) -> anyhow::Result<Vec<Value>> {
-    Ok(sqlx::query_scalar("SELECT json_build_object('kind','notice','priority',reason<>'illegal_content','id',id,'about',about,'reason',reason,'explanation',explanation,'email',email,'created_at',created_at) FROM removal_notices WHERE status='open' ORDER BY created_at")
+    Ok(sqlx::query_scalar("SELECT json_build_object('kind','notice','priority',CASE WHEN target_kind IS NULL THEN reason<>'illegal_content' ELSE reason IN('privacy','image_copyright') END,'id',id,'about',about,'reason',reason,'explanation',explanation,'email',email,'created_at',created_at,'target_kind',target_kind,'target_id',target_id,'target_revision',target_revision) FROM removal_notices WHERE status='open' ORDER BY created_at")
         .fetch_all(&state.pool)
         .await?)
 }
@@ -235,14 +355,67 @@ pub async fn decide(
     } else {
         "dismissed"
     };
-    let row: Option<(String, Option<String>)> = sqlx::query_as("UPDATE removal_notices SET status=$2,decision=$3,decided_at=now() WHERE id=$1 AND status='open' RETURNING email, language")
+    let mut tx = state.pool.begin().await?;
+    let row: Option<(
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<i32>,
+    )> = sqlx::query_as(
+        "SELECT email,language,target_kind,target_id,target_revision
+                       FROM removal_notices WHERE id=$1 AND status='open' FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some((email, language, kind, target, revision)) = row else {
+        return Ok(None);
+    };
+    if action == "remove" {
+        if let (Some(kind), Some(target)) = (kind.as_deref(), target.as_deref()) {
+            let sql = match kind {
+                "space" => "UPDATE spaces SET hidden_at=coalesce(hidden_at,now()) WHERE id=$1",
+                "space_photo" => {
+                    "UPDATE space_photos SET hidden_at=coalesce(hidden_at,now()) WHERE id=$1"
+                }
+                "event" if crate::community_catalog::is_event_id(target) => {
+                    "UPDATE community_events SET hidden_at=coalesce(hidden_at,now()) WHERE id=$1"
+                }
+                "event" => {
+                    let why = if note.is_empty() {
+                        "A reviewer removed this event."
+                    } else {
+                        note
+                    };
+                    let result = sqlx::query("UPDATE posts SET status='removed',moderation=$3
+                        WHERE id=$1 AND kind='event' AND revision=$2 AND status IN ('published','development_fixture','removed')")
+                        .bind(target).bind(revision).bind(json!({
+                            "outcome":"removed","category":"other","reason":why,"automated":false,
+                            "statement":crate::strikes::statement(crate::i18n::DEFAULT,"removed","other",why,false,Some(target))
+                        })).execute(&mut *tx).await?;
+                    anyhow::ensure!(
+                        result.rows_affected() != 0,
+                        "event changed after the request"
+                    );
+                    ""
+                }
+                _ => anyhow::bail!("invalid removal target"),
+            };
+            if !sql.is_empty() {
+                sqlx::query(sql).bind(target).execute(&mut *tx).await?;
+            }
+        }
+    }
+    sqlx::query("UPDATE removal_notices SET status=$2,decision=$3,decided_at=now() WHERE id=$1")
         .bind(id)
         .bind(status)
         .bind(json!({"action":action,"note":note,"by":"person"}))
-        .fetch_optional(&state.pool)
+        .execute(&mut *tx)
         .await?;
-    let Some((email, language)) = row else {
-        return Ok(None);
+    tx.commit().await?;
+    let Some(email) = email else {
+        return Ok(Some(json!({"notice":id,"status":status})));
     };
     let lang = crate::i18n::normalize(language.as_deref().unwrap_or(""));
     let product = [("product", state.settings.product_name.as_str())];

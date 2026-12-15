@@ -83352,6 +83352,74 @@
         }
       }
     },
+    "requests.catalogOptions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optionen"
+          }
+        }
+      }
+    },
+    "requests.catalogPhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo of %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto von %1$@"
+          }
+        }
+      }
+    },
+    "requests.catalogRemoval": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request removal"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernung beantragen"
+          }
+        }
+      }
+    },
+    "requests.catalogRemovalIntro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A person will review your request. The listing stays visible during review."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Person prüft deinen Antrag. Der Eintrag bleibt während der Prüfung sichtbar."
+          }
+        }
+      }
+    },
     "requests.communityGuidelines": {
       "extractionState": "manual",
       "localizations": {
@@ -84385,6 +84453,23 @@
         }
       }
     },
+    "requests.photoCredits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo credits"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildnachweis"
+          }
+        }
+      }
+    },
     "requests.position": {
       "extractionState": "manual",
       "localizations": {
@@ -84640,6 +84725,23 @@
         }
       }
     },
+    "requests.removalEmailOptional": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact email (optional)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt-E-Mail (optional)"
+          }
+        }
+      }
+    },
     "requests.removalEmailed": {
       "extractionState": "manual",
       "localizations": {
@@ -84779,6 +84881,23 @@
         }
       }
     },
+    "requests.removalReasonCopyright": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copyright of an image"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Urheberrecht an einem Bild"
+          }
+        }
+      }
+    },
     "requests.removalReasonFake": {
       "extractionState": "manual",
       "localizations": {
@@ -84864,6 +84983,57 @@
         }
       }
     },
+    "requests.removalReasonOtherCatalog": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonstiges"
+          }
+        }
+      }
+    },
+    "requests.removalReasonOwner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I run or own this place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich betreibe oder besitze diesen Ort"
+          }
+        }
+      }
+    },
+    "requests.removalReasonPrivacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privatsphäre"
+          }
+        }
+      }
+    },
     "requests.removalReasonSextortion": {
       "extractionState": "manual",
       "localizations": {
@@ -84877,6 +85047,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Drohung, intime Bilder zu teilen (Sextortion)"
+          }
+        }
+      }
+    },
+    "requests.removalReasonWrong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrong information"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falsche Informationen"
           }
         }
       }
@@ -85048,6 +85235,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Was es zeigt und warum es illegal ist oder dir schadet. Häng das Bild nicht an."
+          }
+        }
+      }
+    },
+    "requests.removePhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request image removal"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernung des Bildes beantragen"
           }
         }
       }

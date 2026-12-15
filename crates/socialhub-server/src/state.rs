@@ -40,6 +40,7 @@ pub struct Settings {
     pub identifier_key: Option<String>,
     /// Dedicated private Discord webhook for content-free problem-report alerts.
     pub diagnostic_discord_webhook: Option<String>,
+    pub catalog_removal_discord_webhook: Option<String>,
     /// Hex-encoded 32-byte VOPRF seed. The evaluator is unavailable when unset.
     pub contact_discovery_seed: Option<String>,
     /// Development snapshot of boxed contacts and a separate blind permit seed.
@@ -138,6 +139,7 @@ impl Default for Settings {
             authenticator_key: None,
             identifier_key: None,
             diagnostic_discord_webhook: None,
+            catalog_removal_discord_webhook: None,
             contact_discovery_seed: None,
             contact_discovery_snapshot: None,
             contact_discovery_permit_seed: None,

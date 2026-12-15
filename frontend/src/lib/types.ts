@@ -81,7 +81,17 @@ export interface EventBody { parent_event_id?: string; title: string; text: stri
 /** A community listing's source; open-directory listings also name the licence and every
  * contributing source (docs/reports/community-spaces-europe.md). */
 export interface ListingSource { name: string; url: string; licence?: string; sources?: { name: string; url: string; licence: string }[]; }
-export interface EventItem { parentEventId?: string; live?: boolean; /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; startsAt?: string; externalUrl?: string; listingSource?: ListingSource; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number;
+export interface SpacePhoto {
+  id: string;
+  space_id: string;
+  source_url: string;
+  author: string;
+  licence: string;
+  licence_url?: string | null;
+  attribution: string;
+}
+
+export interface EventItem { photos?: SpacePhoto[]; parentEventId?: string; live?: boolean; /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; startsAt?: string; externalUrl?: string; listingSource?: ListingSource; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number;
   /** Real or composed events (not the sample fixtures): the stored body, for detail and editing. */
   body?: EventBody; endsAt?: string; audience?: ItemAudience; invitees?: string[]; rsvp?: EventRsvp; own?: boolean; revision?: number;
   /** The address is shown only to people who signed up and this reader doesn't see it: the map shows `area` instead. */
@@ -97,6 +107,7 @@ export interface CommunityPlace {
 }
 
 export interface SpaceItem {
+  photos?: SpacePhoto[];
   own?: boolean;
   meetingPlaces?: CommunityPlace[];
 
