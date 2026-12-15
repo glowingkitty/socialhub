@@ -5,6 +5,7 @@ export default async function (page, { checkpoint, caption }) {
   const space = page.getByRole("region", { name: "Space details" });
   await expect(space.getByRole("link", { name: "Navigate" }).locator("svg")).toBeVisible();
   await expect(space.getByRole("button", { name: "Share", exact: true })).toHaveCount(1);
+  await expect(space.getByRole("tablist", { name: "Spaces" })).toHaveAttribute("data-fit-tabs", "true");
   caption("The Space detail shows icon actions beneath the cover and name.");
   await checkpoint("space");
   await space.getByRole("tab", { name: "Events", exact: true }).click();

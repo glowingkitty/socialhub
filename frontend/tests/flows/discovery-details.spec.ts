@@ -8,7 +8,15 @@ test("Space and Event use icon actions and the Space uses profile sections", asy
   await expect(space.getByRole("button", { name: "Save", exact: true }).locator("svg")).toBeVisible();
   await expect(page.getByRole("button", { name: "Share profile", exact: true })).toHaveCount(0);
   await expect(space.getByRole("button", { name: "Share", exact: true })).toHaveCount(1);
-  await space.getByRole("tab", { name: "Events", exact: true }).click();
+  const tabList = space.getByRole("tablist", { name: "Spaces" });
+  await expect(tabList).toHaveAttribute("data-fit-tabs", "true");
+  for (const name of ["About", "Events", "Communities"]) {
+    const tab = await tabList.getByRole("tab", { name, exact: true }).boundingBox();
+    const list = await tabList.boundingBox();
+    expect(tab!.x).toBeGreaterThanOrEqual(list!.x);
+    expect(tab!.x + tab!.width).toBeLessThanOrEqual(list!.x + list!.width);
+  }
+  await tabList.getByRole("tab", { name: "Events", exact: true }).click();
   await space.getByRole("button", { name: "Neurodivergent Crafting Night", exact: true }).click();
   const event = page.getByRole("region", { name: "Event details" });
   await expect(event.locator(".gathering-action-row").getByRole("button", { name: "Add to calendar" }).locator("svg")).toBeVisible();

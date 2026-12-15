@@ -1,10 +1,15 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  // Exercise the real map and marker layers without waiting on the public tile server.
+  await page.route("https://tile.openstreetmap.org/**", route => route.abort());
+});
+
 test("co-located events open in chronological order while the map stays mounted", async ({ page }) => {
   await page.addInitScript(() => window.addEventListener("preview-map-select", event => {
     document.body.dataset.selectedPreviewItem = (event as CustomEvent<string>).detail;
   }));
-  await page.goto("/dev/preview/CommunityMap?chrome=0&variant=stacked");
+  await page.goto("/dev/preview/CommunityMap?chrome=0&variant=stacked", { waitUntil: "domcontentloaded" });
   const cluster = page.getByRole("button", { name: "2 events", exact: true });
   await cluster.click();
   const sheet = page.getByRole("dialog", { name: "2 events" });
@@ -25,7 +30,7 @@ test("co-located events open in chronological order while the map stays mounted"
 });
 
 test("a cluster zooms when its markers can separate", async ({ page }) => {
-  await page.goto("/dev/preview/CommunityMap?chrome=0&variant=separable");
+  await page.goto("/dev/preview/CommunityMap?chrome=0&variant=separable", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "2 events here. Zoom in", exact: true }).click();
   await expect(page.getByRole("button", { name: "View Morning repair on events map" })).toBeVisible();
   await expect(page.getByRole("button", { name: "View Evening repair on events map" })).toBeVisible();
@@ -37,7 +42,7 @@ test("co-located spaces and people open the same map list", async ({ page }) => 
     ["/dev/preview/CommunityMap?chrome=0&variant=stackedSpaces", "2 spaces", "2 spaces", ["Makers studio", "Repair studio"]],
     ["/dev/preview/PeopleMap?chrome=0&variant=stacked", "2 people here. View people", "View people", ["Ada", "Robin"]],
   ] as const) {
-    await page.goto(url);
+    await page.goto(url, { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: marker, exact: true }).click();
     const sheet = page.getByRole("dialog", { name: heading, exact: true });
     for (const entry of entries) await expect(sheet.getByRole("button", { name: new RegExp(entry) })).toBeVisible();
