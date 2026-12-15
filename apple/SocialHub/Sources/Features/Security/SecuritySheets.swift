@@ -18,6 +18,11 @@ struct SecuritySheetLayer: View {
         case .signOut(let device): SignOutDeviceSheet(device: device, close: close)
         case .signOutOthers: SignOutDeviceSheet(device: nil, close: close)
         case .changePassword: ChangePasswordSheet(close: close)
+        case .authenticatorReset(let email):
+            CompactSheet(label: L10n.Onboarding.resetWithAuthenticator, maxWidth: 480, onClose: close) {
+                Text(L10n.Onboarding.resetWithAuthenticator).accessibilityAddTraits(.isHeader)
+                LiveRecoverForm(initialEmail: email, done: close, back: close, authenticatorOnly: true)
+            }
         case .backupReplace: BackupCodesSheet(codes: nil, close: close)
         case .backupCodes(let codes): BackupCodesSheet(codes: codes, close: close)
         case .passkey(let key, let label, let rename):

@@ -351,6 +351,15 @@ extension LiveSession {
         return RecoveredAccount(recoveryKey: result["recovery_key"].string ?? "", status: CoreStatus(result))
     }
 
+    public func recoverWithAuthenticator(verificationId: String, code: String, authenticatorCode: String,
+                                         password: String) async throws {
+        let result = try await call("recover_authenticator", [
+            "verification_id": .string(verificationId), "code": .string(code),
+            "authenticator_code": .string(authenticatorCode), "password": .string(password),
+        ])
+        adopt(CoreStatus(result))
+    }
+
     public func recoverWithPasskey(email: String, verificationId: String, code: String,
                                    password: String, authorizer: PasskeyAuthorizer) async throws -> RecoveredAccount {
         let start = try await call("recover_passkey_options", [

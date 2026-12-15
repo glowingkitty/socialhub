@@ -31,6 +31,7 @@ enum SecuritySheetKind: Equatable, Identifiable {
     case signOut(SecurityDevice)
     case signOutOthers
     case changePassword
+    case authenticatorReset(String)
     case backupReplace
     case backupCodes([String])
     case passkey(SecurityPasskey, label: String, rename: Bool)
@@ -48,6 +49,7 @@ enum SecuritySheetKind: Equatable, Identifiable {
         case .signOut(let device): "sign-out-\(device.id)" // i18n-ignore: id
         case .signOutOthers: "sign-out-others"
         case .changePassword: "change-password"
+        case .authenticatorReset: "authenticator-reset"
         case .backupReplace: "backup-replace"
         case .backupCodes: "backup-codes"
         case .passkey(let key, _, let rename): "\(key.id)-\(rename)" // i18n-ignore: sheet identity

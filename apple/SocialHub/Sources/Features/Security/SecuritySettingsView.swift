@@ -153,6 +153,13 @@ struct SecuritySettingsView: View {
                 Task { if let message = await model.runSecurity(.addPasskey) { model.notify(message) } }
             }
             .accessibilityIdentifier("security-add-passkey")
+            if model.securityAccount != nil, let protection, protection.authenticatorEnrolled,
+               let email = protection.email {
+                MenuRow(title: L10n.Onboarding.resetWithAuthenticator, trailing: "") {
+                    model.securitySheet = .authenticatorReset(email)
+                }
+                .accessibilityIdentifier("security-authenticator-reset")
+            }
             ForEach(Array(passkeys.enumerated()), id: \.element.id) { index, key in
                 let label = key.name ?? L10n.Settings.passkeyDefault(number: String(index + 1))
                 VStack(alignment: .leading, spacing: 6) {

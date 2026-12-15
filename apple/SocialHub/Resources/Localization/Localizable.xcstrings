@@ -61178,6 +61178,23 @@
         }
       }
     },
+    "onboarding.recoverLinkedDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On a device that’s still signed in, or after linking a new device, choose Reset with authenticator in Security settings. You’ll need an email code and a code from your authenticator app."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle auf einem noch angemeldeten oder gerade verknüpften Gerät in den Sicherheitseinstellungen „Mit Authenticator zurücksetzen“. Du brauchst einen E-Mail-Code und einen Code aus deiner Authenticator-App."
+          }
+        }
+      }
+    },
     "onboarding.recoverTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -61327,6 +61344,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kontaktanfrage an %1$@ gesendet."
+          }
+        }
+      }
+    },
+    "onboarding.resetWithAuthenticator": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset with authenticator"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Authenticator zurücksetzen"
           }
         }
       }

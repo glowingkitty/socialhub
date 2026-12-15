@@ -156,6 +156,21 @@ final class AccountProtectionTests: XCTestCase {
         XCTAssertEqual(live.phase, .signedIn)
     }
 
+    func testBackupCodesAndAuthenticatorResetUseTheSharedCore() async throws {
+        let bridge = FakeBridge()
+        let live = session(bridge)
+        try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        let remaining = try await live.backupCodeCount()
+        XCTAssertEqual(remaining, 2)
+        let codes = try await live.replaceBackupCodes()
+        XCTAssertEqual(codes, ["B-TEST-0001", "B-TEST-0002"])
+        try await live.recoverWithAuthenticator(verificationId: "rv1", code: "123456",
+                                                authenticatorCode: "654321", password: "a different password")
+        XCTAssertEqual(bridge.args(of: "recover_authenticator"),
+                       ["verification_id": "rv1", "code": "123456", "authenticator_code": "654321",
+                        "password": "a different password"])
+    }
+
     func testProtectionOpsShapeTheArguments() async throws {
         let bridge = FakeBridge()
         let live = session(bridge)

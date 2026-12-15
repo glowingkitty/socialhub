@@ -6926,6 +6926,8 @@ extension L10n {
         public static func recoverCodeSent(email: String) -> String { L10n.format("onboarding.recoverCodeSent", "If %1$@ has an account, we sent a 6-digit code.", [L10n.Arg.string(email)]) }
         /// We’ll email you a code. To restore encrypted history you’ll also need your saved recovery key, a backup code, or a passkey that can unlock your keys. If you have none of these, try a device that’s still signed in.
         public static var recoverIntro: String { L10n.string("onboarding.recoverIntro", "We’ll email you a code. To restore encrypted history you’ll also need your saved recovery key, a backup code, or a passkey that can unlock your keys. If you have none of these, try a device that’s still signed in.") }
+        /// On a device that’s still signed in, or after linking a new device, choose Reset with authenticator in Security settings. You’ll need an email code and a code from your authenticator app.
+        public static var recoverLinkedDevice: String { L10n.string("onboarding.recoverLinkedDevice", "On a device that’s still signed in, or after linking a new device, choose Reset with authenticator in Security settings. You’ll need an email code and a code from your authenticator app.") }
         /// Recover your account
         public static var recoverTitle: String { L10n.string("onboarding.recoverTitle", "Recover your account") }
         /// Reset with a passkey
@@ -6944,6 +6946,8 @@ extension L10n {
         public static var repeatNewPassword: String { L10n.string("onboarding.repeatNewPassword", "Repeat new password") }
         /// Connection request sent to {username}.
         public static func requestSent(username: String) -> String { L10n.format("onboarding.requestSent", "Connection request sent to %1$@.", [L10n.Arg.string(username)]) }
+        /// Reset with authenticator
+        public static var resetWithAuthenticator: String { L10n.string("onboarding.resetWithAuthenticator", "Reset with authenticator") }
         /// Review device
         public static var reviewDevice: String { L10n.string("onboarding.reviewDevice", "Review device") }
         /// Send code

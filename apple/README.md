@@ -202,6 +202,17 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+### Password recovery and security settings
+
+- Web and Apple share the Rust reset grants and key wrapping. Apple uses
+  AuthenticationServices for the passkey prompt and the native pasteboard for the copy action.
+  The recommendation appears inside a chat and uses the same server-side claim as the web.
+- `AccountProtectionTests`, `ProtectAccountUITests` and `SecuritySettingsUITests` cover recovery
+  and factor management. The matching web reference states are defined in
+  `frontend/scripts/apple-reference.mjs`. Physical-device PRF compatibility and live email
+  delivery require running the same flow against staging.
+
+
 - Voice messages and read-aloud keep playing app-wide (Marco, 15 Dec 2026): `ChatScreen` no longer
   stops `VoicePlaybackModel.shared` or `ReadAloudPlayer.shared` when it disappears (tab switch,
   another chat, chat info). `VoiceMiniPlayer` sits above `BottomNav` outside the playing chat

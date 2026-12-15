@@ -390,6 +390,10 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 return status
             case "password_login_resend", "second_factor_set", "authenticator_confirm": return [:]
             case "recover_email_code": return ["verification_id": "rv1"]
+            case "backup_code_count": return ["count": 2]
+            case "backup_codes_replace": return ["codes": ["B-TEST-0001", "B-TEST-0002"]]
+            case "recover_authenticator":
+                return status
             case "recover":
                 signedIn = true; anonymous = false; masterKey = "master-2"
                 var result = status

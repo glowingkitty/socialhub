@@ -397,10 +397,12 @@ struct LiveRecoverForm: View {
     let initialEmail: String
     let done: () -> Void
     let back: () -> Void
+    var authenticatorOnly = false
     @State private var email = ""
     @State private var verification = ""
     @State private var code = ""
     @State private var key = ""
+    @State private var authenticatorCode = ""
     @State private var password = ""
     @State private var repeated = ""
     @State private var recovered: RecoveredAccount?
@@ -417,12 +419,12 @@ struct LiveRecoverForm: View {
                     finish(recovered)
                 }
             } else {
-                Text(verification.isEmpty ? LoginCopy.recoverIntro
+                Text(verification.isEmpty ? (authenticatorOnly ? L10n.Onboarding.recoverLinkedDevice : LoginCopy.recoverIntro)
                                           : LoginCopy.recoverSent(email.trimmingCharacters(in: .whitespacesAndNewlines)))
                     .font(.lexend(13.6)).foregroundStyle(theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("recover-note")
-                AccountField(label: LoginCopy.email, text: $email, identifier: "recover-email", readOnly: !verification.isEmpty, kind: .email)
+                AccountField(label: LoginCopy.email, text: $email, identifier: "recover-email", readOnly: authenticatorOnly || !verification.isEmpty, kind: .email)
                 if verification.isEmpty {
                     ProfileButton(title: LoginCopy.sendCode, kind: .primary, identifier: "recover-send-code", fillsRow: true, action: { submit() })
                         .disabled(busy || email.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -431,23 +433,37 @@ struct LiveRecoverForm: View {
                     AccountField(label: LoginCopy.emailCodeLabel,
                                  text: Binding(get: { code }, set: { code = String($0.filter(\.isNumber).prefix(6)) }),
                                  identifier: "recover-code", numeric: true, kind: .code)
-                    AccountField(label: L10n.Onboarding.recoveryKeyOrBackupCode, text: $key, identifier: "recover-key", kind: .key)
+                    if authenticatorOnly {
+                        AccountField(label: LoginCopy.authenticatorLabel,
+                                     text: Binding(get: { authenticatorCode }, set: { authenticatorCode = String($0.filter(\.isNumber).prefix(6)) }),
+                                     identifier: "recover-authenticator", numeric: true, kind: .code)
+                    } else {
+                        AccountField(label: L10n.Onboarding.recoveryKeyOrBackupCode, text: $key, identifier: "recover-key", kind: .key)
+                    }
                     AccountField(label: LoginCopy.newPassword, text: $password, secure: true, identifier: "recover-password", kind: .newPassword)
                     AccountField(label: LoginCopy.repeatPassword, text: $repeated, secure: true, identifier: "recover-repeat", kind: .newPassword)
-                    let ready = code.count == 6 && !key.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
+                    let hasFactor = authenticatorOnly ? authenticatorCode.count == 6 : !key.trimmingCharacters(in: .whitespaces).isEmpty
+                    let ready = code.count == 6 && hasFactor && !password.isEmpty
                     ProfileButton(title: LoginCopy.recover, kind: .primary, identifier: "recover-submit", fillsRow: true, action: { submit() })
                         .disabled(busy || !ready)
                         .opacity(busy || !ready ? 0.6 : 1)
-                    ProfileButton(title: L10n.Onboarding.recoverWithPasskey, kind: .outline,
-                                  identifier: "recover-passkey", fillsRow: true) { submit(usePasskey: true) }
-                        .disabled(busy || code.count != 6 || password.isEmpty)
+                    if !authenticatorOnly {
+                        ProfileButton(title: L10n.Onboarding.recoverWithPasskey, kind: .outline,
+                                      identifier: "recover-passkey", fillsRow: true) { submit(usePasskey: true) }
+                            .disabled(busy || code.count != 6 || password.isEmpty)
+                    }
                     TextLink(title: LoginCopy.resend, action: resend)
                         .disabled(busy)
-                    Text(L10n.Onboarding.recoveryUnavailable)
-                        .font(.lexend(13.6)).foregroundStyle(theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if !authenticatorOnly {
+                        Text(L10n.Onboarding.recoverLinkedDevice)
+                            .font(.lexend(13.6)).foregroundStyle(theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(L10n.Onboarding.recoveryUnavailable)
+                            .font(.lexend(13.6)).foregroundStyle(theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                TextLink(title: LoginCopy.backToLogIn, action: back)
+                TextLink(title: authenticatorOnly ? L10n.Common.cancel : LoginCopy.backToLogIn, action: back)
                     .accessibilityIdentifier("recover-back")
                 AccountError(text: error)
             }
@@ -474,6 +490,14 @@ struct LiveRecoverForm: View {
                 if verification.isEmpty {
                     verification = try await live.recoverEmailCode(address)
                 } else {
+                    if authenticatorOnly {
+                        try await live.recoverWithAuthenticator(verificationId: verification, code: code,
+                                                                 authenticatorCode: authenticatorCode, password: password)
+                        model.mirrorLive()
+                        model.notify(SecurityCopy.passwordChanged)
+                        done()
+                        return
+                    }
                     let result: RecoveredAccount
                     if usePasskey {
                         result = try await live.recoverWithPasskey(email: address, verificationId: verification,
