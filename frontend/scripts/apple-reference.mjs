@@ -34,6 +34,8 @@ export const SEED = "apple-reference";
 // comparison can lay the web image at `safeTop` and line both up.
 export const DEVICES = {
   iphone: { width: 402, height: 874, scale: 3, safeTop: 62, safeBottom: 34 },
+  "iphone-mini": { width: 375, height: 812, scale: 3, safeTop: 50, safeBottom: 34 },
+  "iphone-promax": { width: 440, height: 956, scale: 3, safeTop: 62, safeBottom: 34 },
   // iPadOS 26 on the iPad Air 11-inch simulator: 32pt status bar (measured from the native
   // top bar and mini map, which sit 32pt below the screen top).
   ipad: { width: 820, height: 1180, scale: 2, safeTop: 32, safeBottom: 20 },
@@ -1074,6 +1076,7 @@ const consentSteps = [
   { click: 'role=button[name="Continue"]', wait: 1200 },
 ];
 const guestSocialDevices = ["iphone", "ipad"];
+const billingDevices = ["iphone-mini", "iphone", "iphone-promax", "ipad", "mac"];
 STATES.push(
   { id: "guest-profile-button", hash: "people", devices: guestSocialDevices, explicit: true,
     measure: [".header-right .my-profile", ".my-profile .profile-icon", ".header-right .share"] },
@@ -1175,8 +1178,12 @@ STATES.push(
   // Settings → Billing (14 Dec 2026; the group id stays `plan` for Stripe's return URLs): the
   // demo's Plus on the launch promo, Free, the promo's last week, usage and the App Store case
   // (native PlansUITests); compare the current-plan card, usage and the tier limits.
-  { id: "settings-billing", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("plan")],
+  { id: "settings-billing", hash: "people", devices: billingDevices, explicit: true, steps: [openSettings, settingsGroup("plan")],
     measure: [".settings-back", ".settings-title", ".plans-current", ".plans-usage", ".plans-tier"] },
+  { id: "settings-billing-yearly", hash: "people", devices: billingDevices, explicit: true,
+    steps: [openSettings, settingsGroup("plan"), { click: '[data-interval="year"]' },
+      { click: 'role=button[name="Show Max"]', waitFor: '.plans-dot[aria-current="true"][aria-label="Show Max"]' }],
+    measure: [".plans-toggle", ".plans-tier[data-tier=max]", ".plans-dots", ".plans-notice"] },
   { id: "settings-billing-free", hash: "people", query: { "demo-plan": "free" }, devices: guestSocialDevices, explicit: true, fresh: true,
     steps: [openSettings, settingsGroup("plan")], measure: [".settings-back", ".settings-title", ".plans-current", ".plans-tier"] },
   { id: "settings-billing-promo-ending", hash: "people", query: { "demo-plan": "promo-ending" }, devices: guestSocialDevices, explicit: true, fresh: true,
@@ -1198,8 +1205,8 @@ STATES.push(
   { id: "upgrade-sheet-composer", hash: "posts", query: { "demo-plan": "free" }, devices: composerDevices, explicit: true, fresh: true,
     steps: [{ fill: '#main-content .post-composer textarea', value: 'My first post' }, { click: '#main-content .post-composer button[type="submit"]', waitFor: "dialog.upgrade-sheet" }],
     measure: ["dialog.upgrade-sheet", ".bottom-sheet-header h2"] },
-  { id: "plan-welcome", path: "/dev/preview/PlanWelcomeSheet", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true,
-    measure: ["dialog.plan-welcome-sheet", ".bottom-sheet-header h2", ".upgrade-lead", ".upgrade-continue"] },
+  { id: "plan-welcome", path: "/dev/preview/PlanWelcomeSheet", query: { chrome: "0" }, devices: billingDevices, explicit: true,
+    measure: ["dialog.plan-welcome-sheet", ".bottom-sheet-header h2", ".plan-welcome-benefits", ".plan-welcome-timeline", ".plan-welcome-actions"] },
   { id: "settings-summary-model", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("ai")] },
   { id: "settings-appearance", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("appearance")],
     measure: [".settings-back", ".settings-title", ".settings-page select"] },

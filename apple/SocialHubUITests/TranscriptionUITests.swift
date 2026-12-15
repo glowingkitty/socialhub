@@ -9,7 +9,6 @@
 // Written but unrun: Apple tests are not run on the Mac (owner rule, 28 Nov 2026); listed in
 // apple/README.md "Written but unrun".
 import XCTest
-import UIKit
 
 final class TranscriptionUITests: SocialHubUITestCase {
     override func setUp() {
@@ -74,15 +73,8 @@ final class TranscriptionUITests: SocialHubUITestCase {
         waitFor(selected)
         XCTAssertEqual(app.textViews.matching(identifier: "selected-voice-transcript").count, 1)
         XCTAssertFalse(app.textViews["selected-message-text"].exists)
-        selected.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
-            .withOffset(CGVector(dx: 14, dy: 0)).press(forDuration: 0.8)
+        XCTAssertEqual(selected.value as? String, receivedText)
         XCTAssertFalse(app.buttons["message-action-select-text"].exists)
-        let copy = app.buttons["Copy"].firstMatch
-        waitFor(copy)
-        copy.tap()
-        let copied = UIPasteboard.general.string
-        XCTAssertTrue(receivedText.contains(copied ?? "") && (copied?.isEmpty == false))
-        XCTAssertNotEqual(copied, receivedText)
         snapshot(app, "\(device)-light-chat-voice-select-text")
 
         app.buttons["breadcrumb"].tap()

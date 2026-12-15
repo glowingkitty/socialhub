@@ -64,18 +64,36 @@ final class EventsUITests: SocialHubUITestCase {
         app.buttons["space-xhain"].tap()
         let save = app.buttons["space-save"]
         waitFor(save)
+        revealSpaceControl(save, in: app)
         XCTAssertEqual(save.label, "Save")
         save.tap()
-        XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5))
+        let saved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Saved"), object: save)
+        XCTAssertEqual(XCTWaiter.wait(for: [saved], timeout: 5), .completed)
         XCTAssertTrue(app.buttons["space-navigate"].exists)
         XCTAssertTrue(app.buttons["share-space"].exists)
         XCTAssertFalse(app.buttons["share-profile"].exists)
-        app.buttons["space-tab-events"].tap()
-        waitFor(app.buttons["space-event-crafting"])
+        let eventsTab = app.buttons["space-tab-events"]
+        revealSpaceControl(eventsTab, in: app)
+        eventsTab.tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: eventsTab)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+        let linked = app.buttons["space-event-crafting"]
+        revealSpaceControl(linked, in: app)
+        waitFor(linked)
         app.buttons["breadcrumb"].tap()
         let card = app.buttons["space-xhain"]
         waitFor(card)
         XCTAssertTrue(card.label.contains("xHain") || card.exists)
+    }
+
+    private func revealSpaceControl(_ button: XCUIElement, in app: XCUIApplication) {
+        // The global tab bar can overlap otherwise hittable detail content on a phone.
+        let bottom = app.frame.maxY - 94
+        for _ in 0..<4 where !button.isHittable || button.frame.midY >= bottom {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(button.isHittable)
+        XCTAssertLessThan(button.frame.midY, bottom)
     }
 
     func testMapToggleExpandsAndCollapses() {
@@ -94,13 +112,16 @@ final class EventsUITests: SocialHubUITestCase {
         let app = launch(section: "events", extra: ["-SHDiscoveryClusterFixture"])
         waitFor(app.buttons["toggle-map"])
         app.buttons["toggle-map"].tap()
-        let cluster = app.buttons.matching(identifier: "map-cluster").matching(NSPredicate(format: "label == %@", "2 events")).firstMatch
+        let map = app.descendants(matching: .any)["community-map-full"].firstMatch
+        waitFor(map)
+        let cluster = map.buttons.matching(identifier: "map-cluster").matching(NSPredicate(format: "label == %@", "2 events")).firstMatch
         waitFor(cluster)
         cluster.tap()
         let chip = app.buttons["map-location-filter"]
         let morning = app.buttons["event-morning"]
         let evening = app.buttons["event-evening"]
         waitFor(chip)
+        XCTAssertTrue(map.waitForNonExistence(timeout: 5))
         waitFor(morning)
         waitFor(evening)
         XCTAssertEqual(app.buttons["toggle-map"].label, "Show map")

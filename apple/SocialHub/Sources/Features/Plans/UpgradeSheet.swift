@@ -10,12 +10,13 @@
 // (App Review guideline 3.1.3).
 //
 // Web counterparts: frontend/src/lib/components/UpgradeSheet.tsx, UpgradeSheet.css,
-// frontend/src/lib/components/BillingWelcome.tsx, frontend/tests/flows/upgrade.spec.ts
+// frontend/src/lib/components/PlanWelcomeSheet.tsx, frontend/tests/flows/upgrade-sheet.spec.ts
 import SwiftUI
 import SocialHubKit
 
 /// Over the whole app (SocialHubApp): the upgrade sheet and the welcome note.
 struct PlanSheetsLayer: View {
+    @Environment(AppModel.self) private var model
     let signupInProgress: Bool
     private var store: PlanStore { PlanStore.shared }
 
@@ -25,12 +26,20 @@ struct PlanSheetsLayer: View {
                 UpgradeSheet(reason: reason, close: { withAnimation(Motion.fade) { PlanStore.shared.upgrade = nil } })
                     .id(reason.title)
                     .transition(.opacity)
-            } else if store.showsWelcome && !signupInProgress {
-                BillingWelcomeNote(close: { withAnimation(Motion.fade) { PlanStore.shared.dismissWelcome() } })
-                    .transition(.opacity)
+            } else if store.showsWelcome, !signupInProgress, let until = store.status?.promoUntil {
+                BillingWelcomeNote(until: until, close: dismissWelcome, seePlans: {
+                    dismissWelcome()
+                    model.overlay = .menu
+                    model.settingsGroup = .plan
+                })
+                .transition(.opacity)
             }
         }
         .animation(Motion.fade, value: store.upgrade == nil)
+    }
+
+    private func dismissWelcome() {
+        withAnimation(Motion.fade) { store.dismissWelcome() }
     }
 }
 
@@ -236,45 +245,75 @@ struct UpgradeSheet: View {
     }
 }
 
-/// The launch promo's one-time welcome note (docs/specs/subscriptions.md section 5): the App
-/// Store price of Plus after the free month, and that nothing is charged (web PlanWelcomeSheet).
+/// The one-time launch gift, corresponding to the web PlanWelcomeSheet.
 struct BillingWelcomeNote: View {
     @Environment(\.theme) private var theme
+    let until: Date
     let close: () -> Void
+    let seePlans: () -> Void
 
-    private var price: String {
-        // StoreKit's localized price; the server's catalog never names App Store prices.
-        PlanStore.shared.price(plan: "plus", interval: "month") ?? "…" // i18n-ignore: price placeholder until StoreKit answers
-    }
+    private var store: PlanStore { PlanStore.shared }
 
     var body: some View {
-        BottomSheet(title: L10n.Billing.welcomeTitle, closeIdentifier: "billing-welcome-close",
-                    titleIdentifier: "billing-welcome-title", close: close) {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(L10n.Billing.welcomeBody(price: price)).font(.lexend(14.4)).foregroundStyle(theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: "creditcard").font(.system(size: 16, weight: .medium)).foregroundStyle(theme.accent)
-                        .frame(width: 22).accessibilityHidden(true)
-                    Text(L10n.Billing.welcomeNoCharge).font(.lexend(13)).foregroundStyle(theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-                Button(action: close) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "checkmark").font(.system(size: 16, weight: .semibold)).accessibilityHidden(true)
-                        Text(L10n.Billing.welcomeOk).font(.lexend(15, .semibold))
+        let prices = BillingCopy.giftPrices(monthly: store.price(plan: "plus", interval: "month"),
+                                            yearly: store.price(plan: "plus", interval: "year"))
+        BottomSheet(title: L10n.Billing.giftHeadline, closeIdentifier: "billing-welcome-close",
+                    titleIdentifier: "billing-welcome-title", footer: AnyView(actions), close: close) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L10n.Billing.welcomeTitle).font(.lexend(14)).foregroundStyle(theme.muted)
+                giftRow(L10n.Billing.giftPost, symbol: "globe")
+                giftRow(L10n.Billing.giftEvent, symbol: "calendar")
+                giftRow(L10n.Billing.giftCommunity, symbol: "person.2")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.Billing.giftFreeUntil(date: L10nFormat.date(until, template: "yMMMd")))
+                        .font(.lexend(14, .semibold))
+                    Text(L10n.Billing.giftAfter(monthly: prices.monthly, yearly: prices.yearly))
+                        .font(.lexend(14)).accessibilityIdentifier("billing-welcome-price")
+                    if prices.reference {
+                        Text(L10n.Billing.giftEuroReference).font(.lexend(11)).foregroundStyle(theme.muted)
                     }
-                    .foregroundStyle(theme.inverse)
-                    .frame(maxWidth: .infinity, minHeight: 46)
-                    .background(Capsule().fill(theme.accent))
                 }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("billing-welcome-ok")
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
+                giftRow(L10n.Billing.giftNoCard, symbol: "checkmark.shield")
             }
+            .foregroundStyle(theme.ink)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityIdentifier("billing-welcome")
-        .task { if PlanStore.shared.products.isEmpty { await PlanStore.shared.loadProducts() } }
+        .task { if store.products.isEmpty { await store.loadProducts() } }
+    }
+
+    private func giftRow(_ title: String, symbol: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .medium))
+                .foregroundStyle(theme.accent).frame(width: 34, height: 34)
+                .background(theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
+            Text(title).font(.lexend(14))
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 8) {
+            Button(action: close) {
+                Text(L10n.Billing.welcomeOk).font(.lexend(15, .semibold))
+                    .foregroundStyle(theme.inverse)
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(theme.accent, in: Capsule())
+            }
+            .buttonStyle(.pressable)
+            .accessibilityIdentifier("billing-welcome-ok")
+            Button(action: seePlans) {
+                Text(L10n.Billing.giftSeePlans).font(.lexend(15, .semibold))
+                    .foregroundStyle(theme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(Capsule().strokeBorder(theme.line))
+            }
+            .buttonStyle(.pressable)
+            .accessibilityIdentifier("billing-welcome-plans")
+        }
     }
 }

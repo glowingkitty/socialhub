@@ -119,13 +119,12 @@ struct CommunityMap: View {
         .onMapCameraChange(frequency: .onEnd) { context in
             viewport = ClusterViewport(region: context.region, size: size)
         }
-        .onTapGesture {
-            switch mode {
-            case .mini: onExpand?()
-            case .still: openInMaps()
-            case .full: break
-            }
-        }
+        // Full-map annotation buttons own their taps. A map-wide tap is only needed in the
+        // mini map and on detail pages, where the uncovered map has its own action.
+        .gesture(TapGesture().onEnded {
+            if mode == .still { openInMaps() }
+            else { onExpand?() }
+        }, including: mode == .full ? .none : .all)
     }
 
     private var interactionModes: MapInteractionModes {

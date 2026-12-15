@@ -16,6 +16,7 @@
 //   -SHPlanSource stripe|apple   the plan was bought on the web or in the App Store (a Plus subscription)
 //   -SHUpgradeSheet post|event|project|community|horizon[,yearly][,plus|pro|max]   open the upgrade sheet at launch (with a plan picked)
 //   -SHBillingWelcome            the launch promo's welcome note at launch
+//   -SHBillingStoreUnavailable   keep StoreKit unavailable for billing UI coverage
 //
 // Web counterparts: frontend/src/lib/billing.ts (status, checkout), frontend/src/lib/components/
 // UpgradeSheet.tsx (`openUpgrade`), frontend/src/lib/components/PlansSettings.tsx
@@ -96,6 +97,11 @@ final class PlanStore {
         var status = BillingStatus.fixture(demo: demo)
         if Self.testing {
             status.welcome = Self.arguments.contains("-SHBillingWelcome")
+            if status.welcome {
+                status.promoUntil = DateComponents(calendar: Calendar(identifier: .gregorian),
+                                                  timeZone: TimeZone(secondsFromGMT: 0),
+                                                  year: 2027, month: 1, day: 13, hour: 12).date
+            }
             if let source = Self.argument("-SHPlanSource") {
                 status.source = source
                 status.plan = "plus"
@@ -153,6 +159,11 @@ final class PlanStore {
     // MARK: Products
 
     func loadProducts() async {
+        if Self.testing, Self.arguments.contains("-SHBillingStoreUnavailable") {
+            products = [:]
+            productsFailed = true
+            return
+        }
         let ids = status?.appleProducts ?? ApplePlans.defaultProducts
         do {
             let loaded = try await Product.products(for: ids)

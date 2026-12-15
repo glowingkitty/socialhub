@@ -106,3 +106,22 @@
   .upgrade-interval, .upgrade-plan { transition: none; }
   .upgrade-interval:hover, .upgrade-interval:active, .upgrade-plan:hover, .upgrade-plan:active { transform: none; }
 }
+
+.plan-welcome-benefits {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-welcome-benefits li { display: flex; align-items: center; gap: 10px; font-size: .9rem; }
+.plan-welcome-timeline {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  font-size: .87rem;
+  line-height: 1.45;
+}
+.plan-welcome-actions { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

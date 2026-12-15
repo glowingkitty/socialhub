@@ -82,7 +82,7 @@ test('Plus monthly with a working card', async ({ page }) => {
   await choose(page, 'plus', 'month');
   await payWithCard(page, CARD_OK, a.username);
   const menu = await backInApp(page);
-  await expect(menu.getByRole('heading', { name: 'You’re on Plus' })).toBeVisible({ timeout: 60_000 });
+  await expect(menu.getByRole('heading', { name: 'Plus', exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(menu.getByText(/^Renews monthly on /)).toBeVisible({ timeout: 60_000 });
   await expect(menu.locator('[data-tier="plus"]')).toContainText('Your plan');
   await expect(menu.locator('[data-plans-manage]')).toBeVisible();
@@ -135,7 +135,7 @@ test('upgrade to Pro in the app, then back to Plus in the portal', async ({ page
   await page.waitForURL(/billing\.stripe\.com/, { timeout: 60_000 });
   await page.getByRole('button', { name: /^(Confirm|Update)/ }).first().click();
   menu = await backInApp(page);
-  await expect(menu.getByRole('heading', { name: 'You’re on Pro' })).toBeVisible({ timeout: 60_000 });
+  await expect(menu.getByRole('heading', { name: 'Pro', exact: true })).toBeVisible({ timeout: 60_000 });
 
   // Downgrade in the portal: Update subscription → Plus → Continue → Confirm.
   await menu.locator('[data-plans-manage]').click();
@@ -146,7 +146,7 @@ test('upgrade to Pro in the app, then back to Plus in the portal', async ({ page
   await page.getByRole('button', { name: /^Confirm$/ }).click();
   await page.getByRole('link', { name: /Return to|SocialHub/ }).first().click();
   menu = await backInApp(page);
-  await expect(menu.getByRole('heading', { name: 'You’re on Plus' })).toBeVisible({ timeout: 60_000 });
+  await expect(menu.getByRole('heading', { name: 'Plus', exact: true })).toBeVisible({ timeout: 60_000 });
 });
 
 test('a failed renewal shows the payment problem', async ({ page }) => {

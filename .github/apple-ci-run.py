@@ -6,8 +6,33 @@ import subprocess
 import sys
 
 
+TAB_NAVIGATION_UI_TESTS = {
+    "SocialHubUITests": [
+        "ChatsUITests/testReselectingChatsReturnsToTheConversationList",
+        "ChatsUITests/testTabSwitchRestoresOpenChatScrollAndDraft",
+        "DetailNavigationUITests/testReselectingPeopleEventsAndSpacesReturnsToTheirLists",
+        "DetailNavigationUITests/testReselectingPostsClosesThePostThenScrollsToTop",
+        "DetailNavigationUITests/testReselectingMapTabsRestoresTheDefaultView",
+    ],
+    "SocialHubMacUITests": [
+        "WideShellControlsUITests/testReselectingTabClosesItsPaneAndPreservesTheBorrowedChat",
+    ],
+}
+
+
+BILLING_PHONE_TESTS = [
+    "PlansUITests/testTheBillingPageShowsUsageTiersAndPurchases",
+    "UpgradeSheetUITests/testTheWelcomeNoteShowsOnce",
+]
+BILLING_PHONE_MODELS = {
+    "iphone-mini": "iPhone 13 mini",
+    "iphone-promax": "iPhone 17 Pro Max",
+}
+
+
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
+        *BILLING_PHONE_TESTS,
         "LongChatUITests/testOpeningTenThousandMixedMessages",
         "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
         "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
@@ -29,10 +54,6 @@ EARLY_UI_TESTS = {
         "ProfileSectionsUITests/testContentPagingAndSwitcherScrub",
         "ProfileUITests/testConnectedProfileCentersMessageAndKeepsControlsInThePage",
         "DetailNavigationUITests/testEdgeSwipeBackFromAProfileToItsSection",
-        "DetailNavigationUITests/testReselectingPeopleEventsAndSpacesReturnsToTheirLists",
-        "DetailNavigationUITests/testReselectingPostsClosesThePostThenScrollsToTop",
-        "DetailNavigationUITests/testReselectingMapTabsRestoresTheDefaultView",
-        "ChatsUITests/testTabSwitchRestoresOpenChatScrollAndDraft",
         "ChatsUITests/testComposerDocksToTheSoftwareKeyboard",
         "CrosspostUITests/testOwnPostDetailsShowsAccountPlatformOpenAndUnfinishedDelivery",
         "LoginFormUITests/testProfileImageOpensLoginAndBackKeepsDraft",
@@ -58,10 +79,10 @@ EARLY_UI_TESTS = {
         "ChatMediaUITests/testMessageActionsReplyPinAndScreenshot",
     ],
     "SocialHubMacUITests": [
+        "BillingMacUITests/testGiftAndBillingInBothAppearances",
         "LongChatUITests/testOpeningTenThousandMixedMessages",
         "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
         "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
-        "WideShellControlsUITests/testReselectingTabClosesItsPaneAndPreservesTheBorrowedChat",
         "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
         "SpotlightSettingsUITests/testSpotlightSettingOnMac",
         "ChatPDFUITests/testPDFPreviewOpensAndPages",
@@ -101,6 +122,29 @@ def run_tests(common, derived, selection, output, settings):
     return run([*common, "-derivedDataPath", derived, "test-without-building", *selection,
                 "-resultBundlePath", str(output), "-parallel-testing-enabled", "NO",
                 "-test-timeouts-enabled", "YES", "-maximum-test-execution-time-allowance", "300", *settings])
+
+
+def check_billing_phones(common, derived, target, settings, sims, output):
+    failures = []
+    destination = common.index("-destination") + 1
+    selection = [f"-only-testing:{target}/{test}" for test in BILLING_PHONE_TESTS]
+    for name, model in BILLING_PHONE_MODELS.items():
+        udid = sims.get(("iOS", model))
+        if not udid:
+            created = subprocess.run(
+                ["xcrun", "simctl", "create", model, model], capture_output=True, text=True
+            )
+            if created.returncode:
+                print(created.stderr.strip(), file=sys.stderr)
+                failures.append(f"{name}: required simulator unavailable ({model})")
+                continue
+            udid = created.stdout.strip()
+        command = common.copy()
+        command[destination] = f"platform=iOS Simulator,id={udid}"
+        print(f"{name}: running the launch gift and Billing checks on {model}", flush=True)
+        if run_tests(command, derived, selection, output / f"{name}-billing.xcresult", settings):
+            failures.append(f"{name}: Billing UI checks")
+    return failures
 
 
 def main():
@@ -165,6 +209,14 @@ def main():
         derived = builds[key]
         if target and derived and mode != "apple-build":
             selection = [f"-only-testing:{target}"]
+            if mode == "apple-ui":
+                tab_checks = [f"{target}/{case}" for case in TAB_NAVIGATION_UI_TESTS.get(target, [])]
+                if tab_checks:
+                    print(f"{name}: running tab navigation checks", flush=True)
+                    if run_tests(common, derived, [f"-only-testing:{case}" for case in tab_checks],
+                                 output / f"{name}-tab-navigation.xcresult", settings):
+                        failures.append(f"{name}: tab navigation UI checks")
+                    selection.extend(f"-skip-testing:{case}" for case in tab_checks)
             early = [f"{target}/{case}" for case in EARLY_UI_TESTS.get(target, [])] if mode == "apple-ui" else []
             if early:
                 benchmark = f"{target}/LongChatUITests/testOpeningTenThousandMixedMessages"
@@ -177,6 +229,8 @@ def main():
                     other_early_checks.append((name, common, derived, remaining, settings, udid))
                 selection.extend(f"-skip-testing:{case}" for case in early)
             suites.append((name, common, derived, target, selection, settings))
+    # Run desktop early checks before the simulator checks and extra billing destinations.
+    other_early_checks.sort(key=lambda check: check[0] != "macos")
     for name, common, derived, cases, settings, udid in other_early_checks:
         trace_profile = udid and "SocialHubUITests/ProfileSectionsUITests/testContentPagingAndSwitcherScrub" in cases
         if trace_profile:
@@ -191,6 +245,8 @@ def main():
                  "--style", "compact", "--predicate",
                  'subsystem == "dev.socialhub.app" AND category == "profile-pan"'])
             run(["xcrun", "simctl", "shutdown", udid])
+        if name == "iphone" and mode == "apple-ui":
+            failures.extend(check_billing_phones(common, derived, "SocialHubUITests", settings, sims, output))
     if release_launch and run(release_launch):
         failures.append("iphone: Release launch, Posts and message menu")
     for name, common, derived, target, selection, settings in suites:

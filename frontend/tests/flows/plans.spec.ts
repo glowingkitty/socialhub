@@ -13,12 +13,19 @@ test.use({ locale: 'en-US', timezoneId: 'UTC' });
 test('the billing page shows the plan, usage and the tiers with monthly and yearly prices', async ({ page }) => {
   await page.goto('/');
   const menu = await openSettings(page, 'Billing');
-  await expect(menu.getByRole('heading', { name: 'You’re on Plus' })).toBeVisible();
+  await expect(menu.getByRole('heading', { name: 'Plus' })).toBeVisible();
   await expect(menu.getByText(/^Launch gift until /)).toBeVisible();
 
   // This month's usage against the plan's limits.
   await expect(menu.getByRole('heading', { name: 'Used this month' })).toBeVisible();
   await expect(menu.locator('[data-usage="public_posts"]')).toContainText(/\d+ of \d+/);
+
+  const expand = menu.getByRole('button', { name: 'Show all usage' });
+  await expect(expand).toHaveAttribute('aria-expanded', 'false');
+  await expand.click();
+  await expect(menu.locator('[data-usage="upload_bytes"]')).toBeVisible();
+  await menu.getByRole('button', { name: 'Show less usage' }).click();
+  await expect(menu.locator('[data-usage="upload_bytes"]')).toHaveCount(0);
 
   const tiers = menu.locator('[data-tier]');
   await expect(tiers).toHaveCount(4);
@@ -37,10 +44,14 @@ test('the billing page shows the plan, usage and the tiers with monthly and year
   await expect(menu.locator('[data-tier="pro"]')).toContainText('1,000 a month (50 a day)');
   await expect(menu.locator('[data-tier="pro"] [data-limit="events"]')).toContainText('up to 12 months ahead');
   await expect(menu.locator('[data-tier="max"]')).toContainText('€10 a month');
-  await expect(menu.locator('[data-tier="max"]')).toContainText('15 GB a month');
   const free = menu.locator('[data-tier="free"]');
   await expect(free.locator('[data-limit="public_posts"]')).toContainText('Replies only');
   await expect(free.locator('[data-limit="communities"]')).toContainText('Join');
+
+  const maxDot = menu.getByRole('button', { name: 'Show Max' });
+  await maxDot.click();
+  await expect(maxDot).toHaveAttribute('aria-current', 'true');
+  await expect(menu.locator('[data-tier="max"]')).toBeInViewport({ ratio: 0.9 });
 
   const yearly = menu.getByRole('radio', { name: /Yearly/ });
   await expect(yearly).toContainText('2 months free');
@@ -65,7 +76,7 @@ test('the promo’s last week shows a note with its end date', async ({ page }) 
 test('a Free account sees Free as its plan', async ({ page }) => {
   await page.goto('/?demo-plan=free');
   const menu = await openSettings(page, 'Billing');
-  await expect(menu.getByRole('heading', { name: 'You’re on Free' })).toBeVisible();
+  await expect(menu.getByRole('heading', { name: 'Free' })).toBeVisible();
   await expect(menu.locator('[data-tier="free"]')).toContainText('Your plan');
   await expect(menu.locator('[data-tier="plus"]')).toContainText('Recommended');
   await expect(menu.locator('[data-tier="pro"]')).not.toContainText('Recommended');

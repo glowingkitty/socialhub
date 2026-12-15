@@ -18,6 +18,7 @@ struct PlansView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.openURL) private var openURL
+    @Environment(\.reducedMotion) private var reducedMotion
     /// UI tests and previews: a fixed status (nil loads the account's or the demo's).
     var fixed: BillingStatus? = nil
 
@@ -25,6 +26,10 @@ struct PlansView: View {
     @State private var failed = false
     @State private var interval = "month"
     @State private var managing = false
+    @State private var expandedUsage = false
+    @State private var loadingQuota = true
+    @State private var retryingStore = false
+    @State private var visibleTier: String?
 
     private var store: PlanStore { PlanStore.shared }
     private var status: BillingStatus? { fixed ?? store.status }
@@ -33,8 +38,12 @@ struct PlansView: View {
         Group {
             if let status {
                 content(status)
+            } else if failed {
+                inlineNotice(L10n.Errors.fallback, id: "plans-load-failed") {
+                    Task { await load() }
+                }
             } else {
-                Text(failed ? L10n.Errors.fallback : L10n.Settings.plansLoading)
+                Text(L10n.Settings.plansLoading)
                     .font(.lexend(15)).foregroundStyle(theme.muted)
                     .accessibilityIdentifier("plans-loading")
             }
@@ -48,6 +57,7 @@ struct PlansView: View {
     }
 
     private func load() async {
+        failed = false
         if fixed == nil {
             do { try await store.refresh() } catch { if store.status == nil { failed = true } }
         }
@@ -56,6 +66,8 @@ struct PlansView: View {
     }
 
     private func loadQuota() async {
+        loadingQuota = true
+        defer { loadingQuota = false }
         if model.livePostsActive, let live = model.guest.live {
             quota = (try? await live.postQuota()) ?? nil
         } else {
@@ -70,8 +82,9 @@ struct PlansView: View {
     }
 
     /// Label left, value right (web `.plans-limits`).
-    private func row(_ label: String, _ value: String) -> some View {
+    private func row(_ label: String, _ value: String, symbol: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
+            glyph(symbol)
             Text(label).foregroundStyle(theme.muted)
             Spacer(minLength: 8)
             Text(value).foregroundStyle(theme.ink).multilineTextAlignment(.trailing).monospacedDigit()
@@ -84,7 +97,7 @@ struct PlansView: View {
         VStack(alignment: .leading, spacing: 8, content: content)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(soft ? theme.surfaceSoft : theme.surface))
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(soft ? theme.surfaceSoft : theme.accent.opacity(0.10)))
     }
 
     @ViewBuilder
@@ -92,10 +105,14 @@ struct PlansView: View {
         let line = BillingCopy.statusLine(status, date: date)
         let pastDue = status.subscription?.entitled == true && status.subscription?.status == "past_due"
         VStack(alignment: .leading, spacing: 12) {
-            card {
-                Text(L10n.Settings.plansCurrent(plan: BillingCopy.planName(status.plan)))
-                    .font(.lexend(16.8, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("plans-current")
+            card(soft: false) {
+                HStack(spacing: 8) {
+                    Text(BillingCopy.planName(status.plan))
+                        .font(.lexend(17, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("plans-current")
+                    Spacer()
+                    badge(L10n.Settings.plansYourPlan)
+                }
                 if let line {
                     Text(line).font(.lexend(12.8))
                         .foregroundStyle(pastDue ? Color.hex(0xB3261E) : theme.muted)
@@ -117,16 +134,23 @@ struct PlansView: View {
 
             usage(status)
 
+            Text(L10n.Settings.plansCompare).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             if status.offersPurchase {
                 intervalToggle
                 if store.productsFailed {
-                    note(L10n.Billing.appStoreUnavailable).accessibilityIdentifier("plans-store-unavailable")
+                    inlineNotice(L10n.Billing.appStoreUnavailable, id: "plans-store-unavailable") {
+                        Task {
+                            retryingStore = true
+                            await store.loadProducts()
+                            retryingStore = false
+                        }
+                    }
                 }
             }
-
-            Text(L10n.Settings.plansCompare).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
-            ForEach(status.plans) { plan in
-                tier(plan, status: status)
+            if status.plans.isEmpty {
+                note(L10n.Settings.plansNoCatalog)
+            } else {
+                tiers(status)
             }
 
             if status.offersPurchase {
@@ -137,93 +161,211 @@ struct PlansView: View {
 
     // MARK: Usage
 
-    /// What was used this quota month against the plan's limits (web `.plans-usage`).
+    private struct Usage: Identifiable {
+        let id: String
+        let label: String
+        let symbol: String
+        let used: Int
+        let limit: Int
+        let bytes: Bool
+
+        var summary: String {
+            func format(_ value: Int) -> String { bytes ? QuotaCopy.bytes(value) : L10nFormat.number(value) }
+            return L10n.Billing.usageOf(used: format(used), limit: format(limit))
+        }
+    }
+
     private func usage(_ status: BillingStatus) -> some View {
-        card {
+        let rows = usageRows
+        let priority = [
+            rows.first { $0.id == QuotaName.publicPosts.rawValue || $0.id == QuotaName.privatePosts.rawValue },
+            rows.first { $0.id == QuotaName.publicMedia.rawValue || $0.id == QuotaName.privateMedia.rawValue },
+            rows.first { $0.id == QuotaName.videos.rawValue },
+            rows.first { $0.id == "storage" },
+        ].compactMap { $0 }
+        let rest = rows.filter { item in !priority.contains { $0.id == item.id } }
+        let ordered = priority + rest
+        return card {
             Text(L10n.Billing.usageTitle).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
-            note(L10n.Settings.plansLeftTitle(date: date(status.quotaMonthEndsAt)))
-            if let quota {
-                ForEach(QuotaName.allCases, id: \.self) { name in
-                    if let month = quota.quotas[name]?.month, month.limit > 0 {
-                        let n: (Int) -> String = { name == .uploadBytes ? QuotaCopy.bytes($0) : L10nFormat.number($0) }
-                        row(BillingCopy.limitLabel(name), L10n.Billing.usageOf(used: n(month.used), limit: n(month.limit)))
+            ForEach(expandedUsage ? ordered : Array(ordered.prefix(4))) { item in
+                VStack(spacing: 3) {
+                    row(item.label, item.summary, symbol: item.symbol)
+                    ProgressView(value: Double(min(item.used, item.limit)), total: Double(item.limit))
+                        .tint(theme.accent).accessibilityHidden(true)
+                }
+                .accessibilityIdentifier("plans-usage-\(item.id)")
+            }
+            if rows.isEmpty {
+                note(loadingQuota ? L10n.Billing.usageLoading : L10n.Settings.plansNoUsage)
+            } else {
+                if rows.count > 4 {
+                    actionButton(expandedUsage ? L10n.Settings.plansLessUsage : L10n.Settings.plansAllUsage,
+                                 symbol: expandedUsage ? "chevron.up" : "chevron.down", identifier: "plans-usage-expand") {
+                        expandedUsage.toggle()
                     }
                 }
-                if let storage = quota.storage, let limit = storage.limit {
-                    row(L10n.Billing.limitStorage, L10n.Billing.usageOf(used: QuotaCopy.bytes(storage.used), limit: QuotaCopy.bytes(limit)))
-                }
-            } else {
-                note(L10n.Settings.plansLoading)
+                note(L10n.Settings.plansUsageUntil(date: date(status.quotaMonthEndsAt)))
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("plans-usage")
     }
 
+    private var usageRows: [Usage] {
+        guard let quota else { return [] }
+        var rows = QuotaName.allCases.compactMap { name -> Usage? in
+            guard let month = quota.quotas[name]?.month, month.limit > 0 else { return nil }
+            return Usage(id: name.rawValue, label: BillingCopy.limitLabel(name), symbol: symbol(for: name),
+                         used: month.used, limit: month.limit, bytes: name == .uploadBytes)
+        }
+        if let storage = quota.storage, let limit = storage.limit, limit > 0 {
+            rows.append(Usage(id: "storage", label: L10n.Billing.limitStorage, symbol: "internaldrive",
+                              used: storage.used, limit: limit, bytes: true))
+        }
+        return rows
+    }
+
+    private func symbol(for name: QuotaName) -> String {
+        switch name {
+        case .publicPosts: "globe"
+        case .privatePosts: "bubble.left"
+        case .publicMedia, .privateMedia: "photo"
+        case .videos: "video"
+        case .videoMinutes: "clock"
+        case .uploadBytes: "internaldrive"
+        case .profileChecks: "checkmark.shield"
+        }
+    }
+
+    private func glyph(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 14, weight: .medium))
+            .foregroundStyle(theme.accent).frame(width: 17).accessibilityHidden(true)
+    }
+
+    private func inlineNotice(_ text: String, id: String, retry: @escaping () -> Void) -> some View {
+        card {
+            HStack(alignment: .top, spacing: 8) {
+                glyph("exclamationmark.circle")
+                note(text)
+            }
+            actionButton(L10n.Billing.retry, symbol: "arrow.clockwise", identifier: "\(id)-retry", action: retry)
+                .disabled(retryingStore)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(id)
+    }
+
     // MARK: Tiers
 
     private var intervalToggle: some View {
-        HStack(spacing: 8) {
-            intervalButton("month", symbol: "calendar", title: L10n.Billing.intervalMonth)
-            intervalButton("year", symbol: "calendar.badge.clock", title: L10n.Billing.intervalYear)
-            Text(L10n.Billing.yearlySaving).font(.lexend(11.2, .semibold)).foregroundStyle(theme.accent)
-                .padding(.horizontal, 8).padding(.vertical, 2)
-                .background(Capsule().fill(theme.accent.opacity(0.14)))
+        HStack(spacing: 4) {
+            intervalButton("month", title: L10n.Billing.intervalMonth)
+            intervalButton("year", title: L10n.Billing.intervalYear)
         }
+        .padding(4)
+        .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 22))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.Settings.plansBilling)
         .accessibilityIdentifier("plans-interval")
     }
 
-    private func intervalButton(_ value: String, symbol: String, title: String) -> some View {
+    private func intervalButton(_ value: String, title: String) -> some View {
         let selected = interval == value
         return Button {
             withAnimation(Motion.fade) { interval = value }
         } label: {
-            HStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 14, weight: .medium)).accessibilityHidden(true)
-                Text(title).font(.lexend(13.6, .semibold))
+            VStack(spacing: 2) {
+                Text(title).font(.lexend(13.6, .semibold)).lineLimit(1).minimumScaleFactor(0.85)
+                if value == "year" {
+                    badge(L10n.Billing.yearlySaving).lineLimit(1).minimumScaleFactor(0.85)
+                }
             }
-            .foregroundStyle(selected ? theme.inverse : theme.ink)
-            .padding(.horizontal, 14).frame(minHeight: 40)
-            .background(Capsule().fill(selected ? theme.accent : theme.surfaceSoft))
+            .foregroundStyle(theme.ink)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background((selected ? theme.accent.opacity(0.14) : theme.surface), in: Capsule())
+            .overlay(Capsule().strokeBorder(selected ? theme.accent : theme.line))
         }
         .buttonStyle(.pressable)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("plans-interval-\(value)")
     }
 
+    private func tiers(_ status: BillingStatus) -> some View {
+        VStack(spacing: 2) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    HStack(spacing: 10) {
+                        ForEach(status.plans) { plan in
+                            tier(plan, status: status)
+                                .containerRelativeFrame(.horizontal) { width, _ in min(max(1, width - 24), 356) }
+                                .id(plan.id)
+                        }
+                    }
+                    .scrollTargetLayout()
+                    Color.clear.containerRelativeFrame(.horizontal) { width, _ in max(width - 366, 14) }
+                        .frame(height: 1).accessibilityHidden(true)
+                }
+                .padding(.vertical, 4)
+            }
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
+            .scrollPosition(id: $visibleTier, anchor: .leading)
+            .accessibilityIdentifier("plans-carousel")
+
+            if status.plans.count > 1 {
+                HStack(spacing: 0) {
+                    ForEach(status.plans) { plan in
+                        let selected = (visibleTier ?? status.plans.first?.id) == plan.id
+                        Button {
+                            withAnimation(reducedMotion ? nil : Motion.fade) { visibleTier = plan.id }
+                        } label: {
+                            Capsule().fill(selected ? theme.accent : theme.muted)
+                                .frame(width: selected ? 20 : 8, height: 8)
+                                .frame(width: 44, height: 36)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(L10n.Settings.plansShowTier(plan: BillingCopy.planName(plan.id)))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("plans-dot-\(plan.id)")
+                    }
+                }
+            }
+        }
+    }
+
     private func tier(_ plan: CatalogPlan, status: BillingStatus) -> some View {
         let current = status.plan == plan.id
-        // "Recommended" on Plus while the account pays for nothing (Free or the launch promo).
-        let recommended = plan.id == BillingCopy.recommendedPlan && !paysForAPlan(status)
+        let recommended = plan.id == BillingCopy.recommendedPlan
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(BillingCopy.planName(plan.id)).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                Spacer(minLength: 0)
+                if current { badge(L10n.Settings.plansYourPlan) }
                 if recommended {
                     badge(L10n.Billing.planRecommended).accessibilityIdentifier("plans-recommended-\(plan.id)")
                 }
-                Spacer()
-                if current {
-                    badge(L10n.Settings.plansYourPlan)
+            }
+            Text(BillingCopy.planFor(plan.id) ?? L10n.Settings.plansForFree)
+                .font(.lexend(13.6)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("plans-for-\(plan.id)")
+            if status.offersPurchase {
+                if plan.id == "free" {
+                    Text(Decimal.zero.formatted(.currency(code: "EUR").precision(.fractionLength(0)).locale(L10n.locale)))
+                        .font(.lexend(17, .bold)).foregroundStyle(theme.ink)
+                } else if let price = store.priceText(plan: plan.id, interval: interval) {
+                    Text(price).font(.lexend(17, .bold)).foregroundStyle(theme.ink).monospacedDigit()
+                        .accessibilityIdentifier("plans-price-\(plan.id)")
                 }
             }
-            if let line = BillingCopy.planFor(plan.id) {
-                Text(line).font(.lexend(13.6)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("plans-for-\(plan.id)")
+            ForEach([QuotaName.publicPosts, .publicMedia], id: \.self) { name in
+                let value = name == .publicPosts && plan.id == "free"
+                    ? L10n.Billing.limitPublishNone : BillingCopy.tierLimitText(name, plan.limits[name])
+                row(BillingCopy.limitLabel(name), value, symbol: symbol(for: name))
             }
-            if status.offersPurchase, plan.publishes, let price = store.priceText(plan: plan.id, interval: interval) {
-                Text(price).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink).monospacedDigit()
-                    .accessibilityIdentifier("plans-price-\(plan.id)")
-            }
-            ForEach(QuotaName.allCases, id: \.self) { name in
-                row(BillingCopy.limitLabel(name), BillingCopy.tierLimitText(name, plan.limits[name]))
-            }
-            if plan.storageBytes != nil {
-                row(L10n.Billing.limitStorage, BillingCopy.storageText(plan.storageBytes))
-            }
-            row(L10n.Billing.limitEvents, BillingCopy.eventsText(plan))
-            row(L10n.Billing.limitCommunities, BillingCopy.communitiesText(plan))
+            row(L10n.Billing.limitEvents, BillingCopy.eventsText(plan), symbol: "calendar")
+            row(L10n.Billing.limitCommunities, BillingCopy.communitiesText(plan), symbol: "person.2")
+            row(L10n.Billing.limitStorage, BillingCopy.storageText(plan.storageBytes), symbol: "internaldrive")
             if status.offersPurchase, plan.publishes, !isCurrent(plan.id, status: status) {
                 chooseButton(plan.id, status: status)
             }
@@ -242,11 +384,6 @@ struct PlansView: View {
         Text(text).font(.lexend(11.2, .semibold)).foregroundStyle(theme.accent)
             .padding(.horizontal, 8).padding(.vertical, 2)
             .background(Capsule().fill(theme.accent.opacity(0.14)))
-    }
-
-    /// A paid subscription in force (App Store or web), or a plan of the account's own.
-    private func paysForAPlan(_ status: BillingStatus) -> Bool {
-        status.subscription?.entitled == true || status.ownPlan != "free"
     }
 
     private func isCurrent(_ plan: String, status: BillingStatus) -> Bool {
@@ -276,7 +413,7 @@ struct PlansView: View {
             .background(Capsule().fill(theme.accent))
         }
         .buttonStyle(.pressable)
-        .disabled(store.busy != nil)
+        .disabled(store.busy != nil || store.product(plan: plan, interval: interval) == nil)
         .accessibilityIdentifier("plans-choose-\(plan)")
     }
 

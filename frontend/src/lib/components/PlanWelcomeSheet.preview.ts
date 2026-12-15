@@ -1,7 +1,14 @@
 import type { PlanWelcomeSheetProps } from "./PlanWelcomeSheet";
 
+const action = (detail: string) => document.dispatchEvent(new CustomEvent("preview-action", { detail }));
 const props: PlanWelcomeSheetProps = {
-  price: "€3", // i18n-ignore: formatted price fixture
-  onOk: () => document.dispatchEvent(new CustomEvent("preview-action", { detail: "welcome seen" })),
+  until: "2027-01-13T12:00:00Z",
+  price: { month: 300, year: 3000 },
+  currency: "EUR",
+  onOk: () => action("welcome seen"),
+  onSeePlans: () => action("see plans"),
 };
 export default props;
+export const variants = {
+  missingPrice: { ...props, price: undefined, currency: undefined },
+};

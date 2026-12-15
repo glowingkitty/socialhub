@@ -50,5 +50,16 @@
   "purchasePending": "Waiting for Apple to confirm the purchase…",
   "purchaseFailed": "The purchase didn't go through. Nothing was charged.",
   "purchaseDone": "You're on {plan} now.",
-  "appStoreUnavailable": "The App Store isn't available right now. Try again later."
+  "appStoreUnavailable": "The App Store isn't available right now. Try again later.",
+  "giftHeadline": "You’re one of the first 100",
+  "giftPost": "Post publicly",
+  "giftEvent": "Create events",
+  "giftCommunity": "Host a community",
+  "giftFreeUntil": "Free until {date}",
+  "giftAfter": "{monthly}/month or {yearly}/year, only if you choose a plan.",
+  "giftNoCard": "No card needed. Nothing is charged automatically.",
+  "giftSeePlans": "See plans",
+  "giftEuroReference": "Reference prices in EUR. Your App Store price may vary.",
+  "retry": "Retry",
+  "usageLoading": "Loading usage…"
 }

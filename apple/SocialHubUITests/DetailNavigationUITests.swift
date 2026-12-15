@@ -108,11 +108,15 @@ final class DetailNavigationUITests: SocialHubUITestCase {
             let toggle = app.buttons["toggle-map"]
             waitFor(toggle)
             toggle.tap()
-            let zoom = app.buttons["map-zoom-in"]
-            waitFor(zoom)
+            let map = name == "posts"
+                ? app.descendants(matching: .any)["posts-map"].firstMatch
+                : app.buttons["map-zoom-in"]
+            waitFor(map)
+            XCTAssertTrue(toggle.isSelected)
             tab.tap()
-            XCTAssertTrue(zoom.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(map.waitForNonExistence(timeout: 4), "\(name) should show its default view")
             XCTAssertTrue(tab.isSelected)
+            XCTAssertFalse(toggle.isSelected)
         }
     }
 

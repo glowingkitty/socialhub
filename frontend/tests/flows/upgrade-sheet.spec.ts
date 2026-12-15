@@ -95,11 +95,15 @@ test('the horizon variant offers Pro (pre-selected) and Max for planning further
   await expect(sheet.getByRole('button', { name: 'Continue with Pro' })).toBeEnabled();
 });
 
-test('the launch promo’s welcome note', async ({ page }) => {
-  await page.goto('/dev/preview/PlanWelcomeSheet?chrome=0');
-  const sheet = page.getByRole('dialog', { name: 'Plus is on us for a month' });
+test('the gift shows both prices even when the catalog has no Plus product', async ({ page }) => {
+  await page.goto('/dev/preview/PlanWelcomeSheet?chrome=0&variant=missingPrice');
+  const sheet = page.getByRole('dialog', { name: 'You’re one of the first 100' });
   await expect(sheet).toBeVisible();
-  await expect(sheet).toContainText(/Afterwards it.s €3 a month\./);
-  await expect(sheet).toContainText('Nothing is charged when the month ends');
+  await expect(sheet.locator('.plan-welcome-benefits svg')).toHaveCount(3);
+  await expect(sheet).toContainText('Free until Jan 13, 2027');
+  await expect(sheet).toContainText('€3/month or €30/year, only if you choose a plan.');
+  await expect(sheet).not.toContainText('…');
+  await expect(sheet).toContainText('No card needed. Nothing is charged automatically.');
   await expect(sheet.getByRole('button', { name: 'Got it' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'See plans' })).toBeVisible();
 });
