@@ -1625,7 +1625,7 @@ STATES.push(
   ] },
   { ...securityPreview, id: "security-backup-codes-save", steps: [
     { click: 'role=button[name="Generate backup codes"]', waitFor: 'role=dialog[name="Confirm it’s you"]' },
-    { click: 'role=button[name="Send a code"]' },
+    { click: 'role=button[name=/^Send a code to /]' },
     { fill: 'role=textbox[name="Code from the email"]', value: "123456" },
     { click: 'role=button[name="Confirm"]', waitFor: 'role=dialog[name="Save your backup codes"]' },
   ] },

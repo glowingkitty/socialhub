@@ -516,7 +516,7 @@ fn email_and_totp_reset_the_password_on_a_device_that_holds_the_master() {
     let email = address(&owner);
     let pending = owner.authenticator_start().unwrap();
     let secret = pending["secret"].as_str().unwrap();
-    owner.authenticator_confirm(&totp(secret, -1)).unwrap();
+    owner.authenticator_confirm(&totp(secret, 0)).unwrap();
     let master = owner.master.clone();
     let sent = owner
         .post_json("/auth/recovery/email-code", json!({"email":email}))

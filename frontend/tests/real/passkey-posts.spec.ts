@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 import { openSettings } from '../settings';
-import { account, addContact, cliDevice, enrollAuthenticator, expectContact, logIn, opened, openGuestLogin, signUp, signedIn, openAccount } from './backend';
+import { account, addContact, cliDevice, enrollAuthenticator, mailCode, expectContact, logIn, opened, openGuestLogin, signUp, signedIn, openAccount } from './backend';
 
 test('add a passkey, sign out, log in with it (PRF unlocks the account)', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'virtual authenticator with PRF is a Chromium DevTools feature');
@@ -58,6 +58,21 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   await signedIn(page, a);
   expect(assertions).toBe(2);
   expect(bodies.some((body) => body.includes('clientExtensionResults'))).toBe(false);
+  await expectContact(page, 'Fia Holm');
+
+  await openAccount(page);
+  await sheet.getByRole('button', { name: 'Sign out' }).click();
+  await openGuestLogin(page);
+  await page.getByText('Forgot your password?', { exact: true }).click();
+  const recovery = page.getByRole('form', { name: 'Recover your account' });
+  await recovery.getByLabel('Email', { exact: true }).fill(a.email);
+  const started = Date.now();
+  await recovery.getByRole('button', { name: 'Send code', exact: true }).click();
+  await recovery.getByLabel('Code from the email').fill(await mailCode(a.email, started));
+  await recovery.getByLabel('New password', { exact: true }).fill('a passkey-recovered password 42');
+  await recovery.getByLabel('Repeat new password').fill('a passkey-recovered password 42');
+  await recovery.getByRole('button', { name: 'Reset with a passkey' }).click();
+  await signedIn(page, a);
   await expectContact(page, 'Fia Holm');
 
   const security = await openSettings(page, 'Security');

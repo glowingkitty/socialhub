@@ -258,7 +258,18 @@ impl<T: Transport> Client<T> {
         new_password: &str,
     ) -> Result<Value> {
         let bundle = &material["bundle"];
-        self.unlock(bundle, None, Some(master))?;
+        if self.token.is_null() {
+            self.unlock(bundle, None, Some(master))?;
+        } else {
+            // A linked or existing device is already unlocked. Keep its saved
+            // bundle intact if the reset is rejected or the connection fails.
+            ensure!(
+                self.account["id"] == bundle["account_id"]
+                    && self.bundle["auth_public_key"] == bundle["auth_public_key"]
+                    && &self.master == master,
+                "vault_identity_mismatch"
+            );
+        }
         let wrapped = crypto(
             json!({
                 "key":master, "password":new_password,
