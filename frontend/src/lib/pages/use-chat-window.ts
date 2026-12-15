@@ -2,8 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { ChatBackend } from "#lib/backend/types";
 import type { Conversation, Message } from "#lib/types";
 
-const SIZE = 40;
-const STEP = 16;
+
 type Page = { chat: string; first: number; rows?: Message[]; older: boolean; newer: boolean };
 type Position = { id: string; offset: number } | { id: string; center: true } | { bottom: true };
 
@@ -23,6 +22,9 @@ export function readingPosition(list: HTMLElement) {
 /** Move a bounded strip of rows through either the demo fixture or the device's encrypted journal. */
 export function useChatWindow(chat: Conversation | undefined, api: ChatBackend | undefined,
   refs: { messagesElement?: HTMLElement }) {
+  // The journal keeps a 40-message tail; a phone needs far fewer mounted rich rows.
+  const size = Math.max(12, Math.ceil(window.innerHeight / 72) + 4);
+  const step = Math.max(4, Math.floor(size / 3));
   const [page, setPage] = useState<Page>();
   const [loading, setLoading] = useState(false);
   const position = useRef<Position | undefined>(undefined);
@@ -31,9 +33,9 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
   const pageApi = chat?.request ? undefined : api?.page;
   const current = page?.chat === chat?.id ? page : undefined;
   const total = chat?.messages.length ?? 0;
-  const tail = Math.max(0, total - SIZE);
+  const tail = Math.max(0, total - size);
   const first = Math.min(tail, current?.first ?? tail);
-  const rows = current?.rows ?? chat?.messages.slice(first, first + SIZE) ?? [];
+  const rows = current?.rows ?? chat?.messages.slice(first, first + size) ?? [];
   const older = current?.rows ? current.older : first > 0 || !!chat?.hasOlder;
   const newer = current?.rows ? current.newer : first < tail;
   useLayoutEffect(() => {
@@ -73,9 +75,9 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
     const index = chat.messages.findIndex(row => row.id === id);
     if (index >= 0 && !pageApi) {
       position.current = target;
-      setPage({ chat: chat.id, first: Math.max(0, Math.min(tail, index - STEP)), older: false, newer: false });
+      setPage({ chat: chat.id, first: Math.max(0, Math.min(tail, index - step)), older: false, newer: false });
     } else if (pageApi) {
-      const result = await pageApi(chat.id, { around: id, limit: SIZE });
+      const result = await pageApi(chat.id, { around: id, limit: size });
       if (token !== generation.current || !result.some(message => message.id === id)) return;
       position.current = target;
       setPage({ chat: chat.id, first: 0, rows: result, older: true, newer: result.at(-1)?.id !== chat.messages.at(-1)?.id });
@@ -88,7 +90,7 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
     const list = refs.messagesElement;
     const anchor = list && readingPosition(list);
     const around = anchor?.id ?? current.rows[Math.floor(current.rows.length / 2)].id;
-    const result = await pageApi(chat.id, { around, limit: SIZE });
+    const result = await pageApi(chat.id, { around, limit: size });
     if (token !== generation.current) return;
     if (!result.length) { latest(); return; }
     if (JSON.stringify(result) === JSON.stringify(current.rows)) return;
@@ -107,17 +109,21 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
       let next: Page;
       if (pageApi) {
         const edge = back ? rows[0] : rows.at(-1)!;
-        const batch = await pageApi(chat.id, { [back ? "before" : "after"]: edge.id, limit: STEP });
+        const batch = await pageApi(chat.id, { [back ? "before" : "after"]: edge.id, limit: step });
         if (token !== generation.current) return;
         const merged = back ? [...batch, ...rows] : [...rows, ...batch];
-        next = { chat: chat.id, first: 0, rows: back ? merged.slice(0, SIZE) : merged.slice(-SIZE),
-          older: back ? batch.length === STEP : older || merged.length > SIZE,
-          newer: back ? newer || merged.length > SIZE : batch.length === STEP && merged.at(-1)?.id !== chat.messages.at(-1)?.id };
+        next = { chat: chat.id, first: 0, rows: back ? merged.slice(0, size) : merged.slice(-size),
+          older: back ? batch.length === step : older || merged.length > size,
+          newer: back ? newer || merged.length > size : batch.length === step && merged.at(-1)?.id !== chat.messages.at(-1)?.id };
       } else {
-        next = { chat: chat.id, first: back ? Math.max(0, first - STEP) : Math.min(tail, first + STEP),
+        next = { chat: chat.id, first: back ? Math.max(0, first - step) : Math.min(tail, first + step),
           older: false, newer: false };
       }
-      position.current = readingPosition(list);
+      const anchor = readingPosition(list);
+      const nextRows = next.rows ?? chat.messages.slice(next.first, next.first + size);
+      // The user may have reversed direction while a local page was being decrypted.
+      if (anchor && !nextRows.some(message => message.id === anchor.id)) return;
+      position.current = anchor;
       setPage(next);
     } finally {
       clearTimeout(timer);

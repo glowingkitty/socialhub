@@ -1,3 +1,4 @@
+import { useChatMediaVisibility } from "./use-chat-media-visibility";
 import MediaThumbnail from "./MediaThumbnail";
 /**
  * Photos and videos in a chat bubble (docs/specs/chat-media.md). Each tile has its final shape
@@ -180,6 +181,7 @@ export default function ChatMediaGrid({ chat, message, onOpen, onRetry, native, 
   useStore();
   useLanguage();
   // Photos and videos only (voice messages and files: ChatFiles), with their index in the message.
+  const { ref, ready } = useChatMediaVisibility();
   const visual = (message.media ?? []).map((item, index) => ({ item, index })).filter(({ item }) => isVisual(item));
   const media = visual.map(({ item }) => item);
   if (!media.length) return null;
@@ -187,18 +189,18 @@ export default function ChatMediaGrid({ chat, message, onOpen, onRetry, native, 
   const shown = visual.slice(0, SHOWN);
   const ratio = single ? Math.min(2, Math.max(0.5, media[0].width / media[0].height)) : 1;
   const upload = message.upload;
-  const expired = visual.some(({ index }) => chatMediaUrl(chat, message, index, "thumb").state === "expired");
-  const failed = visual.some(({ index }) => chatMediaUrl(chat, message, index, "thumb").state === "failed");
+  const expired = ready && shown.some(({ index }) => chatMediaUrl(chat, message, index, "thumb").state === "expired");
+  const failed = ready && shown.some(({ index }) => chatMediaUrl(chat, message, index, "thumb").state === "failed");
   // The server copy is gone: the tile says so, the "Available for N more days" line would not fit.
-  const gone = visual.some(({ index }) => ["requested", "unavailable"].includes(chatMediaUrl(chat, message, index, "thumb").state));
+  const gone = ready && shown.some(({ index }) => ["requested", "unavailable"].includes(chatMediaUrl(chat, message, index, "thumb").state));
   return (
-    <div className="cm" data-component="ChatMediaGrid">
+    <div ref={ref} className="cm" data-component="ChatMediaGrid">
       <div className={["cm-grid", single ? "single" : "multi"].join(" ")} data-count={Math.min(media.length, SHOWN)}
         style={single ? { aspectRatio: `${ratio}` } : undefined} data-component="ChatMediaGrid">
-        {shown.map(({ index }, position) => (
+        {shown.map(({ index }, position) => ready ? (
           <Tile key={index} chat={chat} message={message} index={index} position={position} total={media.length} onOpen={() => onOpen(index)}
             more={position === SHOWN - 1 ? media.length - SHOWN : 0} playInline={playInline} />
-        ))}
+        ) : <div key={index} className="cm-tile" data-component="ChatMediaGrid" />)}
         {upload ? (
           <div className="cm-upload" role="status" data-phase={upload.phase} data-component="ChatMediaGrid">
             {upload.phase === "failed" ? (

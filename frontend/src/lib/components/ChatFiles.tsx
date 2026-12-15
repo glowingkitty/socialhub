@@ -1,3 +1,4 @@
+import { useChatMediaVisibility } from "./use-chat-media-visibility";
 import SpokenText from "./SpokenText";
 import { stopChatSpeech } from "#lib/chat-speech";
 import { estimatedSpokenOffset, spokenWordCount } from "#lib/spoken-progress";
@@ -61,6 +62,7 @@ export function VoiceBars({ bars }: { bars: readonly number[] }) {
 export function Voice({ chat, message, index, item, summary, selectingText }: {
   chat: Conversation; message: Message; index: number; item: ChatMedia; summary?: readonly string[]; selectingText?: boolean;
 }) {
+  const { ref, ready } = useChatMediaVisibility();
   const [transcriptTime, setTranscriptTime] = useState<number>();
   const [wanted, setWanted] = useState(false);
 
@@ -79,7 +81,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
   const timings = useVoiceTimings(chat.id, message.id, index, transcript);
   const sharedVoice = useSharedSummary(message.id, `voice-${index}`);
   const policy = mediaPolicy(chat, message, index);
-  const prefetch = !!backend().chats?.media && !message.upload && !message.expiry && !requireOpen && policy === "auto";
+  const prefetch = ready && !!backend().chats?.media && !message.upload && !message.expiry && !requireOpen && policy === "auto";
   const automatic = prefetch && !!backend().chats?.saveVoiceTranscript && !transcript;
   const source = wanted || current || prefetch ? chatMediaUrl(chat, message, index, "full") : null;
   const sourceUrl = source?.url;
@@ -113,7 +115,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
     return () => observer.disconnect();
   }, []);
   const raw = (item.waveform?.length ? item.waveform : Array.from({ length: 48 }, () => 40));
-  const bars = fit ? fitBars(raw, fit) : raw;
+  const bars = useMemo(() => ready ? fit ? fitBars(raw, fit) : raw : [], [ready, fit, raw]);
   const share = duration ? Math.min(1, displayTime / duration) : 0;
   // When it stops (paused or ended), the transcript keeps the spoken part where it was.
   const wasPlaying = useRef(false);
@@ -154,7 +156,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
   if (source?.state === "unavailable")
     return <p className="cf-expired" role="status" data-component="ChatFiles">{t("chats.voiceNotHere")}</p>;
   return (
-    <div className="cf-voice" data-playing={playing || undefined} data-component="ChatFiles">
+    <div ref={ref} className="cf-voice" data-playing={playing || undefined} data-component="ChatFiles">
       {requireOpen && <span className="cf-time">{t("groups.communityReviewUnchecked")}</span>}
       <button type="button" className="cf-play" aria-label={requireOpen ? t("groups.communityReviewContinue") : tap ? (item.size ? t("chats.a11yDownloadVoiceSize", { size: formatBytes(item.size) }) : t("chats.a11yDownloadVoice")) : current ? t("chats.a11yPauseVoice") : t("chats.a11yPlayVoice")}
         onClick={toggle} data-tap={tap || undefined} data-component="ChatFiles">
@@ -300,12 +302,13 @@ export function RiskyFileDialog({ name, onCancel, onConfirm }: { name: string; o
 }
 
 export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversation; message: Message; index: number; item: ChatMedia; onOpen: () => void }) {
+  const { ref, ready } = useChatMediaVisibility();
   const [warning, setWarning] = useState(false);
   const [busy, setBusy] = useState(false);
   const name = item.filename ?? chatMediaFilename(message, index);
   const pdf = isPdf(name, item.mime);
   const community = communityMediaProtected(chat, message);
-  const thumb = item.thumbnail && !community ? chatMediaUrl(chat, message, index, "thumb").url : undefined;
+  const thumb = ready && item.thumbnail && !community ? chatMediaUrl(chat, message, index, "thumb").url : undefined;
   const viewable = pdf || !!item.thumbnail;
   async function save() {
     setWarning(false);
@@ -328,7 +331,7 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
   }
   const download = () => (riskyFile(name) ? setWarning(true) : void save());
   return (
-    <div className="cf-file" data-pdf-preview={pdf && !!thumb ? "" : undefined} data-component="ChatFiles">
+    <div ref={ref} className="cf-file" data-pdf-preview={pdf && !!thumb ? "" : undefined} data-component="ChatFiles">
       {pdf && thumb && (
         <button type="button" className="cf-pdf-preview" onClick={onOpen} aria-label={t("chats.previewOf", { file: name })} data-component="ChatFiles">
           <img className="cf-document-thumb" src={thumb} alt="" />
@@ -353,7 +356,7 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
         {busy ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
           : <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
       </button>
-      {pdf && !community && <DocumentSummary chat={chat} message={message} index={index} legacy={item.summary} />}
+      {ready && pdf && !community && <DocumentSummary chat={chat} message={message} index={index} legacy={item.summary} />}
       {warning ? <RiskyFileDialog name={name} onCancel={() => setWarning(false)} onConfirm={() => void save()} /> : null}
     </div>
   );

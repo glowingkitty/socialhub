@@ -673,7 +673,7 @@ export default function ChatsPage({
   const playback = useVoicePlayback();
   const playingMessage = playback.current?.chatId === chatId ? playback.current?.messageId : undefined;
 
-  function captureUnread(chat: Conversation) {
+  async function captureUnread(chat: Conversation) {
     if (openingChat.current === chat.id) return;
     openingChat.current = chat.id;
     if (!chat.unread && chat.deviceReadThrough === undefined) { setUnread(undefined); return; }
@@ -682,8 +682,13 @@ export default function ChatsPage({
     const cursor = chat.deviceReadThrough;
     const sequenced = cursor === undefined ? undefined
       : incoming.find((message) => message.sequence !== undefined && message.sequence > cursor);
-    const first = sequenced ?? (chat.unread > 0 && incoming.length
+    let first = sequenced ?? (chat.unread > 0 && incoming.length
       ? incoming.at(-Math.min(chat.unread, incoming.length)) : undefined);
+    if (remoteChats?.page && cursor !== undefined && chat.hasOlder && (chat.messages[0]?.sequence ?? 0) > cursor) {
+      const match = await remoteChats.page(chat.id, { unreadAfter: cursor, limit: 1 }).catch(() => undefined);
+      if (openingChat.current !== chat.id) return;
+      if (match) first = match[0];
+    }
     setUnread(first ? { chatId: chat.id, first: first.id } : undefined);
     if (chat.unread) {
       chat.unread = 0;
@@ -693,7 +698,7 @@ export default function ChatsPage({
   useLayoutEffect(() => {
     openingChat.current = undefined;
     if (!selected) return;
-    if (!remoteChats || selected.request) captureUnread(selected);
+    if (!remoteChats || selected.request) void captureUnread(selected);
   }, [chatId, remoteChats]);
   // Shared into SocialHub (docs/specs/share-extension.md): the share sheet opened this chat with
   // a message, link and files; they go through the composer's own send (encrypted, uploaded).
@@ -751,9 +756,11 @@ export default function ChatsPage({
     }).catch(() => {});
     return () => { active = false; };
   }, [chatId, remoteChats, pinChanges, pinRevision, selected?.listSequence]);
-  const pins = (remoteChats?.page && !selected?.request
+  // Demo pin mutations are local; a new array, append, or pin action invalidates this lookup.
+  const pins = useMemo(() => (remoteChats?.page && !selected?.request
     ? localPins?.chatId === chatId ? localPins?.messages ?? [] : []
-    : selected?.messages.filter(m => m.pinnedAt) ?? []).slice().sort((a, b) => b.pinnedAt! - a.pinnedAt!);
+    : selected?.messages.filter(m => m.pinnedAt) ?? []).slice().sort((a, b) => b.pinnedAt! - a.pinnedAt!),
+    [remoteChats, selected?.messages, selected?.messages.length, localPins, chatId, pinRevision]);
   const pin = pins[state.pinnedIndex % pins.length];
   const groupChat = !!selected && isGroup(selected);
   const authorColors = selected && groupChat ? senderColorSlots([
@@ -844,6 +851,7 @@ export default function ChatsPage({
   async function runMessageAction(chat: Conversation, action: MessageAction) {
     if (!remoteChats?.messageAction) {
       applyFixtureMessageAction(chat, action);
+      if (action.kind === "pin") setPinRevision(value => value + 1);
       saveDemo();
       return;
     }
@@ -952,7 +960,8 @@ export default function ChatsPage({
           // receipts are on for everyone in the chat; docs/specs/chat-receipts.md).
           const shown = demo.conversations.find((c) => c.id === chatId);
           if (!active || !shown) return;
-          captureUnread(shown);
+          await captureUnread(shown);
+          if (!active) return;
           const through = Math.max(0, ...shown.messages.map((m) => m.sequence ?? 0));
           if (through && document.visibilityState === "visible") await remoteChats.markRead?.(chatId, through).catch(() => {});
         } else await remoteChats.refresh();
@@ -1005,7 +1014,7 @@ export default function ChatsPage({
   // The shared plus button (app shell) opens the new-chat chooser via ?new=1.
   const page = usePage();
   const targetMessage = page.url.searchParams.get("message");
-  useEffect(() => { if (chatId && targetMessage) jump(targetMessage); }, [chatId, targetMessage, selected?.messages.length]);
+  useEffect(() => { if (chatId && targetMessage) jump(targetMessage); }, [chatId, targetMessage]);
   useEffect(() => {
     if (panel || !page.url.searchParams.get("new")) return;
     state.chooserOpen = true;
@@ -1028,16 +1037,19 @@ export default function ChatsPage({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(list);
+    let previousTop = list.scrollTop;
     const onScroll = () => {
+      const delta = list.scrollTop - previousTop;
+      previousTop = list.scrollTop;
       measure();
       if (panel && chatId) chatScrolls.set(chatId, {
         top: list.scrollTop, atBottom: !timeline.newer && stick.current.fromBottom - list.clientHeight <= 2,
         anchor: readingPosition(list),
       });
       const threshold = Math.min(360, list.clientHeight * 0.6);
-      if (timeline.older && list.scrollTop < threshold) {
+      if (delta < 0 && timeline.older && list.scrollTop < threshold) {
         void timeline.advance("older").catch(error => notify(friendlyError(error, t("chats.messageUpdateError"))));
-      } else if (timeline.newer && stick.current.fromBottom - list.clientHeight < threshold) {
+      } else if (delta > 0 && timeline.newer && stick.current.fromBottom - list.clientHeight < threshold) {
         void timeline.advance("newer").catch(error => notify(friendlyError(error, t("chats.messageUpdateError"))));
       }
     };

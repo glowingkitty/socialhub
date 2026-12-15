@@ -14,7 +14,7 @@ export default function ChatLinkCard({ text, preview, draft = false }: Props) {
   const image = preview?.thumbnail && /^[A-Za-z0-9+/]+={0,2}$/.test(preview.thumbnail) && preview.thumbnail.length <= 10924
     ? `data:image/jpeg;base64,${preview.thumbnail}` : undefined;
   const contents = <>
-    {image && <img className="chat-link-thumbnail" src={image} alt="" draggable={false} />}
+    {image && <img className="chat-link-thumbnail" loading="lazy" decoding="async" src={image} alt="" draggable={false} />}
     <span className="chat-link-text">
       {preview?.title && <span className="chat-link-title" dir="auto">{preview.title}</span>}
       {preview?.description && <span className="chat-link-description" dir="auto">{preview.description}</span>}
