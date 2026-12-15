@@ -164,7 +164,7 @@ struct ProfilePage: View {
         // Shared floating offset (ScrollChrome.floatingBottom): above the tab bar, or at the edge.
         let controlBottom: CGFloat = own || chrome.navShown ? BottomNav.height + 22 : ScrollChrome.edgeBottom
         let controlsHeight = tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
-        let scrollBottom = hasViewButtons ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
+        let scrollBottom = own && hasViewButtons ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
@@ -183,12 +183,19 @@ struct ProfilePage: View {
                     // Guests have a card in place of profile sections.
                     if !guestPerson(person) {
                         ProfileSections(tabs: tabs, selected: tab, barWidth: contentWidth,
-                                        width: size.width,
+                                        width: size.width, fitTabs: true,
                                         title: { $0.label }, identifier: { "profile-tab-" + $0.rawValue }, select: select) { section, active in
                             let sectionWidth = section == .posts
                                 ? (views.postsGrid || views.postsMap ? postsWidth : min(postsWidth, CollectionLayout.postsListMaxWidth))
                                 : contentWidth
                             VStack(spacing: 0) {
+                                if !own && active && hasViewButtons {
+                                    profileViewButtons(inline: true)
+                                        .frame(width: sectionWidth, alignment: .leading)
+                                        .padding(.bottom, 12)
+                                        .accessibilityElement(children: .contain)
+                                        .accessibilityIdentifier("profile-inline-view-controls")
+                                }
                                 if own && section == .posts {
                                     PostComposer(focusRequest: composeRequest, pageTap: composeTap) { hasAttachments in
                                         if !hasAttachments { preferences.postsGrid.wrappedValue = false }
@@ -283,7 +290,7 @@ struct ProfilePage: View {
                 profileFilters(bottomInset: controlBottom + SectionViewButtons.buttonSize + 12)
                     .transition(reduced ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
             }
-            if hasViewButtons {
+            if own && hasViewButtons {
                 profileViewButtons()
                     .padding(.leading, 10)
                     .padding(.bottom, chrome.hidden ? ScrollChrome.edgeBottom : controlBottom)
@@ -348,15 +355,15 @@ struct ProfilePage: View {
         guard !controlsCollapsed, !chrome.hidden, !chrome.locked,
               !filterOpen, !menuOpen, sheet == nil else { return nil }
         if let collapse = chrome.collapse { return collapse }
-        return hasViewButtons ? { controlsCollapsed = true } : nil
+        return own && hasViewButtons ? { controlsCollapsed = true } : nil
     }
 
-    private func profileViewButtons() -> some View {
+    private func profileViewButtons(inline: Bool = false) -> some View {
         let posts = tab == .posts
         let active = posts ? (!views.postsSearch.isEmpty || views.postsSort != .nearby || views.postsAudience != .all || model.hideAiMedia)
                            : (!views.eventsSearch.isEmpty || views.eventsSort != .nearby || views.eventsGoing)
         return SectionViewButtons(
-            collapsed: controlsCollapsed || chrome.hidden, expand: {
+            collapsed: !inline && (controlsCollapsed || chrome.hidden), horizontal: inline, expand: inline ? nil : {
                 controlsCollapsed = false
                 if chrome.hidden { chrome.restore() }
             },
@@ -445,6 +452,7 @@ struct ProfilePage: View {
                             },
                           badges: own && ownMediaEditable,
                           onEditName: own ? { editName() } : nil,
+                          onShare: CircleOrder.isMet(person) && canShare(person) ? { sharePerson() } : nil,
                           cornerTop: own && model.topRoute?.isOwnProfile != true ? 72 : (topOffset > 0 ? 118 : 72)) {
             VStack(spacing: 10) {
                 actions(person)
@@ -520,11 +528,25 @@ struct ProfilePage: View {
         } else if model.isFiller(person: person) {
             // Demo filler: no follow, connection or message (web ProfileHeader `readOnly` + DummyHint).
             DummyHint(DemoFiller.Hint.profile)
+        } else if CircleOrder.isMet(person) {
+            GeometryReader { row in
+                let sideWidth = max(0, row.size.width - 20) / 3.8
+                HStack(spacing: 10) {
+                    ProfileSideAction(label: L10n.Profile.callPerson, glyph: .call,
+                                      identifier: "profile-call", width: sideWidth) {
+                        model.profileCall(person)
+                    }
+                    messageAction(person)
+                    connection(person, width: sideWidth)
+                }
+            }
+            .frame(maxWidth: 360)
+            .frame(height: 56)
         } else {
             HStack(alignment: .center, spacing: canShare(person) ? 8 : 10) {
                 // Follow only for people you haven't met: met people's and close friends' posts are already yours to see.
                 // Not for guests: they have no posts (web `onFollow={guestPerson ? undefined : follow}`).
-                if !CircleOrder.isMet(person) && !guestPerson(person) && canShare(person) {
+                if !guestPerson(person) && canShare(person) {
                     ProfileSideAction(label: person.following ? L10n.Profile.following : L10n.Profile.follow,
                                       glyph: person.following ? .following : .follow,
                                       pressed: person.following, identifier: "profile-follow") {
@@ -537,8 +559,7 @@ struct ProfilePage: View {
                 if canShare(person) {
                     ProfileSideAction(label: L10n.Common.share, glyph: .share, identifier: "profile-share-open",
                                       accessibility: L10n.Common.share) {
-                        Haptics.tap()
-                        sheet = .share
+                        sharePerson()
                     }
                 }
                 // Hidden for people who don't take message requests (docs/specs/message-requests.md),
@@ -546,17 +567,17 @@ struct ProfilePage: View {
                 if person.connected || person.messageRequests != false || model.linkFor(person.id) != nil {
                     messageAction(person)
                 }
-                if CircleOrder.isMet(person) {
-                    ProfileSideAction(label: L10n.Profile.callPerson, glyph: .call, identifier: "profile-call") {
-                        model.profileCall(person)
-                    }
-                }
                 connection(person)
             }
             // With Share: narrower side buttons and 400pt (web ProfileHeader `.actions.with-share`).
             .environment(\.profileActionsCompact, canShare(person))
             .frame(maxWidth: canShare(person) ? 400 : 360)
         }
+    }
+
+    private func sharePerson() {
+        Haptics.tap()
+        sheet = .share
     }
 
     /// Message: the chat, or for someone you haven't met their request chat (web ProfilePage
@@ -576,10 +597,10 @@ struct ProfilePage: View {
     }
 
     @ViewBuilder
-    private func connection(_ person: Person) -> some View {
+    private func connection(_ person: Person, width: CGFloat? = nil) -> some View {
         let first = ProfileInfo.firstName(person.name)
         if CircleOrder.isMet(person) {
-            ProfileRelationTrigger(relation: ProfileInfo.relation(person), open: menuOpen) {
+            ProfileRelationTrigger(relation: ProfileInfo.relation(person), open: menuOpen, width: width) {
                 menuOpen.toggle()
             }
         } else if let incoming = model.guest.requests.first(where: { $0.personId == person.id }) {

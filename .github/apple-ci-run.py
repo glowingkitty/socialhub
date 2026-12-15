@@ -27,6 +27,7 @@ EARLY_UI_TESTS = {
         "PostComposerUITests/testSharedPostControlsAndScheduleSheet",
         "CommunityReviewUITests/testCommunityReviewDisclosureAndSave",
         "ProfileSectionsUITests/testContentPagingAndSwitcherScrub",
+        "ProfileUITests/testConnectedProfileCentersMessageAndKeepsControlsInThePage",
         "DetailNavigationUITests/testEdgeSwipeBackFromAProfileToItsSection",
         "DetailNavigationUITests/testReselectingPeopleEventsAndSpacesReturnsToTheirLists",
         "DetailNavigationUITests/testReselectingPostsClosesThePostThenScrollsToTop",

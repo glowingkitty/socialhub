@@ -21,6 +21,7 @@ struct FloatingButtons: View {
     let split: Bool
     let expand: () -> Void
     var addVisible = true
+    var sectionControlsVisible = true
     var onAdd: () -> Void
     var onAddFrame: ((CGRect) -> Void)? = nil
 
@@ -36,7 +37,7 @@ struct FloatingButtons: View {
     var body: some View {
         HStack(alignment: .bottom) {
             SectionViewButtons(
-                visible: visible && model.hasSectionItems(section), collapsed: collapsed, horizontal: wide && !split, expand: expand,
+                visible: visible && sectionControlsVisible && model.hasSectionItems(section), collapsed: collapsed, horizontal: wide && !split, expand: expand,
                 filterOpen: model.overlay == .filter, filterActive: filterActive, filterCount: filterCount,
                 mapOn: mapOn, gridOn: model.postsGrid,
                 toggleMap: showsMapToggle ? toggleMap : nil, toggleGrid: section == .posts ? toggleGrid : nil,

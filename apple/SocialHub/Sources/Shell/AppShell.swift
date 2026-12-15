@@ -525,6 +525,10 @@ struct AppShell: View {
         let section = model.section == .addContact ? .people : model.section
         let phoneDetail = !wide && model.topRoute != nil
         let showFabs = !phoneDetail && model.section != .profile
+        let peopleProfileOpen = switch model.topRoute {
+        case .person, .contact: section == .people
+        default: false
+        }
         let collapsed = hidden || collapsedControls == model.section
         // Voice messages and read-aloud playing outside their chat (Marco, 15 Dec 2026).
         let mini = VoiceMiniPlayer.visible()
@@ -551,6 +555,7 @@ struct AppShell: View {
                 FloatingButtons(section: section, visible: true, collapsed: collapsed,
                                 wide: wide, split: paneOpen,
                                 expand: revealControls, addVisible: model.section != .posts || model.topRoute?.hasProfileControls != true,
+                                sectionControlsVisible: !peopleProfileOpen,
                                 onAdd: add)
                     .accessibilityHidden(model.sectionModalOpen || model.section == .addContact || model.communitySheet != nil)
                     .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12

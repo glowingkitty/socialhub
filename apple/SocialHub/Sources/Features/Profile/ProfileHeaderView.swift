@@ -22,7 +22,7 @@ import SocialHubKit
 // MARK: Glyphs (the web's inline 24×24 stroke SVGs)
 
 enum ProfileGlyphKind {
-    case follow, following, message, invite, met, connected, pending, chevron, check, share, call
+    case follow, following, message, invite, met, pending, chevron, check, share, call
 }
 
 /// Stroke part of a glyph, drawn in its own viewBox (24, chevron 12, check 16).
@@ -67,22 +67,13 @@ struct ProfileGlyphShape: Shape {
     private func fills(_ p: inout Path) {
         switch kind {
         case .following: circle(&p, 9.5, 8, 3.6)
-        case .connected:
-            circle(&p, 8, 8.3, 3)
-            circle(&p, 16.3, 8.3, 3)
         default: break
         }
     }
 
     private func strokes(_ p: inout Path) {
         switch kind {
-        case .call:
-            p.move(to: CGPoint(x: 4, y: 3))
-            p.addLines([CGPoint(x: 8, y: 3), CGPoint(x: 10, y: 8), CGPoint(x: 8, y: 10)])
-            p.addQuadCurve(to: CGPoint(x: 14, y: 16), control: CGPoint(x: 10, y: 14))
-            p.addLines([CGPoint(x: 16, y: 14), CGPoint(x: 21, y: 16), CGPoint(x: 21, y: 20), CGPoint(x: 19, y: 21)])
-            p.addQuadCurve(to: CGPoint(x: 3, y: 5), control: CGPoint(x: 5, y: 19))
-            p.closeSubpath()
+        case .call: break
         case .follow:
             circle(&p, 9.5, 8, 3.6)
             person(&p)
@@ -109,7 +100,7 @@ struct ProfileGlyphShape: Shape {
             p.addLine(to: CGPoint(x: 12, y: 13))
             p.addLine(to: CGPoint(x: 20, y: 7.5))
             p.addRoundedRect(in: CGRect(x: 3.5, y: 5, width: 17, height: 14), cornerSize: CGSize(width: 2.5, height: 2.5))
-        case .met, .connected:
+        case .met:
             circle(&p, 8, 8.3, 3)
             circle(&p, 16.3, 8.3, 3)
             pair(&p)
@@ -156,9 +147,13 @@ struct ProfileGlyph: View {
 
     var body: some View {
         ZStack {
-            ProfileGlyphShape(kind: kind, filledPart: true).fill()
-            ProfileGlyphShape(kind: kind)
-                .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+            if kind == .call {
+                Image(systemName: "phone.fill").font(.system(size: size * 0.8, weight: .semibold))
+            } else {
+                ProfileGlyphShape(kind: kind, filledPart: true).fill()
+                ProfileGlyphShape(kind: kind)
+                    .stroke(style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+            }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -212,6 +207,7 @@ struct ProfileHeaderView<Actions: View>: View {
     var badges = false
     /// Own profile: tapping the name edits it in place in About me.
     var onEditName: (() -> Void)? = nil
+    var onShare: (() -> Void)? = nil
     /// Below the top bar's back button (72, or 118 under a top offset); the background's "AI generated"
     /// icon sits 46 higher, level with the back button (web `.header-ai` top 26 px).
     var cornerTop: CGFloat = 72
@@ -225,6 +221,21 @@ struct ProfileHeaderView<Actions: View>: View {
             portrait
                 .scaleEffect(compact ? 110.0 / 170.0 : 1)
                 .frame(width: compact ? 110 : 170, height: compact ? 110 : 170)
+                .overlay(alignment: .bottomTrailing) {
+                    if let onShare {
+                        Button(action: onShare) {
+                            ProfileGlyph(kind: .share, size: 20)
+                                .foregroundStyle(theme.ink)
+                                .frame(width: 44, height: 44)
+                                .background(theme.surface, in: Circle())
+                                .overlay(Circle().strokeBorder(theme.line))
+                                .shadow(color: theme.shadow, radius: 5, y: 2)
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(L10n.Profile.a11ySharePublicProfile(name: ProfileInfo.firstName(name)))
+                        .accessibilityIdentifier("profile-share-open")
+                    }
+                }
             photoConfirmation
             HStack(alignment: .center, spacing: 6) {
                 if let onEditName {
@@ -484,6 +495,7 @@ struct ProfileSideAction: View {
     var pressed = false
     var identifier: String
     var accessibility: String?
+    var width: CGFloat? = nil
     let action: () -> Void
 
     var body: some View {
@@ -494,7 +506,7 @@ struct ProfileSideAction: View {
             }
             .foregroundStyle(theme.ink)
             .padding(.vertical, 6).padding(.horizontal, compact ? 4 : 8)
-            .frame(minWidth: compact ? 60 : 72, minHeight: 56)
+            .frame(minWidth: width ?? (compact ? 60 : 72), maxWidth: width, minHeight: 56)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(pressed ? theme.surfaceStrong : theme.accentSoft))
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         }
@@ -581,14 +593,14 @@ struct ProfileRelationTrigger: View {
     @Environment(\.profileActionsCompact) private var compact
     let relation: ProfileRelation
     let open: Bool
+    var width: CGFloat? = nil
     let toggle: () -> Void
 
     var body: some View {
         Button(action: toggle) {
             VStack(spacing: 3) {
-                ProfileGlyph(kind: .connected)
+                AudienceIconView(kind: AudienceKind(relation: relation), size: 22)
                 HStack(spacing: 3) {
-                    AudienceIconView(kind: AudienceKind(relation: relation), size: 16)
                     Text(relation.label).font(.lexendFixed(12, .bold))
                     ProfileGlyph(kind: .chevron, size: 12)
                         .rotationEffect(.degrees(open ? 180 : 0))
@@ -597,7 +609,7 @@ struct ProfileRelationTrigger: View {
             }
             .foregroundStyle(theme.ink)
             .padding(.vertical, 6).padding(.horizontal, compact ? 4 : 8)
-            .frame(minWidth: compact ? 60 : 72, minHeight: 56)
+            .frame(minWidth: width ?? (compact ? 60 : 72), maxWidth: width, minHeight: 56)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(theme.accentSoft))
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         }

@@ -101,6 +101,33 @@ final class ProfileUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-profile-relation-icons")
     }
 
+    func testConnectedProfileCentersMessageAndKeepsControlsInThePage() {
+        let app = launch()
+        let person = app.buttons["person-marco"]
+        waitFor(person)
+        person.tap()
+
+        let call = app.buttons["profile-call"]
+        let message = app.buttons["profile-message"]
+        let relation = app.buttons["profile-relation"]
+        waitFor(call)
+        waitFor(message)
+        waitFor(relation)
+        XCTAssertLessThan(call.frame.maxX, message.frame.minX)
+        XCTAssertLessThan(message.frame.maxX, relation.frame.minX)
+        XCTAssertEqual(call.frame.width, relation.frame.width, accuracy: 1)
+        XCTAssertEqual(call.frame.height, message.frame.height, accuracy: 1)
+        XCTAssertEqual(relation.frame.height, message.frame.height, accuracy: 1)
+        XCTAssertEqual((call.frame.midX + relation.frame.midX) / 2, message.frame.midX, accuracy: 1)
+
+        let controls = element(app, "profile-inline-view-controls")
+        waitFor(controls)
+        XCTAssertEqual(app.buttons.matching(identifier: "toggle-map").count, 1)
+        XCTAssertTrue(controls.buttons["toggle-map"].exists)
+        XCTAssertTrue(controls.buttons["open-filter"].exists)
+        snapshot(app, "\(device)-light-profile-connected-actions")
+    }
+
     func testPersonFollowRelationAndMessage() {
         let app = launch()
         openSecondPerson(app)

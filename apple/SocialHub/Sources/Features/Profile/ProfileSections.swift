@@ -77,10 +77,13 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
         }
     }
 
+    private var totalLabelWidth: CGFloat {
+        tabs.reduce(0) { $0 + (labelWidths[$1] ?? 0) } + gap * CGFloat(max(0, tabs.count - 1))
+    }
+    private var barFits: Bool { fitTabs && labelWidths.count == tabs.count && totalLabelWidth <= barWidth }
+
     private var barOffset: CGFloat {
-        let total = tabs.reduce(0) { $0 + (labelWidths[$1] ?? 0) } + gap * CGFloat(max(0, tabs.count - 1))
-        if fitTabs, total <= barWidth, labelWidths.count == tabs.count { return (barWidth - total) / 2 }
-        return barWidth / 2 - ProfilePaging.centre(at: page, centres: centres)
+        barFits ? (barWidth - totalLabelWidth) / 2 : barWidth / 2 - ProfilePaging.centre(at: page, centres: centres)
     }
 
     private var bar: some View {
@@ -116,6 +119,16 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
         .frame(width: barWidth, alignment: .leading)
         .padding(.top, 6)
         .clipped()
+        .mask {
+            if barFits {
+                Rectangle()
+            } else {
+                let edge = min(0.5, 20 / max(1, barWidth))
+                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: edge),
+                                       .init(color: .black, location: 1 - edge), .init(color: .clear, location: 1)],
+                               startPoint: .leading, endPoint: .trailing)
+            }
+        }
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.Profile.a11yTabs)
