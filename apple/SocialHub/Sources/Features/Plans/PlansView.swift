@@ -184,9 +184,10 @@ struct PlansView: View {
             rows.first { $0.id == "storage" },
         ].compactMap { $0 }
         let rest = rows.filter { item in !priority.contains { $0.id == item.id } }
+        let ordered = priority + rest
         return card {
             Text(L10n.Billing.usageTitle).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
-            ForEach(expandedUsage ? priority + rest : priority) { item in
+            ForEach(expandedUsage ? ordered : Array(ordered.prefix(4))) { item in
                 VStack(spacing: 3) {
                     row(item.label, item.summary, symbol: item.symbol)
                     ProgressView(value: Double(min(item.used, item.limit)), total: Double(item.limit))
@@ -197,7 +198,7 @@ struct PlansView: View {
             if rows.isEmpty {
                 note(loadingQuota ? L10n.Billing.usageLoading : L10n.Settings.plansNoUsage)
             } else {
-                if !rest.isEmpty {
+                if rows.count > 4 {
                     actionButton(expandedUsage ? L10n.Settings.plansLessUsage : L10n.Settings.plansAllUsage,
                                  symbol: expandedUsage ? "chevron.up" : "chevron.down", identifier: "plans-usage-expand") {
                         expandedUsage.toggle()

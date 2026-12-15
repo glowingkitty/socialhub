@@ -12,6 +12,11 @@ export default async function steps(page, { caption, checkpoint }) {
   await page.locator('[data-settings-group="plan"]').click();
   const billing = page.locator("section.plans");
   await billing.getByRole("heading", { name: "Plus", exact: true }).waitFor();
+  await billing.evaluate((element) => Promise.all(
+    element.closest(".settings-page").getAnimations({ subtree: true })
+      .filter((motion) => motion.effect.getTiming().iterations !== Infinity)
+      .map((motion) => motion.finished.catch(() => {}))
+  ));
   caption("Billing shows the current plan and four usage meters.");
   await checkpoint("billing");
 
@@ -24,7 +29,12 @@ export default async function steps(page, { caption, checkpoint }) {
   await billing.getByRole("radio", { name: /Yearly/ }).click();
   const max = billing.getByRole("button", { name: "Show Max" });
   await max.click();
-  await page.waitForFunction(() => document.querySelector('.plans-dot[aria-label="Show Max"][aria-current="true"]'));
+  await page.waitForFunction(() => {
+    const list = document.querySelector(".plans-tiers");
+    const card = list.querySelector('[data-tier="max"]');
+    return card.getBoundingClientRect().right <= list.getBoundingClientRect().right + 1
+      && card.getBoundingClientRect().left >= list.getBoundingClientRect().left - 1;
+  });
   caption("The yearly plan cards snap into view using the page dots.");
   await checkpoint("yearly");
 }

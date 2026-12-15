@@ -125,7 +125,19 @@
 .plans-limits dd[data-component] { max-width: 56%; }
 .plans-limits svg { flex: 0 0 auto; color: var(--accent); }
 .plans-usage .plans-limits[data-component] { gap: 10px; }
-.plans-usage meter[data-component] { accent-color: var(--accent); }
+.plans-usage .plans-usage-row > dd[data-component] { max-width: none; white-space: nowrap; }
+.plans-usage meter[data-component] {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
+}
+.plans-usage meter::-webkit-meter-bar { border: 0; background: var(--line); }
+.plans-usage meter::-webkit-meter-optimum-value,
+.plans-usage meter::-webkit-meter-suboptimum-value,
+.plans-usage meter::-webkit-meter-even-less-good-value { background: var(--accent); }
+.plans-usage meter::-moz-meter-bar { background: var(--accent); }
 .plans-more[data-component] { justify-self: start; min-height: 38px; }
 .plans-dots[data-component] { display: flex; justify-content: center; }
 .plans-dot[data-component] {
@@ -146,6 +158,7 @@
   box-shadow: var(--shadow);
   transition: inset 140ms ease, background 140ms ease;
 }
-.plans-dot[data-component]:is(:hover, [aria-current])::before { inset-inline: 12px; background: var(--accent); }
+.plans-dot[data-component]:hover::before { background: var(--accent); }
+.plans-dot[aria-current][data-component]::before { inset-inline: 12px; background: var(--accent); }
 .plans-dot[data-component]:active::before { inset-inline: 16px; }
 .plans-dot[data-component]:focus-visible { outline: 2px solid var(--accent); border-radius: 12px; }

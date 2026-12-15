@@ -127,8 +127,8 @@ export default function PlansSettings({ status, interval, onInterval, busy, noti
     "videos",
     "storage",
   ].flatMap((key) => usage.filter((row) => row.id === key));
-  const remainingUsage = usage.filter((row) => !firstUsage.includes(row));
-  const displayedUsage = expanded ? [...firstUsage, ...remainingUsage] : firstUsage;
+  const orderedUsage = [...firstUsage, ...usage.filter((row) => !firstUsage.includes(row))];
+  const displayedUsage = expanded ? orderedUsage : orderedUsage.slice(0, 4);
   const updateActiveTier = (list: HTMLUListElement) => {
     const cards = Array.from(list.children);
     const edge = list.getBoundingClientRect().left;
@@ -186,7 +186,7 @@ export default function PlansSettings({ status, interval, onInterval, busy, noti
           </dl> : <p className="plans-note" role="status" data-component="PlansSettings">
             {quotaLoading ? t("billing.usageLoading") : t("settings.plansNoUsage")}
           </p>}
-          {remainingUsage.length > 0 ? <button className="button outline plans-more" type="button" aria-expanded={expanded}
+          {usage.length > 4 ? <button className="button outline plans-more" type="button" aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)} data-component="PlansSettings">
             {t(expanded ? "settings.plansLessUsage" : "settings.plansAllUsage")}
           </button> : null}
