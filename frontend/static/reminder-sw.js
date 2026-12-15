@@ -309,7 +309,7 @@ async function onMessagePush(message) {
   for (const client of windows) client.postMessage({ type: "socialhub-message", chat });
   if (windows.some((client) => client.visibilityState === "visible")) return;
   const preview = await openSealed(message.sealed);
-  await show(format("message", { chat, group: message.group === true }, preview, "", await texts()));
+  await show(format("message", { chat, group: message.group === true, message_id: message.message_id }, preview, "", await texts()));
 }
 
 /** Likes (grouped per post: the newer one replaces the older) and comments on your posts. */
