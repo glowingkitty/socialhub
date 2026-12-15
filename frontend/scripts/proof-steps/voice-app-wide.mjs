@@ -1,7 +1,6 @@
 // Proof: a voice message keeps playing while you move around the app (Marco, 15 Dec 2026), with the
 // mini-player above the tab bar outside its chat. Also the web reference for the Apple
 // `voice-mini-player` screenshot (AppVoicePlayerUITests).
-import { recordHandsFree } from "./voice-hold.mjs";
 const pause = (page, ms) => page.waitForTimeout(ms);
 
 export default async function steps(page, { caption, checkpoint }) {
@@ -22,8 +21,13 @@ export default async function steps(page, { caption, checkpoint }) {
   await log.waitFor();
   const before = await log.locator(".cf-voice").count();
   caption("A voice message in Christopher's chat");
-  await recordHandsFree(page); // press and slide up to lock (voice-hold.mjs)
-  await pause(page, 9000);
+  // Hands-free, as keyboards start it: focus the microphone and press Enter.
+  await page.getByRole("button", { name: "Record a voice message" }).focus();
+  await page.keyboard.press("Enter");
+  await pause(page, 1500);
+  await checkpoint?.("recording");
+  await page.getByRole("timer", { name: "Recording time" }).waitFor({ timeout: 10_000 });
+  await pause(page, 8000);
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await log.locator(".cf-voice").nth(before).waitFor({ timeout: 15_000 });
   await pause(page, 600);

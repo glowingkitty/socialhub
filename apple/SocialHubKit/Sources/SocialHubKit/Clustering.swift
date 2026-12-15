@@ -141,7 +141,9 @@ public enum MapClustering {
             return ClusterViewport(center: points.first ?? fallback, latitudeDelta: 0.05, longitudeDelta: 0.05, width: max(width, 1), height: max(height, 1))
         }
         guard let first = points.first else { return viewport(center: fallback, zoom: 13, width: width, height: height) }
-        if points.count == 1 { return viewport(center: first, zoom: singleZoom, width: width, height: height) }
+        if points.allSatisfy({ $0 == first }) {
+            return viewport(center: first, zoom: points.count == 1 ? singleZoom : maxZoom, width: width, height: height)
+        }
         let xs = points.map { Mercator.x($0.longitude) }
         let ys = points.map { Mercator.y($0.latitude) }
         let minX = xs.min()!, maxX = xs.max()!, minY = ys.min()!, maxY = ys.max()!

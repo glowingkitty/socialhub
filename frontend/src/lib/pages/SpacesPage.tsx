@@ -193,6 +193,9 @@ export default function SpacesPage({
             <article
               className={["sc-spacespage", "detail"].filter(Boolean).join(" ")}
             >
+              <div className="sc-spacespage compact-location">
+                <CommunityMap kind="space" items={[selected]} selectedId={selected.id} onSelect={select} />
+              </div>
               <button
                 onClick={() => select("")}
                 aria-label={t("events.backTo", { label: backLabel })}

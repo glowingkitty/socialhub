@@ -219,7 +219,12 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
       const { fullscreen, gestures } = handlers.current;
       const near = center ? points.filter(({ point }) => distanceMetres(center, point) <= NEAR_METRES) : points;
       const focus = near.length ? near : points;
-      if (focus.length > 1)
+      const first = focus[0]?.point;
+      const coLocated = focus.length > 1 && first && focus.every(({ point }) =>
+        point.latitude === first.latitude && point.longitude === first.longitude);
+      if (coLocated) {
+        instance.setView([first.latitude, first.longitude], 16, { animate });
+      } else if (focus.length > 1)
         instance.fitBounds(L.latLngBounds(focus.map(({ point }) => [point.latitude, point.longitude])), {
           // Clear the floating top bar above; full screen also clears the tab bar below.
           paddingTopLeft: [gestures === "none" ? 30 : 60, fullscreen ? 150 : gestures === "none" ? 40 : 84],
