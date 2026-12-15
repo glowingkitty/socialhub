@@ -26,9 +26,10 @@ test.use({ trace: "off", video: "on", reducedMotion: "no-preference" });
 test("opens a 10k mixed encrypted device journal with the API offline", async ({ page, browser }, info) => {
   test.skip(process.env.SH_CHAT_ENCRYPTED !== "1", "Requires the production WASM build and synthetic journal generator");
   test.setTimeout(180_000);
-  const bytes = execFileSync(path.resolve("../target/debug/examples/long_chat_journal"), [], { maxBuffer: 48 * 1024 * 1024 });
+  const apiUrl = process.env.SH_CHAT_FIXTURE_API ?? "http://localhost:8017";
+  const bytes = execFileSync(path.resolve("../target/debug/examples/long_chat_journal"), [apiUrl], { maxBuffer: 48 * 1024 * 1024 });
   const fixture = JSON.parse(bytes.toString()) as Fixture;
-  await page.context().route("http://localhost:8017/**", route => route.abort("internetdisconnected"));
+  await page.context().route(apiUrl.replace(/\/$/, "") + "/**", route => route.abort("internetdisconnected"));
   await page.route("**/__seed_chat_device__", route => route.fulfill({ contentType: "text/html", body: "<title>Preparing synthetic device</title>" }));
   await page.goto("/__seed_chat_device__");
   await page.evaluate(async ({ account, chat, peer, record, master }) => {

@@ -1,5 +1,5 @@
 //! Generate a fresh, synthetic browser journal for the offline UI benchmark.
-//! Accepts no input, reads no credentials and never makes a network request.
+//! The optional API URL identifies the target build. The generator never contacts that URL.
 use anyhow::{bail, Result};
 use serde_json::{json, Value};
 use socialhub_client_core::{Client, Request, Response, Transport};
@@ -12,7 +12,10 @@ impl Transport for Offline {
 }
 
 fn main() -> Result<()> {
-    let mut client = Client::new("http://localhost:8017", Offline)?;
+    let api_url = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "http://localhost:8017".into());
+    let mut client = Client::new(&api_url, Offline)?;
     client.create_bundle("synthetic chat fixture password", None)?;
     let owner = client.bundle["account_id"].clone();
     client.account = json!({"id":owner, "username":"fixtureowner", "signing_public_key":client.bundle["signing_public_key"]});
