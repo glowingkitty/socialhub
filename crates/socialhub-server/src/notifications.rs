@@ -570,7 +570,7 @@ pub fn message(
         } else {
             Switch::Messages
         };
-        let inner = json!({"chat": chat, "group": group});
+        let inner = json!({"chat": chat, "group": group, "message_id": message});
         let alert = Alert {
             kind: "message",
             body: if group {

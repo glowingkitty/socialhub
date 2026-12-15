@@ -67,7 +67,7 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
     if (node && list) {
       if ("center" in target) node.scrollIntoView({ block: "center", behavior: "instant" });
       else list.scrollTop += node.getBoundingClientRect().top - list.getBoundingClientRect().top - target.offset;
-      return;
+      return true;
     }
     const token = ++generation.current;
     busy.current = false;
@@ -76,11 +76,13 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
     if (index >= 0 && !pageApi) {
       position.current = target;
       setPage({ chat: chat.id, first: Math.max(0, Math.min(tail, index - step)), older: false, newer: false });
+      return true;
     } else if (pageApi) {
       const result = await pageApi(chat.id, { around: id, limit: size });
       if (token !== generation.current || !result.some(message => message.id === id)) return;
       position.current = target;
       setPage({ chat: chat.id, first: 0, rows: result, older: true, newer: result.at(-1)?.id !== chat.messages.at(-1)?.id });
+      return true;
     }
   }
 

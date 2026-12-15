@@ -165,6 +165,7 @@ function navigate(next: Panel | null, preserveParent = false) {
     }
     for (const parent of parents) url.searchParams.append("from", parent);
     url.searchParams.delete("person");
+    url.searchParams.delete("message");
     if (selection) {
       url.searchParams.set("panel", encodePanel(selection));
       if (selection.kind === "profile" && selection.id !== "me")

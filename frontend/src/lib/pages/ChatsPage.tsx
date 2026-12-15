@@ -1014,7 +1014,17 @@ export default function ChatsPage({
   // The shared plus button (app shell) opens the new-chat chooser via ?new=1.
   const page = usePage();
   const targetMessage = page.url.searchParams.get("message");
-  useEffect(() => { if (chatId && targetMessage) jump(targetMessage); }, [chatId, targetMessage]);
+  const openedTarget = useRef("");
+  useEffect(() => {
+    if (!chatId || !targetMessage) { openedTarget.current = ""; return; }
+    const key = chatId + "/" + targetMessage;
+    if (openedTarget.current === key) return;
+    let active = true;
+    void timeline.reveal(targetMessage).then(found => {
+      if (active && found) openedTarget.current = key;
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [chatId, targetMessage, selected?.messages, selected?.listSequence]);
   useEffect(() => {
     if (panel || !page.url.searchParams.get("new")) return;
     state.chooserOpen = true;
@@ -1078,7 +1088,7 @@ export default function ChatsPage({
       return;
     }
     // The live read cursor can arrive after the pane has restored the reading position.
-    if (resumedChat.current !== id && firstUnread && positionedUnread.current !== unread) {
+    if (!targetMessage && resumedChat.current !== id && firstUnread && positionedUnread.current !== unread) {
       const divider = list.querySelector<HTMLElement>(".chat-unread-divider");
       if (divider) {
         list.scrollTop += divider.getBoundingClientRect().top - list.getBoundingClientRect().top - 12;

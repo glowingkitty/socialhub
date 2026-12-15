@@ -18,7 +18,7 @@ async function worker(context: BrowserContext, page: Page) {
   return (data: unknown) => cdp.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data: JSON.stringify(data) });
 }
 const shown = (page: Page) =>
-  page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag })));
+  page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag, href: n.data?.href })));
 const clearShown = (page: Page) =>
   page.evaluate(async () => {
     for (const n of await (await navigator.serviceWorker.ready).getNotifications()) n.close();
@@ -61,14 +61,14 @@ test('closed: messages, likes, comments and calls are worded from the sealed pre
   const call = '1f8a3c1e-2b4d-4e6f-8a9b-1c2d3e4f5a6b';
 
   await page.goto('about:blank');
-  await push({ v: 1, message: { chat, group: false, sealed: direct } });
+  await push({ v: 1, message: { chat, message_id: "older-123", group: false, sealed: direct } });
   await push({ v: 1, message: { chat, group: true, sealed: group } });
   await push({ v: 1, like: { post: 'post-1', count: 4, sealed: like } });
   await push({ v: 1, comment: { post: 'post-1', comment: 'comment-1', sealed: comment } });
   await push({ v: 1, call: { id: call, chat, media: 'video', state: 'ringing', sealed: caller } });
   await page.goto('/chats');
   await expect.poll(() => shown(page)).toEqual(expect.arrayContaining([
-    expect.objectContaining({ title: 'Anna', body: 'See you at 7?' }),
+    expect.objectContaining({ title: 'Anna', body: 'See you at 7?', href: `/chats?panel=chat:${chat}&message=older-123#chats` }),
     expect.objectContaining({ title: 'Climbing crew', body: 'Anna: Who brings the rope?' }),
     expect.objectContaining({ title: 'Anna and 3 others liked your post', tag: 'like-post-1' }),
     expect.objectContaining({ title: 'Chris commented on your post', body: 'Lovely view!' }),

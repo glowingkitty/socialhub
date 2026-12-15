@@ -134,6 +134,8 @@
       const chat = opaque(p.chat);
       const group = p.group === true;
       const data = { chat, kind: "message" };
+      const message = opaque(p.message_id);
+      if (chat && message) data.href = `/chats?panel=chat:${encodeURIComponent(chat)}&message=${encodeURIComponent(message)}#chats`;
       if (!preview) return { title: group ? tr("newMessageGroup", "New message in a group") : tr("newMessage", "New message"), body: "", data };
       const text = preview.text || tr("newMessage", "New message");
       if (group) return { title: preview.group || tr("groupFallback", "Group"), body: tr("groupMessageBody", "{name}: {text}", { name: preview.from, text }), data };
