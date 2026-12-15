@@ -7,7 +7,6 @@ import XCTest
 
 @MainActor
 final class AccountProtectionTests: XCTestCase {
-    private let day: TimeInterval = 86_400
     private let now = Date(timeIntervalSince1970: 1_796_601_600) // 2026-12-07T00:00:00Z
 
     private func session(_ bridge: FakeBridge) -> LiveSession {
@@ -18,49 +17,10 @@ final class AccountProtectionTests: XCTestCase {
                            profileStore: store, autoPoll: false, sleep: { _ in })
     }
 
-    // MARK: Policy (web protectAsk / dismissed)
-
-    func testCardWaitsForSomethingToLoseAndNeverShowsWhenProtected() {
-        let young = AccountProtection(createdAt: now.addingTimeInterval(-2 * day), hasConnections: false)
-        XCTAssertNil(ProtectAccountPolicy.ask(young, .init(), now: now), "never right after signup")
-        var connected = young
-        connected.hasConnections = true
-        XCTAssertEqual(ProtectAccountPolicy.ask(connected, .init(), now: now), .first)
-        let old = AccountProtection(createdAt: now.addingTimeInterval(-7 * day), hasConnections: false)
-        XCTAssertEqual(ProtectAccountPolicy.ask(old, .init(), now: now), .first)
-        var withKey = connected
-        withKey.recoveryKey = true
-        XCTAssertNil(ProtectAccountPolicy.ask(withKey, .init(), now: now))
-        var withPasskey = connected
-        withPasskey.passkeys = 1
-        XCTAssertNil(ProtectAccountPolicy.ask(withPasskey, .init(), now: now))
-        XCTAssertNil(ProtectAccountPolicy.ask(AccountProtection(createdAt: nil, hasConnections: false), .init(), now: now))
-    }
-
-    func testNotNowRemindsOnceAfterSevenDays() {
-        let p = AccountProtection(createdAt: now.addingTimeInterval(-30 * day), hasConnections: true)
-        let first = ProtectAccountPolicy.ask(p, .init(), now: now)
-        let waited = ProtectAccountPolicy.dismissed(.init(), first, now: now)
-        XCTAssertEqual(waited.dismissedAt, now.timeIntervalSince1970 * 1000)
-        XCTAssertNil(ProtectAccountPolicy.ask(p, waited, now: now.addingTimeInterval(6 * day)))
-        let later = now.addingTimeInterval(7 * day)
-        XCTAssertEqual(ProtectAccountPolicy.ask(p, waited, now: later), .reminder)
-        let done = ProtectAccountPolicy.dismissed(waited, .reminder, now: later)
-        XCTAssertEqual(done.reminded, true)
-        XCTAssertEqual(done.dismissedAt, waited.dismissedAt)
-        XCTAssertNil(ProtectAccountPolicy.ask(p, done, now: later.addingTimeInterval(60 * day)))
-    }
-
-    func testStateIsKeptPerAccountInUserDefaults() throws {
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "protect-\(UUID().uuidString)"))
-        XCTAssertEqual(ProtectAccountPolicy.load("a@example.org", defaults: defaults), .init())
-        ProtectAccountPolicy.save("a@example.org", .init(dismissedAt: 5, reminded: true), defaults: defaults)
-        XCTAssertEqual(ProtectAccountPolicy.load("a@example.org", defaults: defaults), .init(dismissedAt: 5, reminded: true))
-        XCTAssertEqual(ProtectAccountPolicy.load("b@example.org", defaults: defaults), .init())
-        XCTAssertEqual(ProtectAccountPolicy.key("a@example.org"), "socialhub-protect-account:a@example.org")
-        // Same JSON shape as the web's localStorage value.
-        let json = String(decoding: try XCTUnwrap(defaults.data(forKey: ProtectAccountPolicy.key("a@example.org"))), as: UTF8.self)
-        XCTAssertTrue(json.contains("\"dismissedAt\""))
+    func testRecoveryRecommendationWaitsOneDayAfterAnotherPrompt() {
+        XCTAssertFalse(ProtectAccountPolicy.recoveryPromptDeferred(lastPromptAt: nil, now: now))
+        XCTAssertTrue(ProtectAccountPolicy.recoveryPromptDeferred(lastPromptAt: now.addingTimeInterval(-86_399), now: now))
+        XCTAssertFalse(ProtectAccountPolicy.recoveryPromptDeferred(lastPromptAt: now.addingTimeInterval(-86_400), now: now))
     }
 
     // MARK: Recovery key PDF and last 4

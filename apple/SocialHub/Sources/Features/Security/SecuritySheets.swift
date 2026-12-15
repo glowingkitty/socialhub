@@ -22,7 +22,7 @@ struct SecuritySheetLayer: View {
         case .recoveryKey(let key): RecoveryKeySheet(key: key, close: close)
         case .authenticatorSetup: AuthenticatorSetupSheet(close: close)
         case .secondFactorOff: TurnOffSecondFactorSheet(close: close)
-        case .protectAccount(let signOut): ProtectAccountSheet(signOut: signOut, close: close)
+        case .protectAccount(let signOut, let recoveryOnly): ProtectAccountSheet(signOut: signOut, recoveryOnly: recoveryOnly, close: close)
         case .protectRecoveryKey(let key): ProtectRecoveryKeySheet(key: key, close: close)
         }
     }

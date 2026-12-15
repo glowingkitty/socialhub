@@ -408,3 +408,22 @@ fn a_used_recovery_key_is_replaced_and_stops_working() {
         "recovery_key_rotation_required",
     );
 }
+
+#[test]
+fn the_recovery_key_prompt_is_claimed_once_after_three_sent_messages() {
+    let s = System::new();
+    let mut alice = s.user("prompt_alice", false);
+    let mut bob = s.user("prompt_bob", false);
+    assert_eq!(alice.claim_recovery_prompt().unwrap()["show"], false);
+    connect(&mut alice, &mut bob);
+    alice.publish_device().unwrap();
+    bob.publish_device().unwrap();
+    let chat = alice.create_chat(&[id(&bob.account)]).unwrap();
+    alice.send_chat(&chat, "one").unwrap();
+    alice.send_chat(&chat, "two").unwrap();
+    assert_eq!(alice.claim_recovery_prompt().unwrap()["show"], false);
+    alice.send_chat(&chat, "three").unwrap();
+    assert_eq!(alice.claim_recovery_prompt().unwrap()["show"], true);
+    assert_eq!(alice.claim_recovery_prompt().unwrap()["show"], false);
+    assert_eq!(bob.claim_recovery_prompt().unwrap()["show"], false);
+}

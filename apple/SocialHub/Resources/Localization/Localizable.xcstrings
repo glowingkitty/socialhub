@@ -75790,6 +75790,57 @@
         }
       }
     },
+    "privacy.recoveryPromptAction": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up recovery key"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellungsschlüssel einrichten"
+          }
+        }
+      }
+    },
+    "privacy.recoveryPromptBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A recovery key can unlock your encrypted chats if you forget your password. You can set one up any time in Security settings."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit einem Wiederherstellungsschlüssel kannst du deine verschlüsselten Chats öffnen, falls du dein Passwort vergisst. Du kannst ihn jederzeit in den Sicherheitseinstellungen einrichten."
+          }
+        }
+      }
+    },
+    "privacy.recoveryPromptTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect your chat history"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schütze deinen Chatverlauf"
+          }
+        }
+      }
+    },
     "privacy.removalReceived": {
       "extractionState": "manual",
       "localizations": {

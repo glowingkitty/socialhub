@@ -8577,6 +8577,12 @@ extension L10n {
         public static var readReceiptsTitle: String { L10n.string("privacy.readReceiptsTitle", "Read receipts") }
         /// Show when I’ve read messages
         public static var readReceiptsToggle: String { L10n.string("privacy.readReceiptsToggle", "Show when I’ve read messages") }
+        /// Set up recovery key
+        public static var recoveryPromptAction: String { L10n.string("privacy.recoveryPromptAction", "Set up recovery key") }
+        /// A recovery key can unlock your encrypted chats if you forget your password. You can set one up any time in Security settings.
+        public static var recoveryPromptBody: String { L10n.string("privacy.recoveryPromptBody", "A recovery key can unlock your encrypted chats if you forget your password. You can set one up any time in Security settings.") }
+        /// Protect your chat history
+        public static var recoveryPromptTitle: String { L10n.string("privacy.recoveryPromptTitle", "Protect your chat history") }
         /// Thanks. We received your request. Reference: {id}. A person will review it and answer you by email.
         public static func removalReceived(id: String) -> String { L10n.format("privacy.removalReceived", "Thanks. We received your request. Reference: %1$@. A person will review it and answer you by email.", [L10n.Arg.string(id)]) }
         /// Couldn’t save the setting.

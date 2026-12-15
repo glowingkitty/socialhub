@@ -33,7 +33,7 @@ enum SecuritySheetKind: Equatable, Identifiable {
     case authenticatorSetup
     case secondFactorOff
     /// "Protect your account"; `signOut`: asked before signing out of an unprotected account.
-    case protectAccount(signOut: Bool)
+    case protectAccount(signOut: Bool, recoveryOnly: Bool = false)
     /// A recovery key made from the protect dialog ("Your recovery key").
     case protectRecoveryKey(String)
 
@@ -46,7 +46,7 @@ enum SecuritySheetKind: Equatable, Identifiable {
         case .recoveryKey: "recovery-key"
         case .authenticatorSetup: "authenticator-setup"
         case .secondFactorOff: "second-factor-off"
-        case .protectAccount(let signOut): signOut ? "protect-account-sign-out" : "protect-account"
+        case .protectAccount(let signOut, _): signOut ? "protect-account-sign-out" : "protect-account"
         case .protectRecoveryKey: "protect-recovery-key"
         }
     }
@@ -146,7 +146,7 @@ extension AppModel {
                 case .protectWithPasskey:
                     try await live.enrollPasskey(SystemPasskeys())
                     securitySheet = nil
-                    protectAsk = nil
+                    protectAsk = false
                     notify(ProtectAccountPolicy.passkeyAdded)
                 case .protectWithRecoveryKey:
                     securitySheet = .protectRecoveryKey(try await live.createRecoveryKey())
@@ -203,7 +203,7 @@ extension AppModel {
         case .protectWithPasskey:
             demoPasskeys += 1
             securitySheet = nil
-            protectAsk = nil
+            protectAsk = false
             notify(ProtectAccountPolicy.passkeyAdded)
         case .protectWithRecoveryKey:
             demoRecoveryKey = true
@@ -241,41 +241,35 @@ extension AppModel {
         demoAuthenticatorPending = false
     }
 
-    /// Whether the card may show: real accounts only (web `ProtectAccountHost`); UI tests keep
-    /// it away unless they ask for it with `-SHProtectCard` (which also allows the demo).
-    private var protectCardAllowed: Bool {
-        let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-SHUITest") { return arguments.contains("-SHProtectCard") }
-        return securityAccount != nil
-    }
-
-    /// Where the card's answer is kept: UserDefaults, or a fresh store per UI-test launch.
-    private static let protectDefaults: UserDefaults = {
-        guard ProcessInfo.processInfo.arguments.contains("-SHUITest"),
-              let fresh = UserDefaults(suiteName: "socialhub-uitest-protect-\(ProcessInfo.processInfo.processIdentifier)") else {
-            return .standard
-        }
-        return fresh
-    }()
-
-    /// Checks whether to show the "Protect your account" card (on start, then every 10 minutes).
+    /// Claims the recommendation from an open chat. The server counts messages and makes
+    /// the claim apply across devices.
     func refreshProtectAsk(now: Date = Date()) async {
-        guard protectCardAllowed, let protection = try? await accountProtection() else {
-            protectAsk = nil
-            return
+        let owner = securityAccount?.status?.accountId
+        if recoveryPromptOwner != owner {
+            recoveryPromptOwner = owner
+            recoveryPromptClaimed = false
+            protectAsk = false
         }
-        let email = protection.email ?? ""
-        protectEmail = email
-        protectAsk = ProtectAccountPolicy.ask(protection, ProtectAccountPolicy.load(email, defaults: Self.protectDefaults), now: now)
+        let notifications = NotificationAskFlow.shared
+        guard !recoveryPromptClaimed, !recoveryPromptChecking, notifications.shown == nil,
+              !ProtectAccountPolicy.recoveryPromptDeferred(lastPromptAt: notifications.lastShownAt, now: now)
+        else { return }
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-SHUITest") {
+            guard arguments.contains("-SHProtectCard"), !demoRecoveryKey else { return }
+        } else {
+            guard let live = securityAccount else { return }
+            recoveryPromptChecking = true
+            defer { recoveryPromptChecking = false }
+            guard (try? await live.claimRecoveryPrompt()) == true,
+                  recoveryPromptOwner == owner, securityAccount?.status?.accountId == owner else { return }
+        }
+        recoveryPromptClaimed = true
+        protectAsk = true
     }
 
-    /// "Not now" (or closing the dialog): the first time starts the 7-day wait, the reminder ends it.
     func dismissProtectCard() {
-        guard protectAsk != nil else { return }
-        let defaults = Self.protectDefaults
-        ProtectAccountPolicy.save(protectEmail, ProtectAccountPolicy.dismissed(ProtectAccountPolicy.load(protectEmail, defaults: defaults), protectAsk),
-                                  defaults: defaults)
-        protectAsk = nil
+        protectAsk = false
     }
 
     /// Log out, but first offer to protect an account without a passkey or recovery key (web

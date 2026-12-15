@@ -246,6 +246,9 @@ struct ChatScreen: View {
                         }.padding(.horizontal, 12).padding(.vertical, 4)
                             .blur(radius: focusedMessage == nil ? 0 : 7)
                     }
+                    if chat.request == nil, !model.chatBlocked(chat), selection == nil {
+                        ProtectAccountLayer(messageCount: chat.messages.count)
+                    }
                     if let request = chat.request {
                         RequestComposer(chat: chat, state: request.state)
                             .id(chat.id)

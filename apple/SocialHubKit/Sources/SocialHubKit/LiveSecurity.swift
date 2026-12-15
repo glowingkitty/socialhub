@@ -240,6 +240,10 @@ extension LiveSession {
         try await call("change_password", ["password": .string(password)])
     }
 
+    public func claimRecoveryPrompt() async throws -> Bool {
+        try await call("recovery_prompt_claim")["show"].bool == true
+    }
+
     public func recoveryStatus() async throws -> RecoveryStatus {
         RecoveryStatus(try await call("recovery_status"))
     }

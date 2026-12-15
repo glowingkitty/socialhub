@@ -242,10 +242,10 @@ final class AppModel: DemoStateHolder {
     var demoSecondFactor: SecondFactor = .email
     var demoAuthenticator = false
     var demoAuthenticatorPending = false
-    /// The "Protect your account" card (Features/Security/AccountProtectionViews.swift): shown
-    /// when `ProtectAccountPolicy.ask` says so, for this account email.
-    var protectAsk: ProtectAccountPolicy.Ask?
-    var protectEmail = ""
+    var protectAsk = false
+    var recoveryPromptOwner: String?
+    var recoveryPromptClaimed = false
+    var recoveryPromptChecking = false
     /// The fixture demo asks "Confirm it’s you" once, like the web demo; then 10 minutes without.
     var demoReauthUntil = Date.distantPast
     /// Bumped after a security change so Settings → Security reloads.
