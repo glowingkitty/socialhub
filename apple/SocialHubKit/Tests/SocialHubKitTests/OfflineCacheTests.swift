@@ -60,6 +60,19 @@ final class OfflineCacheTests: XCTestCase {
                        "the journal is read once per chat and launch")
     }
 
+    func testOfflineNotificationCanOpenACachedMessageOutsideTheRestoredList() async throws {
+        let session = try await signedIn()
+        bridge.localMessages["unlisted-chat"] = Self.local
+        bridge.failing["group_info"] = "network_unreachable"
+        bridge.failing["chat_messages"] = "network_unreachable"
+        session.openChatId = "unlisted-chat"
+        let found = try await session.readNotificationChat("unlisted-chat", message: "m1", title: "Test conversation")
+        XCTAssertTrue(found)
+        XCTAssertEqual(session.chat("unlisted-chat")?.title, "Test conversation")
+        XCTAssertEqual(session.chat("unlisted-chat")?.messages.first?.id, "m1")
+        XCTAssertNil(session.chatReadAt["unlisted-chat"])
+    }
+
     func testViewOnceUsesTheWriterOpeningWhenReadingAPage() async throws {
         let writer = FakeBridge(), reader = FakeBridge()
         let journal = MemoryJournalStore(record: ["api_url": .string(writer.apiURL)])

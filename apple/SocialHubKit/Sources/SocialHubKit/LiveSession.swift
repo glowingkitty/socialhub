@@ -1578,17 +1578,48 @@ public final class LiveSession {
 
     /// Notification taps can arrive before the list refresh or for a chat seen for the first time.
     /// Ask for that chat directly so it needn't wait for the rest of the list and its previews.
-    public func readNotificationChat(_ id: String) async throws -> Bool {
+    public func readNotificationChat(_ id: String, message: String? = nil, title: String? = nil) async throws -> Bool {
         await start()
-        guard online, let account = status?.accountId else { return false }
-        if chat(id) == nil {
+        guard openChatId == id, let account = status?.accountId else { return false }
+        let needsInfo = chat(id) == nil
+        let rows = try? await client.cachedChatMessages(id, account: account, around: message)
+        if let rows, !rows.isEmpty {
+            let page = await decodeMessages(rows, fallback: chat(id)?.personIds.first ?? "")
+            guard openChatId == id, status?.accountId == account else { return false }
+            if chat(id) == nil {
+                // Older list snapshots may omit this conversation. Only the authenticated local
+                // journal can establish that it exists. Membership is filled in by the sync.
+                chats.append(LiveChat(id: id, personIds: [], title: title ?? L10n.Shell.kindChat, messages: []))
+            }
+            if let index = chats.firstIndex(where: { $0.id == id }) {
+                for row in page { extraHistory[id, default: [:]][row.id] = row }
+                let updated = Set(page.map(\.id))
+                chats[index].messages = withHistory(chats[index].messages.filter { !updated.contains($0.id) }, in: id)
+                chats[index].previewOnly = nil
+                onChange?()
+            }
+            if message.map({ target in page.contains { $0.id == target } }) ?? true {
+                Task { try? await refreshNotificationChat(id, account: account, needsInfo: needsInfo) }
+                return true
+            }
+        }
+        try await refreshNotificationChat(id, account: account, needsInfo: needsInfo)
+        guard openChatId == id, status?.accountId == account else { return false }
+        if let message, chat(id)?.messages.contains(where: { $0.id == message }) != true {
+            return try await historyPage(id, around: message).contains { $0.id == message }
+        }
+        return loadedChats.contains(id)
+    }
+
+    private func refreshNotificationChat(_ id: String, account: String, needsInfo: Bool) async throws {
+        guard online, openChatId == id, status?.accountId == account else { return }
+        if needsInfo {
             let info = try await call("group_info", ["id": .string(id)])
-            guard status?.accountId == account, online, !info.isNull else { return false }
+            guard status?.accountId == account, online, openChatId == id, !info.isNull else { return }
             await applyChat(id, info, fetchPhoto: false)
             onChange?()
         }
         try await readChat(id)
-        return loadedChats.contains(id)
     }
 
     public func readChat(_ id: String) async throws {
