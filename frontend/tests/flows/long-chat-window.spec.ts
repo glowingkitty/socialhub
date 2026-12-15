@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { seedLongChat } from "../fixtures/long-chat";
+import { seedLongChat } from "../fixtures/long-chat.mjs";
 
 test.use({ video: "on" });
 
@@ -50,7 +50,7 @@ test("10k cached fixture messages open promptly and older pages preserve the rea
   const after = await cdp.send("Runtime.getHeapUsage");
   console.log("10k chat open", JSON.stringify({ ...measurement, jsHeapBeforeMiB: before.usedSize / 1048576,
     jsHeapOpenMiB: after.usedSize / 1048576, jsHeapDeltaMiB: (after.usedSize - before.usedSize) / 1048576 }));
-  if (process.env.SOCIALHUB_EXPORT_PROOF) await page.screenshot({ path: info.outputPath("long-chat-latest.png") });
+  if (process.env.SOCIALHUB_EXPORT_PROOF) await page.screenshot({ path: info.outputPath("long-chat-bottom.png") });
   expect(measurement.mountedRows).toBeLessThanOrEqual(64);
   expect.soft(measurement.firstVisibleMs).toBeLessThan(200);
 

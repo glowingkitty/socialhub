@@ -49,7 +49,27 @@ async function project(req: Request) {
         opened = { core, epoch: req.epoch, account: req.account, revision: revision.result };
       } finally { secret.fill(0); }
     }
-    const rows = JSON.parse(opened.core.call("chat_messages", JSON.stringify({ ...req.query, local: true }))) as { media_expiry?: unknown }[];
+    let rows: { media_expiry?: unknown }[];
+    const supplied = new Set<number>();
+    for (;;) {
+      try {
+        rows = JSON.parse(opened.core.call("chat_messages", JSON.stringify({ ...req.query, local: true })));
+        break;
+      } catch (error) {
+        const needed = /chat_journal_page_needed:(\d+)/.exec(String(error));
+        if (!needed) throw error;
+        const slot = Number(needed[1]);
+        if (!Number.isSafeInteger(slot) || supplied.has(slot)) throw error;
+        const batch = db.transaction(["journal", "keys"], "readonly");
+        const envelope = batch.objectStore("journal").get(slot);
+        const stamp = batch.objectStore("keys").get(PAGE_REVISION);
+        const lease = batch.objectStore("keys").get("epoch");
+        await finished(batch);
+        if (!envelope.result || stamp.result !== revision.result || lease.result !== req.epoch) return null;
+        opened.core.call("chat_reader_supply", JSON.stringify({ slot, envelope: envelope.result }));
+        supplied.add(slot);
+      }
+    }
     // Only the active writer knows whether a one-time attachment is open in this tab.
     if (rows.some(row => row.media_expiry)) return null;
     const final = db.transaction("keys", "readonly");

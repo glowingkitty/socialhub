@@ -1,0 +1,3 @@
+import type { Page } from "@playwright/test";
+
+export function seedLongChat(page: Page, withTargets?: boolean, base?: string): Promise<void>;

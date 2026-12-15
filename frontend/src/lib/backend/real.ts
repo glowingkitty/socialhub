@@ -1455,11 +1455,17 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
 const locallyReadChats = new Set<string>();
 
 let readerEpoch = 0;
+const epochWaiters = new Set<(epoch: number) => void>();
+function setReaderEpoch(epoch: number) {
+  readerEpoch = epoch;
+  for (const resolve of epochWaiters) resolve(epoch);
+  epochWaiters.clear();
+}
 let pageReader: Worker | undefined;
 const reads = new Map<number, (rows: ChatMessage[] | null) => void>();
 
 function closePageReader() {
-  readerEpoch = 0;
+  setReaderEpoch(0);
   pageReader?.terminate();
   pageReader = undefined;
   for (const resolve of reads.values()) resolve(null);
@@ -1484,7 +1490,10 @@ function readPageFromDevice(account: string, query: PageQuery, epoch: number) {
 
 async function localMessagePage(query: PageQuery): Promise<ChatMessage[]> {
   const account = cacheAccount() ?? cachedAccount;
-  const epoch = readerEpoch;
+  // The list can render while the writer is claiming its lease. Let that claim finish before
+  // choosing the fast reader, independently of WASM compilation and journal restoration.
+  const epoch = account && !readerEpoch && session.phase === "starting" && worker
+    ? await new Promise<number>(resolve => epochWaiters.add(resolve)) : readerEpoch;
   if (account && epoch) {
     const rows = await readPageFromDevice(account, query, epoch);
     if (readerEpoch !== epoch || account !== (cacheAccount() ?? cachedAccount)) return [];
@@ -3518,7 +3527,7 @@ async function initializeRealBackend() {
       if (event.data.fields) record(events.request, ...event.data.fields);
       return;
     }
-    if (event.data.event === "reader_epoch") { readerEpoch = event.data.epoch ?? 0; return; }
+    if (event.data.event === "reader_epoch") { setReaderEpoch(event.data.epoch ?? 0); return; }
     if (event.data.event === "owner") return void (holdsLock = true);
     if (event.data.event === "passive") return becomePassive();
     const w = waiting.get(event.data.id);
@@ -3542,18 +3551,21 @@ async function initializeRealBackend() {
     }
   };
   worker.onerror = (event) => {
+    closePageReader();
     session.phase = "failed";
     session.error = event.message || "core_worker_failed";
   };
   try {
     const started = await core<Started>("start");
     if (started.locked_elsewhere) {
+      closePageReader();
       session.phase = "elsewhere";
       applyGuestMe();
       return;
     }
     adoptStarted(started);
   } catch (error) {
+    closePageReader();
     session.phase = "failed";
     session.error = String((error as Error).message ?? error);
     settleChatList();

@@ -18,6 +18,37 @@ export function openDeviceDatabase(): Promise<IDBDatabase> {
   });
 }
 
+/** Older journals are a single sealed record. A v3 journal keeps each authenticated
+ * ciphertext envelope at its integer slot in the same store as the small encrypted header. */
+export function splitJournal(encoded: string): { header: string; pages: unknown[] } {
+  const record = JSON.parse(encoded);
+  if (record.v !== 3 || !Array.isArray(record.pages)) return { header: encoded, pages: [] };
+  const { pages, ...header } = record;
+  return { header: JSON.stringify({ ...header, detached_pages: true }), pages };
+}
+
+export async function loadWriterJournal(): Promise<string | undefined> {
+  const db = await openDeviceDatabase();
+  try {
+    const tx = db.transaction("journal", "readonly");
+    const store = tx.objectStore("journal");
+    const head = store.get("record");
+    let split: Record<string, unknown> | undefined;
+    let pages: IDBRequest<unknown[]> | undefined;
+    head.onsuccess = () => {
+      if (!head.result) return;
+      const header = JSON.parse(head.result);
+      if (header.detached_pages === true) {
+        delete header.detached_pages;
+        split = header;
+        pages = store.getAll(IDBKeyRange.bound(0, Number.MAX_SAFE_INTEGER));
+      }
+    };
+    await finished(tx);
+    return split && pages ? JSON.stringify({ ...split, pages: pages.result }) : head.result;
+  } finally { db.close(); }
+}
+
 export async function pageSlot(account: string, query: PageQuery) {
   const descriptor = JSON.stringify([account, query.id, query.limit, query.before ?? null,
     query.after ?? null, query.around ?? null, query.pinned === true, query.unreadAfter ?? null, query.search ?? null]);

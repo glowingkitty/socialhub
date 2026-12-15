@@ -1,11 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview";
-import type { Page } from "@playwright/test";
-import type { Conversation, Message } from "../../src/lib/types";
+import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview.ts";
 
 /** A repeatable, browser-local conversation. Every 40 messages include all five rich row types. */
-export async function seedLongChat(page: Page, withTargets = false) {
-  await page.goto("/#chats");
+export async function seedLongChat(page, withTargets = false, base = "") {
+  await page.goto(`${base}/#chats`);
   // Populate the demo's ordinary saved record through its own send action. A reload will now
   // hydrate the same long conversation in both the Vite test server and the production bundle.
   await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
@@ -17,20 +15,20 @@ export async function seedLongChat(page: Page, withTargets = false) {
     "-ar", "16000", "-ac", "1", "-f", "wav", "pipe:1"]);
   await page.route("**/__chat_fixture__/voice.wav", route => route.fulfill({ contentType: "audio/wav", body: voice }));
   await page.route("**/__chat_fixture__/plan.pdf", route => route.fulfill({ contentType: "application/pdf", body: samplePdf() }));
-  await page.goto("/#chats");
+  await page.goto(`${base}/#chats`);
   await page.addInitScript(({ withTargets, bars, duration }) => {
     const key = "socialhub-ui-demo-v1";
-    const saved = JSON.parse(localStorage.getItem(key)!);
+    const saved = JSON.parse(localStorage.getItem(key));
     const canvas = Object.assign(document.createElement("canvas"), { width: 96, height: 64 });
-    const ctx = canvas.getContext("2d")!;
+    const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#36817a";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const image = canvas.toDataURL();
     const audio = "/__chat_fixture__/voice.wav";
     const pdf = "/__chat_fixture__/plan.pdf";
-    const chat = (saved.conversations as Conversation[]).find(chat => chat.id === "christopher")!;
+    const chat = saved.conversations.find(chat => chat.id === "christopher");
     chat.unread = 0;
-    chat.messages = Array.from({ length: 10_000 }, (_, index): Message => {
+    chat.messages = Array.from({ length: 10_000 }, (_, index) => {
       const row = {
         id: `long-${index}`, sequence: index + 1, authorId: index % 2 ? "christopher" : "me",
         text: `Workshop note ${index + 1}: meet at the front entrance.`, time: "09:30",

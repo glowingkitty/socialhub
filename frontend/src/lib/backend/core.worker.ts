@@ -24,7 +24,7 @@ import { requestFields } from "#lib/diagnostics/log";
 // without a WASM build fall back to the checked-in declarations in web-core.d.ts.
 import init, { mediaProvenance, WebCore } from "socialhub-web-core";
 import wasmUrl from "socialhub-web-core-wasm?url";
-import { openDeviceDatabase as db, PAGE_REVISION, sealPage, type PageQuery, type Projection } from "./chat-page-store";
+import { openDeviceDatabase as db, loadWriterJournal, splitJournal, PAGE_REVISION, sealPage, type PageQuery, type Projection } from "./chat-page-store";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -92,8 +92,12 @@ async function commit() {
   const master = masterStored ? null : core.master();
   const wrapped = master ? await wrapMaster(master) : null;
   const next = crypto.randomUUID();
+  const { header, pages } = splitJournal(record);
   const writeJournal = (t: IDBTransaction) => {
-    t.objectStore("journal").put(record, "record");
+    const journal = t.objectStore("journal");
+    journal.clear();
+    journal.put(header, "record");
+    pages.forEach((envelope, slot) => journal.put(envelope, slot));
     if (wrapped) t.objectStore("keys").put(wrapped, "master");
     t.objectStore("keys").put(next, PAGE_REVISION);
     t.objectStore("pages").clear();
@@ -308,7 +312,7 @@ async function open() {
   revision = await get<string>("keys", PAGE_REVISION) ?? "";
   core = new WebCore(apiUrl, request);
   let status = JSON.parse(core.call("status", "{}"));
-  const record = await get<string>("journal", "record");
+  const record = await loadWriterJournal();
   const wrapped = await get<{ iv: string; sealed: string }>("keys", "master");
   let restoreError = "";
   if (record && wrapped) {

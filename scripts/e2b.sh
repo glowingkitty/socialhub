@@ -82,7 +82,7 @@ if [[ -n "$relay_only" ]]; then
   command=(env SOCIALHUB_CHAT_RELAY_EARLY_DELETE=true "${command[@]}")
 fi
 if [[ -n "$proof_dir" ]]; then
-  [[ "$suite" =~ ^(web-core|proof|shell|chat-window)$ ]] || { echo "e2b: --proof-dir requires web-core, proof or shell" >&2; exit 2; }
+  [[ "$suite" =~ ^(web-core|proof|shell|chat-window)$ ]] || { echo "e2b: --proof-dir requires web-core, proof, shell or chat-window" >&2; exit 2; }
   mkdir -p -- "$proof_dir"
   proof_data="$(mktemp)"
   trap 'rm -f -- "$proof_data"' EXIT
