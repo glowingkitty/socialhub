@@ -43,14 +43,13 @@ On Apple, Voz and WhisperKit exceed 30 MB. Request transcription from a received
   end-to-end encrypted inside the same message as the audio. No editing step.
 - On web, iPhone, iPad and Mac, the bubble shows the full transcript under the waveform and
   duration. When an on-device summary is ready, the sparkle and summary replace the transcript.
-  “Show full message” switches to the transcript and “Show summary” switches back. While audio
+  “Show transcript” switches to the transcript and “Show summary” switches back. While audio
   plays, the transcript can follow playback until the user chooses a view.
 - Recordings with more than five lines of transcript or at least ten minutes are eligible.
   Long text chat messages use the same presentation when their text exceeds five lines.
-  Apple uses its local Foundation Models model. The web uses the browser's Summarizer API only
+  Apple uses an explicitly downloaded and selected local model. The web uses the browser's Summarizer API only
   when the browser already has an on-device model available. Audio is never input to a summary
-  model. Summary text and results stay in memory on the device, with no server requests or
-  persistence for summarization.
+  model. Prompts stay on the device. Accepted results sync as encrypted companion messages.
 - A participant device automatically transcribes eligible audio during chat sync or when the
   message is opened and has no transcript. It publishes the result as an end-to-end encrypted MLS companion
   associated with the original message ID and audio index. The first valid companion wins and is
@@ -141,9 +140,8 @@ his decision of 12 Dec 2026 adds the elected device, group calls and AI summarie
 ### Which device transcribes (Marco, 12 Dec 2026)
 
 - Every device in a call says what it can do in a sealed `transcribe` signal with `state: "cap"`,
-  `level` and `power` (core `calls::signal_ok`; nothing else rides along). Levels: **4** the app
-  with Apple Intelligence (Foundation Models available), **3** the app with a downloaded offline
-  summary model (none selected yet, see below), **2** the app with its speech model only, **1** a
+  `level` and `power` (core `calls::signal_ok`; nothing else rides along). Levels: **4** is reserved for older clients, **3** the app with a selected offline
+  summary model, **2** the app with its speech model only, **1** a
   browser on a computer (rough, Whistle), **0** none (phones' and tablets' browsers, the app before
   its speech model is ready). Power: **2** a Mac or charging, **1** on battery, **0** low battery
   (< 20 %) or Low Power Mode.
@@ -174,21 +172,14 @@ his decision of 12 Dec 2026 adds the elected device, group calls and AI summarie
 
 ### Summaries (Marco, 12 Dec 2026)
 
-- At call end the elected device, when it can (level ≥ 3), summarizes all transcript messages of
-  that call it has (its own and any handed-over parts) on device: Apple Foundation Models where
-  available (the voice-summary path: passages of about 1,800 bytes, combined in fresh sessions). The
-  offline fallback model from the voice-summary evaluation
-  ([voice-summary-models.md](../reports/voice-summary-models.md)) is not selected yet (Gemma
-  didn't qualify); until then level 3 isn't reported and devices without Apple Intelligence leave
-  the summary to a later device.
-- It is its own end-to-end encrypted chat message: `{text: "Call summary", call_summary: {call,
-  bullets[1–8, ≤ 300 chars], model: "apple"|"offline"}}` (core `call_summary_record`,
-  `call_summary_ok`). It can't be edited or forwarded and shows no notification text. Web and Apple
-  show it with the AI sparkle, "AI summary of the call", the bullets and "Made on device with
-  Apple Intelligence".
+- At call end the elected device, when it can (level ≥ 3), summarizes available complete transcript
+  parts on device with the selected model. Available trial models and measurements are in the
+  [local summary model evaluation](../reports/local-summary-models.md).
+- The summary syncs as a separate end-to-end encrypted companion. Its existing `bullets` field
+  holds one paragraph, with the exact installed model identified in `model`. Its card offers
+  “Show transcript” and “Show summary.” Only the original conversation content appears in the chat list.
 - No capable device at call end: the transcript is posted alone and shows "The AI summary is added
-  once a device that can make one opens this chat." The first participant's app with Apple
-  Intelligence that opens the chat (a speaker in that transcript) writes it then. Two devices
+  once a device that can make one opens this chat." The first participant's app with a selected local model that opens the chat (a speaker in that transcript) writes it then. Two devices
   racing write two; the chat shows the first.
 
 ### The call card (Marco, 13 Dec 2026)
@@ -225,14 +216,14 @@ checked by `frontend/tests/unit/message-summary.vectors.json` (both platforms).
 - **When**: automatically only for voice messages (and calls, by the transcribing device) of about six
   lines or more (280 characters or 50 words). Text messages and PDFs only with **Summarize** in the
   message menu (also voice messages and call cards: **Summarize again**). The entry shows only when an
-  on-device model exists (Apple Foundation Models, a downloaded summary model, or the browser's
+  on-device model exists (a selected native download or the browser's
   built-in Summarizer).
-- **What**: ONE plain paragraph in the message's language, no bullets, no speaker labels: voice and
-  text 1–2 sentences (3 from 1,500 characters), PDFs 1–3, calls 2–4. The outcome, not a play-by-play:
+- **What**: One plain paragraph of 1–2 complete sentences in the message’s language, without bullets or speaker labels. The outcome, not a play-by-play:
   what is decided, what is asked of the listener (who, what, when), the final time and place. When the
   speaker corrects something ("16:30… no, probably 17:00"), only the final version.
 - **Checked**: kept only when complete (ends with a full stop, no "…", no list), not over 40 % of the
-  original and not too many sentences; else one retry, else no summary and the full text.
+  original, within the sentence limit, and without novel numeric expressions. Apple also checks
+  the detected language and named entities. Rejected outputs get one retry, then show the full text.
 - **Progress**: "Summarising…" with a bar (real progress through a PDF's pages and the chunks) and
   Cancel. PDFs up to 30 pages are read whole; longer ones by their outline and section starts.
 - **Sync**: a summary is an end-to-end encrypted chat message beside its original (core
@@ -242,8 +233,8 @@ checked by `frontend/tests/unit/message-summary.vectors.json` (both platforms).
   again** replaces it for everyone; otherwise the first one wins when several devices raced (a device
   checks again before sending and does not resend). Unsent ones (offline) stay sealed on the device and
   go out later. They never notify and never show as their own entry; a summary without its message or
-  call is hidden. Labels: "Made on device with Apple Intelligence", "… with an offline model", "… by the
-  browser's built-in model".
+  call is hidden. Small grey attribution names the selected local model or the browser’s built-in
+  model. Legacy Apple Intelligence companions are hidden and their device summary cache is cleared.
 - **Why the Mac summary stayed on the Mac** (before this change): voice and text summaries were made
   and kept on each device; only call summaries were sent to the chat.
 

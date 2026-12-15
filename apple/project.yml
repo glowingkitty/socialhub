@@ -116,6 +116,8 @@ targets:
         product: LiveKitWebRTC
       # Shared Rust client core (crate socialhub-apple-core, C ABI, module SocialHubCore), built
       # by apple/scripts/build-core.sh. Static library: linked into the app, not embedded.
+      - framework: build/summary-runtime/llama.xcframework
+        embed: true
       - framework: build/core/SocialHubCore.xcframework
         embed: false
     info:
@@ -367,6 +369,8 @@ targets:
         product: LiveKitWebRTC
       # Shared Rust client core (crate socialhub-apple-core, C ABI, module SocialHubCore), built
       # by apple/scripts/build-core.sh. Static library: linked into the app, not embedded.
+      - framework: build/summary-runtime/llama.xcframework
+        embed: true
       - framework: build/core/SocialHubCore.xcframework
         embed: false
     info:

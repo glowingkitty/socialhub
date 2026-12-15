@@ -232,7 +232,7 @@ export function messageSummaryPart(chatId: string, message: Message): string | u
   if (voice >= 0) return summaryKey(chatId, message.id, `voice-${voice}`);
   const pdf = media.findIndex((item) => item.kind === "file" && (item.mime === "application/pdf" || /\.pdf$/iu.test(item.filename ?? "")));
   if (pdf >= 0) return summaryKey(chatId, message.id, `pdf-${pdf}`);
-  return message.text.trim() ? summaryKey(chatId, message.id, "text") : undefined;
+  return isSummaryEligible(message.text) ? summaryKey(chatId, message.id, "text") : undefined;
 }
 
 /**

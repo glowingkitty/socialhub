@@ -215,10 +215,11 @@ struct CallCardView: View {
         .task(id: summaryKey) {
             guard let summaryKey, let chatId, let call = card.transcript?.callTranscript?.call, !sourceText.isEmpty else { return }
             await MessageSummaryStore.shared.load(summaryKey, context: sourceText,
-                                                  share: model.callSummaryShare(chatId: chatId, call: call), sharedExists: false)
+                                                  share: model.callSummaryShare(chatId: chatId, call: call), sharedExists: card.summary != nil)
         }
         .onChange(of: summaryKey.map { MessageSummaryStore.shared.requestCount($0) } ?? 0) {
-            guard let summaryKey, let chatId, let call = card.transcript?.callTranscript?.call, !sourceText.isEmpty else { return }
+            guard let summaryKey, let chatId, let transcript = card.transcript?.callTranscript,
+                  let call = transcript.call, !transcript.truncated, !sourceText.isEmpty else { return }
             let text = sourceText
             // Replaces the card's summary for everyone (`again`).
             MessageSummaryStore.shared.run(summaryKey, kind: .call, source: { _ in text },
@@ -257,15 +258,15 @@ struct CallCardView: View {
                 Divider().overlay(theme.line).padding(.top, 4)
                 SummaryProgressView(progress: progress) { MessageSummaryStore.shared.cancel(summaryKey) }
             }
-            if case .done(let text) = local {
+            if case .done(let output) = local, !open {
                 Divider().overlay(theme.line).padding(.top, 4)
-                summaryView(text, note: MessageSummaries.note("apple"))
-            } else if let summary = card.summary?.callSummary {
+                summaryView(output.text, note: MessageSummaries.note(output.model))
+            } else if let summary = card.summary?.callSummary, !open {
                 Divider().overlay(theme.line).padding(.top, 4)
                 summaryView(summary.text, note: summary.note)
             } else if case .working = local {
                 EmptyView()
-            } else if body == .summarising {
+            } else if body == .summarising, !open {
                 Divider().overlay(theme.line).padding(.top, 4)
                 HStack(spacing: 6) {
                     CallSummarySparkle(size: 13)
@@ -291,11 +292,12 @@ struct CallCardView: View {
                 .padding(.top, 4)
             }
             if !entries.isEmpty {
+                let hasSummary = card.summary != nil || { if case .done = local { return true }; return false }()
                 HStack(spacing: 8) {
                     Button {
                         withAnimation(.easeOut(duration: 0.2)) { open.toggle() }
                     } label: {
-                        Text(open ? L10n.Calls.transcriptCollapse : L10n.Calls.cardShowTranscript)
+                        Text(open ? (hasSummary ? L10n.Voice.showSummary : L10n.Calls.transcriptCollapse) : L10n.Calls.cardShowTranscript)
                             .font(.lexend(14, .semibold)).foregroundStyle(theme.accent)
                             .frame(minHeight: 36)
                             .contentShape(Rectangle())

@@ -27,7 +27,7 @@ public final class MemoryChatListVault: ChatListVault, @unchecked Sendable {
 }
 
 public struct ChatListSnapshot: Codable, Equatable, Sendable {
-    public static let version = 1
+    public static let version = 2
     public var v: Int
     /// The account (or online guest) the list belongs to; another one never sees it.
     public var account: String
@@ -125,7 +125,7 @@ extension LiveSession {
             let row = rows[chat.id]
             chat.personIds.forEach { partners.insert($0) }
             // Never a message still on its way (it isn't the server's yet).
-            let last = chat.messages.last(where: { $0.upload == nil }).map { message in
+            let last = chat.messages.last(where: { $0.upload == nil && $0.messageSummary == nil && $0.callSummary == nil }).map { message in
                 let media = message.media.map { items in
                     items.enumerated().map { index, item -> ChatMedia in
                         guard item.kind == .audio, (item.transcript?.text ?? "").isEmpty,

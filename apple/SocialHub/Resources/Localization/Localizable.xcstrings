@@ -8473,13 +8473,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show full transcript"
+            "value": "Show transcript"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ganzes Transkript anzeigen"
+            "value": "Transkript anzeigen"
           }
         }
       }
@@ -10759,23 +10759,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Teilen beenden"
-          }
-        }
-      }
-    },
-    "calls.summaryNoteApple": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Made on device with Apple Intelligence"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auf dem Gerät mit Apple Intelligence erstellt"
           }
         }
       }
@@ -87857,6 +87840,23 @@
         }
       }
     },
+    "settings.groupAi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KI"
+          }
+        }
+      }
+    },
     "settings.groupAppearance": {
       "extractionState": "manual",
       "localizations": {
@@ -91288,6 +91288,193 @@
           "stringUnit": {
             "state": "translated",
             "value": "Speicher in diesem Browser"
+          }
+        }
+      }
+    },
+    "settings.summaryBalanced": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mid-sized multilingual model."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mittelgroßes mehrsprachiges Modell."
+          }
+        }
+      }
+    },
+    "settings.summaryBrowser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browser model"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browsermodell"
+          }
+        }
+      }
+    },
+    "settings.summaryCompact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Small download for a first comparison."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kleiner Download für einen ersten Vergleich."
+          }
+        }
+      }
+    },
+    "settings.summaryDownload": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herunterladen"
+          }
+        }
+      }
+    },
+    "settings.summaryLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Larger multilingual model. Uses more memory."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größeres mehrsprachiges Modell mit höherem Speicherbedarf."
+          }
+        }
+      }
+    },
+    "settings.summaryModel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summary model"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammenfassungsmodell"
+          }
+        }
+      }
+    },
+    "settings.summaryTransferFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model file could not be updated."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Modelldatei konnte nicht aktualisiert werden."
+          }
+        }
+      }
+    },
+    "settings.summaryUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local models are unavailable on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokale Modelle sind auf diesem Gerät nicht verfügbar."
+          }
+        }
+      }
+    },
+    "settings.summaryUse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwenden"
+          }
+        }
+      }
+    },
+    "settings.summaryWaiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for Wi-Fi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warten auf WLAN"
+          }
+        }
+      }
+    },
+    "settings.summaryWifi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloads use Wi-Fi or Ethernet. Summaries are generated on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloads laufen über WLAN oder Ethernet. Zusammenfassungen werden auf diesem Gerät erstellt."
           }
         }
       }

@@ -275,6 +275,7 @@ export default function EventsPage({
                     fallback={snapshot && <span className="event-cover">
                       <img className="sc-eventspage hero" src={snapshot} alt={t("places.mapOfLocation")}
                         onError={event => { event.currentTarget.hidden = true; }} />
+                      {/* i18n-ignore: OpenStreetMap attribution */}
                       <span className="gathering-map-credit">© OpenStreetMap</span>
                     </span>} />}
                   <h1 className={["sc-eventspage"].filter(Boolean).join(" ")}>

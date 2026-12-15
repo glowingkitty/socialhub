@@ -35,7 +35,8 @@ public struct MessageSummaryRecord: Codable, Hashable, Sendable {
 
 public enum MessageSummaries {
     public static let maxCharacters = 1_200
-    public static let models: Set<String> = ["apple", "offline", "browser"]
+    public static let downloadableModels: Set<String> = ["gemma-4-e2b", "qwen3.5-2b", "qwen3.5-0.8b"]
+    public static let models: Set<String> = downloadableModels.union(["apple", "offline", "browser"])
 
     /// `text`, `voice-N` or `pdf-N` (N: one or two digits), like the core's `summary_part_ok`.
     public static func partOK(_ part: String) -> Bool {
@@ -47,10 +48,12 @@ public enum MessageSummaries {
         return false
     }
 
-    /// "Made on device with Apple Intelligence", with an offline model, or by the browser's built-in model.
+    /// Model attribution for supported summaries.
     public static func note(_ model: String) -> String {
         switch model {
-        case "apple": L10n.Calls.summaryNoteApple
+        case "gemma-4-e2b": "Gemma 4 E2B" // i18n-ignore: model name
+        case "qwen3.5-2b": "Qwen3.5 2B" // i18n-ignore: model name
+        case "qwen3.5-0.8b": "Qwen3.5 0.8B" // i18n-ignore: model name
         case "browser": L10n.Calls.summaryNoteBrowser
         default: L10n.Calls.summaryNoteOffline
         }
@@ -61,7 +64,7 @@ public enum MessageSummaries {
     public static func shared(_ messages: [Message]) -> [String: MessageSummaryRecord] {
         var chosen: [String: MessageSummaryRecord] = [:]
         for message in messages {
-            guard let summary = message.messageSummary, message.details?.deleted != true else { continue }
+            guard let summary = message.messageSummary, summary.model != "apple", message.details?.deleted != true else { continue }
             let key = "\(summary.target)/\(summary.part)"
             if chosen[key] == nil || summary.again { chosen[key] = summary }
         }
@@ -75,7 +78,7 @@ public enum MessageSummaries {
         let media = message.media ?? []
         if let voice = media.firstIndex(where: { $0.kind == .audio }) { return "voice-\(voice)" }
         if let pdf = media.firstIndex(where: { isPDF($0) }) { return "pdf-\(pdf)" }
-        return message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : "text"
+        return VoiceSummary.isEligible(text: message.text) ? "text" : nil
     }
 
     public static func isPDF(_ item: ChatMedia) -> Bool {
@@ -84,6 +87,6 @@ public enum MessageSummaries {
 
     /// The newest message that is not a shared summary (chat list preview, reply reminders).
     public static func lastVisible(_ messages: [Message]) -> Message? {
-        messages.last { $0.messageSummary == nil }
+        messages.last { $0.upload == nil && $0.messageSummary == nil && $0.callSummary == nil }
     }
 }

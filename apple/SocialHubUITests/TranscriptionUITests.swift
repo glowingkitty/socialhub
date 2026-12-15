@@ -116,7 +116,7 @@ final class TranscriptionUITests: SocialHubUITestCase {
 
     /// Text messages are summarised only on request (Marco, 14 Dec 2026): "Summarize" in the message
     /// menu (right after "Select text"), "Summarising…" with Cancel, then the paragraph; the menu then
-    /// offers "Summarize again". `-SHTestTextSummary` stands in for Apple Intelligence.
+    /// offers "Summarize again". `-SHTestTextSummary` stands in for a downloaded model.
     func testLongTextIsSummarisedOnRequestFromTheMessageMenu() {
         let app = launch(section: "chats", extra: ["-SHTestTranscriber", "-SHTestTextSummary"])
         app.buttons["chat-christopher"].tap()
@@ -137,7 +137,7 @@ final class TranscriptionUITests: SocialHubUITestCase {
         let summary = app.staticTexts["AI summary"]
         waitFor(summary)
         XCTAssertFalse(full.exists)
-        XCTAssertTrue(app.staticTexts["Made on device with Apple Intelligence"].exists)
+        XCTAssertTrue(app.staticTexts["Gemma 4 E2B"].exists)
         snapshot(app, "\(device)-light-chat-text-summary")
         let toggle = app.buttons["summary-full-message"]
         toggle.tap()
@@ -167,7 +167,7 @@ final class TranscriptionUITests: SocialHubUITestCase {
         waitFor(summary)
         waitFor(toggle)
         XCTAssertFalse(full.exists)
-        XCTAssertEqual(toggle.label, "Show full message")
+        XCTAssertEqual(toggle.label, fixture == "-SHTestVoiceSummary" ? "Show transcript" : "Show full message")
         snapshot(app, "\(device)-light-\(state)-summary")
         toggle.tap()
         waitFor(full)

@@ -1,0 +1,80 @@
+# Local summary models for Apple devices
+
+The comparison targets iPhone 13 Pro (A15, 6 GB), newer iPhones, iPad and Mac. It starts with the
+[earlier voice-summary evaluation](voice-summary-models.md) and the December 12 synthetic iPhone
+work from chat `a34ccec3`. The app takes text from a long message, voice transcript or consented
+call transcript. Audio transcription is a separate step.
+
+## Test options
+
+| Candidate | Exact download | RAM and speed evidence | What to compare |
+| --- | ---: | --- | --- |
+| [Qwen3.5 0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B), Q4_K_M | 579,615,840 bytes | Earlier E2B Linux CPU test peaked at 1.31 GiB RSS. English/German memo runs took 6.66/6.42 s, both reaching the output cap. | Smallest option. It swapped a volunteer’s role in English and invented a date and time in German. Apache-2.0. |
+| [Qwen3.5 2B](https://huggingface.co/Qwen/Qwen3.5-2B), Q4_K_M | 1,396,198,496 bytes | E2B Linux CPU peak 2.17 GiB RSS. Short EN/DE 6.89/6.32 s, long 9.95/10.30 s. | Mid-size option. Earlier German outputs were English and the short case changed the time. This version disables thinking and rejects detectable language mismatches and novel numeric expressions. Apache-2.0. |
+| [Gemma 4 E2B IT](https://gemma.ai/models/gemma-4/model-card/), official QAT Q4_0 | 3,349,516,256 bytes | E2B Linux CPU peak 4.39 GiB RSS. Short EN/DE 5.77/7.26 s, long 8.28/9.80 s. An earlier set peaked at 4.42 GiB. | Generally stayed closer to the source than the smaller models in the earlier tests. It still missed or changed deadlines and occasionally answered in English for German input. Apache-2.0. |
+
+The sizes are decimal bytes for the pinned text-only GGUF files. The app verifies size and SHA-256
+before installation. Linux CPU timing includes prompt and decode and excludes weight download.
+RSS is the Linux process high-water mark. Apple Metal buffer use, cold load time and iOS memory
+limits differ. These figures cannot certify fit or speed on an A15, iPad or Mac.
+
+The Qwen 2B/Gemma follow-up came from `E2B shell passed 6d88afd5355c 2m52s`. Its prompt
+predates the current explicit language and sentence constraints. The Qwen 0.8B data come from
+the [earlier Linux pre-screen](voice-summary-models.md#linux-pre-screen).
+
+## Alternatives reviewed
+
+| Candidate | Disposition |
+| --- | --- |
+| [Gemma 4 E4B](https://gemma.ai/models/gemma-4/model-card/) | Apache-2.0. Higher weight and memory cost than E2B. Keep for a later higher-memory comparison if E2B leaves enough room. |
+| [Qwen3 1.7B](https://huggingface.co/Qwen/Qwen3-1.7B), [Qwen3.5 4B](https://huggingface.co/Qwen/Qwen3.5-4B) | Apache-2.0. The official Qwen3.5 small instruction tier in this range is 2B. The older 1.7B is from Qwen3. The 4B model is a quality comparator after measuring the 2B tier. The reviewed [Qwen4](https://huggingface.co/blog/qwen4) and Qwen3.8 releases are materially larger. |
+| [Ministral 3 3B Instruct](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512) | Apache-2.0, with English and German coverage. Good next comparator if Qwen 2B proves unreliable. No matched quality or hardware readings. |
+| [Phi-4-mini-instruct](https://huggingface.co/microsoft/Phi-4-mini-instruct) | MIT, 3.8B, multilingual including German. Consider on Mac and higher-memory Apple devices. No matched quality or hardware readings. |
+| [Llama 3.2 3B Instruct](https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct) | English and German are explicitly supported. Its custom community licence and acceptable-use conditions add obligations. The evaluation build uses models under Apache-2.0. |
+| [Liquid LFM3 1.7B QAD Q4_0](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF) | 1,049,615,680 bytes for the pinned benchmark file. Edge-oriented and supports both languages. Its [custom model licence](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/blob/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LICENSE) needs separate review before including it. Earlier LFM2.5 350M tests changed a deadline and invented a detail. |
+| [Desert Ant Title](https://huggingface.co/desert-ant-labs/title/tree/v0.1.0) | About 294 MB of model files. Its focused output format is promising, but German fidelity was unmeasured and the production SDK has separate licence traffic. |
+
+## Runtime and privacy
+
+The trial uses MIT-licensed [llama.cpp b13171](https://github.com/ggml-org/llama.cpp/releases/tag/b13171)
+and Metal across native iPhone, iPad and Mac. One model runs at a time. The runtime maps weights
+from disk and sizes its context for the passage. [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm)
+is an Apple GPU alternative. MLX and Core ML would need matched tests and separate pinned exports.
+Throughput from different devices or inference stacks is insufficient to choose between them.
+
+Native **Settings → AI → Summary model** begins at Off. Download and selection are explicit.
+Downloads wait for an unmetered connection and can be cancelled or deleted. Selecting Off blocks
+new inference on that device. End-to-end encrypted summaries from another participant’s device
+remain readable. The browser has its own existing installed-model option and shows the same synced
+native model names. Native GGUF files are used by the native apps.
+
+Only weight requests go to the model host. Inference has no network interface or licence telemetry.
+The app shares accepted summaries through the existing end-to-end encrypted companion records.
+Prior Apple Intelligence summary notes and old list previews are invalidated locally. Clients hide
+legacy companions by their model field, preserving the original messages and transcripts. Existing
+encrypted history on other devices or in old backups cannot be globally rewritten from this client.
+
+The guard rejects outputs past the token limit, incomplete paragraphs, lists, more than two
+sentences, novel numeric expressions and, on Apple, detected language mismatches and unsupported
+tagged names, places or organizations. The prompt asks for the final correction. Comparisons against
+source words and entities cannot establish that the model attached the right action to the right
+person or used the corrected deadline when both dates occur. The original remains accessible.
+
+## Physical verification and recommendation
+
+The earlier iPhone 13 Pro runs collected no usable model measurements. A run timed out on the
+Xcode lock. Subsequent launch attempts hit the locked phone or yielded no fixture result.
+A successful uninstall was confirmed for the last earlier run. Those attempts give no iPhone
+latency, RAM or quality result. The A16 iPad and Apple Silicon Mac had no matched measurements
+in that earlier report.
+
+The [fixture harness](../../scripts/benchmarks/apple-summary) records cold inference elapsed time,
+prefill and decode times, and the process physical-footprint high-water mark. It takes only bundled
+synthetic text. Score English and German fixtures for factual fidelity, final times and places,
+correct attribution, completion and source language. Repeat successful runs to distinguish
+stable behavior from a single good response.
+
+Keep Off as the default. Start the comparison with Qwen3.5 2B for its smaller download and earlier
+memory footprint, and compare the same messages with Gemma 4 E2B when there is enough headroom.
+Treat Qwen3.5 0.8B as the small baseline. The earlier evaluation does not justify a default-on
+model, and a German time or speaker error should count as a failed result even when the prose reads well.

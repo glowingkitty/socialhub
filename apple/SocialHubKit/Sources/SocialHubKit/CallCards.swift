@@ -107,6 +107,7 @@ public enum CallCards {
                     cards[i].startedAt = Date(timeIntervalSince1970: first / 1000)
                 }
             } else if let summary = m.callSummary {
+                guard summary.model != "apple" else { continue }
                 // Its call's card; a second summary of the same call (two devices raced) is not shown.
                 // "Summarize again" replaces it for everyone (the latest wins).
                 if let match = cards.indices.first(where: { cards[$0].transcript?.callTranscript?.call == summary.call }) {

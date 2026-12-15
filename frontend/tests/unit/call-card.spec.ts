@@ -22,7 +22,7 @@ export function message(m: VMessage): Message {
       sections: [{ startedAt: m.at - 60_000, seconds: 60, lines: m.transcript.lines.map((text, i) => ({ speaker: i % 2 ? 'me' : 'lena', at: i * 3, text })) }],
     };
   }
-  if (m.summary) base.callSummary = { call: m.summary.call, bullets: ['A point'], model: 'apple' };
+  if (m.summary) base.callSummary = { call: m.summary.call, bullets: ['A point'], model: 'gemma-4-e2b' };
   return base;
 }
 // English titles and lengths (the app's are `calls.*` texts, checked in the component spec).

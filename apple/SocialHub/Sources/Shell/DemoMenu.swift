@@ -347,6 +347,8 @@ struct DemoMenu: View {
                     }
                 }
             }
+        case .ai:
+            SummaryModelSettingsView()
         case .storage:
             // Auto-download and the media kept on this device (docs/specs/media-sync.md).
             StorageSettingsView()
@@ -422,6 +424,7 @@ extension SettingsGroup {
         case .plan: L10n.Billing.groupBilling
         case .appearance: L10n.Settings.groupAppearance
         case .data: L10n.Settings.groupData
+        case .ai: L10n.Settings.groupAi
         case .storage: L10n.Settings.groupStorage
         case .backups: L10n.Settings.backups
         case .legal: L10n.Settings.groupLegal

@@ -3,7 +3,7 @@ import { expect } from "@playwright/test";
 export default async (page, { checkpoint }) => {
   const summary = page.getByRole("heading", { name: "AI summary" });
   await expect(summary.locator("svg")).toBeVisible();
-  const full = page.getByRole("button", { name: "Show full message" });
+  const full = page.getByRole("button", { name: "Show transcript" });
   await expect(full).toBeVisible();
   await checkpoint("summary");
   await page.waitForTimeout(1_200);

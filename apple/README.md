@@ -298,11 +298,11 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   formatted by `L10nFormat.number` ("1,000 posts"), like the web's `formatNumber`.
 
 - AI summaries shared with the chat (Marco, 14 Dec 2026; docs/specs/voice-transcription.md
-  "Summaries"): one paragraph (voice 1–2 sentences, 1–3 when long; calls 2–4; PDFs 1–3), checked by
+  "Summaries"): one paragraph of 1–2 complete sentences, checked by
   the shared rules (`VoiceSummary.accept`, vectors `frontend/tests/unit/message-summary.vectors.json`)
   and retried once, else no summary. Automatic only for voice messages above the threshold (and calls
   on the transcribing device); "Summarize" / "Summarize again" in the message menu (sparkles, after
-  Select text) for text, voice, PDFs and call cards, only with Apple Intelligence. Progress with
+  Select text) for text, voice, PDFs and call cards, only with an installed and selected local summary model. Progress with
   Cancel (`SummaryProgressView`); PDFs read on device with PDFKit (whole up to 30 pages, else outline
   and section starts). A summary made here is sent end-to-end encrypted as `message_summary_record`
   (calls: `call_summary_record` with `again`) so every device of every participant shows it; offline
@@ -314,7 +314,8 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   `chat-text-summary`, `chat-text-summary-full`); `CallTranscriptionUITests` checks the paragraph.
   Not written: a UI test for the PDF summary progress (needs a PDF fixture in the demo chat).
   Parity: same rules, prompt wording, menu order, sharing and notes; the web uses the browser's
-  built-in model ("Made on device by the browser's built-in model"), Apple uses Apple Intelligence.
+  installed built-in model. Apple offers pinned downloadable GGUF models through Settings → AI.
+  The native model picker differs from the browser’s provider controls. See the [model report](../docs/reports/local-summary-models.md) for hardware verification status.
 
 - Message long-press menu reactions and dismissal (Marco, 13 Dec 2026): `LiveReactionTests`
   (kit: a pending reaction shows before the encrypted sync and rolls back if it fails) and
@@ -1291,12 +1292,12 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   and `/g/` (takes effect with the next staging deploy). No parity defects known.
 - Call transcription by one elected device, with an AI summary (12 Dec 2026, Marco;
   docs/specs/voice-transcription.md "Which device transcribes", "Summaries"): every device sends
-  a `cap` signal (level 4 Apple Intelligence, 2 speech model only, 1 browser on a computer, 0
+  a `cap` signal (level 3 with a selected summary model, 2 speech model only, 1 browser on a computer, 0
   none; power 2 Mac or charging, 1 battery, 0 low battery or Low Power Mode) and all elect the
   same transcriber (level, power, id); a failed start sends level 0 and the next one takes over.
   It hears its microphone plus every other participant's stream (`VozCallTranscriber`, one Voz
   session per stream; group calls through `WebRTCGroupMedia.remoteAudioTracks`), and at the end
-  `FoundationCallSummarizer` (Apple Intelligence, the voice-summary chunking) writes the summary,
+  `LocalCallSummarizer` (the selected model and shared quality guard) writes the summary,
   sent end-to-end encrypted as `call_summary_record`. A chat opened on a capable device writes
   missing summaries (`CallSummaryWriter.catchUp`). Group calls transcribe too (`GroupCalls.swift`,
   toggle and prompt on the group call screen). Views: `CallSummaryView` (sparkle, bullets, model
@@ -4375,9 +4376,8 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
 - Voice and long-text messages share the same summary headline, full-message switch and
   untruncated fallback. Web phone and laptop reference states were compared with the SwiftUI
-  layout and state logic. Provider availability differs by device: Apple uses Foundation Models
-  and supported browsers can use their installed on-device Summarizer API. The optional Apple
-  fallback is tracked separately in the [offline model evaluation](../docs/reports/voice-summary-models.md).
+  layout and state logic. Apple uses an optional downloaded model and supported browsers can use their installed on-device Summarizer API.
+  The [model report](../docs/reports/local-summary-models.md) tracks runtime and hardware measurements.
   Native rendering and actual model output still need device confirmation.
 
 - 40C3, Communities and projects (11 December 2026). The iPhone, iPad and Mac use the web's Congress data and the same public and encrypted item APIs. The web schedule and native view both group by Hamburg local day, open the child event and show the source and confirmed room. The local Foundation package builds. The simulator screenshots and native app archive are pending.

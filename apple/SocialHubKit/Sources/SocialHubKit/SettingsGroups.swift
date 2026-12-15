@@ -8,7 +8,7 @@ import Foundation
 
 public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
     case reportProblem = "report-problem"
-    case account, plan, privacy, security, notifications, connected, appearance, storage, backups, data, legal, removal, about, delete
+    case account, plan, privacy, security, notifications, connected, appearance, ai, storage, backups, data, legal, removal, about, delete
 
     public var id: String { rawValue }
 
@@ -23,6 +23,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
         case .connected: L10n.Settings.groupConnected
         case .appearance: L10n.Settings.groupAppearance
         case .data: L10n.Settings.groupData
+        case .ai: L10n.Settings.groupAi
         case .storage: L10n.Settings.groupStorage
         case .backups: L10n.Settings.backups
         case .legal: L10n.Settings.groupLegal
@@ -47,6 +48,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
         case .connected: "M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"
         case .appearance: "M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-.9.7-1.5 1.7-1.5H17a3.5 3.5 0 0 0 3.5-3.5c0-4.3-3.8-7.7-8.5-7.7ZM8 11h.01M11 7.5h.01M15.5 8.5h.01"
         case .data: "M8 4v13M8 4 4.5 7.5M8 4l3.5 3.5M16 20V7M16 20l-3.5-3.5M16 20l3.5-3.5"
+        case .ai: "M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2Z"
         case .storage: "M4.5 7.5c0-1.9 3.4-3.5 7.5-3.5s7.5 1.6 7.5 3.5-3.4 3.5-7.5 3.5-7.5-1.6-7.5-3.5Zm0 0v9c0 1.9 3.4 3.5 7.5 3.5s7.5-1.6 7.5-3.5v-9M4.5 12c0 1.9 3.4 3.5 7.5 3.5s7.5-1.6 7.5-3.5"
         // A clock with an arrow running back round it, like the web (SettingsMenu.tsx).
         case .backups: "M4 12a8 8 0 1 0 2.4-5.7M4 4.5v3.8h3.8M12 8v4.5l3 2"

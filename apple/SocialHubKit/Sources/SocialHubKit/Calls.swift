@@ -461,7 +461,7 @@ public final class CallEngine: CallSurface {
     var transcribeCap: CallTranscribeCap {
         guard let transcriber, transcriber.ready else { return CallTranscribeCap(level: 0, power: transcriber?.capability.power ?? 1) }
         let cap = transcriber.capability
-        let level = switch summarizer?.model { case "apple": 4; case "offline": 3; default: min(cap.level, 2) }
+        let level = summarizer?.model == nil ? min(cap.level, 2) : CallTranscribeCap.summaryLevel
         return CallTranscribeCap(level: max(level, cap.level), power: cap.power)
     }
 
@@ -1475,7 +1475,7 @@ public final class DemoCallEngine: CallSurface {
                     heard.contains("bikes") || heard.contains("Saturday") ? "Saturday at nine at the market; Lena brings the bikes, you bring coffee." : nil, // i18n-ignore: sample generated summary
                     heard.contains("Sam") ? "Sam may join: Lena messages him tonight." : nil, // i18n-ignore: sample generated summary
                 ].compactMap { $0 }
-                if !bullets.isEmpty { recordSummary?(call, CallSummaryRecord(call: call.id, bullets: bullets, model: "apple")) }
+                if !bullets.isEmpty { recordSummary?(call, CallSummaryRecord(call: call.id, bullets: bullets, model: "gemma-4-e2b")) }
             }
             demoSections = []
         }

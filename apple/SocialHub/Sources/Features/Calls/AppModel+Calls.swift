@@ -28,8 +28,8 @@ extension AppModel {
             // Call transcription on this device (CallTranscription.swift); a fake one in UI tests.
             engine.transcriber = ProcessInfo.processInfo.arguments.contains("-SHTestTranscriber")
                 ? TestCallTranscriber() : VozCallTranscriber()
-            // Summaries at call end, on device (Apple Intelligence where available).
-            engine.summarizer = FoundationCallSummarizer()
+            // Summaries at call end, on device (when a downloaded summary model is selected).
+            engine.summarizer = LocalCallSummarizer()
             #if os(macOS)
             engine.pausesCameraInBackground = false
             #endif
@@ -201,14 +201,14 @@ extension AppModel {
         state.conversations[index].messages.append(message)
     }
 
-    /// A live chat opened on a device that can summarize (Apple Intelligence): calls this account
+    /// A live chat opened on a device that can summarize (with a downloaded model): calls this account
     /// took part in whose transcript has no summary yet get one, written on this device and sent
     /// end-to-end encrypted (CallSummaries.swift).
     func summarizeMissingCalls(_ chatId: String) async {
         guard let live = guest.live, let chat = state.conversations.first(where: { $0.id == chatId }) else { return }
         let messages = chat.messages.map { (authorId: $0.authorId, transcript: $0.callTranscript, summary: $0.callSummary) }
         guard !CallSummaryWriter.missing(messages).isEmpty else { return }
-        await CallSummaryWriter.catchUp(core: live, summarizer: FoundationCallSummarizer(), chatId: chatId, messages: messages)
+        await CallSummaryWriter.catchUp(core: live, summarizer: LocalCallSummarizer(), chatId: chatId, messages: messages)
     }
 
     /// The demo's call summary, made "on device" by the simulated person's app (web demo.ts).

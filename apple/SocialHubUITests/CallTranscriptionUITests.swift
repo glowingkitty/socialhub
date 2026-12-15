@@ -1,7 +1,7 @@
 // Call transcription UI tests (docs/specs/voice-transcription.md "D. Calls", "Which device
 // transcribes", "Summaries"), demo mode: this device turns on Transcribe, the simulated person
 // allows, the toggle glows and the status says where it runs (the simulated person's app, elected
-// for Apple Intelligence) and that the AI summary comes at the end; stop keeps the section; the
+// for a downloaded model) and that the AI summary comes at the end; stop keeps the section; the
 // other side asks (`-SHTranscribeCall`) and this device declines or allows; after the call the
 // transcript item and the AI summary (sparkle, bullets, model note) in the chat. Nobody able
 // (`-SHPeerTranscribeCap 0` with `-SHTranscriberNotReady`): the greyed-out toggle. Named
@@ -74,14 +74,18 @@ final class CallTranscriptionUITests: SocialHubUITestCase {
             let summary = app.descendants(matching: .any)["call-summary"]
             waitFor(summary, timeout: 6)
             XCTAssertTrue(app.staticTexts["AI summary of the call"].exists)
-            XCTAssertTrue(app.staticTexts["Made on device with Apple Intelligence"].exists)
+            XCTAssertTrue(app.staticTexts["Gemma 4 E2B"].exists)
             XCTAssertGreaterThan(app.descendants(matching: .any).matching(identifier: "call-summary-text").count, 0)
             XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "call-transcript-line").firstMatch.exists)
             XCTAssertFalse(app.buttons["call-transcript-download"].exists)
             snapshot(app, "call-card-summary-\(appearance)")
             // Show full transcript: one continuous list (no sections), each line with picture,
             // name and time; Download only now.
-            app.buttons["call-transcript-toggle"].tap()
+            let transcriptToggle = app.buttons["call-transcript-toggle"]
+            XCTAssertEqual(transcriptToggle.label, "Show transcript")
+            transcriptToggle.tap()
+            XCTAssertEqual(transcriptToggle.label, "Show summary")
+            XCTAssertFalse(summary.exists)
             let line = app.descendants(matching: .any).matching(identifier: "call-transcript-line").firstMatch
             waitFor(line)
             XCTAssertTrue(line.label.hasPrefix("Christopher") || line.label.hasPrefix("You"))

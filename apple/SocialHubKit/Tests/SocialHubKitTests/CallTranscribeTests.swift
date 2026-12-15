@@ -22,7 +22,7 @@ final class FakeCallTranscriber: CallTranscriber {
 /// A summarizer that returns fixed bullets and keeps what it was given.
 @MainActor
 final class FakeCallSummarizer: CallSummarizer {
-    var model: String? = "apple"
+    var model: String? = "gemma-4-e2b"
     var given: [String] = []
     func summarize(_ text: String) async throws -> [String] { given.append(text); return ["  Saturday at nine ", "Saturday at nine", "Bikes"] }
 }
@@ -158,7 +158,7 @@ final class CallTranscribeTests: XCTestCase {
         let messages: [(authorId: String, transcript: CallTranscriptRecord?, summary: CallSummaryRecord?)] = [
             ("acct:lena", CallTranscriptRecord(media: "audio", sections: [line], call: "c1"), nil),
             ("acct:lena", CallTranscriptRecord(media: "audio", sections: [line], call: "c2"), nil),
-            ("acct:lena", nil, CallSummaryRecord(call: "c2", bullets: ["x"], model: "apple")),
+            ("acct:lena", nil, CallSummaryRecord(call: "c2", bullets: ["x"], model: "gemma-4-e2b")),
             ("acct:lena", CallTranscriptRecord(media: "audio", sections: [other], call: "c3"), nil),
             ("me", CallTranscriptRecord(media: "audio", sections: [other], call: "c4"), nil),
             ("acct:lena", CallTranscriptRecord(media: "audio", sections: [line]), nil),
@@ -204,10 +204,10 @@ final class CallTranscribeTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertEqual(engine.current?.transcribe?.participants, ["alice:aa", "lena:ll"])
         XCTAssertEqual(engine.current?.canTranscribe, true)
-        // This device told Lena what it can: Apple Intelligence (level 4) on battery.
+        // This device told Lena what it can: downloaded summary model (level 3) on battery.
         let cap = try XCTUnwrap(core.signals("transcribe").first)
         XCTAssertEqual(cap["state"].string, "cap")
-        XCTAssertEqual(cap["level"].int, 4)
+        XCTAssertEqual(cap["level"].int, 3)
         XCTAssertEqual(engine.current?.transcribe?.transcriber, "alice:aa")
 
         // Asking: nothing runs until Lena allows.
@@ -254,7 +254,7 @@ final class CallTranscribeTests: XCTestCase {
         // The same device summarizes on device; the summary goes in as its own encrypted message.
         let summary = try XCTUnwrap(core.ops.last { $0.0 == "call_summary_record" }?.1)
         XCTAssertEqual(summary["call_id"].string, "call-1")
-        XCTAssertEqual(summary["model"].string, "apple")
+        XCTAssertEqual(summary["model"].string, "gemma-4-e2b")
         XCTAssertEqual(summary["bullets"].array?.compactMap(\.string), ["Saturday at nine", "Bikes"])
         XCTAssertEqual(summarizer.given.count, 1)
         XCTAssertTrue(summarizer.given[0].contains("Hi Lena"))

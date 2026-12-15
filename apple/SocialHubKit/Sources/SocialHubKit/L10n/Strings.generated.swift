@@ -970,8 +970,8 @@ extension L10n {
         public static var cameraNeeded: String { L10n.string("calls.cameraNeeded", "SocialHub needs your camera for video. Allow it in your browser’s settings.") }
         /// SocialHub needs your camera for video. Allow it in Settings.
         public static var cameraNeededApple: String { L10n.string("calls.cameraNeededApple", "SocialHub needs your camera for video. Allow it in Settings.") }
-        /// Show full transcript
-        public static var cardShowTranscript: String { L10n.string("calls.cardShowTranscript", "Show full transcript") }
+        /// Show transcript
+        public static var cardShowTranscript: String { L10n.string("calls.cardShowTranscript", "Show transcript") }
         /// Summarising…
         public static var cardSummarising: String { L10n.string("calls.cardSummarising", "Summarising…") }
         /// Video call
@@ -1230,8 +1230,6 @@ extension L10n {
         public static var statusRinging: String { L10n.string("calls.statusRinging", "Ringing…") }
         /// Stop sharing
         public static var stopSharing: String { L10n.string("calls.stopSharing", "Stop sharing") }
-        /// Made on device with Apple Intelligence
-        public static var summaryNoteApple: String { L10n.string("calls.summaryNoteApple", "Made on device with Apple Intelligence") }
         /// Made on device by the browser’s built-in model
         public static var summaryNoteBrowser: String { L10n.string("calls.summaryNoteBrowser", "Made on device by the browser’s built-in model") }
         /// Made on device with an offline model
@@ -9993,6 +9991,8 @@ extension L10n {
         public static var groupAbout: String { L10n.string("settings.groupAbout", "About") }
         /// Account and profile
         public static var groupAccount: String { L10n.string("settings.groupAccount", "Account and profile") }
+        /// AI
+        public static var groupAi: String { L10n.string("settings.groupAi", "AI") }
         /// Appearance
         public static var groupAppearance: String { L10n.string("settings.groupAppearance", "Appearance") }
         /// Connected accounts
@@ -10377,6 +10377,28 @@ extension L10n {
         public static var storageWebNote: String { L10n.string("settings.storageWebNote", "Photo previews are kept here, encrypted, so chats open at once. Full-size photos, videos, voice messages and files aren’t kept: they load when you open them.") }
         /// Storage in this browser
         public static var storageWebTitle: String { L10n.string("settings.storageWebTitle", "Storage in this browser") }
+        /// Mid-sized multilingual model.
+        public static var summaryBalanced: String { L10n.string("settings.summaryBalanced", "Mid-sized multilingual model.") }
+        /// Browser model
+        public static var summaryBrowser: String { L10n.string("settings.summaryBrowser", "Browser model") }
+        /// Small download for a first comparison.
+        public static var summaryCompact: String { L10n.string("settings.summaryCompact", "Small download for a first comparison.") }
+        /// Download
+        public static var summaryDownload: String { L10n.string("settings.summaryDownload", "Download") }
+        /// Larger multilingual model. Uses more memory.
+        public static var summaryLarge: String { L10n.string("settings.summaryLarge", "Larger multilingual model. Uses more memory.") }
+        /// Summary model
+        public static var summaryModel: String { L10n.string("settings.summaryModel", "Summary model") }
+        /// The model file could not be updated.
+        public static var summaryTransferFailed: String { L10n.string("settings.summaryTransferFailed", "The model file could not be updated.") }
+        /// Local models are unavailable on this device.
+        public static var summaryUnavailable: String { L10n.string("settings.summaryUnavailable", "Local models are unavailable on this device.") }
+        /// Use
+        public static var summaryUse: String { L10n.string("settings.summaryUse", "Use") }
+        /// Waiting for Wi-Fi
+        public static var summaryWaiting: String { L10n.string("settings.summaryWaiting", "Waiting for Wi-Fi") }
+        /// Downloads use Wi-Fi or Ethernet. Summaries are generated on this device.
+        public static var summaryWifi: String { L10n.string("settings.summaryWifi", "Downloads use Wi-Fi or Ethernet. Summaries are generated on this device.") }
         /// Settings
         public static var title: String { L10n.string("settings.title", "Settings") }
         /// Too many wrong PINs.

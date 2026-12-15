@@ -202,7 +202,7 @@ extension LiveSessionTests {
         let received = Message(id: "v1", authorId: "p2", text: "", time: "10:41", media: [bare])
         var chat = Conversation(id: "c", personIds: ["p2"], title: "Lena", unread: 1, messages: [received])
         XCTAssertEqual(ChatList.lastVoiceIndex(chat), 0)
-        XCTAssertEqual(ChatList.preview(chat), "Voice message · 0:12")
+        XCTAssertEqual(ChatList.preview(chat), "🎤 Voice message · 0:12")
         XCTAssertEqual(ChatList.preview(chat, transcript: { message, index in
             message.id == "v1" && index == 0 ? "Bring the lamp" : nil }), "🎤 0:12 · Bring the lamp")
         chat.messages = [Message(id: "v2", authorId: "me", text: "", time: "10:42", media: [sent])]

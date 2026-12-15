@@ -40,6 +40,11 @@ export default function ChatListItem(props: Props) {
   const latest = lastPreviewMessage(conversation.messages);
   // A voice message without its own transcript: this account's saved one, once loaded.
   const fallbackTranscript = useListVoiceTranscript(conversation.id, latest);
+  const voice = latest && !latest.deleted && !latest.text.trim()
+    ? latest.media?.find((item) => item.kind === "audio")
+    : undefined;
+  const preview = latest ? messagePreview(latest, fallbackTranscript) : "";
+  const excerpt = voice && !preview.startsWith("🎤") ? `🎤 ${preview}` : preview;
   // Where you met (your private note, on this device only): a muted "· X-Sign" after the name.
   const met = chatMetAt(conversation);
   return (
@@ -115,7 +120,7 @@ export default function ChatListItem(props: Props) {
             className={latest?.deleted ? "excerpt deleted" : "excerpt"}
             data-component="ChatListItem"
           >
-            {latest ? messagePreview(latest, fallbackTranscript)
+            {latest ? excerpt
               : conversation.previewPending ? <span className="excerpt-pending" role="img" aria-label={t("chats.a11yLoadingLast")} data-component="ChatListItem" />
               : isGroup(conversation) ? t("chats.newGroupHello") : t("chats.startHello")}
           </span>

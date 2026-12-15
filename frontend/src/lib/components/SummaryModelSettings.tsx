@@ -4,7 +4,7 @@ import { setBrowserSummaryEnabled, useBrowserSummaryEnabled } from "#lib/summari
 export default function SummaryModelSettings() {
   const enabled = useBrowserSummaryEnabled();
   return (
-    <label className="settings-choice">
+    <label className="menu-choice sc-appshell">
       <span>{t("settings.summaryModel")}</span>
       <select value={enabled ? "browser" : "off"} onChange={(event) => setBrowserSummaryEnabled(event.currentTarget.value === "browser")}>
         <option value="off">{t("common.off")}</option>

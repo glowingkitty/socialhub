@@ -249,6 +249,8 @@ if (( ! resume )); then
     run_logged rust-core 'error(\[|:)' "$root/apple/scripts/build-core.sh" || die "$step"
   fi
   # The Signal import bridge is linked into the core library (one Rust staticlib per app).
+  step="3. On-device summary runtime"
+  run_logged summary-runtime 'error|Error' "$root/apple/scripts/prepare-summary-runtime.sh" || die "$step"
   step="3. xcodegen generate"
   run_logged xcodegen 'error|Created project' xcodegen generate --spec apple/project.yml || die "$step"
   grep -q "PRODUCT_NAME = " apple/SocialHub.xcodeproj/project.pbxproj \

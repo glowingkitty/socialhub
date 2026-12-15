@@ -16,7 +16,12 @@ extension AppModel {
     func restoreChatListCache() async {
         guard DataMode.live, let live = guest.live, state.conversations.allSatisfy({ $0.request != nil }) else { return }
         let vault = Self.chatListVault
-        let cached = await Task.detached(priority: .userInitiated) { vault.load().flatMap(ChatListSnapshot.decoded) }.value
+        let cached = await Task.detached(priority: .userInitiated) {
+            guard let data = vault.load() else { return nil as ChatListSnapshot? }
+            let snapshot = ChatListSnapshot.decoded(data)
+            if snapshot == nil { vault.clear() }
+            return snapshot
+        }.value
         guard !Task.isCancelled, let snapshot = cached,
               let rows = live.restoreChatList(snapshot, expectedAccount: live.chatListAccount) else { return }
         cachedChatAccount = snapshot.account

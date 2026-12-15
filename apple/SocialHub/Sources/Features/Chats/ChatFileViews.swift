@@ -686,7 +686,7 @@ struct DocumentSummaryView: View {
                 SummaryProgressView(progress: progress) { store.cancel(key) }
             }
             if case .done(let local) = state {
-                SummaryParagraph(text: local, note: MessageSummaries.note("apple"))
+                SummaryParagraph(text: local.text, note: MessageSummaries.note(local.model))
             } else if let shared {
                 SummaryParagraph(text: shared.text, note: shared.note)
             } else if let legacyText {

@@ -3,9 +3,9 @@ import XCTest
 
 /// Shared AI summaries (Marco, 14 Dec 2026): one per message part, synced to every participant.
 final class MessageSummariesTests: XCTestCase {
-    private func summary(_ id: String, target: String = "m1", part: String = "voice-0", text: String, again: Bool = false) -> Message {
+    private func summary(_ id: String, target: String = "m1", part: String = "voice-0", text: String, model: String = "gemma-4-e2b", again: Bool = false) -> Message {
         var m = Message(id: id, authorId: "me", text: "AI summary", time: "", sentAt: nil)
-        m.messageSummary = MessageSummaryRecord(target: target, part: part, text: text, model: "apple", again: again)
+        m.messageSummary = MessageSummaryRecord(target: target, part: part, text: text, model: model, again: again)
         return m
     }
 
@@ -27,6 +27,8 @@ final class MessageSummariesTests: XCTestCase {
     func testFirstWinsUnlessSummarisedAgain() {
         let raced = MessageSummaries.shared([summary("a", text: "First."), summary("b", text: "Second, raced.")])
         XCTAssertEqual(raced["m1/voice-0"]?.text, "First.")
+        let retired = summary("old", text: "Wrong.", model: "apple", again: true)
+        XCTAssertEqual(MessageSummaries.shared([retired, summary("new", text: "Current."), retired])["m1/voice-0"]?.text, "Current.")
         let again = MessageSummaries.shared([summary("a", text: "First."), summary("b", text: "Again.", again: true),
                                              summary("c", text: "Raced late.")])
         XCTAssertEqual(again["m1/voice-0"]?.text, "Again.")
@@ -35,8 +37,10 @@ final class MessageSummariesTests: XCTestCase {
     }
 
     func testSummariesAreNotTimelineEntriesOrTheLastMessage() {
-        let original = Message(id: "m1", authorId: "lena", text: "A long voice message", time: "", sentAt: nil)
-        let messages = [original, summary("s", text: "Short.")]
+        let original = Message(id: "m1", authorId: "lena", text: String(repeating: "A long voice message. ", count: 15), time: "", sentAt: nil)
+        var oldCall = Message(id: "old-call-summary", authorId: "lena", text: "Call summary", time: "", sentAt: nil)
+        oldCall.callSummary = CallSummaryRecord(call: "c1", bullets: ["An old result."], model: "apple")
+        let messages = [original, summary("s", text: "Short."), oldCall]
         XCTAssertEqual(CallCards.entries(messages).count, 1)
         XCTAssertEqual(MessageSummaries.lastVisible(messages)?.id, "m1")
         XCTAssertEqual(MessageSummaries.part(of: original), "text")
@@ -47,7 +51,7 @@ final class MessageSummariesTests: XCTestCase {
         var transcript = Message(id: "t", authorId: "me", text: "Call transcript", time: "", sentAt: Date(timeIntervalSince1970: 100))
         transcript.callTranscript = CallTranscriptRecord(media: "audio", sections: [], call: "c1")
         var first = Message(id: "s1", authorId: "me", text: "Call summary", time: "", sentAt: Date(timeIntervalSince1970: 101))
-        first.callSummary = CallSummaryRecord(call: "c1", bullets: ["First."], model: "apple")
+        first.callSummary = CallSummaryRecord(call: "c1", bullets: ["First."], model: "gemma-4-e2b")
         var raced = first; raced.id = "s2"; raced.callSummary?.bullets = ["Raced."]
         var again = first; again.id = "s3"; again.callSummary = CallSummaryRecord(call: "c1", bullets: ["Again."], model: "browser", again: true)
         guard case .call(let card) = CallCards.entries([transcript, first, raced]).first else { return XCTFail("no card") }

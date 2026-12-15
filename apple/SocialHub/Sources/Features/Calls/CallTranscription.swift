@@ -3,7 +3,7 @@
 // cancellation, so the others' voices from the speaker aren't heard twice) and one per other
 // participant's decoded audio (the other side of a one-to-one call, or each person in a group mesh),
 // each transcribed in pieces by the voice messages' model. The streams give who said what. When this device was elected and the call ends, the kit
-// summarizes on device with Apple Intelligence (`FoundationCallSummarizer`). No audio and no text
+// summarizes on device with a downloaded model (`LocalCallSummarizer`). No audio and no text
 // leaves the device here; the kit's CallEngine sends the finished sections and the summary end-to-end
 // encrypted into the chat.
 //
@@ -11,7 +11,6 @@
 // everyone allowed and this device is the elected one.
 import AVFoundation
 import Foundation
-import FoundationModels
 #if os(iOS)
 import UIKit
 #endif
@@ -219,31 +218,16 @@ enum CallDevicePower {
     }
 }
 
-/// Call summaries with Apple Intelligence (the on-device `SystemLanguageModel`; the shared summary
-/// path, MessageSummaryStore.swift `OnDeviceSummary`): passages of about 1,800 bytes, combined in fresh
-/// sessions. The session has no tools and sees only the transcript text.
+/// Automatic call summaries use the same local model and quality checks as message summaries.
 @MainActor
-final class FoundationCallSummarizer: CallSummarizer {
-    var model: String? {
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-SHTestCallSummary") { return "apple" }
-        #endif
-        guard #available(iOS 26, macOS 26, *), case .available = SystemLanguageModel.default.availability else { return nil }
-        return "apple"
-    }
-    /// One paragraph of 2–4 sentences (VoiceSummary, Marco 14 Dec 2026), only for a call above the
-    /// summary threshold; a short call keeps its transcript preview.
+final class LocalCallSummarizer: CallSummarizer {
+    var model: String? { OnDeviceSummary.model }
+
     func summarize(_ text: String) async throws -> [String] {
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-SHTestCallSummary") {
-            return [try await OnDeviceSummary.summarize(text, kind: .call)]
-        }
-        #endif
-        guard VoiceSummary.isEligible(text: text) else { throw CallSummaryError.tooShort }
-        return [try await OnDeviceSummary.summarize(text, kind: .call)]
+        guard let model else { throw OnDeviceSummary.Failure.unavailable }
+        return [try await OnDeviceSummary.summarize(text, kind: .call, model: model).text]
     }
 }
-enum CallSummaryError: Error { case tooShort }
 
 @MainActor
 final class TestCallTranscriber: CallTranscriber {

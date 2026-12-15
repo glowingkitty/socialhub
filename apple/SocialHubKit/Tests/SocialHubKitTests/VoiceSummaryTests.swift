@@ -15,7 +15,7 @@ final class VoiceSummaryTests: XCTestCase {
             XCTAssertEqual(VoiceSummary.isEligible(text: c["text"].string ?? ""), c["expect"].bool, c["text"].string ?? "")
         }
         let accept = v["accept"].array ?? []
-        XCTAssertEqual(accept.count, 11)
+        XCTAssertEqual(accept.count, 13)
         for c in accept {
             let kind = VoiceSummary.Kind(rawValue: c["kind"].string ?? "") ?? .voice
             XCTAssertEqual(VoiceSummary.accept(c["output"].string ?? "", source: c["source"].string ?? "", kind: kind),
@@ -39,9 +39,9 @@ final class VoiceSummaryTests: XCTestCase {
         XCTAssertTrue(voice.contains("No bullet points"))
         XCTAssertTrue(voice.contains("no speaker names"))
         XCTAssertTrue(VoiceSummary.instructions(.voice, language: nil, sourceCharacters: 2_000)
-            .contains("1 to 3 complete sentences in the same language as the message"))
+            .contains("1 to 2 complete sentences in the same language as the message"))
         let call = VoiceSummary.instructions(.call, language: "English", sourceCharacters: 400)
-        XCTAssertTrue(call.contains("2 to 4 complete sentences in English"))
+        XCTAssertTrue(call.contains("1 to 2 complete sentences in English"))
         XCTAssertTrue(call.contains("do not go through the call speaker by speaker"))
         XCTAssertEqual(VoiceSummary.paragraph([" One. ", "", "Two."]), "One. Two.")
     }

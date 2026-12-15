@@ -7,7 +7,7 @@ import { openSettings, type SettingsGroup } from '../settings';
 import { MEDIA_OFF } from '../media';
 
 const GROUPS = ['Report a problem', 'Account and profile', 'Billing', 'Privacy and security', 'Security', 'Notifications and reminders', 'Connected accounts', 'Appearance',
-  'Storage & data', 'Backups', 'Data: export and import', 'Legal', 'Request removal of content', 'About', 'Delete account'];
+  'AI', 'Storage & data', 'Backups', 'Data: export and import', 'Legal', 'Request removal of content', 'About', 'Delete account'];
 
 /** Every item of the former flat menu, by the group it lives in now (fixtures build). */
 const ITEMS: [SettingsGroup, string, string][] = [
@@ -19,6 +19,7 @@ const ITEMS: [SettingsGroup, string, string][] = [
   ['Appearance', 'combobox', 'Color palette'],
   ['Appearance', 'button', 'Use Lagoon palette'],
   ['Appearance', 'combobox', 'People card style'],
+  ['AI', 'combobox', 'Summary model'],
   ['Storage & data', 'heading', 'Auto-download'],
   ['Storage & data', 'switch', 'Videos on mobile data'],
   ['Storage & data', 'heading', 'Storage in this browser'],

@@ -75,7 +75,9 @@ public enum ChatList {
             if chat.previewPending == true { return L10n.Common.loading }
             return GroupChats.isGroup(chat) ? L10n.Chats.newGroupHello : L10n.Chats.startHello
         }
-        return GroupChats.preview(last, name: name, transcript: lastVoiceIndex(chat).flatMap { transcript(last, $0) })
+        let voiceIndex = lastVoiceIndex(chat)
+        let preview = GroupChats.preview(last, name: name, transcript: voiceIndex.flatMap { transcript(last, $0) })
+        return voiceIndex != nil && last.details?.deleted != true && !preview.hasPrefix("🎤") ? "🎤 " + preview : preview
     }
 
     /// The index of the voice message in the chat's last message (a voice message without text).

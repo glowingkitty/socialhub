@@ -21,7 +21,7 @@ final class CallCardsTests: XCTestCase {
                                                     call: t["call"].string, rough: t["rough"].bool ?? false)
         }
         if let call = v["summary"]["call"].string {
-            m.callSummary = CallSummaryRecord(call: call, bullets: ["A point"], model: "apple")
+            m.callSummary = CallSummaryRecord(call: call, bullets: ["A point"], model: "gemma-4-e2b")
         }
         return m
     }
@@ -64,6 +64,6 @@ final class CallCardsTests: XCTestCase {
         XCTAssertEqual(CallCard.summaryWait, 120)
         XCTAssertEqual(CallCard.previewLines, 2)
         XCTAssertEqual(L10n.Calls.cardSummarising, "Summarising…")
-        XCTAssertEqual(L10n.Calls.cardShowTranscript, "Show full transcript")
+        XCTAssertEqual(L10n.Calls.cardShowTranscript, "Show transcript")
     }
 }

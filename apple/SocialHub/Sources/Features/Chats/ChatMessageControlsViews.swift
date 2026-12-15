@@ -339,7 +339,7 @@ struct ChatMessageControlSheet: View {
         let again: Bool
         if let call = message.callTranscript?.call {
             key = MessageSummaryStore.key(chat.id, message.id, "call")
-            again = chat.messages.contains { $0.callSummary?.call == call }
+            again = chat.messages.contains { $0.callSummary?.model != "apple" && $0.callSummary?.call == call }
         } else if let part = MessageSummaries.part(of: message) {
             key = MessageSummaryStore.key(chat.id, message.id, part)
             again = MessageSummaries.shared(chat.messages)["\(message.id)/\(part)"] != nil

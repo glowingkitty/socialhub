@@ -8,7 +8,7 @@
 import XCTest
 
 final class SettingsMenuUITests: SocialHubUITestCase {
-    private let groups = ["report-problem", "account", "plan", "privacy", "security", "notifications", "connected", "appearance", "storage", "backups", "data", "legal", "removal", "about"]
+    private let groups = ["report-problem", "account", "plan", "privacy", "security", "notifications", "connected", "appearance", "ai", "storage", "backups", "data", "legal", "removal", "about"]
 
     func testGroupsInOrderWithOneBackButton() {
         let app = launch()
@@ -16,7 +16,7 @@ final class SettingsMenuUITests: SocialHubUITestCase {
         waitFor(app.descendants(matching: .any)["demo-menu"])
         let labels = groups.map { app.buttons["settings-group-\($0)"].label }
         XCTAssertEqual(labels, ["Report a problem", "Account and profile", "Billing", "Privacy and security", "Security", "Notifications and reminders", "Connected accounts", "Appearance",
-                                "Storage & data", "Backups", "Data: export and import", "Legal", "Request removal of content", "About"])
+                                "AI", "Storage & data", "Backups", "Data: export and import", "Legal", "Request removal of content", "About"])
         XCTAssertEqual(app.buttons["menu-delete-account"].label, "Delete account")
         for group in groups {
             openSettingsGroup(app, group)
@@ -24,6 +24,23 @@ final class SettingsMenuUITests: SocialHubUITestCase {
             app.buttons["settings-back"].tap()
             waitFor(app.buttons["settings-group-\(group)"])
         }
+    }
+
+    func testSummaryModelChoicesAndDownloadProgress() {
+        let app = launch(extra: ["-SHTestSummaryDownload"])
+        app.buttons["open-menu"].tap()
+        openSettingsGroup(app, "ai")
+        let off = app.buttons["summary-model-off"]
+        waitFor(off)
+        XCTAssertTrue(off.isSelected)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Qwen3.5 0.8B")).firstMatch.exists)
+        snapshot(app, "\(device)-light-settings-summary-model")
+        let download = app.buttons["summary-model-download-qwen3.5-0.8b"]
+        download.tap()
+        let cancel = app.buttons["summary-model-cancel-qwen3.5-0.8b"]
+        waitFor(cancel)
+        cancel.tap()
+        waitFor(download)
     }
 
     func testStrangerPhotoProtectionIsOnByDefault() {

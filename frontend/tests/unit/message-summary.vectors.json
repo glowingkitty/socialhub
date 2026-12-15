@@ -103,6 +103,20 @@
    "source": "Lena: Are we still on for Saturday?\nYou: Yes, the market opens at eight, so let's meet at nine at the fountain.\nLena: I'll bring both bikes on the trailer. Can you bring coffee?\nYou: Sure, I'll bring a big thermos. Should we ask Sam?\nLena: He wanted to come, I'll message him tonight.\nYou: Great. Actually, the fountain is a building site now, let's meet at the bakery on the corner instead.\nLena: Fine, nine at the bakery then. I'll tell Sam the same.",
    "output": "Lena and you meet on Saturday at nine at the corner bakery. Lena brings both bikes, you bring coffee, and Lena asks Sam to join tonight.",
    "expect": "Lena and you meet on Saturday at nine at the corner bakery. Lena brings both bikes, you bring coffee, and Lena asks Sam to join tonight."
+  },
+  {
+   "name": "invented time is refused",
+   "kind": "voice",
+   "source": "Hi Sam, quick update about Saturday. I'm taking the regional train from Leipzig and I'll arrive around half past four, maybe 16:40, at the main station. Wait, I just checked the connections again and the 14:12 is cancelled, so I'll take the next one. That means I'll probably be there around 17:00 instead. Could you pick me up at the north entrance? And please bring the spare bike lock, mine is broken. Thanks, see you then!",
+   "output": "Arriving around 17:30 at the north entrance.",
+   "expect": null
+  },
+  {
+   "name": "three complete sentences are refused",
+   "kind": "voice",
+   "source": "Hi Sam, quick update about Saturday. I'm taking the regional train from Leipzig and I'll arrive around half past four, maybe 16:40, at the main station. Wait, I just checked the connections again and the 14:12 is cancelled, so I'll take the next one. That means I'll probably be there around 17:00 instead. Could you pick me up at the north entrance? And please bring the spare bike lock, mine is broken. Thanks, see you then!",
+   "output": "Arriving around 17:00. Meet at the north entrance. Bring the spare bike lock.",
+   "expect": null
   }
  ],
  "sentences": [

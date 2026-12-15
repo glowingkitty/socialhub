@@ -60,7 +60,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await pause(page, 1800);
   await checkpoint?.("card");
   await item.locator(".call-transcript-toggle").click();
-  caption("Show full transcript: times, pictures and names; Download appears only now");
+  caption("Show transcript: times, pictures and names; Download appears only now");
   await pause(page, 900);
   await item.scrollIntoViewIfNeeded();
   await checkpoint?.("transcript");

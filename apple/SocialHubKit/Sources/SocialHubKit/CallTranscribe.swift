@@ -491,7 +491,7 @@ public struct CallSummaryRecord: Codable, Hashable, Sendable {
         return bullets.compactMap { b -> String? in
             let line = b.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             guard !line.isEmpty, seen.insert(line).inserted else { return nil }
-            return String(line.prefix(MessageSummaries.maxCharacters))
+            return line.count <= MessageSummaries.maxCharacters ? line : nil
         }.prefix(8).map { $0 }
     }
 }

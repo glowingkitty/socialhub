@@ -24,7 +24,7 @@ test("your own voice message shows your transcript too", async ({ page }) => {
 
 test("without a transcript it says Voice message and the length", async ({ page }) => {
   await page.goto("/dev/preview/ChatListItem?chrome=0&variant=voiceUntranscribed");
-  await expect(page.locator(".excerpt")).toHaveText("Voice message · 0:12");
+  await expect(page.locator(".excerpt")).toHaveText("🎤 Voice message · 0:12");
 });
 
 test("the chat list shows each chat's voice message preview", async ({ page }) => {
@@ -32,5 +32,12 @@ test("the chat list shows each chat's voice message preview", async ({ page }) =
   await expect(page.locator("#chat-excerpt-christopher")).toHaveText(
     "🎤 0:07 · Hey, are we still meeting at the workshop on Friday? I can bring the soldering station and the little lamp, just tell me when you'll be there.");
   await expect(page.locator("#chat-excerpt-lena")).toHaveText("🎤 0:23 · Bin gleich da, bring bitte die Gießkanne mit. Wir fangen mit den Tomaten an.");
-  await expect(page.locator("#chat-excerpt-makers")).toHaveText("Voice message · 0:12");
+  await expect(page.locator("#chat-excerpt-makers")).toHaveText("🎤 Voice message · 0:12");
+});
+
+
+test("summary companions leave the original voice preview and time visible", async ({ page }) => {
+  await page.goto("/dev/preview/ChatListItem?chrome=0&variant=voiceWithSummaries");
+  await expect(page.locator(".excerpt")).toHaveText(`🎤 0:07 · ${said}`);
+  await expect(page.locator(".chat-item time")).toHaveText("10:41");
 });

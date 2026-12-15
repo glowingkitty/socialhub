@@ -297,7 +297,7 @@ export const STATES = [
   ].map(([id, component, variant, expanded]) => ({
     id, path: `/dev/preview/${component}`, query: { chrome: "0", variant },
     devices: composerDevices, explicit: true,
-    steps: expanded ? [{ click: 'role=button[name="Show full message"]', waitFor: 'role=button[name="Show summary"]' }] : [],
+    steps: expanded ? [{ click: component === "ChatFiles" ? 'role=button[name="Show transcript"]' : 'role=button[name="Show full message"]', waitFor: 'role=button[name="Show summary"]' }] : [],
     measure: [".message-summary", ".message-summary-toggle", ".cf-transcript", ".bubble"],
   })),
   // A rough transcript from the web's in-browser model, marked (docs/specs/voice-transcription.md "Web").
@@ -1186,6 +1186,7 @@ STATES.push(
     measure: ["dialog.upgrade-sheet", ".bottom-sheet-header h2"] },
   { id: "plan-welcome", path: "/dev/preview/PlanWelcomeSheet", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true,
     measure: ["dialog.plan-welcome-sheet", ".bottom-sheet-header h2", ".upgrade-lead", ".upgrade-continue"] },
+  { id: "settings-summary-model", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("ai")] },
   { id: "settings-appearance", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("appearance")],
     measure: [".settings-back", ".settings-title", ".settings-page select"] },
   { id: "settings-language-german", hash: "people", devices: composerDevices, explicit: true, fresh: true,

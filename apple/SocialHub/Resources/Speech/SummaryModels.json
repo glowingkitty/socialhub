@@ -1,0 +1,32 @@
+[
+  {
+    "id": "qwen3.5-0.8b",
+    "template": "qwen35",
+    "asset": {
+      "path": "qwen3.5-0.8b-fb044e93939a70469c905781334f5de1e6c8b608ced6cbc8c9249bd4127d9526.gguf",
+      "url": "https://huggingface.co/bartowski/Qwen_Qwen3.5-0.8B-GGUF/resolve/f36b1ea49a332ede8fe5f389bbf5b3575ef71f48/Qwen_Qwen3.5-0.8B-Q4_K_M.gguf",
+      "sizeBytes": 579615840,
+      "sha256": "fb044e93939a70469c905781334f5de1e6c8b608ced6cbc8c9249bd4127d9526"
+    }
+  },
+  {
+    "id": "qwen3.5-2b",
+    "template": "qwen35",
+    "asset": {
+      "path": "qwen3.5-2b-57a1085840f497d764a7fc5d346922dbde961efb54cc792ea81d694fd846a1d8.gguf",
+      "url": "https://huggingface.co/bartowski/Qwen_Qwen3.5-2B-GGUF/resolve/7d26695454df6de5fbcce2e58681e62dae06ce43/Qwen_Qwen3.5-2B-Q4_K_M.gguf",
+      "sizeBytes": 1396198496,
+      "sha256": "57a1085840f497d764a7fc5d346922dbde961efb54cc792ea81d694fd846a1d8"
+    }
+  },
+  {
+    "id": "gemma-4-e2b",
+    "template": "gemma4",
+    "asset": {
+      "path": "gemma-4-e2b-fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634.gguf",
+      "url": "https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/675cff42a74c774d6cb76f76d8eacb49b48c9b93/gemma-4-E2B_q4_0-it.gguf",
+      "sizeBytes": 3349516256,
+      "sha256": "fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634"
+    }
+  }
+]

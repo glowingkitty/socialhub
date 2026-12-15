@@ -1,6 +1,6 @@
 // Call summaries (docs/specs/voice-transcription.md "Summaries", Marco 12 Dec 2026): the device that
-// transcribed a call writes an AI summary on device when the call ends (Apple Foundation Models in
-// the app, behind `CallSummarizer`). When no device that could was in the call, the first
+// transcribed a call writes an AI summary on device when the call ends (a downloaded model
+// in the app, behind `CallSummarizer`). When no device that could was in the call, the first
 // participant's app that can writes it when it opens the chat. The summary is its own end-to-end
 // encrypted chat message (core `call_summary_record`); web counterpart: CallSummary.tsx.
 import Foundation
@@ -27,7 +27,7 @@ public enum CallSummaryWriter {
     @discardableResult
     public static func post(core: CallCore, summarizer: CallSummarizer, chatId: String, call: String,
                             records: [CallTranscriptRecord], sleep: LiveSleep = { try await Task.sleep(for: $0) }) async -> Bool {
-        guard let model = summarizer.model else { return false }
+        guard let model = summarizer.model, model != "apple", !records.contains(where: \.truncated) else { return false }
         let text = records.sorted { ($0.sections.first?.startedAt ?? 0) < ($1.sections.first?.startedAt ?? 0) }
             .map { $0.plainText(name: core.callSpeakerName) }.filter { !$0.isEmpty }.joined(separator: "\n")
         guard text.contains(where: { !$0.isWhitespace }),
@@ -52,7 +52,7 @@ public enum CallSummaryWriter {
     /// Calls in this chat with a transcript but no summary yet, that this account took part in
     /// (it speaks in the transcript, or wrote it), oldest first.
     public static func missing(_ messages: [(authorId: String, transcript: CallTranscriptRecord?, summary: CallSummaryRecord?)]) -> [String] {
-        let summarized = Set(messages.compactMap(\.summary?.call))
+        let summarized = Set(messages.compactMap { $0.summary?.model == "apple" ? nil : $0.summary?.call })
         var seen = Set<String>()
         return messages.compactMap { m -> String? in
             guard let t = m.transcript, let call = t.call, !summarized.contains(call),
@@ -83,7 +83,7 @@ extension LiveSession {
         chat(chatId)?.messages.compactMap { $0.callTranscript?.call == call ? $0.callTranscript : nil } ?? []
     }
     public func callHasSummary(_ chatId: String, call: String) -> Bool {
-        chat(chatId)?.messages.contains { $0.callSummary?.call == call } ?? false
+        chat(chatId)?.messages.contains { $0.callSummary?.model != "apple" && $0.callSummary?.call == call } ?? false
     }
     public var callSelfName: String { status?.accountUsername ?? L10n.Calls.you }
 }

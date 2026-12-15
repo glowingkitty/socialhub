@@ -41,8 +41,8 @@ struct VoiceSummaryView<FullText: View>: View {
 
     var body: some View {
         let state = store.state(key)
-        let summary: String? = { if case .done(let local) = state { return local }; return shared?.text }()
-        let note: String? = { if case .done = state { return MessageSummaries.note("apple") }; return shared?.note }()
+        let summary: String? = { if case .done(let local) = state { return local.text }; return shared?.text }()
+        let note: String? = { if case .done(let local) = state { return MessageSummaries.note(local.model) }; return shared?.note }()
         let showFull = fullPreference ?? followingPlayback
         VStack(alignment: .leading, spacing: 4) {
             if case .working(let progress) = state {
@@ -62,7 +62,7 @@ struct VoiceSummaryView<FullText: View>: View {
                 Button {
                     fullPreference = !showFull
                 } label: {
-                    Text(showFull ? L10n.Voice.showSummary : L10n.Voice.summaryShowFull)
+                    Text(showFull ? L10n.Voice.showSummary : part.hasPrefix("voice-") ? L10n.Calls.cardShowTranscript : L10n.Voice.summaryShowFull)
                         .underline().font(.lexend(12.8, .semibold)).foregroundStyle(theme.accent)
                 }
                 .buttonStyle(.pressableFlat)
@@ -116,7 +116,8 @@ struct SummaryParagraph: View {
                     .accessibilityAddTraits(.isHeader)
             }
             Text(verbatim: text)
-                .font(.lexend(12.8))
+                .font(.lexend(DesignTokens.fontBody))
+                .lineSpacing(2.4)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("summary-text")
             if let note {
