@@ -107,17 +107,33 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
         const source = bubble.closest<HTMLElement>(".message-row") ?? bubble;
         const row = source.getBoundingClientRect();
         const rect = bubble.getBoundingClientRect();
+        // An unsent message's status (Sending…, Not sent · Retry) sits below the row: it lifts with
+        // the message and the menu clears both.
+        const status = messageAnchor.status?.isConnected ? messageAnchor.status : null;
+        const line = status?.getBoundingClientRect();
+        const box = line ? {
+          left: Math.min(row.left, line.left), top: Math.min(row.top, line.top),
+          right: Math.max(row.right, line.right), bottom: Math.max(row.bottom, line.bottom),
+        } : row;
         const area = visibleArea();
         // scrollHeight is the full content height even while capped, so the scroll position stays.
         const naturalHeight = node.scrollHeight + node.offsetHeight - node.clientHeight;
-        const layout = placeMessageMenu({ x: rect.left, y: row.top, width: rect.width, height: row.height },
+        const layout = placeMessageMenu({ x: rect.left, y: box.top, width: rect.width, height: box.bottom - box.top },
           { width, height: naturalHeight }, area, own, media);
         const lifted = preview.current;
         if (lifted) {
-          if (!lifted.firstChild) lifted.append(previewCopy(source, row.width));
-          lifted.style.left = `${row.left}px`;
+          if (!lifted.firstChild) {
+            for (const [element, at] of [[source, row], ...(status && line ? [[status, line] as const] : [])] as const) {
+              const copy = previewCopy(element, at.width);
+              copy.style.position = "absolute";
+              copy.style.left = `${at.left - box.left}px`;
+              copy.style.top = `${at.top - box.top}px`;
+              lifted.append(copy);
+            }
+          }
+          lifted.style.left = `${box.left}px`;
           lifted.style.top = `${layout.preview.y}px`;
-          lifted.style.width = `${row.width}px`;
+          lifted.style.width = `${box.right - box.left}px`;
           lifted.style.height = `${layout.preview.height}px`;
           lifted.toggleAttribute("data-clipped", layout.previewClipped);
         }
@@ -142,8 +158,9 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
       node.style.transformOrigin = `${end ? "right" : "left"} ${below ? "top" : "bottom"}`;
     }
     // The lifted copy replaces the original while the menu is open (no blurred duplicate behind it).
-    const original = messageAnchor ? messageAnchor.bubble.closest<HTMLElement>(".message-row") ?? messageAnchor.bubble : null;
-    original?.style.setProperty("visibility", "hidden");
+    const originals = messageAnchor ? [messageAnchor.bubble.closest<HTMLElement>(".message-row") ?? messageAnchor.bubble,
+      messageAnchor.status ?? null].filter((element): element is HTMLElement => !!element) : [];
+    originals.forEach((element) => element.style.setProperty("visibility", "hidden"));
     place();
     node.querySelector<HTMLElement>("[data-autofocus], [role=menuitem]:not(:disabled), button:not(:disabled)")?.focus({ preventScroll: true });
     // The menu can grow (the emoji search): keep it on screen.
@@ -155,7 +172,7 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
     const scrolled = (event: Event) => { if (!(event.target instanceof Node && node.contains(event.target))) place(); };
     if (messageAnchor) window.addEventListener("scroll", scrolled, true);
     return () => {
-      original?.style.removeProperty("visibility");
+      originals.forEach((element) => element.style.removeProperty("visibility"));
       observer.disconnect();
       window.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("resize", place);

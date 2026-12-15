@@ -99,10 +99,17 @@ struct ChatScreen: View {
                                 .accessibilityHidden(true)
                         }
                         if let id = focusedMessage, let controls, let chat = model.conversation(conversationId) {
-                            let target = anchors[id].map { proxy[$0] }
+                            let bubble = anchors[id].map { proxy[$0] }
+                            // An unsent message's status line (Sending…, Not sent · Retry) lifts with it and
+                            // the menu clears both (web FocusMenu messageAnchor.status).
+                            let status = anchors[MessageBubbleBounds.status(id)].map { proxy[$0] }
+                            let target = bubble.map { box in status.map { box.union($0) } ?? box }
                             messageControls(controls, chat: chat, anchor: target,
                                             area: menuArea(proxy, log: anchors[MessageBubbleBounds.log].map { proxy[$0] }),
-                                            preview: target.flatMap { menuPreview(id, chat: chat, width: $0.width) },
+                                            preview: bubble.flatMap { box in
+                                                menuPreview(id, chat: chat, width: box.width,
+                                                            statusGap: status.map { $0.minY - box.maxY })
+                                            },
                                             hasVoiceTranscript: anchors[MessageBubbleBounds.transcript(id)] != nil)
                                 .id(activeControls?.id)
                         }
@@ -141,7 +148,7 @@ struct ChatScreen: View {
     }
 
     /// A non-interactive copy of the message for the lifted preview behind the menu.
-    private func menuPreview(_ id: String, chat: Conversation, width: CGFloat) -> AnyView? {
+    private func menuPreview(_ id: String, chat: Conversation, width: CGFloat, statusGap: CGFloat? = nil) -> AnyView? {
         guard let message = chat.messages.first(where: { $0.id == id }) else { return nil }
         let own = message.authorId == "me"
         let groupSender = GroupChats.isGroup(chat) && !own
@@ -150,7 +157,19 @@ struct ChatScreen: View {
                                      authorName: groupSender ? chatSenderName(model.person(message.authorId)) : nil,
                                      authorColorSlot: groupSender ? chatSenderColors(chat)[message.authorId] : nil,
                                      maxWidth: width + 1, chat: chat, playInlineVideo: false, quote: quote)
-            .environment(\.chatMenuMessage, nil))
+            .environment(\.chatMenuMessage, nil)
+            .frame(width: width)
+            .overlay(alignment: .bottomTrailing) {
+                if let statusGap, let phase = message.upload?.phase {
+                    Group {
+                        if phase == .failed { MessageStatusLine(state: .failed, reason: message.upload?.error) }
+                        else { MessageStatusLine(state: .sending) }
+                    }
+                    .fixedSize()
+                    .alignmentGuide(.bottom) { $0[.top] - statusGap }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing))
     }
 
     private func messageControls(_ panel: MessageControlPanel, chat: Conversation, anchor: CGRect? = nil,
@@ -1200,9 +1219,11 @@ struct ChatMessageLog: View {
                 let phase = message.upload?.phase
                 if phase == .failed, message.media?.isEmpty ?? true {
                     MessageStatusLine(state: .failed, reason: message.upload?.error) { model.retryLive(message.id, in: conversation.id) }
+                        .opacity(focusedMessage == message.id ? 0 : 1)
                         .anchorPreference(key: MessageBubbleBounds.self, value: .bounds) { [MessageBubbleBounds.status(message.id): $0] }
                 } else if phase == .sending, message.media?.isEmpty ?? true {
                     MessageStatusLine(state: .sending)
+                        .opacity(focusedMessage == message.id ? 0 : 1)
                         .anchorPreference(key: MessageBubbleBounds.self, value: .bounds) { [MessageBubbleBounds.status(message.id): $0] }
                 } else if phase == nil || phase == .sent, message.id == lastOwnSent {
                     // Delivered and Read from the receipts (ChatReceipts.swift; docs/specs/chat-receipts.md).
@@ -1228,11 +1249,9 @@ struct ChatMessageLog: View {
         #if os(iOS)
         // ChatTouchHold recognizes simultaneously (its delegate), so inner swipe and tap gestures don't swallow the hold.
         .gesture(ChatTouchHold(enabled: menuEnabled, open: { showActions(message) }))
-        #elseif os(macOS)
-        // With a mouse the menu opens only by right-click (MessageSecondaryClick): no hover button on
-        // messages (Marco, 15 Dec 2026). VoiceOver keeps a named action for it.
-        .accessibilityAction(named: L10n.Chats.messageActions) { if menuEnabled { showActions(message) } }
         #endif
+        // With a mouse (Mac) the menu opens only by right-click (MessageSecondaryClick): no hover
+        // button on messages (Marco, 15 Dec 2026). VoiceOver uses the named action below.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-message-row-\(message.id)")
         .accessibilityAddTraits(playingMessage == message.id ? .isSelected : [])
