@@ -865,6 +865,7 @@ export interface EventAttendee { id: string; name: string; status: "going" | "in
 export interface EventsBackend {
   /** Upcoming events into `demo.events`; `interests` narrows public events to these interest ids. */
   refresh(interests?: string[]): Promise<void>;
+  atSpace?(id: string): Promise<import("../types").EventItem[]>;
   save(save: ItemSave<import("../types").EventBody>, progress?: (progress: PublishProgress) => void): Promise<PublishResult>;
   remove(id: string): Promise<void>;
   /** `null`: leave (remove the answer). */

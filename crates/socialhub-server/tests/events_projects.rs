@@ -252,6 +252,76 @@ fn community_spaces_carry_attribution_sort_by_distance_and_prune() {
 }
 
 #[test]
+fn events_at_a_space_match_by_id_osm_or_nearby_text() {
+    let s = system();
+    let mut guest = s.client();
+    let mut host = s.user("venue-host", true);
+    let berlin = "0b6a2b1e-8f2c-4d6a-9b1e-2f3c4d5e6f70";
+    let other = "1c7b3c2f-9a3d-4e7b-8c2f-3a4d5e6f7a81";
+    let imported_id = "db6d7564-6b56-5eff-8c6b-89218cf19c7c";
+    let mut nearby = event("Imported xHain event");
+    nearby["place"] = json!({"label":"xHain","address":"GRÜNBERGER STRAßE 16 · 10243 BERLIN",
+        "lat_e6":52_512_880,"lon_e6":13_449_798});
+    let source = json!({"name":"xHain","url":"https://x-hain.de/"});
+    let import = |data: Value| {
+        s.runtime
+            .block_on(socialhub_server::community_catalog::import(
+                &s.state.pool,
+                &serde_json::to_vec(&data).unwrap(),
+            ))
+            .unwrap();
+    };
+
+    // An event imported before its space is linked once the space arrives.
+    import(json!({"spaces":[],"events":[{"source":source,"id":imported_id,"item":nearby}]}));
+    let path = format!("/public/events?space={berlin}");
+    assert_eq!(guest.get(&path).unwrap()["community_events"], json!([]));
+    import(json!({"events":[],"spaces":[
+        {"id":berlin,"source":source,"title":"xHain hack+makespace","category":"Hackerspace",
+         "description":"A workshop.","address":"Grünberger Straße 16, 10243 Berlin","city":"Berlin",
+         "lat_e6":52_512_781,"lon_e6":13_449_798,
+         "sources":[{"name":"OpenStreetMap","url":"https://www.openstreetmap.org/node/803941786","licence":"ODbL-1.0"}]},
+        {"id":other,"source":source,"title":"Other space","category":"Hackerspace",
+         "description":"A workshop.","address":"Another street","city":"Berlin",
+         "lat_e6":52_550_000,"lon_e6":13_450_000}
+    ]}));
+    assert_eq!(
+        guest.get(&path).unwrap()["community_events"][0]["id"],
+        imported_id
+    );
+
+    let mut by_osm = event("OSM event");
+    by_osm["place"]["osm_id"] = json!("node/803941786");
+    let osm_event = create(&mut host, by_osm.clone(), "public", &[]);
+    assert_eq!(host.event_get(&osm_event).unwrap()["space_id"], berlin);
+    by_osm["place"]["space_id"] = json!(other);
+    let explicit = create(&mut host, by_osm, "public", &[]);
+    assert_eq!(host.event_get(&explicit).unwrap()["space_id"], other);
+
+    let mut wrong = event("Unrelated event nearby");
+    wrong["place"] =
+        json!({"address":"Other venue nearby","lat_e6":52_512_780,"lon_e6":13_449_798});
+    let wrong = create(&mut host, wrong, "public", &[]);
+    assert!(host.event_get(&wrong).unwrap()["space_id"].is_null());
+
+    nearby["place"]["lat_e6"] = json!(52_560_000);
+    let far = create(&mut host, nearby.clone(), "public", &[]);
+    assert!(host.event_get(&far).unwrap()["space_id"].is_null());
+    nearby["place"]["lat_e6"] = json!(52_512_781);
+    nearby["place"]["space_id"] = json!(berlin);
+    nearby["place"]["visibility"] = json!("attendees");
+    let hidden = create(&mut host, nearby, "public", &[]);
+    assert!(host.event_get(&hidden).unwrap()["space_id"].is_null());
+
+    let public = guest.get(&path).unwrap();
+    assert_eq!(public["events"].as_array().unwrap().len(), 1);
+    assert_eq!(public["events"][0]["id"], osm_event);
+    assert_eq!(public["community_events"][0]["space_id"], berlin);
+    let signed_in = host.events_at_space(berlin).unwrap();
+    assert_eq!(signed_in.as_array().unwrap().len(), 2);
+}
+
+#[test]
 fn create_edit_rsvp_leave_and_delete_a_public_event() {
     let s = system();
     let mut alice = s.user("alice", true);

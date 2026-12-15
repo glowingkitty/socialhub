@@ -551,6 +551,7 @@
   gap: .75rem;
   padding: 1rem;
 }
+.space-linked-events > * { width: 100%; }
 .space-linked-communities article {
   display: flex;
   align-items: baseline;

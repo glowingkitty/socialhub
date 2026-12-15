@@ -106,6 +106,7 @@ impl<T: Transport> Client<T> {
                 view["author_key"] = record["author"]["signing_public_key"].clone();
                 view["visibility"] = header["visibility"].clone();
                 view["audience_kind"] = record["audience_kind"].clone();
+                view["space_id"] = record["space_id"].clone();
                 view["epoch_id"] = header["epoch_id"].clone();
                 view["parent_id"] = record["parent_id"].clone();
                 view["root_id"] = record["root_id"].clone();

@@ -606,7 +606,18 @@ impl<T: Transport> Client<T> {
     /// audiences and invites), opened: `[view…]` with `item`, `rsvp` and `audience_kind`.
     /// Private events that are already over are left out here (the server cannot tell).
     pub fn events_list(&mut self, interests: Option<&str>) -> Result<Value> {
+        self.events_filtered(interests, None)
+    }
+
+    pub fn events_at_space(&mut self, space: &str) -> Result<Value> {
+        self.events_filtered(None, Some(space))
+    }
+
+    fn events_filtered(&mut self, interests: Option<&str>, space: Option<&str>) -> Result<Value> {
         let mut q = BTreeMap::new();
+        if let Some(space) = space {
+            q.insert("space".to_string(), space.to_string());
+        }
         if let Some(i) = interests.filter(|i| !i.is_empty()) {
             q.insert("interests".to_string(), i.to_string());
         }

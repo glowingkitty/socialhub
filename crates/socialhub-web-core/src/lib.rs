@@ -2040,6 +2040,11 @@ impl<T: Transport + Clone> Session<T> {
                 let list = self.authed(|c| c.events_list(interests.as_deref()))?;
                 self.item_page(list)?
             }
+            "events_at_space" => {
+                let space = arg(args, "space")?;
+                let list = self.authed(|c| c.events_at_space(space))?;
+                self.item_page(list)?
+            }
             // `{title, starts_at?, lat_e6?, lon_e6?}`: "Is it one of these?" suggestions while
             // creating an event (at most five public events of other people).
             "events_similar" => {

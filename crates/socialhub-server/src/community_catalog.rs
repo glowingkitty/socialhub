@@ -198,30 +198,36 @@ pub async fn import(pool: &PgPool, input: &[u8]) -> anyhow::Result<(usize, usize
             .execute(&mut *tx)
             .await?;
     }
+    sqlx::query("SELECT refresh_event_spaces()")
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok((catalog.spaces.len(), catalog.events.len()))
 }
 
-fn event_view((id, name, url, mut item): (String, String, String, Value)) -> Value {
+fn event_view(
+    (id, name, url, mut item, space_id): (String, String, String, Value, Option<String>),
+) -> Value {
     item["external"] = json!({"url": url}); // Shared calendar export includes the organizer URL.
     json!({"id": id, "kind": "event", "visibility": "public", "body_access": "available", "item": item,
-        "listing_source": {"name": name, "url": url}})
+        "listing_source": {"name": name, "url": url}, "space_id":space_id})
 }
 
 pub(crate) async fn events(
     c: &mut PgConnection,
     limit: i64,
     tags: Option<&[String]>,
+    space: Option<&str>,
 ) -> Result<Vec<Value>> {
-    let rows = sqlx::query_as("SELECT id,source_name,source_url,payload FROM community_events
-        WHERE ends_at>now() AND ($2::text[] IS NULL OR interests && $2) ORDER BY starts_at,id LIMIT $1")
-        .bind(limit).bind(tags).fetch_all(c).await?;
+    let rows = sqlx::query_as("SELECT id,source_name,source_url,payload,space_id FROM community_events
+        WHERE ends_at>now() AND ($2::text[] IS NULL OR interests && $2) AND ($3::text IS NULL OR space_id=$3) ORDER BY starts_at,id LIMIT $1")
+        .bind(limit).bind(tags).bind(space).fetch_all(c).await?;
     Ok(rows.into_iter().map(event_view).collect())
 }
 
 pub(crate) async fn event(c: &mut PgConnection, id: &str) -> Result<Option<Value>> {
     let row = sqlx::query_as(
-        "SELECT id,source_name,source_url,payload FROM community_events WHERE id=$1",
+        "SELECT id,source_name,source_url,payload,space_id FROM community_events WHERE id=$1",
     )
     .bind(id)
     .fetch_optional(c)

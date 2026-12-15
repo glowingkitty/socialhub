@@ -117,8 +117,10 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
   const [endTime, setEndTime] = useState(end.time || "20:00");
   const [online, setOnline] = useState(preview?.online ?? (!!body?.online || !!prefill?.online));
   const [address, setAddress] = useState(body?.place?.address ?? event?.address ?? prefill?.place ?? "");
-  const [point, setPoint] = useState<{ lat_e6: number; lon_e6: number; label?: string } | null>(
-    body?.place?.lat_e6 !== undefined && body.place.lon_e6 !== undefined ? { lat_e6: body.place.lat_e6, lon_e6: body.place.lon_e6, label: body.place.label } : null);
+  const [point, setPoint] = useState<Omit<NonNullable<EventBody["place"]>, "address" | "visibility" | "hidden" | "area"> | null>(() => {
+    const place = body?.place;
+    return place ? { lat_e6: place.lat_e6, lon_e6: place.lon_e6, label: place.label, space_id: place.space_id, osm_id: place.osm_id } : null;
+  });
   const [found, setFound] = useState<MeetingPlace[] | null>(null);
   const tags = useTags(body?.interests ?? event?.interests ?? [], title, text);
   const [searching, setSearching] = useState(false);
@@ -178,7 +180,16 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
     if (preview || address.trim().length < 3) return;
     setSearching(true);
     try {
-      setFound(await searchPlaces(address.trim()));
+      const query = address.trim().toLocaleLowerCase();
+      const spaces: MeetingPlace[] = demo.spaces
+        .filter(space => space.live && space.address && space.title.toLocaleLowerCase().includes(query))
+        .slice(0, 5)
+        .map(space => ({
+          name: space.title, address: space.address, latitude: space.latitude, longitude: space.longitude,
+          source: "search", spaceId: space.id,
+        }));
+      const nearby = spaces.length === 5 ? [] : await searchPlaces(address.trim()).catch(() => []);
+      setFound([...spaces, ...nearby]);
     } catch {
       setFound([]);
     } finally {
@@ -212,7 +223,13 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
       ...(external ? { external: { url: externalUrl.trim() } } : {}),
       ...(tags.tags.length ? { interests: tags.tags } : {}),
     };
-    if (draft.place && !draft.place.label) delete draft.place.label;
+    if (draft.place) {
+      if (!draft.place.label) delete draft.place.label;
+      if (!draft.place.space_id) delete draft.place.space_id;
+      if (!draft.place.osm_id) delete draft.place.osm_id;
+      if (draft.place.lat_e6 === undefined) delete draft.place.lat_e6;
+      if (draft.place.lon_e6 === undefined) delete draft.place.lon_e6;
+    }
     setSaving(true);
     try {
       const result = await events.save({ body: draft, audience, invitees: audience === "invited" ? invitees : [], media, id: event?.id }, setProgress);
@@ -340,8 +357,12 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
                           <li key={index}>
                             <button type="button" onClick={() => {
                               setAddress(place.address && place.name !== place.address ? `${place.name}, ${place.address}` : label);
-                              if (place.latitude !== undefined && place.longitude !== undefined)
-                                setPoint({ lat_e6: Math.round(place.latitude * 1e6), lon_e6: Math.round(place.longitude * 1e6), ...(place.name ? { label: place.name.slice(0, 120) } : {}) });
+                              setPoint({
+                                ...(place.latitude !== undefined && place.longitude !== undefined ? {
+                                  lat_e6: Math.round(place.latitude * 1e6), lon_e6: Math.round(place.longitude * 1e6),
+                                } : {}),
+                                label: place.name.slice(0, 120), space_id: place.spaceId, osm_id: place.osmId,
+                              });
                               setFound(null);
                             }}>{label}</button>
                           </li>

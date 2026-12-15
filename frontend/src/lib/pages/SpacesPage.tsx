@@ -22,6 +22,7 @@ import { interestOptions, matchesInterests, ownMatchKeys } from "#lib/interests"
 import {
   Fragment,
   useEffect,
+  useState,
   useLayoutEffect,
   type ReactNode,
   type FormEvent,
@@ -49,7 +50,7 @@ import SectionList from "#lib/components/SectionList";
 import { flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
-import type { SpaceItem } from "#lib/types";
+import type { EventItem, SpaceItem } from "#lib/types";
 import { avatarSrc, picturePlaceholder, pictureSrc } from "#lib/media";
 import { gatheringEmptyText } from "#lib/empty-states";
 import { OfflineBanner } from "../components/OfflineBanner";
@@ -96,6 +97,29 @@ export default function SpacesPage({
         initialSelectedId ??
         (inShell ? "" : demo.selectedSpace)),
   );
+
+  const selectedEventSpace = state.detailTab === "events" ? selected?.id : undefined;
+  const [eventResult, setEventResult] = useState<{ space: string; events?: EventItem[]; error?: string }>();
+  useEffect(() => {
+    const load = backend().events?.atSpace;
+    if (!selectedEventSpace || !load) return;
+    let active = true;
+    setEventResult({ space: selectedEventSpace });
+    void load(selectedEventSpace).then(
+      (events) => { if (active) setEventResult({ space: selectedEventSpace, events }); },
+      (error: Error) => { if (active) setEventResult({ space: selectedEventSpace, error: error.message }); },
+    );
+    return () => { active = false; };
+  }, [selectedEventSpace, sample]);
+  const result = eventResult?.space === selectedEventSpace ? eventResult : undefined;
+  const linkedEvents = (REAL_BACKEND ? result?.events ?? [] : demo.events.filter(event => event.spaceId === selected?.id))
+    .filter(event => !event.endsAt || Date.parse(event.endsAt) > Date.now())
+    .sort((a, b) => Date.parse(a.startsAt ?? "") - Date.parse(b.startsAt ?? ""));
+
+  function openLinkedEvent(event: EventItem) {
+    if (!demo.events.some(row => row.id === event.id)) demo.events = [...demo.events, event];
+    void openPanel({ kind: "event", id: event.id }, { preserveParent: true });
+  }
 
   const editingSpace = state.editingSpace;
   const fillerSelected = !!selected?.dummy;
@@ -290,9 +314,12 @@ export default function SpacesPage({
                 {tab === "communities" && <SpaceCommunities key={selected.id} space={selected} spaces={allItems}
                   onCreated={({ channelId }) => openPanel({ kind: "chat", id: channelId })} />}
                 {tab === "events" && <div className="sc-spacespage space-linked-events">
-                  {demo.events.filter(event => event.spaceId === selected!.id).map(event =>
-                    <button className="button outline" type="button" key={event.id} onClick={() => openPanel({ kind: "event", id: event.id })}>{event.title}</button>)}
-                  {!demo.events.some(event => event.spaceId === selected!.id) && <p>{t("spaces.noLinkedEvents")}</p>}
+                  {linkedEvents.map(event => (
+                    <GatheringCard key={event.id} kind="event" item={event} compact query=""
+                      onOpen={() => openLinkedEvent(event)} />
+                  ))}
+                  {result?.error && <p role="alert">{result.error}</p>}
+                  {!linkedEvents.length && (!REAL_BACKEND || result?.events) && <p>{t("spaces.noLinkedEvents")}</p>}
                 </div>}
                 {tab === "about" &&
                 <div

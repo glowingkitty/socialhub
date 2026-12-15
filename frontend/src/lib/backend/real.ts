@@ -2627,6 +2627,16 @@ const realBackend: Backend = {
         saveFeedSoon();
       }
     },
+    async atSpace(id) {
+      let items: CoreItemView[];
+      if (session.phase === "signed_in") {
+        ({ items } = await core<{ items: CoreItemView[] }>("events_at_space", { space: id }));
+      } else {
+        const catalog = await publicCatalog<{ events: CoreItemView[]; community_events: CoreItemView[] }>(`events?space=${encodeURIComponent(id)}`);
+        items = [...catalog.events, ...catalog.community_events];
+      }
+      return items.map(toEvent).filter((event): event is EventItem => !!event);
+    },
     async similar({ title, startsAt, point }) {
       let items: CoreItemView[];
       if (session.phase === "signed_in") {

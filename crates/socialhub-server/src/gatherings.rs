@@ -231,11 +231,27 @@ pub struct When {
 /// An exact place: an address (3 to 300 characters), an optional label and an optional map
 /// point (both coordinates or none). `extra` keys are allowed besides (`visibility`, `nonce`).
 fn check_place(p: &Value, extra: &[&str]) -> Result<(bool, Option<i64>, Option<i64>)> {
-    let mut keys = vec!["address", "label", "lat_e6", "lon_e6"];
+    let mut keys = vec!["address", "label", "lat_e6", "lon_e6", "space_id", "osm_id"];
     keys.extend_from_slice(extra);
     if !only(p, &keys)
         || p.get("label")
             .is_some_and(|l| l.as_str().is_none_or(|l| l.chars().count() > 120))
+    {
+        return Err(ApiError::invalid("invalid_event_place"));
+    }
+    if p.get("space_id")
+        .is_some_and(|id| id.as_str().is_none_or(|id| opaque_id(id).is_err()))
+        || p.get("osm_id").is_some_and(|id| {
+            id.as_str().is_none_or(|id| {
+                let Some((kind, number)) = id.split_once('/') else {
+                    return true;
+                };
+                !matches!(kind, "node" | "way" | "relation")
+                    || number.starts_with('0')
+                    || number.parse::<u64>().is_err()
+                    || !number.bytes().all(|b| b.is_ascii_digit())
+            })
+        })
     {
         return Err(ApiError::invalid("invalid_event_place"));
     }
@@ -529,6 +545,15 @@ pub(crate) async fn extend_view(
 ) -> Result<()> {
     if p.kind != "event" {
         return Ok(());
+    }
+    let space_id: Option<String> =
+        sqlx::query_scalar("SELECT space_id FROM event_index WHERE post_id=$1")
+            .bind(&p.id)
+            .fetch_optional(&mut *c)
+            .await?
+            .flatten();
+    if let Some(space_id) = space_id {
+        view["space_id"] = json!(space_id);
     }
     let row: Option<SettingsRow> = sqlx::query_as(
         "SELECT approval,answers_required,place::jsonb,area_lat_e6,area_lon_e6,area_radius_m FROM event_settings WHERE post_id=$1",
@@ -970,9 +995,10 @@ pub(crate) async fn after_write(
                 }
             }
             let w = event_when(&p.payload, None)?;
-            sqlx::query("INSERT INTO event_index(post_id,starts_at,ends_at,online,lat_e6,lon_e6,interests)VALUES($1,$2,$3,$4,$5,$6,$7)")
+            sqlx::query("INSERT INTO event_index(post_id,starts_at,ends_at,online,lat_e6,lon_e6,interests,space_id)VALUES($1,$2,$3,$4,$5,$6,$7,event_space($8))")
                 .bind(&p.id).bind(w.starts_at).bind(w.ends_at).bind(w.online)
                 .bind(w.lat_e6.map(|x| x as i32)).bind(w.lon_e6.map(|x| x as i32)).bind(&tags)
+                .bind(p.payload.get("place"))
                 .execute(&mut *tx).await?;
             // Sign-up answers follow the (new) end of the event.
             sqlx::query("UPDATE event_rsvps SET answers_expire_at=$2 WHERE post_id=$1 AND answers IS NOT NULL")
@@ -1152,6 +1178,7 @@ struct EventQuery {
     limit: i64,
     /// Only public events with one of these curated interest ids (comma separated).
     interests: Option<String>,
+    space: Option<String>,
 }
 fn hundred() -> i64 {
     100
@@ -1253,6 +1280,9 @@ async fn events(
     if !(1..=200).contains(&q.limit) {
         return Err(ApiError::invalid("invalid_page"));
     }
+    if let Some(space) = &q.space {
+        opaque_id(space)?;
+    }
     let tags: Option<Vec<String>> = q.interests.as_deref().map(|t| {
         t.split(',')
             .filter(|x| !x.is_empty())
@@ -1265,6 +1295,7 @@ async fn events(
         AND (p.status IN('published','development_fixture') OR (p.author_id=$1 AND p.status IN('pending_moderation','held','restricted','removed')))
         AND {VISIBLE}
         AND (p.visibility='private' OR i.ends_at>now())
+        AND ($4::text IS NULL OR (i.space_id=$4 AND p.status IN('published','development_fixture')))
         AND ($3::text[] IS NULL OR (p.visibility='public' AND i.interests && $3))
         AND NOT EXISTS(SELECT 1 FROM post_hides x WHERE x.account_id=$1 AND x.post_id=p.id)
         ORDER BY i.starts_at NULLS LAST, p.sequence DESC LIMIT $2"
@@ -1273,9 +1304,12 @@ async fn events(
         .bind(&a.id)
         .bind(q.limit)
         .bind(tags.as_deref())
+        .bind(&q.space)
         .fetch_all(&mut *c)
         .await?;
-    let listings = crate::community_catalog::events(&mut c, q.limit, tags.as_deref()).await?;
+    let listings =
+        crate::community_catalog::events(&mut c, q.limit, tags.as_deref(), q.space.as_deref())
+            .await?;
     Ok(Json(
         json!({"events": views(&mut c, &a.id, rows).await?, "community_events": listings}),
     ))
@@ -1300,6 +1334,9 @@ async fn public_events(
     if !(1..=200).contains(&q.limit) {
         return Err(ApiError::invalid("invalid_page"));
     }
+    if let Some(space) = &q.space {
+        opaque_id(space)?;
+    }
     let tags = q.interests.as_deref().map(|tags| {
         tags.split(',')
             .filter(|tag| !tag.is_empty())
@@ -1307,19 +1344,22 @@ async fn public_events(
             .collect::<Vec<_>>()
     });
     let mut conn = s.pool.acquire().await?;
-    let rows: Vec<(String, String, String, Value)> = sqlx::query_as(
-        "SELECT p.id,p.author_id,a.username,p.payload FROM posts p
+    let rows: Vec<(String, String, String, Value, Option<String>)> = sqlx::query_as(
+        "SELECT p.id,p.author_id,a.username,p.payload,i.space_id FROM posts p
          JOIN event_index i ON i.post_id=p.id JOIN accounts a ON a.id=p.author_id
          WHERE p.kind='event' AND p.parent_id IS NULL AND p.visibility='public' AND p.status='published'
            AND i.ends_at>now() AND a.username IS NOT NULL AND NOT a.synthetic AND ($2::text[] IS NULL OR i.interests && $2)
+           AND ($3::text IS NULL OR i.space_id=$3)
          ORDER BY i.starts_at, p.sequence DESC LIMIT $1",
-    ).bind(q.limit).bind(tags.as_deref()).fetch_all(&mut *conn).await?;
+    ).bind(q.limit).bind(tags.as_deref()).bind(&q.space).fetch_all(&mut *conn).await?;
     let ids = rows.iter().map(|row| row.0.clone()).collect::<Vec<_>>();
     let counts = signed_out_counts(&mut conn, &ids).await?;
     let mut areas = areas(&mut conn, &ids).await?;
-    let listings = crate::community_catalog::events(&mut conn, q.limit, tags.as_deref()).await?;
+    let listings =
+        crate::community_catalog::events(&mut conn, q.limit, tags.as_deref(), q.space.as_deref())
+            .await?;
     Ok(Json(
-        json!({"events":rows.into_iter().map(|(id, author_id, author, mut item)| {
+        json!({"events":rows.into_iter().map(|(id, author_id, author, mut item, space_id)| {
         // Expose only the variant name, never the media manifest or its keys.
         let media = &item["media"][0];
         let image = |manifest: &Value| manifest["mime"].as_str().is_some_and(|mime| mime.starts_with("image/"));
@@ -1332,7 +1372,7 @@ async fn public_events(
         // A place only attendees see: the payload holds its digest, the view the area circle.
         let area = areas.remove(&id);
         json!({"id":id,"author_id":author_id,"author":author,"item":item,"rsvp":rsvp,"area":area,
-            "body_access":"available","visibility":"public","card_cover":card_cover})
+            "body_access":"available","visibility":"public","card_cover":card_cover,"space_id":space_id})
     }).collect::<Vec<_>>(), "community_events": listings}),
     ))
 }

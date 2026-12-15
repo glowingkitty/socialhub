@@ -77,7 +77,7 @@ export interface SignupQuestion { id: string; text: string; required: boolean }
 export interface EventSignup { approval?: boolean; questions?: SignupQuestion[] }
 /** The body of an event as the core stores it (encrypted for private audiences). A place only
  * attendees see comes back as `{visibility: "attendees", hidden: true, area}` for everyone else. */
-export interface EventBody { parent_event_id?: string; title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; lat_e6?: number; lon_e6?: number; visibility?: AddressVisibility; hidden?: boolean; area?: EventArea }; online?: { url: string }; external?: { url: string }; interests?: string[]; signup?: EventSignup; }
+export interface EventBody { parent_event_id?: string; title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; space_id?: string; osm_id?: string; lat_e6?: number; lon_e6?: number; visibility?: AddressVisibility; hidden?: boolean; area?: EventArea }; online?: { url: string }; external?: { url: string }; interests?: string[]; signup?: EventSignup; }
 /** A community listing's source; open-directory listings also name the licence and every
  * contributing source (docs/reports/community-spaces-europe.md). */
 export interface ListingSource { name: string; url: string; licence?: string; sources?: { name: string; url: string; licence: string }[]; }
@@ -321,7 +321,7 @@ export type AccountSource = 'camera' | 'photo' | 'paste' | 'typed' | 'shared';
 export interface LinkedAccount { id: string; platform: ContactPlatform; kind: string; raw: string; href: string | null; label: string; handle?: string; phone?: string; note?: string; addedAt: string; via: AccountSource; }
 export interface ContactLocation { latitude: number; longitude: number; accuracy: number; }
 /** Where two people met: a nearby OSM place, a searched place, typed text or just coordinates. */
-export interface MeetingPlace { name: string; category?: string; streetAddress?: string; postcode?: string; osmId?: string; date?: string; address?: string; city?: string; country?: string; latitude?: number; longitude?: number; source: 'nearby' | 'search' | 'typed' | 'here'; }
+export interface MeetingPlace { name: string; category?: string; streetAddress?: string; postcode?: string; osmId?: string; spaceId?: string; date?: string; address?: string; city?: string; country?: string; latitude?: number; longitude?: number; source: 'nearby' | 'search' | 'typed' | 'here'; }
 export type HomeVisibility = "close_friends" | "met";
 export interface GeoPoint { latitude: number; longitude: number; }
 /** Home address picked from street-level search (Photon) or typed. Sensitive: kept in browser storage only, never in URLs or logs. */
