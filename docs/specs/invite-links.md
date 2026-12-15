@@ -31,15 +31,29 @@ is now the **profile link** (`/u/<id>#c=<code>&f=<fingerprint>`, [profile links]
 it opens the public profile straight away and anyone with it, guests included, can message at
 once. The code is derived like the old token (same domain string), so old `/i/<token>` links open
 the same profile. Requests made through the old link before then still show in People ("Through
-your invite link") and can be accepted or rejected. Contact invites (`/i/<token>#f=<fingerprint>&a=1`,
-single use, for a saved contact, valid 7 days) stay.
+your invite link") and can be accepted or rejected. Contact invites remain separate from profile links.
 
-**No name in the link** (owner, 6 Dec 2026): a contact invite carries the token and the inviter's
-identity fingerprint only. It used to carry the private name (`n=`), so anyone a link was forwarded
-to learned it. Now the sheet says "You’re invited to SocialHub" / "Create an account to connect with
-the person who sent you this invite." and, once connected, "Their name and photo are in People now."
-(the name arrives with the sealed introduction and the peer card). `n=` in older links is ignored.
-Web `lib/invite-link.ts` and `InviteSheet.tsx`, Apple `InviteLinks.swift` and `InviteSheet.swift`.
+## Inviting a saved contact
+
+- Invite opens a channel chooser for a saved or imported contact. With an international number,
+  WhatsApp opens the specific chat with the invite prefilled. Signal uses the saved Signal link
+  or international number. Signal and SMS copy the message before opening the chat. The system
+  share sheet is also available, with clipboard fallback in browsers that lack it.
+- New links use `/i#f=<fingerprint>&a=1&t=<token>`. The random, 256-bit token stays in the fragment
+  on the initial web request. The URL and message carry no names, account IDs or phone numbers.
+  Older `/i/<token>#f=<fingerprint>&a=1` contact links continue to open.
+- The API receives the token hash at creation. Its record contains the inviter, expiry and eventual
+  claim. The originating device persists the token and contact association in its encrypted
+  journal before sharing. New invites never upload the association. Older encrypted sync records
+  remain readable so previously sent links can still be matched.
+- A link is single-use and expires after 30 days. Reopening the chooser on the same device reuses
+  its outstanding link and offers **Revoke invite link**. Revocation and redemption are serialized
+  by the server, so a connection already made survives revocation.
+- A guest signs up or signs in. Signed-in recipients see a confirmation with the inviter’s public
+  name or username when available. They must choose **Connect**, and the shared Rust core verifies
+  the inviter's fingerprint before submitting the signed acceptance. Simply opening or cancelling
+  leaves the invite usable. A forwarded link can only be claimed by an account that explicitly
+  accepts. On sync the originating device links the original saved entry to the claimant’s profile.
 
 ## Requests and their introduction
 

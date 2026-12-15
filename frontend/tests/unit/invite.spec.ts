@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { parseContactLink } from '../../src/lib/contact-links';
-import { DEMO_INVITE_LINK, INVITE_COPIED, inviteTarget, messageTarget, preferredMessenger, sendInvite, type InviteEnvironment } from '../../src/lib/invite';
+import { contactInviteTargets, DEMO_INVITE_LINK, INVITE_COPIED, inviteTarget, messageTarget, preferredMessenger, sendInvite, type InviteEnvironment } from '../../src/lib/invite';
 import type { LinkedAccount, SavedContact } from '../../src/lib/types';
 
 // Invite and Message deep links: messenger priority decides (Signal → WhatsApp → Telegram
@@ -94,4 +94,18 @@ test('sendInvite opens, copies + toasts + opens, shares, or falls back to copyin
   expect(log.splice(0)).toEqual([`share ${DEMO_INVITE_LINK}`]);
   expect(await sendInvite(inviteTarget(contact([])), env())).toBe('copied');
   expect(log.splice(0)).toEqual(['copy Hi Robin!', `toast ${INVITE_COPIED}`]);
+});
+
+test('the chooser addresses each channel and keeps the invite text safe to forward', () => {
+  const words = { message: (name: string) => name ? `Hi ${name}!` : 'Join me on SocialHub:', copied: INVITE_COPIED, shareTitle: 'Join me' };
+  const targets = contactInviteTargets(contact([WHATSAPP, SIGNAL], '+1 (202) 555-0129'), DEMO_INVITE_LINK, words);
+  expect(targets.map(({ kind }) => kind)).toEqual(['whatsapp', 'signal', 'sms', 'share']);
+  expect(targets[0].href).toBe(`https://wa.me/4915123456789?text=${encodeURIComponent(targets[0].copyText)}`);
+  expect(targets[1]).toMatchObject({ href: SIGNAL.href, prefilled: false });
+  expect(targets[2]).toMatchObject({ href: "sms:+12025550129", prefilled: false });
+  for (const { copyText } of targets) {
+    expect(copyText).not.toContain('Robin');
+    expect(copyText).not.toContain('5550129');
+  }
+  expect(contactInviteTargets(contact([], '2025550129'), DEMO_INVITE_LINK, words).map(({ kind }) => kind)).toEqual(['sms', 'share']);
 });

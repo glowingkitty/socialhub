@@ -103,15 +103,15 @@ RUN VITE_BACKEND_MODE=real VITE_SOCIALHUB_BUILD="$SOCIALHUB_BUILD_REV" VITE_SOCI
 # Native app passkeys and universal links (apple/project.yml associated domains): the apps
 # allowed to use this domain's passkeys, "<TEAM ID>.dev.socialhub.app" (team id from the release
 # config, not stored in the repo), and that open share links (`/s/<token>`, the key stays in the
-# fragment, which never reaches a server) and invite links (`/i/<token>`, docs/specs/invite-links.md)
+# fragment, which never reaches a server) and contact invites (`/i#t=…`, docs/specs/invite-links.md)
 # in the app, and group invite links (`/g/<token>`, docs/specs/group-invite-links.md). Only `/s/*`,
-# `/i/*` and `/g/*` open in the app. Unset: no
+# `/i`, `/i/*` and `/g/*` open in the app. Unset: no
 # file, and the native apps fall back to password + authenticator and links open on the web.
 ARG SOCIALHUB_APPLE_APP_IDS
 RUN if [ -n "${SOCIALHUB_APPLE_APP_IDS:-}" ]; then \
       mkdir -p build-real/.well-known && \
       apps="$(printf '%s' "$SOCIALHUB_APPLE_APP_IDS" | tr ',' '\n' | sed 's/.*/"&"/' | paste -sd, -)" && \
-      printf '{"applinks":{"details":[{"appIDs":[%s],"components":[{"/":"/s/*","comment":"Posts shared by link"},{"/":"/i/*","comment":"Invite links"},{"/":"/g/*","comment":"Group invite links"},{"/":"/u/*","comment":"Shared public profiles"}]}]},"webcredentials":{"apps":[%s]}}\n' "$apps" "$apps" > build-real/.well-known/apple-app-site-association; \
+      printf '{"applinks":{"details":[{"appIDs":[%s],"components":[{"/":"/s/*","comment":"Posts shared by link"},{"/":"/i","comment":"Contact invites"},{"/":"/i/*","comment":"Invite links"},{"/":"/g/*","comment":"Group invite links"},{"/":"/u/*","comment":"Shared public profiles"}]}]},"webcredentials":{"apps":[%s]}}\n' "$apps" "$apps" > build-real/.well-known/apple-app-site-association; \
     fi
 
 FROM caddy:2.10.2-alpine AS web

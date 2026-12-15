@@ -89,34 +89,73 @@ impl<T: Transport> Client<T> {
         digest(&identity_fields(&self.own_identity()))
     }
 
-    /// One transferable, single-use signup link for a particular encrypted contact entry. The
-    /// link carries the token and the identity fingerprint only, never the private name (owner,
-    /// 6 Dec 2026): whoever holds a forwarded link learns nothing about the inviter, and the
-    /// invitee sees the name only after connecting (the sealed introduction and peer card).
+    /// Reuse an unclaimed invite for this contact on this device. The token and contact
+    /// association are stored in the encrypted device journal. The API receives only the hash.
     pub fn create_contact_invite(&mut self, contact: &str) -> Result<Value> {
         ensure!(!self.is_anonymous(), "account_required");
-        let entry = self.contact_show(contact)?;
+        self.contact_show(contact)?;
+        let status = self.get("/contact-invites")?;
+        let active = crate::array(&status["active"])?;
+        let fingerprint = self.own_fingerprint()?;
+        if let Some(local) = self.state["local_contact_invites"].as_object() {
+            if let Some((_, stored)) = local.iter().find(|(hash, stored)| {
+                stored["contact_id"] == contact && active.iter().any(|id| id == hash.as_str())
+            }) {
+                return Ok(json!({
+                    "token":stored["token"],"expires_at":stored["expires_at"],"fingerprint":fingerprint
+                }));
+            }
+        }
+
         let key = crate::private_profile::random_key()?;
         let token = crate::private_profile::qr_key(&key);
         let hash = token_hash(&token);
-        self.save_record(
-            &json!({"token_hash":hash,"contact_id":entry["id"]}),
-            "contact_invite",
-            None,
-            0,
-        )?;
+        if !self.state["local_contact_invites"].is_object() {
+            self.state["local_contact_invites"] = json!({});
+        }
+        // Persist the mapping before issuing a usable link.
+        self.state["local_contact_invites"][&hash] = json!({"token":token,"contact_id":contact});
+        self.persist()?;
         let server = self.post_json("/contact-invites", json!({"token_hash":hash}))?;
-        Ok(
-            json!({"token":token,"expires_at":server["expires_at"],"fingerprint":self.own_fingerprint()?}),
-        )
+        self.state["local_contact_invites"][&hash]["expires_at"] = server["expires_at"].clone();
+        self.persist()?;
+        Ok(json!({"token":token,"expires_at":server["expires_at"],"fingerprint":fingerprint}))
     }
 
-    pub fn redeem_contact_invite(&mut self, token: &str, fingerprint: &str) -> Result<Value> {
+    pub fn revoke_contact_invite(&mut self, token: &str) -> Result<()> {
+        ensure!(!self.is_anonymous(), "account_required");
+        let hash = token_hash(token);
+        self.call(
+            "DELETE",
+            &format!("/contact-invites/{hash}"),
+            None,
+            Default::default(),
+        )?;
+        // Keep the mapping until sync has checked for a concurrent successful claim.
+        Ok(())
+    }
+
+    fn contact_invite_peer(&mut self, token: &str, fingerprint: &str) -> Result<Value> {
         let found = self.post_json("/contact-invites/inspect", json!({"token":token}))?;
         ensure!(
             crate::pq::fingerprint_matches(&found["peer"], fingerprint)?,
             "verification_failed"
         );
+        Ok(found)
+    }
+
+    /// The public name or username is available for the consent screen. The peer card and private
+    /// profile remain behind the connection boundary.
+    pub fn inspect_contact_invite(&mut self, token: &str, fingerprint: &str) -> Result<Value> {
+        let found = self.contact_invite_peer(token, fingerprint)?;
+        let name = found["name"]
+            .as_str()
+            .or_else(|| found["peer"]["username"].as_str());
+        Ok(json!({"name":name.filter(|name| !name.is_empty())}))
+    }
+
+    pub fn redeem_contact_invite(&mut self, token: &str, fingerprint: &str) -> Result<Value> {
+        let found = self.contact_invite_peer(token, fingerprint)?;
         let peer = self.pin(&found["peer"])?;
         let request_id = uid();
         let request = self.connection_request_packet(&peer, request_id.clone())?;
@@ -132,46 +171,68 @@ impl<T: Transport> Client<T> {
     /// The matching contact id is decrypted exclusively on the inviter's devices.
     pub fn sync_contact_invites(&mut self) -> Result<bool> {
         let response = self.get("/contact-invites")?;
-        let mut outstanding = Vec::new();
-        for row in crate::array(&response["claims"])? {
-            let hash = text(&row["token_hash"])?;
-            if self.state["contact_invite_claims"][hash] != true {
-                outstanding.push(row);
-            }
-        }
-        if outstanding.is_empty() {
-            return Ok(false);
-        }
-        let records = self.records("contact_invite")?;
+        let active = crate::array(&response["active"])?;
+        let claims = crate::array(&response["claims"])?;
+        let mut legacy = Value::Null;
         let mut changed = false;
-        for claim in outstanding {
+        let mut dirty = false;
+        for claim in claims {
             let hash = text(&claim["token_hash"])?;
-            let Some(record) = crate::array(&records)?
-                .iter()
-                .find(|r| r["data"]["token_hash"] == hash)
-            else {
+            if self.state["contact_invite_claims"][hash] == true {
                 continue;
+            }
+
+            let local = self.state["local_contact_invites"][hash]["contact_id"].as_str();
+            let contact_id = if let Some(id) = local {
+                Some(id.to_owned())
+            } else {
+                // Older clients wrote the encrypted association before creating the invite.
+                // If there is no record, another device created this invite locally.
+                if legacy.is_null() {
+                    legacy = self.records("contact_invite")?;
+                }
+                crate::array(&legacy)?
+                    .iter()
+                    .find(|r| r["data"]["token_hash"] == hash)
+                    .and_then(|r| r["data"]["contact_id"].as_str())
+                    .map(str::to_owned)
             };
-            let contact_id = text(&record["data"]["contact_id"])?;
-            let peer_id = format!("acct:{}", text(&claim["peer_id"])?);
-            if let Ok(contact) = self.contact_show(contact_id) {
+
+            if let Some(contact_id) = contact_id {
+                let Ok(contact) = self.contact_show(&contact_id) else {
+                    // A cold device may not have synchronized the contact yet.
+                    continue;
+                };
                 let accounts = crate::array(&contact["accounts"])?;
                 if !accounts.iter().any(|a| a["kind"] == "socialhub-profile") {
                     let mut edit = crate::contact_model::Edit::default();
+                    let peer_id = format!("acct:{}", text(&claim["peer_id"])?);
                     edit.add_accounts.push(json!({"platform":"text","kind":"socialhub-profile","raw":peer_id,"label":"SocialHub profile","via":"typed"}));
-                    self.contact_edit(Some(contact_id), edit, None, false)?;
+                    self.contact_edit(Some(&contact_id), edit, None, false)?;
                     changed = true;
                 }
-            } else {
-                // A cold device may not have synchronized the contact yet.
-                continue;
             }
+
             if !self.state["contact_invite_claims"].is_object() {
                 self.state["contact_invite_claims"] = json!({});
             }
             self.state["contact_invite_claims"][hash] = json!(true);
+            dirty = true;
         }
-        self.persist()?;
+
+        let applied = self.state["contact_invite_claims"].clone();
+        if let Some(local) = self.state["local_contact_invites"].as_object_mut() {
+            let previous = local.len();
+            local.retain(|hash, _| {
+                active.iter().any(|id| id == hash.as_str())
+                    || (applied[hash] != true
+                        && claims.iter().any(|row| row["token_hash"] == hash.as_str()))
+            });
+            dirty |= local.len() != previous;
+        }
+        if dirty {
+            self.persist()?;
+        }
         Ok(changed)
     }
 

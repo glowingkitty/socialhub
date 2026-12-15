@@ -180,10 +180,50 @@ final class InviteLinksUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-settings-email-notifications")
     }
 
+    func testImportedContactOffersWhatsAppSignalSMSAndShare() {
+        let app = launch(extra: ["-SHDeviceContactsFixture"])
+        app.buttons["add-fab"].tap()
+        let entry = app.buttons["signal-open"]
+        waitFor(entry)
+        entry.tap()
+        app.buttons["Contacts"].tap()
+        app.buttons["Read contacts"].tap()
+        let contact = app.buttons["signal-contact-fixture-juniper"]
+        waitFor(contact)
+        contact.tap()
+        app.buttons["signal-save"].tap()
+        waitFor(app.staticTexts["1 contact imported."])
+        app.buttons["Done"].tap()
+        let card = app.buttons["View Juniper Vale's profile"].firstMatch
+        waitFor(card)
+        card.tap()
+        let invite = app.buttons["profile-invite"]
+        waitFor(invite)
+        invite.tap()
+        for channel in ["whatsapp", "signal", "sms", "share"] {
+            waitFor(app.buttons["contact-invite-" + channel])
+        }
+        snapshot(app, "\(device)-light-contact-invite-chooser")
+    }
+
+    func testContactInviteConsentAndConnectedStates() {
+        let app = launch(extra: ["-SHContactInvitePreview", "consent"])
+        let connect = app.buttons["invite-connect"]
+        waitFor(connect)
+        waitFor(app.staticTexts["Marco invited you to SocialHub"])
+        XCTAssertTrue(app.buttons["invite-cancel"].isEnabled)
+        snapshot(app, "\(device)-light-contact-invite-consent")
+        connect.tap()
+        waitFor(app.staticTexts["You’re connected"])
+        snapshot(app, "\(device)-light-contact-invite-connected")
+        app.buttons["invite-done"].tap()
+        XCTAssertTrue(any(app, "invite-sheet").waitForNonExistence(timeout: 3))
+    }
+
     func testContactInviteOpensTheInviteSheetOverPeople() {
         let token = String(repeating: "A", count: 43)
         let fingerprint = String(repeating: "0a", count: 32)
-        let app = launch(section: "posts", extra: ["-SHOpenURL", "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&a=1"])
+        let app = launch(section: "posts", extra: ["-SHOpenURL", "https://socialhub.glowingkitty.com/i#f=\(fingerprint)&a=1&t=\(token)"])
         waitFor(any(app, "invite-sheet"))
         XCTAssertTrue(app.buttons["tab-people"].isSelected)
         // The fixture demo has no server: the live app connects.

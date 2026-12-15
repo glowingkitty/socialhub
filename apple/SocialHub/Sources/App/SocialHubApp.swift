@@ -12,7 +12,7 @@
 //   -SHOpenEvent <id> / -SHOpenSpace <id>   open an event or space page by id (chat mentions)
 //   -SHOpenURL <URL>     test a cold launch into an own post, a share link (/s/<token>#k=<key>)
 //                        or a profile link (/u/<id>#c=<code>; demo: a sample user's id)
-//                        or a contact invite (/i/<token>#f=<fingerprint>&n=<name>&a=1)
+//                        or a contact invite (/i#f=<fingerprint>&a=1&t=<token>)
 //                        or a group invite link (/g/<token>#k=<secret>)
 //   -SHGroupJoinPreview guest|signedIn|waiting|expired  a fixed group join sheet state (screenshots)
 //   -SHShareLinkWarned   the one-time share-link warning counts as seen (UI tests start without it)
@@ -120,6 +120,7 @@ struct SocialHubApp: App {
         model.setUpCalls()
         if testing, let url = value("-SHOpenURL").flatMap(URL.init(string:)) { model.openPostURL(url) }
         // UI tests: the group join sheet's waiting and expired states (GroupJoinSheet.swift).
+        if testing, let variant = value("-SHContactInvitePreview") { model.contactInvitePreview = variant; model.select(.people) }
         if testing, let variant = value("-SHGroupJoinPreview") { model.groupJoinPreview = variant; model.select(.chats) }
         // UI tests: a fixture person as a stranger's public People profile, so Message opens a
         // request chat (RequestChats.swift; the fixture demo has no public directory).

@@ -1060,6 +1060,11 @@ impl<T: Transport + Clone> Session<T> {
             "connection_decline" => self.authed(|c| c.decline_connection(arg(args, "id")?))?,
             // Invite links and silent rejects (docs/specs/invite-links.md).
             "contact_invite_create" => self.authed(|c| c.create_contact_invite(arg(args, "contact_id")?))?,
+            "contact_invite_inspect" => self.authed(|c| c.inspect_contact_invite(arg(args, "token")?, arg(args, "fingerprint")?))?,
+            "contact_invite_revoke" => {
+                self.authed(|c| c.revoke_contact_invite(arg(args, "token")?))?;
+                Value::Null
+            }
             "contact_invite_redeem" => {
                 let peer = self.authed(|c| c.redeem_contact_invite(arg(args, "token")?, arg(args, "fingerprint")?))?;
                 let _ = self.authed(|c| c.sync_peer_cards());

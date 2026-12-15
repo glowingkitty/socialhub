@@ -58,7 +58,7 @@ import type { PushTestWire } from "../push-test";
 import { videoMinutes, type PostQuota } from "../post-quota";
 import type { BillingInterval, BillingStatus, PaidPlan } from "../billing";
 import { shareUrl } from "../share-link";
-import { inviteUrl } from "../invite-link";
+import { inviteUrl, parseInviteLink } from "../invite-link";
 import { profileLinkUrl } from "../profile-link";
 import { sharedAuthor } from "../shared-post";
 import { localProfile, requireLocalProfile, setLocalName, setLocalUsername, type ProfileReason } from "../local-profile";
@@ -2813,6 +2813,15 @@ const realBackend: Backend = {
     async contactLink(id) {
       const link = await core<{ token: string; fingerprint: string }>("contact_invite_create", { contact_id: id });
       return inviteUrl({ token: link.token, fingerprint: link.fingerprint, forContact: true });
+    },
+    async revokeContact(url) {
+      const parsed = new URL(url);
+      const link = parseInviteLink(parsed.pathname, parsed.hash);
+      if (!link) throw new Error("invalid_invite_link");
+      await core("contact_invite_revoke", { token: link.token });
+    },
+    inspectContact(link) {
+      return core("contact_invite_inspect", { token: link.token, fingerprint: link.fingerprint });
     },
     async redeemContact(link) {
       await core("contact_invite_redeem", { token: link.token, fingerprint: link.fingerprint });

@@ -52451,6 +52451,23 @@
         }
       }
     },
+    "invites.alreadyClaimed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite was already accepted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Einladung wurde bereits angenommen."
+          }
+        }
+      }
+    },
     "invites.checking": {
       "extractionState": "manual",
       "localizations": {
@@ -52464,6 +52481,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Einladung wird geprüft …"
+          }
+        }
+      }
+    },
+    "invites.chooseChannel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send invite"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladung senden"
+          }
+        }
+      }
+    },
+    "invites.connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinden"
           }
         }
       }
@@ -52502,19 +52553,36 @@
         }
       }
     },
+    "invites.consent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to share your SocialHub profile with the person who invited you."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinde dich, um dein SocialHub-Profil mit der Person zu teilen, die dich eingeladen hat."
+          }
+        }
+      }
+    },
     "invites.copied": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invite copied, paste it in the chat"
+            "value": "Invite copied, paste it"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einladung kopiert, füg sie im Chat ein"
+            "value": "Einladung kopiert, füg sie ein"
           }
         }
       }
@@ -52542,13 +52610,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This invite has been used or has expired. Ask for a new one, or scan their code when you meet."
+            "value": "This invite has been used, revoked, or has expired. Ask for a new one."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Einladung wurde schon verwendet oder ist abgelaufen. Bitte um eine neue oder scanne den Code, wenn ihr euch trefft."
+            "value": "Diese Einladung wurde genutzt, widerrufen oder ist abgelaufen. Bitte um eine neue."
           }
         }
       }
@@ -52657,6 +52725,23 @@
         }
       }
     },
+    "invites.namedConsent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ invited you to SocialHub"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat dich zu SocialHub eingeladen"
+          }
+        }
+      }
+    },
     "invites.openFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -52670,6 +52755,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diese Einladung ließ sich nicht öffnen. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "invites.preparing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the invite link…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladungslink wird vorbereitet …"
+          }
+        }
+      }
+    },
+    "invites.revoke": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revoke invite link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladungslink widerrufen"
+          }
+        }
+      }
+    },
+    "invites.revokeFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t revoke this invite link. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Einladungslink konnte nicht widerrufen werden. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "invites.revoked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite link revoked"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladungslink widerrufen"
+          }
+        }
+      }
+    },
+    "invites.share": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share invite"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladung teilen"
           }
         }
       }
@@ -52725,6 +52895,40 @@
         }
       }
     },
+    "invites.signal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signal"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signal"
+          }
+        }
+      }
+    },
+    "invites.sms": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMS"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMS"
+          }
+        }
+      }
+    },
     "invites.title": {
       "extractionState": "manual",
       "localizations": {
@@ -52742,6 +52946,23 @@
         }
       },
       "comment": "Heading of the invite sheet when something went wrong"
+    },
+    "invites.whatsapp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp"
+          }
+        }
+      }
     },
     "language.hint": {
       "extractionState": "manual",

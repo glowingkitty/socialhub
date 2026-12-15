@@ -133,3 +133,90 @@ fn a_contact_invite_carries_no_private_name() {
         .unwrap();
     assert_eq!(peer["id"], alice.account["id"]);
 }
+
+#[test]
+fn contact_invites_only_connect_after_redemption_and_are_revocable_and_single_use() {
+    let s = System::configured(|settings| settings.moderation.provider = "mock".into());
+    let mut inviter = s.user("inviter", false);
+    let mut invitee = s.user("invitee", false);
+    let mut forwarded = s.user("forwarded", false);
+    inviter.set_public_profile(json!({"name":"Marco"})).unwrap();
+    inviter.set_private_name("Marco Private").unwrap();
+
+    let mut edit = Edit::default();
+    edit.fields.insert("name".into(), json!("Imported Robin"));
+    edit.fields.insert("phone".into(), json!("+12025550129"));
+    let contact = inviter.contact_edit(None, edit, None, false).unwrap();
+    let first = inviter.create_contact_invite(&contact).unwrap();
+    assert_eq!(inviter.create_contact_invite(&contact).unwrap(), first);
+    let token = field(&first, "token");
+    let fingerprint = field(&first, "fingerprint");
+    let expires = chrono::DateTime::parse_from_rfc3339(&field(&first, "expires_at"))
+        .unwrap()
+        .with_timezone(&chrono::Utc);
+    assert!((29..=30).contains(&(expires - chrono::Utc::now()).num_days()));
+    assert!(!inviter
+        .encrypted_record()
+        .unwrap()
+        .to_string()
+        .contains(&token));
+    assert!(inviter
+        .records("contact_invite")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        invitee
+            .inspect_contact_invite(&token, &fingerprint)
+            .unwrap(),
+        json!({"name":"Marco"})
+    );
+    forwarded.revoke_contact_invite(&token).unwrap();
+    forwarded
+        .inspect_contact_invite(&token, &fingerprint)
+        .unwrap();
+    assert_eq!(s.count("SELECT count(*) FROM connections"), 0);
+
+    inviter.revoke_contact_invite(&token).unwrap();
+    fail(
+        invitee.inspect_contact_invite(&token, &fingerprint),
+        "invite_link_unavailable",
+    );
+    let invite = inviter.create_contact_invite(&contact).unwrap();
+    let token = field(&invite, "token");
+    assert_ne!(token, field(&first, "token"));
+    forwarded
+        .inspect_contact_invite(&token, &fingerprint)
+        .unwrap();
+    invitee.redeem_contact_invite(&token, &fingerprint).unwrap();
+    assert_eq!(s.count("SELECT count(*) FROM connections"), 2);
+    fail(
+        forwarded.redeem_contact_invite(&token, &fingerprint),
+        "invite_link_unavailable",
+    );
+    fail(
+        inviter.revoke_contact_invite(&token),
+        "invite_already_claimed",
+    );
+    assert!(inviter.sync_contact_invites().unwrap());
+    assert!(!inviter.sync_contact_invites().unwrap());
+
+    let saved = inviter.contact_show(&contact).unwrap();
+    let expected = format!("acct:{}", field(&invitee.account, "id"));
+    assert!(saved["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|entry| { entry["kind"] == "socialhub-profile" && entry["raw"] == expected }));
+    assert_eq!(saved["name"], "Imported Robin");
+
+    let expired = inviter.create_contact_invite(&contact).unwrap();
+    s.sql(
+        "UPDATE contact_invites SET expires_at = now() - interval '1 day' WHERE request_id IS NULL",
+    );
+    fail(
+        forwarded.redeem_contact_invite(&field(&expired, "token"), &fingerprint),
+        "invite_link_unavailable",
+    );
+}
