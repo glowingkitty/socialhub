@@ -169,7 +169,7 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
     }
     starting.current = true;
     // Sound is asked for only now. Refused: the video is silent, and the camera says so.
-    const tracks = [...feed.getVideoTracks()];
+    const tracks: MediaStreamTrack[] = [...feed.getVideoTracks()];
     try {
       const callMic = handed.current?.getAudioTracks().filter((track) => track.readyState === "live") ?? [];
       const mic = callMic.length ? new MediaStream(callMic)
