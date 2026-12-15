@@ -29,7 +29,7 @@ export function useChatPresentation(chat: Conversation | undefined, rows: Messag
   const [records, setRecords] = useState<{ key: string; messages: Message[] }>();
   const live = chat?.request ? undefined : api?.page;
   const ids = rows.map(row => row.id);
-  const key = chat ? JSON.stringify(live ? [chat.id, ids] : [chat.id, chat.messages.length]) : "";
+  const key = chat && rows.length ? JSON.stringify(live ? [chat.id, ids] : [chat.id, chat.messages.length]) : "";
   useEffect(() => {
     if (!chat || !key || (!live && chat.messages.length <= rows.length)) return;
     const controller = new AbortController();

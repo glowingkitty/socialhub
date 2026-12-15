@@ -756,11 +756,11 @@ export default function ChatsPage({
   const headerLastSeen = selected && !isGroup(selected) && !isRequestChat(selected) && !selected.community && selected.personIds.length === 1
     ? lastSeenLine(personById(selected.personIds[0])) : null;
   const [localPins, setLocalPins] = useState<{ chatId: string; messages: Message[] }>();
-  const pinChanges = selected?.messages === undefined || !remoteChats?.page ? undefined
+  const pinChanges = !selected?.messages.length || !remoteChats?.page ? undefined
     : selected.messages.filter(m => m.pinnedAt).map(m => m.id + "/" + m.pinnedAt).join();
   const [pinRevision, setPinRevision] = useState(0);
   useEffect(() => {
-    if (!chatId || !remoteChats?.page) return;
+    if (!chatId || !remoteChats?.page || pinChanges === undefined) return;
     let active = true;
     void remoteChats.page(chatId, { pinned: true, limit: 40 }).then(messages => {
       if (active) setLocalPins({ chatId, messages });
