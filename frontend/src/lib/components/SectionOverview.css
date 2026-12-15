@@ -83,3 +83,14 @@
     transition: none;
   }
 }
+
+
+.section-map-wrap[data-location-filter]:not(.expanded, .collapsing) {
+  height: 0;
+  margin-top: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.section-body:has(.map-location-filter) { padding-top: var(--app-header-offset, 0px); }
+.map-location-filter { padding-block: .75rem; }
+.map-location-filter button { display: inline-flex; align-items: center; gap: .55rem; }

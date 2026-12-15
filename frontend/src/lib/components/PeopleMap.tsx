@@ -13,7 +13,6 @@ import { reducedMotion } from "#lib/motion";
 import type { GeoPoint } from "#lib/types";
 import { watchMapTheme } from "#lib/map-theme";
 import { applyMapMode, attachMapMode, type MapGestures } from "#lib/map-mode";
-import MapClusterSheet from "./MapClusterSheet";
 import { t } from "#lib/i18n";
 
 interface Props {
@@ -28,6 +27,7 @@ interface Props {
   noun?: "people" | "posts";
   /** Pins at the very same spot (e.g. several posts at a city centre) never split: open them together. */
   onOpenMany?: (ids: string[]) => void;
+  onOpenCluster?: (pins: MapPin[]) => void;
   /**
    * Same modes as the Events/Spaces map (map-mode.ts): "cooperative" for the mini map at
    * the top of the list (a tap calls onTap, which expands it), "full" for the expanded map.
@@ -57,7 +57,7 @@ const badge = (kind: keyof typeof PIN_ICONS, corner = "") =>
  * pins merge into a numbered cluster when zoomed out. Tiles come from the public OSM
  * tile server (prototype only: tile requests reveal the viewed area to that server).
  */
-export default function PeopleMap({ pins, active = true, center, onOpen, label, noun = "people", onOpenMany, gestures = "full", onTap, focus, children }: Props) {
+export default function PeopleMap({ pins, active = true, center, onOpen, label, noun = "people", onOpenMany, onOpenCluster, gestures = "full", onTap, focus, children }: Props) {
   const focusRef = useRef(focus);
   focusRef.current = focus;
   // The focus stamp already shown (a refit for new pins must not undo a later pan).
@@ -69,7 +69,8 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
   mode.current = { gestures, onTap };
   const zoomControl = useRef<L.Control.Zoom | null>(null);
   const stopMode = useRef(() => {});
-  const [members, setMembers] = useState<MapPin[]>([]);
+  const openCluster = useRef(onOpenCluster);
+  openCluster.current = onOpenCluster;
   const [hint, setHint] = useState(false);
   const node = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -222,7 +223,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
               openMany.current(members.map((pin) => pin.id));
               return;
             }
-            setMembers(members.sort((a, b) => a.name.localeCompare(b.name)));
+            openCluster.current?.(members);
             return;
           }
           instance.flyTo([latitude, longitude], expansion, { animate: !reducedMotion(), duration: 0.4 });
@@ -348,13 +349,6 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
   return (
     <div className="people-map" role="region" aria-label={label ?? t("places.mapOfPeople")} data-gestures={gestures} data-component="PeopleMap">
       <div ref={node} className="people-map-canvas" />
-      {members.length > 0 && <MapClusterSheet heading={t("places.viewPeople")}
-        rows={members.map(pin => ({ id: pin.id, title: pin.name, detail: pin.place }))}
-        onClose={() => setMembers([])} onOpen={id => {
-          const pin = members.find(member => member.id === id);
-          setMembers([]);
-          if (pin) open.current(pin.personId ?? pin.id);
-        }} />}
       {children}
       <p className="map-mode-hint" data-shown={hint || undefined} aria-hidden="true">
         {t("places.twoFingers")}

@@ -23,7 +23,7 @@ interface Props {
   items: (EventItem | SpaceItem)[];
   selectedId?: string;
   onSelect: (id: string) => void;
-  onOpenCluster: (items: Item[]) => void;
+  onOpenCluster?: (items: Item[]) => void;
   gestures?: MapGestures;
   onTap?: () => void;
   /** Full-screen overview: controls sit clear of the floating top bar and the tab bar. */
@@ -199,7 +199,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
         bubble.on("add", () => bubble.getElement()?.setAttribute("aria-label", t(label, { count })));
         bubble.on("click", () => {
           if (terminal) {
-            handlers.current.onOpenCluster(clusters.getLeaves(clusterId, count).map(leaf => leaf.properties.item));
+            handlers.current.onOpenCluster?.(clusters.getLeaves(clusterId, count).map(leaf => leaf.properties.item));
           } else {
             instance.flyTo([latitude, longitude], expansion, { animate: !reducedMotion(), duration: 0.4 });
           }

@@ -541,8 +541,6 @@ export const STATES = [
   // Group chats (docs/specs/group-chats.md; GroupChatsUITests): "New group" (the name first, then
   // "Invite people" with the 4 most recent chats and two chosen; owner, 5 Dec 2026), the Friday
   // Makers group chat, and its group info.
-  { id: "event-map-cluster", path: "/dev/preview/CommunityMap", query: { chrome: "0", variant: "stacked" },
-    steps: [{ click: 'role=button[name="2 events"]' }], measure: [".map-cluster-list", ".bottom-sheet-header"] },
   { id: "community-create-search", path: "/dev/preview/CommunityCreateSheet", query: { chrome: "0", variant: "long" },
     steps: [{ fill: 'role=searchbox[name="Search Spaces"]', value: "Repair Studio 30" },
       { click: 'role=button[name="Repair Studio 30"]' }], measure: [".community-space-results", ".bottom-sheet-header"] },

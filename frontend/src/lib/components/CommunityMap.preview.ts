@@ -8,13 +8,15 @@ export const stackedEvents = [
   { ...events[0], ...venue, id: "evening", title: "Evening repair", startsAt: "2027-01-08T17:00:00Z", date: "Fri, Jan 8", time: "18:00" },
   { ...events[0], ...venue, id: "morning", title: "Morning repair", startsAt: "2027-01-08T09:00:00Z", date: "Fri, Jan 8", time: "10:00" },
 ];
+const onOpenCluster = (items: { id: string }[]) =>
+  window.dispatchEvent(new CustomEvent("preview-map-cluster", { detail: items.map(item => item.id) }));
 export const variants = {
   ...baseVariants,
-  stacked: { kind: "event" as const, items: stackedEvents, expanded: true, onSelect },
-  stackedSpaces: { kind: "space" as const, expanded: true, onSelect, items: [
+  stacked: { kind: "event" as const, items: stackedEvents, expanded: true, onSelect, onOpenCluster },
+  stackedSpaces: { kind: "space" as const, expanded: true, onSelect, onOpenCluster, items: [
     { ...spaces[0], id: "makers", title: "Makers studio" },
     { ...spaces[0], id: "repair", title: "Repair studio" },
   ] },
-  separable: { kind: "event" as const, expanded: true, onSelect,
+  separable: { kind: "event" as const, expanded: true, onSelect, onOpenCluster,
     items: [stackedEvents[0], { ...stackedEvents[1], longitude: 13.4539 }] },
 };

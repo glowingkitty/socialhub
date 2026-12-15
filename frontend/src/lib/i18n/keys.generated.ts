@@ -3737,6 +3737,8 @@ export interface MessageParams {
   "pictures.whoCanSee": undefined;
   "places.appleMapsSearch": undefined;
   "places.aroundYou": undefined;
+  "places.atLocation": { "place": string | number };
+  "places.atThisLocation": undefined;
   "places.chooseMonth": undefined;
   "places.closeFilters": undefined;
   "places.clusterEvents": { "count": number };
@@ -3806,6 +3808,7 @@ export interface MessageParams {
   "places.previouslyUsed": undefined;
   "places.recommended": undefined;
   "places.remove": undefined;
+  "places.removeLocationFilter": { "place": string | number };
   "places.resetFilters": undefined;
   "places.searchAnother": undefined;
   "places.searching": undefined;
@@ -3820,6 +3823,7 @@ export interface MessageParams {
   "places.spanHours": { "count": number };
   "places.spanMinutes": { "count": number };
   "places.suggestions": undefined;
+  "places.thisLocation": undefined;
   "places.twoFingers": undefined;
   "places.usedBefore": undefined;
   "places.viewOnEventsMap": { "title": string | number };

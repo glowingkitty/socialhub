@@ -62,7 +62,7 @@ import { loadLayers, mapPins, pinKinds, saveLayers, type MapLayers } from "#lib/
 import PeopleMapLegend from "#lib/components/PeopleMapLegend";
 import { knownCity } from "#lib/places";
 import SectionList from "#lib/components/SectionList";
-import SectionOverview from "#lib/components/SectionOverview";
+import SectionOverview, { mapLocationFilter, type MapLocationFilter } from "#lib/components/SectionOverview";
 import { flatList, type ListGroup } from "#lib/list-groups";
 import { floating, setMapView, sortOf } from "#lib/floating";
 import PeopleFilterFields from "#lib/components/PeopleFilterFields";
@@ -112,6 +112,7 @@ export default function PeoplePage({
   };
   const paneMotion = usePaneMotion();
   const state = useMutableState(() => ({
+    locationFilter: undefined as MapLocationFilter | undefined,
     localSelection: null as string | null,
   }));
   const [savedFilters, setSavedFilters] = useState(loadPeopleFilters);
@@ -338,7 +339,9 @@ export default function PeoplePage({
 
   const sampleList = <SectionList
     section="people"
-    groups={listGroups}
+    groups={state.locationFilter ? listGroups
+      .map(group => ({ ...group, items: group.items.filter(person => state.locationFilter!.ids.has(person.id)) }))
+      .filter(group => group.items.length > 0) : listGroups}
     empty={<p className="sc-peoplepage empty">{t("people.noMatch")}</p>}
   >
     {({ items }) => cards(items)}
@@ -402,12 +405,16 @@ export default function PeoplePage({
             mini={false}
             expanded={mapOn}
             onCollapse={() => setMapView("people", false)}
+            locationFilter={state.locationFilter && { name: state.locationFilter.name, clear: () => { state.locationFilter = undefined; } }}
             listLabel={view === "travel" ? t("people.listTravel") : t("people.list")}
             listClassName="sc-peoplepage page-content people-list section-card-width"
             map={
               <div className="map osm" data-component="SectionMap">
                 <MapBoundary>
-                  <PeopleMap pins={located} center={knownCity(context.city)} onOpen={open}>
+                  <PeopleMap pins={located} center={knownCity(context.city)} onOpen={open} onOpenCluster={pins => {
+                    state.locationFilter = mapLocationFilter(pins.map(pin => pin.personId ?? pin.id), pins.map(pin => pin.place));
+                    setMapView("people", false);
+                  }}>
                     <PeopleMapLegend kinds={pinKindsShown} layers={mapLayers} onChange={setMapLayers} />
                   </PeopleMap>
                 </MapBoundary>
@@ -416,17 +423,17 @@ export default function PeoplePage({
           >
             <h1 className="sc-peoplepage sr-only">{t("people.title")}</h1>
             {/* Where you are shown: the very top, above requests and section captions (people-location.md). */}
-            {!guestPreview && !searching ? <PeopleLocation /> : null}
+            {!state.locationFilter && !guestPreview && !searching ? <PeopleLocation /> : null}
             {/* One request stack (docs/specs/message-requests.md, docs/specs/invite-links.md): "Wants
                 to message you" (never for guests) and "Says you've met", one card at a time. */}
-            <PeopleRequests
+            {!state.locationFilter && <PeopleRequests
               messages={guestPreview ? [] : undefined}
               meet={!REAL_BACKEND || connections ? incomingRequests : null}
               onAcceptMeet={acceptRequest}
               onRejectMeet={rejectRequest}
-            />
+            />}
             {sampleList}
-            {directoryMode && (!directoryDone || directory.failed) ? (
+            {!state.locationFilter && directoryMode && (!directoryDone || directory.failed) ? (
               <DirectoryMore
                 loading={directory.loading}
                 failed={directory.failed}

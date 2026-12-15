@@ -1,8 +1,19 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useMapExpand } from "#lib/map-expand";
+import { t } from "#lib/i18n";
 import { reducedMotion } from "#lib/motion";
 import type { ListSection } from "#lib/list-groups";
 import "./SectionOverview.css";
+
+export interface MapLocationFilter {
+  ids: ReadonlySet<string>;
+  name?: string;
+}
+
+export function mapLocationFilter(ids: string[], names: (string | undefined)[]): MapLocationFilter {
+  const name = names[0]?.trim();
+  return { ids: new Set(ids), name: name && names.every(value => value?.trim() === name) ? name : undefined };
+}
 
 interface Props {
   section: ListSection;
@@ -21,6 +32,7 @@ interface Props {
   inProfile?: boolean;
   listLabel: string;
   listClassName?: string;
+  locationFilter?: { name?: string; clear: () => void };
   /** The list: filter panel, grouped sections (SectionList), cards. */
   children: ReactNode;
 }
@@ -30,7 +42,7 @@ interface Props {
  * demand) and the grouped list below it. On desktop with a detail panel open, the map
  * keeps to the left column with rounded right corners.
  */
-export default function SectionOverview({ section, expanded, onCollapse, map, mini = true, inProfile = false, listLabel, listClassName = "", children }: Props) {
+export default function SectionOverview({ section, expanded, onCollapse, map, mini = true, inProfile = false, listLabel, listClassName = "", locationFilter, children }: Props) {
   const wrap = useMapExpand(expanded, onCollapse, !mini, inProfile);
   const opened = useRef(false);
   if (expanded) opened.current = true;
@@ -41,17 +53,30 @@ export default function SectionOverview({ section, expanded, onCollapse, map, mi
       behavior: reducedMotion() ? "instant" : "smooth",
     });
   }, [expanded, inProfile, wrap]);
+  useEffect(() => {
+    if (!expanded && locationFilter) {
+      wrap.current?.closest("[data-scroll-owner]")?.scrollTo({ top: 0 });
+    }
+  }, [expanded, locationFilter?.name, !!locationFilter, wrap]);
   return (
     <>
       <div
         ref={wrap}
         className={["map-wrap", "section-map-wrap", mini ? "" : "no-mini", expanded ? "expanded" : ""].filter(Boolean).join(" ")}
+        data-location-filter={!!locationFilter || undefined}
         data-section={section}
         data-component="SectionOverview"
       >
         {mini || opened.current ? map : null}
       </div>
       <section aria-label={listLabel} data-map-expanded={expanded || undefined} className={["section-body", listClassName].filter(Boolean).join(" ")} data-section={section} data-component="SectionOverview">
+        {locationFilter && !expanded && <div className="map-location-filter">
+          <button type="button" className="button outline" onClick={locationFilter.clear}
+            aria-label={t("places.removeLocationFilter", { place: locationFilter.name ?? t("places.thisLocation") })}>
+            {locationFilter.name ? t("places.atLocation", { place: locationFilter.name }) : t("places.atThisLocation")}
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>}
         {children}
       </section>
     </>

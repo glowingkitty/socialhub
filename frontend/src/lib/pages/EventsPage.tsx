@@ -34,7 +34,7 @@ import { demo, ui, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
 import CommunityMap from "#lib/components/CommunityMap";
 import { floating, profileViewsOf, setMapView, sortOf } from "#lib/floating";
-import SectionOverview from "#lib/components/SectionOverview";
+import SectionOverview, { mapLocationFilter, type MapLocationFilter } from "#lib/components/SectionOverview";
 import SectionList from "#lib/components/SectionList";
 import ViewControls from "#lib/components/ViewControls";
 import { DEMO_TODAY, eventDate, flatList, groupByPlace, groupByUpcoming, type ListGroup } from "#lib/list-groups";
@@ -78,6 +78,7 @@ export default function EventsPage({
   }, [panel, inProfile, sample]);
 
   const state = useMutableState(() => ({
+    locationFilter: undefined as MapLocationFilter | undefined,
     selectionOverride: null as string | null,
     filter: "all",
     interests: [] as string[],
@@ -127,6 +128,7 @@ export default function EventsPage({
   // The list: nearby first (by city), upcoming (by week) or A–Z (flat).
   // Created and real events are on the map only with a found place (never a made-up spot).
   const mapItems = items.filter((item) => !item.body || item.latitude !== undefined);
+  const itemEventDate = (event: EventItem) => event.startsAt ? new Date(event.startsAt) : eventDate(event.date, event.time);
   const sort = profileView?.sort ?? sortOf("events");
   const here = circleContext(sample ? sampleMe : demo.me).city;
   const eventPlace = (item: EventItem) => item.latitude !== undefined && item.longitude !== undefined
@@ -137,8 +139,11 @@ export default function EventsPage({
       : sort === "name"
         ? flatList(list, (a, b) => a.title.localeCompare(b.title))
         : groupByPlace("events", list, (item) => (REAL_BACKEND && !filler ? { point: eventPlace(item) } : { point: gatheringPoint(item) }), here);
-  // The filler always after every real group.
-  const groups = [...group(items.filter((item) => !item.dummy), false), ...fillerGroups(group(items.filter((item) => item.dummy), true))];
+  const listItems = state.locationFilter ? items.filter(item => state.locationFilter!.ids.has(item.id)) : items;
+  const byDate = (item: EventItem) => itemEventDate(item)?.getTime() ?? Infinity;
+  const groups = state.locationFilter
+    ? flatList(listItems, (a, b) => byDate(a) - byDate(b) || a.title.localeCompare(b.title))
+    : [...group(items.filter(item => !item.dummy), false), ...fillerGroups(group(items.filter(item => item.dummy), true))];
   // The event open in the side panel stays highlighted on the overview map.
   const openId = panels.selected?.kind === "event" ? panels.selected.id : "";
 
@@ -468,6 +473,7 @@ export default function EventsPage({
               inProfile={inProfile}
               expanded={mapExpanded}
               onCollapse={() => expandMap(false)}
+              locationFilter={state.locationFilter && { name: state.locationFilter.name, clear: () => { state.locationFilter = undefined; } }}
               listLabel={profile ? t("events.profileEvents") : t("events.communityEvents")}
               listClassName="sc-eventspage list section-card-width"
               map={!inProfile || allItems.length > 0 ? (
@@ -476,6 +482,11 @@ export default function EventsPage({
                   items={mapItems}
                   selectedId={openId}
                   onSelect={select}
+                  onOpenCluster={members => {
+                    state.locationFilter = mapLocationFilter(members.map(item => item.id),
+                      members.map(item => "venue" in item && !item.addressHidden ? item.venue || item.address : undefined));
+                    expandMap(false);
+                  }}
                   expanded={mapExpanded}
                   onExpand={() => expandMap(true)}
                 ></CommunityMap>
@@ -490,7 +501,7 @@ export default function EventsPage({
               </h1>
               {(!inProfile || allItems.length > 0) && <FilterPanel
                 section="events"
-                count={items.length}
+                count={listItems.length}
                 local={profileView ? {
                   id: filterId,
                   query,

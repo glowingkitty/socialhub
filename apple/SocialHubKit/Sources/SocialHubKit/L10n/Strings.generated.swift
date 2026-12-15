@@ -7487,6 +7487,10 @@ extension L10n {
         public static var appleMapsSearch: String { L10n.string("places.appleMapsSearch", "Nearby places and search use Apple Maps on this device. Only the place you choose goes into the post.") }
         /// Around you
         public static var aroundYou: String { L10n.string("places.aroundYou", "Around you") }
+        /// At {place}
+        public static func atLocation(place: String) -> String { L10n.format("places.atLocation", "At %1$@", [L10n.Arg.string(place)]) }
+        /// At this location
+        public static var atThisLocation: String { L10n.string("places.atThisLocation", "At this location") }
         /// Choose month
         public static var chooseMonth: String { L10n.string("places.chooseMonth", "Choose month") }
         /// Close filters
@@ -7625,6 +7629,8 @@ extension L10n {
         public static var recommended: String { L10n.string("places.recommended", "Recommended") }
         /// Remove place
         public static var remove: String { L10n.string("places.remove", "Remove place") }
+        /// Remove location filter: {place}
+        public static func removeLocationFilter(place: String) -> String { L10n.format("places.removeLocationFilter", "Remove location filter: %1$@", [L10n.Arg.string(place)]) }
         /// Reset filters
         public static var resetFilters: String { L10n.string("places.resetFilters", "Reset filters") }
         /// Search another place
@@ -7653,6 +7659,8 @@ extension L10n {
         public static func spanMinutes(count: Int) -> String { L10n.plural("places.spanMinutes", count: count, english: L10n.Forms(other: "%1$lld min"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Place suggestions
         public static var suggestions: String { L10n.string("places.suggestions", "Place suggestions") }
+        /// this location
+        public static var thisLocation: String { L10n.string("places.thisLocation", "this location") }
         /// Use two fingers to move the map
         public static var twoFingers: String { L10n.string("places.twoFingers", "Use two fingers to move the map") }
         /// Used before

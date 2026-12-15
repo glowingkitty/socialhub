@@ -44,7 +44,7 @@ import { demo, ui, toggleSpace, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
 import CommunityMap from "#lib/components/CommunityMap";
 import { floating, setMapView, sortOf } from "#lib/floating";
-import SectionOverview from "#lib/components/SectionOverview";
+import SectionOverview, { mapLocationFilter, type MapLocationFilter } from "#lib/components/SectionOverview";
 import SectionList from "#lib/components/SectionList";
 import { flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
 import { gatheringPoint } from "#lib/gathering-geo";
@@ -80,6 +80,7 @@ export default function SpacesPage({
   }, [panel, sample]);
 
   const state = useMutableState(() => ({
+    locationFilter: undefined as MapLocationFilter | undefined,
     selectionOverride: null as string | null,
     filter: "all",
     interests: [] as string[],
@@ -117,8 +118,8 @@ export default function SpacesPage({
     sortOf("spaces") === "name"
       ? flatList(list, (a, b) => a.title.localeCompare(b.title))
       : groupByPlace("spaces", list, (item) => (REAL_BACKEND && !filler ? { city: item.city } : { point: gatheringPoint(item) }), here);
-  // The filler always after every real group.
-  const groups = [...group(items.filter((item) => !item.dummy), false), ...fillerGroups(group(items.filter((item) => item.dummy), true))];
+  const listItems = state.locationFilter ? items.filter(item => state.locationFilter!.ids.has(item.id)) : items;
+  const groups = [...group(listItems.filter(item => !item.dummy), false), ...fillerGroups(group(listItems.filter(item => item.dummy), true))];
   // The space open in the side panel stays highlighted on the overview map.
   const openId = panels.selected?.kind === "space" ? panels.selected.id : "";
 
@@ -416,6 +417,7 @@ export default function SpacesPage({
               section="spaces"
               expanded={mapExpanded}
               onCollapse={() => setMapView("spaces", false)}
+              locationFilter={state.locationFilter && { name: state.locationFilter.name, clear: () => { state.locationFilter = undefined; } }}
               listLabel={t("spaces.communitySpaces")}
               listClassName="sc-spacespage list section-card-width"
               map={(
@@ -424,6 +426,10 @@ export default function SpacesPage({
                   items={items}
                   selectedId={openId}
                   onSelect={select}
+                  onOpenCluster={members => {
+                    state.locationFilter = mapLocationFilter(members.map(item => item.id), members.map(item => item.address));
+                    setMapView("spaces", false);
+                  }}
                   expanded={mapExpanded}
                   onExpand={() => setMapView("spaces", true)}
                 ></CommunityMap>
@@ -436,7 +442,7 @@ export default function SpacesPage({
               >
                 {t("common.spaces")}
               </h1>
-              <FilterPanel section="spaces" count={items.length} active={state.filter !== "all" || state.interests.length > 0} activeCount={Number(state.filter !== "all") + state.interests.length} onReset={() => { state.filter = "all"; state.interests = []; }}>
+              <FilterPanel section="spaces" count={listItems.length} active={state.filter !== "all" || state.interests.length > 0} activeCount={Number(state.filter !== "all") + state.interests.length} onReset={() => { state.filter = "all"; state.interests = []; }}>
                   <div
                     aria-label={t("spaces.filterSpaces")}
                     className={["sc-spacespage", "filters"]
