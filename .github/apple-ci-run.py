@@ -173,14 +173,19 @@ def main():
                 selection.extend(f"-skip-testing:{case}" for case in early)
             suites.append((name, common, derived, target, selection, settings))
     for name, common, derived, cases, settings, udid in other_early_checks:
+        trace_profile = udid and "SocialHubUITests/ProfileSectionsUITests/testContentPagingAndSwitcherScrub" in cases
+        if trace_profile:
+            # XCTest shuts down simulators it boots itself, before we can read their logs.
+            run(["xcrun", "simctl", "bootstatus", udid, "-b"])
         print(f"{name}: running {', '.join(cases)}", flush=True)
         if run_tests(common, derived, [f"-only-testing:{case}" for case in cases],
                      output / f"{name}-early-ui.xcresult", settings):
             failures.append(f"{name}: early UI checks")
-        if udid:
+        if trace_profile:
             run(["xcrun", "simctl", "spawn", udid, "log", "show", "--last", "60m",
                  "--style", "compact", "--predicate",
                  'subsystem == "dev.socialhub.app" AND category == "profile-pan"'])
+            run(["xcrun", "simctl", "shutdown", udid])
     if release_launch and run(release_launch):
         failures.append("iphone: Release launch, Posts and message menu")
     for name, common, derived, target, selection, settings in suites:
