@@ -15,6 +15,7 @@ struct SecuritySettingsView: View {
     @State private var devices: [SecurityDevice]?
     @State private var recovery: RecoveryStatus?
     @State private var protection: AccountProtection?
+    @State private var backupCount: Int?
     @State private var passkeys: [SecurityPasskey] = []
     @State private var error = ""
 
@@ -28,6 +29,7 @@ struct SecuritySettingsView: View {
                 passwordSection
                 SecondFactorChoiceView(protection: protection, error: $error)
                 recoverySection
+                backupSection
                 alertsSection
             } else {
                 Text(SecurityCopy.guestNote)
@@ -48,6 +50,7 @@ struct SecuritySettingsView: View {
             devices = try await model.securityDevices()
             recovery = try await model.recoveryStatus()
             passkeys = try await model.securityPasskeys()
+            backupCount = try await model.securityBackupCodeCount()
             protection = try await model.accountProtection()
             error = ""
         } catch {
@@ -190,6 +193,22 @@ struct SecuritySettingsView: View {
                 }
             }
             .padding(.top, 4)
+        }
+    }
+
+    @ViewBuilder private var backupSection: some View {
+        heading(L10n.Settings.backupCodesTitle)
+        note(L10n.Settings.backupCodesNote)
+        if let backupCount {
+            note(L10n.Settings.backupCodesRemaining(count: backupCount))
+            ProfileButton(title: backupCount == 0 ? L10n.Settings.backupCodesCreate : L10n.Settings.backupCodesReplace,
+                          kind: .outline, identifier: "backup-codes-generate") {
+                if backupCount > 0 {
+                    model.securitySheet = .backupReplace
+                } else {
+                    Task { if let message = await model.runSecurity(.replaceBackupCodes) { error = message } }
+                }
+            }
         }
     }
 

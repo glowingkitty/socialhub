@@ -267,6 +267,15 @@ extension LiveSession {
         try await call("passkey_remove", ["id": .string(id)])
     }
 
+    public func backupCodeCount() async throws -> Int {
+        try await call("backup_code_count")["count"].int ?? 0
+    }
+
+    public func replaceBackupCodes() async throws -> [String] {
+        let response = try await call("backup_codes_replace")
+        return (response["codes"].array ?? []).compactMap(\.text)
+    }
+
     public func claimRecoveryPrompt() async throws -> Bool {
         try await call("recovery_prompt_claim")["show"].bool == true
     }

@@ -30510,6 +30510,23 @@
         }
       }
     },
+    "errors.invalidBackupCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That backup code is invalid or has already been used."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Ersatzcode ist ungültig oder wurde schon verwendet."
+          }
+        }
+      }
+    },
     "errors.invalidCredentials": {
       "extractionState": "manual",
       "localizations": {
@@ -30812,6 +30829,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diese Nachricht ist zu lang zum Senden."
+          }
+        }
+      }
+    },
+    "errors.noRecoveryPasskey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This account has no recovery passkey. Try a recovery key or backup code."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Konto hat keinen Passkey für die Wiederherstellung. Versuche es mit einem Wiederherstellungsschlüssel oder Ersatzcode."
           }
         }
       }
@@ -31395,6 +31429,23 @@
         }
       },
       "comment": "Notice when you were removed from a group chat or it was closed; {title} is the group's name."
+    },
+    "errors.resetExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This reset expired or your security settings changed. Request a new email code."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Zurücksetzen ist abgelaufen oder deine Sicherheitseinstellungen wurden geändert. Fordere einen neuen E-Mail-Code an."
+          }
+        }
+      }
     },
     "errors.savedSessionUnavailable": {
       "extractionState": "manual",
@@ -61082,13 +61133,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If %1$@ has an account with a recovery key, we sent it a 6-digit code."
+            "value": "If %1$@ has an account, we sent a 6-digit code."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Falls %1$@ ein Konto mit Wiederherstellungsschlüssel hat, haben wir einen 6-stelligen Code dorthin gesendet."
+            "value": "Wenn für %1$@ ein Konto besteht, haben wir einen sechsstelligen Code gesendet."
           }
         }
       }
@@ -61099,13 +61150,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use the recovery key you saved to get back in and choose a new password."
+            "value": "We’ll email you a code. To restore encrypted history you’ll also need your saved recovery key, a backup code, or a passkey that can unlock your keys. If you have none of these, try a device that’s still signed in."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutze deinen gespeicherten Wiederherstellungsschlüssel, um wieder reinzukommen und ein neues Passwort zu wählen."
+            "value": "Wir schicken dir einen Code per E-Mail. Für deinen verschlüsselten Verlauf brauchst du auch deinen Wiederherstellungsschlüssel, einen Ersatzcode oder einen Passkey, der deine Schlüssel öffnen kann. Wenn du nichts davon hast, versuche es mit einem Gerät, auf dem du noch angemeldet bist."
           }
         }
       }
@@ -61123,6 +61174,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Konto wiederherstellen"
+          }
+        }
+      }
+    },
+    "onboarding.recoverWithPasskey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset with a passkey"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit einem Passkey zurücksetzen"
           }
         }
       }
@@ -61157,6 +61225,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wiederherstellungsschlüssel"
+          }
+        }
+      }
+    },
+    "onboarding.recoveryKeyOrBackupCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recovery key or backup code"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellungsschlüssel oder Ersatzcode"
+          }
+        }
+      }
+    },
+    "onboarding.recoveryUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a recovery key, an unused backup code, a supported passkey, or a device that still holds your keys, old encrypted messages can’t be restored."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Wiederherstellungsschlüssel, ungenutzten Ersatzcode, unterstützten Passkey oder ein Gerät mit deinen Schlüsseln lassen sich alte verschlüsselte Nachrichten nicht wiederherstellen."
           }
         }
       }
@@ -85724,6 +85826,142 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zurück zu den Einstellungen"
+          }
+        }
+      }
+    },
+    "settings.backupCodesCreate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generate backup codes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersatzcodes erstellen"
+          }
+        }
+      }
+    },
+    "settings.backupCodesNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each code works once with an email code and unlocks your encrypted history. Store them somewhere safe."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeder Code funktioniert einmal zusammen mit einem E-Mail-Code und öffnet deinen verschlüsselten Verlauf. Bewahre die Codes sicher auf."
+          }
+        }
+      }
+    },
+    "settings.backupCodesRemaining": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unused codes: %1$lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungenutzte Codes: %1$lld"
+          }
+        }
+      }
+    },
+    "settings.backupCodesReplace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regenerate backup codes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersatzcodes neu erstellen"
+          }
+        }
+      }
+    },
+    "settings.backupCodesReplaceNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regenerating disables all previously issued backup codes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dabei werden alle bisherigen Ersatzcodes ungültig."
+          }
+        }
+      }
+    },
+    "settings.backupCodesSave": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save your backup codes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speichere deine Ersatzcodes"
+          }
+        }
+      }
+    },
+    "settings.backupCodesShownOnce": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These codes are shown once. Copy them to a safe place before closing."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Codes werden nur einmal angezeigt. Kopiere sie vor dem Schließen an einen sicheren Ort."
+          }
+        }
+      }
+    },
+    "settings.backupCodesTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup codes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersatzcodes"
           }
         }
       }

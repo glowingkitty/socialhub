@@ -236,6 +236,7 @@ final class AppModel: DemoStateHolder {
     /// Fixture demo: the sample devices of Settings → Security (signing one out acts locally).
     var demoSecurityDevices = SecurityCopy.demoDevices()
     var demoRecoveryKey = false
+    var demoBackupCodeCount = 0
     /// Fixture demo account protection (web demo-security.ts): passkeys added, the second step,
     /// and an authenticator set up (pending between "start" and "confirm").
     var demoPasskeys: [SecurityPasskey] = []

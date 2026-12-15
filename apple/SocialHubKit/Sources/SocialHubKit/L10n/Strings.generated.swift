@@ -3447,6 +3447,8 @@ extension L10n {
         public static var invalidAccounts: String { L10n.string("errors.invalidAccounts", "Your ways to reach you can’t be saved. Remove the last one and try again.") }
         /// That code is wrong. Enter the current code from your authenticator app.
         public static var invalidAuthenticatorCode: String { L10n.string("errors.invalidAuthenticatorCode", "That code is wrong. Enter the current code from your authenticator app.") }
+        /// That backup code is invalid or has already been used.
+        public static var invalidBackupCode: String { L10n.string("errors.invalidBackupCode", "That backup code is invalid or has already been used.") }
         /// Wrong email or password.
         public static var invalidCredentials: String { L10n.string("errors.invalidCredentials", "Wrong email or password.") }
         /// Type an email address, e.g. name@example.org.
@@ -3483,6 +3485,8 @@ extension L10n {
         public static var messageRateLimited: String { L10n.string("errors.messageRateLimited", "You’re sending messages very fast. Try again in a moment.") }
         /// That message is too long to send.
         public static var messageTooLarge: String { L10n.string("errors.messageTooLarge", "That message is too long to send.") }
+        /// This account has no recovery passkey. Try a recovery key or backup code.
+        public static var noRecoveryPasskey: String { L10n.string("errors.noRecoveryPasskey", "This account has no recovery passkey. Try a recovery key or backup code.") }
         /// This is your own connection code. Show it to someone else to connect.
         public static var ownConnectionCode: String { L10n.string("errors.ownConnectionCode", "This is your own connection code. Show it to someone else to connect.") }
         /// This is your QR code. Scan someone else’s to connect.
@@ -3551,6 +3555,8 @@ extension L10n {
         public static var registrationRateLimited: String { L10n.string("errors.registrationRateLimited", "Too many new devices from this network right now. Try again later.") }
         /// You’re no longer in “{title}”.
         public static func removedFromGroup(title: String) -> String { L10n.format("errors.removedFromGroup", "You’re no longer in “%1$@”.", [L10n.Arg.string(title)]) }
+        /// This reset expired or your security settings changed. Request a new email code.
+        public static var resetExpired: String { L10n.string("errors.resetExpired", "This reset expired or your security settings changed. Request a new email code.") }
         /// This device's saved session couldn't be opened. Please log in again.
         public static var savedSessionUnavailable: String { L10n.string("errors.savedSessionUnavailable", "This device's saved session couldn't be opened. Please log in again.") }
         /// That QR code expired. Ask them to show it again and scan once more.
@@ -6914,16 +6920,22 @@ extension L10n {
         public static var passwordsDontMatch: String { L10n.string("onboarding.passwordsDontMatch", "The passwords don’t match.") }
         /// Recover account
         public static var recoverAccount: String { L10n.string("onboarding.recoverAccount", "Recover account") }
-        /// If {email} has an account with a recovery key, we sent it a 6-digit code.
-        public static func recoverCodeSent(email: String) -> String { L10n.format("onboarding.recoverCodeSent", "If %1$@ has an account with a recovery key, we sent it a 6-digit code.", [L10n.Arg.string(email)]) }
-        /// Use the recovery key you saved to get back in and choose a new password.
-        public static var recoverIntro: String { L10n.string("onboarding.recoverIntro", "Use the recovery key you saved to get back in and choose a new password.") }
+        /// If {email} has an account, we sent a 6-digit code.
+        public static func recoverCodeSent(email: String) -> String { L10n.format("onboarding.recoverCodeSent", "If %1$@ has an account, we sent a 6-digit code.", [L10n.Arg.string(email)]) }
+        /// We’ll email you a code. To restore encrypted history you’ll also need your saved recovery key, a backup code, or a passkey that can unlock your keys. If you have none of these, try a device that’s still signed in.
+        public static var recoverIntro: String { L10n.string("onboarding.recoverIntro", "We’ll email you a code. To restore encrypted history you’ll also need your saved recovery key, a backup code, or a passkey that can unlock your keys. If you have none of these, try a device that’s still signed in.") }
         /// Recover your account
         public static var recoverTitle: String { L10n.string("onboarding.recoverTitle", "Recover your account") }
+        /// Reset with a passkey
+        public static var recoverWithPasskey: String { L10n.string("onboarding.recoverWithPasskey", "Reset with a passkey") }
         /// You’re back in. Your old recovery key no longer works. Save the new one now.
         public static var recoveredNote: String { L10n.string("onboarding.recoveredNote", "You’re back in. Your old recovery key no longer works. Save the new one now.") }
         /// Recovery key
         public static var recoveryKey: String { L10n.string("onboarding.recoveryKey", "Recovery key") }
+        /// Recovery key or backup code
+        public static var recoveryKeyOrBackupCode: String { L10n.string("onboarding.recoveryKeyOrBackupCode", "Recovery key or backup code") }
+        /// Without a recovery key, an unused backup code, a supported passkey, or a device that still holds your keys, old encrypted messages can’t be restored.
+        public static var recoveryUnavailable: String { L10n.string("onboarding.recoveryUnavailable", "Without a recovery key, an unused backup code, a supported passkey, or a device that still holds your keys, old encrypted messages can’t be restored.") }
         /// Remove {username} from close friends
         public static func removeCloseFriend(username: String) -> String { L10n.format("onboarding.removeCloseFriend", "Remove %1$@ from close friends", [L10n.Arg.string(username)]) }
         /// Repeat new password
@@ -9743,6 +9755,22 @@ extension L10n {
         public static var backToAccount: String { L10n.string("settings.backToAccount", "‹ Account and profile") }
         /// Back to Settings
         public static var backToSettings: String { L10n.string("settings.backToSettings", "Back to Settings") }
+        /// Generate backup codes
+        public static var backupCodesCreate: String { L10n.string("settings.backupCodesCreate", "Generate backup codes") }
+        /// Each code works once with an email code and unlocks your encrypted history. Store them somewhere safe.
+        public static var backupCodesNote: String { L10n.string("settings.backupCodesNote", "Each code works once with an email code and unlocks your encrypted history. Store them somewhere safe.") }
+        /// Unused codes: {count, number}
+        public static func backupCodesRemaining(count: Int) -> String { L10n.format("settings.backupCodesRemaining", "Unused codes: %1$lld", [L10n.Arg.int(count)]) }
+        /// Regenerate backup codes
+        public static var backupCodesReplace: String { L10n.string("settings.backupCodesReplace", "Regenerate backup codes") }
+        /// Regenerating disables all previously issued backup codes.
+        public static var backupCodesReplaceNote: String { L10n.string("settings.backupCodesReplaceNote", "Regenerating disables all previously issued backup codes.") }
+        /// Save your backup codes
+        public static var backupCodesSave: String { L10n.string("settings.backupCodesSave", "Save your backup codes") }
+        /// These codes are shown once. Copy them to a safe place before closing.
+        public static var backupCodesShownOnce: String { L10n.string("settings.backupCodesShownOnce", "These codes are shown once. Copy them to a safe place before closing.") }
+        /// Backup codes
+        public static var backupCodesTitle: String { L10n.string("settings.backupCodesTitle", "Backup codes") }
         /// Backups
         public static var backups: String { L10n.string("settings.backups", "Backups") }
         /// Files over 100 MB always wait for a tap.

@@ -16,6 +16,7 @@ enum SecurityAction: Equatable {
     case createRecoveryKey
     case removeRecoveryKey
     case addPasskey
+    case replaceBackupCodes
     case renamePasskey(String, String)
     case removePasskey(String)
     /// "Login on a new device": `off` needs the password (and a recent "Confirm it’s you").
@@ -30,6 +31,8 @@ enum SecuritySheetKind: Equatable, Identifiable {
     case signOut(SecurityDevice)
     case signOutOthers
     case changePassword
+    case backupReplace
+    case backupCodes([String])
     case passkey(SecurityPasskey, label: String, rename: Bool)
     case reauth(SecurityAction)
     case recoveryKey(String)
@@ -45,6 +48,8 @@ enum SecuritySheetKind: Equatable, Identifiable {
         case .signOut(let device): "sign-out-\(device.id)" // i18n-ignore: id
         case .signOutOthers: "sign-out-others"
         case .changePassword: "change-password"
+        case .backupReplace: "backup-replace"
+        case .backupCodes: "backup-codes"
         case .passkey(let key, _, let rename): "\(key.id)-\(rename)" // i18n-ignore: sheet identity
         case .reauth: "reauth"
         case .recoveryKey: "recovery-key"
@@ -80,6 +85,11 @@ extension AppModel {
     func securityPasskeys() async throws -> [SecurityPasskey] {
         if let live = securityAccount { return try await live.securityPasskeys() }
         return securityDemo ? demoPasskeys : []
+    }
+
+    func securityBackupCodeCount() async throws -> Int {
+        if let live = securityAccount { return try await live.backupCodeCount() }
+        return demoBackupCodeCount
     }
 
     func recoveryStatus() async throws -> RecoveryStatus? {
@@ -148,6 +158,8 @@ extension AppModel {
                     try await live.enrollPasskey(SystemPasskeys())
                     securitySheet = nil
                     notify(SecurityCopy.passkeyAdded)
+                case .replaceBackupCodes:
+                    securitySheet = .backupCodes(try await live.replaceBackupCodes())
                 case .renamePasskey(let id, let name):
                     try await live.renamePasskey(id, name: name)
                     securitySheet = nil
@@ -209,6 +221,9 @@ extension AppModel {
             demoPasskeys.append(SecurityPasskey(id: UUID().uuidString))
             securitySheet = nil
             notify(SecurityCopy.passkeyAdded)
+        case .replaceBackupCodes:
+            demoBackupCodeCount = 5
+            securitySheet = .backupCodes((0..<demoBackupCodeCount).map { _ in "B-" + Self.sampleRecoveryKey() })
         case .renamePasskey(let id, let name):
             if let index = demoPasskeys.firstIndex(where: { $0.id == id }) {
                 demoPasskeys[index].name = name

@@ -332,7 +332,7 @@ extension LiveSession {
         try await call("password_login_resend")
     }
 
-    /// Forgotten password: emails a code when the address has a recovery key (same answer either way).
+    /// Forgotten password: emails a code when the address belongs to an account.
     public func recoverEmailCode(_ email: String) async throws -> String {
         await start()
         let result = try await call("recover_email_code", ["email": .string(email.trimmingCharacters(in: .whitespacesAndNewlines))])
@@ -349,6 +349,19 @@ extension LiveSession {
             "password": .string(password),
         ])
         return RecoveredAccount(recoveryKey: result["recovery_key"].string ?? "", status: CoreStatus(result))
+    }
+
+    public func recoverWithPasskey(email: String, verificationId: String, code: String,
+                                   password: String, authorizer: PasskeyAuthorizer) async throws -> RecoveredAccount {
+        let start = try await call("recover_passkey_options", [
+            "email": .string(email), "verification_id": .string(verificationId), "code": .string(code),
+        ])
+        let assertion = try await authorizer.assert(try WebAuthnJSON.request(start["options"]))
+        let result = try await call("recover_passkey_finish", [
+            "email": .string(email), "password": .string(password), "challenge_id": start["challenge_id"],
+            "credential": WebAuthnJSON.credential(assertion), "prf": .string(try WebAuthnJSON.prf(assertion)),
+        ])
+        return RecoveredAccount(recoveryKey: "", status: CoreStatus(result))
     }
 
     public func finishRecovery(_ recovered: RecoveredAccount) async {

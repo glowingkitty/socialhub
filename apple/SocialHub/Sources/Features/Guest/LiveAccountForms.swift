@@ -424,20 +424,28 @@ struct LiveRecoverForm: View {
                     .accessibilityIdentifier("recover-note")
                 AccountField(label: LoginCopy.email, text: $email, identifier: "recover-email", readOnly: !verification.isEmpty, kind: .email)
                 if verification.isEmpty {
-                    ProfileButton(title: LoginCopy.sendCode, kind: .primary, identifier: "recover-send-code", fillsRow: true, action: submit)
+                    ProfileButton(title: LoginCopy.sendCode, kind: .primary, identifier: "recover-send-code", fillsRow: true, action: { submit() })
                         .disabled(busy || email.trimmingCharacters(in: .whitespaces).isEmpty)
                         .opacity(busy || email.trimmingCharacters(in: .whitespaces).isEmpty ? 0.6 : 1)
                 } else {
                     AccountField(label: LoginCopy.emailCodeLabel,
                                  text: Binding(get: { code }, set: { code = String($0.filter(\.isNumber).prefix(6)) }),
                                  identifier: "recover-code", numeric: true, kind: .code)
-                    AccountField(label: LoginCopy.recoveryKey, text: $key, identifier: "recover-key", kind: .key)
+                    AccountField(label: L10n.Onboarding.recoveryKeyOrBackupCode, text: $key, identifier: "recover-key", kind: .key)
                     AccountField(label: LoginCopy.newPassword, text: $password, secure: true, identifier: "recover-password", kind: .newPassword)
                     AccountField(label: LoginCopy.repeatPassword, text: $repeated, secure: true, identifier: "recover-repeat", kind: .newPassword)
                     let ready = code.count == 6 && !key.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
-                    ProfileButton(title: LoginCopy.recover, kind: .primary, identifier: "recover-submit", fillsRow: true, action: submit)
+                    ProfileButton(title: LoginCopy.recover, kind: .primary, identifier: "recover-submit", fillsRow: true, action: { submit() })
                         .disabled(busy || !ready)
                         .opacity(busy || !ready ? 0.6 : 1)
+                    ProfileButton(title: L10n.Onboarding.recoverWithPasskey, kind: .outline,
+                                  identifier: "recover-passkey", fillsRow: true) { submit(usePasskey: true) }
+                        .disabled(busy || code.count != 6 || password.isEmpty)
+                    TextLink(title: LoginCopy.resend, action: resend)
+                        .disabled(busy)
+                    Text(L10n.Onboarding.recoveryUnavailable)
+                        .font(.lexend(13.6)).foregroundStyle(theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 TextLink(title: LoginCopy.backToLogIn, action: back)
                     .accessibilityIdentifier("recover-back")
@@ -449,7 +457,7 @@ struct LiveRecoverForm: View {
         .onAppear { if email.isEmpty { email = initialEmail } }
     }
 
-    private func submit() {
+    private func submit(usePasskey: Bool = false) {
         guard let live = model.guest.live, !busy else { return }
         let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
         if verification.isEmpty {
@@ -466,9 +474,32 @@ struct LiveRecoverForm: View {
                 if verification.isEmpty {
                     verification = try await live.recoverEmailCode(address)
                 } else {
-                    recovered = try await live.recover(email: address, verificationId: verification, code: code,
-                                                       recoveryKey: key, password: password)
+                    let result: RecoveredAccount
+                    if usePasskey {
+                        result = try await live.recoverWithPasskey(email: address, verificationId: verification,
+                                                                   code: code, password: password, authorizer: SystemPasskeys())
+                    } else {
+                        result = try await live.recover(email: address, verificationId: verification, code: code,
+                                                         recoveryKey: key, password: password)
+                    }
+                    if result.recoveryKey.isEmpty { finish(result) }
+                    else { recovered = result }
                 }
+            } catch {
+                self.error = CoreErrors.accountMessage(error)
+            }
+        }
+    }
+
+    private func resend() {
+        guard let live = model.guest.live, !busy else { return }
+        busy = true
+        error = ""
+        Task {
+            defer { busy = false }
+            do {
+                verification = try await live.recoverEmailCode(email)
+                code = ""
             } catch {
                 self.error = CoreErrors.accountMessage(error)
             }
