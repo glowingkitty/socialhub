@@ -1,7 +1,7 @@
 // Proof steps for "Leave a message" and the call sounds (Marco, 12 Dec 2026; docs/specs/calls.md):
 // a voice call nobody answers rings back (425 Hz, recorded with the video), after 5 seconds offers
 // "Leave a voice message", which ends the call and records in the chat; a busy video call plays the
-// busy tone and offers "Leave a video message" (front camera, recording by itself, then the
+// busy tone and offers "Leave a video message" (front camera, tap to record, then the
 // preview). Run with --fake-camera and a base URL carrying ?callAnswer=never.
 const pause = (page, ms) => page.waitForTimeout(ms);
 
@@ -60,14 +60,19 @@ export default async function steps(page, { caption, checkpoint, armWebAudio }) 
   await checkpoint?.("video-recording");
   await camera.getByRole("button", { name: "Stop recording" }).click();
   caption("Review the clip before sending it as an encrypted video");
+  const useVideo = camera.getByRole("button", { name: "Use video" });
+  await useVideo.waitFor();
   await checkpoint?.("video-review");
-  await camera.getByRole("button", { name: "Use video" }).click();
-  await page.getByRole("dialog", { name: "Send to Lena" }).waitFor({ timeout: 15_000 });
-  await pause(page, 2500);
+  await useVideo.click();
+  const composer = page.getByRole("dialog", { name: "Send to Lena" });
+  await composer.getByLabel("Video preview").waitFor({ timeout: 15_000 });
   await checkpoint?.("video-preview");
+  await composer.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByRole("log", { name: "Messages" }).getByRole("button", { name: /^Open video/ }).last().waitFor();
+  caption("The recorded video appears in the chat");
+  await checkpoint?.("video-sent");
 
   caption("An answered call: ringing, then a soft chime when it connects");
-  await page.keyboard.press("Escape");
   await reload("callAnswer=busy", "callAnswer=answer");
   await openLena();
   await page.getByRole("button", { name: "Call Lena" }).click();

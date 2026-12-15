@@ -65,8 +65,8 @@ final class CallLeaveMessageUITests: SocialHubUITestCase {
         leave.tap()
         waitFor(app.descendants(matching: .any)["chat-media-composer"], timeout: 10)
         let send = app.buttons["Send"]
-        waitFor(send, timeout: 30)
-        XCTAssertTrue(send.isEnabled)
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: send)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 30), .completed)
         send.tap()
         let video = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open video")).lastMatch
         waitFor(video, timeout: 30)

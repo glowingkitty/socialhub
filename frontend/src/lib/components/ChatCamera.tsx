@@ -121,9 +121,9 @@ export default function ChatCamera({ onClose, onCapture, message }: Props) {
   }, [facing, open, review]);
   useEffect(() => () => {
     if (holdTimer.current) clearTimeout(holdTimer.current);
-    if (recorder.current?.state === "recording") {
+    if (recorder.current) {
       recorder.current.onstop = null;
-      recorder.current.stop();
+      if (recorder.current.state === "recording") recorder.current.stop();
     }
     recorder.current = null;
     stopAll(stream.current);

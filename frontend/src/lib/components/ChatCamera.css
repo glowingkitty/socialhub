@@ -108,6 +108,6 @@ dialog.chat-camera[open] { display: flex; flex-direction: column; }
 }
 .chat-camera-review-actions button:last-child {
   background: var(--accent);
-  color: var(--on-accent, #fff);
+  color: var(--inverse);
 }
 .chat-camera:has(.chat-camera-review) .chat-camera-stage { bottom: 6rem; }

@@ -92,7 +92,10 @@ test('a busy video call offers a video message: the front camera records, then t
   await cam.getByRole('button', { name: 'Stop recording' }).click();
   await cam.getByRole('button', { name: 'Use video' }).click();
   await expect(cam).toHaveCount(0, { timeout: 15_000 });
-  await expect(page.getByRole('dialog', { name: 'Send to Lena' })).toBeVisible();
+  const composer = page.getByRole('dialog', { name: 'Send to Lena' });
+  await expect(composer.getByLabel('Video preview')).toBeVisible();
+  await composer.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(log(page).getByRole('button', { name: /^Open video/ }).last()).toBeVisible();
 });
 
 test('a group call offers it while nobody has joined', async ({ page }) => {
