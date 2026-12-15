@@ -63,6 +63,7 @@ final class TranscriptionUITests: SocialHubUITestCase {
         transcript.press(forDuration: 0.65)
         let select = app.buttons["message-action-select-text"]
         waitFor(select)
+        XCTAssertTrue(select.isEnabled, "a received transcript can be selected")
         select.tap()
 
         let selected = app.textViews["selected-voice-transcript"]

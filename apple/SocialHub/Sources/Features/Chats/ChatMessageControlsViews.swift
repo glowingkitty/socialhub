@@ -412,7 +412,7 @@ struct ChatMessageControlSheet: View {
                 let hasBody = message.sticker == nil && message.callTranscript == nil && message.callSummary == nil
                     && !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 actionRow(L10n.Chats.actionSelectText, icon: .selectText) { selectText(message); close() }
-                    .disabled(!visible || (!hasBody && !hasVoiceTranscript))
+                    .disabled(!visible || (!hasBody && !canSelectVoiceTranscript(in: message)))
                 if let summarize = summarizeRow(message) { summarize }
                 actionRow(L10n.Chats.actionSelectMessages, icon: .select) { select(message); close() }
             }
@@ -422,6 +422,18 @@ struct ChatMessageControlSheet: View {
         .background(cardSurface)
         .frame(maxWidth: .infinity)
         .disabled(busy)
+    }
+
+    private func canSelectVoiceTranscript(in message: Message) -> Bool {
+        if hasVoiceTranscript { return true }
+        guard !CommunityReviewPolicy.protects(chat, message), let media = message.media else { return false }
+        return media.enumerated().contains { index, item in
+            guard item.kind == .audio else { return false }
+            let slot = VoiceSlot(chatId: chat.id, messageId: message.id, index: index)
+            let failure = VoicePlaybackModel.shared.failure(for: slot)
+            guard failure != "expired", failure != "requested", failure != "unavailable" else { return false }
+            return model.transcript(for: message, index: index) != nil
+        }
     }
 
     private func actionRow(_ label: String, icon: MenuActionIcon, danger: Bool = false, action: @escaping () -> Void) -> some View {
