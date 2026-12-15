@@ -43,20 +43,25 @@ test('a PDF shared through the installed web target arrives in two independent e
     const peers = await Promise.all(contexts.map((context) => context.newPage()));
     for (const [index, peer] of peers.entries()) await signUp(peer, recipients[index]);
     // Remote username discovery requires a validated profile with a subscription in this stack.
+    const devices = [];
     for (const user of [sender, ...recipients]) {
       const cli = cliDevice();
       await cli.login(user.email);
       cli.run(['development-entitlement']);
+      devices.push(cli);
     }
+    const [senderDevice, ...recipientDevices] = devices;
     for (const [index, peer] of peers.entries()) {
       await connect(page, peer, sender, recipients[index]);
-      await page.goto('/#chats');
-      await page.getByRole('button', { name: 'Start a new chat' }).click();
-      await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(recipients[index].username) }).click();
-      await expect(messages(page)).toBeVisible();
+      const recipientId = recipientDevices[index].run(['me']).id;
+      const chat = senderDevice.run(['chat-create', recipientId]);
+      senderDevice.run(['chat-send', chat.id, 'Ready to share files.']);
     }
     await page.goto('/#chats');
     await opened(page);
+    for (const { username } of recipients) {
+      await expect(page.getByRole('button', { name: new RegExp(`^Open conversation with ${username}`) }).first()).toBeVisible();
+    }
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
     const source = 'https://example.test/workshop.pdf';
     proof.begin();
