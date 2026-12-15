@@ -20,7 +20,11 @@ final class ImageCropGestureUITests: XCTestCase {
 
     private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         let result = app.descendants(matching: .any)[id].firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: 10), id)
+        guard result.waitForExistence(timeout: 10) else {
+            print(app.debugDescription)
+            XCTFail("Missing crop test element: \(id)")
+            return result
+        }
         return result
     }
 
@@ -34,6 +38,11 @@ final class ImageCropGestureUITests: XCTestCase {
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         #endif
         let screenshotName = "\(device)-light-photo-editor-zoomed"
+        #if os(macOS)
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 10), "Photo editor window")
+        #endif
+        _ = element(app, "photo-editor")
+        _ = element(app, "photo-editor-preview")
         let crop = element(app, "photo-editor-crop")
         let frame = crop.frame
         XCTAssertEqual(crop.value as? String, originalSize)

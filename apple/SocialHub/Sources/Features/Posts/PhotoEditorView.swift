@@ -251,17 +251,6 @@ struct PhotoEditorView: View {
             }
             .frame(width: rect.width, height: rect.height)
             .offset(x: rect.minX, y: rect.minY)
-            .accessibilityElement()
-            .accessibilityLabel(L10n.Composer.photoCropArea)
-            .accessibilityHint(L10n.Composer.photoCropAreaKeys)
-            .accessibilityValue(L10n.Composer.photoPixels(width: String(pixels.0), height: String(pixels.1)))
-            .accessibilityAction(named: Text(L10n.Composer.photoMoveLeft)) { nudge(dx: -0.02) }
-            .accessibilityAction(named: Text(L10n.Composer.photoMoveRight)) { nudge(dx: 0.02) }
-            .accessibilityAction(named: Text(L10n.Composer.photoMoveUp)) { nudge(dy: -0.02) }
-            .accessibilityAction(named: Text(L10n.Composer.photoMoveDown)) { nudge(dy: 0.02) }
-            .accessibilityAction(named: Text(L10n.Composer.photoSmaller)) { nudge(scale: 1 / 1.1) }
-            .accessibilityAction(named: Text(L10n.Composer.photoLarger)) { nudge(scale: 1.1) }
-            .accessibilityIdentifier("photo-editor-crop")
             .focusable()
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, "+", "=", "-", "_"]) { press in
                 switch press.key {
@@ -274,6 +263,18 @@ struct PhotoEditorView: View {
                 }
                 return .handled
             }
+            .accessibilityElement(children: .ignore)
+            .contentShape(.accessibility, Rectangle())
+            .accessibilityLabel(L10n.Composer.photoCropArea)
+            .accessibilityHint(L10n.Composer.photoCropAreaKeys)
+            .accessibilityValue(L10n.Composer.photoPixels(width: String(pixels.0), height: String(pixels.1)))
+            .accessibilityAction(named: Text(L10n.Composer.photoMoveLeft)) { nudge(dx: -0.02) }
+            .accessibilityAction(named: Text(L10n.Composer.photoMoveRight)) { nudge(dx: 0.02) }
+            .accessibilityAction(named: Text(L10n.Composer.photoMoveUp)) { nudge(dy: -0.02) }
+            .accessibilityAction(named: Text(L10n.Composer.photoMoveDown)) { nudge(dy: 0.02) }
+            .accessibilityAction(named: Text(L10n.Composer.photoSmaller)) { nudge(scale: 1 / 1.1) }
+            .accessibilityAction(named: Text(L10n.Composer.photoLarger)) { nudge(scale: 1.1) }
+            .accessibilityIdentifier("photo-editor-crop")
         }
         .frame(width: area.width, height: area.height, alignment: .topLeading)
     }
