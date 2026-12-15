@@ -1,5 +1,6 @@
 import PostAudioPlayer from "./PostAudioPlayer";
-import { pauseHeld, voiceIsPlaying } from "#lib/voice-playback";
+import { pauseHeld } from "#lib/voice-playback";
+import { pauseChatSpeech } from "#lib/chat-speech";
 import PostDetails, { hasExternalPosts } from "./PostDetails";
 import { postGatherings } from "#lib/post-gatherings";
 import { savePostFile } from "#lib/post-download";
@@ -314,9 +315,9 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
     const syncPiP = () => setPictureInPicture(document.pictureInPictureElement === element);
     element.addEventListener("enterpictureinpicture", syncPiP);
     element.addEventListener("leavepictureinpicture", syncPiP);
-    // A voice message playing in the background isn't interrupted by a video opening by itself:
-    // it starts muted, and only turning the sound on (a tap) pauses the voice message.
-    if (voiceIsPlaying() && !element.muted) { element.muted = true; setMuted(true); }
+    // Opening a video with its sound on is a tap: it pauses a voice message playing in the
+    // background (it stays in the mini-player). Muted, both go on (Marco, 15 Dec 2026).
+    if (!element.muted) { pauseHeld(); pauseChatSpeech(); }
     void (async () => {
       try {
         await element.play();
@@ -351,7 +352,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
     const element = video.current;
     if (!element) return;
     if (!element.paused) { element.pause(); return; }
-    if (!element.muted) pauseHeld();
+    if (!element.muted) { pauseHeld(); pauseChatSpeech(); }
     try {
       await element.play();
       setError("");
@@ -365,7 +366,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
     if (!element) return;
     element.muted = !element.muted;
     setMuted(element.muted);
-    if (!element.muted && !element.paused) pauseHeld();
+    if (!element.muted && !element.paused) { pauseHeld(); pauseChatSpeech(); }
     try { localStorage.setItem(volumePreference, String(element.muted)); } catch { /* Session volume still applies. */ }
   }
 

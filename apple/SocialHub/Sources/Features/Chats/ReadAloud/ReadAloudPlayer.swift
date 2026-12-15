@@ -294,7 +294,7 @@ final class ReadAloudPlayer {
         queued = nil
         error = nil
         errorTarget = nil
-        if let voice = VoicePlaybackModel.shared.current { VoicePlaybackModel.shared.paused(voice) }
+        if VoicePlaybackModel.shared.active != nil { VoicePlaybackModel.shared.stopAll() }
         let requestedIDs = Set(request.ids)
         clips = request.messages().filter { requestedIDs.contains($0.id) }.flatMap { ReadAloud.clips(for: $0) }
         guard !clips.isEmpty else { return }
@@ -505,6 +505,22 @@ final class ReadAloudPlayer {
         guard player.play() else { throw ReadAloudModel.ModelError.unavailable }
     }
 
+    // MARK: Mini-player (Marco, 15 Dec 2026): reading goes on when you leave the chat.
+
+    /// The person whose message is being read, for the mini-player.
+    var speakingSender: (id: String, name: String)? {
+        guard let request, let currentMessage, let message = request.message(currentMessage) else { return nil }
+        return (message.authorId, request.sender(message))
+    }
+    /// How far through the messages being read (0...1).
+    var progress: Double {
+        guard !clips.isEmpty else { return 0 }
+        let within = player.map { $0.duration > 0 ? min(1, $0.currentTime / $0.duration) : 0 } ?? 0
+        return min(1, (Double(index) + within) / Double(clips.count))
+    }
+    func pauseFromMiniPlayer() { pause() }
+    func togglePause() { if transport.paused { resume() } else { pause() } }
+
     private func pause() {
         guard request != nil else { return }
         transport.pause()
@@ -542,11 +558,8 @@ final class ReadAloudPlayer {
 
     private func attachRemoteCommands() {
         controls.claim(play: { [weak self] in self?.resume() },
-                       pause: { [weak self] in self?.stop() },
-                       toggle: { [weak self] in
-                           guard let self else { return }
-                           if self.transport.paused { self.resume() } else { self.stop() }
-                       },
+                       pause: { [weak self] in self?.pause() },
+                       toggle: { [weak self] in self?.togglePause() },
                        next: { [weak self] in self?.skip(true) },
                        previous: { [weak self] in self?.skip(false) },
                        onReplaced: { [weak self] in self?.stop() })

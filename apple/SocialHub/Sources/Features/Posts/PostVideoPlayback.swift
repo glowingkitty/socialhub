@@ -184,7 +184,13 @@ final class PostVideoPlayback {
         audioTask?.cancel()
         sessionReady = false
         let silent = muted
-        if !silent { requestedAudioSession = true }
+        if !silent {
+            requestedAudioSession = true
+            // A video with its sound on is a tap: it pauses a voice message or read-aloud playing in
+            // the background (it stays in the mini-player). Muted, both go on (Marco, 15 Dec 2026).
+            VoicePlaybackModel.shared.pauseHeld()
+            ReadAloudPlayer.shared.pauseFromMiniPlayer()
+        }
         let id = loadID
         audioTask = Task { [weak self] in
             if silent { await AudioSessionGate.prepareMutedPlayback() }

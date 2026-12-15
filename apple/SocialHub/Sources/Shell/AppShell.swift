@@ -525,8 +525,13 @@ struct AppShell: View {
         let phoneDetail = !wide && model.topRoute != nil
         let showFabs = !phoneDetail && model.section != .profile
         let collapsed = hidden || collapsedControls == model.section
+        // Voice messages and read-aloud playing outside their chat (Marco, 15 Dec 2026).
+        let mini = VoiceMiniPlayer.visible()
         return ZStack(alignment: .bottom) {
-            BottomNav(active: section, widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth, select: go)
+            VStack(spacing: VoiceMiniPlayer.gap) {
+                VoiceMiniPlayer(widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth)
+                BottomNav(active: section, widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth, select: go)
+            }
                 .offset(x: paneOpen ? -7 : 0)
                 .disabled(hidden)
                 .padding(.horizontal, 8)
@@ -535,7 +540,8 @@ struct AppShell: View {
                         EdgeFade(edge: .bottom, height: 136).ignoresSafeArea(edges: .bottom)
                     }
                 }
-                .offset(y: hidden && !reduced ? BottomNav.height + navBottom + safeBottom + 12 : 0)
+                .offset(y: hidden && !reduced ? BottomNav.height + navBottom + safeBottom + 12
+                        + (mini ? VoiceMiniPlayer.height + VoiceMiniPlayer.gap : 0) : 0)
                 .opacity(hidden ? 0 : 1)
                 .allowsHitTesting(!hidden)
                 .accessibilityHidden(hidden)
@@ -546,7 +552,8 @@ struct AppShell: View {
                                 expand: revealControls, addVisible: model.section != .posts || model.topRoute?.hasProfileControls != true,
                                 onAdd: add)
                     .accessibilityHidden(model.sectionModalOpen || model.section == .addContact || model.communitySheet != nil)
-                    .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12)
+                    .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12
+                             + (mini ? VoiceMiniPlayer.height + VoiceMiniPlayer.gap : 0))
                     .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
             }
         }
