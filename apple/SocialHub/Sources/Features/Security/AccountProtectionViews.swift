@@ -504,7 +504,7 @@ struct ProtectAccountSheet: View {
     var body: some View {
         CompactSheet(label: title, maxWidth: 480, onClose: { if !working { dismiss() } }) {
             Text(title).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
-            Text(signOut ? ProtectAccountPolicy.signOutBody : recoveryOnly ? L10n.Privacy.recoveryPromptBody : ProtectAccountPolicy.body)
+            Text(signOut ? ProtectAccountPolicy.signOutBody : recoveryOnly ? L10n.Privacy.recoveryPromptBody : L10n.Privacy.protectBody)
                 .font(.lexend(14.4)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 8) {
