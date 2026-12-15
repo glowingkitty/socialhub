@@ -71,8 +71,7 @@ in that earlier report.
 
 On 15 December, the benchmark build signed successfully after a retry with the configured
 keychain. The build Mac is an Apple M1 with 8 GiB. Its first fixture stalled waiting for a
-SwiftUI window over SSH. The command-line fixture uses the same engine and is queued behind
-the phone run. TestFlight build `202612151249` from `4fea92cc2c92` processed on iOS and macOS.
+SwiftUI window over SSH. The command-line fixture uses the same engine and is running. TestFlight build `202612151249` from `4fea92cc2c92` processed on iOS and macOS.
 
 The physical iPhone 13 Pro ran iOS 27.2.1, and the engine reported **Apple A15 GPU**:
 
@@ -97,7 +96,10 @@ These are raw, single-pass benchmark outputs. The app applies its checks and ret
 generation. The measured process footprint comes from `TASK_VM_INFO`. It does not represent
 the total RAM required to run the model, including file-backed weights and memory used by Metal
 outside the process footprint. The iPhone harness times loading and inference after the
-download. Gemma 4 E2B and the Mac readings are pending.
+download. Gemma 4 E2B made no measurable iPhone response in this pass. Its first fixture timed out
+with a partial download of about 3.12 GB of 3.35 GB, and the locked phone denied the next
+launch. That establishes neither model fit nor latency. The temporary benchmark app was
+removed and the device app inventory confirmed its absence. Mac readings are pending.
 
 Web staging serves revision `4fea92cc2c92`. Verification includes the frontend suite
 (`E2B frontend passed 4fea92cc2c92 2m02s`), focused Chromium phone and laptop flows, and the
