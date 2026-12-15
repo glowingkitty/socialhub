@@ -608,6 +608,8 @@ export default function MessageComposer(props: Props) {
   function fitField() {
     const field = inputRef.current;
     if (!field) return;
+    // With rows=1 the browser already sizes an empty field. Avoid forcing transcript layout on open.
+    if (!field.value) { field.style.removeProperty("height"); return; }
     field.style.height = "auto";
     field.style.height = `${field.scrollHeight}px`;
   }

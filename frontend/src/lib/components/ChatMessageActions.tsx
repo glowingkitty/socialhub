@@ -115,10 +115,10 @@ export function ChatMessageActions({ message, checked, selectingText, playing, o
   }
   const mine = message.reactions?.filter((reaction) => reaction.mine).map((reaction) => reaction.emoji) ?? [];
   const visible = !message.deleted && !message.expiry;
-  const summarize = summaryPart && summaryModel ? [{ id: "summarize" as const,
+  const summarize = menu && summaryPart && summaryModel ? [{ id: "summarize" as const,
     label: summary.status === "done" || summaryShown || sharedSummary ? t("chats.actionSummarizeAgain") : t("chats.actionSummarize"),
     run: () => requestSummary(summaryPart), disabled: summary.status === "working" }] : [];
-  const actions: { id: ActionIconName; label: string; run: () => void; danger?: boolean; disabled?: boolean }[] = summaryOnly ? summarize : [
+  const actions: { id: ActionIconName; label: string; run: () => void; danger?: boolean; disabled?: boolean }[] = !menu ? [] : summaryOnly ? summarize : [
     ...(visible ? [{ id: "reply" as const, label: t("chats.actionReply"), run: onReply }] : []),
     ...(message.text && visible ? [{ id: "copy" as const, label: t("common.copy"), run: onCopy }] : []),
     ...(canEdit(message) ? [{ id: "edit" as const, label: t("common.edit"), run: () => onDialog("edit") }] : []),

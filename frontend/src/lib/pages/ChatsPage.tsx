@@ -229,7 +229,11 @@ export default function ChatsPage({
     chooser: undefined as HTMLDialogElement | undefined,
     messagesElement: undefined as HTMLDivElement | undefined,
   }).current;
-  let selected = demo.conversations.find(
+  const setMessageList = useCallback((list: HTMLDivElement | null) => {
+    refs.messagesElement = list ?? undefined;
+    messageEdges(list);
+  }, [refs, messageEdges]);
+  const selected = demo.conversations.find(
     (chat) =>
       chat.id ===
       (state.selectionOverride ??
@@ -261,7 +265,7 @@ export default function ChatsPage({
 
   // One list of all chats; the filter narrows it (lib/chat-filter.ts, evaluated on this device).
   const filtering = activeChatFilters(chatFilter);
-  let conversations = demo.conversations.filter(
+  let conversations = panel ? [] : demo.conversations.filter(
     (chat) =>
       // An unsent request chat stays out of the list until its first message goes.
       (chat.request?.state !== "draft" || chat.id === selected?.id) &&
@@ -1068,7 +1072,7 @@ export default function ChatsPage({
       observer.disconnect();
       list.removeEventListener("scroll", onScroll);
     };
-  }, [chatId, panel, timeline.rows[0]?.id, timeline.rows.at(-1)?.id, timeline.newer, timeline.older, refs.messagesElement]);
+  }, [chatId, panel, timeline.rows[0]?.id, timeline.rows.at(-1)?.id, timeline.newer, timeline.older, state.chatInfo]);
   const positionedUnread = useRef<typeof unread>(undefined);
   const resumedChat = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
@@ -1129,7 +1133,7 @@ export default function ChatsPage({
           .filter(Boolean)
           .join(" ")}
       >
-        <aside
+        {!panel && <aside
           aria-label={t("chats.a11yConversations")}
           className={["sc-chatspage", "conversation-list"]
             .filter(Boolean)
@@ -1359,7 +1363,7 @@ export default function ChatsPage({
               </div>
             </Modal>
           ) : null}
-        </aside>
+        </aside>}
         <section
           aria-label={
             selected
@@ -1532,10 +1536,7 @@ export default function ChatsPage({
                 className={["sc-chatspage", "messages"]
                   .filter(Boolean)
                   .join(" ")}
-                ref={(node) => {
-                  refs.messagesElement = node ?? undefined;
-                  messageEdges(node);
-                }}
+                ref={setMessageList}
               >
                 {!timeline.older && <>
                 {selected.community?.moderation?.tier !== "cloud_review" && <p
