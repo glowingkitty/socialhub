@@ -72,7 +72,7 @@
   box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .composer-camera, .composer-post-mic:not(.composer-camera + .composer-post-mic) { margin-inline-start: auto; }
-.composer-tools .composer-circle:is([aria-expanded=true], [data-active]) { color: var(--accent); }
+.composer-tools .composer-circle:is([aria-expanded=true], [data-active]) { background: var(--accent-soft); }
 .composer-camera-preview video { max-width: 100%; max-height: 240px; border-radius: 12px; margin-bottom: 8px; }
 .composer-media-list {
   display: flex;

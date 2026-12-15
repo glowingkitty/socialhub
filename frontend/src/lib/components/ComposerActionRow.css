@@ -26,7 +26,8 @@
   min-width: 44px;
   padding: 0;
   border-radius: 50%;
-  color: var(--ink);
+  /* Same accent as the sticker button in the field (themes.css --control-ink), light and dark. */
+  color: var(--control-ink, var(--accent));
   background: var(--surface-strong);
   box-shadow: var(--shadow);
 }
