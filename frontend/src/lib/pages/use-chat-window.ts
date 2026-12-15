@@ -24,7 +24,9 @@ export function readingPosition(list: HTMLElement) {
 export function useChatWindow(chat: Conversation | undefined, api: ChatBackend | undefined,
   refs: { messagesElement?: HTMLElement }) {
   // The journal keeps a 40-message tail; a phone needs far fewer mounted rich rows.
-  const size = Math.max(12, Math.ceil(window.innerHeight / 72) + 4);
+  const initialSize = Math.max(12, Math.ceil(window.innerHeight / 72) + 4);
+  const [minimum, setMinimum] = useState<{ chatId: string; size: number }>();
+  const size = Math.max(initialSize, minimum?.chatId === chat?.id ? minimum?.size ?? 0 : 0);
   const step = Math.max(4, Math.floor(size / 3));
   const [page, setPage] = useState<Page>();
   const [loading, setLoading] = useState(false);
@@ -147,6 +149,18 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
       }
     }
   }
+
+  // Several compact system lines can fit where one media row would. Keep enough real rows
+  // to make scrolling possible even on tall windows or a page of folded call packets.
+  useLayoutEffect(() => {
+    const list = refs.messagesElement;
+    if (!chat || !list || !older || !list.clientHeight || list.scrollHeight > list.clientHeight + 1) return;
+    if (total > size && !current?.rows) {
+      setMinimum({ chatId: chat.id, size: Math.min(total, size + step) });
+    } else if (pageApi && rows.length) {
+      void advance("older").catch(() => {});
+    }
+  }, [chat?.id, rows[0]?.id, rows.at(-1)?.id, size, older, total]);
 
   useLayoutEffect(() => {
     const list = refs.messagesElement;

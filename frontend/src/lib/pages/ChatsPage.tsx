@@ -1060,9 +1060,28 @@ export default function ChatsPage({
       setShowLatest(stick.current.fromBottom - list.clientHeight > 24 || timeline.newer);
     };
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(list);
     let previousTop = list.scrollTop;
+    const heights = new Map<Element, number>();
+    const observer = new ResizeObserver(entries => {
+      let resized = false;
+      for (const entry of entries) {
+        const height = entry.contentRect.height;
+        if (heights.has(entry.target) && heights.get(entry.target) !== height) resized = true;
+        heights.set(entry.target, height);
+      }
+      // A PDF preview or transcript can expand above the reader after a local page arrives.
+      if (resized && list.scrollTop === previousTop) {
+        const anchor = stick.current.anchor;
+        if (stick.current.atBottom && !timeline.newer) list.scrollTop = list.scrollHeight;
+        else if (anchor) {
+          const row = list.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(anchor.id)}"]`);
+          if (row) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - anchor.offset;
+        }
+      }
+      measure();
+    });
+    observer.observe(list);
+    for (const row of list.querySelectorAll("[data-message-id]")) observer.observe(row);
     const onScroll = () => {
       const delta = list.scrollTop - previousTop;
       previousTop = list.scrollTop;
