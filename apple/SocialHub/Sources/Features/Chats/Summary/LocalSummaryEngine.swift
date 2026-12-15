@@ -161,8 +161,18 @@ enum LocalSummaryEngine {
                 guard status == 0 else { throw Failure.decode }
             }
 
-            guard let sampler = llama_sampler_init_greedy() else { throw Failure.decode }
+            guard let sampler = llama_sampler_chain_init(llama_sampler_chain_default_params()) else { throw Failure.decode }
             defer { llama_sampler_free(sampler) }
+            // Voice transcribers often spell every number. Preserve that notation in model output
+            // so the quality check can reject new numeric expressions without rejecting reformatting.
+            if source.rangeOfCharacter(from: .decimalDigits) == nil {
+                guard let grammar = llama_sampler_init_grammar(vocabulary, "root ::= [^0-9]*", "root") else {
+                    throw Failure.decode
+                }
+                llama_sampler_chain_add(sampler, grammar)
+            }
+            guard let greedy = llama_sampler_init_greedy() else { throw Failure.decode }
+            llama_sampler_chain_add(sampler, greedy)
             var output: [UInt8] = []
             var count = 0
             for step in 0..<outputLimit {
