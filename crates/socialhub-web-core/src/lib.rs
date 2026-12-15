@@ -718,6 +718,12 @@ impl<T: Transport + Clone> Session<T> {
                 "/auth/recovery/email-code",
                 json!({"email":arg(args,"email")?}),
             )?,
+            "recover_authenticator" => {
+                self.authed(|client| client.recover_with_authenticator(
+                    arg(args,"verification_id")?, arg(args,"code")?, arg(args,"authenticator_code")?, arg(args,"password")?,
+                ))?;
+                self.status()
+            }
             "recover_passkey_options" => self.client.reset_passkey_options(
                 arg(args, "email")?, arg(args, "verification_id")?, arg(args, "code")?,
             )?,

@@ -3461,6 +3461,7 @@ export interface MessageParams {
   "onboarding.recoverAccount": undefined;
   "onboarding.recoverCodeSent": { "email": string | number };
   "onboarding.recoverIntro": undefined;
+  "onboarding.recoverLinkedDevice": undefined;
   "onboarding.recoverTitle": undefined;
   "onboarding.recoverWithPasskey": undefined;
   "onboarding.recoveredNote": undefined;
@@ -3470,6 +3471,7 @@ export interface MessageParams {
   "onboarding.removeCloseFriend": { "username": string | number };
   "onboarding.repeatNewPassword": undefined;
   "onboarding.requestSent": { "username": string | number };
+  "onboarding.resetWithAuthenticator": undefined;
   "onboarding.reviewDevice": undefined;
   "onboarding.sendCode": undefined;
   "onboarding.sendNewCode": undefined;

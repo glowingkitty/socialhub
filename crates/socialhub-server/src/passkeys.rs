@@ -132,7 +132,7 @@ async fn remove(
         .as_ref()
         .is_some_and(|b| b["master_wrapper"].is_object());
     if !has_password {
-        let has_another = sqlx::query_scalar(
+        let has_another: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM passkeys WHERE account_id=$1 AND verified AND wrapper IS NOT NULL)",
         )
         .bind(&account.id)

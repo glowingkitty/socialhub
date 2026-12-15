@@ -123,5 +123,7 @@
   "someoneNearby": "Jemand in der Nähe",
   "recoveryKeyOrBackupCode": "Wiederherstellungsschlüssel oder Ersatzcode",
   "recoveryUnavailable": "Ohne Wiederherstellungsschlüssel, ungenutzten Ersatzcode, unterstützten Passkey oder ein Gerät mit deinen Schlüsseln lassen sich alte verschlüsselte Nachrichten nicht wiederherstellen.",
-  "recoverWithPasskey": "Mit einem Passkey zurücksetzen"
+  "recoverWithPasskey": "Mit einem Passkey zurücksetzen",
+  "resetWithAuthenticator": "Mit Authenticator zurücksetzen",
+  "recoverLinkedDevice": "Wähle auf einem noch angemeldeten oder gerade verknüpften Gerät in den Sicherheitseinstellungen „Mit Authenticator zurücksetzen“. Du brauchst einen E-Mail-Code und einen Code aus deiner Authenticator-App."
 }

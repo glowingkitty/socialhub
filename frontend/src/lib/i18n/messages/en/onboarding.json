@@ -123,5 +123,7 @@
   "someoneNearby": "Someone nearby",
   "recoveryKeyOrBackupCode": "Recovery key or backup code",
   "recoveryUnavailable": "Without a recovery key, an unused backup code, a supported passkey, or a device that still holds your keys, old encrypted messages can’t be restored.",
-  "recoverWithPasskey": "Reset with a passkey"
+  "recoverWithPasskey": "Reset with a passkey",
+  "resetWithAuthenticator": "Reset with authenticator",
+  "recoverLinkedDevice": "On a device that’s still signed in, or after linking a new device, choose Reset with authenticator in Security settings. You’ll need an email code and a code from your authenticator app."
 }

@@ -27,6 +27,10 @@ pub fn router() -> Router<AppState> {
         .route("/auth/recovery/backup", post(start_backup))
         .route("/auth/recovery/passkey/options", post(passkey_options))
         .route("/auth/recovery/passkey/finish", post(passkey_finish))
+        .route(
+            "/me/security/recover-authenticator",
+            post(start_authenticator),
+        )
         .route("/auth/recovery/complete", post(complete))
 }
 
@@ -199,6 +203,7 @@ async fn start_backup(
 enum RecoveryProof {
     Backup { id: String, verifier: String },
     Passkey { id: String },
+    Authenticator,
 }
 
 #[derive(Deserialize)]
@@ -249,6 +254,50 @@ async fn passkey_finish(
         crate::passkeys::reset_assertion(&mut tx, &body, &s.settings).await?;
     let material = grant(&mut tx, &account, wrapper, RecoveryProof::Passkey { id }).await?;
     tx.commit().await?;
+    Ok(Json(material))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AuthenticatorReset {
+    verification_id: String,
+    code: String,
+    authenticator_code: String,
+}
+
+/// A device that already holds the account master (including one recently linked
+/// through live device pairing) can use email and TOTP to replace the wrapper.
+async fn start_authenticator(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ip: ClientIp,
+    ApiJson(d): ApiJson<AuthenticatorReset>,
+) -> Result<Json<Value>> {
+    let a = security::current(&s, &h).await?;
+    let email = a.email.as_deref().ok_or_else(ApiError::unavailable)?;
+    security::rate_strict(&s, &format!("reset-ip:{}", ip.key()), 20).await?;
+    let throttle = format!("reset-authenticator:{}", a.id);
+    key_release::check(&s, &throttle).await?;
+    key_release::verify_code(
+        &s,
+        &d.verification_id,
+        email,
+        &d.code,
+        &[EmailPurpose::Recovery],
+    )
+    .await?;
+    let mut tx = s.pool.begin().await?;
+    let a = lock_account(&mut tx, &a.id).await?;
+    if !crate::authenticator::use_totp(&s, &mut tx, &a.id, &d.authenticator_code).await? {
+        drop(tx);
+        key_release::fail(&s, &throttle).await?;
+        return Err(ApiError::new(403, "invalid_authenticator_code"));
+    }
+    key_release::consume(&mut tx, &d.verification_id).await?;
+    let material = grant(&mut tx, &a, Value::Null, RecoveryProof::Authenticator).await?;
+    tx.commit().await?;
+    key_release::succeed(&s, &throttle).await?;
+    key_release::succeed(&s, &key_release::email_key(email)).await?;
     Ok(Json(material))
 }
 
@@ -335,6 +384,12 @@ async fn complete(
                 return Err(invalid());
             }
             ("passkey", Alert::PasswordChanged)
+        }
+        RecoveryProof::Authenticator => {
+            if !crate::authenticator::enrolled(&mut tx, &account.id).await? {
+                return Err(invalid());
+            }
+            ("authenticator", Alert::PasswordChanged)
         }
     };
     sqlx::query("UPDATE challenges SET used=true WHERE id=$1")

@@ -2,7 +2,7 @@
 //! so someone who forgot the password (and has no surviving device or PRF passkey) can still
 //! unlock the account. The server stores only the wrapper ciphertext. It is opt-in; whether to
 //! offer it during signup is an open product decision (docs/specs/account-recovery.md).
-use crate::{crypto, decoded, encoded, purpose, Client, Transport};
+use crate::{crypto, decoded, encoded, purpose, text, Client, Transport};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -232,6 +232,22 @@ impl<T: Transport> Client<T> {
         .context("passkey_prf_mismatch")?["key"]
             .clone();
         self.finish_password_reset(email, &material, &master, new_password)
+    }
+
+    pub fn recover_with_authenticator(
+        &mut self,
+        verification_id: &str,
+        code: &str,
+        authenticator_code: &str,
+        new_password: &str,
+    ) -> Result<Value> {
+        check_password(new_password)?;
+        let email = text(&self.email)?.to_owned();
+        let master = self.master.clone();
+        let material = self.post_json("/me/security/recover-authenticator", json!({
+            "verification_id":verification_id,"code":code,"authenticator_code":authenticator_code,
+        }))?;
+        self.finish_password_reset(&email, &material, &master, new_password)
     }
 
     fn finish_password_reset(

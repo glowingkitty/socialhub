@@ -7,6 +7,7 @@
  */
 import { useEffect, useState, type FormEvent } from "react";
 import Modal from "#lib/Modal";
+import { Recover } from "#lib/backend/AccountGate";
 import { notify } from "#lib/demo";
 import { useStore } from "#lib/store";
 import type { AccountProtection, ReauthOptions, ReauthProof, SecurityBackend, SecurityDevice, SecurityPasskey } from "#lib/backend/types";
@@ -162,6 +163,7 @@ type Dialog =
   | { kind: "sign-out"; device: SecurityDevice }
   | { kind: "sign-out-others" }
   | { kind: "password" }
+  | { kind: "authenticator-reset"; email: string }
   | { kind: "backup-replace" }
   | { kind: "backup-codes"; codes: string[] }
   | { kind: "passkey-rename" | "passkey-remove"; key: SecurityPasskey; label: string }
@@ -266,6 +268,12 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
               notify(t("settings.securityPasskeyAdded"));
               await refresh();
             })}>{COPY.addPasskey}</button>
+            {mode === "account" && protection?.authenticatorEnrolled && protection.email ? (
+              <button type="button" className="button outline" disabled={busy}
+                onClick={() => setDialog({ kind: "authenticator-reset", email: protection.email! })}>
+                {t("onboarding.resetWithAuthenticator")}
+              </button>
+            ) : null}
           </div>
           {passkeys.length ? <ul className="security-devices">
             {passkeys.map((key, index) => {
@@ -371,6 +379,12 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
               await refresh();
             });
           }} />
+      ) : null}
+      {dialog?.kind === "authenticator-reset" ? (
+        <Modal className="privacy-dialog" aria-label={t("onboarding.resetWithAuthenticator")} onClose={() => setDialog(null)}>
+          <h2>{t("onboarding.resetWithAuthenticator")}</h2>
+          <Recover authenticatorOnly initialEmail={dialog.email} onBack={() => setDialog(null)} />
+        </Modal>
       ) : null}
       {dialog?.kind === "password" ? (
         <PasswordDialog onClose={() => setDialog(null)} onSave={(password) => {

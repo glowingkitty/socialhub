@@ -508,3 +508,39 @@ fn backup_code_requires_email_preserves_the_master_and_is_consumed_on_reset() {
         "email_code"
     );
 }
+
+#[test]
+fn email_and_totp_reset_the_password_on_a_device_that_holds_the_master() {
+    let s = System::configured(|settings| settings.allow_development_fixtures = false);
+    let mut owner = s.user("totp_reset", false);
+    let email = address(&owner);
+    let pending = owner.authenticator_start().unwrap();
+    let secret = pending["secret"].as_str().unwrap();
+    owner.authenticator_confirm(&totp(secret, -1)).unwrap();
+    let master = owner.master.clone();
+    let sent = owner
+        .post_json("/auth/recovery/email-code", json!({"email":email}))
+        .unwrap();
+    let id = sent["verification_id"].as_str().unwrap();
+    let code = mailbox_code(id);
+    let mut anon = s.client();
+    fail(
+        anon.post_json(
+            "/me/security/recover-authenticator",
+            json!({"verification_id":id,"code":code,"authenticator_code":totp(secret, 1)}),
+        ),
+        "authentication_required",
+    );
+    fail(
+        owner.recover_with_authenticator(id, &code, "invalid", "updated password via totp"),
+        "invalid_authenticator_code",
+    );
+    owner
+        .recover_with_authenticator(id, &code, &totp(secret, 1), "updated password via totp")
+        .unwrap();
+    assert_eq!(owner.master, master);
+    fail(
+        owner.recover_with_authenticator(id, &code, &totp(secret, 1), "a different new password"),
+        "invalid_verification",
+    );
+}
