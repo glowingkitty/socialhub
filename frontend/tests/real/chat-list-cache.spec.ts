@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { proofCaptions } from './proof';
-import { acceptProfileSheet, account, guestName, opened, openAccount, showToCamera, signUp, signedIn, type Account } from './backend';
+import { acceptProfileSheet, account, guestName, logIn, opened, openAccount, showToCamera, signUp, signedIn, type Account } from './backend';
 
 // Marco, 6 Dec 2026: Chats must never flash "no chats" and must show the list at once. The list
 // comes from this browser's encrypted cache (IndexedDB, non-extractable AES-GCM key) while the
@@ -181,18 +181,20 @@ test('the recovery key recommendation appears once after three sent messages @ph
   test.setTimeout(180_000);
   const a = account('recoverychat');
   const friendName = guestName('rkfriend');
+  const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const friend = await browser.newPage();
   const captions = proofCaptions(info);
   try {
     await page.addInitScript(() => localStorage.setItem("socialhub-test-protect-card", "1"));
-    await signUp(page, a);
-    await connectByQr(page, friend, friendName);
+    await signUp(desktop, a);
+    await connectByQr(desktop, friend, friendName);
     await friend.goto('/#chats');
     await friend.getByRole('button', { name: 'Start a new chat' }).click();
     await friend.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(a.username) }).click({ timeout: 30_000 });
     await friend.getByRole('textbox', { name: 'Message', exact: true }).fill('Hello there');
     await friend.getByRole('button', { name: 'Send', exact: true }).click();
 
+    await logIn(page, a);
     await reloadChats(page, a);
     await row(page, friendName).click();
     const card = page.getByRole('region', { name: 'Protect your chat history' });
@@ -221,5 +223,6 @@ test('the recovery key recommendation appears once after three sent messages @ph
   } finally {
     await captions.save();
     await friend.close();
+    await desktop.close();
   }
 });

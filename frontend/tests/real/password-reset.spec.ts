@@ -40,8 +40,10 @@ for (const totp of [false, true]) {
     await submit.click();
     await signedIn(reset, a);
     const updated = await openSettings(reset, "Security");
-    await expect(updated.getByText("Unused codes: 4")).toBeVisible();
+    const remaining = updated.getByText("Unused codes: 4");
+    await expect(remaining).toBeVisible();
     if (process.env.SOCIALHUB_EXPORT_PROOF === "1") {
+      await remaining.scrollIntoViewIfNeeded();
       await reset.screenshot({ path: info.outputPath("backup-code-used.png") });
     }
 
