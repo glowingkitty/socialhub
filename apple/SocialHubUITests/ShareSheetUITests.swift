@@ -64,8 +64,14 @@ final class ShareSheetUITests: XCTestCase {
         let recording = element(app, "share-voice-recording")
         XCTAssertTrue(recording.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["share-voice-cancel"].exists)
-        // At least a second recorded (the synthetic recording needs half a second to count).
-        let ticking = expectation(for: NSPredicate(format: "value CONTAINS %@", "0:01"), evaluatedWith: recording)
+        // XCTest can take longer than a second to read the timer. Accept any duration beyond the
+        // first second so the fixture has enough audio to send.
+        let hasRecordedAudio = NSPredicate { object, _ in
+            guard let timer = object as? XCUIElement, let value = timer.value as? String else { return false }
+            let parts = value.split(separator: ":").compactMap { Int($0) }
+            return parts.count == 2 && parts[0] * 60 + parts[1] >= 2
+        }
+        let ticking = expectation(for: hasRecordedAudio, evaluatedWith: recording)
         wait(for: [ticking], timeout: 10)
         snapshot(app, "share-sheet-voice-recording")
         activate(app.buttons["share-send"])
