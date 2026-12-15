@@ -426,6 +426,9 @@ async fn upload(
     body: Body,
 ) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
     let mut conn = s.pool.acquire().await?;
     let m = media(&mut conn, &id, false).await?;
     if m.owner_id != a.id {
@@ -480,6 +483,9 @@ async fn complete(
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
     let mut tx = s.pool.begin().await?;
     let m = media(&mut tx, &id, true).await?;
     if m.owner_id != a.id {

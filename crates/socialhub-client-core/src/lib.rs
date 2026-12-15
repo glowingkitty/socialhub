@@ -886,8 +886,11 @@ impl<T: Transport> Client<T> {
         )?;
         self.persist()?;
         if !self.is_anonymous() {
-            self.share_audiences()?;
+            self.state["audiences_due"] = json!(true);
+            self.persist()?;
+            let _ = self.share_audiences();
         }
+        let _ = self.sync_peer_cards();
         Ok(result)
     }
     pub fn grant_packet(&self, key: &Value, recipient: &Value, context: Value) -> Result<Value> {
@@ -920,8 +923,11 @@ impl<T: Transport> Client<T> {
         // Older journals only retained the pinned keys. Reload those rows once to recover names.
         let cached = connections["revision"].as_u64().filter(|_| {
             connections["rows"].as_object().is_some_and(|rows| {
-                rows.values()
-                    .all(|row| row["username"].is_string() && row.get("connected_at").is_some())
+                rows.values().all(|row| {
+                    row["username"].is_string()
+                        && row.get("connected_at").is_some()
+                        && row["anonymous"].is_boolean()
+                })
             })
         });
         let response = match cached {
@@ -942,7 +948,7 @@ impl<T: Transport> Client<T> {
             if row["active"] == false {
                 rows.remove(&id);
             } else {
-                let mut cached = json!({"username":peer["username"],"min_met_version":row["min_met_version"],"min_close_version":row["min_close_version"],"connected_at":row["connected_at"]});
+                let mut cached = json!({"username":peer["username"],"anonymous":peer["anonymous"] == true,"min_met_version":row["min_met_version"],"min_close_version":row["min_close_version"],"connected_at":row["connected_at"]});
                 // Public interests (docs/specs/interests.md); a change bumps the row's revision.
                 if peer["interests"].is_object() {
                     cached["interests"] = peer["interests"].clone();
@@ -973,8 +979,10 @@ impl<T: Transport> Client<T> {
                 .context("invalid_state")?
                 .remove("username");
             let interests = c.as_object_mut().and_then(|o| o.remove("interests"));
+            let anonymous = c.as_object_mut().and_then(|o| o.remove("anonymous"));
             c["peer"] = self.state["peers"][id].clone();
             c["peer"]["username"] = username.unwrap_or(Value::Null);
+            c["peer"]["anonymous"] = anonymous.unwrap_or(json!(false));
             if let Some(interests) = interests {
                 c["peer"]["interests"] = interests;
             }
@@ -1825,6 +1833,14 @@ impl<T: Transport> Client<T> {
                         self.persist()?;
                         bail!("media_open_changed");
                     }
+                    // Recheck the target before retrying against a newer sequence. The
+                    // competing event may already have supplied the transcript.
+                    if pending["body"]["control"]["kind"] == "voice_transcript" {
+                        self.state["groups"][&chat_id] = pending["next_state"].clone();
+                        self.state["outbox"] = Value::Null;
+                        self.persist()?;
+                        bail!("voice_transcript_changed");
+                    }
                     let info = self.get(&format!("/chats/{chat_id}"))?;
                     let message = &pending["request"]["packet"]["message"];
                     let expected_epoch = if pending["request"]["epoch"].is_null() {
@@ -2613,6 +2629,15 @@ impl<T: Transport> Client<T> {
         mut body: Value,
         hints: Value,
     ) -> Result<Value> {
+        ensure!(
+            !self.is_anonymous()
+                || (body["attachment"].is_null()
+                    && body["media"].is_null()
+                    && ["media", "still", "anim"]
+                        .iter()
+                        .all(|part| body["sticker"][part].is_null())),
+            "account_required"
+        );
         let chosen = self.next_message_id.take();
         if !self.state["outbox"].is_null() || !self.state["outbox_held"].is_null() {
             // A message that failed on the way (offline, a lost response) is still waiting:
@@ -2658,6 +2683,15 @@ impl<T: Transport> Client<T> {
                 target["media_expiry"]["status"] == "unopened",
                 "media_open_unavailable"
             );
+        }
+        if body["control"]["kind"] == "voice_transcript" {
+            ensure!(
+                synced["sequence"] == info["sequence"],
+                "voice_transcript_changed"
+            );
+            if let Some(transcript) = self.check_transcript_target(chat_id, &body)? {
+                return Ok(json!({"transcript": transcript, "duplicate": true}));
+            }
         }
         self.remember_chat_roles(chat_id, &info);
         let id = chosen.unwrap_or_else(uid);
@@ -2996,9 +3030,8 @@ pub const MAX_CHAT_FILE: u64 = 100 * 1024 * 1024;
 pub const MAX_WAVEFORM: usize = 128;
 /// Longest transcript sent with a voice message (made on the sender's device, encrypted with it).
 pub const MAX_TRANSCRIPT_CHARS: usize = 20_000;
-/// A voice message's optional transcript: `{text, lang?}`, made on the sender's device
-/// (docs/specs/voice-transcription.md "Voice messages"); it travels only inside the encrypted
-/// message, like the waveform.
+/// A voice message's optional transcript. It can arrive with the audio or be attached
+/// during projection from an encrypted companion. Browser transcripts carry a rough flag.
 fn transcript_ok(v: &Value) -> bool {
     v.is_null()
         || (v["text"]
@@ -3007,8 +3040,13 @@ fn transcript_ok(v: &Value) -> bool {
             && v["lang"].as_str().map_or(v["lang"].is_null(), |l| {
                 l.len() <= 16 && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
             })
-            && v.as_object()
-                .is_some_and(|o| o.keys().all(|k| k == "text" || k == "lang")))
+            && v.as_object().is_some_and(|o| {
+                o.iter().all(|(key, value)| match key.as_str() {
+                    "text" | "lang" => true,
+                    "rough" => value.is_boolean(),
+                    _ => false,
+                })
+            }))
 }
 /// A chat media item names this conversation's media and gives a plausible size. Photos and
 /// videos (`chat` objects with sizes) or a voice message / any file (`chat_file`, one object).
@@ -3167,11 +3205,13 @@ mod tests {
         assert!(transcript_ok(&Value::Null));
         assert!(transcript_ok(&json!({"text": "Bis gleich!", "lang": "de"})));
         assert!(transcript_ok(&json!({"text": "Hi"})));
+        assert!(transcript_ok(&json!({"text": "Hi", "rough": true})));
         assert!(!transcript_ok(
             &json!({"text": "x".repeat(MAX_TRANSCRIPT_CHARS + 1)})
         ));
         assert!(!transcript_ok(&json!({"text": "Hi", "lang": "de; drop"})));
         assert!(!transcript_ok(&json!({"text": "Hi", "audio": "…"})));
+        assert!(!transcript_ok(&json!({"text": "Hi", "rough": "yes"})));
         assert!(!transcript_ok(&json!({"lang": "de"})));
     }
     #[derive(Default)]

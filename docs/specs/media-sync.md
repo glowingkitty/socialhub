@@ -55,11 +55,11 @@ Defaults (Settings → Storage & data, each type separately for Wi-Fi and for mo
 Anything over **100 MB** waits for a tap, whatever the setting. A tile that wasn't downloaded shows
 its blurred preview, the size and a download button.
 
-**Unknown senders** (message requests and link chats with someone you haven't met or accepted):
+**Unknown senders** (message requests and profile-link chats where you haven’t indicated that you’ve met):
 text only, never any automatic download, whatever the settings. Their photos and videos show
 blurred (the blurred preview inside the encrypted message, never the file) with "Tap to download",
 voice messages and files show a download button. This closes the malicious-media path (a crafted
-file reaching a decoder without any tap). Accepting the request or meeting makes the chat known.
+file reaching a decoder without any tap). Sending a met request from the profile-link chat also makes its media eligible for your own auto-download settings while confirmation is pending.
 
 The policy is one pure function in the shared core (`media_policy`), used by web and Apple.
 
@@ -146,8 +146,7 @@ copies, and the message stays with "Not available on this device" and the reques
   stored a second time: on accounts it already lives in the core's journal, which the core encrypts
   under the account master key (`backend/core.worker.ts`). Every IndexedDB access is guarded; without
   IndexedDB the web works as before, loading from the server each time.
-- Videos, voice messages and files are never stored permanently: they load on tap, with an
-  in-memory cache for the session only.
+- Videos, voice messages and files use an in-memory cache for the session only. Eligible voice messages are fetched automatically, and can be transcribed locally.
 - Auto-download follows `media_policy` (network from `navigator.connection` where the browser offers
   it, else Wi-Fi). An item whose policy is "tap" shows its blurred preview with **"Tap to download"**
   (voice messages: a download button instead of play). The switches are kept per browser

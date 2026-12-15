@@ -343,6 +343,9 @@ impl<T: Transport> Client<T> {
             image["medium_edge"] = json!(edge);
         }
         self.store_private_image(image)?;
+        // Current contacts get the new manifests as soon as the checked image is saved.
+        // If a publish fails, the new card version keeps it due on the next sync.
+        let _ = self.sync_peer_cards();
         // The QR photo is cut from the medium size (larger than the QR photo; a legacy
         // picture's ≈480 px thumb is too).
         self.publish_qr_photo(Some(medium))?;
@@ -375,6 +378,7 @@ impl<T: Transport> Client<T> {
         self.private_picture_restored(&previous["check_id"])?;
         self.private_picture_retired(&r["retired"], &replaced)?;
         self.store_private_image(previous)?;
+        let _ = self.sync_peer_cards();
         self.sync_qr_photo()?;
         Ok(json!({"kind":"private","version":r["version"],"verified":r["verified"] == true}))
     }

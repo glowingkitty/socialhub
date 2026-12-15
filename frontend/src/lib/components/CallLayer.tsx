@@ -1,3 +1,5 @@
+import { useGuestAccount } from "#lib/backend/guest";
+import { t } from "#lib/i18n";
 /**
  * Mounts the current call (full screen or the incoming sheet) above every section, and the top
  * pill while it is minimised (CallPill.tsx). The demo gets the simulated engine unless the real backend installed its own.
@@ -44,6 +46,8 @@ export function ensureDemoCallEngine() {
 
 export default function CallLayer() {
   useStore();
+  const guest = useGuestAccount();
+  const signup = guest ? () => guest("signup", { reason: t("chats.attachLockedGuest") }) : undefined;
   useEffect(() => {
     ensureDemoCallEngine();
     const params = new URLSearchParams(location.search);
@@ -85,7 +89,7 @@ export default function CallLayer() {
         onMinimize={minimizeCall}
         onDismiss={dismissCall}
         onTranscribe={transcribeCall}
-        onLeaveMessage={() => void leaveMessage(call)}
+        onLeaveMessage={() => void leaveMessage(call, signup)}
       />
     );
   }
@@ -104,7 +108,7 @@ export default function CallLayer() {
       onTranscribe={transcribeCall}
       onMinimize={minimizeCall}
       onDismiss={dismissCall}
-      onLeaveMessage={() => void leaveMessage(call)}
+      onLeaveMessage={() => void leaveMessage(call, signup)}
     />
   );
 }

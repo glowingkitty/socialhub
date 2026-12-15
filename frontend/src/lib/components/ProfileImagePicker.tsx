@@ -107,7 +107,7 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
           {state.step === "rejected" && onCancel ? (
             <button type="button" className="button outline" onClick={onCancel} data-component="ProfileImagePicker">{t("common.cancel")}</button>
           ) : null}
-          {state.step === "done" ? (
+          {state.step === "done" && kind !== "private" ? (
             <button type="button" className="button outline" onClick={onRemove} aria-label={copy.remove} data-component="ProfileImagePicker">{t("common.remove")}</button>
           ) : null}
         </div>

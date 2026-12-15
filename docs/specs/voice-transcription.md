@@ -51,25 +51,18 @@ On Apple, Voz and WhisperKit exceed 30 MB. Request transcription from a received
   when the browser already has an on-device model available. Audio is never input to a summary
   model. Summary text and results stay in memory on the device, with no server requests or
   persistence for summarization.
-- The receiver's native device transcribes only as a fallback when a transcript is missing.
-- Web: under a received voice message without a transcript, "Transcribe here" with the note
-  "Rough, made in this browser. The app's is better." See "Web" below.
+- A participant device automatically transcribes eligible audio during chat sync or when the
+  message is opened and has no transcript. It publishes the result as an end-to-end encrypted MLS companion
+  associated with the original message ID and audio index. The first valid companion wins and is
+  projected into the original bubble. The shared transcript can feed the existing summary flow.
 
-### Web: rough transcripts in the browser (Marco, 7 Dec 2026)
-Decided after measuring Whistle (Cactus Compute, Apache-2.0) against the app's model on FLEURS:
-about twice the word errors (en 12.8 % vs 6.3 %, de 20.4 % vs 9.3 %), fast enough in a browser
-([speech-to-text-models.md "Whistle"](../reports/speech-to-text-models.md#whistle-for-the-web-app-measured-11-dec-2026)).
-- Only on request: "Transcribe here" under a received voice message without a transcript. Nothing
-  loads before that: then the worker, its WASM (`crates/socialhub-whistle`, 0.5 MB) and once the
-  model (16.9 MB, SHA-256 pinned, from SocialHub's own origin, kept in the Cache API and checked on
-  every load). The message shows "Transcribing…" throughout the download and transcription.
-- Audio is decoded and resampled to 16 kHz by the browser; samples and text never leave the device.
-  The reader's browser language is a hint when Whistle knows it (en, de, fr, es, it, nl, pl).
-- The result is saved like the app's fallback (end-to-end encrypted owner record) with `rough`:
-  every client shows a small "Rough transcript" under it, and a native app replaces it with its own
-  when it next shows that voice message (Apple: `TranscriptLookup.needsFallback`).
-- A beep or silence: "No speech found". A build without the transcriber (no WASM or model):
-  "Open the app to transcribe", as before.
+### Web: rough transcripts in the browser
+
+The sending browser starts Whistle after sending. A receiving browser can also transcribe missing
+audio once the chat’s auto-download policy allows it or the person downloads it. The model
+(16.9 MB) is loaded from SocialHub, hash-checked and cached. The browser decodes and resamples
+the audio locally. A Whistle result is marked as a rough transcript on every device. When no
+device can make one, the recording remains playable.
 
 ### Previews (Marco, 7 Dec 2026)
 - When the last message in a chat is a voice message (sent or received), the **chat list** shows
@@ -297,10 +290,8 @@ is implemented on web and Apple (status in D below). How Voz is wired and why:
   Sending shows the bubble at once ("Preparing…"); the upload waits for the transcription only
   while it runs and at most until **10 s after Stop**, then sends with or without it. An empty
   result is no transcript. No editing step. A recovered draft is transcribed when it comes back.
-- Receiver: `ensureTranscript` on appear of a received voice message without a transcript queues
-  it (one at a time, waiting for the model if needed), transcribes, and saves through the existing
-  encrypted owner record (`save_transcript`; guests on the device). Failures (expired audio,
-  silence) are not retried in the same launch.
+- A message without a transcript triggers `ensureTranscript` when eligible. The client queues
+  the local model and sends an encrypted chat companion with the first valid result.
 - Seam for the bubble (on `AppModel`, see `SpeechModelStore.swift`): `transcript(for:index:)`,
   `transcriptionModelState`, `ensureTranscript(for:index:)`.
 - UI tests use a fake engine behind `-SHTestTranscriber` (plus `-SHTestTranscriberDownloading`).

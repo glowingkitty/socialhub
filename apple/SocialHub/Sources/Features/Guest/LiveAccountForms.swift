@@ -89,6 +89,31 @@ private struct AccountError: View {
     }
 }
 
+/// Live strength feedback for signup, recovery and password changes.
+struct NewPasswordStrength: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let password: String
+    @State private var checked: (password: String, hint: String)?
+
+    var body: some View {
+        Text(password.isEmpty ? L10n.Onboarding.passwordStrengthShort : checked?.password == password ? checked?.hint ?? "" : "")
+            .font(.lexend(13.6)).foregroundStyle(theme.muted)
+            .accessibilityIdentifier("password-strength")
+            .task(id: password) {
+                guard !password.isEmpty, let live = model.guest.live else { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(120))
+                    let problem = try await live.newPasswordProblem(password)
+                    guard !Task.isCancelled else { return }
+                    checked = (password, problem ?? L10n.Onboarding.passwordStrengthReady)
+                } catch {
+                    return
+                }
+            }
+    }
+}
+
 struct LiveSignupForm: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -98,6 +123,7 @@ struct LiveSignupForm: View {
     @State private var code = ""
     @State private var username = ""
     @State private var password = ""
+    @State private var repeated = ""
     @State private var check: UsernameCheck?
     @State private var contactDiscovery = false
     @State private var busy = false
@@ -115,6 +141,8 @@ struct LiveSignupForm: View {
                     TextLink(title: L10n.Onboarding.changeEmailShort) {
                         verification = ""
                         code = ""
+                        password = ""
+                        repeated = ""
                         contactDiscovery = false
                         error = ""
                     }
@@ -122,6 +150,8 @@ struct LiveSignupForm: View {
                 .disabled(busy)
                 SignupUsernameField(name: $username, check: $check)
                 AccountField(label: L10n.Onboarding.password, text: $password, secure: true, identifier: "signup-password", kind: .newPassword)
+                NewPasswordStrength(password: password)
+                AccountField(label: L10n.Onboarding.confirmPassword, text: $repeated, secure: true, identifier: "signup-confirm-password", kind: .newPassword)
                 ContactDiscoveryConsent(enabled: contactDiscovery, disabled: busy) { contactDiscovery = $0 }
             }
             AccountError(text: error)
@@ -152,8 +182,8 @@ struct LiveSignupForm: View {
                 error = problem.isEmpty ? L10n.Errors.usernameTakenPickAnother : problem
                 return
             }
-            guard password.count >= 12 else {
-                error = L10n.Errors.passwordTooShort
+            guard password == repeated else {
+                error = L10n.Onboarding.passwordsDontMatch
                 return
             }
         }
@@ -166,9 +196,9 @@ struct LiveSignupForm: View {
                     verification = try await live.requestEmailCode(address)
                     code = ""
                 } else {
+                    if let problem = try await live.newPasswordProblem(password) { error = problem; return }
                     try await live.signUp(email: address, username: username,
                                           password: password, verificationId: verification, code: code, contactDiscovery: contactDiscovery)
-                    model.notify(L10n.Onboarding.accountReady)
                     done()
                 }
             } catch {
@@ -441,7 +471,8 @@ struct LiveRecoverForm: View {
                         AccountField(label: L10n.Onboarding.recoveryKeyOrBackupCode, text: $key, identifier: "recover-key", kind: .key)
                     }
                     AccountField(label: LoginCopy.newPassword, text: $password, secure: true, identifier: "recover-password", kind: .newPassword)
-                    AccountField(label: LoginCopy.repeatPassword, text: $repeated, secure: true, identifier: "recover-repeat", kind: .newPassword)
+                    NewPasswordStrength(password: password)
+                    AccountField(label: L10n.Onboarding.confirmPassword, text: $repeated, secure: true, identifier: "recover-repeat", kind: .newPassword)
                     let hasFactor = authenticatorOnly ? authenticatorCode.count == 6 : !key.trimmingCharacters(in: .whitespaces).isEmpty
                     let ready = code.count == 6 && hasFactor && !password.isEmpty
                     ProfileButton(title: LoginCopy.recover, kind: .primary, identifier: "recover-submit", fillsRow: true, action: { submit() })
@@ -478,8 +509,8 @@ struct LiveRecoverForm: View {
         let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
         if verification.isEmpty {
             guard LoginCopy.emailLooksValid(address) else { error = LoginCopy.invalidEmail; return }
-        } else if let problem = SecurityCopy.passwordProblem(password, repeated: repeated) {
-            error = problem
+        } else if password != repeated {
+            error = L10n.Onboarding.passwordsDontMatch
             return
         }
         busy = true
@@ -490,6 +521,7 @@ struct LiveRecoverForm: View {
                 if verification.isEmpty {
                     verification = try await live.recoverEmailCode(address)
                 } else {
+                    if let problem = try await live.newPasswordProblem(password) { error = problem; return }
                     if authenticatorOnly {
                         try await live.recoverWithAuthenticator(verificationId: verification, code: code,
                                                                  authenticatorCode: authenticatorCode, password: password)

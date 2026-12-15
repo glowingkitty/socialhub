@@ -10,7 +10,6 @@ import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-m
 import { fold, fromWire, normalizeTag, splitInterests, toWire } from "../interests";
 import { demo, emptyDraft, notify, personById, type ContactDraft } from "../demo";
 import { sharedFromWire, wireShared } from "../shared-item-wire";
-import { metAsked } from "../link-chats";
 import { circleContext } from "../circles";
 import { cityPoint } from "../places";
 import { setPhotoLoader } from "../photo-store";
@@ -70,6 +69,7 @@ export const session = observable({
    * "Use here" at the first step that opens the encrypted state. `passive`: this tab had it and
    * handed it over; it shows the full-screen "open in another tab" state.
    */
+  ownPrivateMissing: false,
   phase: "starting" as "starting" | "signed_out" | "guest" | "signed_in" | "elsewhere" | "passive" | "failed",
   status: null as CoreStatus | null,
   error: "",
@@ -183,6 +183,7 @@ function rememberPerson(person: CorePerson) {
     // A newer end-to-end username replaces the shown name (the generated avatar follows the key).
     const entry = demo.people.find((p) => p.id === id)!;
     if (person.anonymous !== undefined && !!entry.guest !== person.anonymous) entry.guest = person.anonymous || undefined;
+    if (person.username && entry.handle !== `@${person.username}`) entry.handle = `@${person.username}`;
     const interests = fromWire(person.interests);
     if (interests.join("\n") !== entry.interests.join("\n")) entry.interests = interests;
     const name = peerName(person);
@@ -245,6 +246,11 @@ export async function refreshConnections() {
     // The chooser puts the newest connections first (lib/chat-candidates.ts).
     const at = connectedAt.get(person.id);
     if (person.connectedAt !== at) person.connectedAt = at;
+  }
+  for (const chat of demo.conversations) {
+    if (!chat.group && !chat.request && chat.personIds[0]?.startsWith(AUTHOR_PREFIX)) {
+      chat.met = connections.has(chat.personIds[0]);
+    }
   }
   void refreshPeerImages();
   void refreshPeerBackgrounds();
@@ -522,6 +528,7 @@ async function syncOwnImages() {
   ]);
   if (generation !== ownPhotoGeneration || session.phase !== "signed_in" || session.status?.account?.id !== account
       || before[0] !== ownImages.private || before[1] !== ownImages.public) return;
+  session.ownPrivateMissing = !status.private && !status.pending;
   let pending = !!status.pending;
   if (!status.private) {
     setOwnImage("private", null);
@@ -666,6 +673,7 @@ function forgetProfileImages() {
   lastPeerImagePoll = 0;
   lastOwnImagePoll = 0;
   ownPrivatePending = false;
+  session.ownPrivateMissing = false;
   ownPrivateKey = null;
   ownPublicVersion = null;
   for (const t of [ownRetry, peerRetry]) if (t) clearTimeout(t);
@@ -716,6 +724,7 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
     if (generation !== ownPhotoGeneration || session.status?.account?.id !== account) throw new Error("403: account_required");
     const url = setOwnImage(kind, { bytes: new Uint8Array(smallBytes), ai: kind === "public" && !!r.ai, sizes: 3 });
     if (kind === "private") {
+      session.ownPrivateMissing = false;
       ownPrivatePending = false;
       ownPrivateKey = privateKey;
     } else ownPublicVersion = r.version ?? null;
@@ -1116,7 +1125,7 @@ type ChatMessage = {
   call_summary?: { call: string; bullets: string[]; model: "apple" | "offline" | "browser"; again?: boolean } | null;
   message_summary?: { target: string; part: string; text: string; model: "apple" | "offline" | "browser"; again?: boolean } | null;
   call_transcript?: { call?: string; media: "audio" | "video"; truncated?: boolean; rough?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
-  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; summary?: string[] | null; transcript?: { text?: string; lang?: string | null } | null }[];
+  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; thumbnail?: boolean; pages?: number | null; summary?: string[] | null; transcript?: { text?: string; lang?: string | null; rough?: boolean } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
 /** A received own-pack sticker: its artwork comes with the message (decrypted on demand). */
@@ -1238,11 +1247,17 @@ function refreshChats(): Promise<ChatRow[]> {
     const chats = withoutDeleting((await core<{ chats: ChatRow[] }>("chat_overview")).chats);
     const active = new Set(chats.map(({ id }) => id));
     const photos: ChatRecord[] = [];
+    let connectionsChanged = false;
     for (const row of chats) {
       // A chat whose details the core couldn't read inline loads on its own.
       const info = row.info ?? await chatInfo(row.id).catch(() => null);
       if (!info) continue;
       await applyChat(info, shownGroupPhoto(info) ?? null);
+      const peer = info.members.find((member) => personId(member.id) !== "me");
+      if (peer && typeof info.met === "boolean" &&
+          info.met !== !!demo.people.find((person) => person.id === personId(peer.id))?.connected) {
+        connectionsChanged = true;
+      }
       if (info.photo && groupPhotos.get(info.id)?.version !== (info.version ?? 0)) photos.push(info);
       else if (!info.photo && groupPhotos.has(info.id)) void groupPhoto(info);
     }
@@ -1253,6 +1268,7 @@ function refreshChats(): Promise<ChatRow[]> {
     // Request chats (lib/request-chats.ts) live on this device until the request is accepted.
     demo.conversations = demo.conversations.filter((chat) => active.has(chat.id) || chat.request);
     applyWaiting(chats);
+    if (connectionsChanged) await refreshConnections().catch(() => {});
     // A newer message than the preview shows (or none loaded yet): marked, and read below.
     const stale: [string, number][] = [];
     for (const { id, sequence = 0 } of chats) {
@@ -1402,7 +1418,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
         ...(m.waveform?.length ? { waveform: m.waveform } : {}), ...(m.size ? { size: m.size } : {}),
         ...(m.thumbnail ? { thumbnail: true } : {}), ...(m.pages ? { pages: m.pages } : {}),
         ...(m.summary?.length ? { summary: m.summary } : {}),
-        ...(m.transcript?.text ? { transcript: { text: m.transcript.text, ...(m.transcript.lang ? { lang: m.transcript.lang } : {}) } } : {}),
+        ...(m.transcript?.text ? { transcript: { text: m.transcript.text, ...(m.transcript.lang ? { lang: m.transcript.lang } : {}), ...(m.transcript.rough ? { rough: true } : {}) } } : {}),
       })),
     } : {}),
     ...(message.created_at ? { sentAt: message.created_at } : {}),
@@ -1481,6 +1497,9 @@ async function readChat(id: string) {
   if (messages.length !== known.length || messages.some((message, index) => JSON.stringify(known[index]) !== JSON.stringify(message))) {
     const fresh = messages.slice(known.length);
     chat.messages = [...messages, ...sending];
+    const received = fresh.filter((message) => message.authorId !== "me" &&
+      message.media?.some((item) => item.kind === "audio" && !item.transcript?.text));
+    if (received.length) void import("../voice-transcripts").then(({ transcribeIncoming }) => transcribeIncoming(chat, received)).catch(() => {});
     // A rename, photo, membership or role change: refresh the group's details.
     if (chat.group && fresh.some((message) => message.system)) await applyChat(await chatInfo(id)).catch(() => {});
   }
@@ -1925,8 +1944,7 @@ type CoreRequest = { id: string; sender?: CorePerson; peer?: CorePerson; name?: 
 function requestView(row: CoreRequest): PendingRequest {
   const person = row.sender ?? row.peer!;
   const name = row.intro?.name || row.name || peerName(person);
-  const id = personId(person.id);
-  rememberIdentityKey(id, person.signing_public_key);
+  const id = rememberPerson(person);
   const photo = row.intro?.photo ? `data:${row.intro.photo.mime};base64,${row.intro.photo.data}` : "";
   // Their private photo from the request, else one known already, else the generated avatar.
   const known = demo.people.find((entry) => entry.id === id);
@@ -1957,6 +1975,7 @@ async function messageRequestList(declined = false) {
   return { incoming: r.incoming.map(messageRequestView), outgoing: r.outgoing.map(messageRequestView) };
 }
 
+let displayedConnectionRevision: number | undefined;
 const socialSource = {
   async messageRequests() {
     if (session.phase !== "signed_in") return { incoming: [], outgoing: [] };
@@ -1979,7 +1998,7 @@ const socialSource = {
     };
   },
   async names() {
-    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace>; home_addresses?: Record<string, CorePlace>; private_image_versions?: Record<string, string>; contacts_changed?: boolean }>("peer_cards_sync");
+    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace>; home_addresses?: Record<string, CorePlace>; private_image_versions?: Record<string, string>; contacts_changed?: boolean; connection_revision?: number }>("peer_cards_sync");
     // A contact entry linked to a connection took the newer "where we met" from them.
     if (synced.contacts_changed) await refreshContacts();
     if (session.phase === "signed_in" && await core<boolean>("contact_invites_sync").catch(() => false)) {
@@ -2008,12 +2027,13 @@ const socialSource = {
     applyPeerHomes(synced.home_addresses ?? {});
     // Connections are shown by their private name; everyone else by their username.
     const names = { ...synced.names, ...synced.private_names };
-    const before = JSON.stringify(social.names);
-    if (JSON.stringify(names) !== before) {
-      social.names = names;
+    const namesChanged = JSON.stringify(names) !== JSON.stringify(social.names);
+    if (namesChanged || synced.connection_revision !== displayedConnectionRevision) {
+      if (namesChanged) social.names = names;
       await refreshConnections();
+      displayedConnectionRevision = synced.connection_revision;
       // Chat titles use the card names too (profile link chats).
-      void refreshChats().catch(() => {});
+      if (namesChanged) void refreshChats().catch(() => {});
     }
     return names;
   },
@@ -2044,7 +2064,7 @@ const socialSource = {
     if (isMuted(chat, new Date())) return null;
     const name = sender?.name ?? chat.title;
     return {
-      sender: chat.group ? `${name} in ${chat.title}` : name, text: messagePreview(message), own: message.authorId === "me",
+      sender: chat.group ? `${name} in ${chat.title}` : name, text: messagePreview(message), own: message.authorId === "me", sequence: message.sequence,
       avatar: chat.group ? groupAvatar(chat) : sender ? avatarSrc(sender) : undefined,
     };
   },
@@ -2090,10 +2110,6 @@ export async function syncNow() {
       void refreshReminders().catch(() => {});
       void refreshScheduledMessages().catch(() => {});
       void refreshChats().catch(() => {});
-      // "We've met in person" from a link chat waits for them to confirm: pick up the new
-      // connection so the chat's top goes away (link-chats.ts).
-      if (Object.keys(metAsked.of).some((id) => !demo.people.some((p) => p.id === id && p.connected)))
-        void refreshConnections().catch(() => {});
     }
     void lastSeenActivity().catch(() => {});
     const r = await core<CoreSyncResult>("contacts_sync");
@@ -2745,6 +2761,8 @@ const realBackend: Backend = {
   },
   requestConnection: async (id) => {
     await core("connection_request", { id: id.slice(AUTHOR_PREFIX.length) });
+    const { outgoing } = await socialSource.requests();
+    social.outgoing = outgoing;
   },
   setClose: async (id, close) => {
     await core("connection_close", { id: id.slice(AUTHOR_PREFIX.length), close });
@@ -2935,6 +2953,14 @@ const realBackend: Backend = {
       social.incoming = social.incoming.filter((request) => request.id !== id);
       await socialSource.names().catch(() => {});
       await refreshConnections();
+      await refreshChats();
+    },
+    async cancel(id) {
+      await core("connection_request_cancel", { id });
+      social.outgoing = social.outgoing.filter((request) => request.id !== id);
+    },
+    async remind(id) {
+      await core("connection_request_remind", { id });
     },
     async decline(id) {
       await core("connection_decline", { id });
@@ -3135,8 +3161,9 @@ const realBackend: Backend = {
         .map(([key, t]) => [key, { text: t.text!, ...(t.language ? { lang: t.language } : {}), ...(t.rough ? { rough: true } : {}) }]));
     },
     async saveVoiceTranscript(chat, message, index, transcript) {
-      if (session.phase !== "signed_in") throw new Error("signed_out");
+      if (!withCore()) throw new Error("signed_out");
       await core("chat_transcript_save", { id: chat, message, index, text: transcript.text, language: transcript.lang ?? null, rough: !!transcript.rough });
+      await readChat(chat);
     },
     mediaSync: {
       policy: (args) => core("media_policy", args),
@@ -3380,6 +3407,7 @@ export function startRealBackend() {
 }
 
 function resetStores() {
+  displayedConnectionRevision = undefined;
   scheduledMessages = [];
   feedRows = undefined;
   demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));

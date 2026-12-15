@@ -399,7 +399,7 @@ struct ProfilePictureSlotView: View {
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("profile-media-retry-\(kind.rawValue)")
             }
-            if state.isDone {
+            if state.isDone && kind != .private {
                 Button(action: onRemove) { SlotButton(title: ProfileImageCopy.remove) }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(ProfileMediaKind.pictureRemoveAccessibility(kind))

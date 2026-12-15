@@ -28,7 +28,7 @@ for (const totp of [false, true]) {
       await form.getByRole("button", { name: "Send code", exact: true }).click();
       await form.getByLabel("Code from the email").fill(await mailCode(a.email, after));
       await form.getByLabel("New password", { exact: true }).fill("a newly recovered password 2026");
-      await form.getByLabel("Repeat new password").fill("a newly recovered password 2026");
+      await form.getByLabel("Confirm password").fill("a newly recovered password 2026");
       return form;
     };
 

@@ -1,6 +1,6 @@
 import { mockPrivatePhotoChecker } from './profile-photo-fixture';
 import { expect, test, type Page } from '@playwright/test';
-import { acceptProfileSheet, account, cliDevice, guestName, opened, signUp, startSignUp, type Account, openAccount } from './backend';
+import { acceptProfileSheet, account, cliDevice, dismissPlanWelcomeWhenShown, guestName, opened, signUp, startSignUp, type Account, openAccount } from './backend';
 import { API_URL } from '../../playwright.real.config';
 
 // Profile images against the real server (WASM core). The E2B stack runs the server with mock
@@ -95,6 +95,9 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
   // Step 1: the private name with the private photo, checked once before it is saved.
   const first = page.getByRole('dialog', { name: 'Introduce yourself' });
   await expect(first).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(first).toBeVisible();
   await expect(first.getByText('Checked on this device, then end-to-end encrypted. Only people you’ve met can see it.')).toBeVisible();
   await first.getByRole('textbox', { name: 'Private name' }).fill(a.username);
 
@@ -121,6 +124,7 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
+  await dismissPlanWelcomeWhenShown(page);
 
   // The own avatar shows the private photo (decrypted on this device).
   const own = page.getByRole('button', { name: 'Your profile', exact: true });
@@ -191,53 +195,26 @@ test('a guest has no profile photo controls', async ({ page }) => {
   await expect(page.locator('.profile-image-picker')).toHaveCount(0);
 });
 
-test('without a photo a connection sees the generated avatar, then the private photo once it is set', async ({ page, browser }, info) => {
+test('a connected profile updates when its private photo is replaced', async ({ page, browser }, info) => {
   test.setTimeout(240_000);
   const a = account('genava');
   const b = account('genavb');
   await signUp(page, a);
-  // A's own avatar: generated from A's public signing key on A's device.
-  const own = page.getByRole('button', { name: 'Your profile', exact: true });
-  await expect(own.locator('img')).toHaveAttribute('src', GENERATED, { timeout: 30_000 });
-  const ownSrc = (await own.locator('img').getAttribute('src'))!;
-  await own.click();
-  await expect(page.getByRole('region', { name: 'Profile details' }).getByRole('img', { name: a.username })).toHaveAttribute('src', ownSrc);
-  await page.screenshot({ path: info.outputPath('own-generated-avatar.png') });
-
   const other = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {
     await signUp(other, b);
-    const bOwn = (await other.getByRole('button', { name: 'Your profile', exact: true }).locator('img').getAttribute('src'))!;
-    expect(bOwn).toMatch(GENERATED);
-    expect(bOwn, 'different keys draw different avatars').not.toBe(ownSrc);
     for (const person of [a, b]) {
       const cli = cliDevice();
       await cli.login(person.email);
       cli.run(['development-entitlement']);
     }
     await connect(page, other, a, b);
-    // B's device draws exactly the same picture from the same public key.
     await other.goto('/#people');
     const card = other.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first();
-    await expect(card.locator('img.portrait')).toHaveAttribute('src', ownSrc, { timeout: 60_000 });
+    await expect(card.locator('img.portrait')).toHaveAttribute('src', /^blob:/, { timeout: 60_000 });
     await card.click();
-    await expect(other.getByRole('region', { name: 'Profile details' }).getByRole('img', { name: a.username })).toHaveAttribute('src', ownSrc);
-    await other.screenshot({ path: info.outputPath('connection-sees-generated-avatar.png') });
-
-    // A sets a private photo: it replaces the generated avatar for A and for A's connection.
     await page.goto('/#people');
-    await page.getByRole('button', { name: 'Your profile', exact: true }).click();
     const details = page.getByRole('region', { name: 'Profile details' });
-    await details.getByRole('button', { name: 'Change profile pictures' }).click();
-    const edit = page.getByRole('dialog').filter({ has: page.getByRole('group', { name: 'Picture audience' }) });
-    await edit.getByRole('group', { name: 'Picture audience' }).getByRole('button', { name: 'Private', exact: true }).click();
-    await choose(page, edit, 'Choose a private photo', 'face');
-    await expect(edit.getByRole('button', { name: 'Remove private photo' })).toBeVisible({ timeout: 30_000 });
-    await edit.getByRole('button', { name: 'Close', exact: true }).first().click();
-    await expect(details.getByRole('img', { name: a.username })).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
-    // The top-bar button is hidden while the own profile is open; back on People it shows the photo.
-    await page.goto('/#people');
-    await expect(page.getByRole('button', { name: 'Your profile', exact: true }).locator('img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
 
     const peerPicture = other.getByRole('region', { name: 'Profile details' }).getByRole('img', { name: a.username });
     await expect(peerPicture).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
@@ -246,6 +223,7 @@ test('without a photo a connection sees the generated avatar, then the private p
     await page.getByRole('button', { name: 'Your profile', exact: true }).click();
     await details.getByRole('button', { name: 'Change profile pictures' }).click();
     const viewer = page.getByRole('dialog', { name: 'Profile pictures' });
+    await expect(viewer.getByRole('button', { name: 'Remove private photo' })).toHaveCount(0);
     await choose(page, viewer, 'Choose a private photo', 'face2');
     await expect(viewer.getByRole('status')).toContainText('Saved.', { timeout: 30_000 });
     await expect(peerPicture).toHaveAttribute('src', /^blob:/);

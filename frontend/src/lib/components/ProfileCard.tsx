@@ -51,6 +51,7 @@ export default function ProfileCard(props: Props) {
         data-pinch-open
         onClick={onOpen}
         aria-label={[t("profile.a11yViewProfile", { name: fullName }), person.avatarAi ? t("profile.a11yPictureAiSuffix") : "", backgroundAi ? t("profile.a11yBackgroundAiSuffix") : "", props.dummy ? t("profile.a11yDummySuffix") : ""].join("")}
+        aria-description={person.guest ? t("profile.guestTag") : undefined}
         data-node-id={"3:334"}
         className={[
           "profile-card card",
@@ -118,6 +119,7 @@ export default function ProfileCard(props: Props) {
         >
           {person.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
           <strong data-component="ProfileCard"><Highlight text={displayName} query={query} /></strong>
+          {person.guest && <span className="card-guest-status" data-component="ProfileCard">{t("profile.guestTag")}</span>}
         </div>
       </button>
     </>

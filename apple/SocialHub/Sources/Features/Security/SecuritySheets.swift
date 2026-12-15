@@ -194,7 +194,8 @@ struct ChangePasswordSheet: View {
         CompactSheet(label: SecurityCopy.changePassword, maxWidth: 480, onClose: { if !working { close() } }) {
             Text(SecurityCopy.changePassword).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             SecurityField(title: SecurityCopy.newPassword, text: $password, secure: true, identifier: "security-new-password")
-            SecurityField(title: SecurityCopy.repeatPassword, text: $repeated, secure: true, identifier: "security-repeat-password")
+            NewPasswordStrength(password: password)
+            SecurityField(title: L10n.Onboarding.confirmPassword, text: $repeated, secure: true, identifier: "security-repeat-password")
             if !error.isEmpty {
                 Text(error).font(.lexend(13.6, .semibold)).foregroundStyle(theme.accent)
                     .accessibilityIdentifier("security-sheet-error")
@@ -212,13 +213,25 @@ struct ChangePasswordSheet: View {
 
     private func save() {
         guard !working else { return }
-        if let problem = SecurityCopy.passwordProblem(password, repeated: repeated) { error = problem; return }
+        guard password == repeated else { error = L10n.Onboarding.passwordsDontMatch; return }
         working = true
         error = ""
         Task {
-            // Done, or "Confirm it’s you" replaced this sheet and runs the change after it.
-            if let message = await model.runSecurity(.changePassword(password)) { error = message }
-            working = false
+            defer { working = false }
+            do {
+                if let live = model.guest.live, let problem = try await live.newPasswordProblem(password) {
+                    error = problem
+                    return
+                }
+                if let problem = SecurityCopy.passwordProblem(password, repeated: repeated) {
+                    error = problem
+                    return
+                }
+                // A re-authentication prompt can replace this sheet and then rerun the change.
+                if let message = await model.runSecurity(.changePassword(password)) { error = message }
+            } catch {
+                self.error = SecurityCopy.friendly(error)
+            }
         }
     }
 }

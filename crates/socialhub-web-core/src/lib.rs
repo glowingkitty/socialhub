@@ -514,6 +514,7 @@ impl<T: Transport + Clone> Session<T> {
                 self.signed_in()?;
                 self.client.mutual_connections()
             }
+            "password_problem" => json!(socialhub_client_core::recovery::password_problem(arg(args, "password")?)),
             "username_check" => self.client.username_check(arg(args, "username")?)?,
             // Generated default avatar (docs/specs/generated-avatars.md): `{"key":<base64 signing
             // public key>}` or `{"person_id"}` for a person without a known key. No I/O.
@@ -1056,6 +1057,15 @@ impl<T: Transport + Clone> Session<T> {
                 let path = format!("/connections/{}/acceptance-notice/seen", arg(args, "id")?);
                 let receipt = self.authed(|c| c.post_json(&path, json!({})))?;
                 receipt["claimed"].clone()
+            }
+            "connection_request_cancel" | "connection_request_remind" => {
+                let id = arg(args, "id")?;
+                ensure!(id.len() <= 64 && id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_'), "invalid_request");
+                self.authed(|c| if op == "connection_request_cancel" {
+                    c.call("DELETE", &format!("/connections/requests/{id}"), None, BTreeMap::new())
+                } else {
+                    c.post_json(&format!("/connections/requests/{id}/remind"), json!({}))
+                })?
             }
             "connection_decline" => self.authed(|c| c.decline_connection(arg(args, "id")?))?,
             // Invite links and silent rejects (docs/specs/invite-links.md).
@@ -1702,9 +1712,7 @@ impl<T: Transport + Clone> Session<T> {
             // Photos and videos (docs/specs/chat-media.md): `media` lists `{handle, kind, width,
             // height, duration?, blur?, filename?}`; each handle was uploaded with `media_begin`
             // (`chat`) and got its `media_preview`/`media_feed`/`media_poster` sizes.
-            // Voice message transcripts the receiver made on their own device (docs/specs/
-            // chat-files.md; `rough`: the web's in-browser model, voice-transcription.md "Web"),
-            // saved end-to-end encrypted for the account.
+            // Voice transcripts shared with the chat using an encrypted companion event.
             "chat_transcripts" => self.authed(|c| c.transcripts(arg(args, "id")?))?,
             "chat_transcript_save" => {
                 let index = args["index"].as_u64().context("invalid_transcript")? as usize;
@@ -2436,7 +2444,7 @@ impl<T: Transport + Clone> Session<T> {
                 let medium = socialhub_client_core::decoded(&args["medium"])?;
                 // `same_picture`: Reposition, the same picture in a new crop (no past picture,
                 // likes kept; docs/specs/profile-picture-history.md).
-                let result = if args["same_picture"] == true {
+                if args["same_picture"] == true {
                     self.authed(|client| client.reposition_private_profile_image_checked(
                         &small, &medium, large, args.get("evidence"),
                     ))?
@@ -2444,9 +2452,7 @@ impl<T: Transport + Clone> Session<T> {
                     self.authed(|client| client.set_private_profile_image_after_check(
                         &small, &medium, large, args.get("evidence"),
                     ))?
-                };
-                let _ = self.authed(|client| client.sync_peer_cards());
-                result
+                }
             }
             "private_photo_attest_challenge" => {
                 let key = arg(args, "key_id")?.to_owned();
@@ -2509,7 +2515,6 @@ impl<T: Transport + Clone> Session<T> {
             }
             "profile_image_restore_previous" => {
                 let r = self.authed(|c| c.restore_previous_profile_image())?;
-                let _ = self.authed(|c| c.sync_peer_cards());
                 self.client.persist()?;
                 r
             }

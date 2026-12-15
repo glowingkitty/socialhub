@@ -61,7 +61,16 @@ final class GuestSession {
     /// "Export my data" or "Delete account" from the settings menu (Features/Privacy).
     var privacySheet: PrivacySheetKind?
     /// The compact account sheet (signup) opened from a guest-only action.
-    var signupOpen = false
+    var signupOpen = false {
+        didSet { if !signupOpen { signupReason = nil } }
+    }
+    var signupReason: String?
+
+    func signupForChatFiles() {
+        signupTab = "Sign up" // i18n-ignore: tab id
+        signupReason = L10n.Chats.attachLockedGuest
+        signupOpen = true
+    }
     /// The account login route presented over the local profile draft.
     var profileLoginOpen = false
 

@@ -16,6 +16,7 @@ import SocialHubKit
 
 /// Over the whole app (SocialHubApp): the upgrade sheet and the welcome note.
 struct PlanSheetsLayer: View {
+    let signupInProgress: Bool
     private var store: PlanStore { PlanStore.shared }
 
     var body: some View {
@@ -24,7 +25,7 @@ struct PlanSheetsLayer: View {
                 UpgradeSheet(reason: reason, close: { withAnimation(Motion.fade) { PlanStore.shared.upgrade = nil } })
                     .id(reason.title)
                     .transition(.opacity)
-            } else if store.showsWelcome {
+            } else if store.showsWelcome && !signupInProgress {
                 BillingWelcomeNote(close: { withAnimation(Motion.fade) { PlanStore.shared.dismissWelcome() } })
                     .transition(.opacity)
             }

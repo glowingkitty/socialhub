@@ -3,9 +3,10 @@
 // a password change and a new recovery key right after sign-up need no extra confirmation.
 import { test, expect } from '@playwright/test';
 import { openSettings } from '../settings';
-import { account, enrollAuthenticator, logIn, signUp, signedInMarker } from './backend';
+import { account, enrollAuthenticator, logIn, mailCode, openGuestLogin, opened, signUp, signedInMarker } from './backend';
 
 test('the device list, signing out another browser, and credential changes', async ({ browser }) => {
+  test.setTimeout(240_000);
   const a = account('secdev');
   const one = await (await browser.newContext()).newPage();
   const two = await (await browser.newContext()).newPage();
@@ -40,8 +41,13 @@ test('the device list, signing out another browser, and credential changes', asy
   menu = await openSettings(one, 'Security');
   await menu.getByRole('button', { name: 'Change password' }).click();
   const password = one.getByRole('dialog', { name: 'Change password' });
+  await password.getByLabel('New password', { exact: true }).fill('Password123!');
+  await password.getByLabel('Confirm password', { exact: true }).fill('Password123!');
+  await expect(password.getByRole('status')).toContainText('This password is too common');
+  await password.getByRole('button', { name: 'Change password' }).click();
+  await expect(password.getByRole('alert')).toContainText('This password is too common');
   await password.getByLabel('New password', { exact: true }).fill('a much longer password 2026');
-  await password.getByLabel('Repeat new password').fill('a much longer password 2026');
+  await password.getByLabel('Confirm password', { exact: true }).fill('a much longer password 2026');
   await password.getByRole('button', { name: 'Change password' }).click();
   await expect(one.locator('.toast').filter({ hasText: 'Password changed.' })).toBeVisible();
   await menu.getByRole('button', { name: 'Create a recovery key' }).click();
@@ -53,6 +59,37 @@ test('the device list, signing out another browser, and credential changes', asy
   await key.getByLabel('Type the last 4 characters of the key').fill(text.slice(-4).toLowerCase());
   await key.getByRole('button', { name: 'Done' }).click();
   await expect(menu.getByText('You have a recovery key.')).toBeVisible();
+
+  // The recovery form applies the same checks before consuming the recovery key.
+  const recovery = await browser.newPage();
+  try {
+    await recovery.goto('/#people');
+    await opened(recovery);
+    await openGuestLogin(recovery);
+    await recovery.getByRole('button', { name: 'Forgot your password?' }).click();
+    const form = recovery.getByRole('form', { name: 'Recover your account' });
+    await form.getByLabel('Email').fill(a.email);
+    const requested = Date.now();
+    await form.getByRole('button', { name: 'Send code' }).click();
+    await form.getByLabel('Code from the email').fill(await mailCode(a.email, requested));
+    await form.getByLabel('Recovery key or backup code', { exact: true }).fill(text);
+    await form.getByLabel('New password', { exact: true }).fill('Password123!');
+    await form.getByLabel('Confirm password', { exact: true }).fill('Correct the mismatch');
+    await form.getByRole('button', { name: 'Recover account' }).click();
+    await expect(form.getByRole('alert')).toContainText('The passwords don’t match.');
+    await form.getByLabel('Confirm password', { exact: true }).fill('Password123!');
+    await form.getByRole('button', { name: 'Recover account' }).click();
+    await expect(form.getByRole('alert')).toContainText('This password is too common');
+    await form.getByLabel('New password', { exact: true }).fill('Morning ferries cross in pairs');
+    await form.getByLabel('Confirm password', { exact: true }).fill('Morning ferries cross in pairs');
+    await form.getByRole('button', { name: 'Recover account' }).click();
+    await expect(recovery.getByText('You’re back in. Your old recovery key no longer works. Save the new one now.')).toBeVisible();
+    const newKey = (await recovery.getByLabel('Recovery key', { exact: true }).textContent())!;
+    expect(newKey).not.toBe(text);
+    await recovery.getByLabel('Type the last 4 characters of the key').fill(newKey.slice(-4));
+    await recovery.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(signedInMarker(recovery)).toHaveCount(1);
+  } finally { await recovery.close(); }
 });
 
 test('app lock with the core PIN check', async ({ page }) => {

@@ -40,7 +40,7 @@ struct ProfileCardButton: View {
             .accessibilityLabel(L10n.People.a11yViewProfile(name: person.name) + (person.avatarAi == true ? ProfileImageCopy.cardAiSuffix : "")
                                 + (ProfileBackgrounds.shown(for: person)?.ai == true ? ProfileImageCopy.cardBackgroundAiSuffix : "")
                                 + (dummy ? L10n.People.a11yDummySuffix : ""))
-            .accessibilityValue(PersonPhotoState.value(id: person.id, avatar: person.avatar))
+            .accessibilityValue(person.guest == true ? L10n.Profile.guestTag : PersonPhotoState.value(id: person.id, avatar: person.avatar))
             .accessibilityIdentifier("person-\(person.id)")
     }
 }
@@ -139,6 +139,10 @@ struct ProfileCardFace: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .shadow(color: .black, radius: 1.5, x: 0, y: 1)
+                if person.guest == true {
+                    Text(L10n.Profile.guestTag).font(.lexend(12)).foregroundStyle(.white)
+                        .shadow(color: .black, radius: 1.5, x: 0, y: 1)
+                }
             }
             .padding(inset)
             .frame(maxWidth: .infinity, alignment: .bottomLeading)

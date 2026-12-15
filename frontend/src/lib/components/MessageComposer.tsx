@@ -73,6 +73,7 @@ interface Props {
   disabled?: boolean;
   /** Files are for accounts only: the attach button stays visible but disabled, with this hint. */
   attachLockedReason?: string;
+  onLockedAttachment?: () => void;
   /**
    * A recorded voice message (docs/specs/chat-files.md): the microphone button records, Pause
    * lets the user play the recording, and Send sends it. Voice messages count as files (accounts only).
@@ -123,7 +124,7 @@ interface Attachment {
 export default function MessageComposer(props: Props) {
   useStore();
   useLanguage();
-  const { onSend, onSendFile, onSticker, disabled = false, attachLockedReason, prepareMedia, onSendVoice, voiceChat } = props;
+  const { onSend, onSendFile, onSticker, disabled = false, attachLockedReason, onLockedAttachment, prepareMedia, onSendVoice, voiceChat } = props;
   const voices = useVoice();
   const voiceChatId = voiceChat?.id;
   const livePreview = voiceChatId ? voices.previews[voiceChatId] : undefined;
@@ -152,6 +153,10 @@ export default function MessageComposer(props: Props) {
     attachHint.current = true;
     if (hintTimer.current) clearTimeout(hintTimer.current);
     hintTimer.current = seconds ? setTimeout(() => { attachHint.current = false; hintTimer.current = null; }, seconds * 1000) : null;
+  }
+  function openLockedAttachment() {
+    if (onLockedAttachment) onLockedAttachment();
+    else showHint();
   }
   function hideHint() {
     if (hintTimer.current) clearTimeout(hintTimer.current);
@@ -303,7 +308,7 @@ export default function MessageComposer(props: Props) {
   // ---- voice messages (recorded at app level: voice-session.ts; the gesture: voice-hold.ts) ----
   /** Keyboard and assistive technology: the microphone starts a hands-free (locked) recording. */
   function record() {
-    if (attachLockedReason) { showHint(); return; }
+    if (attachLockedReason) { openLockedAttachment(); return; }
     if (voice || !voiceChat) return;
     if (panelRef.current) closePanel(false);
     setSecondaryPanel(null);
@@ -334,7 +339,7 @@ export default function MessageComposer(props: Props) {
   useEffect(() => () => { holdGesture.current?.stop(); if (micHintTimer.current) clearTimeout(micHintTimer.current); }, []);
   function holdStart(event: React.PointerEvent<HTMLButtonElement>) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    if (attachLockedReason) { showHint(); return; }
+    if (attachLockedReason) return;
     if (disabled || sendingRef.current || voice || !voiceChat || holdGesture.current) return;
     event.preventDefault();
     micPointerClick.current = true;
@@ -428,7 +433,10 @@ export default function MessageComposer(props: Props) {
   useEffect(() => (voiceChatId ? showingChat(voiceChatId) : undefined), [voiceChatId]);
   useEffect(() => {
     const pending = voiceChatId ? takeVideoMessage(voiceChatId) : null;
-    if (pending) setCallVideo({ stream: pending.stream });
+    if (pending && attachLockedReason) {
+      pending.stream?.getTracks().forEach((track) => track.stop());
+      onLockedAttachment?.();
+    } else if (pending) setCallVideo({ stream: pending.stream });
   }, [voiceChatId, videoMessage.pending]);
 
   function update(id: string, change: Partial<Attachment>) {
@@ -657,8 +665,8 @@ export default function MessageComposer(props: Props) {
   const pollReady = poll.questions.every(({ prompt, options }) =>
     prompt.trim() && options.length >= 2 && options.every((option) => option.trim()));
   const chatActions: ComposerAction[] = [
-    { icon: "file", label: t("composer.addAttachment"), unavailable: !!attachLockedReason, run: () => {
-      if (attachLockedReason) showHint(); else fileInputRef.current?.click();
+    { icon: "file", label: t("composer.addAttachment"), unavailable: !!attachLockedReason && !onLockedAttachment, run: () => {
+      if (attachLockedReason) openLockedAttachment(); else fileInputRef.current?.click();
     } },
     ...(props.onSharePlace ? [
       { icon: "location" as const, label: t("chats.sharePlace"), run: () => { setSharedPlace(null); setSecondaryPanel("location"); } },
@@ -981,13 +989,13 @@ export default function MessageComposer(props: Props) {
             )}
           </button>
         </div>
-          {onSendFile && cameraKind !== "none" && !voice && !hasContent ? (
+          {onSendFile && (cameraKind !== "none" || onLockedAttachment) && !voice && !hasContent ? (
             <button type="button" className="camera composer-circle" aria-label={t("chats.a11yTakePhotoVideo")}
-              aria-disabled={attachLockedReason ? true : undefined}
+              aria-disabled={attachLockedReason && !onLockedAttachment ? true : undefined}
               aria-describedby={attachLockedReason ? "composer-attach-hint" : undefined}
               {...hintHover}
               onClick={() => {
-                if (attachLockedReason) { showHint(); return; }
+                if (attachLockedReason) { openLockedAttachment(); return; }
                 if (panelRef.current) closePanel(false);
                 setSecondaryPanel(null);
                 if (cameraKind === "camera") setCameraOpen(true);
@@ -1003,13 +1011,13 @@ export default function MessageComposer(props: Props) {
           ) : null}
           {onSendVoice && (holding || (!voice && !hasContent)) ? (
             <button type="button" className="mic composer-circle" aria-label={t("chats.a11yRecordVoice")}
-              aria-disabled={attachLockedReason ? true : undefined}
+              aria-disabled={attachLockedReason && !onLockedAttachment ? true : undefined}
               aria-describedby={attachLockedReason ? "composer-attach-hint" : micHint ? "composer-mic-hint" : undefined}
               {...hintHover}
               onPointerDown={holdStart}
               onContextMenu={(event) => event.preventDefault()}
               // Keyboard and screen readers (a click without a pointer press) record hands-free.
-              onClick={(event) => { if (event.detail === 0) record(); }}
+              onClick={(event) => { if (attachLockedReason || event.detail === 0) record(); }}
               disabled={disabled || sendingRef.current}
               data-component="MessageComposer">
               <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -1094,7 +1102,9 @@ export default function MessageComposer(props: Props) {
                 onOwnSticker={
                   onSticker
                     ? (picked) => {
-                        if (!disabled) onSticker(ownMessageSticker(picked));
+                        if (disabled) return;
+                        if (attachLockedReason) openLockedAttachment();
+                        else onSticker(ownMessageSticker(picked));
                       }
                     : undefined
                 }

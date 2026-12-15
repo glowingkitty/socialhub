@@ -132,6 +132,7 @@ public enum CoreErrors {
         ("passkey_setup_incomplete", L10n.Errors.passkeySetupIncomplete),
         ("passkey_unknown", L10n.Errors.passkeyUnknown),
         ("passkey_verification_failed", L10n.Errors.passkeyVerificationFailed),
+        ("password_too_common", L10n.Onboarding.passwordStrengthCommon),
         ("password_too_short", L10n.Errors.passwordTooShort),
         ("password_too_long", L10n.Errors.passwordTooLong),
         ("invalid_migration_code", L10n.Errors.invalidMigrationCode),

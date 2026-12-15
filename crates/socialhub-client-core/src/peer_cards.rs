@@ -621,7 +621,11 @@ impl<T: Transport> Client<T> {
             contacts_changed = self.contacts()["pending"] != before;
         }
         self.persist()?;
-        let mut out = json!({"names":self.peer_names(),"mutuals":self.mutual_connections()});
+        let mut out = json!({
+            "names": self.peer_names(),
+            "mutuals": self.mutual_connections(),
+            "connection_revision": self.state["connections"]["revision"],
+        });
         if contacts_changed {
             out["contacts_changed"] = json!(true);
         }

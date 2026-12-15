@@ -1,3 +1,5 @@
+import { observable } from "./store";
+
 /**
  * The signup steps in order, defined only here (owner, 30 Nov 2026). Web `AccountGate.tsx` and
  * the Apple app (`SignupSteps.swift` in SocialHubKit) follow this list.
@@ -6,7 +8,7 @@
  *   the password; "Create account" turns the guest identity into an account and keeps its data,
  *   including the private name entered as a guest.
  * - `private`: the private name (prefilled from the guest phase, editable, required) and the
- *   optional private photo (face and AI checks).
+ *   required private photo (face and AI checks).
  * - `public`: the optional public photo (AI check).
  * - `background`: the optional private and public profile backgrounds (same checks, no face).
  * - `interests`: optional interests.
@@ -20,6 +22,7 @@ export const SIGNUP_STEPS = ["account", "private", "public", "background", "inte
 export type SignupStepId = (typeof SIGNUP_STEPS)[number];
 /** The steps shown after "Create account", in the dialog that follows it. */
 export type ProfileStepId = Exclude<SignupStepId, "account">;
+export const signupPhotos = observable({ step: null as ProfileStepId | null });
 
 /** The step after `id`, or null when signup is finished. */
 export function nextSignupStep(id: SignupStepId): ProfileStepId | null {

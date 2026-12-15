@@ -44,6 +44,10 @@ interface Props {
   pending?: boolean;
   onFollow?: () => void;
   onMessage?: () => void;
+  onCall?: () => void;
+  onConfirmMet?: () => void;
+  onDeferMet?: () => void;
+  onRemindMet?: () => void;
   /** A short label under the name, e.g. "Guest" (someone without an account). */
   tag?: string;
   /** Rough last seen (docs/specs/last-seen.md): "Active today"… for someone met in person. */
@@ -296,6 +300,25 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
   );
 }
 
+function PendingMetMenu({ name, onRemind, onCancel }: { name: string; onRemind?: () => void; onCancel?: () => void }) {
+  const waiting = t("chats.waitingConfirm", { name });
+  return (
+    <details className="pending-met" data-component="ProfileHeader">
+      <summary className="button outline">{waiting}</summary>
+      <div className="pending-met-actions">
+        {onRemind && <button className="button outline" type="button" onClick={(event) => {
+          event.currentTarget.closest("details")?.removeAttribute("open");
+          onRemind();
+        }}>{t("profile.remindMet")}</button>}
+        <button className="button outline" type="button" onClick={(event) => {
+          event.currentTarget.closest("details")?.removeAttribute("open");
+          onCancel?.();
+        }}>{t("common.cancel")}</button>
+      </div>
+    </details>
+  );
+}
+
 /** A small confirmation sheet (bottom sheet on phones, a compact dialog on desktop). */
 export function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, onCancel }: { title: string; body: string; confirm: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }) {
   return (
@@ -489,12 +512,20 @@ export default function ProfileHeader(props: Props) {
               {icons.message}
               <span data-component="ProfileHeader">{pendingMessage ? t("profile.requestSent") : messageLabel ?? t("profile.message")}</span>
             </button> : null}
+            {met && props.onCall ? <SideAction label={t("profile.callPerson")} onClick={props.onCall}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <path d="M5 3h4l2 5-2 2c1 3 2 4 5 5l2-2 5 2v4c0 1-1 2-2 2C10 20 4 14 3 5c0-1 1-2 2-2z"/>
+              </svg>
+            </SideAction> : null}
             {met ? (
               <RelationMenu relation={relation} onRelation={onRelation} onRemove={() => setSheet("remove")} />
+            ) : props.onConfirmMet ? (
+              <div className="pending-met-actions" data-component="ProfileHeader">
+                <button className="button primary" type="button" onClick={props.onConfirmMet}>{t("profile.confirmMet")}</button>
+                <button className="button outline" type="button" onClick={props.onDeferMet}>{t("profile.notNow")}</button>
+              </div>
             ) : pending ? (
-              <SideAction label={t("profile.requestSent")} onClick={onWithdraw} title={t("profile.a11yRequestSent", { name: first })}>
-                {icons.pending}
-              </SideAction>
+              <PendingMetMenu name={first} onRemind={props.onRemindMet} onCancel={onWithdraw} />
             ) : hideMeet ? null : (
               <SideAction label={t("profile.weMet")} onClick={() => setSheet("meet")}>
                 {icons.met}

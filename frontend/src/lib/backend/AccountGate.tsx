@@ -8,11 +8,12 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "qrcode";
 import Modal from "../Modal";
 import { GuestAccount, type GuestAccountTab, type OpenGuestAccount } from "./guest";
-import { observable, useStore } from "../store";
+import { useStore } from "../store";
 import { ContactImportFlow } from "../pages/SignalImportPage";
 import ProfilePhotosStep from "../components/ProfilePhotosStep";
 import ProfileBackgroundsEditor from "../components/ProfileBackgroundsEditor";
 import ProfileInterestsStep from "../components/ProfileInterestsStep";
+import PasswordStrength, { passwordProblem } from "../components/PasswordStrength";
 import ContactDiscoveryConsent from "../components/ContactDiscoveryConsent";
 import { privateNameProblem } from "../components/PrivateNameField";
 import { backend } from ".";
@@ -22,7 +23,7 @@ import { notify } from "../demo";
 import { adoptStatus, answerUseHere, claimDevice, core, deviceLock, enrollPasskey, parsePairLink, passkeyLogin, recoverUsingPasskey, refreshConnections, refreshFeed, session, signOut, syncNow, useHere } from "./real";
 import type { CoreConnection, CorePerson, CoreStatus } from "./types";
 import { dismissLocalProfile, localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
-import { nextSignupStep, signupProgress, type ProfileStepId } from "../signup-steps";
+import { nextSignupStep, signupPhotos, signupProgress } from "../signup-steps";
 import { accountSheet } from "./account-sheet";
 import { ReauthDialog } from "../components/SecuritySettings";
 import { ProtectAccountDialog, RecoveryKeySave } from "../components/AccountProtection";
@@ -32,8 +33,6 @@ import type { PlainMessageKey } from "./errors";
 import { formatTime } from "#lib/i18n/format";
 import "./AccountGate.css";
 
-/** The steps right after "Create account", in the order of lib/signup-steps.ts. */
-const signupPhotos = observable({ step: null as ProfileStepId | null });
 
 type UsernameCheck = { valid: boolean; available: boolean; suggestions: string[] };
 /**
@@ -90,6 +89,7 @@ const ACCOUNT_ERRORS: Record<string, PlainMessageKey> = {
   passkey_unknown: "errors.passkeyUnknown",
   passkey_verification_failed: "errors.passkeyVerificationFailed",
   password_too_short: "errors.passwordTooShort",
+  password_too_common: "onboarding.passwordStrengthCommon",
   password_too_long: "errors.passwordTooLong",
   invalid_migration_code: "errors.invalidMigrationCode",
   invalid_credentials: "errors.invalidCredentials",
@@ -264,9 +264,10 @@ export function Recover({ initialEmail, onBack, authenticatorOnly = false }: {
       void run(async () => setVerification((await core<{ verification_id: string }>("recover_email_code", { email: email.trim() })).verification_id));
       return;
     }
-    if (password.length < 12) return setError(t("errors.passwordTooShort"));
     if (password !== repeat) return setError(t("onboarding.passwordsDontMatch"));
     void run(async () => {
+      const problem = await passwordProblem(password);
+      if (problem) return setError(problem);
       if (authenticatorOnly) {
         const status = await core<CoreStatus>("recover_authenticator", {
           verification_id: verification, code: code.trim(), authenticator_code: authenticator.trim(), password,
@@ -284,9 +285,12 @@ export function Recover({ initialEmail, onBack, authenticatorOnly = false }: {
     });
   }
   function usePasskey() {
-    if (password.length < 12) return setError(t("errors.passwordTooShort"));
     if (password !== repeat) return setError(t("onboarding.passwordsDontMatch"));
-    void run(() => recoverUsingPasskey(email.trim(), verification, code.trim(), password));
+    void run(async () => {
+      const problem = await passwordProblem(password);
+      if (problem) return setError(problem);
+      await recoverUsingPasskey(email.trim(), verification, code.trim(), password);
+    });
   }
   return (
     <form className="ag-form" onSubmit={submit} aria-label={t(authenticatorOnly ? "onboarding.resetWithAuthenticator" : "onboarding.recoverTitle")} noValidate>
@@ -304,7 +308,8 @@ export function Recover({ initialEmail, onBack, authenticatorOnly = false }: {
             spellCheck={false} required value={key} onChange={(event) => setKey(event.target.value)} />}
 
         <Field label={t("onboarding.newPassword")} type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
-        <Field label={t("onboarding.repeatNewPassword")} type="password" autoComplete="new-password" required value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+        <PasswordStrength password={password} />
+        <Field label={t("onboarding.confirmPassword")} type="password" autoComplete="new-password" required value={repeat} onChange={(e) => setRepeat(e.target.value)} />
         <button className="button primary" disabled={busy || code.length !== 6 || (authenticatorOnly ? authenticator.length !== 6 : !key.trim()) || !password}>{t("onboarding.recoverAccount")}</button>
         {!authenticatorOnly && typeof PublicKeyCredential !== "undefined" ? (
           <button type="button" className="button outline" disabled={busy || code.length !== 6 || !password} onClick={usePasskey}>{t("onboarding.recoverWithPasskey")}</button>
@@ -330,6 +335,7 @@ function SignUp() {
   const [code, setCode] = useState("");
   const [username, setUsername] = useState(localProfile.username);
   const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
   const [contactDiscovery, setContactDiscovery] = useState(false);
   const check = useUsernameCheck(verification ? username : "");
   function submit(e: FormEvent) {
@@ -342,7 +348,7 @@ function SignUp() {
     if (verification) {
       const problem = !/^\d{6}$/.test(code.trim()) ? t("onboarding.enterEmailCode")
         : usernameProblem(username) || (check?.available === false ? t("onboarding.chooseAvailableUsername") : "")
-        || (password.length < 12 ? t("errors.passwordTooShort") : "");
+        || (password !== repeat ? t("onboarding.passwordsDontMatch") : "");
       if (problem) {
         setError(problem);
         return;
@@ -354,6 +360,8 @@ function SignUp() {
         setVerification(r.verification_id);
       });
     else void run(async () => {
+      const problem = await passwordProblem(password);
+      if (problem) return setError(problem);
       if (session.phase === "guest") {
         const prepared = await core<CoreStatus>("signup_prepare", { password });
         if (!prepared.anonymous) {
@@ -377,11 +385,13 @@ function SignUp() {
           <p className="ag-note">{t("onboarding.signupChooseUsername")}</p>
           <UsernameField value={username} onChange={setUsername} check={check} />
           <Field label={t("onboarding.password")} type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordStrength password={password} />
+          <Field label={t("onboarding.confirmPassword")} type="password" autoComplete="new-password" required value={repeat} onChange={(e) => setRepeat(e.target.value)} />
           <ContactDiscoveryConsent initialEnabled={contactDiscovery} onChange={setContactDiscovery} disabled={busy} />
         </>
       ) : null}
       {verification ? <button type="button" className="button outline" disabled={busy}
-        onClick={() => { setVerification(""); setCode(""); setContactDiscovery(false); setError(""); }}>{t("onboarding.changeEmail")}</button> : null}
+        onClick={() => { setVerification(""); setCode(""); setPassword(""); setRepeat(""); setContactDiscovery(false); setError(""); }}>{t("onboarding.changeEmail")}</button> : null}
       {error ? <p className="ag-error" role="alert">{error}</p> : null}
       <button className="button primary" disabled={busy}>{verification ? t("onboarding.createAccount") : t("onboarding.sendCode")}</button>
     </form>
@@ -390,7 +400,7 @@ function SignUp() {
 
 /**
  * One signup step, wired to the core: the private name (required, saved end-to-end encrypted in
- * the private profile) with the optional private photo, then the optional public photo (each
+ * the private profile) with the required private photo, then the optional public photo (each
  * photo is checked once, then saved).
  */
 function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () => void }) {
@@ -403,6 +413,7 @@ function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () 
     onSave: (point?: CropPoint, strokes?: InkStroke[]) => void picker.save(point, strokes), onRemove: () => void picker.remove(), onCancel: picker.reset };
   if (kind === "public") return <ProfilePhotosStep kind="public" {...pickerProps} onSkip={onNext} onContinue={onNext} />;
   async function saveName() {
+    if (!backend().profileImages?.current("private")) return;
     const problem = privateNameProblem(name, true);
     if (problem) return setNameError(problem);
     const api = backend().sharedProfile;
@@ -449,7 +460,7 @@ function SignupPhotos() {
     </Modal>
   );
   return (
-    <Modal className="ag-card ag-guest-dialog ag-photos-dialog" aria-labelledby={step === "interests" ? "profile-interests-title" : "profile-photos-title"} onClose={() => (signupPhotos.step = null)}>
+    <Modal className="ag-card ag-guest-dialog ag-photos-dialog" aria-labelledby={step === "interests" ? "profile-interests-title" : "profile-photos-title"} onClose={step === "private" ? undefined : () => (signupPhotos.step = null)}>
       {step === "interests"
         ? <ProfileInterestsStep step={signupProgress("interests")} onDone={next} />
         : step === "background"
@@ -512,7 +523,7 @@ function LinkDevice() {
   );
 }
 
-function SignedOut({ initialTab, fromProfile, onClose }: { initialTab: GuestAccountTab; fromProfile?: boolean; onClose: () => void }) {
+function SignedOut({ initialTab, fromProfile, reason, onClose }: { initialTab: GuestAccountTab; fromProfile?: boolean; reason?: string; onClose: () => void }) {
   const [tab, setTab] = useState(initialTab);
   const tabs = [
     ["signup", "onboarding.signUp"],
@@ -540,6 +551,7 @@ function SignedOut({ initialTab, fromProfile, onClose }: { initialTab: GuestAcco
           </button>
         ))}
       </div>
+      {reason && tab === "signup" ? <p className="ag-note">{reason}</p> : null}
       {session.phase === "starting" ? <p role="status">{t("onboarding.openingApp")}</p>
         : session.phase === "failed" ? <p className="ag-error" role="alert">{session.error}</p>
         : tab === "login" ? <LogIn /> : tab === "signup" ? <SignUp /> : <LinkDevice />}
@@ -770,8 +782,8 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   useStore();
   const sheet = accountSheet.open;
   const setSheet = (open: boolean) => { accountSheet.open = open; };
-  const [guestRoute, setGuestRoute] = useState<{ tab: GuestAccountTab; fromProfile: boolean } | null>(null);
-  const openGuestAccount: OpenGuestAccount = (tab, options) => setGuestRoute({ tab, fromProfile: options?.fromProfile ?? false });
+  const [guestRoute, setGuestRoute] = useState<{ tab: GuestAccountTab; fromProfile: boolean; reason?: string } | null>(null);
+  const openGuestAccount: OpenGuestAccount = (tab, options) => setGuestRoute({ tab, fromProfile: options?.fromProfile ?? false, reason: options?.reason });
   const phase = session.phase;
   useEffect(() => {
     if (phase !== "signed_in") {
@@ -781,6 +793,9 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     if (guestRoute?.fromProfile) dismissLocalProfile();
     setGuestRoute(null);
   }, [phase, guestRoute]);
+  useEffect(() => {
+    if (phase === "signed_in" && session.ownPrivateMissing && !signupPhotos.step) signupPhotos.step = "private";
+  }, [phase, session.ownPrivateMissing, signupPhotos.step]);
   // No username on screen (owner, 28 Nov 2026); tests and styles read the signed-in state here.
   const signedInAs = phase === "signed_in" ? session.status?.account?.username ?? "" : null;
   useEffect(() => {
@@ -809,7 +824,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
         {children}
         <UseHereDialog />
         {guestRoute || approve || enterPairCode ? (
-          <SignedOut key={guestRoute?.tab ?? "login"} initialTab={guestRoute?.tab ?? "login"} fromProfile={guestRoute?.fromProfile} onClose={() => {
+          <SignedOut key={guestRoute?.tab ?? "login"} initialTab={guestRoute?.tab ?? "login"} fromProfile={guestRoute?.fromProfile} reason={guestRoute?.reason} onClose={() => {
             setGuestRoute(null);
             if (approve || enterPairCode) closeApprove();
           }} />

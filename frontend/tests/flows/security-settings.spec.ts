@@ -26,10 +26,11 @@ test('devices, sign-out, re-authentication and a new recovery key', async ({ pag
   await menu.getByRole('button', { name: 'Change password' }).click();
   const password = page.getByRole('dialog', { name: 'Change password' });
   await password.getByLabel('New password', { exact: true }).fill('short');
+  await password.getByLabel('Confirm password').fill('short');
   await password.getByRole('button', { name: 'Change password' }).click();
-  await expect(password.getByRole('alert')).toHaveText('Choose a password with at least 12 characters.');
+  await expect(password.getByRole('alert')).toHaveText('Use at least 12 characters.');
   await password.getByLabel('New password', { exact: true }).fill('a much longer password 2026');
-  await password.getByLabel('Repeat new password').fill('a much longer password 2026');
+  await password.getByLabel('Confirm password').fill('a much longer password 2026');
   await password.getByRole('button', { name: 'Change password' }).click();
   const reauth = page.getByRole('dialog', { name: 'Confirm it’s you' });
   await expect(reauth).toBeVisible();

@@ -91,9 +91,9 @@ Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
     `frontend/tests/quality/voice-pauses.spec.ts` mix pinned synthetic speech clips with pink
     noise, mains hum and a fan whine and long noise-only gaps (`scripts/e2b.sh vad`).
 
-- **Guests**: voice messages count as files; guests receive and play them but can't send any
-  (the microphone shows "Create an account to send files", like the attach button; the core and
-  the server refuse a guest's upload).
+- **Guests** send text. Voice messages, photos, videos, files and stickers with uploaded artwork
+  require signup. The microphone, camera and file controls open the signup sheet with the reason.
+  Guests can play or download received media, and existing messages from guests remain readable.
 
 ## Recording while you move around
 Owner request: Marco, 30 Nov 2026. Web (`frontend/src/lib/voice-session.ts`,
@@ -235,15 +235,11 @@ unencrypted.
   transcript (`{text, lang}`) travels end-to-end encrypted inside the same message as the audio
   (`chat_send_media` item `transcript`, carried by the core and web-core). Sending never waits for
   a model that isn't ready and waits at most until 10 s after Stop; no editing step.
-- **Receiver**: a received voice message without a transcript is transcribed automatically on the
-  receiver's device when it is shown (no tap), and saved for the account as an end-to-end
-  encrypted owner record (`transcript` purpose, padded; `limits.transcripts` per account) so it is
-  there next time and on the account's other devices and the web; guests keep theirs on the
-  device. Core: `save_transcript`/`transcripts`, web-core ops `chat_transcript_save`/`chat_transcripts`.
-- **Your own** voice messages show the transcript you sent.
-- The web never uses browsers' speech recognition (it sends audio to Google or Apple). It shows the
-  sender's or a saved transcript; without one, "Transcribe here" makes a rough one with Whistle inside
-  the browser, marked "Rough transcript" (voice-transcription.md "Web"; Marco, 7 Dec 2026).
+- **Missing transcript**: a capable participant device transcribes eligible audio when shown,
+  after following the chat’s download and opening policy. The web sender starts Whistle after
+  sending the audio. The first valid MLS companion for a message ID and audio index is attached
+  to that item by the shared core. It appears on both sides without a second bubble. Whistle’s
+  transcript is marked rough. Existing saved private transcripts are still readable by their owner.
 
 ## Tests
 - Metadata: `crates/socialhub-media-meta/src/files_tests.rs` builds one file per format in code

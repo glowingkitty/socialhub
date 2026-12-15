@@ -275,6 +275,10 @@ public enum TranscriptionLogic {
 
     public static func receivedTranscript(message: Message, audio: URL, model: SpeechModel) async throws -> SpeechResult {
         guard message.authorId != "me" else { throw TranscriptError.notReceived }
+        return try await transcribe(audio: audio, model: model)
+    }
+
+    public static func transcribe(audio: URL, model: SpeechModel) async throws -> SpeechResult {
         let result = try await model.transcribe(audio: audio)
         let text = String(result.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxCharacters))
         guard !text.isEmpty else { throw TranscriptError.empty }
@@ -290,7 +294,7 @@ public struct VoiceTranscript: Codable, Hashable, Sendable {
     /// BCP 47 language tag when known.
     public var lang: String?
     /// Made by the web's smaller in-browser model (docs/specs/voice-transcription.md "Web"):
-    /// shown with "Rough transcript", and this device replaces it with its own.
+    /// shown with "Rough transcript".
     public var rough: Bool?
     public init(text: String, lang: String? = nil, rough: Bool? = nil) { self.text = text; self.lang = lang; self.rough = rough }
     public var isRough: Bool { rough == true }

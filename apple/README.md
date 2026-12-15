@@ -5130,3 +5130,12 @@ AVFoundation AAC). Kit tests `VoicePausesTests`; UI tests
 `testReleaseSendsTheShortenedRecording` (screenshot `voice-shortened-preview`) and the label check in
 `TranscriptionUITests.testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically`
 (screenshot `chat-voice-transcript-label`, web reference `chat-voice-transcript-label`).
+
+
+### Signup and chat relationship verification
+
+The shared clients use the same local password policy, required private-photo step and connection
+state. The profile-link chat and profile read the active connection and live request states. The
+private-photo and attachment pickers use the Apple system picker. A browser-generated transcription
+is marked rough on Apple as well. Coverage is in `GuestSocialUITests`, `SecuritySettingsUITests`,
+`ProfileLinksUITests`, `ProfileImagesUITests` and `OnDeviceTranscriptionTests`. Native execution and side-by-side proof are tracked in the GitHub Apple queue for the integrated revision.

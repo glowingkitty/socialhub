@@ -25,6 +25,7 @@ import { cancelSummary, loadSummary, runSummary, shareTo, summaryKey, useSharedS
 import { summaryParagraph } from "#lib/message-summary";
 import { prepareVoiceTiming, transcribeHere, useRoughState, useVoiceTimings, useVoiceTranscript } from "#lib/voice-transcripts";
 import MessageSummary, { SummaryProgress, summaryNote } from "./MessageSummary";
+import { backend } from "#lib/backend";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ChatMedia, Conversation, Message } from "#lib/types";
 import { t, useLanguage } from "#lib/i18n";
@@ -77,10 +78,17 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
   const transcript = useVoiceTranscript(chat, message, index, item);
   const timings = useVoiceTimings(chat.id, message.id, index, transcript);
   const sharedVoice = useSharedSummary(message.id, `voice-${index}`);
-  // The audio is decrypted when you first press play (the waveform is already in the message).
+  const policy = mediaPolicy(chat, message, index);
+  const prefetch = !!backend().chats?.media && !message.upload && !message.expiry && !requireOpen && policy === "auto";
+  const automatic = prefetch && !!backend().chats?.saveVoiceTranscript && !transcript;
+  const source = wanted || current || prefetch ? chatMediaUrl(chat, message, index, "full") : null;
+  const sourceUrl = source?.url;
+  const roughState = useRoughState(chat.id, message.id, index);
+  useEffect(() => {
+    if (automatic && sourceUrl && !roughState) void transcribeHere(chat, message, index, sourceUrl);
+  }, [automatic, sourceUrl, roughState, chat.id, message.id, index]);
   // Long pauses were already shortened on the sender's device before it was sent
   // (docs/specs/chat-files.md "Pauses"): the file plays as it is.
-  const source = wanted || current ? chatMediaUrl(chat, message, index, "full") : null;
   const duration = item.duration ?? 0;
   const displayTime = time;
 
@@ -90,7 +98,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
   // The previous one ended and this one starts by itself: show where it is.
   useEffect(() => { if (current && playback.auto) setTranscriptTime(undefined); }, [current, playback.auto]);
   // Unknown senders (and the auto-download settings): a download button instead of play.
-  const tap = !wanted && !current && mediaPolicy(chat, message, index) === "tap";
+  const tap = !wanted && !current && policy === "tap";
   // The sender's 64 bars, resampled to what fits (3 px bars, 2 px gaps), so the whole message
   // shows on a phone instead of its end being cut off.
   const wave = useRef<HTMLDivElement>(null);
@@ -177,7 +185,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
           </MessageSummary>
         </div>
       )
-        : !mine ? <TranscribeHere chat={chat} message={message} index={index} /> : null}
+        : !mine && !requireOpen && !message.expiry ? <TranscribeHere chat={chat} message={message} index={index} /> : null}
     </div>
   );
 }

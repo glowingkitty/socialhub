@@ -136,7 +136,10 @@ impl<T: Transport> Client<T> {
             // A forwarded body keeps nothing of its source's timer.
             fields.remove("expires_in");
         }
-        let hint = if body["control"]["kind"] == "edit" {
+        let hint = if matches!(
+            body["control"]["kind"].as_str(),
+            Some("edit" | "voice_transcript")
+        ) {
             let target = body["control"]["message"].as_str().unwrap_or_default();
             chat_messages::find(&self.state["history"][chat], target)
                 .ok()

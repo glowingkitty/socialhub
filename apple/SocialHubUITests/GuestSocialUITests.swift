@@ -257,7 +257,7 @@ final class GuestSocialUITests: SocialHubUITestCase {
         XCTAssertTrue(tap.buttons["tab-people"].isSelected)
     }
 
-    /// Voice messages count as files (docs/specs/chat-files.md): the microphone shows the same hint.
+    /// The microphone opens signup without starting a guest recording.
     func testVoiceRecordingIsLockedForGuests() {
         let app = guest("light", section: "chats", ["-SHLocalProfile", "river_jo"])
         let row = app.buttons["chat-christopher"]
@@ -267,11 +267,11 @@ final class GuestSocialUITests: SocialHubUITestCase {
         waitFor(mic)
         mic.tap()
         XCTAssertFalse(app.buttons["voice-pause"].exists)
-        waitFor(any(app, "attach-hint"))
-        XCTAssertEqual(any(app, "attach-hint").label, "Create an account to send files")
+        waitFor(app.staticTexts["signup-reason"])
+        XCTAssertEqual(app.staticTexts["signup-reason"].label, "Sign up to send voice messages and files")
     }
 
-    func testAttachButtonIsDisabledForGuests() {
+    func testAttachButtonOpensSignupForGuests() {
         let app = guest("light", section: "chats", ["-SHLocalProfile", "river_jo"])
         let row = app.buttons["chat-christopher"]
         waitFor(row)
@@ -279,12 +279,9 @@ final class GuestSocialUITests: SocialHubUITestCase {
         app.buttons["chat-add"].tap()
         let attach = app.buttons["attach-file"]
         waitFor(attach)
-        XCTAssertEqual(attach.value as? String, "Not available")
         attach.tap()
-        waitFor(any(app, "attach-hint"))
-        XCTAssertEqual(any(app, "attach-hint").label, "Create an account to send files")
-        // A tooltip: gone after about 3 seconds (Marco, 30 Nov 2026).
-        XCTAssertTrue(any(app, "attach-hint").waitForNonExistence(timeout: 5))
+        waitFor(app.staticTexts["signup-reason"])
+        XCTAssertEqual(app.staticTexts["signup-reason"].label, "Sign up to send voice messages and files")
         app.terminate()
 
         // Accounts keep the file picker.

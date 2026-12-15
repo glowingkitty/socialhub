@@ -342,7 +342,7 @@ public final class LiveSession {
     @ObservationIgnored public var groupPhotoEvidence: ((PreparedProfilePhoto) async throws -> JSONValue?)?
     /// Called after a private picture upload with what happened to the badge.
     @ObservationIgnored public var onPictureReplaced: ((PictureVerification) -> Void)?
-    /// After a new signup: the optional private, then public, photo step (nil: none open).
+    /// After a new signup: the required private photo, then the optional public photo (nil: none open).
     public var signupPhotoStep: ProfileImageKind?
     /// After the photo steps of a new signup: the optional backgrounds step (step 3 of 4).
     public var signupBackgroundStep = false
@@ -669,6 +669,7 @@ public final class LiveSession {
         messageIncoming = []
         messageOutgoing = []
         names = [:]
+        displayedConnectionRevision = nil
         mutuals = nil
         forgetInterests()
         forgetProfileImages()
@@ -778,6 +779,7 @@ public final class LiveSession {
 
     private var lastPeerImagePoll = Date.distantPast
     var peerPrivateImageVersions: [String: String] = [:]
+    private var displayedConnectionRevision: Int?
     public var onContactsChanged: (() -> Void)?
     public var onPeerProfileImage: ((String, String?) -> Void)?
 
@@ -806,6 +808,7 @@ public final class LiveSession {
         messageIncoming = []
         messageOutgoing = []
         names = [:]
+        displayedConnectionRevision = nil
         mutuals = nil
         sequences = [:]
         ready = false
@@ -882,7 +885,8 @@ public final class LiveSession {
                     // The chat on screen shows the new message instead of a banner.
                     if id == openChatId { try? await readChat(id); continue }
                     if isChatMuted?(id) == true { try? await readChat(id); continue }
-                    if let latest = try? await latestMessage(id), !latest.own {
+                    if let latest = try? await latestMessage(id), !latest.own,
+                       before.map({ (latest.sequence ?? Int.max) > $0 }) ?? true {
                         push(.message(id: "\(id)-\(sequence)", sender: latest.sender, text: latest.text, conversationId: id,
                                       avatar: latest.personId.flatMap { person($0)?.picture } ?? "", personId: latest.personId,
                                       groupPhoto: chat(id)?.group?.photo))
@@ -955,10 +959,15 @@ public final class LiveSession {
         for (id, value) in result["names"].object ?? [:] { if let name = value.text { next[id] = name } }
         // Connections are shown by their private name (connections only), else the username.
         for (id, value) in result["private_names"].object ?? [:] { if let name = value.text, !name.isEmpty { next[id] = name } }
-        guard next != names else { return }
-        names = next
-        applyNames()
-        try? await refreshConnections()
+        let revision = result["connection_revision"].int
+        let namesChanged = next != names
+        guard namesChanged || revision != displayedConnectionRevision else { return }
+        if namesChanged {
+            names = next
+            applyNames()
+        }
+        try await refreshConnections()
+        displayedConnectionRevision = revision
     }
 
     /// Web real.ts `applyMutuals`: each person's mutual ids as app ids ("acct:<core id>").
@@ -1007,12 +1016,12 @@ public final class LiveSession {
         // Public interests, when this result carries the public profile (connections, people).
         let interests = json["interests"].isNull ? nil : Interests.fromWire(json["interests"])
         // Guests (joined a group by link without an account): the server's person `anonymous`.
-        let anonymous = json["anonymous"].bool == true
+        let anonymous = json["anonymous"].bool
         if let index = people.firstIndex(where: { $0.id == id }) {
             if !username.isEmpty { people[index].username = username }
             if cardName != nil { people[index].cardName = cardName }
             if let interests, people[index].interests != interests { people[index].interests = interests }
-            if anonymous { people[index].anonymous = true }
+            if let anonymous { people[index].anonymous = anonymous }
             if people[index].name != name {
                 people[index].name = name
                 for chat in chats.indices where chats[chat].personIds.contains(id) {
@@ -1024,7 +1033,7 @@ public final class LiveSession {
                                      name: name, connected: false, closeFriend: false,
                                      mutualIds: mutuals.map { ($0[coreId] ?? []).map(personId) },
                                      picture: peerImages[coreId]?.path, pictureAi: peerImages[coreId]?.ai ?? false,
-                                     interests: interests ?? [], anonymous: anonymous))
+                                     interests: interests ?? [], anonymous: anonymous ?? false))
         }
         return id
     }
@@ -1051,6 +1060,11 @@ public final class LiveSession {
             people[index].closeFriend = connected[people[index].id] ?? false
             if people[index].connectedAt != connectedAt[people[index].id] { people[index].connectedAt = connectedAt[people[index].id] }
             if let keys = interests[people[index].id], people[index].interests != keys { people[index].interests = keys }
+        }
+        for index in chats.indices where chats[index].group == nil {
+            if let peer = chats[index].personIds.first {
+                chats[index].met = connected[peer] != nil
+            }
         }
         onChange?()
         refreshPeerImagesLater()
@@ -1084,6 +1098,21 @@ public final class LiveSession {
         let photo = intro["photo"]["data"].text.flatMap { Data(base64Encoded: $0) }
         return PendingRequest(id: row["id"].string ?? "", personId: personId(coreId), name: name,
                               avatar: self.person(personId(coreId))?.picture ?? "", photo: photo, via: row["via"].text)
+    }
+
+    public func sendMetRequest(_ person: String, fromLinkChat: Bool) async throws {
+        if fromLinkChat { try await profileLinkMet(person) }
+        else { try await call("connection_request", ["id": .string(PublicDirectory.accountId(person))]) }
+        (_, outgoing) = try await fetchRequests()
+    }
+
+    public func cancelMetRequest(_ id: String) async throws {
+        try await call("connection_request_cancel", ["id": .string(id)])
+        outgoing.removeAll { $0.id == id }
+    }
+
+    public func remindMetRequest(_ id: String) async throws {
+        try await call("connection_request_remind", ["id": .string(id)])
     }
 
     public func acceptRequest(_ id: String) async throws {
@@ -1230,6 +1259,7 @@ public final class LiveSession {
         // People asking to join through a group's invite link: this device checks and adds them.
         handleJoinRequests(list)
         var photos: [(String, JSONValue)] = []
+        var connectionsChanged = false
         for row in list {
             guard let id = row["id"].text else { continue }
             // Details inline; a chat whose details the core couldn't read loads on its own.
@@ -1237,8 +1267,11 @@ public final class LiveSession {
             if info.isNull { info = (try? await call("group_info", ["id": .string(id)])) ?? .null }
             guard !info.isNull else { continue }
             await applyChat(id, info, fetchPhoto: false)
+            if let met = info["met"].bool, let peer = chat(id)?.personIds.first,
+               met != (person(peer)?.connected == true) { connectionsChanged = true }
             if info["photo"].bool == true, groupPhotos[id]?.version != (info["version"].int ?? 0) { photos.append((id, info)) }
         }
+        if connectionsChanged { try? await refreshConnections() }
         let ids = Set(active.map(\.0))
         // Removed from a group (or it closed): say so once (web real.ts `refreshChats`).
         for chat in chats where !ids.contains(chat.id) && chat.group != nil && leavingGroups.remove(chat.id) == nil {
@@ -1439,7 +1472,9 @@ public final class LiveSession {
                 var item = ChatMedia(kind: kind, width: width, height: height, duration: m["duration"].double, blur: m["blur"].text,
                                      filename: m["filename"].text, mime: m["mime"].text)
                 item.waveform = m["waveform"].array?.compactMap(\.int)
-                item.transcript = m["transcript"]["text"].string.map { VoiceTranscript(text: $0, lang: m["transcript"]["lang"].string) }
+                item.transcript = m["transcript"]["text"].string.map {
+                    VoiceTranscript(text: $0, lang: m["transcript"]["lang"].string, rough: m["transcript"]["rough"].bool)
+                }
                 item.size = m["size"].int
                 item.thumbnail = m["thumbnail"].bool
                 item.pages = m["pages"].int
@@ -1592,7 +1627,7 @@ public final class LiveSession {
     }
 
     /// Newest message of a chat for the banner (web `socialSource.latest`).
-    func latestMessage(_ id: String) async throws -> (sender: String, text: String, own: Bool, personId: String?)? {
+    func latestMessage(_ id: String) async throws -> (sender: String, text: String, own: Bool, personId: String?, sequence: Int?)? {
         try await readChat(id)
         guard let found = chat(id), let message = found.messages.last else { return nil }
         let name = person(message.authorId)?.name ?? found.title
@@ -1607,7 +1642,7 @@ public final class LiveSession {
             text = GroupChats.preview(message.asMessage(), name: { self.person($0)?.name ?? L10n.Chats.someone })
         }
         // One-to-one chats show the sender's picture; groups the glyph.
-        return (sender, text, message.authorId == "me", found.group == nil ? message.authorId : nil)
+        return (sender, text, message.authorId == "me", found.group == nil ? message.authorId : nil, message.details?.sequence)
     }
 
     /// The existing one-to-one chat with a person, or a new one.
@@ -1748,6 +1783,16 @@ public final class LiveSession {
         return sent["id"].text ?? ""
     }
 
+    /// Strength validation uses the same local Rust policy as the browser.
+    public func newPasswordProblem(_ password: String) async throws -> String? {
+        switch try await call("password_problem", ["password": .string(password)]).text {
+        case "password_too_short": L10n.Onboarding.passwordStrengthShort
+        case "password_too_long": L10n.Onboarding.passwordStrengthLong
+        case "password_too_common": L10n.Onboarding.passwordStrengthCommon
+        default: nil
+        }
+    }
+
     /// This account's transcripts of a chat: `"<message id>/<index>" → text` (docs/specs/chat-files.md).
     public func transcripts(_ chatId: String) async throws -> [String: String] {
         try await savedTranscripts(chatId).mapValues(\.text)
@@ -1762,10 +1807,11 @@ public final class LiveSession {
         }
         return out
     }
-    /// Saves the receiver's own transcript, end-to-end encrypted for the account.
+    /// Publishes an on-device transcript encrypted to this chat’s participants.
     public func saveTranscript(_ chatId: String, message: String, index: Int, text: String, language: String?) async throws {
         _ = try await call("chat_transcript_save", ["id": .string(chatId), "message": .string(message), "index": .number(Double(index)),
                                                     "text": .string(text), "language": language.map(JSONValue.string) ?? .null])
+        try await readChat(chatId)
     }
 
     /// One size of a received photo or video, decrypted (`410` once expired).

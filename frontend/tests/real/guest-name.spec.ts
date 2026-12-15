@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, acceptProfileSheet, account, mailCode, opened, showToCamera } from './backend';
+import { skipProfilePhotos, PASSWORD, acceptProfileSheet, account, mailCode, opened, showToCamera } from './backend';
 
 // Guest onboarding against the real server (owner, 30 Nov 2026): a guest enters only their
 // private name (no username), connects with another guest by QR, and the other sees that name;
@@ -68,6 +68,11 @@ test('guests connect by their private name, then one signs up and keeps it @phon
       await expect(card(other, marco).first()).toBeVisible({ timeout: 10_000 });
     }).toPass({ timeout: 90_000 });
     await other.screenshot({ path: info.outputPath('guest-name-connection-desktop.png') });
+    const marcoCard = card(other, marco).first();
+    await expect(marcoCard).toHaveAccessibleDescription('Guest');
+    await marcoCard.click();
+    const profile = other.getByRole('region', { name: 'Profile details' });
+    await expect(profile.getByText('Guest', { exact: true })).toBeVisible();
 
     // Marco signs up: email, then the public username he chooses (none was carried over).
     const a = account('gname');
@@ -82,24 +87,22 @@ test('guests connect by their private name, then one signs up and keeps it @phon
     await expect(username).toHaveValue('');
     await username.fill(a.username);
     await expect(form.getByText(`${a.username} is available.`)).toBeVisible({ timeout: 15_000 });
-    await form.getByLabel('Password').fill(PASSWORD);
+    await form.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    await form.getByLabel('Confirm password', { exact: true }).fill(PASSWORD);
     await form.getByRole('button', { name: 'Create account' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-signed-in', a.username, { timeout: 30_000 });
     // Step 1 keeps the name from the guest phase (editable).
     const first = page.getByRole('dialog', { name: 'Introduce yourself' });
     // Five steps since the contact-import step (f2b92855).
-    await expect(first.getByText('Step 1 of 5 · photo optional')).toBeVisible();
+    await expect(first.getByText('Step 1 of 5 · photo required')).toBeVisible();
     await expect(first.getByRole('textbox', { name: 'Private name' })).toHaveValue(marco);
     await page.screenshot({ path: info.outputPath('signup-keeps-guest-name-phone.png') });
-    await first.getByRole('button', { name: 'Continue' }).click();
-    await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
-    await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
-    await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
-    await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
+    await expect(first.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await skipProfilePhotos(page, marco);
 
-    // The connection still sees the name, not the new username.
-    await other.goto('/#people');
-    await expect(card(other, marco).first()).toBeVisible({ timeout: 30_000 });
+    // The already-open profile and People card refresh without reloading the other browser.
+    await expect(profile.getByText('Guest', { exact: true })).toHaveCount(0, { timeout: 30_000 });
+    await expect(marcoCard).not.toHaveAttribute('aria-description', 'Guest');
     await expect(card(other, a.username)).toHaveCount(0);
 
     // Neither name ever reached the server (or came back from it) in clear text.

@@ -174,6 +174,7 @@ extension AppModel {
         for item in items where !mediaSync.skipped.contains(item.key) && !store.isRemoved(item.key) {
             if store.isComplete(item.chat, item.message, item.index, kind: item.kind, thumbnail: item.thumbnail) {
                 if !store.isAcked(item.key) { await acknowledge(item.chat, item.message, item.index) }
+                transcribeDownloadedVoice(item)
                 continue
             }
             // A chat not on screen yet counts as unknown: it waits for the next pass (or a tap).
@@ -235,7 +236,17 @@ extension AppModel {
             await acknowledge(item.chat, item.message, item.index)
         }
         ChatMediaCache.shared.arrive(item.key)
+        transcribeDownloadedVoice(item)
         return true
+    }
+
+    private func transcribeDownloadedVoice(_ item: MediaSyncItem) {
+        guard item.kind == .audio,
+              let chat = conversation(item.chat),
+              let message = chat.messages.first(where: { $0.id == item.message }),
+              !CommunityReviewPolicy.protects(chat, message)
+        else { return }
+        ensureTranscript(for: message, index: item.index)
     }
 
     /// One size downloaded for the screen: kept, and acknowledged once the item is complete.
@@ -351,7 +362,9 @@ extension AppModel {
 
     /// Unknown senders: nothing downloads without a tap (docs/specs/media-sync.md §1).
     func mediaKnown(_ chat: Conversation) -> Bool {
-        MediaSyncLogic.isKnown(chat, people: state.people)
+        if chat.request == nil, chat.link != nil, let peer = chat.personIds.first,
+           chat.met == true || askedToMeet(peer) { return true }
+        return MediaSyncLogic.isKnown(chat, people: state.people)
     }
 
     /// The person tapped "Tap to download" (or a voice message's or file's download button).

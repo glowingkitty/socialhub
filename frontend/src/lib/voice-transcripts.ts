@@ -1,13 +1,9 @@
-/**
- * A voice message's transcript (docs/specs/voice-transcription.md): the one the sender's app made
- * and sent encrypted with the audio, else the one this account's app made on a device as the
- * fallback (an encrypted owner record, `backend().chats.voiceTranscripts`). Without either, a
- * reader can ask for a rough one made in this browser (Whistle, lazily loaded; "Web" in the spec),
- * saved the same way and marked `rough` until a native app replaces it.
- */
+/** Voice transcripts are generated on-device and synced as encrypted chat companions. */
 import { useEffect, useSyncExternalStore } from "react";
 import { backend } from "./backend";
 import { chatMediaBlob } from "./chat-media";
+import { chatKnown, currentNetwork, effectiveSettings } from "./media-sync";
+import { communityMediaProtected } from "./components/ChatPhotoProtection";
 import type { TranscriptWord } from "./whistle/engine";
 import type { ChatMedia, Conversation, Message, VoiceTranscript } from "./types";
 
@@ -58,26 +54,49 @@ export function useRoughState(chatId: string, messageId: string, index: number):
  * Makes a rough transcript of voice message `index` in this browser and saves it for the account
  * (end-to-end encrypted, `rough`). One at a time per message; the text replaces the button.
  */
-export async function transcribeHere(chat: Conversation, message: Message, index: number) {
+export async function transcribeHere(chat: Conversation, message: Message, index: number, source?: Blob | string) {
   const id = roughKey(chat.id, message.id, index);
   const state = rough.get(id);
-  if (state && state.phase !== "failed") return;
+  if (message.media?.[index]?.transcript?.text || savedVoiceTranscript(chat.id, message.id, index)?.text || state?.phase === "working") return;
   rough.set(id, { phase: "working" });
   changed();
   try {
-    const [{ roughTranscript }, audio] = await Promise.all([import("./whistle/engine"), chatMediaBlob(chat, message, index)]);
+    const readAudio = source instanceof Blob ? Promise.resolve(source)
+      : source ? fetch(source).then((response) => response.blob()) : chatMediaBlob(chat, message, index);
+    const [{ roughTranscript }, audio] = await Promise.all([import("./whistle/engine"), readAudio]);
     const result = await roughTranscript(audio, navigator.language);
     if (!result.text.trim()) throw new Error("transcriber_empty");
     const transcript: VoiceTranscript = { text: result.text.trim(), ...(result.language ? { lang: result.language } : {}), rough: true };
     const key = `${message.id}/${index}`;
-    keep(chat.id, key, transcript);
+    const save = backend().chats?.saveVoiceTranscript;
+    if (save) await save(chat.id, message.id, index, transcript);
+    else keep(chat.id, key, transcript);
     if (result.words?.length) timings.set(id, { text: transcript.text, words: result.words });
     rough.delete(id);
     changed();
-    await backend().chats?.saveVoiceTranscript?.(chat.id, message.id, index, transcript).catch(() => {});
+
   } catch (error) {
     rough.set(id, { phase: "failed", error: (error as Error)?.message ?? "transcriber_failed" });
     changed();
+  }
+}
+
+/** When the foreground session syncs a chat, start eligible newly arrived voice messages
+ * even if its conversation isn’t currently open. Opening a chat remains a retry path. */
+export async function transcribeIncoming(chat: Conversation, messages: Message[]) {
+  const sync = backend().chats?.mediaSync;
+  const network = currentNetwork();
+  if (!sync || network === "offline" || !chatKnown(chat)) return;
+  for (const message of messages) {
+    if (message.authorId === "me" || message.expiry || communityMediaProtected(chat, message)) continue;
+    for (const [index, item] of (message.media ?? []).entries()) {
+      if (item.kind !== "audio" || item.transcript?.text || rough.has(roughKey(chat.id, message.id, index))) continue;
+      const decision = await sync.policy({ kind: "audio", size: item.size ?? 0, network, settings: effectiveSettings(), known: true }).catch(() => null);
+      const current = chat.messages.find((entry) => entry.id === message.id);
+      if (decision?.policy === "auto" && current && !current.deleted && !current.expiry) {
+        await transcribeHere(chat, current, index);
+      }
+    }
   }
 }
 

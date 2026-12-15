@@ -123,7 +123,7 @@ window index. Each counter expires a few seconds after its window ends, at most 
 
 ## Guests and files
 
-Guests cannot send files: `POST /attachments` and `POST /media` return 403 `account_required`
+Guests can send text. Voice messages, images, videos, files and stickers with uploaded artwork require an account. Uploads through `/attachments` and `/media` return 403 `account_required` to guests
 for every purpose, and the core's `send_chat_file`, `prepare_media` and `upload_media` refuse
 early with `account_required`. Guests still download files and media that accounts send in
 their chats. See [chat attachments](chat-attachments.md).

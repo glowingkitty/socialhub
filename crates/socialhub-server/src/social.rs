@@ -302,6 +302,8 @@ pub fn router() -> Router<AppState> {
         )
         .route("/connections/{id}/accept", post(accept))
         .route("/connections/{id}/decline", post(decline))
+        .route("/connections/requests/{id}", delete(cancel_request))
+        .route("/connections/requests/{id}/remind", post(remind_request))
         .route("/connections/cards", get(cards))
         .route("/connections/cards/{peer_id}", put(card_put))
         .route("/connections", get(connections))
@@ -669,6 +671,9 @@ async fn request(
         paid(&s.settings, &p).map_err(|_| ApiError::unavailable())?;
     }
     let id = validate_request(&d, &a, &p)?;
+    if connected(&mut c, &a.id, peer).await? {
+        return Ok(Json(json!({"state":"accepted"})));
+    }
     let row = sqlx::query(
         "SELECT state,signed_request,code_expires_at FROM connection_requests WHERE id=$1",
     )
@@ -684,9 +689,15 @@ async fn request(
         return Ok(Json(json!({"id":id,"state":r.get::<String,_>("state")})));
     }
     // Silently rejected before: the same request, still "pending" to them.
-    let rejected: Option<String> = sqlx::query_scalar("SELECT id FROM connection_requests WHERE sender_id=$1 AND recipient_id=$2 AND state='rejected' LIMIT 1")
+    let rejected: Option<String> = sqlx::query_scalar("SELECT id FROM connection_requests WHERE sender_id=$1 AND recipient_id=$2 AND state IN ('rejected','withdrawn') LIMIT 1")
         .bind(&a.id).bind(peer).fetch_optional(&mut *c).await?;
     if let Some(rejected) = rejected {
+        sqlx::query(
+            "UPDATE connection_requests SET state='rejected' WHERE id=$1 AND state='withdrawn'",
+        )
+        .bind(&rejected)
+        .execute(&mut *c)
+        .await?;
         return Ok(Json(json!({"id":rejected,"state":"pending"})));
     }
     charge_request(&s, &a, &ip).await?;
@@ -694,6 +705,52 @@ async fn request(
     crate::invite_links::notify_request(&s, peer);
     Ok(Json(json!({"id":id,"state":"pending"})))
 }
+async fn cancel_request(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    opaque_id(&id)?;
+    let changed = sqlx::query(
+        "UPDATE connection_requests
+         SET state=CASE WHEN state IN ('rejected','withdrawn') THEN 'withdrawn' ELSE 'cancelled' END
+         WHERE id=$1 AND sender_id=$2 AND state IN ('pending','rejected','withdrawn','cancelled')",
+    )
+    .bind(id)
+    .bind(a.id)
+    .execute(&s.pool)
+    .await?;
+    if changed.rows_affected() == 0 {
+        return Err(ApiError::unavailable());
+    }
+    Ok(Json(json!({"cancelled":true})))
+}
+
+async fn remind_request(
+    State(s): State<AppState>,
+    ip: ClientIp,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    opaque_id(&id)?;
+    let row: (String, String) = sqlx::query_as(
+        "SELECT recipient_id,state FROM connection_requests
+         WHERE id=$1 AND sender_id=$2 AND state IN ('pending','rejected')",
+    )
+    .bind(id)
+    .bind(&a.id)
+    .fetch_optional(&s.pool)
+    .await?
+    .ok_or_else(ApiError::unavailable)?;
+    charge_request(&s, &a, &ip).await?;
+    if row.1 == "pending" {
+        crate::invite_links::notify_request(&s, &row.0);
+    }
+    Ok(Json(json!({"sent":true})))
+}
+
 async fn requests(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
     // A silent reject stays "pending" for the requester (docs/specs/invite-links.md); only the
@@ -1015,7 +1072,11 @@ async fn connections(
     if q.since.is_some_and(|v| v < 0) {
         return Err(ApiError::invalid("invalid_revision"));
     }
-    let mut c = s.pool.acquire().await?;
+    // Keep the rows and their cursor in one snapshot so a concurrent upgrade cannot be skipped.
+    let mut c = s.pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *c)
+        .await?;
     let rows: Vec<ConnectionRow> = sqlx::query_as(
         "SELECT c.peer_id,c.active,c.min_met_version,c.min_close_version,c.revision,coalesce(r.decided_at,r.created_at) AS connected_at FROM connections c LEFT JOIN connection_requests r ON r.id=c.request_id WHERE c.owner_id=$1 AND ($2::bigint IS NULL OR c.revision>$2) AND ($2::bigint IS NOT NULL OR c.active)",
     )
@@ -1053,6 +1114,7 @@ async fn connections(
         let a = accounts.get(&p.peer_id).ok_or_else(ApiError::unavailable)?;
         result.push(json!({"peer":public(a),"active":p.active,"min_met_version":p.min_met_version,"min_close_version":p.min_close_version,"revision":p.revision,"connected_at":p.connected_at.map(timestamp)}));
     }
+    c.commit().await?;
     // `active_count` lets a client with a cached list notice rows it can no longer see.
     Ok(Json(
         json!({"connections":result,"removed":removed,"revision":revision.unwrap_or(0),"active_count":active}),

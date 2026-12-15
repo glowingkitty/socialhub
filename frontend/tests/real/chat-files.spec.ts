@@ -3,7 +3,7 @@
  * (docs/specs/chat-files.md): a voice message recorded in one browser (fake microphone) plays in
  * the other with the sender's waveform; 50 MB and 100 MB files go up in encrypted chunks and
  * download identically on the other side; above 100 MB is refused; nothing readable travels;
- * the recipient sees that transcripts are made in the native app (the web never transcribes);
+ * voice transcripts are made on-device and shared in the chat;
  * guests can't send voice messages or files.
  */
 import { expect, test, type Page, type Request } from '@playwright/test';
@@ -59,6 +59,10 @@ test('a paused voice message resumes and plays for the recipient', async ({ page
   const recipient = account('voicerecv');
   const other = await browser.newContext();
   const proof = proofCaptions(info);
+  const transcript = "Bring the drill on Friday.";
+  await page.addInitScript((text) => {
+    window.__socialhubRoughTranscript = async () => ({ text, language: "en" });
+  }, transcript);
   try {
     const peer = await other.newPage();
     await signUp(page, sender);
@@ -94,9 +98,18 @@ test('a paused voice message resumes and plays for the recipient', async ({ page
     await opened(peer);
     await peer.getByRole('button', { name: new RegExp(`^Open conversation with ${sender.username}`) }).first().click();
     const voice = messages(peer).locator('.cf-voice').last();
+    await expect(voice).toContainText(transcript, { timeout: 60_000 });
+    await expect(voice.getByText("Rough transcript")).toBeVisible();
+    await expect(messages(peer).locator('.cf-voice')).toHaveCount(1);
+    await peer.bringToFront();
     await voice.getByRole('button', { name: 'Play voice message' }).click({ timeout: 60_000 });
     const slider = voice.getByRole('slider');
-    await expect.poll(() => slider.getAttribute('aria-valuenow').then(Number)).toBeGreaterThan(0);
+    const player = peer.locator('audio[data-voice-player]');
+    await expect(player).toHaveAttribute('src', /^blob:/);
+    await expect.poll(() => player.evaluate((element: HTMLAudioElement) => ({
+      error: element.error?.message ?? null,
+      played: element.played.length > 0 && element.played.end(0) > 0,
+    }))).toEqual({ error: null, played: true });
     expect(Number(await slider.getAttribute('aria-valuemax'))).toBeGreaterThanOrEqual(1.5);
     if (process.env.SOCIALHUB_EXPORT_PROOF === '1') await peer.screenshot({ path: info.outputPath('recipient-playback.png') });
   } finally {
@@ -223,7 +236,6 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
     // Whistle WASM and model, built and fetched for this suite; docs/specs/voice-transcription.md
     // "Web"). The fake microphone records a beep: either no speech is found or a rough transcript
     // shows; never "Open the app" (that would mean the transcriber did not load).
-    await voice.getByRole('button', { name: 'Transcribe here' }).click();
     await expect(voice.getByText('No speech found').or(voice.getByText('Rough transcript'))).toBeVisible({ timeout: 120_000 });
     await expect(voice.getByText('Open the app to transcribe')).toHaveCount(0);
     await voice.getByRole('button', { name: 'Play voice message' }).click();

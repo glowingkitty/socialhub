@@ -1,3 +1,4 @@
+import { startCall } from "#lib/calls/state";
 import ProfileSections from "#lib/components/ProfileSections";
 import AddGlyph from "#lib/components/AddGlyph";
 import AvatarViewer, { ViewerAiLabel } from "#lib/components/AvatarViewer";
@@ -14,7 +15,7 @@ import { testProfileMediaEnabled } from "#lib/backend/test-profile-media";
 import EventComposer from "#lib/components/EventComposer";
 import ContactMediaViewer from "#lib/components/ContactMediaViewer";
 import { avatarSrc } from "#lib/media";
-import { social } from "#lib/social";
+import { pollSocial, social } from "#lib/social";
 import { requestChatFor } from "#lib/request-chats";
 import PublicProfileForm from "#lib/components/PublicProfileForm";
 import { draftFromContact } from "#lib/demo";
@@ -351,7 +352,10 @@ export default function ProfilePage({
     notify(t("profile.demoReady"));
   }
 
-  let requestSent = !!demo.meetingRequests[personId];
+  const outgoingMet = social.outgoing.find((request) => request.personId === person.id);
+  const incomingMet = social.incoming.find((request) => request.personId === person.id);
+  const requestSent = REAL_BACKEND ? !!outgoingMet : !!demo.meetingRequests[personId];
+  const linkedChat = demo.conversations.find((chat) => !chat.group && chat.link && chat.personIds[0] === person.id);
 
   // Real backend: this person's own posts page (own posts include their moderation state).
   const [remotePosts, setRemotePosts] = useState<Post[]>([]);
@@ -502,9 +506,9 @@ export default function ProfilePage({
 
   /** "We've met", confirmed in the sheet: they'll be asked to confirm. */
   function sendMeetingRequest() {
-    const remote = backend().requestConnection;
+    const remote = linkedChat ? backend().profileLinks?.met : backend().requestConnection;
     if (remote && person.id.startsWith("acct:")) {
-      void remote(person.id).then(() => notify(t("profile.connectionRequestSent")), (error: Error) => notify(error.message));
+      void remote(person.id).then(async () => { await pollSocial(); notify(t("profile.connectionRequestSent")); }, (error: Error) => notify(error.message));
       return;
     }
     demo.meetingRequests[person.id] = "We’ve met"; // i18n-ignore: stored request kind
@@ -512,6 +516,12 @@ export default function ProfilePage({
     notify(t("profile.meetRequestSent", { name: person.name.split(" ")[0] }));
   }
   function withdrawMeetingRequest() {
+    if (outgoingMet && backend().connectionCodes?.cancel) {
+      void backend().connectionCodes!.cancel!(outgoingMet.id).then(
+        () => notify(t("profile.requestWithdrawn")), (error) => notify(friendlyError(error)),
+      );
+      return;
+    }
     delete demo.meetingRequests[person.id];
     saveDemo();
     notify(t("profile.requestWithdrawn"));
@@ -767,12 +777,26 @@ export default function ProfilePage({
           /> : null}
           pending={requestSent}
           pendingMessage={social.messageOutgoing.some((request) => request.personId === person.id && request.state === "pending")}
-          hideMeet={!!guestAccount || !!displayPerson.publicDirectory || guestPerson}
+          hideMeet={!!guestAccount && !linkedChat}
           tag={guestPerson ? t("profile.guestTag") : undefined}
-          onFollow={guestPerson ? undefined : follow}
-          onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink ? undefined : () => message()}
+          onFollow={!guestPerson && !guestAccount && canShareProfile(displayPerson) ? follow : undefined}
+          onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink && !linkedChat ? undefined : () => message()}
+          onCall={otherPerson && relationOf(person) !== "other" && backend().chats ? () => {
+            void backend().chats!.create(person.id).then((id) => startCall(id), (error) => notify(friendlyError(error)));
+          } : undefined}
           onMeet={sendMeetingRequest}
           onWithdraw={withdrawMeetingRequest}
+          onConfirmMet={incomingMet && backend().connectionCodes ? () => {
+            void backend().connectionCodes!.accept(incomingMet.id).catch((error) => notify(friendlyError(error)));
+          } : undefined}
+          onDeferMet={incomingMet && backend().connectionCodes ? () => {
+            void backend().connectionCodes!.decline(incomingMet.id).catch((error) => notify(friendlyError(error)));
+          } : undefined}
+          onRemindMet={outgoingMet && backend().connectionCodes?.remind ? () => {
+            void backend().connectionCodes!.remind!(outgoingMet.id).then(
+              () => notify(t("profile.metReminderSent")), (error) => notify(friendlyError(error)),
+            );
+          } : undefined}
           onRelation={setRelation}
           onRemoveConnection={removeConnection}
           onInvite={invite}

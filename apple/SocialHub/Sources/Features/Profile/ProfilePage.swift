@@ -26,7 +26,7 @@ import SwiftUI
 import SocialHubKit
 
 enum ProfilePageSheet: Equatable {
-    case meet, remove, share, block
+    case meet, pendingMeeting, remove, share, block
 }
 
 /// Kept while a post, event or project detail covers the profile.
@@ -524,7 +524,7 @@ struct ProfilePage: View {
             HStack(alignment: .center, spacing: canShare(person) ? 8 : 10) {
                 // Follow only for people you haven't met: met people's and close friends' posts are already yours to see.
                 // Not for guests: they have no posts (web `onFollow={guestPerson ? undefined : follow}`).
-                if !CircleOrder.isMet(person) && !guestPerson(person) {
+                if !CircleOrder.isMet(person) && !guestPerson(person) && canShare(person) {
                     ProfileSideAction(label: person.following ? L10n.Profile.following : L10n.Profile.follow,
                                       glyph: person.following ? .following : .follow,
                                       pressed: person.following, identifier: "profile-follow") {
@@ -545,6 +545,11 @@ struct ProfilePage: View {
                 // unless opened through their profile link (docs/specs/profile-links.md).
                 if person.connected || person.messageRequests != false || model.linkFor(person.id) != nil {
                     messageAction(person)
+                }
+                if CircleOrder.isMet(person) {
+                    ProfileSideAction(label: L10n.Profile.callPerson, glyph: .call, identifier: "profile-call") {
+                        model.profileCall(person)
+                    }
                 }
                 connection(person)
             }
@@ -577,14 +582,37 @@ struct ProfilePage: View {
             ProfileRelationTrigger(relation: ProfileInfo.relation(person), open: menuOpen) {
                 menuOpen.toggle()
             }
-        } else if model.profileRequestPending(person.id) {
-            ProfileSideAction(label: L10n.Profile.requestSent, glyph: .pending, identifier: "profile-request-sent",
-                              accessibility: L10n.Profile.a11yRequestSent(name: first)) {
-                model.profileWithdrawMeetingRequest(person.id)
+        } else if let incoming = model.guest.requests.first(where: { $0.personId == person.id }) {
+            VStack(spacing: 4) {
+                ProfileButton(title: L10n.Profile.confirmMet, kind: .primary, identifier: "profile-confirm-met") {
+                    Task {
+                        do { try await model.confirmProfileLinkMet(incoming) }
+                        catch { model.notify(CoreErrors.message(error)) }
+                    }
+                }
+                ProfileButton(title: L10n.Profile.notNow, kind: .outline, identifier: "profile-defer-met") {
+                    Task {
+                        do { try await model.guest.live?.declineRequest(incoming.id) }
+                        catch { model.notify(CoreErrors.message(error)) }
+                    }
+                }
             }
-        } else if !model.guest.active && person.publicDirectory != true && person.guest != true
-                    && !person.id.hasPrefix(PublicPreviewAPI.personPrefix) {
-            // No "We've met" on a stranger's public profile (web ProfileHeader `hideMeet`).
+        } else if model.profileRequestPending(person.id) {
+            Button { sheet = .pendingMeeting } label: {
+                VStack(spacing: 3) {
+                    ProfileGlyph(kind: .pending)
+                    Text(L10n.Chats.waitingConfirm(name: first))
+                        .font(.lexend(12, .bold)).multilineTextAlignment(.center)
+                }
+                .foregroundStyle(theme.ink)
+                .padding(8)
+                .frame(maxWidth: 140)
+                .background(theme.accentSoft, in: RoundedRectangle(cornerRadius: 18))
+                .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityIdentifier("profile-request-sent")
+        } else if !model.guest.active || model.state.conversations.contains(where: { $0.link != nil && $0.personIds.first == person.id }) {
             ProfileSideAction(label: L10n.Profile.weMet, glyph: .met, identifier: "profile-we-met") {
                 model.guest.require(.connect) { sheet = .meet }
             }
@@ -676,6 +704,20 @@ struct ProfilePage: View {
                                      sheet = nil
                                      model.profileSendMeetingRequest(person.id)
                                  }, onCancel: { sheet = nil })
+        } else if sheet == .pendingMeeting {
+            CompactSheet(label: L10n.Chats.waitingConfirm(name: first), maxWidth: 340, onClose: { sheet = nil }) {
+                Text(L10n.Chats.waitingConfirm(name: first)).font(.lexend(16, .semibold))
+                if model.guest.isLive {
+                    ProfileButton(title: L10n.Profile.remindMet, kind: .outline, identifier: "profile-remind-met") {
+                        sheet = nil
+                        model.profileRemindMeeting(person.id)
+                    }
+                }
+                ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "profile-cancel-met") {
+                    sheet = nil
+                    model.profileWithdrawMeetingRequest(person.id)
+                }
+            }
         } else if sheet == .remove {
             ProfileConfirmDialog(title: L10n.Profile.removeConnectionTitle(name: first),
                                  message: L10n.Profile.removeConnectionBody,

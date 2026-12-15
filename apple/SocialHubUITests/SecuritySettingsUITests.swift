@@ -71,6 +71,7 @@ final class SecuritySettingsUITests: SocialHubUITestCase {
         typeText(into: app.secureTextFields["security-repeat-password"], "correct horse batterz")
         app.buttons["security-password-save"].tap()
         waitFor(label(app, "The passwords don’t match."))
+        snapshot(app, "\(device)-light-security-password-mismatch")
     }
 
     func testPasskeyCanBeRenamedAndRemoved() {

@@ -70,7 +70,7 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   await recovery.getByRole('button', { name: 'Send code', exact: true }).click();
   await recovery.getByLabel('Code from the email').fill(await mailCode(a.email, started));
   await recovery.getByLabel('New password', { exact: true }).fill('a passkey-recovered password 42');
-  await recovery.getByLabel('Repeat new password').fill('a passkey-recovered password 42');
+  await recovery.getByLabel('Confirm password').fill('a passkey-recovered password 42');
   await recovery.getByRole('button', { name: 'Reset with a passkey' }).click();
   await signedIn(page, a);
   await expectContact(page, 'Fia Holm');

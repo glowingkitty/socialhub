@@ -174,10 +174,8 @@ final class ProfileBackgroundsUITests: SocialHubUITestCase {
             XCTAssertEqual(priv.frame.minY, pub.frame.minY, accuracy: 1, "side by side")
             XCTAssertLessThan(priv.frame.maxX, pub.frame.minX + 1)
             XCTAssertEqual(app.buttons["profile-media-choose-private"].label, "Choose a private photo")
-            XCTAssertTrue(app.buttons["Remove private photo"].exists)
+            XCTAssertFalse(app.buttons["Remove private photo"].exists)
             XCTAssertFalse(app.buttons["Remove public photo"].exists, "an empty slot offers Add only")
-            app.buttons["Remove private photo"].tap()
-            XCTAssertEqual(element(app, "preview-action").label, "remove")
             app.buttons["profile-media-sheet-close"].tap()
             XCTAssertEqual(element(app, "preview-action").label, "close")
         }

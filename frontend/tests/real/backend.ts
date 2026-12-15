@@ -1,3 +1,4 @@
+import { mockPrivatePhotoChecker } from "./profile-photo-fixture";
 /**
  * Helpers for the real-backend e2e tests (playwright.real.config.ts): accounts with email codes
  * from the server's development mailbox, the add-contact UI, and the native CLI as a second
@@ -89,7 +90,8 @@ export async function startSignUp(page: Page, a: Account, entry?: Locator) {
   const code = await requestCode(page, form, a.email);
   await form.getByLabel('Code from the email').fill(code);
   await form.getByLabel('Username').fill(a.username);
-  await form.getByLabel('Password').fill(a.password);
+  await form.getByLabel('Password', { exact: true }).fill(a.password);
+  await form.getByLabel('Confirm password', { exact: true }).fill(a.password);
   await form.getByRole('button', { name: 'Create account' }).click();
   await signedIn(page, a);
 }
@@ -100,18 +102,20 @@ export async function signUp(page: Page, a: Account, entry?: Locator) {
 /**
  * After a signup: step 1 asks for the private name (required; connections see it instead of the
  * username). By default the username is used, so specs that look people up by username still
- * work. Both photos and the interests step are skipped.
+ * work. A generated private photo completes the required step; the public photo is skipped.
  */
 const planWelcomeHandled = new WeakSet<Page>();
-export async function skipProfilePhotos(page: Page, privateName: string) {
-  // The launch promo's one-time welcome note (PlanWelcomeSheet) can open over the signup steps:
-  // close it with "Got it" whenever it is in the way.
+export async function dismissPlanWelcomeWhenShown(page: Page) {
   if (!planWelcomeHandled.has(page)) {
     planWelcomeHandled.add(page);
     await page.addLocatorHandler(page.locator('[data-component="PlanWelcomeSheet"].plan-welcome-sheet'), async (sheet) => {
       await sheet.locator('.upgrade-continue').click();
     });
   }
+}
+
+export async function skipProfilePhotos(page: Page, privateName: string) {
+  await dismissPlanWelcomeWhenShown(page);
   await fillPrivateName(page, privateName);
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
@@ -119,10 +123,29 @@ export async function skipProfilePhotos(page: Page, privateName: string) {
   await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByRole('dialog', { name: /^(Introduce yourself|Add a public photo|Add a background|What are you into\?)$/ })).toHaveCount(0);
 }
-/** Signup step 1: type the private name and continue (the private photo is optional). */
+/** Signup step 1: type the private name and save a generated private photo. */
 export async function fillPrivateName(page: Page, privateName: string) {
   const first = page.getByRole('dialog', { name: 'Introduce yourself' });
   await first.getByRole('textbox', { name: 'Private name' }).fill(privateName);
+  const next = first.getByRole('button', { name: 'Continue' });
+  if (!await next.isEnabled()) {
+    await mockPrivatePhotoChecker(page.context());
+    const data = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 640;
+      const paint = canvas.getContext('2d')!;
+      paint.fillStyle = 'rgb(75,115,175)';
+      paint.fillRect(0, 0, 640, 640);
+      paint.fillStyle = 'rgb(224,172,105)';
+      paint.fillRect(160, 160, 320, 320);
+      return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
+    });
+    await first.getByLabel('Choose a private photo').setInputFiles({
+      name: 'signup-fixture.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64'),
+    });
+    await first.getByRole('button', { name: 'Use this photo' }).click();
+    await expect(next).toBeEnabled({ timeout: 60_000 });
+  }
   await first.getByRole('button', { name: 'Continue' }).click();
   await expect(first).toHaveCount(0, { timeout: 30_000 });
 }

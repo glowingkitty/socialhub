@@ -156,10 +156,11 @@ test('a person you have not met: We’ve met asks first, then Request sent can b
   // Send: the button becomes "Request sent"; tapping it withdraws the request.
   await met.click();
   await sheet.getByRole('button', { name: 'Send', exact: true }).click();
-  const sent = header.getByRole('button', { name: 'Request sent', exact: true });
+  const sent = header.getByText(/^Waiting for .+ to confirm$/);
   await expect(sent).toBeVisible();
   expect((await stored(page)).meetingRequests?.amina).toBeTruthy();
   await sent.click();
+  await header.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(header.getByRole('button', { name: 'We’ve met', exact: true })).toBeVisible();
   expect((await stored(page)).meetingRequests?.amina).toBeUndefined();
   await noHighlight(page);

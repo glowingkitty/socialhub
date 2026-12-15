@@ -156,8 +156,8 @@ extension AppModel {
     func sendChatMedia(_ text: String, sources: [PostAttachSource], prepared ready: [PreparedChatItem]? = nil,
                        attachments: [ChatFileUpload] = [], expiry: ChatMediaPolicy? = nil, replyTo: String? = nil, in chatId: String) {
         guard let c = state.conversations.firstIndex(where: { $0.id == chatId }), !sources.isEmpty || !attachments.isEmpty else { return }
-        if guest.isLive, guest.live?.isSignedIn != true {
-            notify(CoreErrors.message(CoreError.accountRequired))
+        if guest.active {
+            guest.signupForChatFiles()
             return
         }
         let now = Date()

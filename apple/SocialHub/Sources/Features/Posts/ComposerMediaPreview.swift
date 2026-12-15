@@ -30,6 +30,7 @@ struct ComposerMediaPreview: View {
                                                         onEdit: composer.locked ? nil : { id in
                                                             if composer.origin(for: id) != nil { composer.editing = id }
                                                         }))
+                    .accessibilityHidden(composer.editing != nil)
             }
             if let id = composer.editing, let origin = composer.origin(for: id) {
                 PhotoEditorView(source: origin.source, initial: origin.edit,

@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
-export default async (page, { caption, checkpoint, armAudio }) => {
+export async function voiceWhistleProof(page, { caption, checkpoint, armAudio }) {
   const clip = process.env.SOCIALHUB_PROOF_SPEECH;
   if (!clip) throw new Error("SOCIALHUB_PROOF_SPEECH: the speech clip is missing (run through scripts/e2b.sh proof)");
   // Give the real first download a visible loading interval on fast sandbox connections.
@@ -25,16 +25,22 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   caption("On first use, Whistle downloads automatically while the message shows Transcribing…");
   await checkpoint("transcribing");
   await page.getByText("Rough transcript").waitFor({ timeout: 180_000 });
-  caption("The rough transcript, marked; the app replaces it with its own");
+  caption("The transcript is marked as a rough browser transcription.");
   await page.waitForTimeout(1500);
   await checkpoint("rough");
-  const voiceAudio = await armAudio(".cf-voice audio");
+  const voiceAudio = await armAudio("audio[data-voice-player]");
   await page.getByRole("button", { name: "Play voice message" }).click();
-  const spoken = page.getByLabel("Transcript").locator("mark");
+  const spoken = page.getByLabel("Transcript").locator('[data-spoken="true"]').first();
   await spoken.waitFor();
-  caption("The highlighted word follows the playback position.");
+  caption("The transcript highlights words as they are spoken.");
   await checkpoint("spoken-word");
   await voiceAudio();
+  return clip;
+}
+
+export default async (page, proof) => {
+  const { caption, checkpoint, armAudio } = proof;
+  const clip = await voiceWhistleProof(page, proof);
   const video = execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x304459:s=480x270:r=24",
     "-i", clip, "-shortest", "-codec:v", "libx264", "-pix_fmt", "yuv420p", "-codec:a", "aac",
     "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"]);

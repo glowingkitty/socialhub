@@ -149,6 +149,10 @@ struct GuestSignupPreview: View {
                 .padding(3)
                 .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 14))
                 .accessibilityLabel(L10n.People.guestAccountOptions)
+                if tab == "Sign up", !fromProfile, let reason = model.guest.signupReason { // i18n-ignore: tab id
+                    Text(reason).font(.lexend(13.6)).foregroundStyle(theme.muted)
+                        .accessibilityIdentifier("signup-reason")
+                }
                 if model.guest.isLive {
                     switch tab {
                     case "Log in": LiveLoginForm(done: onClose) // i18n-ignore: tab id

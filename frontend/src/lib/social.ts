@@ -72,7 +72,7 @@ export interface SocialSource {
   names(): Promise<Record<string, string>>;
   chats(): Promise<{ id: string; sequence: number }[]>;
   /** Newest message of a chat (sender name, text, own?) for the banner. */
-  latest(chatId: string): Promise<{ sender: string; text: string; own: boolean; avatar?: string } | null>;
+  latest(chatId: string): Promise<{ sender: string; text: string; own: boolean; avatar?: string; sequence?: number } | null>;
   /** Accounts only. */
   messageRequests?(): Promise<{ incoming: MessageRequest[]; outgoing: MessageRequest[] }>;
 }
@@ -145,7 +145,7 @@ export async function pollSocial() {
         // A chat first seen after the initial poll is new: its first message is news too.
         if (!social.ready || (before !== undefined && sequence <= before) || id === open) continue;
         const latest = await source.latest(id).catch(() => null);
-        if (latest && !latest.own)
+        if (latest && !latest.own && (before === undefined || latest.sequence === undefined || latest.sequence > before))
           pushBanner({
             id: `message-${id}-${sequence}`, kind: "message", title: latest.sender, body: latest.text || "Sent a message",
             avatar: latest.avatar ?? "",

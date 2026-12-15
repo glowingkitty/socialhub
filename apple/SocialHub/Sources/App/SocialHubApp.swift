@@ -131,6 +131,10 @@ struct SocialHubApp: App {
         // UI tests: a demo chat that started through your profile link (LinkChatTop.swift).
         if testing, let id = value("-SHLinkChatReceived"), let index = model.state.conversations.firstIndex(where: { $0.id == id }) {
             model.state.conversations[index].link = "received"
+            if let peer = model.state.conversations[index].personIds.first,
+               let person = model.state.people.firstIndex(where: { $0.id == peer }) {
+                model.state.people[person].connected = false
+            }
         }
         // UI tests: open a person's profile in People (web `/people?person=<id>`).
         if testing, let id = value("-SHOpenPerson") { model.show(.person(id)) }
@@ -286,6 +290,8 @@ struct RootView: View {
                         DeviceApprovalView(code: code) { model.deviceApprovalCode = nil }
                     }
                     .transition(.opacity)
+                } else if let chatId = model.profileLinkMetChat, let chat = model.conversation(chatId) {
+                    LinkChatMetSheet(conversation: chat).id(chatId)
                 } else if model.guest.profileLoginOpen {
                     GuestSignupPreview(initialTab: "Log in", fromProfile: true, onClose: model.guest.closeProfileLogin) // i18n-ignore: tab id
                         .transition(.opacity)
@@ -305,7 +311,13 @@ struct RootView: View {
             .modifier(DiagnosticTriggers())
             // Paid plans (Features/Plans): the upgrade sheet and the launch promo's welcome note
             // over the whole app; StoreKit's transaction listener from launch.
-            .overlay { PlanSheetsLayer() }
+            .overlay {
+                let live = model.guest.live
+                PlanSheetsLayer(
+                    signupInProgress: live?.signupPhotoStep != nil || live?.signupBackgroundStep == true
+                        || live?.signupInterestsStep == true || live?.signupPeopleStep == true
+                )
+            }
             .task(id: "\(model.livePostsActive)\(model.guest.live?.isSignedIn == true)") {
                 PlanStore.shared.start(model)
                 await PlanStore.shared.refreshQuietly()

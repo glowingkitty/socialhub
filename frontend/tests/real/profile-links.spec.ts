@@ -111,6 +111,11 @@ test('profile link: a guest without an account and a signed-up person message at
   await expect(card).toBeVisible({ timeout: 60_000 });
   await expect(card).toContainText('end-to-end encrypted');
   await expect(card.getByRole('button', { name: 'Sign up' })).toBeVisible();
+  await guest.page.getByRole('button', { name: 'Record a voice message' }).click();
+  const signupPrompt = guest.page.getByRole('dialog', { name: 'SocialHub account' });
+  await expect(signupPrompt).toContainText('Sign up to send voice messages and files');
+  await signupPrompt.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(guest.page.getByRole('timer', { name: 'Recording time' })).toHaveCount(0);
   await send(guest.page, `Hi Marco, it's ${guestName} from the climbing gym`);
   await guest.page.screenshot({ path: test.info().outputPath('3-guest-info-card.png') });
   captions.endStep('A guest chat starts at once, end-to-end encrypted, with the SocialHub card on top');
@@ -135,7 +140,6 @@ test('profile link: a guest without an account and a signed-up person message at
   await chat(page, new RegExp(`^Open conversation with ${guestName}`));
   const top = page.locator('[data-component=LinkChatTop]').first();
   await expect(top).toContainText('wrote via your profile link', { timeout: 30_000 });
-  await expect(top).toContainText('You haven’t met in person');
   // The guest's name from their end-to-end encrypted card, not "Someone".
   await expect(top).toContainText(guestName, { timeout: 60_000 });
   await expect(top.getByRole('button')).toHaveText(['We’ve met in person']);
@@ -160,31 +164,39 @@ test('profile link: a guest without an account and a signed-up person message at
   await met.getByRole('button', { name: 'Yes, we’ve met' }).click();
   await expect(top.getByRole('button', { name: 'Waiting for Anna to confirm' })).toBeDisabled({ timeout: 30_000 });
   captions.endStep('“We’ve met in person” sends the normal met request; Anna has to confirm');
+  await page.locator("a.partner:visible").first().click();
+  const waitingProfile = page.getByRole('region', { name: 'Profile details' });
+  await expect(waitingProfile.getByText('Waiting for Anna to confirm')).toBeVisible();
+  await expect(waitingProfile.getByRole('button', { name: 'We’ve met', exact: true })).toHaveCount(0);
+  await expect(waitingProfile.getByRole('button', { name: 'Follow', exact: true })).toHaveCount(0);
+  await expect(waitingProfile.getByText('Guest', { exact: true })).toBeVisible();
+  await waitingProfile.getByText('Waiting for Anna to confirm').click();
+  await expect(waitingProfile.getByRole('button', { name: 'Remind', exact: true })).toBeVisible();
+  await expect(waitingProfile.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
+  await waitingProfile.getByText('Waiting for Anna to confirm').click();
+  await waitingProfile.getByRole('button', { name: 'Message', exact: true }).click();
   await send(page, 'Hey Anna!');
   await expect(guest.page.locator('[data-component=MessageBubble]').filter({ hasText: 'Hey Anna!' }).first()).toBeVisible({ timeout: 60_000 });
   await expect(guest.page.getByText(privateName)).toHaveCount(0);
-  // Anna confirms in People ("From your chat"): now they have met, and only now does she see
-  // Marco's private name; his chat top goes away.
-  await guest.page.goto('/#people');
-  await opened(guest.page);
-  // Marco's profile (opened from the link) is still the open panel: close it to see People.
-  const pane = guest.page.locator('#context-pane');
-  if (await pane.isVisible()) {
-    await guest.page.keyboard.press('Escape');
-    await expect(pane).toBeHidden();
-  }
-  const request = guest.page.getByTestId('request-card').first();
-  await expect(request).toContainText('From your chat', { timeout: 60_000 });
+  // Anna can confirm directly in the chat or use her profile’s identical request.
+  const inbound = guest.page.locator('[data-component=LinkChatTop]').first();
+  await expect(inbound).toContainText('says you’ve met in person', { timeout: 60_000 });
+  await guest.page.locator("a.partner:visible").first().click();
+  const incomingProfile = guest.page.getByRole('region', { name: 'Profile details' });
+  await expect(incomingProfile.getByRole('button', { name: 'Not now', exact: true })).toBeVisible();
   await guest.page.screenshot({ path: test.info().outputPath('5-guest-confirms-met.png') });
-  // The card shows only public data (his username or public name, whichever loaded): accept it there.
-  await guest.page.locator('button[aria-label^="We’ve met: accept "]:visible').first().click({ timeout: 60_000 });
-  await expect(guest.page.getByRole('textbox', { name: 'Name', exact: true })).toBeVisible({ timeout: 60_000 });
-  await guest.page.getByRole('button', { name: 'Back to people' }).click();
-  await guest.page.goto('/#chats');
-  await expect(guest.page.getByRole('button', { name: new RegExp(`^Open conversation with ${privateName}`) })).toBeVisible({ timeout: 90_000 });
+  await incomingProfile.getByRole('button', { name: 'Confirm you’ve met', exact: true }).click();
+  await expect(incomingProfile.getByRole('button', { name: 'Message', exact: true })).toBeVisible();
+  await expect(incomingProfile.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(incomingProfile.getByRole('button', { name: 'Follow', exact: true })).toHaveCount(0);
+  await incomingProfile.getByRole('button', { name: 'Message', exact: true }).click();
+  await expect(inbound).toHaveCount(0, { timeout: 60_000 });
   await expect(top).toHaveCount(0, { timeout: 90_000 });
   // Met now: the call button calls.
   await expect(ownerCall).not.toHaveAttribute('aria-disabled', /.*/, { timeout: 90_000 });
+  await page.locator("a.partner:visible").first().click();
+  await expect(waitingProfile.getByRole('button', { name: 'Call', exact: true })).toBeVisible();
+  await expect(waitingProfile.getByText('Waiting for Anna to confirm')).toHaveCount(0);
   captions.endStep('Anna confirms: they have met, and only now does she see Marco’s private profile');
   await page.goto('/#chats');
   await expect(page.getByRole('button', { name: /^Open conversation with/ })).toHaveCount(2, { timeout: 60_000 });

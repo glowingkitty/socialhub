@@ -1625,6 +1625,12 @@ STATES.push(
   { ...protectionPreview, id: "recovery-prompt-dialog", query: { chrome: "0", variant: "recoveryPrompt" } },
   { ...protectionPreview, id: "protect-dialog", query: { chrome: "0", variant: "dialog" } },
   { ...protectionPreview, id: "security-recovery-save", query: { chrome: "0", variant: "recoveryKey" } },
+  { ...securityPreview, id: "security-password-mismatch", steps: [
+    { click: 'role=button[name="Change password"]', waitFor: 'role=dialog[name="Change password"]' },
+    { fill: '[role="dialog"] input[autocomplete="new-password"] >> nth=0', value: "correct horse battery" },
+    { fill: '[role="dialog"] input[autocomplete="new-password"] >> nth=1', value: "correct horse batterz" },
+    { click: '[role="dialog"] button[type="submit"]', waitFor: '[role="alert"]' },
+  ] },
   { ...securityPreview, id: "security-passkey-rename", query: { chrome: "0", variant: "passkeys" }, steps: [
     { click: 'role=button[name="Rename passkey"]', waitFor: 'role=dialog[name="Rename passkey"]' },
   ] },

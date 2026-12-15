@@ -206,3 +206,11 @@
 .profile-card.people-card-compact[data-component="ProfileCard"] .identity strong {
   font-size: clamp(.8rem, 13cqi, 1.25rem);
 }
+
+
+.card-guest-status[data-component="ProfileCard"] {
+  align-self: flex-start;
+  color: white;
+  font-size: 0.75rem;
+  text-shadow: 0 1px 3px #000;
+}

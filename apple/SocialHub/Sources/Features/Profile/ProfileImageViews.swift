@@ -1,6 +1,6 @@
 // Profile images (signed-up accounts only): the picker for one image (round preview on the
 // left; title, status, rejection, actions and note on the right), the signup steps right after
-// a NEW signup ("Introduce yourself": the required private name with the optional private photo,
+// a NEW signup ("Introduce yourself": the required private name with the required private photo,
 // then the optional "Add a public photo"), the account's Edit profile sheet with the username,
 // the private name (PrivateNameViews.swift) and both pickers, and the views that draw a stored picture
 // by its "profile-image:<key>" path (avatars crop it to a circle). Photos come from the system
@@ -344,10 +344,12 @@ struct ProfileImagePickerView: View {
                     .accessibilityIdentifier("profile-image-cancel-\(kind.rawValue)")
             }
             if state.showsRemove {
-                Button(action: onRemove) { PickerButton(title: ProfileImageCopy.remove) }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(ProfileImageCopy.removeAccessibility(kind))
-                    .accessibilityIdentifier("profile-image-remove-\(kind.rawValue)")
+                if kind != .private {
+                    Button(action: onRemove) { PickerButton(title: ProfileImageCopy.remove) }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(ProfileImageCopy.removeAccessibility(kind))
+                        .accessibilityIdentifier("profile-image-remove-\(kind.rawValue)")
+                }
             }
         }
     }
@@ -432,7 +434,7 @@ struct SignupNameInput {
 }
 
 /// One step after signup (`.profile-photos-step`): step 1 asks for the private name (required)
-/// together with the optional private photo; step 2 the optional public photo.
+/// together with the required private photo; step 2 the optional public photo.
 struct ProfilePhotosStepView<PickerContent: View>: View {
     @Environment(\.theme) private var theme
     let kind: ProfileImageKind
@@ -474,8 +476,8 @@ struct ProfilePhotosStepView<PickerContent: View>: View {
                     let saving = name?.saving ?? false
                     ProfileButton(title: saving ? PrivateName.saving : ProfileImageCopy.next(kind), kind: .primary,
                                   identifier: "profile-photos-continue", action: onContinue)
-                        .disabled(state.busy || saving)
-                        .opacity(state.busy || saving ? 0.45 : 1)
+                        .disabled(!state.isDone || saving)
+                        .opacity(!state.isDone || saving ? 0.45 : 1)
                 } else if state.isDone {
                     ProfileButton(title: ProfileImageCopy.next(kind), kind: .primary, identifier: "profile-photos-continue", action: onContinue)
                 } else {
@@ -530,7 +532,7 @@ private struct LiveSignupPhotoStep: View {
     }
 
     private func saveName() {
-        guard !saving, !picker.state.busy else { return }
+        guard !saving, picker.state.isDone else { return }
         let problem = PrivateName.problem(name, required: true)
         guard problem.isEmpty else { nameError = problem; return }
         saving = true
@@ -555,7 +557,7 @@ struct SignupPhotosSheet: View {
     let step: ProfileImageKind
 
     var body: some View {
-        CompactSheet(label: ProfileImageCopy.stepTitle(step), maxWidth: 480, onClose: { live.signupPhotoStep = nil }) {
+        CompactSheet(label: ProfileImageCopy.stepTitle(step), maxWidth: 480, onClose: { if step != .private { live.signupPhotoStep = nil } }) {
             LiveSignupPhotoStep(kind: step, live: live, onNext: {
                 withAnimation(Motion.fade) { live.nextSignupPhotoStep() }
             })

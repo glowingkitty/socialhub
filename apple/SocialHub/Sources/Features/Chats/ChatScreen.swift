@@ -266,6 +266,7 @@ struct ChatScreen: View {
                                         onSendMentions: { text, preview, mentions in send(text, preview: preview, mentions: mentions) },
                                         onSharePlace: sharePlace,
                                         attachLockedReason: model.guest.active ? L10n.Chats.attachLockedGuest : nil,
+                                        onLockedAttachment: model.guest.active ? { model.guest.signupForChatFiles() } : nil,
                                         onSendFile: model.guest.isLive ? sendFile : nil,
                                         onSendMedia: { text, sources, prepared, files in
                                             Haptics.tap()
@@ -595,6 +596,7 @@ struct ChatScreen: View {
 
     /// Accounts in live mode: a picked file goes through the core with the text.
     private func sendFile(_ text: String, _ file: URL) {
+        guard !model.guest.active else { model.guest.signupForChatFiles(); return }
         Haptics.tap()
         model.sendLive(text, in: conversationId, file: file, replyTo: reply?.id)
         reply = nil
@@ -613,6 +615,10 @@ struct ChatScreen: View {
     }
 
     private func sendSticker(_ sticker: MessageSticker) {
+        if sticker.own != nil && model.guest.active {
+            model.guest.signupForChatFiles()
+            return
+        }
         model.guest.require(.chat) {
             Haptics.tap()
             withAnimation(Motion.small(reduced: reduced)) { model.sendSticker(sticker, in: conversationId) }
@@ -912,8 +918,8 @@ struct ChatMessageLog: View {
                     // A chat that started through a profile link (LinkChatTop.swift; web ChatsPage):
                     // the owner's "We've met in person" until you're connected, or for a guest the SocialHub card.
                     if conversation.group == nil, let linked = conversation.personIds.first,
-                       (conversation.link == "received" && model.person(linked)?.connected != true)
-                        || (conversation.link == "sent" && model.guest.active) {
+                       conversation.link != nil, model.person(linked)?.connected != true,
+                       model.incomingMetRequest(linked) != nil || conversation.link == "received" || model.guest.active {
                         LinkChatTop(conversation: conversation)
                             .padding(.horizontal, 12).padding(.bottom, 16)
                             .blur(radius: focusedMessage == nil ? 0 : 7)

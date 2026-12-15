@@ -178,9 +178,43 @@ fn a_guest_with_the_code_chats_without_meeting_and_without_an_account() {
     let again = owner.profile_link_met(&guest_id).unwrap();
     assert_eq!(again["id"], asked["id"]);
     assert_eq!(s.count("SELECT count(*) FROM connections"), 0);
-    let request = g.get("/connections/requests").unwrap()["requests"][0].clone();
+    owner
+        .call(
+            "DELETE",
+            &format!("/connections/requests/{}", field(&asked, "id")),
+            None,
+            Default::default(),
+        )
+        .unwrap();
+    assert!(g.get("/connections/requests").unwrap()["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|request| request["state"] != "pending"));
+    owner.profile_link_met(&guest_id).unwrap();
+    let requests = g.get("/connections/requests").unwrap();
+    let request = requests["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|request| request["state"] == "pending")
+        .unwrap();
     assert_eq!(request["via"], "chat");
-    g.accept_connection(&field(&request, "id")).unwrap();
+    assert_eq!(owner.person(&guest_id).unwrap()["anonymous"], true);
+    let email = "profile-link-upgrade@example.test";
+    let (verification, email_code) = email_code(&mut g, email);
+    g.prepare_upgrade_password(PASSWORD).unwrap();
+    g.upgrade_anonymous(email, "linkguest", &verification, &email_code)
+        .unwrap();
+    assert_eq!(owner.person(&guest_id).unwrap()["anonymous"], false);
+    let request_id = field(&request, "id");
+    let after_upgrade = g.get("/connections/requests").unwrap();
+    assert!(after_upgrade["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|entry| entry["id"] == request_id && entry["state"] == "pending"));
+    g.accept_connection(&request_id).unwrap();
     assert_eq!(s.count("SELECT count(*) FROM connections WHERE active"), 2);
     owner.sync_peer_cards().unwrap();
     g.sync_peer_cards().unwrap();
@@ -255,7 +289,7 @@ fn new_link_chats_are_capped_per_owner_and_per_guest() {
         s.anonymous_pow_bits = 0;
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
         s.limits.profile_links.guest_chats =
-            socialhub_server::limits::Window::new(Some(1), None, None);
+            socialhub_server::limits::Window::new(None, None, Some(1));
     });
     let mut g = guest(&s, "Hopper");
     for (i, name) in ["pl_hop_a", "pl_hop_b"].iter().enumerate() {

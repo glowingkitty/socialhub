@@ -13793,13 +13793,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create a free account to send photos and files"
+            "value": "Sign up to send voice messages and files"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erstell ein kostenloses Konto, um Fotos und Dateien zu senden"
+            "value": "Melde dich an, um Sprachnachrichten und Dateien zu senden"
           }
         }
       }
@@ -17157,6 +17157,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nur wenn das wirklich stimmt. %1$@ bekommt eine Anfrage zur Bestätigung. Danach seid ihr verbunden und seht eure privaten Profile."
+          }
+        }
+      }
+    },
+    "chats.metIncoming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ says you’ve met in person. Confirm if you have."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ sagt, dass ihr euch persönlich getroffen habt. Bestätige es, wenn das stimmt."
           }
         }
       }
@@ -60338,6 +60355,23 @@
         }
       }
     },
+    "onboarding.confirmPassword": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm password"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passwort bestätigen"
+          }
+        }
+      }
+    },
     "onboarding.connectWith": {
       "extractionState": "manual",
       "localizations": {
@@ -61327,6 +61361,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Passwort"
+          }
+        }
+      }
+    },
+    "onboarding.passwordStrengthCommon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This password is too common. Try a unique passphrase."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Passwort ist zu häufig. Versuch es mit einer einzigartigen Passphrase."
+          }
+        }
+      }
+    },
+    "onboarding.passwordStrengthLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This password is too long."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Passwort ist zu lang."
+          }
+        }
+      }
+    },
+    "onboarding.passwordStrengthReady": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meets password requirements."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erfüllt die Passwortanforderungen."
+          }
+        }
+      }
+    },
+    "onboarding.passwordStrengthShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use at least 12 characters."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwende mindestens 12 Zeichen."
           }
         }
       }
@@ -77840,6 +77942,23 @@
         }
       }
     },
+    "profile.callPerson": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anrufen"
+          }
+        }
+      }
+    },
     "profile.changePhoto": {
       "extractionState": "manual",
       "localizations": {
@@ -78094,6 +78213,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schließt das Verbindungsmenü"
+          }
+        }
+      }
+    },
+    "profile.confirmMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm you’ve met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Treffen bestätigen"
           }
         }
       }
@@ -80012,6 +80148,23 @@
         }
       }
     },
+    "profile.metReminderSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminder sent."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnerung gesendet."
+          }
+        }
+      }
+    },
     "profile.nameLabel": {
       "extractionState": "manual",
       "localizations": {
@@ -81494,6 +81647,23 @@
       },
       "comment": "connection state: you have met this person in person"
     },
+    "profile.remindMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remind"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnern"
+          }
+        }
+      }
+    },
     "profile.removeConnection": {
       "extractionState": "manual",
       "localizations": {
@@ -82336,13 +82506,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your private name and photo are for people you meet, so they know it’s really you."
+            "value": "Add your private name and a clear photo of yourself to continue. People you’ve met will see both."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dein privater Name und dein Foto sind für Leute, die du triffst, damit sie wissen, dass du es wirklich bist."
+            "value": "Füge deinen privaten Namen und ein klares Foto von dir hinzu. Beides sehen nur Leute, die du getroffen hast."
           }
         }
       }
@@ -82387,13 +82557,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Step %1$lld of %2$lld · photo optional"
+            "value": "Step %1$lld of %2$lld · photo required"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schritt %1$lld von %2$lld · Foto optional"
+            "value": "Schritt %1$lld von %2$lld · Foto erforderlich"
           }
         }
       }

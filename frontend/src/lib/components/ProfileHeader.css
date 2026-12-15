@@ -512,3 +512,32 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
   font-size: 0.8rem;
   font-weight: 600;
 }
+
+
+.pending-met[data-component="ProfileHeader"] {
+  position: relative;
+  min-width: 0;
+}
+.pending-met summary {
+  list-style: none;
+  cursor: pointer;
+}
+.pending-met summary::-webkit-details-marker {
+  display: none;
+}
+.pending-met-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.pending-met .pending-met-actions {
+  position: absolute;
+  z-index: 4;
+  inset-inline-end: 0;
+  top: calc(100% + 0.3rem);
+  min-width: max-content;
+  padding: 0.4rem;
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
