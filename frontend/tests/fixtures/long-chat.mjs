@@ -15,6 +15,7 @@ export async function seedLongChat(page, withTargets = false, base = "", beforeR
     "-ar", "16000", "-ac", "1", "-f", "wav", "pipe:1"]);
   await page.route("**/__chat_fixture__/voice.wav", route => route.fulfill({ contentType: "audio/wav", body: voice }));
   await page.route("**/__chat_fixture__/plan.pdf", route => route.fulfill({ contentType: "application/pdf", body: samplePdf() }));
+  await beforeReload?.(page);
   await page.goto(`${base}/#chats`);
   await page.addInitScript(({ withTargets, bars, duration }) => {
     const key = "socialhub-ui-demo-v1";

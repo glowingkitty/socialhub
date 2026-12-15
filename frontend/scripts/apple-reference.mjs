@@ -652,7 +652,7 @@ export const STATES = [
         await tab.evaluate(() => sessionStorage.setItem("apple-reference-keep-storage", "1"));
       });
       await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
-      await page.getByText("Workshop note 10000: meet at the front entrance.", { exact: true }).waitFor();
+      await page.locator('[data-message-id="long-9999"]').waitFor({ state: "visible" });
     },
     measure: ['[role="log"]', '[data-message-id="long-9999"]'] },
   { id: "chat-open", hash: "chats", click: ".chat-item", measure: [".conversation header, .conversation .chat-header", ".conversation [class*=breadcrumb], .conversation .back-chat", ".message-bubble, [data-component=MessageBubble]", "[data-component=MessageComposer]"] },

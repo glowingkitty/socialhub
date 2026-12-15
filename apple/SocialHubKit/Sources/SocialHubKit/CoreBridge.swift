@@ -403,6 +403,13 @@ public actor CoreClient {
             do {
                 let rows = try await reader.call("chat_messages", args, bytes: nil).array ?? []
                 guard revision == journalRevision, !poisoned else { return [] }
+                if rows.contains(where: { !$0["media_expiry"].isNull }) {
+                    // The active view-once opening exists only in the live handle. Ask it for
+                    // this local page so closing, expiry and active playback use one state.
+                    let current = try await bridge.call("chat_messages", args, bytes: nil).array ?? []
+                    guard revision == journalRevision, !poisoned else { return [] }
+                    return current
+                }
                 return rows
             } catch let error as CoreError {
                 let prefix = "chat_journal_page_needed:"

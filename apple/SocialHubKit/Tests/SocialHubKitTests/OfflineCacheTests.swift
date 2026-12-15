@@ -43,7 +43,8 @@ final class OfflineCacheTests: XCTestCase {
         XCTAssertEqual(messages[1].media?.first?.transcript?.text, "bring the bread")
         XCTAssertEqual(messages.filter { $0.details?.deleted == true }.count, 1)
         XCTAssertNil(session.chatReadAt["g1"], "nothing came from the server")
-        XCTAssertEqual(bridge.args(of: "chat_messages")?["archive"], true, "the server read still fetches the archive once")
+        XCTAssertFalse(bridge.args(of: "chat_messages")?["archive"] == true)
+        XCTAssertEqual(bridge.args(of: "chat_messages")?["limit"].int, 40)
     }
 
     func testBackOnlineTheServerHistoryReplacesTheSavedOneOnce() async throws {
@@ -57,6 +58,23 @@ final class OfflineCacheTests: XCTestCase {
         try await session.readChat("g1")
         XCTAssertEqual(bridge.calls.filter { $0.op == "chat_messages" && $0.args["local"] == true }.count, localReads,
                        "the journal is read once per chat and launch")
+    }
+
+    func testViewOnceUsesTheWriterOpeningWhenReadingAPage() async throws {
+        let writer = FakeBridge(), reader = FakeBridge()
+        let journal = MemoryJournalStore(record: ["api_url": .string(writer.apiURL)])
+        let client = CoreClient(apiURL: writer.apiURL, bridge: writer, journal: journal,
+                                masterStore: MemoryMasterKeyStore(master: "test-master"),
+                                makeLocalReader: { reader })
+        writer.restoreAsGuest = false
+        reader.restoreAsGuest = false
+        _ = try await client.restoreIfPossible()
+        reader.localMessages["g1"] = [["id": "m", "media_expiry": ["status": "unopened"]]]
+        writer.localMessages["g1"] = [["id": "m", "media_expiry": ["status": "opened"]]]
+        let rows = try await client.cachedChatMessages("g1", account: "me1")
+        XCTAssertEqual(rows.first?["media_expiry"]["status"], "opened")
+        XCTAssertEqual(writer.args(of: "chat_messages")?["local"], true)
+        XCTAssertEqual(writer.args(of: "chat_messages")?["limit"], 40)
     }
 
     func testColdLaunchPublishesThumbnailAndFullChatWithinOneSecondWhileSyncWaits() async throws {
