@@ -25,24 +25,36 @@ final class ImageCropGestureUITests: XCTestCase {
     }
 
     func testDoubleTapAndDragMoveTheImageInsideTheFixedFrame() {
+        #if os(macOS)
+        let app = launch(["-SHSection", "posts", "-SHTestPostPhoto"])
+        app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
+        element(app, "post-media-open").click()
+        element(app, "media-edit").click()
+        let originalSize = "480 by 300 pixels"
+        let zoomedSize = "240 by 150 pixels"
+        let screenshotName = "mac-light-photo-editor-attachment-zoomed"
+        #else
         let app = launch(["-SHSection", "posts", "-SHComposerPreview", "photoEditor"])
+        let originalSize = "1200 by 900 pixels"
+        let zoomedSize = "600 by 450 pixels"
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+        let screenshotName = "\(device)-light-photo-editor-zoomed"
+        #endif
         let crop = element(app, "photo-editor-crop")
         let frame = crop.frame
-        XCTAssertEqual(crop.value as? String, "1200 by 900 pixels")
+        XCTAssertEqual(crop.value as? String, originalSize)
         let center = crop.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         #if os(macOS)
         center.doubleClick()
-        let device = "mac"
         #else
         center.doubleTap()
-        let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         #endif
-        XCTAssertEqual(crop.value as? String, "600 by 450 pixels")
+        XCTAssertEqual(crop.value as? String, zoomedSize)
         XCTAssertEqual(crop.frame, frame)
 
         let zoomed = app.screenshot()
         let attachment = XCTAttachment(screenshot: zoomed)
-        attachment.name = "\(device)-light-photo-editor-zoomed"
+        attachment.name = screenshotName
         attachment.lifetime = .keepAlways
         add(attachment)
 
@@ -53,7 +65,7 @@ final class ImageCropGestureUITests: XCTestCase {
         center.press(forDuration: 0.1, thenDragTo: right)
         #endif
         XCTAssertEqual(crop.frame, frame)
-        XCTAssertEqual(crop.value as? String, "600 by 450 pixels")
+        XCTAssertEqual(crop.value as? String, zoomedSize)
         XCTAssertNotEqual(app.screenshot().pngRepresentation, zoomed.pngRepresentation)
 
         #if os(macOS)
@@ -61,7 +73,7 @@ final class ImageCropGestureUITests: XCTestCase {
         #else
         center.doubleTap()
         #endif
-        XCTAssertEqual(crop.value as? String, "1200 by 900 pixels")
+        XCTAssertEqual(crop.value as? String, originalSize)
         XCTAssertEqual(crop.frame, frame)
     }
 
