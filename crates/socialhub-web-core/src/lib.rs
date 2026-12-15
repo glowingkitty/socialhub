@@ -758,6 +758,9 @@ impl<T: Transport + Clone> Session<T> {
                 )?;
                 self.finish_device()?
             }
+            "passkeys" => self.authed(|c| c.passkeys())?,
+            "passkey_rename" => self.authed(|c| c.rename_passkey(arg(args, "id")?, arg(args, "name")?))?,
+            "passkey_remove" => self.authed(|c| c.remove_passkey(arg(args, "id")?))?,
             "passkey_register_options" => self.authed(|c| c.passkey_register_options())?,
             "passkey_register_finish" => {
                 self.signed_in()?;

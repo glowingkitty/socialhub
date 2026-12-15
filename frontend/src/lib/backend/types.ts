@@ -1011,6 +1011,11 @@ export interface ReauthOptions {
 }
 export type ReauthProof = DeleteReauth;
 /** Settings → Security (docs/specs/account-security.md). Every change may fail with `reauthentication_required`. */
+export interface SecurityPasskey {
+  id: string;
+  name: string | null;
+}
+
 export interface SecurityBackend {
   /** `account`: the server lists devices; `demo`: two sample devices in this page; `guest`: none. */
   mode(): "account" | "demo" | "guest";
@@ -1025,6 +1030,9 @@ export interface SecurityBackend {
   createRecoveryKey(): Promise<string>;
   removeRecoveryKey(): Promise<void>;
   addPasskey(): Promise<void>;
+  passkeys(): Promise<SecurityPasskey[]>;
+  renamePasskey(id: string, name: string): Promise<void>;
+  removePasskey(id: string): Promise<void>;
   /** Account protection (docs/specs/login.md): the second step, passkeys, recovery key. */
   protection(): Promise<AccountProtection>;
   /** `off` needs a recent re-authentication and the password (checked on this device). */

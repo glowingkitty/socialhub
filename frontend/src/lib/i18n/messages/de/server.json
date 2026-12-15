@@ -85,5 +85,6 @@
   "monthLong11": "November",
   "monthShort12": "Dez.",
   "monthLong12": "Dezember",
-  "pushPhotoConfirmation": "Sieht die Person auf diesem Foto so aus wie in echt?"
+  "pushPhotoConfirmation": "Sieht die Person auf diesem Foto so aus wie in echt?",
+  "securityPasskeyRemoved": "Ein Passkey wurde aus deinem Konto entfernt: {device}, {time}. Warst du das nicht? Öffne Einstellungen > Sicherheit."
 }

@@ -4916,6 +4916,7 @@ export interface MessageParams {
   "server.securityKeyReleasePassword": { "device": string | number; "time": string | number };
   "server.securityNewDevice": { "device": string | number; "time": string | number };
   "server.securityPasskeyAdded": { "device": string | number; "time": string | number };
+  "server.securityPasskeyRemoved": { "device": string | number; "time": string | number };
   "server.securityPasswordChanged": { "device": string | number; "time": string | number };
   "server.securityRecoveryKeyChanged": { "device": string | number; "time": string | number };
   "server.securityRecoveryKeyRemoved": { "device": string | number; "time": string | number };
@@ -5036,6 +5037,7 @@ export interface MessageParams {
   "settings.keepNoteLabel": undefined;
   "settings.keepNoteText": undefined;
   "settings.largestFiles": undefined;
+  "settings.lastPasskeyError": undefined;
   "settings.limitedMedia": { "size": string | number };
   "settings.linkDevice": undefined;
   "settings.lockAfterHours": { "count": number };
@@ -5073,7 +5075,12 @@ export interface MessageParams {
   "settings.paletteTerracotta": undefined;
   "settings.paletteTerracottaDescription": undefined;
   "settings.passkeyBrowserNote": undefined;
+  "settings.passkeyDefault": { "number": string | number };
   "settings.passkeyDeviceNote": undefined;
+  "settings.passkeyName": undefined;
+  "settings.passkeyRemove": undefined;
+  "settings.passkeyRemoveNote": undefined;
+  "settings.passkeyRename": undefined;
   "settings.passkeysDevices": undefined;
   "settings.peopleCardStyle": undefined;
   "settings.pin": undefined;

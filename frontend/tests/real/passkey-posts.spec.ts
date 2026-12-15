@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
+import { openSettings } from '../settings';
 import { account, addContact, cliDevice, enrollAuthenticator, expectContact, logIn, opened, openGuestLogin, signUp, signedIn, openAccount } from './backend';
 
 test('add a passkey, sign out, log in with it (PRF unlocks the account)', async ({ page, browserName }) => {
@@ -58,6 +59,28 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   expect(assertions).toBe(2);
   expect(bodies.some((body) => body.includes('clientExtensionResults'))).toBe(false);
   await expectContact(page, 'Fia Holm');
+
+  const security = await openSettings(page, 'Security');
+  await security.getByRole('button', { name: 'Rename passkey' }).click();
+  const rename = page.getByRole('dialog', { name: 'Rename passkey' });
+  await rename.getByLabel('Passkey name').fill('Travel key');
+  await rename.getByRole('button', { name: 'Rename passkey' }).click();
+  await expect(security.getByText('Travel key', { exact: true })).toBeVisible();
+  expect(bodies.some((body) => body.includes('Travel key'))).toBe(false);
+
+  await security.getByRole('button', { name: 'Remove passkey' }).click();
+  const remove = page.getByRole('dialog', { name: 'Remove passkey' });
+  await remove.getByRole('button', { name: 'Remove passkey' }).click();
+  await expect(security.getByText('Travel key', { exact: true })).toHaveCount(0);
+
+  await page.goto('/#people');
+  await openAccount(page);
+  await sheet.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('dialog', { name: 'Before you sign out' }).getByRole('button', { name: 'Sign out anyway' }).click();
+  await openGuestLogin(page);
+  await form.getByRole('button', { name: 'Log in with a passkey' }).click();
+  await expect(form.getByRole('alert')).toBeVisible();
+
 });
 
 test('posts from this account appear in its profile across devices', async ({ page }) => {

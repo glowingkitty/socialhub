@@ -3319,6 +3319,13 @@ const security: NonNullable<Backend["security"]> = {
     await core("recovery_key_remove");
   },
   addPasskey: () => enrollPasskey(),
+  passkeys: () => core("passkeys"),
+  async renamePasskey(id, name) {
+    await core("passkey_rename", { id, name });
+  },
+  async removePasskey(id) {
+    await core("passkey_remove", { id });
+  },
   async protection() {
     const p = await core<{ second_factor: import("./types").SecondFactor; authenticator_enrolled: boolean; passkeys: number; recovery_key: boolean; created_at: string | null; has_connections: boolean; email: string | null }>("account_protection");
     return { secondFactor: p.second_factor, authenticatorEnrolled: p.authenticator_enrolled, passkeys: p.passkeys, recoveryKey: p.recovery_key, createdAt: p.created_at, hasConnections: p.has_connections, email: p.email };

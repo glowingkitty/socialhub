@@ -292,5 +292,11 @@
   "plansOpening": "Opening Stripe…",
   "plansError": "That didn’t work. Please try again.",
   "plansLoading": "Loading plans…",
-  "plansReadOnly": "Your plan and its limits."
+  "plansReadOnly": "Your plan and its limits.",
+  "passkeyDefault": "Passkey {number}",
+  "passkeyName": "Passkey name",
+  "passkeyRename": "Rename passkey",
+  "passkeyRemove": "Remove passkey",
+  "passkeyRemoveNote": "This passkey will no longer sign in to SocialHub. You can also remove it from your password manager.",
+  "lastPasskeyError": "Set a password or add another passkey before removing this one."
 }

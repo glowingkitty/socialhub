@@ -85,5 +85,6 @@
   "monthLong11": "November",
   "monthShort12": "Dec",
   "monthLong12": "December",
-  "pushPhotoConfirmation": "Does this photo look like them?"
+  "pushPhotoConfirmation": "Does this photo look like them?",
+  "securityPasskeyRemoved": "A passkey was removed from your account: {device}, {time}. Not you? Open Settings > Security."
 }

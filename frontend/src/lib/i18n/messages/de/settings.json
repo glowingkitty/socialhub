@@ -292,5 +292,11 @@
   "plansOpening": "Stripe wird geöffnet …",
   "plansError": "Das hat nicht geklappt. Bitte versuch es noch mal.",
   "plansLoading": "Tarife werden geladen …",
-  "plansReadOnly": "Dein Tarif und seine Limits."
+  "plansReadOnly": "Dein Tarif und seine Limits.",
+  "passkeyDefault": "Passkey {number}",
+  "passkeyName": "Name des Passkeys",
+  "passkeyRename": "Passkey umbenennen",
+  "passkeyRemove": "Passkey entfernen",
+  "passkeyRemoveNote": "Mit diesem Passkey kannst du dich nicht mehr bei SocialHub anmelden. Du kannst ihn auch aus deinem Passwortmanager entfernen.",
+  "lastPasskeyError": "Lege ein Passwort fest oder füge einen weiteren Passkey hinzu, bevor du diesen entfernst."
 }

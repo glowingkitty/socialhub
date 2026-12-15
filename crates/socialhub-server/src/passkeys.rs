@@ -7,7 +7,12 @@ use crate::{
     state::{public, Account, Settings},
     AppState,
 };
-use axum::{extract::State, http::HeaderMap, routing::post, Json, Router};
+use axum::{
+    extract::State,
+    http::HeaderMap,
+    routing::{get, post},
+    Json, Router,
+};
 use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE, URL_SAFE_NO_PAD},
     Engine,
@@ -32,12 +37,121 @@ use std::collections::BTreeMap;
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/me/passkeys", get(list))
+        .route("/me/passkeys/rename", post(rename))
+        .route("/me/passkeys/remove", post(remove))
         .route("/passkeys/register/options", post(register_options))
         .route("/passkeys/register/finish", post(register_finish))
         .route("/passkeys/enroll", post(enroll))
         .route("/passkeys/login/options", post(login_options))
         .route("/passkeys/login/discover", post(login_discover))
         .route("/passkeys/login/finish", post(login_finish))
+}
+
+async fn list(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = security::current(&s, &h).await?;
+    let rows: Vec<(String, Option<Value>)> = sqlx::query_as(
+        "SELECT id, encrypted_name FROM passkeys
+         WHERE account_id=$1 AND verified AND wrapper IS NOT NULL ORDER BY id",
+    )
+    .bind(a.id)
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(json!(rows
+        .into_iter()
+        .map(|(id, name)| json!({
+            "id": id, "encrypted_name": name,
+        }))
+        .collect::<Vec<_>>())))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Rename {
+    id: String,
+    encrypted_name: Value,
+}
+
+async fn rename(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<Rename>,
+) -> Result<Json<Value>> {
+    let a = security::current(&s, &h).await?;
+    crate::account_security::require_recent(&s, &h).await?;
+    if security::canonical(&d.encrypted_name).len() > 640 {
+        return Err(ApiError::invalid("invalid_passkey_name"));
+    }
+    envelope(&d.encrypted_name, false)?;
+    let result = sqlx::query(
+        "UPDATE passkeys SET encrypted_name=$3
+         WHERE account_id=$1 AND id=$2 AND verified AND wrapper IS NOT NULL",
+    )
+    .bind(a.id)
+    .bind(d.id)
+    .bind(d.encrypted_name)
+    .execute(&s.pool)
+    .await?;
+    if result.rows_affected() != 1 {
+        return Err(ApiError::new(404, "passkey_unknown"));
+    }
+    Ok(Json(json!({"renamed":true})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Remove {
+    id: String,
+}
+
+async fn remove(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<Remove>,
+) -> Result<Json<Value>> {
+    let account = security::current(&s, &h).await?;
+    crate::account_security::require_recent(&s, &h).await?;
+    let mut tx = s.pool.begin().await?;
+    // Serialize competing removals and password-wrapper changes.
+    let account: Account = sqlx::query_as("SELECT * FROM accounts WHERE id=$1 FOR UPDATE")
+        .bind(account.id)
+        .fetch_one(&mut *tx)
+        .await?;
+    let removed = sqlx::query(
+        "DELETE FROM passkeys WHERE account_id=$1 AND id=$2 AND verified AND wrapper IS NOT NULL",
+    )
+    .bind(&account.id)
+    .bind(d.id)
+    .execute(&mut *tx)
+    .await?;
+    if removed.rows_affected() != 1 {
+        return Err(ApiError::new(404, "passkey_unknown"));
+    }
+    let has_password = account
+        .bundle
+        .as_ref()
+        .is_some_and(|b| b["master_wrapper"].is_object());
+    if !has_password {
+        let has_another = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM passkeys WHERE account_id=$1 AND verified AND wrapper IS NOT NULL)",
+        )
+        .bind(&account.id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !has_another {
+            return Err(ApiError::new(409, "last_passkey"));
+        }
+    }
+    tx.commit().await?;
+    crate::account_security::alert(
+        &s,
+        &account.id,
+        crate::account_security::Alert::PasskeyRemoved,
+        &crate::account_security::platform(&h),
+        None,
+    )
+    .await;
+    Ok(Json(json!({"removed":true})))
 }
 
 const ALGORITHMS: [i64; 9] = [-7, -8, -36, -37, -38, -39, -257, -258, -259];
