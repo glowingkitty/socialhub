@@ -38,6 +38,22 @@ struct PrivateMessengersView: View {
     var contact: SavedContact? = nil
     /// What the person shared themselves (shown without a lock).
     var shared: [PrivateMessengers.Entry] = []
+    @State private var inviteOptions = false
+    @State private var inviteBusy = false
+
+    private var extraChats: [ContactInvite.MessageTarget] {
+        guard let record, record.notMet == true || ContactBook.wasImported(record) else { return [] }
+        return ContactInvite.extraChats(for: record)
+    }
+
+    private func openMessenger(_ href: String) {
+        guard !inviteBusy else { return }
+        inviteBusy = true
+        Task {
+            defer { inviteBusy = false }
+            await model.openContactMessenger(href, contact: contact == nil ? nil : record)
+        }
+    }
 
     private var record: SavedContact? {
         if let contact { return model.state.contacts.first { $0.id == contact.id } ?? contact }
@@ -66,8 +82,34 @@ struct PrivateMessengersView: View {
                 locks: true,
                 addLabel: name.isEmpty ? L10n.AddContact.a11yAddWayThem : L10n.AddContact.a11yAddWay(name: name),
                 onSave: save,
-                onRemove: remove
+                onRemove: remove,
+                extraChats: extraChats,
+                openMessenger: openMessenger
             )
+            if let record, contact != nil, model.invitesAvailable, ContactInvite.canCopyInvite(for: record) {
+                HStack(spacing: 8) {
+                    Button { inviteOptions.toggle() } label: {
+                        IconView(.more, width: 18, height: 4)
+                            .foregroundStyle(theme.accent)
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityLabel(L10n.Invites.options)
+                    .accessibilityIdentifier("contact-invite-options")
+                    if inviteOptions {
+                        TextLink(title: L10n.Invites.revoke, color: theme.accent, size: 14) {
+                            guard !inviteBusy else { return }
+                            inviteBusy = true
+                            inviteOptions = false
+                            Task {
+                                defer { inviteBusy = false }
+                                await model.revokeImportedContactInvite(record.id)
+                            }
+                        }
+                        .accessibilityIdentifier("contact-invite-revoke")
+                    }
+                }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(heading)
@@ -317,6 +359,8 @@ struct MessengerCirclesView: View {
     var onShowExisting: ((PrivateMessengers.Entry) async -> Void)? = nil
     /// The ×'s accessibility name (default "Remove <type> <value>").
     var removeLabel: ((PrivateMessengers.Entry) -> String)? = nil
+    var extraChats: [ContactInvite.MessageTarget] = []
+    var openMessenger: ((String) -> Void)? = nil
 
     @State private var editing: MessengerEditing?
     @State private var editMode = false
@@ -330,6 +374,25 @@ struct MessengerCirclesView: View {
         VStack(spacing: 10) {
             ChipFlow(spacing: 16, lineSpacing: 14, centered: true) {
                 ForEach(entries) { entry in cell(entry) }
+                if !editMode {
+                    ForEach(extraChats, id: \.kind) { target in
+                        VStack(spacing: 4) {
+                            Button { openMessenger?(target.href) } label: {
+                                switch target.kind {
+                                case .whatsapp: PlatformIconView(.whatsapp, size: 48)
+                                case .signal: PlatformIconView(.signal, size: 48)
+                                default: PlatformIconView(phone: 48)
+                                }
+                            }
+                            .buttonStyle(.pressableFlat)
+                            .accessibilityLabel(target.label)
+                            .accessibilityIdentifier("messenger-\(target.kind.rawValue)")
+                            Text(target.label).font(.lexend(11)).foregroundStyle(theme.muted)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(width: 64)
+                    }
+                }
                 addCell
             }
             .frame(maxWidth: .infinity)
@@ -402,7 +465,13 @@ struct MessengerCirclesView: View {
                         .accessibilityLabel(L10n.AddContact.a11yEditField(field: entry.field.label, value: entry.value))
                         .accessibilityIdentifier("private-edit-\(entry.field.rawValue)")
                     } else if opensLinks ?? locks, let href = entry.href, let url = URL(string: href) {
-                        Button { openURL(url) } label: { icon(entry) }
+                        Button {
+                            if let openMessenger, entry.field == .whatsapp || entry.field == .signal {
+                                openMessenger(href)
+                            } else {
+                                openURL(url)
+                            }
+                        } label: { icon(entry) }
                             .buttonStyle(.pressableFlat)
                             .accessibilityLabel(privacy(openLabel(entry)))
                             .accessibilityValue(locked ? L10n.AddContact.a11yPrivate : L10n.AddContact.a11yShared)

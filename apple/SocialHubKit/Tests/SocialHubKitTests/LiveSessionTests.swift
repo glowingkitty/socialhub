@@ -625,19 +625,20 @@ final class LiveSessionTests: XCTestCase {
         let token = String(repeating: "A", count: 43)
         let fingerprint = String(repeating: "0a", count: 32)
         bridge.stubs["contact_invite_create"] = ["token": .string(token), "fingerprint": .string(fingerprint)]
-        bridge.stubs["contact_invite_inspect"] = ["name": "Marco"]
+        bridge.stubs["contact_invite_inspect"] = ["name": "Marco", "photo": ["id": "inviter", "version": 1]]
         bridge.stubs["contact_invite_redeem"] = ["id": "inviter"]
-        bridge.stubs["contact_invite_revoke"] = .null
+        bridge.stubs["contact_invite_revoke_for_contact"] = .null
         let url = try await session.contactInviteLink("imported")
         let link = try XCTUnwrap(InviteLinks.parse(url))
-        let name = try await session.inspectContactInvite(link)
-        XCTAssertEqual(name, "Marco")
+        let inviter = try await session.inspectContactInvite(link)
+        XCTAssertEqual(inviter.name, "Marco")
+        XCTAssertEqual(inviter.photo?.path, "/people/inviter/profile-image")
         XCTAssertEqual(bridge.args(of: "contact_invite_create"), ["contact_id": "imported"])
         XCTAssertNil(bridge.args(of: "contact_invite_redeem"))
         try await session.redeemContactInvite(link)
         XCTAssertEqual(bridge.args(of: "contact_invite_redeem"), bridge.args(of: "contact_invite_inspect"))
-        try await session.revokeContactInvite(url)
-        XCTAssertEqual(bridge.args(of: "contact_invite_revoke"), ["token": .string(token)])
+        try await session.revokeContactInvites(forContact: "imported")
+        XCTAssertEqual(bridge.args(of: "contact_invite_revoke_for_contact"), ["contact_id": "imported"])
     }
 
     func testSpaceWritesUseLiveCoreAndReturnOwnedRecord() async throws {

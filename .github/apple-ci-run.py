@@ -36,7 +36,7 @@ EARLY_UI_TESTS = {
         "LongChatUITests/testOpeningAtAnOlderUnreadMessageShowsTheDivider",
         "LongChatUITests/testPrependingKeepsTheVisibleMessageInPlace",
         "LongChatUITests/testReadAloudContinuesAcrossAnEntirePageOfSkippedMessages",
-        "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
+        "ContactInviteUITests/testImportedContactCopiesInviteFromMessenger",
         "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
         "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
         "ImageCropGestureUITests/testPinchInsideProfileSheetChangesZoomWithoutMovingTheStage",
@@ -92,7 +92,7 @@ EARLY_UI_TESTS = {
     "SocialHubMacUITests": [
         "LongChatUITests/testOpeningTenThousandMixedMessages",
         "LongChatUITests/testOpeningAtAnOlderUnreadMessageShowsTheDivider",
-        "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
+        "ContactInviteUITests/testImportedContactCopiesInviteFromMessenger",
         "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
         "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
         "SpotlightSettingsUITests/testSpotlightSettingOnMac",

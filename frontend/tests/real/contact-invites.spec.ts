@@ -77,6 +77,7 @@ test('@phone contact invite from an imported entry requires consent, links the s
     await visitor.screenshot({ path: info.outputPath('contact-invite-consent.png') });
     await consent.getByRole('button', { name: 'Not now' }).click();
     expect(redeems).toBe(0);
+    await expect(page.getByRole('heading', { name: contact, exact: true })).toBeVisible();
     await visitor.goto(link);
     await consent.getByRole('button', { name: 'Connect', exact: true }).click();
     await expect(visitor.getByRole('heading', { name: 'You’re connected' })).toBeVisible();
@@ -89,7 +90,14 @@ test('@phone contact invite from an imported entry requires consent, links the s
     await expect(connected).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: `View ${contact}'s profile` })).toHaveCount(0, { timeout: 30_000 });
     await connected.click();
-    await expect(page.getByRole('region', { name: 'Profile details' }).getByRole('heading', { name: recipient.username }).first()).toBeVisible();
+    const profile = page.getByRole('region', { name: 'Profile details' });
+    await expect(profile.getByRole('heading', { name: recipient.username }).first()).toBeVisible();
+    await profile.getByRole('button', { name: 'Message', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Good to see you on SocialHub!');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await visitor.getByRole('button', { name: 'Done', exact: true }).click();
+    await visitor.goto('/#chats');
+    await expect(visitor.getByText('Good to see you on SocialHub!').first()).toBeVisible({ timeout: 30_000 });
   } finally {
     await other.close();
   }

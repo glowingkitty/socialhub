@@ -7,6 +7,16 @@
 // frontend/src/lib/backend/types.ts (InvitesBackend, EmailSettings)
 import Foundation
 
+public struct ContactInviter: Equatable, Sendable {
+    public let name: String?
+    public let photo: URL?
+
+    public init(name: String?, photo: URL? = nil) {
+        self.name = name
+        self.photo = photo
+    }
+}
+
 extension LiveSession {
     /// Only accounts handle requests, contact invites and email settings here.
     public var invitesAvailable: Bool { isSignedIn }
@@ -20,14 +30,15 @@ extension LiveSession {
         return InviteLinks.url(link, origin: ShareLinks.liveOrigin)
     }
 
-    public func inspectContactInvite(_ link: InviteLink) async throws -> String? {
+    public func inspectContactInvite(_ link: InviteLink) async throws -> ContactInviter {
         let result = try await call("contact_invite_inspect", ["token": .string(link.token), "fingerprint": .string(link.fingerprint)])
-        return result["name"].text
+        let photo = PublicPreviewAPI.photoURL(api: URL(string: client.apiURL), author: result["photo"]["id"].text,
+                                              version: result["photo"]["version"].int)
+        return ContactInviter(name: result["name"].text, photo: photo.isEmpty ? nil : URL(string: photo))
     }
 
-    public func revokeContactInvite(_ url: String) async throws {
-        guard let link = InviteLinks.parse(url) else { throw CoreError("invalid_invite_link") }
-        try await call("contact_invite_revoke", ["token": .string(link.token)])
+    public func revokeContactInvites(forContact id: String) async throws {
+        try await call("contact_invite_revoke_for_contact", ["contact_id": .string(id)])
     }
 
     public func redeemContactInvite(_ link: InviteLink) async throws {

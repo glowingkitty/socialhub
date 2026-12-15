@@ -49,26 +49,24 @@ final class InviteLinksTests: XCTestCase {
         XCTAssertNil(InviteLinks.errorMessage(code: "transport_failed"))
     }
 
-    func testImportedContactInviteChoicesKeepContactDataOutOfTheMessage() throws {
+    func testImportedContactChatDestinationsAndCopiedMessage() throws {
         let signal = try XCTUnwrap(ContactLinks.parse("https://signal.me/#p/+12025550129"))
         let account = LinkedAccount(id: "signal", platform: .signal, kind: signal.kind, raw: signal.raw,
                                     href: signal.href, label: signal.label, phone: signal.phone, addedAt: "", via: "typed")
-        let contact = SavedContact(id: "imported", name: "Robin Imported", phone: "+49 151 5550101",
+        var contact = SavedContact(id: "imported", name: "Robin Imported", phone: "+49 151 5550101",
                                    accounts: [account])
-        let choices = ContactInvite.choices(contact, link: ContactInvite.demoLink)
-        XCTAssertEqual(choices.map(\.kind), [.whatsapp, .signal, .sms, .share])
-        XCTAssertTrue(choices[0].prefilled)
-        XCTAssertEqual(choices[0].href?.components(separatedBy: "?").first, "https://wa.me/491515550101")
-        XCTAssertTrue(choices[0].href?.contains("?text=") == true)
-        XCTAssertEqual(choices[1].href, "https://signal.me/#p/+12025550129")
-        XCTAssertFalse(choices[1].prefilled)
-        XCTAssertEqual(choices[2].href, "sms:+491515550101")
-        XCTAssertFalse(choices[2].prefilled)
-        for choice in choices {
-            XCTAssertFalse(choice.copyText.contains("Robin Imported"))
-            XCTAssertFalse(choice.copyText.contains("5550101"))
-        }
-        XCTAssertEqual(ContactInvite.choices(SavedContact(id: "blank", name: ""), link: ContactInvite.demoLink).map(\.kind), [.share])
+        XCTAssertFalse(ContactInvite.canCopyInvite(for: contact))
+        contact.notMet = true
+        XCTAssertTrue(ContactInvite.canCopyInvite(for: contact))
+        let targets = ContactInvite.extraChats(for: contact)
+        XCTAssertEqual(targets.map(\.kind), [.whatsapp, .sms])
+        XCTAssertEqual(targets[0].href, "https://wa.me/491515550101")
+        XCTAssertEqual(targets[1].href, "sms:+491515550101")
+        let copied = ContactInvite.copiedMessage(link: ContactInvite.demoLink)
+        XCTAssertEqual(copied, "Hi! Join me on SocialHub: \(ContactInvite.demoLink)")
+        contact.accounts?.append(PrivateMessengers.profileLinkAccount("acct:robin"))
+        XCTAssertFalse(ContactInvite.canCopyInvite(for: contact))
+        XCTAssertEqual(ContactInvite.extraChats(for: contact), targets)
     }
 
     // MARK: Request cards

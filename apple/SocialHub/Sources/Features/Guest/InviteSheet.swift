@@ -1,4 +1,4 @@
-// Contact invite sign-in and explicit consent. The public inviter name is available only
+// Contact invite sign-in and explicit consent. The public inviter name and picture are available only
 // after the shared core has checked the inviter's fingerprint.
 // Web counterparts: frontend/src/lib/components/InviteSheet.tsx and InvitePrompt.tsx
 import SwiftUI
@@ -69,7 +69,7 @@ struct InviteSheet: View {
 }
 
 struct InvitePromptView: View {
-    enum Step: Equatable { case loading, consent(String?), connected, error(String) }
+    enum Step: Equatable { case loading, consent(ContactInviter), connected, error(String) }
     enum AccountAction: String {
         case signUp = "Sign up" // i18n-ignore: account tab id
         case login = "Log in" // i18n-ignore: account tab id
@@ -87,7 +87,7 @@ struct InvitePromptView: View {
     private var title: String {
         guard signedIn else { return InviteLinks.invited }
         switch step {
-        case .consent(let name): return name.map { L10n.Invites.namedConsent(name: $0) } ?? InviteLinks.invited
+        case .consent(let inviter): return inviter.name.map { L10n.Invites.namedConsent(name: $0) } ?? InviteLinks.invited
         case .loading: return InviteLinks.invited
         case .connected: return L10n.Invites.connectedTitle
         case .error: return L10n.Invites.title
@@ -98,7 +98,18 @@ struct InvitePromptView: View {
         ProfileDialog(label: title, closeLabel: L10n.Invites.a11yClose, maxWidth: 400,
                       onClose: { if !connecting { close() } }) {
             VStack(spacing: 14) {
-                GeneratedAvatarView(personId: fingerprint, size: 88).accessibilityHidden(true)
+                if case .consent(let inviter) = step, signedIn, let url = inviter.photo {
+                    AsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill().frame(width: 88, height: 88).clipShape(Circle())
+                        } else {
+                            GeneratedAvatarView(personId: fingerprint, size: 88)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                } else {
+                    GeneratedAvatarView(personId: fingerprint, size: 88).accessibilityHidden(true)
+                }
                 Text(title)
                     .font(.lexend(19.2, .bold)).foregroundStyle(theme.ink)
                     .multilineTextAlignment(.center)
@@ -126,10 +137,10 @@ struct InvitePromptView: View {
             switch step {
             case .loading:
                 line(InviteLinks.checking).accessibilityIdentifier("invite-status")
-            case .consent:
-                line(L10n.Invites.consent)
+            case .consent(let inviter):
+                line(inviter.name.map { L10n.Invites.consentNamed(name: $0) } ?? L10n.Invites.consent)
                 action(L10n.Invites.connect, .primary, "invite-connect", connect)
-                action(L10n.Common.cancel, .outline, "invite-cancel", close)
+                action(L10n.Invites.decline, .outline, "invite-cancel", close)
             case .connected:
                 line(InviteLinks.connected)
                 action(L10n.Common.done, .primary, "invite-done", close)
@@ -161,7 +172,7 @@ struct InvitePromptPreviewState: View {
 
     var body: some View {
         InvitePromptView(fingerprint: String(repeating: "ae", count: 32), signedIn: variant != "signup",
-                         step: accepted || variant == "connected" ? .connected : .consent("Marco"),
+                         step: accepted || variant == "connected" ? .connected : .consent(ContactInviter(name: "Marco")),
                          close: { model.contactInvitePreview = nil }, connect: { accepted = true },
                          openAccount: { _ in })
     }

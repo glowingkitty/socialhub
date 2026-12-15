@@ -290,7 +290,6 @@ final class AppModel: DemoStateHolder {
     /// A contact invite link the app opened (docs/specs/invite-links.md): kept in memory only,
     /// never logged; the invite sheet shows while it is set (Features/Guest/InviteSheet.swift).
     var inviteLink: InviteLink?
-    var contactInviteID: String?
     var contactInvitePreview: String?
     /// A profile link the app opened (docs/specs/profile-links.md): its code stays in memory only,
     /// never logged; the profile opens and Message starts a chat at once

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { messengerEntries, withMessenger, withoutMessenger, privateRecordFor, profileLinkAccount, isProfileLink } from '../../src/lib/private-messengers';
-import { messageTarget, inviteTarget } from '../../src/lib/invite';
+import { messageTarget } from '../../src/lib/invite';
 import { mutualConnections } from '../../src/lib/mutual';
 import { people } from '../../src/lib/fixtures';
 import { asDemoFiller } from '../../src/lib/demo-filler';
@@ -38,11 +38,10 @@ test('private messengers: add, change and remove every field, in priority order,
   expect(withMessenger(draft(), 'other', 'plain words')).toEqual({ error: expect.stringContaining('https://') });
 });
 
-test('Message and Invite use the private fields in the messenger priority', () => {
+test('Message uses the private fields in the messenger priority', () => {
   let next = ok(withMessenger(draft(), 'instagram', '@lena.draws'));
   next = ok(withMessenger(next, 'whatsapp', '+49 151 5550102'));
   expect(messageTarget(next)).toMatchObject({ kind: 'whatsapp', href: 'https://wa.me/491515550102' });
-  expect(inviteTarget(next)).toMatchObject({ kind: 'whatsapp', prefilled: true });
   next = ok(withMessenger(next, 'signal', '+49 151 5550101'));
   expect(messageTarget(next)).toMatchObject({ kind: 'signal', href: 'https://signal.me/#p/+491515550101' });
   expect(messageTarget({ phone: '', accounts: [profileLinkAccount('lena')] })).toBeNull();

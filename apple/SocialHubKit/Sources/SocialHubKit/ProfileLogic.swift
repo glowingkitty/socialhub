@@ -242,20 +242,11 @@ public enum ProfileShare {
 public enum ContactInvite {
     /// Demo invite link on a reserved example domain (no personal data in it).
     public static let demoLink = "https://socialhub.example/invite/demo"
-    public static var copiedToast: String { L10n.Profile.inviteCopied }
     static let messengers: Set<ContactPlatform> = [.whatsapp, .telegram, .signal, .instagram]
     /// Encrypted first.
     public static let priority: [ContactPlatform] = [.signal, .whatsapp, .telegram, .instagram]
 
-    public enum Kind: String, Sendable { case whatsapp, telegram, sms, signal, instagram, share, link }
-
-    public struct Target: Hashable, Sendable {
-        public var kind: Kind
-        public var href: String?
-        public var prefilled: Bool
-        public var copyText: String
-        public var message: String
-    }
+    public enum Kind: String, Sendable { case whatsapp, telegram, sms, signal, instagram, link }
 
     public struct MessageTarget: Hashable, Sendable {
         public var kind: Kind
@@ -271,19 +262,8 @@ public enum ContactInvite {
         return phone.isEmpty ? L10n.Profile.unnamedContact : phone
     }
 
-    public static func message(firstName: String) -> String {
-        firstName.isEmpty ? L10n.Profile.inviteMessageNoName : L10n.Profile.inviteMessage(name: firstName)
-    }
-
     static func digits(_ value: String) -> String { value.filter(\.isNumber) }
     static func dialable(_ value: String) -> String { value.filter { $0.isNumber || $0 == "+" } }
-    static func component(_ value: String) -> String {
-        // encodeURIComponent: unreserved A–Z a–z 0–9 - _ . ! ~ * ' ( )
-        var allowed = CharacterSet.alphanumerics
-        allowed.insert(charactersIn: "-_.!~*'()")
-        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
-    }
-
     public static func preferredMessenger(_ contact: SavedContact) -> LinkedAccount? {
         let accounts = (contact.accounts ?? []).filter { messengers.contains($0.platform) }
         for platform in priority {
@@ -315,67 +295,32 @@ public enum ContactInvite {
         return nil
     }
 
-    /// Destinations available from a saved contact. A number used for WhatsApp or Signal must
-    /// be international. Prefer saved messenger details over the contact's general number.
-    public static func choices(_ contact: SavedContact, link: String) -> [Target] {
-        let text = L10n.Invites.messageNoName
-        let copy = "\(text) \(link)" // i18n-ignore: message and link
-        let phone = internationalNumber(contact.phone)
-        let whatsapp = (contact.accounts ?? []).lazy
-            .filter { $0.platform == .whatsapp }
-            .compactMap { internationalNumber($0.phone ?? "") }
-            .first ?? phone
-        let signal = (contact.accounts ?? []).first {
-            $0.platform == .signal && ContactLinks.isCoreSignalLink($0.href ?? "")
-        }?.href ?? phone.map { "https://signal.me/#p/+\($0)" }
-        let sms = dialable(contact.phone)
-        var targets: [Target] = []
-        if let whatsapp {
-            targets.append(Target(kind: .whatsapp, href: "https://wa.me/\(whatsapp)?text=\(component(copy))",
-                                  prefilled: true, copyText: copy, message: text))
+    public static func canCopyInvite(for contact: SavedContact) -> Bool {
+        (contact.notMet == true || ContactBook.wasImported(contact))
+            && contact.accounts?.contains { $0.kind == "socialhub-profile" || $0.kind == "socialhub-peer" } != true
+    }
+
+    /// Keep the contact's number in the messenger destination, outside the copied text.
+    public static func extraChats(for contact: SavedContact) -> [MessageTarget] {
+        let phone = contact.phone.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: #"[ ().-]"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"^00"#, with: "+", options: .regularExpression)
+        var targets: [MessageTarget] = []
+        if phone.range(of: #"^\+[1-9][0-9]{6,14}$"#, options: .regularExpression) != nil {
+            if contact.accounts?.contains(where: { $0.platform == .whatsapp && $0.href != nil }) != true {
+                targets.append(.init(kind: .whatsapp, href: "https://wa.me/\(phone.dropFirst())", label: L10n.Invites.whatsapp))
+            }
+            if contact.accounts?.contains(where: { $0.platform == .signal && $0.href != nil }) != true {
+                targets.append(.init(kind: .signal, href: "https://signal.me/#p/\(phone)", label: L10n.Invites.signal))
+            }
         }
-        if let signal {
-            targets.append(Target(kind: .signal, href: signal, prefilled: false, copyText: copy, message: text))
+        if phone.range(of: #"^\+?[0-9]{5,15}$"#, options: .regularExpression) != nil {
+            targets.append(.init(kind: .sms, href: "sms:\(phone)", label: L10n.Invites.sms))
         }
-        if !digits(sms).isEmpty {
-            targets.append(Target(kind: .sms, href: "sms:\(sms)", prefilled: false, copyText: copy, message: text))
-        }
-        targets.append(Target(kind: .share, href: nil, prefilled: false, copyText: copy, message: text))
         return targets
     }
 
-    private static func internationalNumber(_ raw: String) -> String? {
-        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard value.range(of: #"^(?:\+|00)[0-9 ().-]+$"#, options: .regularExpression) != nil else { return nil }
-        let number = digits(value.hasPrefix("00") ? String(value.dropFirst(2)) : value)
-        return number.range(of: #"^[1-9][0-9]{6,14}$"#, options: .regularExpression) == nil ? nil : number
-    }
-
-    public static func target(_ contact: SavedContact, firstName: String? = nil, link: String = demoLink) -> Target {
-        let first = firstName ?? ProfileInfo.firstName(contact.name.trimmingCharacters(in: .whitespaces))
-        let text = message(firstName: first)
-        let copyText = "\(text) \(link)" // i18n-ignore: message and link
-        let encoded = component(copyText)
-        let account = preferredMessenger(contact)
-        if account?.platform == .whatsapp {
-            let number = digits(account?.phone ?? "")
-            if !number.isEmpty {
-                return Target(kind: .whatsapp, href: "https://wa.me/\(number)?text=\(encoded)", prefilled: true, copyText: copyText, message: text)
-            }
-            return Target(kind: .whatsapp, href: account?.href, prefilled: false, copyText: copyText, message: text)
-        }
-        if account?.platform == .telegram {
-            return Target(kind: .telegram, href: "https://t.me/share/url?url=\(component(link))&text=\(component(text))",
-                          prefilled: true, copyText: copyText, message: text)
-        }
-        if let account, account.platform == .signal || account.platform == .instagram {
-            return Target(kind: account.platform == .signal ? .signal : .instagram, href: account.href, prefilled: false,
-                          copyText: copyText, message: text)
-        }
-        let phone = contact.phone.trimmingCharacters(in: .whitespaces)
-        if !digits(phone).isEmpty {
-            return Target(kind: .sms, href: "sms:\(dialable(phone))?&body=\(encoded)", prefilled: true, copyText: copyText, message: text) // i18n-ignore: href
-        }
-        return Target(kind: .share, href: nil, prefilled: false, copyText: copyText, message: text)
+    public static func copiedMessage(link: String) -> String {
+        "\(L10n.Invites.messageNoName) \(link)" // i18n-ignore: message and link
     }
 }

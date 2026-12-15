@@ -57,21 +57,18 @@ final class ContactProfileUITests: SocialHubUITestCase {
         let app = launch(appearance: "light", extra: ["-SHNoLocation", "-SHTestHomeAddress"])
         saveContact(app)
 
-        // Header: name, "You met at …", then Invite | Message | Met ▾ in that order.
+        // Header: name, "You met at …", then Message | Met ▾ in that order.
         let heading = app.staticTexts["profile-name"]
         waitFor(heading)
         waitForLabel(heading, containing: "Robin Example")
         let metAt = app.buttons["profile-met-at"]
         waitForLabel(metAt, containing: "You met at Café Kranzler")
-        let invite = app.buttons["profile-invite"]
         let message = app.buttons["profile-message"]
         let relation = app.buttons["profile-relation"]
-        waitFor(invite)
+        XCTAssertFalse(app.buttons["profile-invite"].exists)
         waitFor(message)
         waitFor(relation)
-        XCTAssertLessThan(invite.frame.maxX, message.frame.minX + 1)
         XCTAssertLessThan(message.frame.maxX, relation.frame.minX + 1)
-        XCTAssertGreaterThan(message.frame.width, invite.frame.width)
         XCTAssertTrue(relation.label.contains("Met"))
         // No Follow / We've met for saved contacts, and the old layout is gone.
         XCTAssertFalse(app.buttons["profile-follow"].exists)
@@ -103,7 +100,6 @@ final class ContactProfileUITests: SocialHubUITestCase {
 
         // The other tabs invite them instead of showing content.
         posts.tap()
-        waitFor(app.buttons["contact-invite-state"])
         waitFor(app.staticTexts["Invite Robin to SocialHub to see their posts and the events you both went to"])
 
         // "You met at …" switches back to About me and scrolls to the We met here card.
