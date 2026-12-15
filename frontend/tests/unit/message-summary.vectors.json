@@ -1,5 +1,5 @@
 {
- "note": "Shared by frontend/tests/unit/message-summary.spec.ts and SocialHubKit VoiceSummaryTests; fixtures also feed the on-device model check (apple/scripts/summary-eval.swift).",
+ "note": "Shared by frontend/tests/unit/message-summary.spec.ts and SocialHubKit VoiceSummaryTests.",
  "eligible": [
   {
    "text": "See you at seven at the station, I'll bring the tickets.",

@@ -8,6 +8,7 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 import { account, cliDevice, enrollAuthenticator, logIn, openAccount, signUp, type Account } from './backend';
 
 const SUMMARY = 'The workshop moves to Friday in the big room; please set out the tables at five.';
+const REPLACEMENT = 'The Friday workshop is in the big room, and the key goes back to reception.';
 const MESSAGE = [
   'The workshop moves to Friday because the big room is free then.',
   'We have the big room this time, so we can fit twelve people.',
@@ -40,16 +41,17 @@ test('a summary made on one device shows on the other participant and on a secon
   const bobContext = await browser.newContext();
   const secondContext = await browser.newContext();
   const leaked: string[] = [];
-  const watch = (r: Request) => { if ((r.postData() ?? '').includes('tables at five;')) leaked.push(r.url()); };
+  const watch = (r: Request) => { if ([SUMMARY, REPLACEMENT].some((text) => (r.postData() ?? '').includes(text))) leaked.push(r.url()); };
   // Only A's first device has an on-device model.
-  await page.addInitScript((summary: string) => {
+  await page.addInitScript(({ first, next }: { first: string; next: string }) => {
+    let count = 0;
     Object.defineProperty(globalThis, 'Summarizer', {
       value: {
         availability: async () => 'available',
-        create: async () => ({ summarize: async () => summary, destroy: () => {} }),
+        create: async () => ({ summarize: async () => count++ === 0 ? first : next, destroy: () => {} }),
       },
     });
-  }, SUMMARY);
+  }, { first: SUMMARY, next: REPLACEMENT });
   page.on('request', watch);
   try {
     const bob = await bobContext.newPage();
@@ -85,13 +87,20 @@ test('a summary made on one device shows on the other participant and on a secon
     await bobRow.getByRole('button', { name: 'Show full message' }).click();
     await expect(bobRow.getByText('soldering station', { exact: false })).toBeVisible();
 
+    await row.click({ button: 'right' });
+    await page.locator('.chat-message-menu').getByRole('button', { name: 'Summarize again' }).click();
+    await expect(row.locator('.message-summary-text')).toHaveText(REPLACEMENT, { timeout: 30_000 });
+    await bobRow.getByRole('button', { name: 'Show summary' }).click();
+    await expect(bobRow.locator('.message-summary-text')).toHaveText(REPLACEMENT, { timeout: 60_000 });
+    await expect(bob.locator(".chat-item .excerpt").filter({ hasText: /The workshop moves to Friday because/ })).toHaveCount(1);
+
     // A's second device (history sync).
     const second = await secondContext.newPage();
     second.on('request', watch);
     await logIn(second, a, await enrollAuthenticator(page));
     await second.goto('/#chats');
     await second.getByRole('button', { name: new RegExp(`^Open conversation with ${b.username}`) }).first().click();
-    await expect(log(second).locator('.message-summary-text')).toHaveText(SUMMARY, { timeout: 60_000 });
+    await expect(log(second).locator('.message-summary-text')).toHaveText(REPLACEMENT, { timeout: 60_000 });
     expect(leaked).toEqual([]);
   } finally {
     await bobContext.close();

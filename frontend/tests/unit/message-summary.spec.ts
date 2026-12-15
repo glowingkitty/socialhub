@@ -17,7 +17,7 @@ test('summaries start at about six lines', () => {
 });
 
 test('only a complete, clearly shorter paragraph is kept', () => {
-  expect(vectors.accept).toHaveLength(11);
+  expect(vectors.accept).toHaveLength(13);
   for (const c of vectors.accept) expect(acceptSummary(c.output, c.source, c.kind), c.name).toBe(c.expect);
 });
 
