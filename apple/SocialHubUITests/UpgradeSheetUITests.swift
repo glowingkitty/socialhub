@@ -101,11 +101,24 @@ final class UpgradeSheetUITests: SocialHubUITestCase {
     }
 
     func testTheWelcomeNoteShowsOnce() {
-        let app = launch(extra: ["-SHBillingWelcome"])
-        waitFor(any(app, "billing-welcome"))
-        XCTAssertEqual(app.staticTexts["billing-welcome-title"].label, "Plus is on us for a month")
-        snapshot(app, "\(device)-light-billing-welcome")
-        app.buttons["billing-welcome-ok"].tap()
-        XCTAssertTrue(any(app, "billing-welcome").waitForNonExistence(timeout: 3))
+        let args = ["-SHBillingWelcome", "-SHBillingStoreUnavailable"]
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, extra: args)
+            waitFor(any(app, "billing-welcome"))
+            XCTAssertEqual(app.staticTexts["billing-welcome-title"].label, "You’re one of the first 100")
+            let price = app.staticTexts["billing-welcome-price"]
+            XCTAssertTrue(price.label.contains("€2.99"))
+            XCTAssertTrue(price.label.contains("€29.99"))
+            XCTAssertFalse(price.label.contains("…"))
+            snapshot(app, "\(device)-\(appearance)-plan-welcome")
+            if appearance == "light" {
+                app.buttons["billing-welcome-ok"].tap()
+            } else {
+                app.buttons["billing-welcome-plans"].tap()
+                waitFor(app.staticTexts["plans-current"])
+            }
+            XCTAssertTrue(any(app, "billing-welcome").waitForNonExistence(timeout: 3))
+            app.terminate()
+        }
     }
 }

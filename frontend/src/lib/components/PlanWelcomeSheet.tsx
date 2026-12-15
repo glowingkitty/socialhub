@@ -21,8 +21,9 @@ const benefits = [
 
 export default function PlanWelcomeSheet({ until, price, currency, onOk, onSeePlans }: PlanWelcomeSheetProps) {
   useLanguage();
-  const monthly = price?.month && currency ? money(price.month, currency) : money(300, "EUR");
-  const yearly = price?.year && currency ? money(price.year, currency) : money(3000, "EUR");
+  const prices = price?.month && price.year && currency ? { ...price, currency } : { month: 300, year: 3000, currency: "EUR" };
+  const monthly = money(prices.month, prices.currency);
+  const yearly = money(prices.year, prices.currency);
   const date = formatDate(until, { day: "numeric", month: "short", year: "numeric" });
   return (
     <BottomSheet className="upgrade-sheet plan-welcome-sheet" heading={t("billing.giftHeadline")} onClose={onOk} data-component="PlanWelcomeSheet"

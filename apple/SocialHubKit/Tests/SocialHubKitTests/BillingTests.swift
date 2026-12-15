@@ -1,10 +1,24 @@
 // The plan page's model and wording (web billing.ts and tests/flows/plans.spec.ts): parsing
 // `billing_status`, the status line and the limit texts; the App Store products, where a plan
 // may be bought, and the upgrade sheet's reasons (docs/specs/subscriptions.md section 7).
+import Foundation
 import XCTest
 @testable import SocialHubKit
 
 final class BillingTests: XCTestCase {
+    func testGiftPriceUsesLocalizedReferenceWhenEitherStoreProductIsMissing() {
+        let prices = BillingCopy.giftPrices(monthly: "$2.99", yearly: nil, locale: Locale(identifier: "de_DE"))
+        XCTAssertTrue(prices.reference)
+        XCTAssertTrue(prices.monthly.contains("2,99"))
+        XCTAssertTrue(prices.yearly.contains("29,99"))
+        XCTAssertTrue(prices.monthly.contains("€"))
+        XCTAssertTrue(prices.yearly.contains("€"))
+        let live = BillingCopy.giftPrices(monthly: "$2.99", yearly: "$29.99")
+        XCTAssertFalse(live.reference)
+        XCTAssertEqual(live.monthly, "$2.99")
+        XCTAssertEqual(live.yearly, "$29.99")
+    }
+
     func testStatusParsesThePlanSubscriptionAndCatalog() throws {
         let json = try JSONValue.parse("""
         {"available":true,"plan":"plus","own_plan":"plus","promo_until":null,

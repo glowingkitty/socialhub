@@ -202,6 +202,14 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Launch gift and Billing redesign (15 Dec 2026). `BillingTests` checks the locale-aware
+  offline App Store prices. `UpgradeSheetUITests` covers both gift actions and
+  `PlansUITests` and `BillingMacUITests` cover usage, yearly billing, plan navigation, and
+  the retry notice. Light and dark snapshots use `plan-welcome`, `settings-billing`, and
+  `settings-billing-yearly` in the web reference. The App Store supplies native prices
+  and StoreKit purchase and restore controls. The web uses the Stripe catalog and checkout.
+  EUR reference prices are labeled when the native gift cannot load both StoreKit prices.
+
 - Space event links and catalog removal requests (15 Dec 2026). `CatalogVenueTests` checks the
   shared event view and the image request without contact email. `CatalogRemovalUITests` covers
   the event card on a space page and the removal menu, with reference states

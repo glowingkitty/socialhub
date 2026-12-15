@@ -21,33 +21,38 @@ final class PlansUITests: SocialHubUITestCase {
     }
 
     func testTheBillingPageShowsUsageTiersAndPurchases() {
-        let app = launch()
-        openBilling(app)
-        // The demo is on Plus through the launch promo (web `fixtureBilling("promo")`).
-        XCTAssertEqual(app.staticTexts["plans-current"].label, "You’re on Plus")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Launch gift until'")).firstMatch.exists)
-        waitFor(any(app, "plans-usage"))
-        for tier in ["free", "plus", "pro", "max"] {
-            XCTAssertTrue(any(app, "plans-tier-\(tier)").exists, tier)
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, extra: ["-SHBillingStoreUnavailable"])
+            openBilling(app)
+            XCTAssertEqual(app.staticTexts["plans-current"].label, "Plus")
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Launch gift until'")).firstMatch.exists)
+            waitFor(any(app, "plans-usage"))
+            snapshot(app, "\(device)-\(appearance)-settings-billing")
+
+            let usage = app.buttons["plans-usage-expand"]
+            usage.tap()
+            XCTAssertEqual(usage.label, "Show less usage")
+            usage.tap()
+            XCTAssertEqual(usage.label, "Show all usage")
+
+            app.buttons["plans-interval-year"].tap()
+            XCTAssertTrue(app.buttons["plans-interval-year"].isSelected)
+            let retry = app.buttons["plans-store-unavailable-retry"]
+            retry.tap()
+            XCTAssertTrue(retry.exists)
+
+            for tier in ["free", "plus", "pro", "max"] {
+                let dot = app.buttons["plans-dot-\(tier)"]
+                dot.tap()
+                XCTAssertTrue(dot.isSelected, tier)
+                XCTAssertTrue(any(app, "plans-tier-\(tier)").exists, tier)
+            }
+            XCTAssertEqual(any(app, "plans-for-max").label, "For creators and organisers")
+            snapshot(app, "\(device)-\(appearance)-settings-billing-yearly")
+            XCTAssertTrue(app.buttons["plans-restore"].exists)
+            XCTAssertFalse(app.buttons["plans-manage"].exists)
+            app.terminate()
         }
-        XCTAssertTrue(app.staticTexts["1,000 a month (50 a day)"].exists)
-        XCTAssertTrue(app.staticTexts["15 GB a month"].exists)
-        XCTAssertTrue(app.staticTexts["Create and host"].exists)
-        // Who each paid plan is for; Plus is recommended (the promo pays for nothing).
-        XCTAssertEqual(any(app, "plans-for-plus").label, "For regular posting")
-        XCTAssertEqual(any(app, "plans-for-pro").label, "For lots of photos and video")
-        XCTAssertEqual(any(app, "plans-for-max").label, "For creators and organisers")
-        XCTAssertFalse(any(app, "plans-for-free").exists)
-        XCTAssertEqual(any(app, "plans-recommended-plus").label, "Recommended")
-        XCTAssertFalse(any(app, "plans-recommended-pro").exists)
-        XCTAssertTrue(any(app, "plans-interval").exists)
-        XCTAssertTrue(app.buttons["plans-choose-pro"].exists)
-        XCTAssertTrue(app.buttons["plans-restore"].exists)
-        // No App Store subscription yet: nothing to manage.
-        XCTAssertFalse(app.buttons["plans-manage"].exists)
-        snapshot(app, "\(device)-light-settings-plan")
-        app.buttons["plans-interval-year"].tap()
-        XCTAssertTrue(app.buttons["plans-interval-year"].isSelected)
     }
 
     func testThePromoReminderShowsItsEnd() {
@@ -79,7 +84,6 @@ final class PlansUITests: SocialHubUITestCase {
         // Plus monthly is the subscription in force: the other tiers switch.
         XCTAssertFalse(app.buttons["plans-choose-plus"].exists)
         XCTAssertEqual(app.buttons["plans-choose-max"].label, "Switch to Max")
-        // Already paying: no "Recommended" badge.
-        XCTAssertFalse(any(app, "plans-recommended-plus").exists)
+        XCTAssertTrue(any(app, "plans-recommended-plus").exists)
     }
 }

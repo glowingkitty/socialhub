@@ -274,6 +274,17 @@ public enum UpgradeReason: Equatable, Sendable {
 }
 
 public enum BillingCopy {
+    /// StoreKit display prices are storefront-specific. The complete EUR pair is a labeled
+    /// reference if either product is missing, so one comparison never mixes currencies.
+    public static func giftPrices(monthly: String?, yearly: String?, locale: Locale = L10n.locale) -> (monthly: String, yearly: String, reference: Bool) {
+        if let monthly, !monthly.isEmpty, let yearly, !yearly.isEmpty {
+            return (monthly, yearly, false)
+        }
+        let format = Decimal.FormatStyle.Currency(code: "EUR", locale: locale)
+        return ((Decimal(299) / 100).formatted(format),
+                (Decimal(2999) / 100).formatted(format), true)
+    }
+
     public static func planName(_ plan: String) -> String {
         switch plan {
         case "plus": L10n.Settings.planPlus
