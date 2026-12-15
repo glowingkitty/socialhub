@@ -271,7 +271,7 @@ export default function EventsPage({
                     />
                     <MediaBadges ai={selected.ai} />
                     </span>
-                  ) : <SpacePhotos key={selected.id} title={selected.title} photos={spacePhotos}
+                  ) : <SpacePhotos key={selected.id} title={selected.venue || selected.title} photos={spacePhotos}
                     fallback={snapshot && <span className="event-cover">
                       <img className="sc-eventspage hero" src={snapshot} alt={t("places.mapOfLocation")}
                         onError={event => { event.currentTarget.hidden = true; }} />

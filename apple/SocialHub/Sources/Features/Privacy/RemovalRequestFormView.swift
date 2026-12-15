@@ -24,10 +24,26 @@ extension AppModel {
 struct RemovalRequestFormView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @State private var request = RemovalRequest()
+    @State private var request: RemovalRequest
     @State private var sending = false
     @State private var error = ""
     @State private var receipt: RemovalReceipt?
+
+    init(target: CatalogRemovalTarget? = nil) {
+        _request = State(initialValue: RemovalRequest(target: target))
+    }
+
+    private var reasons: [RemovalReason] {
+        switch request.target?.kind {
+        case nil: RemovalReason.generalReasons
+        case .photo: [.imageCopyright]
+        default: RemovalReason.listingReasons
+        }
+    }
+
+    private var emailLabel: String {
+        request.target == nil ? RemovalRequestCopy.emailLabel : L10n.Requests.removalEmailOptional
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -46,7 +62,9 @@ struct RemovalRequestFormView: View {
                 Text(RemovalRequestCopy.reference(receipt.id)).font(.lexend(15, .semibold)).foregroundStyle(theme.ink)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("removal-reference")
-                Text(RemovalRequestCopy.emailed).font(.lexend(13.6)).foregroundStyle(theme.muted)
+                if request.target == nil || !request.email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(RemovalRequestCopy.emailed).font(.lexend(13.6)).foregroundStyle(theme.muted)
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(14)
@@ -54,27 +72,31 @@ struct RemovalRequestFormView: View {
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surfaceSoft))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("removal-receipt")
-            ChatDialogButton(title: RemovalRequestCopy.another, identifier: "removal-request-another") {
-                request = RemovalRequest(email: request.email)
-                error = ""
-                self.receipt = nil
+            if request.target == nil {
+                ChatDialogButton(title: RemovalRequestCopy.another, identifier: "removal-request-another") {
+                    request = RemovalRequest(email: request.email)
+                    error = ""
+                    self.receipt = nil
+                }
             }
         }
     }
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(RemovalRequestCopy.intro).font(.lexend(15)).foregroundStyle(theme.ink)
+            Text(request.target == nil ? RemovalRequestCopy.intro : L10n.Requests.catalogRemovalIntro).font(.lexend(15)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(RemovalRequestCopy.danger).font(.lexend(13.6)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            field(RemovalRequestCopy.aboutLabel, hint: RemovalRequestCopy.aboutHint, text: $request.about,
-                  limit: RemovalRequestCopy.aboutLimit, lines: 2...4, identifier: "removal-about")
+            if request.target == nil {
+                Text(RemovalRequestCopy.danger).font(.lexend(13.6)).foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                field(RemovalRequestCopy.aboutLabel, hint: RemovalRequestCopy.aboutHint, text: $request.about,
+                      limit: RemovalRequestCopy.aboutLimit, lines: 2...4, identifier: "removal-about")
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(RemovalRequestCopy.reasonLegend).font(.lexend(15, .semibold)).foregroundStyle(theme.ink)
                     .padding(.bottom, 4)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(RemovalReason.allCases, id: \.self) { reason in
+                ForEach(reasons, id: \.self) { reason in
                     CheckRow(label: reason.label, round: true, selected: request.reason == reason) { request.reason = reason }
                         .accessibilityIdentifier("removal-reason-\(reason.rawValue)")
                 }
@@ -107,7 +129,7 @@ struct RemovalRequestFormView: View {
 
     private var emailField: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(RemovalRequestCopy.emailLabel).font(.lexend(15, .semibold)).foregroundStyle(theme.ink)
+            Text(emailLabel).font(.lexend(15, .semibold)).foregroundStyle(theme.ink)
             Text(RemovalRequestCopy.emailHint).font(.lexend(13.6)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             TextField("", text: $request.email)
@@ -122,7 +144,7 @@ struct RemovalRequestFormView: View {
                 .padding(10)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.surfaceSoft))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                .accessibilityLabel(RemovalRequestCopy.emailLabel)
+                .accessibilityLabel(emailLabel)
                 .accessibilityHint(RemovalRequestCopy.emailHint)
                 .accessibilityIdentifier("removal-email")
         }

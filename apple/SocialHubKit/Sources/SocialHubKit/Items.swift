@@ -453,6 +453,7 @@ public enum ItemViews {
             item.image = PublicPreviewAPI.mediaURL(api: publicAPI, post: id, index: 0, part: variant).absoluteString
         }
         item.startsAt = body.startsAt
+        item.photos = decode(view["space_photos"], as: [SpacePhoto].self)
         item.endsAt = body.endsAt
         item.externalUrl = body.external?.url
         item.listingSource = source

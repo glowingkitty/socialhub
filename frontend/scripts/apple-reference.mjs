@@ -484,6 +484,12 @@ export const STATES = [
   ], measure: [".context-pane h1", ".context-pane mark"] },
   { id: "event-detail", hash: "events", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".attending", ".attending img", ".gathering-action-row", ".gathering-subtitle", ".information > p", ".venue", ".venue .eyebrow", ".venue button", ".information h3", ".people a", ".people img"] },
   { id: "event-detail-controls-hidden", hash: "events", fresh: true, click: 'role=button[name="View Neurodivergent Crafting Night"]', wheel: { owner: "#context-pane", button: ".detail-options-fab" }, measure: [...controlMeasure, ".context-pane .back", ".app-header", ".nav-position"] },
+  { id: "space-linked-events", hash: "spaces", query: { panel: "space:xhain" }, fresh: true,
+    steps: [{ click: 'role=button[name="Events"]', waitFor: ".space-linked-events .gathering" }],
+    measure: [".space-linked-events", ".space-linked-events .gathering"] },
+  { id: "space-removal-request", hash: "spaces", query: { panel: "space:xhain" }, fresh: true,
+    steps: [{ click: 'role=button[name="Options"]' }, { click: 'role=button[name="Request removal"]' }],
+    measure: [".catalog-removal-dialog", ".removal-reasons", ".removal-field"] },
   { id: "space-detail", hash: "spaces", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".gathering-subtitle", ".visitors", ".visitors img", ".gathering-action-row", ".profile-sections-bar", ".information > p", ".location", ".location .eyebrow", ".location h2", ".information h3", ".people a"] },
   { id: "project-detail", hash: "people", fresh: true, click: [
     'button[aria-label="View Marco\'s profile"]', 'role=tab[name="Projects"]',

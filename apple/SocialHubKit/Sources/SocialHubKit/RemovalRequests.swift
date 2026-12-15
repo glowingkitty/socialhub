@@ -29,6 +29,15 @@ public enum RemovalReason: String, CaseIterable, Sendable {
     case childSafety = "child_safety"
     case illegalContent = "illegal_content"
 
+    case placeOwner = "place_owner"
+    case wrongInformation = "wrong_information"
+    case privacy
+    case imageCopyright = "image_copyright"
+    case other
+
+    public static let listingReasons: [Self] = [.placeOwner, .wrongInformation, .privacy, .imageCopyright, .other]
+    public static var generalReasons: [Self] { allCases.filter { !listingReasons.contains($0) } }
+
     public var label: String {
         switch self {
         case .intimateImage: PriorityReasons.intimateImage
@@ -37,34 +46,54 @@ public enum RemovalReason: String, CaseIterable, Sendable {
         case .impersonation: PriorityReasons.impersonation
         case .childSafety: PriorityReasons.childSafety
         case .illegalContent: L10n.Requests.removalReasonOther
+        case .placeOwner: L10n.Requests.removalReasonOwner
+        case .wrongInformation: L10n.Requests.removalReasonWrong
+        case .privacy: L10n.Requests.removalReasonPrivacy
+        case .imageCopyright: L10n.Requests.removalReasonCopyright
+        case .other: L10n.Requests.removalReasonOtherCatalog
         }
     }
 }
 
+public struct CatalogRemovalTarget: Equatable, Sendable {
+    public enum Kind: String, Sendable { case space, event, photo = "space_photo" }
+    public let kind: Kind
+    public let id: String
+    public init(kind: Kind, id: String) { self.kind = kind; self.id = id }
+    public var label: String { kind == .photo ? L10n.Requests.removePhoto : L10n.Requests.catalogRemoval }
+}
+
 /// One removal request (web `RemovalRequest`).
 public struct RemovalRequest: Equatable, Sendable {
+    public var target: CatalogRemovalTarget?
     public var about: String
     public var reason: RemovalReason?
     public var explanation: String
     public var email: String
     public var goodFaith: Bool
 
-    public init(about: String = "", reason: RemovalReason? = nil, explanation: String = "", email: String = "", goodFaith: Bool = false) {
-        self.about = about; self.reason = reason; self.explanation = explanation; self.email = email; self.goodFaith = goodFaith
+    public init(about: String = "", reason: RemovalReason? = nil, explanation: String = "", email: String = "", goodFaith: Bool = false, target: CatalogRemovalTarget? = nil) {
+        self.target = target
+        self.about = about; self.reason = target?.kind == .photo ? .imageCopyright : reason; self.explanation = explanation; self.email = email; self.goodFaith = goodFaith
     }
 
     private static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// Every field filled, a plausible email address and the statement of good faith (web `ready`).
     public var isReady: Bool {
-        !Self.trimmed(about).isEmpty && reason != nil && !Self.trimmed(explanation).isEmpty
-            && Self.trimmed(email).range(of: #"\S+@\S+\.\S+"#, options: .regularExpression) != nil && goodFaith
+        let address = Self.trimmed(email)
+        let emailReady = (target != nil && address.isEmpty)
+            || address.range(of: #"\S+@\S+\.\S+"#, options: .regularExpression) != nil
+        return (target != nil || !Self.trimmed(about).isEmpty) && reason != nil
+            && !Self.trimmed(explanation).isEmpty && emailReady && goodFaith
     }
 
     /// The `removal_request` op's arguments.
     public var args: JSONValue {
-        ["about": .string(Self.trimmed(about)), "reason": .string(reason?.rawValue ?? ""),
-         "explanation": .string(Self.trimmed(explanation)), "email": .string(Self.trimmed(email)), "good_faith": .bool(goodFaith)]
+        var result: JSONValue = ["about": .string(Self.trimmed(about)), "reason": .string(reason?.rawValue ?? ""),
+                                 "explanation": .string(Self.trimmed(explanation)), "email": .string(Self.trimmed(email)), "good_faith": .bool(goodFaith)]
+        if let target { result["target"] = ["kind": .string(target.kind.rawValue), "id": .string(target.id)] }
+        return result
     }
 }
 
@@ -144,7 +173,7 @@ public enum SensitiveContentPolicy {
 extension LiveSession {
     /// Sends a removal request (no account needed) and returns the confirmation of receipt.
     public func removalRequest(_ request: RemovalRequest) async throws -> RemovalReceipt {
-        let result = try await call("removal_request", request.args)
+        let result = try await call(request.target == nil ? "removal_request" : "catalog_removal_request", request.args)
         guard let receipt = RemovalReceipt(result) else { throw CoreError("invalid_notice") }
         return receipt
     }

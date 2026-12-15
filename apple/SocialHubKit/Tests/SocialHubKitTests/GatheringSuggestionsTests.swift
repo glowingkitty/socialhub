@@ -107,3 +107,22 @@ final class GatheringSuggestionsTests: XCTestCase {
         XCTAssertNil(PrivateProfile.mergeGatheringVenue(far, into: found).duplicate)
     }
 }
+
+final class CatalogVenueTests: XCTestCase {
+    func testEventViewKeepsTheMatchedSpace() throws {
+        let view: JSONValue = ["id": "test-event", "body_access": "available", "space_id": "test-space",
+                               "item": ["title": "Open workshop", "text": "", "starts_at": "2027-01-03T14:00:00Z",
+                                        "ends_at": "2027-01-03T17:00:00Z", "timezone": "Europe/Berlin"]]
+        let event = try XCTUnwrap(ItemViews.event(view, ownId: nil, hostPerson: nil, person: ItemPerson.init(id:name:)))
+        XCTAssertEqual(event.spaceId, "test-space")
+    }
+
+    func testPhotoNoticeCanBeSentWithoutContactEmail() {
+        let target = CatalogRemovalTarget(kind: .photo, id: "test-photo")
+        let request = RemovalRequest(explanation: "This is my photo.", goodFaith: true, target: target)
+        XCTAssertTrue(request.isReady)
+        XCTAssertEqual(request.args["reason"].text, "image_copyright")
+        XCTAssertEqual(request.args["target"]["kind"].text, "space_photo")
+        XCTAssertEqual(request.args["target"]["id"].text, "test-photo")
+    }
+}

@@ -325,6 +325,25 @@ public struct ListingContribution: Codable, Hashable, Sendable {
     public init(name: String, url: String, licence: String) { self.name = name; self.url = url; self.licence = licence }
 }
 
+public struct SpacePhoto: Codable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let spaceId: String
+    public let sourceURL: URL
+    public let author: String
+    public let licence: String
+    public let licenceURL: URL?
+    public let attribution: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, author, licence, attribution
+        case spaceId = "space_id", sourceURL = "source_url", licenceURL = "licence_url"
+    }
+
+    public func url(api: URL?) -> URL? {
+        api?.appendingPathComponent("public/space-photos").appendingPathComponent(id)
+    }
+}
+
 public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     public var host: String?
     public var hostId: String?
@@ -356,6 +375,7 @@ public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     public var audience: ItemAudience? = nil
     public var invitees: [String]? = nil
     public var rsvp: EventRsvp? = nil
+    public var photos: [SpacePhoto]? = nil
     public var own: Bool? = nil
     public var revision: Int? = nil
     /// Cover media kind ("image" or "video"); the cover itself is in the post media store under the event id.
@@ -428,6 +448,7 @@ public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
     public var website: String? = nil
     public var live: Bool? = nil
     public var meetingPlaces: [CommunityPlace]? = nil
+    public var photos: [SpacePhoto]? = nil
     public var own: Bool? = nil
     public var communityPlaces: [CommunityPlace] {
         if let meetingPlaces { return meetingPlaces }

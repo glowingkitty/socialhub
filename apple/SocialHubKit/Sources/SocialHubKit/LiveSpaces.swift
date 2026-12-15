@@ -13,6 +13,7 @@ public enum SpaceViews {
                          listingSource: ItemViews.decode(value["listing_source"], as: ListingSource.self),
                          website: value["website"].text, live: true,
                          meetingPlaces: ItemViews.decode(value["meeting_places"], as: [CommunityPlace].self),
+                         photos: ItemViews.decode(value["photos"], as: [SpacePhoto].self),
                          own: value["own"].bool)
     }
 

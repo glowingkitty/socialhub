@@ -16,6 +16,7 @@ struct SpaceDetailScreen: View {
 
     private var query: String { model.searches[.spaces] ?? "" }
 
+    @State private var removal: CatalogRemovalPresentation?
     @State private var sectionWidth: CGFloat = 340
     private enum Tab: String, CaseIterable {
         case about, events, communities
@@ -34,11 +35,16 @@ struct SpaceDetailScreen: View {
             if let space = model.space(spaceId) { content(space) }
             else { GatheringUnavailable(kind: .space) }
         }
+        .overlay { CatalogRemovalView(presentation: $removal) }
     }
 
     private func content(_ space: SpaceItem) -> some View {
         VStack(spacing: 0) {
-            GatheringHero(image: space.image, title: space.title, placeholderKey: "space/\(space.id)")
+            SpacePhotoGallery(title: space.title, photos: space.photos ?? [], api: model.publicAPI,
+                              requestRemoval: { removal = .form($0) }) {
+                GatheringHero(image: space.image, title: space.title, placeholderKey: "space/\(space.id)")
+            }
+            .id(space.id)
             if GuestPreviewLabel.enabled, model.fixtures.spaces.contains(where: { $0.id == space.id }) {
                 GuestPreviewLabel()
             }
@@ -89,7 +95,12 @@ struct SpaceDetailScreen: View {
                 model.toggleSaved(space.id)
             }
             .disabled(model.isFiller(space: space) || (space.listingSource != nil && model.guest.active))
-            if !model.isFiller(space: space) { GatheringShareButton(kind: "space", id: space.id, round: true) }
+            if !model.isFiller(space: space) {
+                GatheringShareButton(kind: "space", id: space.id, round: true)
+                GatheringRoundAction(title: L10n.Requests.catalogOptions, symbol: "ellipsis", identifier: "catalog-options") {
+                    removal = .options(CatalogRemovalTarget(kind: .space, id: space.id))
+                }
+            }
             if let website = space.website, let url = URL(string: website) {
                 GatheringRoundAction(title: L10n.Spaces.website, symbol: "globe", identifier: "space-website") { openURL(url) }
             }
@@ -173,7 +184,8 @@ private struct SpaceEventCards: View {
                     Button { model.openSimilarEvent(event) } label: {
                         GatheringCard(card: model.gatheringCard(event))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(L10n.Events.viewTitle(title: event.title))
                     .accessibilityIdentifier("space-event-" + event.id)
                 }
             }

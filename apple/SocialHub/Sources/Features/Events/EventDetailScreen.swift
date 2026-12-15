@@ -23,6 +23,7 @@ struct EventDetailScreen: View {
     @Environment(\.openURL) private var openURL
     let eventId: String
 
+    @State private var removal: CatalogRemovalPresentation?
     @State private var showingRsvp = false
     @State private var answering = false
     @State private var confirming = false
@@ -42,6 +43,7 @@ struct EventDetailScreen: View {
             if let event = model.event(eventId) { content(event) }
             else { GatheringUnavailable(kind: .event) }
         }
+        .overlay { CatalogRemovalView(presentation: $removal) }
         .overlay {
             if showingRsvp, let event = model.event(eventId) {
                 BottomSheet(title: L10n.Events.yourAnswer, close: { showingRsvp = false }) {
@@ -102,6 +104,9 @@ struct EventDetailScreen: View {
                 if !model.isFiller(event: event) {
                     GatheringShareButton(kind: "event", id: event.id, audience: event.audience ?? .everyone,
                                          authorId: event.hostId, own: isOwn(event), round: true)
+                    GatheringRoundAction(title: L10n.Requests.catalogOptions, symbol: "ellipsis", identifier: "catalog-options") {
+                    removal = .options(CatalogRemovalTarget(kind: .event, id: event.id))
+                }
                 }
                 if event.addressHidden != true, event.body?.online == nil, event.parentEventId == nil, !event.address.isEmpty {
                     GatheringRoundAction(title: L10n.Spaces.navigate, symbol: "location", identifier: "event-navigate") {
@@ -140,8 +145,22 @@ struct EventDetailScreen: View {
                 if event.ai == true { AiLabel().padding(8) }
             }
             .accessibilityIdentifier("event-cover")
-        } else if !event.image.isEmpty {
-            GatheringHero(image: event.image, title: event.title, placeholderKey: "event/\(event.id)") // i18n-ignore: no words (ids, values or translated parts)
+        } else {
+            SpacePhotoGallery(title: event.venue.isEmpty ? event.title : event.venue,
+                              photos: event.photos ?? [], api: model.publicAPI,
+                              requestRemoval: { removal = .form($0) }) {
+                if !event.image.isEmpty {
+                    GatheringHero(image: event.image, title: event.title, placeholderKey: "event/\(event.id)")
+                } else if let url = CatalogMapImages.url(api: model.publicAPI, event: event) {
+                    CatalogMapImage(url: url, label: event.addressHidden == true ? L10n.Places.mapOfArea : L10n.Places.mapOfLocation,
+                                    background: theme.surfaceSoft) {
+                        DemoPicture(key: "event/\(event.id)")
+                    }
+                    .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                }
+            }
+            .id(event.id)
         }
     }
 

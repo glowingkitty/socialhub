@@ -474,7 +474,7 @@ impl<T: Transport> Client<T> {
             let attendees = payload["place"]["visibility"] == "attendees";
             ensure!(!(attendees && private), "address_choice_public_only");
             let mut exact = json!({});
-            for k in ["address", "label", "lat_e6", "lon_e6"] {
+            for k in ["address", "label", "lat_e6", "lon_e6", "space_id", "osm_id"] {
                 if let Some(v) = payload["place"].get(k).filter(|v| !v.is_null()) {
                     exact[k] = v.clone();
                 }

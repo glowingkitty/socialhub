@@ -81,3 +81,26 @@ test('Settings has its own Request removal of content page with the same form', 
   await (await fill(form)).click();
   await expect(menu.getByRole('heading', { name: 'We received your request' })).toBeVisible();
 });
+
+test('a space links to its event card and both menus lead to the targeted request form', async ({ page }) => {
+  await page.goto('/?panel=space:xhain#spaces');
+  await page.getByRole('button', { name: 'Events', exact: true }).click();
+  const linked = page.locator('.space-linked-events');
+  const event = linked.getByRole('button', { name: 'View Neurodivergent Crafting Night' });
+  await expect(event).toBeVisible();
+  await page.getByRole('button', { name: 'Options', exact: true }).click();
+  await page.getByRole('button', { name: 'Request removal', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'Request removal' });
+  await expect(form.getByRole('textbox', { name: /Contact email/ })).toHaveValue('');
+  await form.getByRole('radio', { name: 'Wrong information' }).check();
+  await form.getByRole('textbox', { name: /Explain why/ }).fill('Please check the opening hours.');
+  await form.getByRole('checkbox', { name: /in good faith/ }).check();
+  await form.getByRole('button', { name: 'Send request' }).click();
+  await expect(form.getByRole('heading', { name: 'We received your request' })).toBeVisible();
+  await expect(form.getByText('We emailed you a copy.', { exact: false })).toHaveCount(0);
+  await form.getByRole('button', { name: 'Close', exact: true }).click();
+  await event.click();
+  await expect(page.getByRole('heading', { name: 'Neurodivergent Crafting Night', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Options', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Request removal', exact: true })).toBeVisible();
+});
