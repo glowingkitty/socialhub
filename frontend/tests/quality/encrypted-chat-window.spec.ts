@@ -135,9 +135,12 @@ test("an offline cached chat opens at an older unread message without a sync err
   const opener = page.getByRole("button", { name: /^Open conversation with Benchmark friend/ }).first();
   await expect(opener).toBeVisible();
   await opener.click();
-  const divider = page.locator(".chat-unread-divider");
+  // The pane transition can retain a visual copy. Check the interactive transcript.
+  const log = page.getByRole("log", { name: "Messages" });
+  const divider = log.locator(".chat-unread-divider");
+  const unread = log.locator('[data-message-id="long-225"]');
   await expect(divider).toBeInViewport();
-  await expect(page.locator('[data-message-id="long-225"]')).toBeInViewport();
+  await expect(unread).toBeInViewport();
   // Background refresh runs every two seconds. A failed poll must leave the transcript readable.
   const failed = page.locator(".toast").filter({ hasText: /transport_failed|server can.t be reached/i });
   await expect(failed).toHaveCount(0);
@@ -145,5 +148,6 @@ test("an offline cached chat opens at an older unread message without a sync err
   await expect(failed).toHaveCount(0);
   await dismissNotificationPrompt(page);
   await expect(divider).toBeInViewport();
+  await expect(unread).toBeInViewport();
   await page.screenshot({ animations: "disabled", path: info.outputPath("encrypted-chat-unread.png") });
 });
