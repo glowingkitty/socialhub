@@ -2,7 +2,7 @@ import XCTest
 
 final class LongChatUITests: SocialHubUITestCase {
     func testOpeningTenThousandMixedMessages() throws {
-        let app = launch(section: "chats", extra: ["-SHLongChatBenchmark"])
+        let app = launch(section: "chats", extra: ["-SHLongChatBenchmark"], reduceMotion: false)
         let chat = app.buttons["chat-benchmark-10k"]
         waitFor(chat)
         chat.tap()

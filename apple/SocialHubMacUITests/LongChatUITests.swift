@@ -3,7 +3,7 @@ import XCTest
 final class LongChatUITests: XCTestCase {
     func testOpeningTenThousandMixedMessages() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSection", "chats", "-SHLongChatBenchmark"]
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHSection", "chats", "-SHLongChatBenchmark"]
         app.launch()
         let row = app.buttons["chat-benchmark-10k"]
         XCTAssertTrue(row.waitForExistence(timeout: 20))
