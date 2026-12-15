@@ -130,7 +130,8 @@ export function ChatMessageActions({ message, checked, selectingText, playing, o
     ...summarize,
     { id: "select", label: t("chats.actionSelectMessages"), run: onSelect },
   ];
-  return <div ref={row} className="chat-message-row" data-message-id={message.id} data-own={message.authorId === "me"} data-checked={checked}
+  // A call card owns its timeline ID. Its summary menu can act on a transcript from a distant page.
+  return <div ref={row} className="chat-message-row" data-message-id={summaryOnly ? undefined : message.id} data-own={message.authorId === "me"} data-checked={checked}
     data-playback-current={playing || undefined} aria-current={playing || undefined}
     data-menu-open={menu ? "" : undefined} data-selecting-text={selectingText || undefined}
     tabIndex={menuable ? 0 : undefined} aria-haspopup={menuable ? "dialog" : undefined}
