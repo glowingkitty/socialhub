@@ -1,6 +1,6 @@
 import Foundation
 #if os(iOS)
-import Darwin
+import os
 #endif
 import NaturalLanguage
 import SocialHubKit
