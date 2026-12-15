@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { seedLongChat } from "../fixtures/long-chat";
 
@@ -13,6 +14,11 @@ test("10k cached fixture messages open promptly and older pages preserve the rea
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("HeapProfiler.collectGarbage");
   const before = await cdp.send("Runtime.getHeapUsage");
+  const profilePath = process.env.SH_CHAT_CPU_PROFILE;
+  if (profilePath) {
+    await cdp.send("Profiler.enable");
+    await cdp.send("Profiler.start");
+  }
   // Measure from the actual click through the first painted frame containing the newest message.
   // Both timestamps use the page clock, excluding the Playwright transport and locator wait.
   const measurement = await opener.evaluate(async button => {
@@ -36,6 +42,10 @@ test("10k cached fixture messages open promptly and older pages preserve the rea
     await new Promise(requestAnimationFrame);
     return { firstVisibleMs: performance.now() - start, mountedRows: document.querySelectorAll("[data-message-id]").length };
   });
+  if (profilePath) {
+    const { profile } = await cdp.send("Profiler.stop");
+    await writeFile(profilePath, JSON.stringify(profile));
+  }
   await cdp.send("HeapProfiler.collectGarbage");
   const after = await cdp.send("Runtime.getHeapUsage");
   console.log("10k chat open", JSON.stringify({ ...measurement, jsHeapBeforeMiB: before.usedSize / 1048576,
