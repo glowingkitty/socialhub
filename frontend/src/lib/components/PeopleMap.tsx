@@ -193,28 +193,30 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
       const [longitude, latitude] = feature.geometry.coordinates;
       const props = feature.properties as Partial<ClusterProperties> & Partial<PinProps>;
       if (props.cluster) {
-        const leaves = clusters.getLeaves(props.cluster_id!, 3).map((leaf) => leaf.properties.pin);
         const count = props.point_count!;
         const expansion = clusters.getClusterExpansionZoom(props.cluster_id!);
+        const maxZoom = nounRef.current === "people" ? 19 : 17;
+        const terminal = expansion > maxZoom;
+        const leaves = clusters.getLeaves(props.cluster_id!, terminal && zoom >= 19 ? 1 : 3).map(leaf => leaf.properties.pin);
         // Count at the bottom left; the house keeps the bottom right, a handshake goes there
         // alone or at the top right next to the house.
         const kinds = props as Partial<ClusterKinds>;
         const home = (kinds.home ?? 0) > 0;
         const met = (kinds.met ?? 0) > 0;
-        const action = expansion > 19 ? t("places.viewPeople") : t("places.zoomIn");
+        const action = terminal ? t("places.viewPeople") : t("places.zoomIn");
         const badges = `${home ? badge("home") : ""}${met ? badge("met", home ? "top" : "") : ""}${kinds.current ? badge("current", "top-left") : ""}`;
         const marker = L.marker([latitude, longitude], {
           icon: L.divIcon({
             className: "people-map-marker",
             iconSize: [56, 56],
             iconAnchor: [28, 28],
-            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(avatarSrc(pin))}" alt="">`).join("")}<b class="people-map-count">${count}</b>${badges}<span class="sr-only">${escape(nounRef.current === "posts" ? t("places.clusterPostsAction", { count, action }) : t("places.clusterPeopleAction", { count, action }))}</span></span>`,
+            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(avatarSrc(pin))}" alt="">`).join("")}<b class="people-map-count" aria-hidden="true">${count}</b>${badges}<span class="sr-only">${escape(nounRef.current === "posts" ? t("places.clusterPostsAction", { count, action }) : t("places.clusterPeopleAction", { count, action }))}</span></span>`,
           }),
           keyboard: true,
           riseOnHover: true,
         });
         marker.on("click", () => {
-          if (expansion > 19) {
+          if (terminal) {
             const members = clusters.getLeaves(props.cluster_id!, Infinity).map((leaf) => leaf.properties.pin);
             if (openMany.current) {
               openMany.current(members.map((pin) => pin.id));
@@ -223,7 +225,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
             setMembers(members.sort((a, b) => a.name.localeCompare(b.name)));
             return;
           }
-          instance.flyTo([latitude, longitude], expansion, { duration: reducedMotion() ? 0 : 0.4 });
+          instance.flyTo([latitude, longitude], expansion, { animate: !reducedMotion(), duration: 0.4 });
         });
         layer.current.addLayer(marker);
       } else if (props.pin) {
@@ -277,7 +279,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
     const clusters = new Supercluster<PinProps, ClusterKinds>({
       radius: 60,
       extent: 256,
-      maxZoom: 19,
+      maxZoom: noun === "people" ? 19 : 17,
       map: ({ pin }) => ({ home: pin.badge === "home" ? 1 : 0, met: pin.badge === "met" ? 1 : 0, current: pin.badge === "current" ? 1 : 0 }),
       reduce: (into, from) => { into.home += from.home; into.met += from.met; into.current += from.current; },
     });
@@ -319,7 +321,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label, 
     };
     fit.current();
     render();
-  }, [measured, pinKey, center?.latitude, center?.longitude]);
+  }, [measured, noun, pinKey, center?.latitude, center?.longitude]);
 
   // A new tap on a post place while the map is open: centre there again.
   useEffect(() => {

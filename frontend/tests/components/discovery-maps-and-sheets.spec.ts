@@ -32,6 +32,20 @@ test("a cluster zooms when its markers can separate", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "2 events" })).toHaveCount(0);
 });
 
+test("co-located spaces and people open the same map list", async ({ page }) => {
+  for (const [url, marker, heading, entries] of [
+    ["/dev/preview/CommunityMap?chrome=0&variant=stackedSpaces", "2 spaces", "2 spaces", ["Makers studio", "Repair studio"]],
+    ["/dev/preview/PeopleMap?chrome=0&variant=stacked", "2 people here. View people", "View people", ["Ada", "Robin"]],
+  ] as const) {
+    await page.goto(url);
+    await page.getByRole("button", { name: marker, exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: heading, exact: true });
+    for (const entry of entries) await expect(sheet.getByRole("button", { name: new RegExp(entry) })).toBeVisible();
+    await sheet.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(sheet).toBeHidden();
+  }
+});
+
 test("community form can scroll, find a space beyond suggestions and dismiss from the handle", async ({ page }) => {
   await page.goto("/dev/preview/CommunityCreateSheet?chrome=0&variant=long");
   const sheet = page.getByRole("dialog", { name: "New community" });

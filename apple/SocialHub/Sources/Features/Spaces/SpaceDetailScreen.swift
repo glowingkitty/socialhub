@@ -122,6 +122,7 @@ struct SpaceDetailScreen: View {
                 HStack(spacing: 5) {
                     if let url = URL(string: source.url) {
                         Link(destination: url) { Text(source.name).underline() }
+                            .accessibilityLabel(L10n.Places.sourceName(name: source.name))
                             .accessibilityIdentifier("community-listing-source")
                     }
                     let credit = ListingAttribution.text(source)

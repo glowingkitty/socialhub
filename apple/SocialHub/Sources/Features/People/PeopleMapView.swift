@@ -132,7 +132,7 @@ struct PeopleMapView: View {
                     zoomInto(cluster, from: zoom, width: width)
                 }
             } label: {
-                ClusterMarker(cluster: cluster)
+                ClusterMarker(cluster: cluster, singlePhoto: zoom.rounded() >= PeopleMapClusters.maxZoom)
             }
             .buttonStyle(.pressableFlat)
             .accessibilityLabel(label(cluster, zoom: zoom))
@@ -287,12 +287,13 @@ struct PinMarker: View {
 struct ClusterMarker: View {
     @Environment(\.theme) private var theme
     let cluster: PeopleMapClusters.Cluster
+    var singlePhoto = false
 
     /// Photo positions inside the ring (web nth-of-type offsets plus the 3pt border).
     private static let offsets: [CGSize] = [CGSize(width: 7, height: 9), CGSize(width: 19, height: 6), CGSize(width: 15, height: 18)]
 
     var body: some View {
-        let shown = Array(cluster.pins.prefix(3))
+        let shown = Array(cluster.pins.prefix(singlePhoto ? 1 : 3))
         ZStack(alignment: .topLeading) {
             Circle().fill(theme.page)
             ForEach(Array(shown.enumerated()), id: \.element.id) { item in

@@ -201,7 +201,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
           if (terminal) {
             handlers.current.onOpenCluster(clusters.getLeaves(clusterId, count).map(leaf => leaf.properties.item));
           } else {
-            instance.flyTo([latitude, longitude], expansion, { duration: reducedMotion() ? 0 : 0.4 });
+            instance.flyTo([latitude, longitude], expansion, { animate: !reducedMotion(), duration: 0.4 });
           }
         });
         group.addLayer(bubble);

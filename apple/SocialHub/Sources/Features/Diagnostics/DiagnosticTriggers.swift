@@ -47,7 +47,7 @@ struct DiagnosticTriggers: ViewModifier {
     #endif
 
     private var presentingForm: Bool {
-        model.sectionModalOpen || model.communitySheet != nil || model.itemSheet != nil || model.mapClusterSheet != nil
+        model.sectionModalOpen || model.section == .addContact || model.communitySheet != nil || model.itemSheet != nil || model.mapClusterSheet != nil
             || !model.chromeHolds.isEmpty || model.guest.signupOpen || model.appLock.locked
     }
 
