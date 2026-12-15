@@ -1,12 +1,7 @@
 /**
- * Contact invites (docs/specs/invite-links.md): `/i/<token>#f=<fingerprint>&a=1`, a
- * single-use sign-up link for one saved contact. (`/i/` links without `a=1` are profile links
- * shared before 6 Dec 2026: lib/profile-link.ts opens them as the owner's profile.)
- *
- * The token names the invite (the server knows only its hash). The fragment, which browsers never
- * send to a server, carries the owner's identity fingerprint, and no name (owner, 6 Dec 2026): a
- * forwarded link shows nobody's name, and the invitee sees it only after connecting. A name in
- * older links (`n=`) is ignored.
+ * New contact invites use `/i#t=<token>&f=<fingerprint>&a=1` so web servers
+ * never receive the token on the landing request. Old contact invites still open.
+ * Only the token and the inviter's fingerprint are carried in the link.
  *
  * `captureInviteLink` runs first thing on page load: it keeps the link in memory (and in this
  * tab's sessionStorage, so signing up in between keeps it) and replaces the address with People,
@@ -28,17 +23,23 @@ export const invite = observable({ link: null as InviteLink | null });
 
 export function parseInviteLink(pathname: string, hash: string): InviteLink | null {
   const match = INVITE_PATH.exec(pathname);
-  if (!match) return null;
+  if (!match && pathname !== "/i" && pathname !== "/i/") return null;
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const fingerprint = params.get("f") ?? "";
   if (!FINGERPRINT.test(fingerprint)) return null;
   if (params.get("a") !== "1") return null;
-  return { token: match[1], fingerprint, forContact: true };
+  const token = match?.[1] ?? params.get("t") ?? "";
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  return { token, fingerprint, forContact: true };
 }
 
 export function inviteUrl(link: InviteLink, origin = location.origin): string {
   const fragment = new URLSearchParams({ f: link.fingerprint });
-  if (link.forContact) fragment.set("a", "1");
+  if (link.forContact) {
+    fragment.set("a", "1");
+    fragment.set("t", link.token);
+    return `${origin}/i#${fragment.toString()}`;
+  }
   return `${origin}/i/${link.token}#${fragment.toString()}`;
 }
 

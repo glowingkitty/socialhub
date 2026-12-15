@@ -122,6 +122,36 @@ export function inviteTarget(contact: Pick<SavedContact, "name" | "phone" | "acc
   return { kind: "share", href: null, prefilled: false, copyText, url: link, message };
 }
 
+export type ContactInviteChannel = "whatsapp" | "signal" | "sms" | "share";
+
+export function contactInviteTargets(contact: Pick<SavedContact, "phone" | "accounts">, link: string, words: InviteWords) {
+  // Keep the text safe to forward. The recipient's number is used only by the chosen
+  // messenger, and only international numbers can address a WhatsApp or Signal chat.
+  const message = words.message("");
+  const copyText = `${message} ${link}`;
+  const base = { message, copyText, url: link };
+  const encoded = encodeURIComponent(copyText);
+  const number = (raw = "") => {
+    const trimmed = raw.trim();
+    if (!/^(?:\+|00)[0-9 ().-]+$/.test(trimmed)) return "";
+    const normalized = digits(trimmed.replace(/^00/, ""));
+    return /^[1-9][0-9]{6,14}$/.test(normalized) ? normalized : "";
+  };
+  const sms = contact.phone?.replace(/[^\d+]/g, "") ?? "";
+  const phone = number(contact.phone);
+  const whatsapp = contact.accounts?.find((account) => account.platform === "whatsapp" && number(account.phone));
+  const whatsappNumber = (whatsapp && number(whatsapp.phone)) || phone;
+  const signal = contact.accounts?.find((account) =>
+    account.platform === "signal" && account.href?.startsWith("https://signal.me/#")
+  )?.href || (phone ? `https://signal.me/#p/+${phone}` : null);
+  const targets: (InviteTarget & { kind: ContactInviteChannel })[] = [];
+  if (whatsappNumber) targets.push({ ...base, kind: "whatsapp", href: `https://wa.me/${whatsappNumber}?text=${encoded}`, prefilled: true });
+  if (signal) targets.push({ ...base, kind: "signal", href: signal, prefilled: false });
+  if (digits(sms)) targets.push({ ...base, kind: "sms", href: `sms:${sms}?&body=${encoded}`, prefilled: true });
+  targets.push({ ...base, kind: "share", href: null, prefilled: false });
+  return targets;
+}
+
 export interface InviteEnvironment {
   open: (href: string) => void;
   copy: (text: string) => Promise<void>;

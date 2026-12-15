@@ -99,7 +99,8 @@ import PhotoConfirmation from "#lib/components/PhotoConfirmation";
 import type { PhotoConfirmation as Confirmation } from "#lib/backend/types";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
-import { browserInviteEnvironment, inviteTarget, sendInvite, messageTarget } from "#lib/invite";
+import { messageTarget } from "#lib/invite";
+import ContactInviteChooser from "#lib/components/ContactInviteChooser";
 import type { HomeAddress, Post, SavedContact } from "#lib/types";
 interface Props {
   personId?: string;
@@ -156,6 +157,7 @@ export default function ProfilePage({
   const state = useMutableState(() => ({
     /** Block and report from the profile (owner, 6 Dec 2026). */
     blockAsk: false,
+    inviting: false,
     reporting: false,
     /** The message request sheet is open (docs/specs/message-requests.md). */
     tab: "Posts",
@@ -515,22 +517,13 @@ export default function ProfilePage({
     notify(t("profile.requestWithdrawn"));
   }
 
-  async function invite() {
+  function invite() {
     if (!contact) return;
-    const invites = backend().invites;
-    try {
-      if (REAL_BACKEND && !invites?.available()) {
-        guestAccount?.("signup");
-        return;
-      }
-      const url = await invites?.contactLink?.(contact.id);
-      if (REAL_BACKEND && !url) throw new Error("invite_unavailable");
-      const env = browserInviteEnvironment(notify);
-      if (REAL_BACKEND) env.open = (href) => location.assign(href);
-      await sendInvite(inviteTarget(contact, contactDisplayName(contact).split(" ")[0], url), env);
-    } catch (error) {
-      notify(friendlyError(error, t("profile.inviteFailed")));
+    if (REAL_BACKEND && !backend().invites?.available()) {
+      guestAccount?.("signup");
+      return;
     }
+    state.inviting = true;
   }
 
   const backName = backLabel ?? t("common.people");
@@ -802,6 +795,11 @@ export default function ProfilePage({
             ? () => { pictureOrigin.current = null; state.mediaSheet = "background"; } : undefined}
           mediaEditable={!!(mediaContact || ownMediaEditable)}
         ></ProfileHeader>
+        {contact && state.inviting ? (
+          <ContactInviteChooser key={contact.id} contact={contact}
+            prepare={backend().invites?.contactLink} revoke={backend().invites?.revokeContact}
+            notify={notify} onClose={() => { state.inviting = false; }} />
+        ) : null}
         {mediaContact && !mediaContact.photoId ? <ImageFileInput hidden ref={contactPhotoInput} label={t("profile.a11yUploadContactPicture")} onChoose={setContactPhotoFile} /> : null}
         {mediaContact && contactPhotoFile ? <ContactImageCrop file={contactPhotoFile} shape="picture"
           onCancel={() => setContactPhotoFile(undefined)}

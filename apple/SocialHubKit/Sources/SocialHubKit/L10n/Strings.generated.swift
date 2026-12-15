@@ -5942,16 +5942,22 @@ extension L10n {
         public static var a11yClose: String { L10n.string("invites.a11yClose", "Close invite") }
         /// Checking the invite…
         public static var checking: String { L10n.string("invites.checking", "Checking the invite…") }
+        /// Send invite
+        public static var chooseChannel: String { L10n.string("invites.chooseChannel", "Send invite") }
+        /// Connect
+        public static var connect: String { L10n.string("invites.connect", "Connect") }
         /// Their name and photo are in People now.
         public static var connected: String { L10n.string("invites.connected", "Their name and photo are in People now.") }
         /// You’re connected
         public static var connectedTitle: String { L10n.string("invites.connectedTitle", "You’re connected") }
+        /// Connect to share your SocialHub profile with the person who invited you.
+        public static var consent: String { L10n.string("invites.consent", "Connect to share your SocialHub profile with the person who invited you.") }
         /// Invite copied, paste it in the chat
         public static var copied: String { L10n.string("invites.copied", "Invite copied, paste it in the chat") }
         /// This invite doesn’t match the person it names. Ask them to send it again.
         public static var errorMismatch: String { L10n.string("invites.errorMismatch", "This invite doesn’t match the person it names. Ask them to send it again.") }
-        /// This invite has been used or has expired. Ask for a new one, or scan their code when you meet.
-        public static var errorUsed: String { L10n.string("invites.errorUsed", "This invite has been used or has expired. Ask for a new one, or scan their code when you meet.") }
+        /// This invite has been used, revoked, or has expired. Ask for a new one.
+        public static var errorUsed: String { L10n.string("invites.errorUsed", "This invite has been used, revoked, or has expired. Ask for a new one.") }
         /// You’re invited to SocialHub
         public static var invited: String { L10n.string("invites.invited", "You’re invited to SocialHub") }
         /// Couldn’t create this invite link. Try again.
@@ -5964,16 +5970,34 @@ extension L10n {
         public static func message(name: String) -> String { L10n.format("invites.message", "Hi %1$@! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:", [L10n.Arg.string(name)]) }
         /// Hi! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:
         public static var messageNoName: String { L10n.string("invites.messageNoName", "Hi! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:") }
+        /// {name} invited you to SocialHub
+        public static func namedConsent(name: String) -> String { L10n.format("invites.namedConsent", "%1$@ invited you to SocialHub", [L10n.Arg.string(name)]) }
         /// Couldn’t open this invite. Try again.
         public static var openFailed: String { L10n.string("invites.openFailed", "Couldn’t open this invite. Try again.") }
+        /// Preparing the invite link…
+        public static var preparing: String { L10n.string("invites.preparing", "Preparing the invite link…") }
+        /// Revoke invite link
+        public static var revoke: String { L10n.string("invites.revoke", "Revoke invite link") }
+        /// Couldn’t revoke this invite link. Try again.
+        public static var revokeFailed: String { L10n.string("invites.revokeFailed", "Couldn’t revoke this invite link. Try again.") }
+        /// Invite link revoked
+        public static var revoked: String { L10n.string("invites.revoked", "Invite link revoked") }
+        /// Share invite
+        public static var share: String { L10n.string("invites.share", "Share invite") }
         /// Join me on SocialHub
         public static var shareTitle: String { L10n.string("invites.shareTitle", "Join me on SocialHub") }
         /// Create an account to connect with the person who sent you this invite.
         public static var signUp: String { L10n.string("invites.signUp", "Create an account to connect with the person who sent you this invite.") }
         /// Sign up
         public static var signUpButton: String { L10n.string("invites.signUpButton", "Sign up") }
+        /// Signal
+        public static var signal: String { L10n.string("invites.signal", "Signal") }
+        /// SMS
+        public static var sms: String { L10n.string("invites.sms", "SMS") }
         /// Invite
         public static var title: String { L10n.string("invites.title", "Invite") }
+        /// WhatsApp
+        public static var whatsapp: String { L10n.string("invites.whatsapp", "WhatsApp") }
     }
 
     public enum Language {

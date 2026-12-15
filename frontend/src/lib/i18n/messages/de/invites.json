@@ -8,7 +8,7 @@
   "messageNoName": "Hi! Ich bleibe über SocialHub in Kontakt, eine kleine App für die Leute, die man getroffen hat. Komm dazu:",
   "copied": "Einladung kopiert, füg sie im Chat ein",
   "shareTitle": "Komm zu SocialHub",
-  "errorUsed": "Diese Einladung wurde schon verwendet oder ist abgelaufen. Bitte um eine neue oder scanne den Code, wenn ihr euch trefft.",
+  "errorUsed": "Diese Einladung wurde genutzt, widerrufen oder ist abgelaufen. Bitte um eine neue.",
   "errorMismatch": "Diese Einladung passt nicht zu der Person, die sie nennt. Bitte sie, sie noch mal zu senden.",
   "openFailed": "Diese Einladung ließ sich nicht öffnen. Versuch es noch mal.",
   "a11yClose": "Einladung schließen",
@@ -16,5 +16,17 @@
   "logIn": "Anmelden",
   "title": "Einladung",
   "connectedTitle": "Ihr seid verbunden",
-  "liveOnly": "Einladungslinks öffnen sich in der Live-App."
+  "liveOnly": "Einladungslinks öffnen sich in der Live-App.",
+  "chooseChannel": "Einladung senden",
+  "whatsapp": "WhatsApp",
+  "signal": "Signal",
+  "sms": "SMS",
+  "share": "Einladung teilen",
+  "revoke": "Einladungslink widerrufen",
+  "revoked": "Einladungslink widerrufen",
+  "revokeFailed": "Der Einladungslink konnte nicht widerrufen werden. Versuch es noch einmal.",
+  "preparing": "Einladungslink wird vorbereitet …",
+  "namedConsent": "{name} hat dich zu SocialHub eingeladen",
+  "connect": "Verbinden",
+  "consent": "Verbinde dich, um dein SocialHub-Profil mit der Person zu teilen, die dich eingeladen hat."
 }

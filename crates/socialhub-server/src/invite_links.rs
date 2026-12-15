@@ -28,7 +28,7 @@ use sha2::{Digest, Sha256};
 use sqlx::Row;
 
 /// How long a contact invite works after it was created.
-pub const LINK_DAYS: i64 = 7;
+pub const LINK_DAYS: i64 = 30;
 /// Largest sealed introduction (base64 characters of the ciphertext): a 48 KiB photo, the
 /// name and padding.
 pub const INTRO_CHARS: usize = 96 * 1024;
@@ -39,6 +39,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/contact-invites",
             get(contact_claims).post(create_contact_invite),
+        )
+        .route(
+            "/contact-invites/{hash}",
+            axum::routing::delete(revoke_contact_invite),
         )
         .route("/contact-invites/inspect", post(inspect_contact_invite))
         .route("/contact-invites/redeem", post(redeem_contact_invite))
@@ -150,6 +154,27 @@ async fn create_contact_invite(
     Ok(Json(json!({"expires_at":expires})))
 }
 
+async fn revoke_contact_invite(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(hash): Path<String>,
+) -> Result<Json<Value>> {
+    let owner = current(&s, &h).await?;
+    if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(ApiError::invalid("invalid_token_hash"));
+    }
+    // A concurrent redemption holds a row lock. Once claimed, revocation must preserve the
+    // connection and its receipt, even when the owner has yet to synchronize the contact.
+    sqlx::query(
+        "DELETE FROM contact_invites WHERE token_hash=$1 AND owner_id=$2 AND request_id IS NULL",
+    )
+    .bind(hash)
+    .bind(owner.id)
+    .execute(&s.pool)
+    .await?;
+    Ok(Json(json!({})))
+}
+
 async fn inspect_contact_invite(
     State(s): State<AppState>,
     ip: ClientIp,
@@ -184,7 +209,12 @@ async fn inspect_contact_invite(
         return Err(ApiError::new(404, "invite_link_unavailable"));
     }
     let peer = account(&mut conn, &owner, false).await?;
-    Ok(Json(json!({"peer":public(&peer)})))
+    let name = peer.public_profile["name"]
+        .as_str()
+        .map(str::trim)
+        .filter(|name| !name.is_empty());
+    let name = name.map(|name| name.chars().take(80).collect::<String>());
+    Ok(Json(json!({"peer":public(&peer),"name":name})))
 }
 
 async fn redeem_contact_invite(
@@ -264,15 +294,22 @@ async fn redeem_contact_invite(
 
 async fn contact_claims(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let owner = current(&s, &h).await?;
-    let rows: Vec<Value> = sqlx::query_scalar(
-        "SELECT json_build_object('token_hash',i.token_hash,'peer_id',r.sender_id)
-         FROM contact_invites i JOIN connection_requests r ON r.id=i.request_id
-         WHERE i.owner_id=$1 ORDER BY r.created_at",
+    // Read active links and claims from one snapshot so a concurrent redemption is visible
+    // as one or the other. The device uses this inventory to prune its local associations.
+    let result: Value = sqlx::query_scalar(
+        "SELECT json_build_object(
+            'claims', COALESCE(json_agg(json_build_object('token_hash',i.token_hash,'peer_id',r.sender_id)
+                ORDER BY r.created_at) FILTER (WHERE r.id IS NOT NULL), '[]'::json),
+            'active', COALESCE(json_agg(i.token_hash)
+                FILTER (WHERE i.request_id IS NULL AND i.expires_at>$2), '[]'::json)
+         ) FROM contact_invites i LEFT JOIN connection_requests r ON r.id=i.request_id
+         WHERE i.owner_id=$1",
     )
     .bind(owner.id)
-    .fetch_all(&s.pool)
+    .bind(s.now())
+    .fetch_one(&s.pool)
     .await?;
-    Ok(Json(json!({"claims":rows})))
+    Ok(Json(result))
 }
 
 /// The recipient's state change of one of their requests: `from` → `to`.
