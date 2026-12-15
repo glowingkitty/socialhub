@@ -59,6 +59,17 @@ test('event composer: address by default, online nudge, external link, invited p
   await expect(edit.getByRole('radio', { name: /^Close friends/ })).toBeDisabled();
 });
 
+test('a shared page exposes date, place and creation in one event form', async ({ page }) => {
+  await preview(page, 'EventComposer', 'shared');
+  const form = page.getByRole('form', { name: 'Create event' });
+  await expect(form.getByLabel('Event name')).toHaveValue('Sample meetup');
+  await expect(form.getByLabel('Link to the event page')).toHaveValue('https://lu.ma/sample-meetup');
+  await expect(form.getByRole('radio', { name: /^Close friends/ })).toBeChecked();
+  await form.getByLabel('Address', { exact: true }).fill('5 Workshop Street');
+  await expect(form.getByRole('button', { name: 'Create event', exact: true })).toBeEnabled();
+  await expect(form.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
+});
+
 test('project composer: links and audiences without an invited option', async ({ page }) => {
   await preview(page, 'ProjectComposer');
   const form = page.getByRole('form', { name: 'Create project' });

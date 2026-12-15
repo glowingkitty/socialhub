@@ -117,6 +117,10 @@ test("an event page link opens the event composer with the link and title", asyn
   await expect(composer.getByRole("textbox", { name: "Event name" })).toHaveValue("Winter makers meetup");
   await expect.poll(() => composer.locator('input[type="url"]').evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value)))
     .toContain("https://lu.ma/winter-makers");
+  await composer.getByRole("searchbox", { name: "Address" }).fill("5 Workshop Street");
+  await composer.getByRole("button", { name: "Create event", exact: true }).click();
+  await expect(composer).toBeHidden();
+
 });
 
 test("a PDF and its source arrive as a single file in two separate chats", async ({ page }) => {

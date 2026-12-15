@@ -1,10 +1,6 @@
-// The hand-over between the Share Extension and the app (docs/specs/share-extension.md
-// "Hand-over"). The extension can't run the shared Rust core (memory, the MLS state lives in the
-// app), so it stores the share in the App Group container and opens the app, which encrypts and
-// sends it like any message, post or event. Manifests (text, links, the chosen chat, the message)
-// and the chat list the extension shows are sealed with AES-GCM under a key from the share key in
-// the shared Keychain group; files are copied with complete-until-first-unlock file protection,
-// excluded from backups and deleted when the app finished the share (or after a day).
+// The durable hand-off between the extension and the app (docs/specs/share-extension.md).
+// The share key seals requests, chat pictures and the temporary upload authorization snapshot.
+// The app's live Rust core sends chat messages and acknowledges completed recipients.
 import Foundation
 #if canImport(CryptoKit)
 import CryptoKit
