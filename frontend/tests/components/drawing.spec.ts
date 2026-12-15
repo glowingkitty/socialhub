@@ -202,6 +202,7 @@ test("the zoom percentage fades and tapping it resets the sketch to 100%", async
   const percentage = page.getByRole("button", { name: "125%" });
   await expect(percentage).toBeVisible();
   await expect(percentage).toHaveCount(0);
+  await expect(page.locator(".drawing-zoom-level")).toHaveCSS("opacity", "0");
   await expect(board).toHaveAttribute("data-zoom", "1.25");
   await page.keyboard.press("+");
   await page.getByRole("button", { name: "156%" }).click();

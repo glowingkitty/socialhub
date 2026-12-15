@@ -51,7 +51,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await expect(page.getByRole("button", { name: "100%" })).toBeVisible();
   caption("Tapping the percentage fits the original paper back on screen.");
   await checkpoint("fitted");
-  await expect(page.getByRole("button", { name: "100%" })).toHaveCount(0);
+  await expect(page.locator(".drawing-zoom-level")).toHaveCSS("opacity", "0");
   if (!isPreview) {
     await page.getByRole("button", { name: "Add sketch", exact: true }).click();
     const attachment = form.getByAltText("Photo preview");

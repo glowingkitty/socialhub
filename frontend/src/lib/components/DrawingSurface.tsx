@@ -274,7 +274,7 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
     </div></div>
   </div>
   {tools.sketch && <button type="button" className="drawing-zoom-level" data-visible={zoomVisible}
-    inert={!zoomVisible} title={t("drawing.fitCanvas")} onClick={() => { fit(); stage.current?.focus({ preventScroll: true }); }}>
+    inert={!zoomVisible} aria-hidden={!zoomVisible} title={t("drawing.fitCanvas")} onClick={() => { fit(); stage.current?.focus({ preventScroll: true }); }}>
     {formatNumber(view.scale, { style: "percent" })}
   </button>}
   {tools.sketch && view.scale > 1 && <button type="button" className="drawing-fit" aria-label={t("drawing.fitCanvas")}
