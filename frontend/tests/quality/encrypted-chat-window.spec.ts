@@ -1,5 +1,5 @@
 import { measureChatOpen } from "../fixtures/chat-open-metrics";
-import { expect, test, type Browser } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -23,16 +23,16 @@ async function rendererMiB(browser: Browser) {
 }
 
 test.use({ trace: "off", video: "on", reducedMotion: "no-preference" });
-test("opens a 10k mixed encrypted device journal with the API offline", async ({ page, browser }, info) => {
-  test.skip(process.env.SH_CHAT_ENCRYPTED !== "1", "Requires the production WASM build and synthetic journal generator");
-  test.setTimeout(180_000);
+test.skip(process.env.SH_CHAT_ENCRYPTED !== "1", "Requires the production WASM build and synthetic journal generator");
+
+async function seedEncryptedChat(page: Page, readThrough?: number) {
   const apiUrl = process.env.SH_CHAT_FIXTURE_API ?? "http://localhost:8017";
   const bytes = execFileSync(path.resolve("../target/debug/examples/long_chat_journal"), [apiUrl], { maxBuffer: 48 * 1024 * 1024 });
   const fixture = JSON.parse(bytes.toString()) as Fixture;
   await page.context().route(apiUrl.replace(/\/$/, "") + "/**", route => route.abort("internetdisconnected"));
   await page.route("**/__seed_chat_device__", route => route.fulfill({ contentType: "text/html", body: "<title>Preparing synthetic device</title>" }));
   await page.goto("/__seed_chat_device__");
-  await page.evaluate(async ({ account, chat, peer, record, master }) => {
+  await page.evaluate(async ({ account, chat, peer, record, master, readThrough }) => {
     if ((await indexedDB.databases()).length) throw new Error("The synthetic device requires a fresh context");
     const open = (name: string, version: number, stores: string[]) => new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(name, version);
@@ -72,7 +72,7 @@ test("opens a 10k mixed encrypted device journal with the API offline", async ({
     const listKey = await key();
     const partner = `acct:${peer}`;
     const list = { v: 2, savedAt: new Date().toISOString(), account,
-      chats: [{ id: chat, title: "Benchmark friend", personIds: [partner], messages: [], unread: 0 }],
+      chats: [{ id: chat, title: "Benchmark friend", personIds: [partner], messages: [], unread: readThrough === undefined ? 0 : 2, deviceReadThrough: readThrough }],
       people: [{ id: partner, name: "Benchmark friend", handle: "fixturefriend" }] };
     const snapshot = await seal(listKey, "socialhub-chat-list:2", encoder.encode(JSON.stringify(list)));
     const listDb = await open("socialhub-chat-list-v1", 1, ["keys", "lists"]);
@@ -81,8 +81,13 @@ test("opens a 10k mixed encrypted device journal with the API offline", async ({
     save.objectStore("lists").put(snapshot, "current");
     await commit(save);
     listDb.close();
-  }, fixture);
+  }, { ...fixture, readThrough });
   await page.goto("/#chats");
+}
+
+test("opens a 10k mixed encrypted device journal with the API offline", async ({ page, browser }, info) => {
+  test.setTimeout(180_000);
+  await seedEncryptedChat(page);
   const opener = page.getByRole("button", { name: /^Open conversation with Benchmark friend/ }).first();
   await expect(opener).toBeVisible({ timeout: 45_000 });
   await expect(page.locator("html[data-signed-in]")).toHaveCount(1, { timeout: 45_000 });
@@ -114,4 +119,21 @@ test("opens a 10k mixed encrypted device journal with the API offline", async ({
     rendererPssOpenMiB: repeatOpen, rendererPssDeltaMiB: repeatOpen - repeatBefore }));
   await page.screenshot({ animations: "disabled", path: info.outputPath("encrypted-chat-warm.png") });
   expect(warm.firstVisibleMs).toBeLessThan(200);
+});
+
+test("an offline cached chat opens at an older unread message without a sync error toast", async ({ page }, info) => {
+  await seedEncryptedChat(page, 225);
+  const opener = page.getByRole("button", { name: /^Open conversation with Benchmark friend/ }).first();
+  await expect(opener).toBeVisible();
+  await opener.click();
+  const divider = page.locator(".chat-unread-divider");
+  await expect(divider).toBeInViewport();
+  await expect(page.locator('[data-message-id="long-225"]')).toBeInViewport();
+  // Background refresh runs every two seconds. A failed poll must leave the transcript readable.
+  const failed = page.locator(".toast").filter({ hasText: /transport_failed|server can.t be reached/i });
+  await expect(failed).toHaveCount(0);
+  await page.waitForTimeout(2200);
+  await expect(failed).toHaveCount(0);
+  await expect(divider).toBeInViewport();
+  await page.screenshot({ animations: "disabled", path: info.outputPath("encrypted-chat-unread.png") });
 });
