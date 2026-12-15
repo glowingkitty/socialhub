@@ -83,7 +83,12 @@ test('the device list, signing out another browser, and credential changes', asy
     await form.getByLabel('New password', { exact: true }).fill('Morning ferries cross in pairs');
     await form.getByLabel('Confirm password', { exact: true }).fill('Morning ferries cross in pairs');
     await form.getByRole('button', { name: 'Recover account' }).click();
-    await expect(recovery.getByText('Your new recovery key', { exact: true }).last()).toBeVisible();
+    await expect(recovery.getByText('You’re back in. Your old recovery key no longer works. Save the new one now.')).toBeVisible();
+    const newKey = (await recovery.getByLabel('Recovery key', { exact: true }).textContent())!;
+    expect(newKey).not.toBe(text);
+    await recovery.getByLabel('Type the last 4 characters of the key').fill(newKey.slice(-4));
+    await recovery.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(signedInMarker(recovery)).toHaveCount(1);
   } finally { await recovery.close(); }
 });
 

@@ -101,11 +101,15 @@ test('a paused voice message resumes and plays for the recipient', async ({ page
     await expect(voice).toContainText(transcript, { timeout: 60_000 });
     await expect(voice.getByText("Rough transcript")).toBeVisible();
     await expect(messages(peer).locator('.cf-voice')).toHaveCount(1);
+    await peer.bringToFront();
     await voice.getByRole('button', { name: 'Play voice message' }).click({ timeout: 60_000 });
     const slider = voice.getByRole('slider');
     const player = peer.locator('audio[data-voice-player]');
-    await expect.poll(() => player.evaluate((element: HTMLAudioElement) =>
-      element.played.length ? element.played.end(0) : 0)).toBeGreaterThan(0);
+    await expect(player).toHaveAttribute('src', /^blob:/);
+    await expect.poll(() => player.evaluate((element: HTMLAudioElement) => ({
+      error: element.error?.message ?? null,
+      played: element.played.length > 0 && element.played.end(0) > 0,
+    }))).toEqual({ error: null, played: true });
     expect(Number(await slider.getAttribute('aria-valuemax'))).toBeGreaterThanOrEqual(1.5);
     if (process.env.SOCIALHUB_EXPORT_PROOF === '1') await peer.screenshot({ path: info.outputPath('recipient-playback.png') });
   } finally {
