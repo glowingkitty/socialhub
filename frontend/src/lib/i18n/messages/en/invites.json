@@ -6,7 +6,7 @@
   "checking": "Checking the invite…",
   "message": "Hi {name}! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:",
   "messageNoName": "Hi! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:",
-  "copied": "Invite copied, paste it in the chat",
+  "copied": "Invite copied, paste it",
   "shareTitle": "Join me on SocialHub",
   "errorUsed": "This invite has been used, revoked, or has expired. Ask for a new one.",
   "errorMismatch": "This invite doesn’t match the person it names. Ask them to send it again.",

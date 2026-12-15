@@ -52508,13 +52508,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invite copied, paste it in the chat"
+            "value": "Invite copied, paste it"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einladung kopiert, füg sie im Chat ein"
+            "value": "Einladung kopiert, füg sie ein"
           }
         }
       }

@@ -102,7 +102,7 @@ test('the chooser addresses each channel and keeps the invite text safe to forwa
   expect(targets.map(({ kind }) => kind)).toEqual(['whatsapp', 'signal', 'sms', 'share']);
   expect(targets[0].href).toBe(`https://wa.me/4915123456789?text=${encodeURIComponent(targets[0].copyText)}`);
   expect(targets[1]).toMatchObject({ href: SIGNAL.href, prefilled: false });
-  expect(targets[2]).toMatchObject({ href: `sms:+12025550129?&body=${encodeURIComponent(targets[2].copyText)}`, prefilled: true });
+  expect(targets[2]).toMatchObject({ href: "sms:+12025550129", prefilled: false });
   for (const { copyText } of targets) {
     expect(copyText).not.toContain('Robin');
     expect(copyText).not.toContain('5550129');

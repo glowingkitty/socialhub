@@ -5952,8 +5952,8 @@ extension L10n {
         public static var connectedTitle: String { L10n.string("invites.connectedTitle", "You’re connected") }
         /// Connect to share your SocialHub profile with the person who invited you.
         public static var consent: String { L10n.string("invites.consent", "Connect to share your SocialHub profile with the person who invited you.") }
-        /// Invite copied, paste it in the chat
-        public static var copied: String { L10n.string("invites.copied", "Invite copied, paste it in the chat") }
+        /// Invite copied, paste it
+        public static var copied: String { L10n.string("invites.copied", "Invite copied, paste it") }
         /// This invite doesn’t match the person it names. Ask them to send it again.
         public static var errorMismatch: String { L10n.string("invites.errorMismatch", "This invite doesn’t match the person it names. Ask them to send it again.") }
         /// This invite has been used, revoked, or has expired. Ask for a new one.

@@ -7,6 +7,7 @@
  * the fallback. Pure: opening, copying and sharing happen in `sendInvite`.
  */
 import type { LinkedAccount, SavedContact } from "./types";
+import { isCoreSignalLink } from "./contact-links";
 
 /** Demo invite link on a reserved example domain (no personal data in it). */
 export const DEMO_INVITE_LINK = "https://socialhub.example/invite/demo";
@@ -142,12 +143,12 @@ export function contactInviteTargets(contact: Pick<SavedContact, "phone" | "acco
   const whatsapp = contact.accounts?.find((account) => account.platform === "whatsapp" && number(account.phone));
   const whatsappNumber = (whatsapp && number(whatsapp.phone)) || phone;
   const signal = contact.accounts?.find((account) =>
-    account.platform === "signal" && account.href?.startsWith("https://signal.me/#")
+    account.platform === "signal" && account.href && isCoreSignalLink(account.href)
   )?.href || (phone ? `https://signal.me/#p/+${phone}` : null);
   const targets: (InviteTarget & { kind: ContactInviteChannel })[] = [];
   if (whatsappNumber) targets.push({ ...base, kind: "whatsapp", href: `https://wa.me/${whatsappNumber}?text=${encoded}`, prefilled: true });
   if (signal) targets.push({ ...base, kind: "signal", href: signal, prefilled: false });
-  if (digits(sms)) targets.push({ ...base, kind: "sms", href: `sms:${sms}?&body=${encoded}`, prefilled: true });
+  if (digits(sms)) targets.push({ ...base, kind: "sms", href: `sms:${sms}`, prefilled: false });
   targets.push({ ...base, kind: "share", href: null, prefilled: false });
   return targets;
 }
