@@ -15,7 +15,7 @@
 use crate::{
     api::ApiJson,
     error::{ApiError, Result},
-    security::{current, hash, random_token, uid},
+    security::{current, random_token, uid},
     state::{public, Account, AppState},
 };
 use axum::{extract::State, http::HeaderMap, routing::get, routing::post, Json, Router};
@@ -27,6 +27,33 @@ use sqlx::Row;
 /// starting at one minute and capped at a day. Counters reset a day after the last failure.
 pub const FREE_FAILURES: i32 = 5;
 const MAX_LOCK_MINUTES: i64 = 24 * 60;
+
+#[derive(Clone, Copy)]
+pub(crate) enum EmailPurpose {
+    Signup,
+    Login,
+    LegacyLogin,
+    Recovery,
+    Reauth,
+    Delete,
+}
+
+impl EmailPurpose {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Signup => "signup",
+            Self::Login => "login",
+            Self::LegacyLogin => "legacy_login",
+            Self::Recovery => "recovery",
+            Self::Reauth => "reauth",
+            Self::Delete => "delete",
+        }
+    }
+
+    pub(crate) fn verifier(self, id: &str, code: &str) -> String {
+        crate::security::keyed("email-code-v1", &format!("{}:{id}:{code}", self.as_str()))
+    }
+}
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -116,13 +143,14 @@ pub async fn audit(
 
 /// Check an email code (signup or new-device key release) without consuming it: callers mark
 /// it used in their own transaction (`consume`). Failures count towards the email's lockout.
-pub async fn verify_code(
+pub(crate) async fn verify_code(
     s: &AppState,
     verification_id: &str,
     email: &str,
     code: &str,
-) -> Result<()> {
-    verify_code_with_limit(s, verification_id, email, code, &email_key(email)).await
+    purposes: &[EmailPurpose],
+) -> Result<EmailPurpose> {
+    verify_code_with_limit(s, verification_id, email, code, purposes, &email_key(email)).await
 }
 
 pub(crate) async fn verify_code_with_limit(
@@ -130,10 +158,11 @@ pub(crate) async fn verify_code_with_limit(
     verification_id: &str,
     email: &str,
     code: &str,
+    purposes: &[EmailPurpose],
     key: &str,
-) -> Result<()> {
+) -> Result<EmailPurpose> {
     check(s, key).await?;
-    if code.chars().count() != 6 || verification_id.len() > 64 {
+    if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) || verification_id.len() > 64 {
         return Err(ApiError::invalid("invalid_request"));
     }
     let mut tx = s.pool.begin().await?;
@@ -146,6 +175,7 @@ pub(crate) async fn verify_code_with_limit(
         fail(s, key).await?;
         return Err(ApiError::new(403, "invalid_verification"));
     };
+    let purpose = row.get::<Option<String>, _>("purpose");
     let usable = !row.get::<bool, _>("used")
         && row.get::<String, _>("email") == email
         && row.get::<chrono::DateTime<chrono::Utc>, _>("expires_at") > chrono::Utc::now()
@@ -156,23 +186,26 @@ pub(crate) async fn verify_code_with_limit(
         .await?;
     tx.commit().await?;
     use subtle::ConstantTimeEq;
-    let matches = bool::from(
-        row.get::<String, _>("verifier")
-            .as_bytes()
-            .ct_eq(hash(format!("{verification_id}{code}").as_bytes()).as_bytes()),
-    );
-    if !usable || !matches {
-        fail(s, key).await?;
-        return Err(ApiError::new(403, "invalid_verification"));
+    let verifier = row.get::<String, _>("verifier");
+    let matched = purposes.iter().copied().find(|allowed| {
+        let expected = allowed.verifier(verification_id, code);
+        purpose.as_deref() == Some(allowed.as_str())
+            && bool::from(verifier.as_bytes().ct_eq(expected.as_bytes()))
+    });
+    if let Some(purpose) = matched.filter(|_| usable) {
+        return Ok(purpose);
     }
-    Ok(())
+    fail(s, key).await?;
+    Err(ApiError::new(403, "invalid_verification"))
 }
 /// Mark a verified code used; exactly one caller wins.
 pub async fn consume(conn: &mut sqlx::PgConnection, verification_id: &str) -> Result<()> {
-    let done = sqlx::query("UPDATE email_verifications SET used=true WHERE id=$1 AND NOT used")
-        .bind(verification_id)
-        .execute(conn)
-        .await?;
+    let done = sqlx::query(
+        "UPDATE email_verifications SET used=true WHERE id=$1 AND NOT used AND expires_at>now()",
+    )
+    .bind(verification_id)
+    .execute(conn)
+    .await?;
     if done.rows_affected() != 1 {
         return Err(ApiError::new(403, "invalid_verification"));
     }
@@ -241,31 +274,41 @@ async fn key_material(
         .bind(&email)
         .fetch_optional(&s.pool)
         .await?;
-    if let Err(e) = verify_code(&s, &d.verification_id, &email, &d.code).await {
-        if let Some(a) = &account {
-            let outcome = if e.status.as_u16() == 429 {
-                "locked"
-            } else {
-                "denied"
-            };
-            audit(
-                &mut *s.pool.acquire().await?,
-                &a.id,
-                "email_code",
-                outcome,
-                &h,
-            )
-            .await?;
+    let purposes: &[_] = if recovery_only {
+        &[EmailPurpose::Recovery]
+    } else {
+        &[EmailPurpose::Recovery, EmailPurpose::Signup]
+    };
+    let purpose = match verify_code(&s, &d.verification_id, &email, &d.code, purposes).await {
+        Ok(purpose) => purpose,
+        Err(e) => {
+            if let Some(a) = &account {
+                let outcome = if e.status.as_u16() == 429 {
+                    "locked"
+                } else {
+                    "denied"
+                };
+                audit(
+                    &mut *s.pool.acquire().await?,
+                    &a.id,
+                    "email_code",
+                    outcome,
+                    &h,
+                )
+                .await?;
+            }
+            return Err(e);
         }
-        return Err(e);
-    }
+    };
     let mut tx = s.pool.begin().await?;
     consume(&mut tx, &d.verification_id).await?;
     // The code proves control of the address, so saying "no account" leaks nothing new.
     let a = account.ok_or_else(|| ApiError::new(404, "account_not_found"))?;
     let mut bundle = a.bundle.clone().unwrap_or(Value::Null);
-    if recovery_only {
+    if matches!(purpose, EmailPurpose::Recovery) {
         if bundle["recovery_wrapper"].is_null() {
+            tx.commit().await?;
+            succeed(&s, &email_key(&email)).await?;
             return Err(ApiError::new(404, "no_recovery_key"));
         }
         if let Some(fields) = bundle.as_object_mut() {

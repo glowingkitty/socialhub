@@ -1460,7 +1460,20 @@ fn run() -> Result<()> {
             eprintln!("Choose a new password.");
             let new_password = password(true)?;
             socialhub_client_core::recovery::check_password(&new_password)?;
-            let material = key_material(&mut c, &email, verification_id)?;
+            let verification_id = match verification_id {
+                Some(id) => id,
+                None => {
+                    let result =
+                        c.post_json("/auth/recovery/email-code", json!({"email":email}))?;
+                    eprintln!("If an account exists, we sent a code that expires in 10 minutes.");
+                    result["verification_id"]
+                        .as_str()
+                        .context("invalid_response")?
+                        .to_owned()
+                }
+            };
+            let code = secret("Email code: ")?;
+            let material = c.fetch_key_material(&email, &verification_id, code.trim())?;
             let recovered = c.recover_with_key(&email, &material, &key, &new_password)?;
             finish_device(&journal, &mut c)?;
             let mut result = identity(&c);

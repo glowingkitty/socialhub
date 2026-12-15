@@ -18,7 +18,7 @@
 use crate::{
     api::ApiJson,
     error::{ApiError, Result},
-    key_release,
+    key_release::{self, EmailPurpose},
     security::{current, hash, random_token},
     state::{public, Account, AppState},
 };
@@ -232,7 +232,7 @@ async fn password_step(s: &AppState, h: &HeaderMap, d: &Password) -> Result<Valu
     }
     let ticket = random_token();
     let verification_id = if method == "email" {
-        Some(crate::api::issue_email_code(s, &email, "login").await?)
+        Some(crate::api::issue_email_code(s, &email, EmailPurpose::Login).await?)
     } else {
         None
     };
@@ -304,8 +304,13 @@ async fn start_migration(
         let verification = if d.method == "email" {
             // Reserve a code for every address so shared email rate limits also match.
             Some(
-                crate::api::reserve_email_code(&s, &email, "legacy login", account.is_some())
-                    .await?,
+                crate::api::reserve_email_code(
+                    &s,
+                    &email,
+                    EmailPurpose::LegacyLogin,
+                    account.is_some(),
+                )
+                .await?,
             )
         } else {
             None
@@ -434,14 +439,15 @@ async fn verify_factor(
                     &id,
                     &email,
                     code,
+                    &[EmailPurpose::LegacyLogin],
                     &format!("migration-code:{}", a.id),
                 )
                 .await
             } else {
-                key_release::verify_code(s, &id, &email, code).await
+                key_release::verify_code(s, &id, &email, code, &[EmailPurpose::Login]).await
             };
             match verified {
-                Ok(()) => {
+                Ok(_) => {
                     key_release::consume(&mut *s.pool.acquire().await?, &id).await?;
                     true
                 }
@@ -485,7 +491,7 @@ async fn resend(State(s): State<AppState>, ApiJson(d): ApiJson<Ticket>) -> Resul
         return Err(ApiError::invalid("invalid_request"));
     }
     let email = a.email.clone().ok_or_else(ApiError::unavailable)?;
-    let id = crate::api::issue_email_code(&s, &email, "login").await?;
+    let id = crate::api::issue_email_code(&s, &email, EmailPurpose::Login).await?;
     sqlx::query("UPDATE login_tickets SET verification_id=$2 WHERE id_hash=$1")
         .bind(hash(d.ticket.as_bytes()))
         .bind(id)
@@ -592,10 +598,11 @@ async fn backfill(
     Ok(Json(json!({"stored":done.rows_affected() == 1})))
 }
 
-/// A code for a recovery-key login. Sent only when the address has an account with a
-/// recovery key; the answer (a verification id) and its timing are the same either way.
+/// A code for a recovery-key login. Reserve the same row for every address and
+/// deliver only when the address belongs to an account.
 async fn recovery_code(
     State(s): State<AppState>,
+    ip: crate::limits::ClientIp,
     ApiJson(d): ApiJson<Email>,
 ) -> Result<Json<Value>> {
     let started = Instant::now();
@@ -607,16 +614,10 @@ async fn recovery_code(
             5,
         )
         .await?;
-        let has_key = account(&s, &email).await?.is_some_and(|a| {
-            a.bundle
-                .as_ref()
-                .is_some_and(|b| b["recovery_wrapper"].is_object())
-        });
-        let id = if has_key {
-            crate::api::issue_email_code(&s, &email, "recovery").await?
-        } else {
-            crate::security::uid()
-        };
+        crate::security::rate_strict(&s, &format!("recovery-ip:{}", ip.key()), 20).await?;
+        let eligible = account(&s, &email).await?.is_some();
+        let id =
+            crate::api::reserve_email_code(&s, &email, EmailPurpose::Recovery, eligible).await?;
         Ok(Json(json!({"verification_id":id})))
     }
     .await;

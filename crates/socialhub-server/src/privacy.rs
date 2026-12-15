@@ -14,7 +14,7 @@ use crate::{
     api::ApiJson,
     error::{ApiError, Result},
     limits::{self, Subject, Window},
-    security::{self, hash},
+    security,
     state::{Account, AppState},
 };
 use axum::{
@@ -291,8 +291,9 @@ async fn delete_email_code(State(s): State<AppState>, h: HeaderMap) -> Result<Js
         use rand::Rng;
         format!("{:06}", rand::thread_rng().gen_range(0..1_000_000))
     };
-    sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used)VALUES($1,$2,$3,now()+interval '10 minutes',0,false)")
-        .bind(&id).bind(&email).bind(hash(format!("{id}{code}").as_bytes())).execute(&s.pool).await?;
+    let purpose = crate::key_release::EmailPurpose::Delete;
+    sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used,purpose)VALUES($1,$2,$3,now()+interval '10 minutes',0,false,$4)")
+        .bind(&id).bind(&email).bind(purpose.verifier(&id, &code)).bind(purpose.as_str()).execute(&s.pool).await?;
     let lang = crate::i18n::of(&a);
     let args = [
         ("product", s.settings.product_name.as_str()),
@@ -355,7 +356,14 @@ async fn reauthenticate(s: &AppState, a: &Account, d: &DeleteRequest) -> Result<
         Some("email") => {
             let email = a.email.as_deref().ok_or_else(ApiError::unavailable)?;
             let id = d.verification_id.as_deref().unwrap_or("");
-            crate::key_release::verify_code(s, id, email, d.code.as_deref().unwrap_or("")).await?;
+            crate::key_release::verify_code(
+                s,
+                id,
+                email,
+                d.code.as_deref().unwrap_or(""),
+                &[crate::key_release::EmailPurpose::Delete],
+            )
+            .await?;
             let mut conn = s.pool.acquire().await?;
             crate::key_release::consume(&mut conn, id).await
         }

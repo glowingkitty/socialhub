@@ -254,7 +254,14 @@ async fn upgrade(
         &json!({"purpose":"device-upgrade","signup":d_signup}),
         &d.signature,
     )?;
-    key_release::verify_code(&s, &d_signup.verification_id, &email, &d_signup.code).await?;
+    key_release::verify_code(
+        &s,
+        &d_signup.verification_id,
+        &email,
+        &d_signup.code,
+        &[crate::key_release::EmailPurpose::Signup],
+    )
+    .await?;
     crate::api::signup_ip_limit(&s, &ip, &headers).await?;
     let mut tx = s.pool.begin().await?;
     let actor = sqlx::query_as::<_, Account>(

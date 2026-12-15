@@ -382,3 +382,57 @@ fn recovery_key_login_releases_only_the_recovery_wrapper_and_rotates_the_key() {
         "email_code"
     );
 }
+
+#[test]
+fn recovery_email_codes_are_purpose_bound_even_without_a_recovery_key() {
+    let s = System::configured(|settings| settings.allow_development_fixtures = false);
+    let mut owner = s.user("recover_scoped", false);
+    let who = address(&owner);
+    let mut fresh = s.client();
+    let request = |client: &mut Sdk, email: &str| {
+        client
+            .post_json("/auth/recovery/email-code", json!({"email":email}))
+            .unwrap()["verification_id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let known = request(&mut fresh, &who);
+    let unknown = request(&mut fresh, &email(&s, "recover_unknown"));
+    assert_eq!(known.len(), unknown.len());
+    let code = mailbox_code(&known);
+    fail(
+        fresh.fetch_key_material(&who, &known, &code),
+        "no_recovery_key",
+    );
+
+    owner.create_recovery_key().unwrap();
+    let reauth_id = owner
+        .post_json("/me/security/reauth/email-code", json!({}))
+        .unwrap()["verification_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    fail(
+        fresh.fetch_key_material(&who, &reauth_id, &mailbox_code(&reauth_id)),
+        "invalid_verification",
+    );
+    let recovery_id = request(&mut fresh, &who);
+    let recovery_code = mailbox_code(&recovery_id);
+    fail(
+        owner.post_json(
+            "/me/security/reauth",
+            json!({"method":"email","verification_id":recovery_id,"code":recovery_code}),
+        ),
+        "invalid_verification",
+    );
+    let material = fresh
+        .fetch_key_material(&who, &recovery_id, &recovery_code)
+        .unwrap();
+    assert!(material["bundle"]["recovery_wrapper"].is_object());
+    assert!(material["bundle"]["master_wrapper"].is_null());
+    fail(
+        fresh.fetch_key_material(&who, &recovery_id, &recovery_code),
+        "invalid_verification",
+    );
+}
