@@ -119,13 +119,15 @@ function element() {
 }
 
 const chats = new Map<string, Conversation>();
+/** The message a tap started, as its bubble had it (a preview's chat may not list it). */
+const started = new Map<string, Message>();
 /** The chat as the app knows it now (its messages may have changed since play was pressed). */
 function chatOf(chatId: string): Conversation | undefined {
   return demo.conversations.find((chat) => chat.id === chatId) ?? chats.get(chatId);
 }
 function messageOf(slot: VoiceSlot): { chat: Conversation; message: Message } | undefined {
   const chat = chatOf(slot.chatId);
-  const message = chat?.messages.find((m) => m.id === slot.messageId);
+  const message = chat?.messages.find((m) => m.id === slot.messageId) ?? started.get(`${slot.chatId}/${slot.messageId}`);
   return chat && message ? { chat, message } : undefined;
 }
 
@@ -166,8 +168,9 @@ function load() {
 subscribeStore(() => { if (state.current && state.loading) load(); });
 
 /** This voice message starts (a tap): every other one pauses. */
-export function playing(slot: VoiceSlot, chat?: Conversation) {
+export function playing(slot: VoiceSlot, chat?: Conversation, message?: Message) {
   if (chat) chats.set(chat.id, chat);
+  if (message) started.set(`${slot.chatId}/${slot.messageId}`, message);
   if (!sameSlot(state.current, slot) || state.auto) set({ current: slot, held: slot, auto: false });
   for (const pause of others) pause();
   load();

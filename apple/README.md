@@ -202,6 +202,15 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Voice messages and read-aloud keep playing app-wide (Marco, 15 Dec 2026): `ChatScreen` no longer
+  stops `VoicePlaybackModel.shared` or `ReadAloudPlayer.shared` when it disappears (tab switch,
+  another chat, chat info). `VoiceMiniPlayer` sits above `BottomNav` outside the playing chat
+  (picture, name, play/pause, stop, progress; a tap opens the chat at the message; floating buttons
+  move up). Pause from the mini-player or the lock screen keeps it to resume. A video started with
+  sound or a tapped post audio pauses it; muted feed videos (ambient) and automatic post audio never
+  do. `AppVoicePlayerUITests` (web: `frontend/tests/flows/chat-voice-app-wide.spec.ts`). Parity: the
+  same on web (one audio element at the app root, `VoiceMiniPlayer.tsx`); web read-aloud uses the
+  browser's voice and reads one message (Apple reads the run with Supertonic voices, as before).
 - Rough last seen for people met in person (Marco, 14 Dec 2026; docs/specs/last-seen.md): "Active
   today" / "Active this week" / "Active over a week ago" under the name in a one-to-one chat header
   (the button's accessibility value; the name stays its label) and on the person's profile

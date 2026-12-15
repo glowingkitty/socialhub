@@ -121,7 +121,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
     allowMedia(chat, message, index);
     setWanted(true);
     // Inside the click's user activation when the audio is already loaded.
-    playingNow(slot, chat);
+    playingNow(slot, chat, message);
   }
   function seek(seconds: number) {
     const value = Math.max(0, Math.min(duration, seconds));
