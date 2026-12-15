@@ -6,6 +6,15 @@ import XCTest
 @testable import SocialHubKit
 
 final class BillingTests: XCTestCase {
+    func testBillingDemoUsageUsesTheCurrentPlansLimits() throws {
+        let plan = try XCTUnwrap(BillingStatus.fixture().catalogPlan("plus"))
+        let quota = PostQuota.fixture(posts: [], meId: "", billingPlan: plan) { _ in true }
+        XCTAssertEqual(quota.plan, "plus")
+        XCTAssertEqual(quota.quotas[.publicPosts]?.month?.limit, 300)
+        XCTAssertEqual(quota.quotas[.publicMedia]?.month?.limit, 30)
+        XCTAssertEqual(quota.quotas[.videos]?.month?.limit, 3)
+    }
+
     func testGiftPriceUsesLocalizedReferenceWhenEitherStoreProductIsMissing() {
         let prices = BillingCopy.giftPrices(monthly: "$2.99", yearly: nil, locale: Locale(identifier: "de_DE"))
         XCTAssertTrue(prices.reference)

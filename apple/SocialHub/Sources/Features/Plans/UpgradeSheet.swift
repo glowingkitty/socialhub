@@ -282,6 +282,7 @@ struct BillingWelcomeNote: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("billing-welcome")
         .task { if store.products.isEmpty { await store.loadProducts() } }
     }

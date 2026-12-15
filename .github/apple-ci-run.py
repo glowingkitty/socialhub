@@ -32,7 +32,6 @@ BILLING_PHONE_MODELS = {
 
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
-        *BILLING_PHONE_TESTS,
         "LongChatUITests/testOpeningTenThousandMixedMessages",
         "LongChatUITests/testOpeningAtAnOlderUnreadMessageShowsTheDivider",
         "LongChatUITests/testPrependingKeepsTheVisibleMessageInPlace",
@@ -91,7 +90,6 @@ EARLY_UI_TESTS = {
         "ChatMediaUITests/testMessageActionsReplyPinAndScreenshot",
     ],
     "SocialHubMacUITests": [
-        "BillingMacUITests/testGiftAndBillingInBothAppearances",
         "LongChatUITests/testOpeningTenThousandMixedMessages",
         "LongChatUITests/testOpeningAtAnOlderUnreadMessageShowsTheDivider",
         "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
@@ -176,6 +174,7 @@ def main():
     builds = {}
     suites = []
     other_early_checks = []
+    additional_billing_phones = None
     release_launch = None
     if mode in {"apple-unit", "apple-ui"} and package and run(["swift", "test", "--package-path", package]):
         failures.append("Swift package unit tests")
@@ -223,6 +222,19 @@ def main():
         if target and derived and mode != "apple-build":
             selection = [f"-only-testing:{target}"]
             if mode == "apple-ui":
+                billing = {
+                    "SocialHubUITests": BILLING_PHONE_TESTS,
+                    "SocialHubMacUITests": ["BillingMacUITests/testGiftAndBillingInBothAppearances"],
+                }.get(target, [])
+                if billing:
+                    cases = [f"{target}/{case}" for case in billing]
+                    print(f"{name}: running the launch gift and Billing checks", flush=True)
+                    if run_tests(common, derived, [f"-only-testing:{case}" for case in cases],
+                                 output / f"{name}-billing.xcresult", settings):
+                        failures.append(f"{name}: Billing UI checks")
+                    selection.extend(f"-skip-testing:{case}" for case in cases)
+                    if name == "iphone":
+                        additional_billing_phones = (common, derived, target, settings)
                 tab_checks = [f"{target}/{case}" for case in TAB_NAVIGATION_UI_TESTS.get(target, [])]
                 if tab_checks:
                     print(f"{name}: running tab navigation checks", flush=True)
@@ -258,15 +270,15 @@ def main():
                     other_early_checks.append((name, common, derived, remaining, settings))
                 selection.extend(f"-skip-testing:{case}" for case in early)
             suites.append((name, common, derived, target, selection, settings))
-    # Run desktop early checks before the simulator checks and extra billing destinations.
+    if additional_billing_phones:
+        failures.extend(check_billing_phones(*additional_billing_phones, sims, output))
+    # Run desktop early checks before the remaining simulator checks.
     other_early_checks.sort(key=lambda check: check[0] != "macos")
     for name, common, derived, cases, settings in other_early_checks:
         print(f"{name}: running {', '.join(cases)}", flush=True)
         if run_tests(common, derived, [f"-only-testing:{case}" for case in cases],
                      output / f"{name}-early-ui.xcresult", settings):
             failures.append(f"{name}: early UI checks")
-        if name == "iphone" and mode == "apple-ui":
-            failures.extend(check_billing_phones(common, derived, "SocialHubUITests", settings, sims, output))
     if release_launch and run(release_launch):
         failures.append("iphone: Release launch, Posts and message menu")
     for name, common, derived, target, selection, settings in suites:
