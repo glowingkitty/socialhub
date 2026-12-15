@@ -85,6 +85,11 @@ async function seedEncryptedChat(page: Page, readThrough?: number) {
   await page.goto("/#chats");
 }
 
+async function dismissNotificationPrompt(page: Page) {
+  const later = page.getByRole("button", { name: "Not now", exact: true }).first();
+  if (await later.isVisible()) await later.click();
+}
+
 test("opens a 10k mixed encrypted device journal with the API offline", async ({ page, browser }, info) => {
   test.setTimeout(180_000);
   await seedEncryptedChat(page);
@@ -98,8 +103,7 @@ test("opens a 10k mixed encrypted device journal with the API offline", async ({
   console.log("10k encrypted journal", JSON.stringify({ ...measured, rendererPssBeforeMiB: memoryBefore,
     rendererPssOpenMiB: memoryOpen, rendererPssDeltaMiB: memoryOpen - memoryBefore }));
   // Capture the transcript after handling the first-visit notification prompt, as a user would.
-  const later = page.getByRole("button", { name: "Not now", exact: true }).first();
-  if (await later.isVisible()) await later.click();
+  await dismissNotificationPrompt(page);
   await page.screenshot({ animations: "disabled", path: info.outputPath("encrypted-chat-bottom.png") });
   expect.soft(measured.visibleId).toBe("long-9999");
   expect(measured.mountedRows).toBeLessThanOrEqual(64);
@@ -134,6 +138,7 @@ test("an offline cached chat opens at an older unread message without a sync err
   await expect(failed).toHaveCount(0);
   await page.waitForTimeout(2200);
   await expect(failed).toHaveCount(0);
+  await dismissNotificationPrompt(page);
   await expect(divider).toBeInViewport();
   await page.screenshot({ animations: "disabled", path: info.outputPath("encrypted-chat-unread.png") });
 });
