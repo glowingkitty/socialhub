@@ -21,8 +21,10 @@
 .profile-sections-bar[data-fit-tabs] .profile-sections-track { margin-inline: auto; }
 .profile-sections-bar[data-fit-tabs] .profile-sections-track::after { content: none; }
 .profile-sections-bar:not([data-fit-tabs]) {
-  mask-image: linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to right, var(--tab-start, transparent), black 20px, black calc(100% - 20px), var(--tab-end, transparent));
 }
+.profile-sections-bar[data-at-start] { --tab-start: black; }
+.profile-sections-bar[data-at-end] { --tab-end: black; }
 
 .profile-sections-bar .profile-sections-track button {
   white-space: nowrap;

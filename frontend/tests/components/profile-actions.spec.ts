@@ -37,12 +37,15 @@ test("pushing a People profile removes the People controls and keeps every profi
   await expect(postControls.getByRole("button").first()).toHaveCSS("position", "relative");
   const tabs = profile.getByRole("tablist", { name: "Profile sections" });
   await expect(tabs).toBeVisible();
-  if (await tabs.getAttribute("data-fit-tabs") === null) {
+  const overflows = await tabs.getAttribute("data-fit-tabs") === null;
+  if (overflows) {
     await expect(tabs).toHaveCSS("mask-image", /linear-gradient/);
+    await expect(tabs).toHaveAttribute("data-at-start", "true");
   }
   await tabs.getByRole("tab", { selected: true }).press("End");
   await expect(tabs.getByRole("tab").last()).toHaveAttribute("aria-selected", "true");
   await expect(tabs.getByRole("tab").last()).toBeInViewport();
+  if (overflows) await expect(tabs).toHaveAttribute("data-at-end", "true");
   await page.getByRole("button", { name: /^Back to people$/i }).click();
   await expect(peopleMap).toBeVisible();
   await expect(peopleFilter).toBeVisible();

@@ -82,8 +82,13 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
     }
     private var barFits: Bool { fitTabs && labelWidths.count == tabs.count && totalLabelWidth <= barWidth }
 
+    private let tabEdgeInset: CGFloat = 16
+    private var trailingOffset: CGFloat { min(tabEdgeInset, barWidth - totalLabelWidth - tabEdgeInset) }
+
     private var barOffset: CGFloat {
-        barFits ? (barWidth - totalLabelWidth) / 2 : barWidth / 2 - ProfilePaging.centre(at: page, centres: centres)
+        if barFits { return (barWidth - totalLabelWidth) / 2 }
+        let centered = barWidth / 2 - ProfilePaging.centre(at: page, centres: centres)
+        return fitTabs ? max(trailingOffset, min(tabEdgeInset, centered)) : centered
     }
 
     private var bar: some View {
@@ -124,8 +129,10 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
                 Rectangle()
             } else {
                 let edge = min(0.5, 20 / max(1, barWidth))
-                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: edge),
-                                       .init(color: .black, location: 1 - edge), .init(color: .clear, location: 1)],
+                let atStart = fitTabs && barOffset >= tabEdgeInset - 1
+                let atEnd = fitTabs && barOffset <= trailingOffset + 1
+                LinearGradient(stops: [.init(color: atStart ? .black : .clear, location: 0), .init(color: .black, location: edge),
+                                       .init(color: .black, location: 1 - edge), .init(color: atEnd ? .black : .clear, location: 1)],
                                startPoint: .leading, endPoint: .trailing)
             }
         }

@@ -183,7 +183,7 @@ struct ProfilePage: View {
                     // Guests have a card in place of profile sections.
                     if !guestPerson(person) {
                         ProfileSections(tabs: tabs, selected: tab, barWidth: contentWidth,
-                                        width: size.width, fitTabs: true,
+                                        width: size.width, fitTabs: !own,
                                         title: { $0.label }, identifier: { "profile-tab-" + $0.rawValue }, select: select) { section, active in
                             let sectionWidth = section == .posts
                                 ? (views.postsGrid || views.postsMap ? postsWidth : min(postsWidth, CollectionLayout.postsListMaxWidth))

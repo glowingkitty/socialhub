@@ -182,6 +182,10 @@ export const STATES = [
   { id: "people-compact", hash: "people", fresh: true, devices: composerDevices,
     steps: [{ scroll: ".people-grid .profile-card" }, { pinch: ".people-grid .profile-card", waitFor: '[data-people-density="compact"]' }],
     measure: [".people-grid", ".profile-card", ".profile-card .identity strong"] },
+  { id: "profile-connected-actions", hash: "people", fresh: true, devices: composerDevices,
+    steps: [{ click: '[data-person-id="marco"] .profile-card', waitFor: ".profile-header .with-call" }],
+    measure: [".profile-header .actions", ".profile-header .primary-action", ".relation-trigger",
+      ".profile-sections-bar", ".inline-profile-controls"] },
   ...[["year-only", "yearOnly"], ["month-and-year", "monthAndYear"]].map(([id, variant]) => ({
     id: `contact-meeting-${id}`, path: "/dev/preview/ContactForm", query: { chrome: "0", variant },
     devices: composerDevices, explicit: true, steps: [{ scroll: ".meeting-date-fields" }],
