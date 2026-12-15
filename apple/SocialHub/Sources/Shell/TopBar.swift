@@ -17,6 +17,13 @@ struct TopBar: View {
     /// Off on phone detail screens, where the back button takes the top-left spot.
     var showsMenu = true
 
+    private var showsShare: Bool {
+        switch model.topRoute {
+        case .event?, .space?: false
+        default: true
+        }
+    }
+
     static let height: CGFloat = 80
 
     var body: some View {
@@ -36,21 +43,23 @@ struct TopBar: View {
 
             if showsProfileUtilities {
                 HStack(alignment: .top, spacing: 0) {
-                    Button(action: openShare) {
-                        IconView(.share, size: 18)
-                            .foregroundStyle(theme.accent)
-                            .padding(.leading, 16)
-                            .frame(width: 57, height: 35, alignment: .leading)
-                            .background(UnevenRoundedRectangle(topLeadingRadius: 40, bottomLeadingRadius: 40).fill(theme.surfaceStrong))
-                            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+                    if showsShare {
+                        Button(action: openShare) {
+                            IconView(.share, size: 18)
+                                .foregroundStyle(theme.accent)
+                                .padding(.leading, 16)
+                                .frame(width: 57, height: 35, alignment: .leading)
+                                .background(UnevenRoundedRectangle(topLeadingRadius: 40, bottomLeadingRadius: 40).fill(theme.surfaceStrong))
+                                .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+                        }
+                        .buttonStyle(.pressable)
+                        .shellControlFocus("share")
+                        .accessibilityLabel(L10n.A11y.shareProfile)
+                        .accessibilityIdentifier("share-profile")
+                        .padding(.top, 22.5)
+                        .padding(.trailing, -5)
+                        .zIndex(0)
                     }
-                    .buttonStyle(.pressable)
-                    .shellControlFocus("share")
-                    .accessibilityLabel(L10n.A11y.shareProfile)
-                    .accessibilityIdentifier("share-profile")
-                    .padding(.top, 22.5)
-                    .padding(.trailing, -5)
-                    .zIndex(0)
 
                     Button(action: openProfile) {
                         Group {

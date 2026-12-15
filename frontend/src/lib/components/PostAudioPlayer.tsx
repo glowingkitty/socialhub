@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type PostAudioView } from "#lib/demo-post-store";
 import { mediaDuration } from "#lib/demo-post-media";
 import { t } from "#lib/i18n";
+import { pauseHeld, voiceIsPlaying } from "#lib/voice-playback";
+import { stopChatSpeech } from "#lib/chat-speech";
 import { Transcript, VoiceBars } from "./ChatFiles";
 import { analyseVoice, fitBars } from "#lib/chat-files";
 import "./ChatFiles.css";
@@ -103,6 +105,9 @@ export default function PostAudioPlayer({ clip, allowAutoplay, covered, draftFil
       if (auto && output && output !== await defaultHeadphoneSink()) return;
       if (attempt.current !== run) return;
       if (auto && current && !current.paused) return;
+      // Starting by itself never interrupts a voice message playing in the background; a tap does.
+      if (auto && voiceIsPlaying()) return;
+      if (!auto) { pauseHeld(); stopChatSpeech(); }
       if (current !== audio) current?.pause();
       current = audio;
       await audio.play();

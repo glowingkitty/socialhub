@@ -326,6 +326,9 @@ struct VoiceMessageView: View {
             if let player { time = player.currentTime }
             transcriptTime = time
             playback.paused(slot)
+        } else if playback.held == slot {
+            // Paused from the mini-player: go on where it was.
+            playback.resumeHeld()
         } else {
             playback.play(slot, in: chat, model: model, at: time, rate: speed)
         }

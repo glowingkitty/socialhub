@@ -23,6 +23,7 @@ interface Props {
   items: (EventItem | SpaceItem)[];
   selectedId?: string;
   onSelect: (id: string) => void;
+  onOpenCluster: (items: Item[]) => void;
   gestures?: MapGestures;
   onTap?: () => void;
   /** Full-screen overview: controls sit clear of the floating top bar and the tab bar. */
@@ -38,6 +39,7 @@ const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.ch
 // A failed tile shows as empty instead of a broken image.
 const EMPTY_TILE = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 type Item = EventItem | SpaceItem;
+const MAX_MAP_ZOOM = 19;
 type PinProps = { item: Item };
 
 /**
@@ -45,13 +47,12 @@ type PinProps = { item: Item };
  * merge into a count bubble when zoomed out (supercluster, like the People map) that
  * splits on zoom or tap.
  */
-export default function CommunityLeaflet({ kind, items, selectedId = "", onSelect, gestures = "none", onTap, fullscreen = false, center }: Props) {
+export default function CommunityLeaflet({ kind, items, selectedId = "", onSelect, onOpenCluster, gestures = "none", onTap, fullscreen = false, center }: Props) {
   const node = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
-  const index = useRef<Supercluster<PinProps> | null>(null);
-  const handlers = useRef({ onSelect, onTap, gestures, fullscreen, kind, selectedId });
-  handlers.current = { onSelect, onTap, gestures, fullscreen, kind, selectedId };
+  const handlers = useRef({ onSelect, onOpenCluster, onTap, gestures, fullscreen, kind, selectedId });
+  handlers.current = { onSelect, onOpenCluster, onTap, gestures, fullscreen, kind, selectedId };
   const zoomControl = useRef<L.Control.Zoom | null>(null);
   const stopMode = useRef(() => {});
   const fit = useRef(() => {});
@@ -77,7 +78,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
     });
     instance.attributionControl.setPrefix(false);
     L.tileLayer(`${TILE_URL}/{z}/{x}/{y}.png`, {
-      maxZoom: 19,
+      maxZoom: MAX_MAP_ZOOM,
       errorTileUrl: EMPTY_TILE,
       attribution: `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">${OSM_ATTRIBUTION}</a>`,
       referrerPolicy: "strict-origin-when-cross-origin",
@@ -87,7 +88,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
     map.current = instance;
     // The current mode from the start (the effect below only runs on later changes).
     stopMode.current = applyMapMode(instance, element, handlers.current.gestures, zoomControl);
-    instance.attributionControl.setPosition(handlers.current.fullscreen ? "topright" : "bottomright");
+    instance.attributionControl.setPosition("bottomright");
     // Taps expand, cooperative touch, size changes keep the places in place (map-mode.ts).
     const detach = attachMapMode(instance, element, () => ({
       gestures: handlers.current.gestures,
@@ -114,7 +115,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
     if (!instance) return;
     stopMode.current();
     stopMode.current = applyMapMode(instance, node.current!, gestures, zoomControl);
-    instance.attributionControl.setPosition(fullscreen ? "topright" : "bottomright");
+    instance.attributionControl.setPosition("bottomright");
   }, [gestures, fullscreen]);
 
   const key = items.map((item) => item.id).join("|");
@@ -122,14 +123,11 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
     const instance = map.current;
     if (!instance || !layer.current) return;
     const points = items.map((item) => ({ item, point: gatheringPoint(item) }));
-    // The selected place always shows as itself, never inside a bubble.
-    const clusters = new Supercluster<PinProps>({ radius: 32, extent: 256, maxZoom: 16 });
+    const clusters = new Supercluster<PinProps>({ radius: 32, extent: 256, maxZoom: MAX_MAP_ZOOM });
     clusters.load(
       points
-        .filter(({ item }) => item.id !== selectedId)
         .map(({ item, point }) => ({ type: "Feature", geometry: { type: "Point", coordinates: [point.longitude, point.latitude] }, properties: { item } })),
     );
-    index.current = clusters;
     // An event whose address only attendees see: a circle around its randomly offset centre
     // (docs/specs/events-projects.md "Address and sign-ups"), drawn under its pin.
     const circle = (item: Item) => {
@@ -165,12 +163,10 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
       const bounds = instance.getBounds();
       const zoom = Math.round(instance.getZoom());
       group.clearLayers();
-      const selected = points.find(({ item }) => item.id === selectedId);
       for (const { item } of points) {
         const area = circle(item);
         if (area) group.addLayer(area);
       }
-      if (selected) group.addLayer(marker(selected.item, selected.point.latitude, selected.point.longitude));
       for (const feature of clusters.getClusters([bounds.getWest() - 1, bounds.getSouth() - 1, bounds.getEast() + 1, bounds.getNorth() + 1], zoom)) {
         const [longitude, latitude] = feature.geometry.coordinates;
         const props = feature.properties as Partial<ClusterProperties> & Partial<PinProps>;
@@ -179,9 +175,19 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
           continue;
         }
         const count = props.point_count!;
-        const label = handlers.current.kind === "event" ? "places.clusterEvents" : "places.clusterSpaces";
+        const clusterId = props.cluster_id!;
+        const expansion = clusters.getClusterExpansionZoom(clusterId);
+        const terminal = expansion > MAX_MAP_ZOOM;
+        const label = kind === "event"
+          ? terminal ? "places.clusterEventsTitle" : "places.clusterEvents"
+          : terminal ? "places.clusterSpacesTitle" : "places.clusterSpaces";
         const bubble = L.marker([latitude, longitude], {
-          icon: L.divIcon({
+          icon: L.divIcon(terminal && zoom >= MAX_MAP_ZOOM ? {
+            className: "community-marker community-stacked-pin",
+            iconSize: [36, 44],
+            iconAnchor: [PLACE_PIN_TIP.x, PLACE_PIN_TIP.y],
+            html: `<span class="place-pin">${placePinSvg()}</span><b class="community-stack-count" aria-hidden="true">${count}</b>`,
+          } : {
             className: "community-marker community-bubble",
             iconSize: [44, 44],
             iconAnchor: [22, 22],
@@ -191,10 +197,12 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
           riseOnHover: true,
         });
         bubble.on("add", () => bubble.getElement()?.setAttribute("aria-label", t(label, { count })));
-        // A tap zooms in until the bubble splits.
         bubble.on("click", () => {
-          const target = Math.min(clusters.getClusterExpansionZoom(props.cluster_id!), 18);
-          instance.flyTo([latitude, longitude], target, { duration: reducedMotion() ? 0 : 0.4 });
+          if (terminal) {
+            handlers.current.onOpenCluster(clusters.getLeaves(clusterId, count).map(leaf => leaf.properties.item));
+          } else {
+            instance.flyTo([latitude, longitude], expansion, { animate: !reducedMotion(), duration: 0.4 });
+          }
         });
         group.addLayer(bubble);
       }

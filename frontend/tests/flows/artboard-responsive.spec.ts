@@ -1,3 +1,4 @@
+import { openEventRsvp } from "../event-rsvp";
 import {test,expect,type Page,type Locator} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -64,11 +65,13 @@ for(const size of sizes){
    await detailShell(page,size.width);if(compact){const hero=await box(detail.locator('.hero'));near(hero.x,5);near(hero.y,113);near(hero.width,152);near(hero.height,152);}
    if(desktop){await expect(page.locator('#main-content').getByRole('button',{name:'View An Afternoon in the Garden',exact:true})).toBeVisible();near((await box(page.locator('#main-content .gathering').first())).height,130);}
    await screenshot(page,'events-detail',size.width);
-   await detail.getByRole('button',{name:'Join event',exact:true}).click();await expect(detail.getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
+   await (await openEventRsvp(page, detail)).getByRole('button',{name:'Join event',exact:true}).click();await expect((await openEventRsvp(page, detail)).getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
+   await page.getByRole("dialog", { name: "Your answer" }).getByRole("button", { name: "Close", exact: true }).click();
    if(compact){await detail.locator('.attending a').first().click();await expect(page.locator('#context-pane .profile-page')).toBeVisible();await page.goBack();}
    else if(desktop){await section(page,'People',size.width);await section(page,'Events',size.width);}
    else {await detail.getByRole('button',{name:'Back to Events',exact:true}).click();await section(page,'People',size.width);await section(page,'Events',size.width);await page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true}).click();}
-   await expect(page.locator('article.detail').getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
+   await expect(page.locator('article.detail').getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();await expect((await openEventRsvp(page, detail)).getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
+   await page.getByRole("dialog", { name: "Your answer" }).getByRole("button", { name: "Close", exact: true }).click();
    await page.locator('article.detail').getByRole('button',{name:'Back to Events',exact:true}).click();await expect(page.locator('article.detail')).toHaveCount(0);await expect(page.locator('.map-wrap')).toBeVisible();
   });
 
@@ -76,14 +79,15 @@ for(const size of sizes){
    await section(page,'Spaces',size.width);const first=page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true});await expect(first).toBeVisible();
    const card=await box(first);near(card.y,compact?165.9:desktop?549.4:351.4);if(compact)await listRow(first);else near(card.height,desktop?194:130);if(size.width===390)near(card.width,362);
    await screenshot(page,'spaces-list',size.width);await first.click();const detail=page.locator('article.detail');await expect(detail.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();await detailShell(page,size.width);
-   await expect(detail.getByRole('button',{name:'website',exact:true})).toBeVisible();await expect(detail.getByRole('button',{name:'navigate',exact:true})).toBeVisible();await screenshot(page,'spaces-detail',size.width);
-   await detail.getByRole('button',{name:'website',exact:true}).click();await expect(detail.getByRole('status')).toHaveText('No website is provided for this sample space.');await detail.getByRole('button',{name:'website',exact:true}).click();
-   const save=detail.locator('button.save');await save.click();await expect(save).toHaveAttribute('aria-pressed','true');
-   await detail.getByRole('button',{name:'navigate',exact:true}).click();await expect(detail.getByRole('region',{name:'Map of spaces'}).last()).toBeInViewport();
+   await expect(detail.getByRole('link',{name:'Website',exact:true})).toHaveCount(0);
+   await expect(detail.getByRole('link',{name:'Navigate',exact:true}).locator('svg')).toBeVisible();
+   await screenshot(page,'spaces-detail',size.width);
+   await detail.getByRole('button',{name:'Save',exact:true}).click();
+   await expect(detail.getByRole('button',{name:'Saved',exact:true})).toHaveAttribute('aria-pressed','true');
    if(compact){await detail.locator('.visitors a').first().click();await expect(page.locator('#context-pane .profile-page')).toBeVisible();await page.goBack();}
    else if(desktop){await section(page,'People',size.width);await section(page,'Spaces',size.width);}
    else {await detail.getByRole('button',{name:'Back to Spaces',exact:true}).click();await section(page,'People',size.width);await section(page,'Spaces',size.width);await page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true}).click();}
-   await expect(page.locator('article.detail button.save')).toHaveAttribute('aria-pressed','true');
+   await expect(page.locator('article.detail').getByRole('button',{name:'Saved',exact:true})).toHaveAttribute('aria-pressed','true');
    await page.locator('article.detail').getByRole('button',{name:'Back to Spaces',exact:true}).click();await expect(page.locator('article.detail')).toHaveCount(0);
   });
 

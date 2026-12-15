@@ -25,10 +25,10 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   caption("On first use, Whistle downloads automatically while the message shows Transcribing…");
   await checkpoint("transcribing");
   await page.getByText("Rough transcript").waitFor({ timeout: 180_000 });
-  caption("The rough transcript, marked; the app replaces it with its own");
+  caption("The transcript is marked as a rough browser transcription.");
   await page.waitForTimeout(1500);
   await checkpoint("rough");
-  const voiceAudio = await armAudio(".cf-voice audio");
+  const voiceAudio = await armAudio("audio[data-voice-player]");
   await page.getByRole("button", { name: "Play voice message" }).click();
   const spoken = page.getByLabel("Transcript").locator("mark");
   await spoken.waitFor();

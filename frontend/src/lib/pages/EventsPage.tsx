@@ -1,5 +1,7 @@
 import { congressEvents } from "#lib/conference-schedule";
 import EventSchedule from "#lib/components/EventSchedule";
+import GatheringAction from "#lib/components/GatheringAction";
+import { mapsHref } from "#lib/places";
 import GatheringShare from "#lib/components/GatheringShare";
 import DummyLabel, { DummyHint } from "#lib/components/DummyLabel";
 import { useGuestAccount } from "#lib/backend/guest";
@@ -17,7 +19,7 @@ import { Fragment, useEffect, useId, useState } from "react";
 import { useStore } from "#lib/store";
 import { useMutableState } from "./page-state";
 import "./EventsPage.css";
-import { AudienceBadge, EventActions, EventLinks, EventRsvp, hiddenAddressText, rsvpSummary } from "#lib/components/EventDetailParts";
+import { AudienceBadge, EventActions, EventCalendar, EventLinks, EventRsvp, hiddenAddressText, rsvpSummary } from "#lib/components/EventDetailParts";
 import { t, useLanguage } from "#lib/i18n";
 import ItemNotices from "#lib/components/ItemNotices";
 import MediaBadges from "#lib/components/MediaBadges";
@@ -225,18 +227,6 @@ export default function EventsPage({
             <article
               className={["sc-eventspage", "detail"].filter(Boolean).join(" ")}
             >
-              {!selected.parentEventId && <div
-                className={["sc-eventspage", "compact-location"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                <CommunityMap
-                  kind={"event"}
-                  items={[selected]}
-                  selectedId={selected.id}
-                  onSelect={select}
-                ></CommunityMap>
-              </div>}
               <button
                 onClick={() => select("")}
                 aria-label={t("events.backTo", { label: backLabel })}
@@ -271,6 +261,7 @@ export default function EventsPage({
                     <Highlight text={selected.title} query={query} />
                   </h1>
                   {fillerSelected ? <DummyLabel /> : null}
+                  <p className="gathering-subtitle">{[selected.date, selected.time, selected.venue].filter(Boolean).join(" · ")}</p>
                   {!selected.listingSource ? <><div
                     className={["sc-eventspage", "attending"]
                       .filter(Boolean)
@@ -319,18 +310,18 @@ export default function EventsPage({
                       )}
                     </span>
                   </div>
-                  <EventRsvp event={selected} disabled={sample || fillerSelected} /></> : null}
-                  {!fillerSelected && !selected.listingSource && <GatheringShare kind="event" id={selected.id} audience={selected.audience} authorId={selected.hostId} own={selected.own || selected.hostId === demo.me.id} />}
+                  </> : null}
+                  <div className="gathering-action-row">
+                    {!selected.listingSource && <EventRsvp key={selected.id} event={selected} disabled={sample || fillerSelected} round />}
+                    {!fillerSelected && <GatheringShare kind="event" id={selected.id} audience={selected.audience}
+                      authorId={selected.hostId} own={selected.own || selected.hostId === demo.me.id} round />}
+                    {!selected.addressHidden && !selected.body?.online && !selected.parentEventId && selected.address && (
+                      <GatheringAction icon="navigate" label={t("spaces.navigate")}
+                        href={mapsHref({ label: selected.address, ...gatheringPoint(selected) })} />
+                    )}
+                    {!fillerSelected && <EventCalendar event={selected} sample={sample} />}
+                  </div>
                   {fillerSelected ? <DummyHint>{FILLER_HINT.event}</DummyHint> : null}
-                  <h2 className={["sc-eventspage"].filter(Boolean).join(" ")}>
-                    {selected.date}
-                    <br
-                      className={["sc-eventspage", "mobile-break"]
-                        .filter(Boolean)
-                        .join(" ")}
-                    />{" "}
-                    {selected.time}
-                  </h2>
                   {!selected.listingSource ? <AudienceBadge event={selected} /> : null}
                   {selected.status && selected.moderationReason ? <p className="event-muted event-moderation">{selected.moderationReason}</p> : null}
                 </div>

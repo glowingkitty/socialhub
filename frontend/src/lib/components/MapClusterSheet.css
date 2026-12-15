@@ -1,0 +1,14 @@
+.map-cluster-list { list-style: none; display: grid; gap: .5rem; padding: 0; margin: 0; }
+.map-cluster-list button {
+  display: grid;
+  gap: .25rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: .65rem .85rem;
+  border-radius: .75rem;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  box-shadow: var(--shadow);
+}
+.map-cluster-list small { color: var(--muted); }

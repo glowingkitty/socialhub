@@ -36,7 +36,7 @@
 }
 @media (min-width: 261px) and (max-width: 899px) {
   .context-pane .detail-options-fab.sc-appshell {
-    bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px);
+    bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + var(--mini-player-space, 0px) + 12px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

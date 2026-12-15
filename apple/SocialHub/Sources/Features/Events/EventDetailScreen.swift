@@ -20,8 +20,10 @@ struct EventDetailScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.openURL) private var openURL
     let eventId: String
 
+    @State private var showingRsvp = false
     @State private var answering = false
     @State private var confirming = false
     @State private var attendees: [ItemAttendee]?
@@ -37,10 +39,15 @@ struct EventDetailScreen: View {
 
     var body: some View {
         GatheringDetailPage(identifier: "event-detail") {
-            if let event = model.event(eventId) {
-                content(event)
-            } else {
-                GatheringUnavailable(kind: .event)
+            if let event = model.event(eventId) { content(event) }
+            else { GatheringUnavailable(kind: .event) }
+        }
+        .overlay {
+            if showingRsvp, let event = model.event(eventId) {
+                BottomSheet(title: L10n.Events.yourAnswer, close: { showingRsvp = false }) {
+                    rsvp(event).frame(maxWidth: .infinity)
+                }
+                .accessibilityIdentifier("event-rsvp-sheet")
             }
         }
     }
@@ -79,36 +86,48 @@ struct EventDetailScreen: View {
                 .padding(.horizontal, 11.2)
                 .padding(.vertical, 16)
                 .accessibilityAddTraits(.isHeader)
+            Text([event.date, event.time, event.venue].filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.lexend(16)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
+            if event.listingSource == nil {
+                FamiliarRow(personIds: familiar(event), text: attendingText(event))
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("event-attending")
+            }
+            FlowLayout(spacing: 12, alignCenter: true) {
+                if event.listingSource == nil {
+                    GatheringRoundAction(title: L10n.Events.rsvpControl, symbol: "checkmark.circle", identifier: "event-rsvp-open") {
+                        showingRsvp = true
+                    }
+                }
+                if !model.isFiller(event: event) {
+                    GatheringShareButton(kind: "event", id: event.id, audience: event.audience ?? .everyone,
+                                         authorId: event.hostId, own: isOwn(event), round: true)
+                }
+                if event.addressHidden != true, event.body?.online == nil, event.parentEventId == nil, !event.address.isEmpty {
+                    GatheringRoundAction(title: L10n.Spaces.navigate, symbol: "location", identifier: "event-navigate") {
+                        if let url = gatheringMapsURL(point: model.point(of: event), label: event.address) { openURL(url) }
+                    }
+                }
+                if !model.isFiller(event: event) {
+                    GatheringRoundAction(title: L10n.Events.addToCalendar, symbol: "calendar", identifier: "event-calendar") {
+                        addToCalendar(event)
+                    }
+                }
+            }
+            .padding(.vertical, 16)
+            if !calendarFile.isEmpty {
+                Text(calendarFile).font(.lexend(1)).opacity(0.01).accessibilityIdentifier("event-calendar-file")
+            }
+            if model.isFiller(event: event) { DummyHint(DemoFiller.Hint.event).padding(.bottom, 20) }
             if event.listingSource == nil {
                 ItemBadges(audience: event.audience, status: event.status)
                 if event.status != nil, let reason = event.moderationReason {
                     Text(reason).font(.lexend(14)).foregroundStyle(theme.muted).padding(.top, 6)
                 }
-                FamiliarRow(personIds: familiar(event), text: attendingText(event))
-                    .padding(.top, 4.8)
-                    .padding(.bottom, 27.2)
-                    .accessibilityIdentifier("event-attending")
-                rsvp(event)
-                    .padding(.bottom, model.isFiller(event: event) ? 8 : 25.6)
+                links(event)
             }
-            if model.isFiller(event: event) {
-                // Demo filler: answers are off, nothing is sent (web EventsPage DummyHint).
-                DummyHint(DemoFiller.Hint.event).padding(.bottom, 20)
-            }
-            Text(verbatim: "\(event.date) \(event.time)") // i18n-ignore: no words (ids, values or translated parts)
-                .font(.lexend(20, .bold))
-                .multilineTextAlignment(.center)
-                .foregroundStyle(theme.ink)
-                .padding(.bottom, 24)
-            if event.listingSource == nil { links(event) }
             information(event)
-            if !model.isFiller(event: event) {
-                if event.listingSource == nil {
-                    GatheringShareButton(kind: "event", id: event.id, audience: event.audience ?? .everyone,
-                                         authorId: event.hostId, own: event.own == true || event.hostId == model.state.me.id)
-                }
-                actions(event)
-            }
+            if !model.isFiller(event: event) { actions(event) }
         }
     }
 
@@ -357,8 +376,6 @@ struct EventDetailScreen: View {
         let questions = event.body?.signup?.questions ?? []
         return VStack(alignment: .leading, spacing: 14) {
             FlowLayout(spacing: 8) {
-                ItemButton(title: L10n.Events.addToCalendar, identifier: "event-calendar") { addToCalendar(event) }
-                    .disabled(event.listingSource != nil && model.guest.active)
                 if own {
                     ItemButton(title: L10n.Events.editEvent, identifier: "event-edit") { model.itemSheet = .event(event) }
                     ItemButton(title: ItemCopy.seeWhoIsComing(pending: pending), identifier: "event-attendees") { loadAttendees(event) }
@@ -368,9 +385,6 @@ struct EventDetailScreen: View {
                         model.itemSheet = .report(kind: "event", id: event.id, encrypted: event.audience != .everyone && event.audience != nil)
                     }
                 }
-            }
-            if !calendarFile.isEmpty {
-                Text(calendarFile).font(.lexend(1)).opacity(0.01).accessibilityIdentifier("event-calendar-file")
             }
             if confirming {
                 VStack(alignment: .leading, spacing: 10) {

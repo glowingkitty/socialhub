@@ -23,6 +23,8 @@ struct MapPlace: Identifiable, Hashable {
     /// An event whose address only attendees see: the area circle's radius around `point` (its
     /// randomly offset centre). No "open in Maps" for it (web CommunityLeaflet `event-area-circle`).
     var radiusM: Double? = nil
+    var detail = ""
+    var start: Date? = nil
 }
 
 enum CommunityMapMode {
@@ -32,6 +34,8 @@ enum CommunityMapMode {
 struct CommunityMap: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
+    @Environment(AppModel.self) private var model
+    @Environment(\.shellMetrics) private var metrics
     @Environment(\.openURL) private var openURL
 
     let kind: GatheringKind
@@ -105,13 +109,14 @@ struct CommunityMap: View {
                 .annotationTitles(.hidden)
             }
             ForEach(bubbles) { marker in
-                Annotation(kind == .event ? L10n.Places.clusterEventsTitle(count: marker.count) : L10n.Places.clusterSpacesTitle(count: marker.count), coordinate: marker.center.mapCoordinate, anchor: .center) {
+                Annotation(kind == .event ? L10n.Places.clusterEventsTitle(count: marker.count) : L10n.Places.clusterSpacesTitle(count: marker.count), coordinate: marker.center.mapCoordinate, anchor: isMaxZoom ? PlacePinMarker.anchor : .center) {
                     bubbleButton(marker)
                 }
                 .annotationTitles(.hidden)
             }
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
+        .safeAreaPadding(.bottom, mode == .full ? metrics.bottomInset : 0)
         .onMapCameraChange(frequency: .onEnd) { context in
             viewport = ClusterViewport(region: context.region, size: size)
         }
@@ -141,8 +146,7 @@ struct CommunityMap: View {
             let titles = Dictionary(places.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
             // Before the first fit there is no area to show markers in.
             guard let viewport else { return (places.count > 50 ? [] : places.map { PointCluster(memberIds: [$0.id], center: $0.point) }, titles) }
-            let excluded: Set<String> = selectedId.isEmpty ? [] : [selectedId]
-            let all = MapClustering.clusters(clusterPoints, viewport: viewport, excluded: excluded)
+            let all = MapClustering.clusters(clusterPoints, viewport: viewport)
             return (MapClustering.visible(all, in: viewport), titles)
         }
     }
@@ -161,11 +165,32 @@ struct CommunityMap: View {
         .accessibilityIdentifier("map-pin-\(id)")
     }
 
+    private var isMaxZoom: Bool { (viewport?.zoom ?? 0) >= MapClustering.maxClusterZoom - 0.1 }
+
     private func bubbleButton(_ marker: PointCluster) -> some View {
-        Button { zoomInto(marker) } label: { ClusterBubble(count: marker.count) }
-            .buttonStyle(.pressableFlat)
-            .accessibilityLabel(kind == .event ? L10n.Places.clusterEvents(count: marker.count) : L10n.Places.clusterSpaces(count: marker.count))
-            .accessibilityIdentifier("map-cluster")
+        let title = kind == .event ? L10n.Places.clusterEventsTitle(count: marker.count) : L10n.Places.clusterSpacesTitle(count: marker.count)
+        return Button {
+            guard let viewport else { return }
+            if let target = MapClustering.expansion(of: marker, points: clusterPoints, from: viewport) {
+                move(to: target)
+            } else {
+                let ids = Set(marker.memberIds)
+                let members = places.filter { ids.contains($0.id) }.sorted { a, b in
+                    let aDate = a.start ?? .distantFuture, bDate = b.start ?? .distantFuture
+                    if aDate != bDate { return aDate < bDate }
+                    return a.title.localizedCompare(b.title) == .orderedAscending
+                }
+                model.mapClusterSheet = MapClusterPresentation(title: title, rows: members.map {
+                    .init(id: $0.id, title: $0.title, detail: $0.detail)
+                }, open: onSelect)
+            }
+        } label: {
+            if isMaxZoom { CountedPlacePin(count: marker.count) }
+            else { ClusterBubble(count: marker.count) }
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("map-cluster")
     }
 
     // MARK: Camera
@@ -209,12 +234,6 @@ struct CommunityMap: View {
         }
     }
 
-    /// A tap on a bubble zooms in until it splits (web flyTo the expansion zoom, max 18).
-    private func zoomInto(_ marker: PointCluster) {
-        guard let viewport else { return }
-        move(to: MapClustering.expansion(of: marker, points: clusterPoints, from: viewport))
-    }
-
     private func zoom(by step: Double) {
         guard let viewport else { return }
         let zoom = min(max(viewport.zoom.rounded() + step, 2), 19)
@@ -223,10 +242,7 @@ struct CommunityMap: View {
 
     private func openInMaps() {
         guard let place = places.first, place.radiusM == nil else { return }
-        let query = place.title.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        if let url = URL(string: "https://maps.apple.com/?ll=\(place.point.latitude),\(place.point.longitude)&q=\(query)") {
-            openURL(url)
-        }
+        if let url = gatheringMapsURL(point: place.point, label: place.title) { openURL(url) }
     }
 
     // MARK: Overlays

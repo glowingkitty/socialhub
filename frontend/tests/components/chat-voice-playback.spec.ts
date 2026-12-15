@@ -143,7 +143,7 @@ test('the sparkle summary toggles to the full transcript and back with the keybo
 // a received voice message plays exactly as it arrived, with no receiver-side skipping or chip.
 test('a received voice message with long gaps plays at its own length without a pauses chip', async ({ page }) => {
   await preview(page, 'ChatFiles', 'pauses');
-  const audio = page.locator('.cf-voice audio');
+  const audio = page.locator('audio[data-voice-player]');
   const position = page.getByRole('slider', { name: 'Voice message position' });
   await page.getByRole('button', { name: 'Play voice message' }).click();
   await expect(audio).toHaveJSProperty('paused', false);

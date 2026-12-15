@@ -1,7 +1,7 @@
 :root {
   --bottom-nav-height: 59px;
   --bottom-nav-bottom: max(10px, env(safe-area-inset-bottom));
-  --filter-control-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px);
+  --filter-control-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + var(--mini-player-space, 0px) + 12px);
   --filter-control-left: max(10px, env(safe-area-inset-left));
 }
 .filter-fab.sc-appshell {

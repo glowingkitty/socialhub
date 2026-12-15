@@ -328,8 +328,8 @@ struct AppShell: View {
             // The open post menu sits over everything under its card's options button.
             .blur(radius: model.postMenu != nil || model.commentMenu != nil || model.peopleSetupField != nil ? 7 : 0)
             .animation(Motion.small(reduced: reduced), value: model.postMenu != nil || model.commentMenu != nil)
-            .allowsHitTesting(!addContactOpen && model.communitySheet == nil)
-            .accessibilityHidden(addContactOpen || model.peopleSetupField != nil || model.communitySheet != nil)
+            .allowsHitTesting(!addContactOpen && model.communitySheet == nil && model.mapClusterSheet == nil)
+            .accessibilityHidden(addContactOpen || model.peopleSetupField != nil || model.communitySheet != nil || model.mapClusterSheet != nil)
             .overlay {
                 if addContactOpen {
                     AddContactScreen(inSheet: true)
@@ -356,6 +356,11 @@ struct AppShell: View {
                         .id(id)
                 case nil:
                     EmptyView()
+                }
+            }
+            .overlay {
+                if let cluster = model.mapClusterSheet {
+                    MapClusterSheet(cluster: cluster, close: { model.mapClusterSheet = nil })
                 }
             }
             .animation(Motion.small(reduced: reduced), value: model.peopleSetupField != nil)
@@ -525,8 +530,13 @@ struct AppShell: View {
         let phoneDetail = !wide && model.topRoute != nil
         let showFabs = !phoneDetail && model.section != .profile
         let collapsed = hidden || collapsedControls == model.section
+        // Voice messages and read-aloud playing outside their chat (Marco, 15 Dec 2026).
+        let mini = VoiceMiniPlayer.visible()
         return ZStack(alignment: .bottom) {
-            BottomNav(active: section, widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth, select: go)
+            VStack(spacing: VoiceMiniPlayer.gap) {
+                VoiceMiniPlayer(widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth)
+                BottomNav(active: section, widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth, select: go)
+            }
                 .offset(x: paneOpen ? -7 : 0)
                 .disabled(hidden)
                 .padding(.horizontal, 8)
@@ -535,7 +545,8 @@ struct AppShell: View {
                         EdgeFade(edge: .bottom, height: 136).ignoresSafeArea(edges: .bottom)
                     }
                 }
-                .offset(y: hidden && !reduced ? BottomNav.height + navBottom + safeBottom + 12 : 0)
+                .offset(y: hidden && !reduced ? BottomNav.height + navBottom + safeBottom + 12
+                        + (mini ? VoiceMiniPlayer.height + VoiceMiniPlayer.gap : 0) : 0)
                 .opacity(hidden ? 0 : 1)
                 .allowsHitTesting(!hidden)
                 .accessibilityHidden(hidden)
@@ -546,7 +557,8 @@ struct AppShell: View {
                                 expand: revealControls, addVisible: model.section != .posts || model.topRoute?.hasProfileControls != true,
                                 onAdd: add)
                     .accessibilityHidden(model.sectionModalOpen || model.section == .addContact || model.communitySheet != nil)
-                    .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12)
+                    .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12
+                             + (mini ? VoiceMiniPlayer.height + VoiceMiniPlayer.gap : 0))
                     .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
             }
         }

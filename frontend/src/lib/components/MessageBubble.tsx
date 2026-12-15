@@ -10,7 +10,7 @@ import "./MessageBubble.css";
 import type { Message } from "#lib/types";
 import ReadAloudApp from "./ReadAloudApp";
 import SpokenText from "./SpokenText";
-import { speakChatText, stopChatSpeech, useChatSpeech } from "#lib/chat-speech";
+import { speakChatText, speechOwner as speechOwnerOf, stopChatSpeech, useChatSpeech } from "#lib/chat-speech";
 import { useSharedSummary } from "#lib/summaries";
 import MessageSummary from "./MessageSummary";
 import StickerMessage from "./StickerMessage";
@@ -71,10 +71,10 @@ export default function MessageBubble(props: Props) {
   const readAloud = !place && !own && !props.request && !message.deleted && !message.expiry && !message.sticker
     && !message.callTranscript && !message.callSummary && !!message.text.trim()
     && !message.media?.some(({ kind }) => kind === "audio");
-  const speechOwner = useRef(Symbol("chat speech")).current;
+  // Read-aloud belongs to the message, not this bubble: leaving the chat keeps it reading.
+  const speechOwner = speechOwnerOf(chatId, message.id);
   const playback = useChatSpeech(speechOwner);
   const sharedText = useSharedSummary(message.id, "text");
-  useEffect(() => () => stopChatSpeech(speechOwner), [speechOwner, chatId, message.id, message.text]);
 
   function messageBody() {
     let offset = 0;

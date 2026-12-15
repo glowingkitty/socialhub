@@ -156,10 +156,10 @@ extension AppModel {
     /// The event's calendar file in a temporary folder, for the share sheet.
     func calendarFile(_ id: String) async throws -> URL {
         let file: (ics: String, filename: String)
-        if let live = liveItems {
+        guard let item = event(id) else { throw CoreError("404: unavailable") }
+        if item.listingSource == nil, !guest.active, let live = liveItems {
             file = try await live.eventCalendar(id)
         } else {
-            guard let item = event(id) else { throw CoreError("404: unavailable") }
             file = (ItemFixtures.ics(item), ItemFixtures.fileName(item.title))
         }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("calendar", isDirectory: true)

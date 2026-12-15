@@ -35746,6 +35746,23 @@
         }
       }
     },
+    "events.rsvpControl": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RSVP"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilnahme"
+          }
+        }
+      }
+    },
     "events.rsvpDeclined": {
       "extractionState": "manual",
       "localizations": {
@@ -94091,7 +94108,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "navigate"
+            "value": "Navigate"
           }
         },
         "de": {
@@ -94496,7 +94513,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "website"
+            "value": "Website"
           }
         },
         "de": {
@@ -100364,6 +100381,40 @@
         }
       }
     },
+    "voice.a11yMiniOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the message from %1$@ in the chat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück zur Nachricht von %1$@ im Chat"
+          }
+        }
+      }
+    },
+    "voice.a11yMiniProgress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playback position"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiedergabeposition"
+          }
+        }
+      }
+    },
     "voice.a11yRecordingFor": {
       "extractionState": "manual",
       "localizations": {
@@ -100657,6 +100708,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "Erlaube SocialHub in den Einstellungen das Mikrofon, um eine Sprachnachricht aufzunehmen."
+          }
+        }
+      }
+    },
+    "voice.miniPause": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausieren"
+          }
+        }
+      }
+    },
+    "voice.miniPlay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abspielen"
+          }
+        }
+      }
+    },
+    "voice.miniPlayer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playing %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wird abgespielt"
+          }
+        }
+      }
+    },
+    "voice.miniReadAloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading aloud"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird vorgelesen"
+          }
+        }
+      }
+    },
+    "voice.miniStop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop playback"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiedergabe beenden"
+          }
+        }
+      }
+    },
+    "voice.miniVoice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice message"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprachnachricht"
           }
         }
       }

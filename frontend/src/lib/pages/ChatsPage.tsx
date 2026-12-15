@@ -74,7 +74,7 @@ import {
 import { askNotificationPermission, setChatReminder } from "#lib/chat-reminders";
 import { isUnanswered } from "#lib/reply-reminders";
 import type { Conversation } from "#lib/types";
-import { useVoicePlayback } from "#lib/voice-playback";
+import { showingVoiceChat, useVoicePlace, useVoicePlayback, voiceJumpDone } from "#lib/voice-playback";
 import MessageBubble from "#lib/components/MessageBubble";
 import { messagePlace, placeText, type ChatPlace } from "#lib/chat-place";
 import PictureQuote from "#lib/components/PictureQuote";
@@ -759,6 +759,17 @@ export default function ChatsPage({
     && (!m.upload || m.upload.phase === "sent"))?.id;
   const quoted = state.reply && selected?.messages.find(({ id }) => id === state.reply?.id);
 
+  // Voice messages and read-aloud keep playing when this chat closes; the mini-player shows them
+  // outside it and brings you back to the message (Marco, 15 Dec 2026).
+  useEffect(() => (selected ? showingVoiceChat(selected.id) : undefined), [selected?.id]);
+  const voicePlace = useVoicePlace();
+  const voiceJump = voicePlace.jump?.chatId === selected?.id ? voicePlace.jump?.messageId : undefined;
+  useEffect(() => {
+    if (!voiceJump) return;
+    // After the chat has opened at its newest messages.
+    const timer = window.setTimeout(() => { jump(voiceJump); voiceJumpDone(); }, 160);
+    return () => clearTimeout(timer);
+  }, [voiceJump]);
   function jump(message: string) {
     const row = refs.messagesElement?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(message)}"]`);
     if (!row) return;

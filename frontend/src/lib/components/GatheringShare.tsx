@@ -6,6 +6,7 @@ import Modal from "#lib/Modal";
 import { shareRecipients } from "#lib/share-recipients";
 import { gatheringShared } from "#lib/shared-items";
 import type { ItemAudience } from "#lib/types";
+import GatheringAction from "./GatheringAction";
 import Icon from "./Icon";
 import ShareActions from "./ShareActions";
 import ShareRecipients from "./ShareRecipients";
@@ -16,8 +17,8 @@ import type { PlainKey } from "#lib/gatherings";
 const SHARE_TITLE: Record<"event" | "project" | "space", PlainKey> = { event: "events.shareEvent", project: "events.shareProject", space: "events.shareSpace" };
 const SHARE_LINK: Record<"event" | "project" | "space", PlainKey> = { event: "events.eventLink", project: "events.projectLink", space: "events.spaceLink" };
 
-export default function GatheringShare({ kind, id, audience = "public", authorId, own = false }:
-  { kind: "event" | "project" | "space"; id: string; audience?: ItemAudience; authorId?: string; own?: boolean }) {
+export default function GatheringShare({ kind, id, audience = "public", authorId, own = false, round = false }:
+  { kind: "event" | "project" | "space"; id: string; audience?: ItemAudience; authorId?: string; own?: boolean; round?: boolean }) {
   const [open, setOpen] = useState(false);
   const guest = useGuestAccount();
   const link = new URL("/", location.origin);
@@ -25,9 +26,10 @@ export default function GatheringShare({ kind, id, audience = "public", authorId
   if (kind !== "project") link.hash = `${kind}s`;
   const chats = open && !guest ? shareRecipients(demo.conversations, demo.people, audience, authorId ? personById(authorId) : undefined, own) : [];
   return <>
+    {round ? <GatheringAction icon="share" label={t("common.share")} onClick={() => setOpen(true)} /> :
     <button className="button outline" type="button" onClick={() => setOpen(true)}>
       <Icon name="share" width={18} height={18} /> {t("common.share")}
-    </button>
+    </button>}
     {open && createPortal(<Modal aria-label={t(SHARE_TITLE[kind])} className="modal share-modal" onClose={() => setOpen(false)}>
       <section className="post-share">
         <h3>{t(SHARE_TITLE[kind])}</h3>

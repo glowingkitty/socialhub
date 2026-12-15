@@ -65,6 +65,7 @@ struct ContactDetailScreen: View {
                 VStack(spacing: 0) {
                     header(contact, wide: wide, topOffset: topOffset)
                     ProfileSections(tabs: tabs, selected: tab, barWidth: contentWidth, width: width,
+                                        title: { $0.label }, identifier: { "profile-tab-" + $0.rawValue },
                                     select: { next in
                                         Haptics.tap()
                                         tab = next

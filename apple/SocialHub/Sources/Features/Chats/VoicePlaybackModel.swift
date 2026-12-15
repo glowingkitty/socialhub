@@ -11,6 +11,12 @@ import UIKit
 final class VoicePlaybackModel {
     static let shared = VoicePlaybackModel()
     private(set) var current: VoiceSlot?
+    /// Paused from the mini-player (or the lock screen): kept to be resumed (Marco, 15 Dec 2026).
+    private(set) var held: VoiceSlot?
+    /// Chats whose messages are on screen: the mini-player shows only outside the playing chat.
+    private(set) var shownChats: [String] = []
+    /// The mini-player was tapped: the chat opens at this message.
+    var pendingJump: VoiceSlot?
     private(set) var lastFinished: VoiceSlot?
     private var player: AVAudioPlayer?
     private var errors: [VoiceSlot: String] = [:]
@@ -67,8 +73,8 @@ final class VoicePlaybackModel {
         errors[slot] = nil
         rates[slot] = rate
         lastFinished = nil
-        controls.claim(play: {}, pause: { [weak self] in self?.stop() },
-                       toggle: { [weak self] in self?.stop() }, onReplaced: { [weak self] in self?.stop() })
+        controls.claim(play: { [weak self] in self?.resumeHeld() }, pause: { [weak self] in self?.pauseHeld() },
+                       toggle: { [weak self] in self?.togglePlayback() }, onReplaced: { [weak self] in self?.stop() })
         beginPreparation()
         start(slot, in: chat, model: model, at: time, automatic: false)
     }
@@ -76,6 +82,45 @@ final class VoicePlaybackModel {
     func paused(_ slot: VoiceSlot) { if current == slot { stop() } }
 
     func stopAll() { stop() }
+
+    // MARK: App-wide playback (Marco, 15 Dec 2026): leaving the chat never stops it.
+
+    /// The slot the mini-player shows: playing, or paused from the mini-player.
+    var active: VoiceSlot? { current ?? held }
+    var isPlaying: Bool { current != nil && player?.isPlaying == true }
+    var senderName: String? { sender }
+    private(set) var senderId: String?
+    var elapsed: Double { player?.currentTime ?? 0 }
+    var duration: Double { player?.duration ?? 0 }
+
+    func pauseHeld() {
+        guard let slot = current, let player else { return }
+        player.pause()
+        held = slot
+        current = nil
+        endPreparation()
+        publish()
+    }
+
+    func resumeHeld() {
+        guard current == nil, let slot = held, let player else { return }
+        current = slot
+        held = nil
+        ReadAloudPlayer.shared.interruptForVoice(slot)
+        _ = player.play()
+        publish()
+    }
+
+    func togglePlayback() { if current != nil { pauseHeld() } else { resumeHeld() } }
+
+    /// Stop from the mini-player: nothing plays and the mini-player goes away.
+    func stopHeld() { stop() }
+
+    /// This chat's messages are on screen until `hiding` runs.
+    func showing(_ chat: String) { shownChats.append(chat) }
+    func hiding(_ chat: String) {
+        if let at = shownChats.firstIndex(of: chat) { shownChats.remove(at: at) }
+    }
 
     private func stop() {
         generation += 1
@@ -91,7 +136,9 @@ final class VoicePlaybackModel {
         player?.stop()
         player = nil
         current = nil
+        held = nil
         sender = nil
+        senderId = nil
         controls.clear()
         if requestedSession {
             requestedSession = false
@@ -128,6 +175,7 @@ final class VoicePlaybackModel {
         current = slot
         guard let latest = model.conversation(chat.id), let message = message(slot, in: latest) else { stop(); return }
         sender = model.person(message.authorId)?.name ?? chat.title
+        senderId = message.authorId
         publish()
 
         let id = generation

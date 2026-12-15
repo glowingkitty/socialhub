@@ -1,0 +1,17 @@
+import { expect, test } from "@playwright/test";
+
+test("Space and Event use icon actions and the Space uses profile sections", async ({ page }) => {
+  await page.goto("/#spaces");
+  await page.getByRole("button", { name: "View xHain Hack & Makespace", exact: true }).click();
+  const space = page.getByRole("region", { name: "Space details" });
+  await expect(space.getByRole("link", { name: /navigate/i }).locator("svg")).toBeVisible();
+  await expect(space.getByRole("button", { name: "Save", exact: true }).locator("svg")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share profile", exact: true })).toHaveCount(0);
+  await expect(space.getByRole("button", { name: "Share", exact: true })).toHaveCount(1);
+  await space.getByRole("tab", { name: "Events", exact: true }).click();
+  await space.getByRole("button", { name: "Neurodivergent Crafting Night", exact: true }).click();
+  const event = page.getByRole("region", { name: "Event details" });
+  await expect(event.locator(".gathering-action-row").getByRole("button", { name: "Add to calendar" }).locator("svg")).toBeVisible();
+  await event.getByRole("button", { name: "RSVP", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Your answer" }).getByRole("button", { name: "Join event" })).toBeVisible();
+});

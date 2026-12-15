@@ -13,14 +13,16 @@ import FilterPanel from "#lib/components/FilterPanel";
 import InterestFilter from "#lib/components/InterestFilter";
 import InterestChips from "#lib/components/InterestChips";
 import SpaceCommunities from "#lib/components/SpaceCommunities";
-import CommunityListingSource from "#lib/components/CommunityListingSource";
+import GatheringAction from "#lib/components/GatheringAction";
+import ProfileSections from "#lib/components/ProfileSections";
+import { listingAttribution } from "#lib/listing-attribution";
+import { mapsHref } from "#lib/places";
 import { t, useLanguage } from "#lib/i18n";
 import { interestOptions, matchesInterests, ownMatchKeys } from "#lib/interests";
 import {
   Fragment,
   useEffect,
   useLayoutEffect,
-  useRef,
   type ReactNode,
   type FormEvent,
 } from "react";
@@ -31,7 +33,6 @@ import {
   useMutableState,
   useMount,
   useUnmount,
-  tick,
   untrack,
 } from "./page-state";
 import "./SpacesPage.css";
@@ -49,7 +50,7 @@ import { flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
 import type { SpaceItem } from "#lib/types";
-import { avatarSrc, pictureSrc } from "#lib/media";
+import { avatarSrc, picturePlaceholder, pictureSrc } from "#lib/media";
 import { gatheringEmptyText } from "#lib/empty-states";
 import { OfflineBanner } from "../components/OfflineBanner";
 import { connectivity, offlineFeed } from "../offline";
@@ -82,13 +83,9 @@ export default function SpacesPage({
     selectionOverride: null as string | null,
     filter: "all",
     interests: [] as string[],
-    websiteInfo: false,
     editingSpace: null as SpaceItem | null,
     detailTab: "about" as "about" | "events" | "communities",
   }));
-  const refs = useRef({
-    locationElement: undefined as HTMLDivElement | undefined,
-  }).current;
   // The shell's map button expands the overview map to full screen (list mode only).
   const mapExpanded = allItems.length > 0 && !!floating.maps.spaces && !panel;
   let selected = allItems.find(
@@ -196,18 +193,6 @@ export default function SpacesPage({
             <article
               className={["sc-spacespage", "detail"].filter(Boolean).join(" ")}
             >
-              <div
-                className={["sc-spacespage", "compact-location"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                <CommunityMap
-                  kind={"space"}
-                  items={[selected]}
-                  selectedId={selected.id}
-                  onSelect={select}
-                ></CommunityMap>
-              </div>
               <button
                 onClick={() => select("")}
                 aria-label={t("events.backTo", { label: backLabel })}
@@ -222,31 +207,23 @@ export default function SpacesPage({
                   .join(" ")}
               >
                 <div
-                  className={["sc-spacespage", "overview", selected.image ? "" : "no-hero"]
+                  className={["sc-spacespage", "overview"]
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {selected.image ? (
-                    <img
-                      src={pictureSrc(`space/${selected.id}`, selected.image)}
+                  <img
+                      src={selected.image ? pictureSrc(`space/${selected.id}`, selected.image) : picturePlaceholder(`space/${selected.id}`)}
                       alt={selected.title}
                       className={["sc-spacespage", "hero"]
                         .filter(Boolean)
                         .join(" ")}
                     />
-                  ) : null}
                   <h1 className={["sc-spacespage"].filter(Boolean).join(" ")}>
                     <Highlight text={selected.title} query={query} />
                   </h1>
                   {fillerSelected ? <DummyLabel /> : null}
-                  <p
-                    className={["sc-spacespage", "rating"]
-                      .filter(Boolean)
-                      .join(" ")}
-                  >
-                    {selected.rating}
-                  </p>
-                  <div
+                  <p className="gathering-subtitle">{[selected.category, selected.city].filter(Boolean).join(" · ")}</p>
+                  {!!selected.visitors.length && <div
                     className={["sc-spacespage", "visitors"]
                       .filter(Boolean)
                       .join(" ")}
@@ -281,91 +258,39 @@ export default function SpacesPage({
                     <span
                       className={["sc-spacespage"].filter(Boolean).join(" ")}
                     >
-                      {selected.visitors.length ? (
-                        <>{selected.visitors.length > 1 ? t("spaces.visitorsMore", { name: personById(selected.visitors[0]).name.split(" ")[0], count: selected.visitors.length - 1 }) : t("spaces.visitorsOne", { name: personById(selected.visitors[0]).name.split(" ")[0] })}</>
-                      ) : (
-                        <>{t("spaces.nextPlace")}</>
-                      )}
+                      {selected.visitors.length > 1 ? t("spaces.visitorsMore", { name: personById(selected.visitors[0]).name.split(" ")[0], count: selected.visitors.length - 1 }) : t("spaces.visitorsOne", { name: personById(selected.visitors[0]).name.split(" ")[0] })}
                     </span>
-                  </div>
-                  <div
-                    className={["sc-spacespage", "space-actions"]
-                      .filter(Boolean)
-                      .join(" ")}
-                  >
-                    {selected.own && !sample && <button className="sc-spacespage round-action"
-                      onClick={() => { state.editingSpace = selected!; }}>{t("spaces.editSpace")}</button>}
-                    {!selected.listingSource ? <button
-                      aria-expanded={state.websiteInfo}
-                      onClick={() => (state.websiteInfo = !state.websiteInfo)}
-                      className={["sc-spacespage", "round-action"]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      {t("spaces.website")}
-                    </button> : null}
-                    <button
-                      onClick={async () => {
-                        state.detailTab = "about";
-                        await tick();
-                        refs.locationElement?.scrollIntoView({ block: "center", behavior: "smooth" });
-                      }}
-                      className={["sc-spacespage", "round-action"]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      {t("spaces.navigate")}
-                    </button>
-                    <button
-                      aria-pressed={selected.saved}
-                      disabled={sample || fillerSelected}
-                      onClick={() => {
+                  </div>}
+                  <div className="gathering-action-row">
+                    <GatheringAction icon="navigate" label={t("spaces.navigate")}
+                      href={mapsHref({ label: selected.address || selected.title, ...gatheringPoint(selected) })} />
+                    <GatheringAction icon="bookmark" label={selected.saved ? t("spaces.saved") : t("spaces.save")}
+                      aria-pressed={selected.saved} disabled={sample || fillerSelected} onClick={() => {
                         const spaces = backend().spaces;
                         if (spaces) void spaces.save(selected!.id, !selected!.saved).catch((error: Error) => notify(error.message));
                         else toggleSpace(selected!.id);
-                      }}
-                      className={[
-                        "sc-spacespage",
-                        "save",
-                        selected.saved ? "saved" : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      {selected.saved ? t("spaces.saved") : t("spaces.save")}
-                    </button>
+                      }} />
+                    {!selected.dummy && <GatheringShare kind="space" id={selected.id} round />}
+                    {selected.website && <GatheringAction icon="audience" label={t("spaces.website")} href={selected.website} />}
+                    {selected.own && !sample && <GatheringAction icon="edit" label={t("spaces.editSpace")}
+                      onClick={() => { state.editingSpace = selected!; }} />}
                   </div>
                   {fillerSelected ? <DummyHint>{FILLER_HINT.space}</DummyHint> : null}
-                  {!selected.dummy && <GatheringShare kind="space" id={selected.id} />}
-                  {state.websiteInfo && !selected.listingSource ? (
-                    <>
-                      <p
-                        role={"status"}
-                        className={["sc-spacespage", "website-note"]
-                          .filter(Boolean)
-                          .join(" ")}
-                      >
-                        {REAL_BACKEND ? t("spaces.noWebsite") : t("spaces.noWebsiteSample")}
-                      </p>
-                    </>
-                  ) : null}
                 </div>
-                <div className="sc-spacespage space-detail-tabs" role="group" aria-label={t("common.spaces")}>
-                  {([
-                    ["about", t("spaces.tabAbout")],
-                    ["events", t("common.events")],
-                    ["communities", t("groups.communityTab")],
-                  ] as const).map(([id, label]) => <button key={id} type="button" className="button outline"
-                    aria-pressed={state.detailTab === id} onClick={() => (state.detailTab = id)}>{label}</button>)}
-                </div>
-                {state.detailTab === "communities" && <SpaceCommunities key={selected.id} space={selected} spaces={allItems}
+                <div className="gathering-sections">
+                <ProfileSections key={selected.id} fitTabs tabs={["about", "events", "communities"]} selected={state.detailTab}
+                  label={t("common.spaces")}
+                  title={tab => tab === "about" ? t("spaces.tabAbout") : tab === "events" ? t("common.events") : t("groups.communityTab")}
+                  select={tab => { state.detailTab = tab as typeof state.detailTab; }}>
+                  {tab => <>
+                {tab === "communities" && <SpaceCommunities key={selected.id} space={selected} spaces={allItems}
                   onCreated={({ channelId }) => openPanel({ kind: "chat", id: channelId })} />}
-                {state.detailTab === "events" && <div className="sc-spacespage space-linked-events">
+                {tab === "events" && <div className="sc-spacespage space-linked-events">
                   {demo.events.filter(event => event.spaceId === selected!.id).map(event =>
                     <button className="button outline" type="button" key={event.id} onClick={() => openPanel({ kind: "event", id: event.id })}>{event.title}</button>)}
                   {!demo.events.some(event => event.spaceId === selected!.id) && <p>{t("spaces.noLinkedEvents")}</p>}
                 </div>}
-                {state.detailTab === "about" &&
+                {tab === "about" &&
                 <div
                   className={["sc-spacespage", "information"]
                     .filter(Boolean)
@@ -375,7 +300,12 @@ export default function SpacesPage({
                     <Highlight text={selected.description} query={query} />
                   </p>
                   <InterestChips items={(selected.interests ?? []).map((key) => ({ key, private: false }))} mine={mine} />
-                  {selected.listingSource ? <CommunityListingSource kind="space" source={selected.listingSource} website={selected.website} /> : null}
+                  {selected.listingSource && <p className="gathering-source">
+                    <a href={selected.listingSource.url} target="_blank" rel="noopener noreferrer nofollow">
+                      {selected.listingSource.name}
+                    </a>
+                    {listingAttribution(selected.listingSource) && <> · {listingAttribution(selected.listingSource)}</>}
+                  </p>}
                   {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
                   <div
                     className={["sc-spacespage", "location"]
@@ -408,9 +338,6 @@ export default function SpacesPage({
                   </div>
                   <div
                     className={["sc-spacespage"].filter(Boolean).join(" ")}
-                    ref={(node) => {
-                      refs.locationElement = node ?? undefined;
-                    }}
                   >
                     <CommunityMap
                       kind={"space"}
@@ -474,6 +401,9 @@ export default function SpacesPage({
                     )}
                   </div>
                 </div>}
+                  </>}
+                </ProfileSections>
+                </div>
               </div>
             </article>
           </>

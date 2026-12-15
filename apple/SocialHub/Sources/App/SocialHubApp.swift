@@ -224,7 +224,8 @@ struct RootView: View {
             } else if arguments.contains("-SHUITest") && arguments.contains("-SHCommunityReviewPreview") {
                 CommunityReviewFixture()
             } else if arguments.contains("-SHUITest") && arguments.contains("-SHCommunityCreatePreview") {
-                CommunityCreatePreview(fromSpace: arguments.contains("-SHCommunityFromSpace"))
+                CommunityCreatePreview(fromSpace: arguments.contains("-SHCommunityFromSpace"),
+                                       long: arguments.contains("-SHCommunityLongList"))
             } else {
                 AppShell()
             }

@@ -1,13 +1,24 @@
+/**
+ * Read-aloud in the browser (the system's on-device voice). Kept at app level like voice messages
+ * (Marco, 15 Dec 2026): the owner is the message (`chatId/messageId`), not the bubble, so leaving
+ * the chat keeps it reading and the bubble picks the highlight up again when you come back; the
+ * mini-player (`VoiceMiniPlayer`) shows it meanwhile. Apple: `ReadAloudPlayer.swift`.
+ */
 import { useSyncExternalStore } from "react";
 import { language } from "#lib/i18n";
-import { stopVoicePlayback } from "#lib/voice-playback";
+import { onVoiceStart, stopVoicePlayback } from "#lib/voice-playback";
 
 interface Playback {
-  owner: symbol;
+  owner: string;
   utterance: SpeechSynthesisUtterance;
   offset: number;
   playing: boolean;
+  /** Paused from the mini-player. */
+  paused?: boolean;
+  text: string;
 }
+/** The owner of one message's read-aloud. */
+export const speechOwner = (chatId: string | undefined, messageId: string) => `${chatId ?? ""}/${messageId}`;
 
 let playback: Playback | undefined;
 const listeners = new Set<() => void>();
@@ -24,18 +35,35 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
-export function useChatSpeech(owner: symbol) {
+export function useAnyChatSpeech() {
+  return useSyncExternalStore(subscribe, () => playback, () => undefined);
+}
+
+export function useChatSpeech(owner: string) {
   return useSyncExternalStore(subscribe, () => playback?.owner === owner ? playback : undefined, () => undefined);
 }
 
-export function stopChatSpeech(owner?: symbol) {
+export function stopChatSpeech(owner?: string) {
   if (!playback || (owner !== undefined && playback.owner !== owner)) return;
   const { playing } = playback;
   update();
   if (playing) window.speechSynthesis.cancel();
 }
+// A voice message starting stops the reading.
+onVoiceStart(() => stopChatSpeech());
 
-export function speakChatText(owner: symbol, text: string, unavailable: () => void) {
+export function pauseChatSpeech() {
+  if (!playback?.playing || playback.paused) return;
+  window.speechSynthesis.pause();
+  update({ ...playback, paused: true });
+}
+export function resumeChatSpeech() {
+  if (!playback?.paused) return;
+  window.speechSynthesis.resume();
+  update({ ...playback, paused: false });
+}
+
+export function speakChatText(owner: string, text: string, unavailable: () => void) {
   const synth = window.speechSynthesis;
   if (!synth || typeof SpeechSynthesisUtterance === "undefined") return false;
   const locale = language().toLowerCase();
@@ -67,7 +95,7 @@ export function speakChatText(owner: symbol, text: string, unavailable: () => vo
     update();
     unavailable();
   };
-  update({ owner, utterance, offset: 0, playing: true });
+  update({ owner, utterance, offset: 0, playing: true, text });
   try {
     synth.speak(utterance);
     return true;
