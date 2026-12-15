@@ -70,7 +70,11 @@ async function project(req: Request) {
         const stamp = batch.objectStore("keys").get(PAGE_REVISION);
         const lease = batch.objectStore("keys").get("epoch");
         await finished(batch);
-        if (!envelope.result || stamp.result !== revision.result || lease.result !== req.epoch) return null;
+        if (!envelope.result || stamp.result !== revision.result || lease.result !== req.epoch) {
+          opened.core.free();
+          opened = undefined;
+          return null;
+        }
         opened.core.call("chat_reader_supply", JSON.stringify({ slot, envelope: envelope.result }));
         supplied.add(slot);
       }
@@ -80,6 +84,11 @@ async function project(req: Request) {
     const currentEpoch = final.objectStore("keys").get("epoch");
     await finished(final);
     return currentEpoch.result === req.epoch && currentRevision.result === revision.result ? rows : null;
+  } catch (error) {
+    // Drop any detached envelopes left by an interrupted IndexedDB read.
+    opened?.core.free();
+    opened = undefined;
+    throw error;
   } finally { db.close(); }
 }
 

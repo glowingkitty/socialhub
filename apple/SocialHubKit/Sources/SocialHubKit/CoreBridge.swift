@@ -307,6 +307,8 @@ public actor CoreClient {
     private var storedMaster: String?
     private var poisoned = false
     private var journalRevision: UInt64 = 0
+    private var projectingPage = false
+    private var pageWaiters: [CheckedContinuation<Void, Never>] = []
     private var localReader: (account: String, bridge: any CoreBridge)?
 
     public init(apiURL: String, bridge: CoreBridge, journal: JournalStore, masterStore: MasterKeyStore,
@@ -399,26 +401,49 @@ public actor CoreClient {
             guard status.accountId == account, storedMaster == master, !poisoned else { return [] }
             if journalRevision == revision { localReader = (account, reader) }
         }
+        let rows = try await projectCachedPage(reader, args: args, revision: revision)
+        guard revision == journalRevision, !poisoned else { return [] }
+        if rows.contains(where: { !$0["media_expiry"].isNull }) {
+            // The live handle owns active view-once playback. Other reads may use the
+            // detached reader while this local query waits for the writer.
+            let current = try await bridge.call("chat_messages", args, bytes: nil).array ?? []
+            guard revision == journalRevision, !poisoned else { return [] }
+            return current
+        }
+        return rows
+    }
+
+    /// The FFI calls are serial, but awaiting each missing disk slot yields this actor.
+    /// Keep a projection and all its supply retries together on the detached reader.
+    private func projectCachedPage(_ reader: any CoreBridge, args: JSONValue, revision: UInt64) async throws -> [JSONValue] {
+        if projectingPage {
+            await withCheckedContinuation { pageWaiters.append($0) }
+        } else {
+            projectingPage = true
+        }
+        defer {
+            if pageWaiters.isEmpty { projectingPage = false }
+            else { pageWaiters.removeFirst().resume() }
+        }
+        try Task.checkCancellation()
         var supplied = Set<Int>()
-        while revision == journalRevision, !poisoned, storedMaster != nil {
-            do {
-                let rows = try await reader.call("chat_messages", args, bytes: nil).array ?? []
-                guard revision == journalRevision, !poisoned else { return [] }
-                if rows.contains(where: { !$0["media_expiry"].isNull }) {
-                    // The active view-once opening exists only in the live handle. Ask it for
-                    // this local page so closing, expiry and active playback use one state.
-                    let current = try await bridge.call("chat_messages", args, bytes: nil).array ?? []
-                    guard revision == journalRevision, !poisoned else { return [] }
-                    return current
+        do {
+            while revision == journalRevision, !poisoned, storedMaster != nil {
+                do {
+                    return try await reader.call("chat_messages", args, bytes: nil).array ?? []
+                } catch let error as CoreError {
+                    let prefix = "chat_journal_page_needed:"
+                    guard error.raw.hasPrefix(prefix), let slot = Int(error.raw.dropFirst(prefix.count)),
+                          slot >= 0, supplied.insert(slot).inserted, revision == journalRevision,
+                          let envelope = try journal.loadChatPage(slot: slot) else { throw error }
+                    _ = try await reader.call("chat_reader_supply", ["slot": .number(Double(slot)), "envelope": envelope], bytes: nil)
                 }
-                return rows
-            } catch let error as CoreError {
-                let prefix = "chat_journal_page_needed:"
-                guard error.raw.hasPrefix(prefix), let slot = Int(error.raw.dropFirst(prefix.count)),
-                      slot >= 0, supplied.insert(slot).inserted, revision == journalRevision,
-                      let envelope = try journal.loadChatPage(slot: slot) else { throw error }
-                _ = try await reader.call("chat_reader_supply", ["slot": .number(Double(slot)), "envelope": envelope], bytes: nil)
             }
+        } catch {
+            // An interrupted filesystem read cannot complete this generation's projection.
+            // Dropping the cached handle releases any envelopes it had already requested.
+            if revision == journalRevision { localReader = nil }
+            throw error
         }
         return []
     }

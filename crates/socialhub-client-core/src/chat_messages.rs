@@ -477,6 +477,21 @@ impl<T: Transport> Client<T> {
     /// Return a chronological window from the local journal. Cursors name messages and stay
     /// valid when sync inserts an earlier packet. Control packets never consume a row.
     pub fn chat_page(&mut self, chat: &str, args: &Value) -> Result<Value> {
+        let result = self.project_chat_page(chat, args);
+        // Keep envelopes across the retries of one sparse projection, including controls
+        // spread across more than four pages. Only decoded pages survive the query.
+        if !result
+            .as_ref()
+            .is_err_and(|e| e.is::<crate::chat_journal::NeededPage>())
+        {
+            if let Some(reader) = self.sealed_history.as_mut() {
+                reader.release_supplied();
+            }
+        }
+        result
+    }
+
+    fn project_chat_page(&mut self, chat: &str, args: &Value) -> Result<Value> {
         let limit = args["limit"]
             .as_u64()
             .filter(|n| (1..=200).contains(n))

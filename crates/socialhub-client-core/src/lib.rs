@@ -407,10 +407,12 @@ impl<T: Transport> Client<T> {
     }
 
     pub fn supply_chat_page(&mut self, slot: usize, envelope: &Value) -> Result<()> {
-        self.sealed_history
-            .as_mut()
-            .context("not_a_chat_reader")?
-            .supply(slot, envelope)
+        let reader = self.sealed_history.as_mut().context("not_a_chat_reader")?;
+        let result = reader.supply(slot, envelope);
+        if result.is_err() {
+            reader.release_supplied();
+        }
+        result
     }
 
     fn open_journal(
@@ -3558,6 +3560,61 @@ mod tests {
             .chat_page("long", &json!({"limit":1,"around":"10"}))
             .is_err());
         assert!(reader.encrypted_record().is_err());
+    }
+
+    #[test]
+    fn detached_chat_projection_releases_ciphertext_after_distant_controls_and_validation_errors() {
+        let mut c = unlocked();
+        c.state["history"]["long"] = Value::Array(
+            (1..=281)
+                .map(|id| {
+                    let body = if id > 1 && id % 40 == 1 {
+                        json!({"control":{"kind":"pin","message":"1","pinned":true}})
+                    } else {
+                        json!({"text":"test message"})
+                    };
+                    json!({"id":id.to_string(),"sequence":id,"sender_id":"peer","body":body})
+                })
+                .collect(),
+        );
+        let record = c.encrypted_record().unwrap();
+        let mut header = record.clone();
+        let pages = header.as_object_mut().unwrap().remove("pages").unwrap();
+        header["detached_pages"] = json!(true);
+        let mut reader = Client::restore_chat_reader(&header, &c.master, Mock::default()).unwrap();
+        let query = json!({"limit":1,"around":"1"});
+        // Eight distinct slots must remain available until the single result is complete.
+        for slot in 0..8 {
+            assert_eq!(
+                reader.chat_page("long", &query).unwrap_err().to_string(),
+                format!("chat_journal_page_needed:{slot}")
+            );
+            reader.supply_chat_page(slot, &pages[slot]).unwrap();
+        }
+        assert_eq!(reader.chat_page("long", &query).unwrap()[0]["id"], "1");
+        // A decoded recent page remains warm. The evicted oldest slot must come from disk.
+        assert_eq!(
+            reader
+                .chat_page("long", &json!({"limit":1,"around":"280"}))
+                .unwrap()[0]["id"],
+            "280"
+        );
+        assert_eq!(
+            reader.chat_page("long", &query).unwrap_err().to_string(),
+            "chat_journal_page_needed:0"
+        );
+        reader.supply_chat_page(0, &pages[1]).unwrap();
+        assert!(reader.chat_page("long", &query).is_err());
+        // A rejected envelope must not poison replacement with the correct one.
+        reader.supply_chat_page(0, &pages[0]).unwrap();
+        assert_eq!(
+            reader.chat_page("long", &query).unwrap_err().to_string(),
+            "chat_journal_page_needed:1"
+        );
+        let mut inline = Client::restore_chat_reader(&record, &c.master, Mock::default()).unwrap();
+        for _ in 0..2 {
+            assert_eq!(inline.chat_page("long", &query).unwrap()[0]["id"], "1");
+        }
     }
 
     #[test]

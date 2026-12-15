@@ -31,9 +31,22 @@ pub(crate) struct SealedHistory {
     write: String,
     ranges: BTreeMap<String, (usize, Vec<usize>)>,
     pages: Vec<Value>,
+    /// Slots provided by disk for this projection. Inline journal snapshots own their pages.
+    supplied: Vec<usize>,
     /// A read handle spans consecutive navigation requests. Keep at most four decoded pages.
     recent: VecDeque<(usize, Vec<Value>)>,
 }
+
+#[derive(Debug)]
+pub(crate) struct NeededPage(usize);
+
+impl std::fmt::Display for NeededPage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "chat_journal_page_needed:{}", self.0)
+    }
+}
+
+impl std::error::Error for NeededPage {}
 
 fn context(device: &str, write: &str, slot: usize) -> Value {
     purpose(
@@ -71,6 +84,7 @@ impl SealedHistory {
             write: directory.write,
             ranges,
             pages: pages.map_or_else(|| vec![Value::Null; count], |p| p.to_vec()),
+            supplied: Vec::new(),
             recent: VecDeque::new(),
         })
     }
@@ -81,8 +95,17 @@ impl SealedHistory {
             (target.is_null() || target == envelope) && envelope.is_object(),
             "invalid_journal_supply"
         );
-        *target = envelope.clone();
+        if target.is_null() {
+            *target = envelope.clone();
+            self.supplied.push(slot);
+        }
         Ok(())
+    }
+
+    pub(crate) fn release_supplied(&mut self) {
+        for slot in self.supplied.drain(..) {
+            self.pages[slot] = Value::Null;
+        }
     }
 
     pub(crate) fn contains(&self, chat: &str) -> bool {
@@ -102,10 +125,9 @@ impl SealedHistory {
         let first = if i == 0 { 0 } else { ends[i - 1] };
         let slot = start + i;
         if !self.recent.iter().any(|(s, _)| *s == slot) {
-            ensure!(
-                !self.pages[slot].is_null(),
-                "chat_journal_page_needed:{slot}"
-            );
+            if self.pages[slot].is_null() {
+                return Err(NeededPage(slot).into());
+            }
             let bytes = socialhub_crypto::open_bytes(
                 key,
                 &self.pages[slot],
