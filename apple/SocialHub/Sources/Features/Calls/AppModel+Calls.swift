@@ -146,8 +146,8 @@ extension AppModel {
             await calls.start(chatId: chatId, media: media)
             #if os(iOS)
             if let engine = calls as? CallEngine, let view = engine.current, view.phase != .ended {
-                // A concurrent group dial can turn this attempt into a join.
-                if view.incoming { CallKitController.shared.startOutgoing(view) }
+                // A concurrent group dial can turn this attempt into a join without an outgoing callback.
+                CallKitController.shared.startOutgoing(view, joining: view.group != nil && view.phase != .calling)
             }
             #endif
         }
@@ -167,12 +167,13 @@ extension AppModel {
     /// Join the group call running in a chat (its Join button; web `joinCall`).
     func joinCall(_ chatId: String, media: CallMediaKind = .audio) {
         guard let calls else { return }
+        Self.callImpact()
         voice.pauseForCall()
         Task {
             await calls.join(chatId: chatId, media: media)
             #if os(iOS)
             if let engine = calls as? CallEngine, let view = engine.current, view.phase != .ended {
-                CallKitController.shared.startOutgoing(view)
+                CallKitController.shared.startOutgoing(view, joining: true)
             }
             #endif
         }

@@ -46,6 +46,7 @@ final class CallKitController: NSObject {
     private var uuids: [String: UUID] = [:]
     private var reported = Set<String>()
     private var outgoingConnecting = Set<UUID>()
+    private var joinedGroupCalls = Set<UUID>()
     private weak var engine: CallEngine?
     private var token: String?
     /// The system changed mute or hold: the engine's echo isn't sent back to CallKit.
@@ -125,16 +126,20 @@ final class CallKitController: NSObject {
     }
 
     /// Starting or joining from the app: tell CallKit before setting up media.
-    func startOutgoing(_ view: CallView) {
+    func startOutgoing(_ view: CallView, joining: Bool = false) {
         guard uuids[view.id] == nil else { return }
         let uuid = uuid(view.id)
+        if joining { joinedGroupCalls.insert(uuid) }
         let action = CXStartCallAction(call: uuid, handle: Self.handle(view))
         action.isVideo = view.media == .video
         controller.request(CXTransaction(action: action)) { [weak self] error in
             Task { @MainActor in
                 guard let self, self.uuids[view.id] == uuid else { return }
                 if error == nil { self.named(uuid, view) }
-                else { self.uuids[view.id] = nil }
+                else {
+                    self.uuids[view.id] = nil
+                    self.joinedGroupCalls.remove(uuid)
+                }
             }
         }
     }
@@ -233,6 +238,7 @@ final class CallKitController: NSObject {
         provider.reportCall(with: uuid, endedAt: Date(), reason: reason)
         uuids[view.id] = nil
         outgoingConnecting.remove(uuid)
+        joinedGroupCalls.remove(uuid)
         reported.remove(view.id)
         heldState = nil
         // Declined, missed or failed before CallKit activated the audio: give the session back.
@@ -359,6 +365,7 @@ extension CallKitController: CXProviderDelegate {
             self.uuids = [:]
             self.reported = []
             self.outgoingConnecting = []
+            self.joinedGroupCalls = []
             CallTonePlayer.shared.sessionDeactivated()
             AudioSessionGate.setCallActive(false)
             AudioSessionGate.setCallPending(false)
@@ -374,7 +381,7 @@ extension CallKitController: CXProviderDelegate {
             action.fulfill()
             self.provider.reportOutgoingCall(with: action.callUUID, startedConnectingAt: Date())
             self.outgoingConnecting.insert(action.callUUID)
-            if current.phase == .active {
+            if current.phase == .active || self.joinedGroupCalls.contains(action.callUUID) {
                 self.provider.reportOutgoingCall(with: action.callUUID, connectedAt: Date())
             }
         }
