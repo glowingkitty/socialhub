@@ -356,13 +356,14 @@ pub async fn decide(
         "dismissed"
     };
     let mut tx = state.pool.begin().await?;
-    let row: Option<(
+    type NoticeDecisionRow = (
         Option<String>,
         Option<String>,
         Option<String>,
         Option<String>,
         Option<i32>,
-    )> = sqlx::query_as(
+    );
+    let row: Option<NoticeDecisionRow> = sqlx::query_as(
         "SELECT email,language,target_kind,target_id,target_revision
                        FROM removal_notices WHERE id=$1 AND status='open' FOR UPDATE",
     )
