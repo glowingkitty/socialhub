@@ -124,6 +124,9 @@ terminal_log() {
 }
 
 signing_lines() { terminal_log "$1" | grep -E "No profiles for|requires a provisioning profile|Cloud signing permission|doesn't include the .* (capability|entitlement)|Provisioning profile .* doesn't|No signing certificate|errSecInternalComponent|certificate .*expired|has expired"; }
+xcode_setup_error() { # $1 log: Xcode waits for its licence or first-launch setup after an update
+  grep -qiE "first-launch setup|runFirstLaunch|accept the Xcode license|agree to the Xcode" "$1"
+}
 signing_error() { signing_lines "$1" >/dev/null; }
 
 # Which pending request most likely broke the build: files named in the log, else the newest
@@ -230,6 +233,19 @@ cmd_run() {
     # while Marco fixes the portal, and the owner should not be woken every hour).
     local fail_key="$main"
     signing_error "$log" && fail_key="signing-$(signing_lines "$log" | sed -E 's/[0-9]{6,}//g' | sort -u | md5sum | cut -c1-12)"
+    # An Xcode update on the Mac waits for its licence or first-launch setup (sudo, so only Marco):
+    # nobody's change broke it. Automatic updates stay on (Marco, 15 Dec 2026); he gets one short
+    # note with the two commands per update, and the next hourly run retries.
+    if xcode_setup_error "$log"; then
+      fail_key="xcode-setup-$(grep -oE 'Xcode [0-9]+(\.[0-9]+)*' "$log" | head -1 | tr ' ' '-')"
+      if [[ "$FAIL_REPORTED" != "$fail_key" ]]; then
+        local chat
+        chat="$(jq -r '[.[] | select(.status == "pending")][0].chat // empty' "$queue")"
+        [[ -n "$chat" ]] && wake "$chat" "tf-batch-${chat:0:8}" "The batched TestFlight release from main ${main:0:12} is blocked: Xcode on the build Mac was updated and waits for its setup (not a code change). Send Marco ONE short ask push (scripts/discord-notify.sh ask) with the two commands to run in Terminal on the Mac: sudo xcodebuild -license accept, then sudo xcodebuild -runFirstLaunch. Then wait; the next hourly run retries. Log: $log" keep
+        FAIL_REPORTED="$fail_key"; save
+      fi
+      return 1
+    fi
     if [[ "$FAIL_REPORTED" != "$fail_key" ]]; then
       local owner reason
       reason="$(terminal_log "$log" | grep -E 'error:|hint' | tail -3 | tr '\n' ' ' | cut -c1-500 || true)"
