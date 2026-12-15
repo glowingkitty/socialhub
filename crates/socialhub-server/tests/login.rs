@@ -442,6 +442,15 @@ fn backup_code_requires_email_preserves_the_master_and_is_consumed_on_reset() {
     let s = System::configured(|settings| settings.allow_development_fixtures = false);
     let mut owner = s.user("backup_reset", false);
     let email = address(&owner);
+    let mut peer = s.user("backup_chat_peer", false);
+    connect(&mut owner, &mut peer);
+    owner.publish_device().unwrap();
+    peer.publish_device().unwrap();
+    let chat = owner.create_chat(&[id(&peer.account)]).unwrap();
+    owner
+        .send_chat(&chat, "Encrypted before password reset")
+        .unwrap();
+
     let codes = owner.replace_backup_codes().unwrap();
     let code = codes["codes"][0].as_str().unwrap();
     assert_eq!(owner.backup_code_count().unwrap()["count"], 5);
@@ -471,6 +480,10 @@ fn backup_code_requires_email_preserves_the_master_and_is_consumed_on_reset() {
         .recover_with_backup_code(&email, &vid, &email_code, code, "new private password 2026")
         .unwrap();
     assert_eq!(fresh.master, owner.master);
+    assert_eq!(
+        messages(&mut fresh, &chat),
+        ["Encrypted before password reset"]
+    );
     assert_eq!(
         fresh.bundle["auth_public_key"],
         owner.bundle["auth_public_key"]
