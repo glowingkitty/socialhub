@@ -112,7 +112,7 @@ enum LocalSummaryEngine {
             return try VoiceSummary.compose(text, kind: kind) { input, instructions, limit in
                 do {
                     return try generate(input, language: hint, outputLimit: limit, instructions: instructions,
-                                        cancelled: cancelled).text
+                                        preserveWrittenNumbers: true, cancelled: cancelled).text
                 } catch Failure.outputLimit {
                     throw VoiceSummary.Failure.outputLimit
                 } catch Failure.emptyOutput {
@@ -127,6 +127,7 @@ enum LocalSummaryEngine {
 
         func generate(_ source: String, language: Language = .source, outputLimit: Int = 150, instructions: String = LocalSummaryEngine.passageInstructions,
                       started: ContinuousClock.Instant = ContinuousClock.now,
+                      preserveWrittenNumbers: Bool = false,
                       cancelled: () -> Bool) throws -> Result {
             guard let vocabulary = llama_model_get_vocab(model) else { throw Failure.tokenization }
 
@@ -163,9 +164,9 @@ enum LocalSummaryEngine {
 
             guard let sampler = llama_sampler_chain_init(llama_sampler_chain_default_params()) else { throw Failure.decode }
             defer { llama_sampler_free(sampler) }
-            // Voice transcribers often spell every number. Preserve that notation in model output
-            // so the quality check can reject new numeric expressions without rejecting reformatting.
-            if source.rangeOfCharacter(from: .decimalDigits) == nil {
+            // When the input spells every number, keep the same notation through the notes and
+            // final paragraph. The source checks still run before showing or sharing the result.
+            if preserveWrittenNumbers, source.rangeOfCharacter(from: .decimalDigits) == nil {
                 guard let grammar = llama_sampler_init_grammar(vocabulary, "root ::= [^0-9]*", "root") else {
                     throw Failure.decode
                 }
