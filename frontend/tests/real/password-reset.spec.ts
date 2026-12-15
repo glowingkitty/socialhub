@@ -3,7 +3,7 @@ import { openSettings } from "../settings";
 import { account, enrollAuthenticator, mailCode, openGuestLogin, opened, signUp, signedIn } from "./backend";
 
 for (const totp of [false, true]) {
-  test(`email and a one-time backup code reset a password ${totp ? "with" : "without"} TOTP`, async ({ browser, page }, info) => {
+  test(`email and a one-time backup code reset a password ${totp ? "with" : "without"} TOTP @phone`, async ({ browser, page }, info) => {
     const owner = await browser.newPage();
     const a = account(totp ? "reset-totp" : "reset");
     await signUp(owner, a);
