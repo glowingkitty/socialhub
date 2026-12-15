@@ -74,12 +74,58 @@ pub fn unwrap(wrapper: &Value, key: &[u8], account_id: &Value) -> Result<Value> 
     .map_err(|_| anyhow::anyhow!("wrong_recovery_key"))?;
     Ok(plain["plaintext"].clone())
 }
-/// Passwords protect a wrapper the server can hand to anyone who knows the email address, so
-/// they must resist offline guessing. Length is the one rule every client enforces.
+/// The password is also the secret that unwraps the local master key. Check it on-device
+/// before deriving or replacing a wrapper. Existing passwords can still unlock their wrappers.
+pub fn password_problem(password: &str) -> Option<&'static str> {
+    if password.chars().count() < 12 {
+        return Some("password_too_short");
+    }
+    if password.len() > 1024 {
+        return Some("password_too_long");
+    }
+    let lower = password.trim().to_ascii_lowercase();
+    let stem = lower.trim_end_matches(|c: char| c.is_ascii_digit() || c.is_ascii_punctuation());
+    let common = [
+        "password",
+        "passwordpassword",
+        "mypassword",
+        "password123password",
+        "administrator",
+        "letmein",
+        "changeme",
+        "iloveyou",
+        "qwerty",
+        "qwertyuiop",
+        "welcome",
+        "veryweakpassword",
+        "123456789012",
+        "123456789012345",
+        "123456789123",
+        "111111111111",
+        "abc123abc123",
+        "123123123123",
+        "qwerty123456",
+        "qwertyuiopasdf",
+        "asdfghjkl",
+        "correcthorsebatterystaple",
+        "passwort",
+        "motdepasse",
+        "contraseña",
+        "socialhub",
+    ];
+    let repeated = lower.chars().all(|c| Some(c) == lower.chars().next());
+    if lower.is_empty() || repeated || common.contains(&lower.as_str()) || common.contains(&stem) {
+        return Some("password_too_common");
+    }
+    None
+}
+
 pub fn check_password(password: &str) -> Result<()> {
-    ensure!(password.chars().count() >= 12, "password_too_short_min_12");
-    ensure!(password.chars().count() <= 1024, "password_too_long");
-    Ok(())
+    match password_problem(password) {
+        Some("password_too_short") => anyhow::bail!("password_too_short_min_12"),
+        Some(problem) => anyhow::bail!(problem),
+        None => Ok(()),
+    }
 }
 
 impl<T: Transport> Client<T> {
@@ -168,6 +214,24 @@ impl<T: Transport> Client<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn new_passwords_require_length_and_reject_common_choices() {
+        for password in [
+            "Password123!",
+            "123456789012",
+            "aaaaaaaaaaaa",
+            "CorrectHorseBatteryStaple",
+        ] {
+            assert_eq!(password_problem(password), Some("password_too_common"));
+        }
+        assert_eq!(password_problem("short"), Some("password_too_short"));
+        assert_eq!(
+            password_problem(&"é".repeat(513)),
+            Some("password_too_long")
+        );
+        assert_eq!(password_problem("Quiet otters snorkel in April"), None);
+    }
+
     #[test]
     fn recovery_key_text_roundtrips_and_tolerates_typing() {
         let bytes: Vec<u8> = (0..32).map(|i| i * 7 + 3).collect();

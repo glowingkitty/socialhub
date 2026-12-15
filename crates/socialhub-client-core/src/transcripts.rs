@@ -1,28 +1,54 @@
-//! Voice message transcripts (docs/specs/chat-files.md). Only the receiver makes one, on their
-//! own device and only when they ask (the native app's on-device model); nothing is sent with the
-//! audio. A transcript is saved for the account as one end-to-end encrypted owner record
-//! (`transcript`, padded) so it is there next time and on the account's other devices; the
-//! server stores ciphertext only. Guests keep theirs in this device's state.
-//!
-//! A `rough` transcript was made by the web's smaller in-browser model (Whistle; docs/specs/
-//! voice-transcription.md "Web"): every client marks it as such, and a native app replaces it
-//! with its own when it next shows the voice message.
-use crate::{Client, Transport};
-use anyhow::{ensure, Result};
+//! Voice transcripts travel as encrypted companion events. Projection attaches the first valid
+//! event to its original audio item. Owner records from earlier releases remain readable.
+use crate::{chat_messages, Client, Transport};
+use anyhow::{bail, ensure, Context, Result};
+use serde::Deserialize;
 use serde_json::{json, Value};
 
-pub const TRANSCRIPT: &str = "transcript";
-/// Longest saved transcript (characters); about four hours of speech.
-pub const MAX_TRANSCRIPT: usize = 60_000;
-/// Records are padded to a multiple of this, so their size hardly tells the length.
-const PAD: usize = 1024;
+const TRANSCRIPT: &str = "transcript";
 
-fn key(chat_id: &str, message_id: &str, index: usize) -> String {
-    format!("{chat_id}/{message_id}/{index}")
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Companion {
+    kind: String,
+    pub message: String,
+    pub index: usize,
+    text: String,
+    lang: Option<String>,
+    rough: bool,
+}
+
+impl Companion {
+    pub(crate) fn read(body: &Value) -> Option<Self> {
+        let control: Self = serde_json::from_value(body["control"].clone()).ok()?;
+        (control.kind == "voice_transcript"
+            && !control.text.trim().is_empty()
+            && control.text.chars().count() <= crate::MAX_TRANSCRIPT_CHARS
+            && control.lang.as_ref().is_none_or(|lang| {
+                !lang.is_empty()
+                    && lang.len() <= 16
+                    && lang.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+            }))
+        .then_some(control)
+    }
+
+    pub(crate) fn item<'a>(&self, body: &'a Value) -> Option<&'a Value> {
+        let item = body["media"].as_array()?.get(self.index)?;
+        (item["kind"] == "audio").then_some(item)
+    }
+
+    pub(crate) fn descriptor(&self) -> Value {
+        json!({"text": self.text, "lang": self.lang, "rough": self.rough})
+    }
+}
+
+pub(crate) fn has_text(item: &Value) -> bool {
+    item["transcript"]["text"]
+        .as_str()
+        .is_some_and(|text| !text.trim().is_empty())
 }
 
 impl<T: Transport> Client<T> {
-    /// Saves this account's transcript of voice message `index` in `message_id`.
     pub fn save_transcript(
         &mut self,
         chat_id: &str,
@@ -34,7 +60,6 @@ impl<T: Transport> Client<T> {
         self.save_transcript_as(chat_id, message_id, index, text, language, false)
     }
 
-    /// [`Self::save_transcript`], marked `rough` when the browser's smaller model made it.
     pub fn save_transcript_as(
         &mut self,
         chat_id: &str,
@@ -46,40 +71,44 @@ impl<T: Transport> Client<T> {
     ) -> Result<Value> {
         let text = text.trim();
         ensure!(
-            !text.is_empty() && text.chars().count() <= MAX_TRANSCRIPT,
+            text.chars().count() <= crate::MAX_TRANSCRIPT_CHARS,
             "invalid_transcript"
         );
+        // Preserve the actual text at ordinary voice lengths. Guests have a smaller MLS
+        // ciphertext budget, so a long result is clipped at a UTF-8 character boundary.
+        let text = if self.is_anonymous() && text.len() > 8_000 {
+            &text[..text.floor_char_boundary(8_000)]
+        } else {
+            text
+        };
+        let body = json!({"control": {"kind": "voice_transcript", "message": message_id,
+            "index": index, "text": text, "lang": language, "rough": rough}});
+        ensure!(Companion::read(&body).is_some(), "invalid_transcript");
+        for _ in 0..3 {
+            match self.send_chat_body(chat_id, body.clone()) {
+                Err(error) if error.to_string() == "voice_transcript_changed" => continue,
+                result => return result,
+            }
+        }
+        bail!("voice_transcript_changed")
+    }
+
+    pub(crate) fn check_transcript_target(
+        &self,
+        chat_id: &str,
+        body: &Value,
+    ) -> Result<Option<Value>> {
+        let control = Companion::read(body).context("invalid_transcript")?;
+        let history = self.local_chat_history(chat_id);
+        let target = chat_messages::find(&history, &control.message)?;
+        let item = control
+            .item(&target["body"])
+            .context("invalid_transcript_target")?;
         ensure!(
-            language.is_none_or(
-                |l| l.len() <= 16 && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-            ),
-            "invalid_transcript"
+            target["deleted"] != true && target["media_expiry"].is_null(),
+            "invalid_transcript_target"
         );
-        let id = key(chat_id, message_id, index);
-        let mut entry = json!({"text": text, "language": language});
-        if rough {
-            entry["rough"] = json!(true);
-        }
-        if self.is_anonymous() {
-            self.state["transcripts"][&id] = entry.clone();
-            self.persist()?;
-            return Ok(entry);
-        }
-        // One record per voice message; an existing one is replaced.
-        let existing = self.transcript_records()?;
-        let found = existing.iter().find(|r| r["data"]["key"] == id.as_str());
-        let mut payload = json!({"v": 1, "key": id, "text": text, "language": language, "pad": ""});
-        if rough {
-            payload["rough"] = json!(true);
-        }
-        let size = crate::canonical(&payload)?.len();
-        payload["pad"] = json!("=".repeat(PAD - size % PAD));
-        let record_id = found.and_then(|r| r["id"].as_str()).map(str::to_owned);
-        let revision = found.and_then(|r| r["revision"].as_u64()).unwrap_or(0);
-        self.save_record(&payload, TRANSCRIPT, record_id.as_deref(), revision)?;
-        self.state["transcripts"][&id] = entry.clone();
-        self.persist()?;
-        Ok(entry)
+        Ok(has_text(item).then(|| item["transcript"].clone()))
     }
 
     /// This account's transcripts of one chat: `{"<message id>/<index>": {text, language, rough?}}`.

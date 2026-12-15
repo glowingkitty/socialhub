@@ -25,7 +25,7 @@ interface OwnerProps {
   onMet: () => Promise<void>;
 }
 
-function OwnerTop({ name, asked, onMet }: OwnerProps) {
+function OwnerTop({ name, asked, onMet, accept }: OwnerProps & { accept: boolean }) {
   useLanguage();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -47,7 +47,7 @@ function OwnerTop({ name, asked, onMet }: OwnerProps) {
   return (
     <div className="lct" data-component="LinkChatTop">
       <p className="lct-text" data-component="LinkChatTop">
-        {tRich("chats.linkWrote", { name, b: (chunks) => <strong>{chunks}</strong> })}
+        {accept ? t("chats.metIncoming", { name }) : tRich("chats.linkWrote", { name, b: (chunks) => <strong>{chunks}</strong> })}
       </p>
       <div className="lct-actions" data-component="LinkChatTop">
         <button type="button" className="button outline" disabled={asked} onClick={() => setMetOpen(true)} data-component="LinkChatTop">
@@ -88,8 +88,10 @@ function GuestCard({ onSignup }: GuestProps) {
   );
 }
 
-export type LinkChatTopProps = ({ side: "owner" } & OwnerProps) | ({ side: "guest" } & GuestProps);
+export type LinkChatTopProps = ({ side: "owner" } & OwnerProps) | ({ side: "guest" } & GuestProps)
+  | ({ side: "accept" } & Omit<OwnerProps, "asked">);
 
 export default function LinkChatTop(props: LinkChatTopProps) {
-  return props.side === "owner" ? <OwnerTop {...props} /> : <GuestCard {...props} />;
+  if (props.side === "guest") return <GuestCard {...props} />;
+  return <OwnerTop {...props} asked={props.side === "owner" && props.asked} accept={props.side === "accept"} />;
 }

@@ -25,7 +25,15 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     await form.getByRole("button", { name: "Create account" }).click();
     await expect(form.getByRole("alert")).toContainText("Use at least 3 characters");
     await form.getByLabel("Username").fill(owner.username);
+    await form.getByLabel("Password", { exact: true }).fill("Password123!");
+    await form.getByLabel("Confirm password", { exact: true }).fill("Password123!");
+    await expect(form.getByRole("status")).toContainText("This password is too common");
+    await form.getByRole("button", { name: "Create account" }).click();
+    await expect(form.getByRole("alert")).toContainText("This password is too common");
     await form.getByLabel("Password", { exact: true }).fill(owner.password);
+    await form.getByRole("button", { name: "Create account" }).click();
+    await expect(form.getByRole("alert")).toContainText("The passwords don’t match.");
+    await form.getByLabel('Confirm password', { exact: true }).fill(owner.password);
     await form.getByRole("button", { name: "Create account" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-signed-in", owner.username);
     await skipProfilePhotos(page, owner.username);

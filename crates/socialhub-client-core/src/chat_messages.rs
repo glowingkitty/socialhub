@@ -145,6 +145,22 @@ fn project(
             }
             continue;
         }
+        if body["control"]["kind"] == "voice_transcript" {
+            if let Some(control) = crate::transcripts::Companion::read(body) {
+                if let Some(&index) = indexes.get(control.message.as_str()) {
+                    let (original, current, state) = &mut messages[index];
+                    if !state.deleted
+                        && expiry(original).is_none()
+                        && control
+                            .item(current)
+                            .is_some_and(|item| !crate::transcripts::has_text(item))
+                    {
+                        current["media"][control.index]["transcript"] = control.descriptor();
+                    }
+                }
+            }
+            continue;
+        }
         let Ok(action) = serde_json::from_value::<MessageAction>(body["control"].clone()) else {
             continue;
         };

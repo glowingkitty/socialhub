@@ -2,7 +2,7 @@
 //! (docs/specs/chat-files.md) against the real server: `chat_file` objects are uploaded in
 //! encrypted chunks (any type, up to `limits.chat_file_bytes`), members decrypt the same bytes in
 //! one-to-one and group chats, the waveform travels inside the encrypted message, guests cannot
-//! send, and a receiver's transcript is an owner record the server cannot read.
+//! send, and a transcript companion is encrypted for the whole chat.
 mod common;
 use common::*;
 use serde_json::{json, Value};
@@ -189,62 +189,73 @@ fn voice_messages_files_limits_guests_and_transcripts() {
         "account_required",
     );
 
-    // Transcripts: Bob (the receiver) saves his; it is an owner record the server cannot read,
-    // only Bob's devices see it, and the audio is never involved.
-    let saved_before = s.count("SELECT count(*) FROM media_objects");
-    bob.save_transcript(
+    // A receiver publishes an encrypted companion. It is projected onto the original
+    // audio for both sides, with no extra line or owner record.
+    let before = s.count("SELECT count(*) FROM chat_messages");
+    bob.save_transcript_as(
         &chat,
         &id_,
         0,
-        "Bring the drill on Friday, please.",
+        "Bring the drill on Friday.",
         Some("en"),
+        true,
     )
     .unwrap();
+    alice
+        .save_transcript(&chat, &id_, 0, "A competing result", None)
+        .unwrap();
+    assert_eq!(s.count("SELECT count(*) FROM chat_messages"), before + 1);
     assert_eq!(
-        bob.transcripts(&chat).unwrap()[format!("{id_}/0")]["text"],
-        "Bring the drill on Friday, please."
+        s.count("SELECT count(*) FROM encrypted_records WHERE purpose='transcript'"),
+        0
     );
-    assert_eq!(s.count("SELECT count(*) FROM media_objects"), saved_before);
-    let records = s
-        .json("SELECT coalesce(json_agg(envelope),'[]'::json) FROM encrypted_records WHERE purpose='transcript'")
+    for client in [&mut alice, &mut bob] {
+        let messages = client.history(&chat).unwrap();
+        let original = messages
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["id"] == id_)
+            .unwrap();
+        assert_eq!(
+            original["body"]["media"][0]["transcript"],
+            json!({"text":"Bring the drill on Friday.","lang":"en","rough":true})
+        );
+        assert_eq!(messages.as_array().unwrap().len(), 2);
+    }
+    let packets = s
+        .json("SELECT json_agg(packet) FROM chat_messages")
         .to_string();
-    assert!(records.len() > 100 && !records.contains("drill") && !records.contains(&id_));
-    assert_eq!(alice.transcripts(&chat).unwrap(), json!({}));
-    let mut fresh = s.client();
-    sign_in(&mut fresh, bob.email.as_str().unwrap(), PASSWORD).unwrap();
-    assert_eq!(
-        fresh.transcripts(&chat).unwrap()[format!("{id_}/0")]["language"],
-        "en"
-    );
-    // A rough one from the web's in-browser model is marked on every device ...
-    bob.save_transcript_as(&chat, &id_, 0, "Bring the dril on Friday.", None, true)
-        .unwrap();
-    assert_eq!(
-        fresh.transcripts(&chat).unwrap()[format!("{id_}/0")]["rough"],
-        true
-    );
-    // ... and saving again replaces it (one record per voice message), unmarked.
-    bob.save_transcript(&chat, &id_, 0, "Bring the drill on Friday.", None)
-        .unwrap();
-    assert!(fresh.transcripts(&chat).unwrap()[format!("{id_}/0")]
-        .get("rough")
-        .is_none());
-    assert_eq!(
-        s.count(
-            "SELECT count(*) FROM encrypted_records WHERE purpose='transcript' AND NOT deleted"
-        ),
-        1
-    );
+    assert!(!packets.contains("Bring the drill"));
     fail(
         bob.save_transcript(&chat, &id_, 0, "  ", None),
         "invalid_transcript",
     );
-    // A guest keeps theirs on the device.
+    fail(
+        bob.save_transcript(&chat, &id_, 1, "This is not a voice message", None),
+        "invalid_transcript_target",
+    );
+
+    // Guests can still download a voice message and share an on-device transcript.
+    guest.publish_device().unwrap();
+    let direct = alice.create_chat(&[id(&guest.account)]).unwrap();
+    let item = voice(&mut alice, &direct, &audio);
+    fail(
+        guest.send_chat_media(&direct, "", vec![item.clone()]),
+        "account_required",
+    );
+    let sent = alice.send_chat_media(&direct, "", vec![item]).unwrap();
+    let message = field(&sent, "id");
+    guest.sync_chat(&direct).unwrap();
+    assert_eq!(
+        guest.chat_media(&direct, &message, 0, "full").unwrap(),
+        audio
+    );
     guest
-        .save_transcript(&chat, &id_, 0, "Guest copy", None)
+        .save_transcript(&direct, &message, 0, "The guest's transcript", None)
         .unwrap();
     assert_eq!(
-        guest.transcripts(&chat).unwrap()[format!("{id_}/0")]["text"],
-        "Guest copy"
+        last(&mut alice, &direct)["body"]["media"][0]["transcript"]["text"],
+        "The guest's transcript"
     );
 }

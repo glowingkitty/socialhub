@@ -180,6 +180,17 @@ fn a_guest_with_the_code_chats_without_meeting_and_without_an_account() {
     assert_eq!(s.count("SELECT count(*) FROM connections"), 0);
     let request = g.get("/connections/requests").unwrap()["requests"][0].clone();
     assert_eq!(request["via"], "chat");
+    assert_eq!(owner.person(&guest_id).unwrap()["anonymous"], true);
+    let email = "profile-link-upgrade@example.test";
+    let (verification, email_code) = email_code(&mut g, email);
+    g.prepare_upgrade_password(PASSWORD).unwrap();
+    g.upgrade_anonymous(email, "linkguest", &verification, &email_code)
+        .unwrap();
+    assert_eq!(owner.person(&guest_id).unwrap()["anonymous"], false);
+    assert_eq!(
+        g.get("/connections/requests").unwrap()["requests"][0]["state"],
+        "pending"
+    );
     g.accept_connection(&field(&request, "id")).unwrap();
     assert_eq!(s.count("SELECT count(*) FROM connections WHERE active"), 2);
     owner.sync_peer_cards().unwrap();

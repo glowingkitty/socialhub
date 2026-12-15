@@ -13793,13 +13793,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create a free account to send photos and files"
+            "value": "Sign up to send voice messages and files"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erstell ein kostenloses Konto, um Fotos und Dateien zu senden"
+            "value": "Melde dich an, um Sprachnachrichten und Dateien zu senden"
           }
         }
       }
@@ -17157,6 +17157,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nur wenn das wirklich stimmt. %1$@ bekommt eine Anfrage zur Bestätigung. Danach seid ihr verbunden und seht eure privaten Profile."
+          }
+        }
+      }
+    },
+    "chats.metIncoming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ says you’ve met in person. Confirm if you have."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ sagt, dass ihr euch persönlich getroffen habt. Bestätige es, wenn das stimmt."
           }
         }
       }
@@ -60049,6 +60066,23 @@
         }
       }
     },
+    "onboarding.confirmPassword": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm password"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passwort bestätigen"
+          }
+        }
+      }
+    },
     "onboarding.connectWith": {
       "extractionState": "manual",
       "localizations": {
@@ -61038,6 +61072,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Passwort"
+          }
+        }
+      }
+    },
+    "onboarding.passwordStrengthCommon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This password is too common. Try a unique passphrase."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Passwort ist zu häufig. Versuch es mit einer einzigartigen Passphrase."
+          }
+        }
+      }
+    },
+    "onboarding.passwordStrengthLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This password is too long."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Passwort ist zu lang."
+          }
+        }
+      }
+    },
+    "onboarding.passwordStrengthReady": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meets password requirements."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erfüllt die Passwortanforderungen."
+          }
+        }
+      }
+    },
+    "onboarding.passwordStrengthShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use at least 12 characters."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwende mindestens 12 Zeichen."
           }
         }
       }

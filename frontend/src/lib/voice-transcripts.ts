@@ -1,10 +1,4 @@
-/**
- * A voice message's transcript (docs/specs/voice-transcription.md): the one the sender's app made
- * and sent encrypted with the audio, else the one this account's app made on a device as the
- * fallback (an encrypted owner record, `backend().chats.voiceTranscripts`). Without either, a
- * reader can ask for a rough one made in this browser (Whistle, lazily loaded; "Web" in the spec),
- * saved the same way and marked `rough` until a native app replaces it.
- */
+/** Voice transcripts are generated on-device and synced as encrypted chat companions. */
 import { useEffect, useSyncExternalStore } from "react";
 import { backend } from "./backend";
 import { chatMediaBlob } from "./chat-media";
@@ -58,23 +52,27 @@ export function useRoughState(chatId: string, messageId: string, index: number):
  * Makes a rough transcript of voice message `index` in this browser and saves it for the account
  * (end-to-end encrypted, `rough`). One at a time per message; the text replaces the button.
  */
-export async function transcribeHere(chat: Conversation, message: Message, index: number) {
+export async function transcribeHere(chat: Conversation, message: Message, index: number, source?: Blob | string) {
   const id = roughKey(chat.id, message.id, index);
   const state = rough.get(id);
-  if (state && state.phase !== "failed") return;
+  if (message.media?.[index]?.transcript?.text || savedVoiceTranscript(chat.id, message.id, index)?.text || state?.phase === "working") return;
   rough.set(id, { phase: "working" });
   changed();
   try {
-    const [{ roughTranscript }, audio] = await Promise.all([import("./whistle/engine"), chatMediaBlob(chat, message, index)]);
+    const readAudio = source instanceof Blob ? Promise.resolve(source)
+      : source ? fetch(source).then((response) => response.blob()) : chatMediaBlob(chat, message, index);
+    const [{ roughTranscript }, audio] = await Promise.all([import("./whistle/engine"), readAudio]);
     const result = await roughTranscript(audio, navigator.language);
     if (!result.text.trim()) throw new Error("transcriber_empty");
     const transcript: VoiceTranscript = { text: result.text.trim(), ...(result.language ? { lang: result.language } : {}), rough: true };
     const key = `${message.id}/${index}`;
-    keep(chat.id, key, transcript);
+    const save = backend().chats?.saveVoiceTranscript;
+    if (save) await save(chat.id, message.id, index, transcript);
+    else keep(chat.id, key, transcript);
     if (result.words?.length) timings.set(id, { text: transcript.text, words: result.words });
     rough.delete(id);
     changed();
-    await backend().chats?.saveVoiceTranscript?.(chat.id, message.id, index, transcript).catch(() => {});
+
   } catch (error) {
     rough.set(id, { phase: "failed", error: (error as Error)?.message ?? "transcriber_failed" });
     changed();

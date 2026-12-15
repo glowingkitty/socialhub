@@ -10,7 +10,6 @@ import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-m
 import { fold, fromWire, normalizeTag, splitInterests, toWire } from "../interests";
 import { demo, emptyDraft, notify, personById, type ContactDraft } from "../demo";
 import { sharedFromWire, wireShared } from "../shared-item-wire";
-import { metAsked } from "../link-chats";
 import { circleContext } from "../circles";
 import { cityPoint } from "../places";
 import { setPhotoLoader } from "../photo-store";
@@ -183,6 +182,7 @@ function rememberPerson(person: CorePerson) {
     // A newer end-to-end username replaces the shown name (the generated avatar follows the key).
     const entry = demo.people.find((p) => p.id === id)!;
     if (person.anonymous !== undefined && !!entry.guest !== person.anonymous) entry.guest = person.anonymous || undefined;
+    if (person.username && entry.handle !== `@${person.username}`) entry.handle = `@${person.username}`;
     const interests = fromWire(person.interests);
     if (interests.join("\n") !== entry.interests.join("\n")) entry.interests = interests;
     const name = peerName(person);
@@ -2090,10 +2090,6 @@ export async function syncNow() {
       void refreshReminders().catch(() => {});
       void refreshScheduledMessages().catch(() => {});
       void refreshChats().catch(() => {});
-      // "We've met in person" from a link chat waits for them to confirm: pick up the new
-      // connection so the chat's top goes away (link-chats.ts).
-      if (Object.keys(metAsked.of).some((id) => !demo.people.some((p) => p.id === id && p.connected)))
-        void refreshConnections().catch(() => {});
     }
     void lastSeenActivity().catch(() => {});
     const r = await core<CoreSyncResult>("contacts_sync");
@@ -2917,6 +2913,7 @@ const realBackend: Backend = {
       social.incoming = social.incoming.filter((request) => request.id !== id);
       await socialSource.names().catch(() => {});
       await refreshConnections();
+      await refreshChats();
     },
     async decline(id) {
       await core("connection_decline", { id });
@@ -3117,8 +3114,9 @@ const realBackend: Backend = {
         .map(([key, t]) => [key, { text: t.text!, ...(t.language ? { lang: t.language } : {}), ...(t.rough ? { rough: true } : {}) }]));
     },
     async saveVoiceTranscript(chat, message, index, transcript) {
-      if (session.phase !== "signed_in") throw new Error("signed_out");
+      if (!withCore()) throw new Error("signed_out");
       await core("chat_transcript_save", { id: chat, message, index, text: transcript.text, language: transcript.lang ?? null, rough: !!transcript.rough });
+      await readChat(chat);
     },
     mediaSync: {
       policy: (args) => core("media_policy", args),

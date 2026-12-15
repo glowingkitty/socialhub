@@ -546,9 +546,7 @@ pub fn public(a: &Account) -> Value {
     if let Some(pq) = &a.pq_identity {
         identity["pq"] = pq.clone();
     }
-    if a.anonymous() {
-        identity["anonymous"] = serde_json::json!(true);
-    }
+    identity["anonymous"] = serde_json::json!(a.anonymous());
     if let Some(interests) = crate::interests::public_interests(&a.public_profile) {
         identity["interests"] = interests;
     }

@@ -56,7 +56,8 @@ test('@engines a second tab browses and opens sign-up freely; Use here takes ove
   await page.screenshot({ path: test.info().outputPath('passive-tab.png') });
   await form.getByLabel('Code from the email').fill(await mailCode(a.email, sent));
   await form.getByLabel('Username').fill(a.username);
-  await form.getByLabel('Password').fill(a.password);
+  await form.getByLabel('Password', { exact: true }).fill(a.password);
+  await form.getByLabel('Confirm password', { exact: true }).fill(a.password);
   await form.getByRole('button', { name: 'Create account' }).click();
   await signedIn(second, a);
 });

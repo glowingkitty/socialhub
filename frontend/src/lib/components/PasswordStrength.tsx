@@ -1,0 +1,30 @@
+import { useEffect, useState } from "react";
+import { core } from "#lib/backend/real";
+import { t } from "#lib/i18n";
+
+export async function passwordProblem(password: string): Promise<string | null> {
+  const problem = await core<string | null>("password_problem", { password });
+  switch (problem) {
+    case "password_too_short": return t("onboarding.passwordStrengthShort");
+    case "password_too_long": return t("onboarding.passwordStrengthLong");
+    case "password_too_common": return t("onboarding.passwordStrengthCommon");
+    default: return null;
+  }
+}
+
+export default function PasswordStrength({ password }: { password: string }) {
+  const [checked, setChecked] = useState<{ password: string; problem: string | null }>();
+  useEffect(() => {
+    if (!password) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      void passwordProblem(password).then((problem) => {
+        if (active) setChecked({ password, problem });
+      }, () => {});
+    }, 120);
+    return () => { active = false; clearTimeout(timer); };
+  }, [password]);
+  const result = checked?.password === password ? checked : undefined;
+  return <p role="status">{!password ? t("onboarding.passwordStrengthShort")
+    : result ? result.problem ?? t("onboarding.passwordStrengthReady") : ""}</p>;
+}

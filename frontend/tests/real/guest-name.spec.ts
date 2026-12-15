@@ -82,7 +82,8 @@ test('guests connect by their private name, then one signs up and keeps it @phon
     await expect(username).toHaveValue('');
     await username.fill(a.username);
     await expect(form.getByText(`${a.username} is available.`)).toBeVisible({ timeout: 15_000 });
-    await form.getByLabel('Password').fill(PASSWORD);
+    await form.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    await form.getByLabel('Confirm password', { exact: true }).fill(PASSWORD);
     await form.getByRole('button', { name: 'Create account' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-signed-in', a.username, { timeout: 30_000 });
     // Step 1 keeps the name from the guest phase (editable).

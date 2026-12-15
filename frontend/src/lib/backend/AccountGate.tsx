@@ -13,6 +13,7 @@ import { ContactImportFlow } from "../pages/SignalImportPage";
 import ProfilePhotosStep from "../components/ProfilePhotosStep";
 import ProfileBackgroundsEditor from "../components/ProfileBackgroundsEditor";
 import ProfileInterestsStep from "../components/ProfileInterestsStep";
+import PasswordStrength, { passwordProblem } from "../components/PasswordStrength";
 import ContactDiscoveryConsent from "../components/ContactDiscoveryConsent";
 import { privateNameProblem } from "../components/PrivateNameField";
 import { backend } from ".";
@@ -90,6 +91,7 @@ const ACCOUNT_ERRORS: Record<string, PlainMessageKey> = {
   passkey_unknown: "errors.passkeyUnknown",
   passkey_verification_failed: "errors.passkeyVerificationFailed",
   password_too_short: "errors.passwordTooShort",
+  password_too_common: "onboarding.passwordStrengthCommon",
   password_too_long: "errors.passwordTooLong",
   invalid_migration_code: "errors.invalidMigrationCode",
   invalid_credentials: "errors.invalidCredentials",
@@ -258,9 +260,10 @@ export function Recover({ initialEmail, onBack }: { initialEmail: string; onBack
       void run(async () => setVerification((await core<{ verification_id: string }>("recover_email_code", { email: email.trim() })).verification_id));
       return;
     }
-    if (password.length < 12) return setError(t("errors.passwordTooShort"));
     if (password !== repeat) return setError(t("onboarding.passwordsDontMatch"));
     void run(async () => {
+      const problem = await passwordProblem(password);
+      if (problem) return setError(problem);
       const result = await core<CoreStatus & { recovery_key: string }>("recover", {
         email: email.trim(), verification_id: verification, code: code.trim(), recovery_key: key, password,
       });
@@ -278,7 +281,8 @@ export function Recover({ initialEmail, onBack }: { initialEmail: string; onBack
           onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ""))} />
         <Field label={t("onboarding.recoveryKey")} autoComplete="off" autoCapitalize="characters" spellCheck={false} required value={key} onChange={(e) => setKey(e.target.value)} />
         <Field label={t("onboarding.newPassword")} type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
-        <Field label={t("onboarding.repeatNewPassword")} type="password" autoComplete="new-password" required value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+        <PasswordStrength password={password} />
+        <Field label={t("onboarding.confirmPassword")} type="password" autoComplete="new-password" required value={repeat} onChange={(e) => setRepeat(e.target.value)} />
         <button className="button primary" disabled={busy || code.length !== 6 || !key.trim() || !password}>{t("onboarding.recoverAccount")}</button>
       </> : <button className="button primary" disabled={busy || !email.trim()}>{t("onboarding.sendCode")}</button>}
       <button type="button" className="ag-link" onClick={onBack}>{t("onboarding.backToLogIn")}</button>
@@ -294,6 +298,7 @@ function SignUp() {
   const [code, setCode] = useState("");
   const [username, setUsername] = useState(localProfile.username);
   const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
   const [contactDiscovery, setContactDiscovery] = useState(false);
   const check = useUsernameCheck(verification ? username : "");
   function submit(e: FormEvent) {
@@ -306,7 +311,7 @@ function SignUp() {
     if (verification) {
       const problem = !/^\d{6}$/.test(code.trim()) ? t("onboarding.enterEmailCode")
         : usernameProblem(username) || (check?.available === false ? t("onboarding.chooseAvailableUsername") : "")
-        || (password.length < 12 ? t("errors.passwordTooShort") : "");
+        || (password !== repeat ? t("onboarding.passwordsDontMatch") : "");
       if (problem) {
         setError(problem);
         return;
@@ -318,6 +323,8 @@ function SignUp() {
         setVerification(r.verification_id);
       });
     else void run(async () => {
+      const problem = await passwordProblem(password);
+      if (problem) return setError(problem);
       if (session.phase === "guest") {
         const prepared = await core<CoreStatus>("signup_prepare", { password });
         if (!prepared.anonymous) {
@@ -341,11 +348,13 @@ function SignUp() {
           <p className="ag-note">{t("onboarding.signupChooseUsername")}</p>
           <UsernameField value={username} onChange={setUsername} check={check} />
           <Field label={t("onboarding.password")} type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordStrength password={password} />
+          <Field label={t("onboarding.confirmPassword")} type="password" autoComplete="new-password" required value={repeat} onChange={(e) => setRepeat(e.target.value)} />
           <ContactDiscoveryConsent initialEnabled={contactDiscovery} onChange={setContactDiscovery} disabled={busy} />
         </>
       ) : null}
       {verification ? <button type="button" className="button outline" disabled={busy}
-        onClick={() => { setVerification(""); setCode(""); setContactDiscovery(false); setError(""); }}>{t("onboarding.changeEmail")}</button> : null}
+        onClick={() => { setVerification(""); setCode(""); setPassword(""); setRepeat(""); setContactDiscovery(false); setError(""); }}>{t("onboarding.changeEmail")}</button> : null}
       {error ? <p className="ag-error" role="alert">{error}</p> : null}
       <button className="button primary" disabled={busy}>{verification ? t("onboarding.createAccount") : t("onboarding.sendCode")}</button>
     </form>
@@ -476,7 +485,7 @@ function LinkDevice() {
   );
 }
 
-function SignedOut({ initialTab, fromProfile, onClose }: { initialTab: GuestAccountTab; fromProfile?: boolean; onClose: () => void }) {
+function SignedOut({ initialTab, fromProfile, reason, onClose }: { initialTab: GuestAccountTab; fromProfile?: boolean; reason?: string; onClose: () => void }) {
   const [tab, setTab] = useState(initialTab);
   const tabs = [
     ["signup", "onboarding.signUp"],
@@ -504,6 +513,7 @@ function SignedOut({ initialTab, fromProfile, onClose }: { initialTab: GuestAcco
           </button>
         ))}
       </div>
+      {reason && tab === "signup" ? <p className="ag-note">{reason}</p> : null}
       {session.phase === "starting" ? <p role="status">{t("onboarding.openingApp")}</p>
         : session.phase === "failed" ? <p className="ag-error" role="alert">{session.error}</p>
         : tab === "login" ? <LogIn /> : tab === "signup" ? <SignUp /> : <LinkDevice />}
@@ -734,8 +744,8 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   useStore();
   const sheet = accountSheet.open;
   const setSheet = (open: boolean) => { accountSheet.open = open; };
-  const [guestRoute, setGuestRoute] = useState<{ tab: GuestAccountTab; fromProfile: boolean } | null>(null);
-  const openGuestAccount: OpenGuestAccount = (tab, options) => setGuestRoute({ tab, fromProfile: options?.fromProfile ?? false });
+  const [guestRoute, setGuestRoute] = useState<{ tab: GuestAccountTab; fromProfile: boolean; reason?: string } | null>(null);
+  const openGuestAccount: OpenGuestAccount = (tab, options) => setGuestRoute({ tab, fromProfile: options?.fromProfile ?? false, reason: options?.reason });
   const phase = session.phase;
   useEffect(() => {
     if (phase !== "signed_in") {
@@ -773,7 +783,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
         {children}
         <UseHereDialog />
         {guestRoute || approve || enterPairCode ? (
-          <SignedOut key={guestRoute?.tab ?? "login"} initialTab={guestRoute?.tab ?? "login"} fromProfile={guestRoute?.fromProfile} onClose={() => {
+          <SignedOut key={guestRoute?.tab ?? "login"} initialTab={guestRoute?.tab ?? "login"} fromProfile={guestRoute?.fromProfile} reason={guestRoute?.reason} onClose={() => {
             setGuestRoute(null);
             if (approve || enterPairCode) closeApprove();
           }} />

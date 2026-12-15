@@ -1577,8 +1577,8 @@ extension L10n {
         public static var archived: String { L10n.string("chats.archived", "Chat archived") }
         /// Archived chats
         public static var archivedChats: String { L10n.string("chats.archivedChats", "Archived chats") }
-        /// Create a free account to send photos and files
-        public static var attachLockedGuest: String { L10n.string("chats.attachLockedGuest", "Create a free account to send photos and files") }
+        /// Sign up to send voice messages and files
+        public static var attachLockedGuest: String { L10n.string("chats.attachLockedGuest", "Sign up to send voice messages and files") }
         /// Attached: {file}
         public static func attachedFile(file: String) -> String { L10n.format("chats.attachedFile", "Attached: %1$@", [L10n.Arg.string(file)]) }
         /// Photos and videos are prepared and end-to-end encrypted on this device.
@@ -1957,6 +1957,8 @@ extension L10n {
         public static func metAtViewProfile(place: String) -> String { L10n.format("chats.metAtViewProfile", "Met at %1$@ · View profile", [L10n.Arg.string(place)]) }
         /// Only if you really have. {name} gets a request to confirm. Once they do, you’re connected and see each other’s private profiles.
         public static func metBody(name: String) -> String { L10n.format("chats.metBody", "Only if you really have. %1$@ gets a request to confirm. Once they do, you’re connected and see each other’s private profiles.", [L10n.Arg.string(name)]) }
+        /// {name} says you’ve met in person. Confirm if you have.
+        public static func metIncoming(name: String) -> String { L10n.format("chats.metIncoming", "%1$@ says you’ve met in person. Confirm if you have.", [L10n.Arg.string(name)]) }
         /// Request sent. Waiting for {name} to confirm.
         public static func metRequestSent(name: String) -> String { L10n.format("chats.metRequestSent", "Request sent. Waiting for %1$@ to confirm.", [L10n.Arg.string(name)]) }
         /// Met {name} in person?
@@ -6794,6 +6796,8 @@ extension L10n {
         public static var changeEmailShort: String { L10n.string("onboarding.changeEmailShort", "Change email") }
         /// Choose an available username.
         public static var chooseAvailableUsername: String { L10n.string("onboarding.chooseAvailableUsername", "Choose an available username.") }
+        /// Confirm password
+        public static var confirmPassword: String { L10n.string("onboarding.confirmPassword", "Confirm password") }
         /// Connect with {username}
         public static func connectWith(username: String) -> String { L10n.format("onboarding.connectWith", "Connect with %1$@", [L10n.Arg.string(username)]) }
         /// Connections and sharing
@@ -6910,6 +6914,14 @@ extension L10n {
         public static var passkeyAdded: String { L10n.string("onboarding.passkeyAdded", "Passkey added. You can log in with it now.") }
         /// Password
         public static var password: String { L10n.string("onboarding.password", "Password") }
+        /// This password is too common. Try a unique passphrase.
+        public static var passwordStrengthCommon: String { L10n.string("onboarding.passwordStrengthCommon", "This password is too common. Try a unique passphrase.") }
+        /// This password is too long.
+        public static var passwordStrengthLong: String { L10n.string("onboarding.passwordStrengthLong", "This password is too long.") }
+        /// Meets password requirements.
+        public static var passwordStrengthReady: String { L10n.string("onboarding.passwordStrengthReady", "Meets password requirements.") }
+        /// Use at least 12 characters.
+        public static var passwordStrengthShort: String { L10n.string("onboarding.passwordStrengthShort", "Use at least 12 characters.") }
         /// The passwords don’t match.
         public static var passwordsDontMatch: String { L10n.string("onboarding.passwordsDontMatch", "The passwords don’t match.") }
         /// Recover account

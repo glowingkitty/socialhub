@@ -88,7 +88,8 @@ import NewGroupDialog from "#lib/components/NewGroupDialog";
 import GroupInfo from "#lib/components/GroupInfo";
 import GroupChatTop from "#lib/components/GroupChatTop";
 import LinkChatTop from "#lib/components/LinkChatTop";
-import { markMetAsked, metAsked } from "#lib/link-chats";
+import { askedToMeet, incomingMetRequest } from "#lib/link-chats";
+import { pollSocial } from "#lib/social";
 import { useGuestAccount } from "#lib/backend/guest";
 import { GroupInviteDialog } from "#lib/components/GroupInviteLink";
 import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, isGroupAdmin, recentGroupCandidates, systemText } from "#lib/group-chats";
@@ -99,6 +100,7 @@ import { shareLinkPreview } from "#lib/link-preview";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
 import { makeDocumentPreview } from "#lib/document-preview";
 import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
+import { transcribeHere } from "#lib/voice-transcripts";
 import ChatFiles from "#lib/components/ChatFiles";
 import ChatCallButton from "#lib/components/ChatCallButton";
 import ChatInfo from "#lib/components/ChatInfo";
@@ -168,6 +170,7 @@ export default function ChatsPage({
   useStore();
   useLanguage();
   const guestAccount = useGuestAccount();
+  const signupForFiles = guestAccount ? () => guestAccount("signup", { reason: t("chats.attachLockedGuest") }) : undefined;
   const pinDescriptionId = useId();
   const [showLatest, setShowLatest] = useState(false);
   const [joinedCommunities, setJoinedCommunities] = useState<{ id: string; title: string }[]>([]);
@@ -544,6 +547,7 @@ export default function ChatsPage({
 
   async function sendItems(caption: string, media: File[], prepared: PreparedChatMedia[] | undefined, fileItems: PreparedChatFile[], expiry?: ChatMediaPolicy, replyTo?: string) {
     if (!selected) return;
+    if (signupForFiles) { signupForFiles(); return; }
     const chat = selected;
     // The bubble appears at once (square placeholders), then takes the real shapes.
     const ready = !media.length || prepared?.length === media.length;
@@ -628,6 +632,10 @@ export default function ChatsPage({
       sendingMedia.delete(pendingId);
       chat.messages = chat.messages.filter((m) => m.id !== pendingId || !m.upload);
       await remoteChats.read(chat.id);
+      const sent = chat.messages.find((message) => message.id === id);
+      if (sent && !job.expiry) job.items.forEach((item, index) => {
+        if (item.kind === "audio") void transcribeHere(chat, sent, index, item.file);
+      });
     } catch (error) {
       if (job.controller.signal.aborted) return;
       patch({ phase: "failed", done: 0, total: 0, error: (error as Error).message });
@@ -1469,18 +1477,24 @@ export default function ChatsPage({
                 </p>}
                 {meetingLine && <p className="sc-chatspage system-line" data-system="meeting">{meetingLine}</p>}
                 {/* A chat that started through a profile link (docs/specs/profile-links.md). */}
-                {!isGroup(selected) && selected.link === "received" && selected.personIds[0]
-                  && !demo.people.some(({ id, connected }) => id === selected!.personIds[0] && connected) ? (
-                  <LinkChatTop side="owner" name={selected.title} asked={!!metAsked.of[selected.personIds[0]]}
-                    onMet={async () => {
-                      const id = selected!.personIds[0];
-                      await backend().profileLinks?.met(id);
-                      markMetAsked(id);
-                      notify(t("chats.metRequestSent", { name: selected!.title.split(" ")[0] }));
-                    }} />
-                ) : !isGroup(selected) && selected.link === "sent" && guestAccount ? (
-                  <LinkChatTop side="guest" onSignup={() => guestAccount("signup")} />
-                ) : null}
+                {!isGroup(selected) && selected.link && !selected.met && selected.personIds[0] ? (() => {
+                  const peer = selected.personIds[0];
+                  const incoming = incomingMetRequest(peer);
+                  if (incoming && backend().connectionCodes) {
+                    const connections = backend().connectionCodes!;
+                    return <LinkChatTop side="accept" name={selected.title}
+                      onMet={() => connections.accept(incoming.id)} />;
+                  }
+                  if (selected.link === "received") return (
+                    <LinkChatTop side="owner" name={selected.title} asked={askedToMeet(peer)}
+                      onMet={async () => {
+                        await backend().profileLinks?.met(peer);
+                        await pollSocial();
+                        notify(t("chats.metRequestSent", { name: selected.title.split(" ")[0] }));
+                      }} />
+                  );
+                  return guestAccount ? <LinkChatTop side="guest" onSignup={() => guestAccount("signup")} /> : null;
+                })() : null}
                 {isGroup(selected) && isGroupAdmin(selected) ? (
                   <GroupChatTop members={selected.personIds.length + 1} requests={selected.group?.joinRequests ?? []}
                     onInvite={() => { state.groupInvite = true; }}
@@ -1668,6 +1682,7 @@ export default function ChatsPage({
                   onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
                   mediaSettings={{ canExpire: !remoteChats || !!remoteChats.messageAction }}
                   prepareMedia={(file, progress) => prepareChatMedia([file], progress).then(([item]) => item)}
+                  onLockedAttachment={signupForFiles}
                   attachLockedReason={REAL_BACKEND && !(backend().canAttachFiles?.() ?? true) ? t("chats.attachLockedGuest") : undefined}
                   // i18n-ignore: the message text of a demo sticker is content (what previews show), like a sent message
                   onSticker={(sticker) => (remoteChats?.sendSticker ? void sendSticker(sticker) : send(`Sticker: ${sticker.alt}`, sticker))}></MessageComposer>}

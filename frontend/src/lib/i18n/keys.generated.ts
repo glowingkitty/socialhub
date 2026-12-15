@@ -971,6 +971,7 @@ export interface MessageParams {
   "chats.metAtTitle": { "place": string | number };
   "chats.metAtViewProfile": { "place": string | number };
   "chats.metBody": { "name": string | number };
+  "chats.metIncoming": { "name": string | number };
   "chats.metRequestSent": { "name": string | number };
   "chats.metTitle": { "name": string | number };
   "chats.micTurnedOff": undefined;
@@ -3395,6 +3396,7 @@ export interface MessageParams {
   "onboarding.changeEmail": undefined;
   "onboarding.changeEmailShort": undefined;
   "onboarding.chooseAvailableUsername": undefined;
+  "onboarding.confirmPassword": undefined;
   "onboarding.connectWith": { "username": string | number };
   "onboarding.connectionsTitle": undefined;
   "onboarding.contacts": undefined;
@@ -3453,6 +3455,10 @@ export interface MessageParams {
   "onboarding.pairingOpenFailed": undefined;
   "onboarding.passkeyAdded": undefined;
   "onboarding.password": undefined;
+  "onboarding.passwordStrengthCommon": undefined;
+  "onboarding.passwordStrengthLong": undefined;
+  "onboarding.passwordStrengthReady": undefined;
+  "onboarding.passwordStrengthShort": undefined;
   "onboarding.passwordsDontMatch": undefined;
   "onboarding.recoverAccount": undefined;
   "onboarding.recoverCodeSent": { "email": string | number };

@@ -1825,6 +1825,14 @@ impl<T: Transport> Client<T> {
                         self.persist()?;
                         bail!("media_open_changed");
                     }
+                    // Recheck the target before retrying against a newer sequence. The
+                    // competing event may already have supplied the transcript.
+                    if pending["body"]["control"]["kind"] == "voice_transcript" {
+                        self.state["groups"][&chat_id] = pending["next_state"].clone();
+                        self.state["outbox"] = Value::Null;
+                        self.persist()?;
+                        bail!("voice_transcript_changed");
+                    }
                     let info = self.get(&format!("/chats/{chat_id}"))?;
                     let message = &pending["request"]["packet"]["message"];
                     let expected_epoch = if pending["request"]["epoch"].is_null() {
@@ -2613,6 +2621,15 @@ impl<T: Transport> Client<T> {
         mut body: Value,
         hints: Value,
     ) -> Result<Value> {
+        ensure!(
+            !self.is_anonymous()
+                || (body["attachment"].is_null()
+                    && body["media"].is_null()
+                    && ["media", "still", "anim"]
+                        .iter()
+                        .all(|part| body["sticker"][part].is_null())),
+            "account_required"
+        );
         let chosen = self.next_message_id.take();
         if !self.state["outbox"].is_null() || !self.state["outbox_held"].is_null() {
             // A message that failed on the way (offline, a lost response) is still waiting:
@@ -2658,6 +2675,15 @@ impl<T: Transport> Client<T> {
                 target["media_expiry"]["status"] == "unopened",
                 "media_open_unavailable"
             );
+        }
+        if body["control"]["kind"] == "voice_transcript" {
+            ensure!(
+                synced["sequence"] == info["sequence"],
+                "voice_transcript_changed"
+            );
+            if let Some(transcript) = self.check_transcript_target(chat_id, &body)? {
+                return Ok(json!({"transcript": transcript, "duplicate": true}));
+            }
         }
         self.remember_chat_roles(chat_id, &info);
         let id = chosen.unwrap_or_else(uid);

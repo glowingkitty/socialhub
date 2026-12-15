@@ -1,3 +1,4 @@
+import { askedToMeet } from "./link-chats";
 /**
  * Media sync on the web (docs/specs/media-sync.md): the browser registers itself as a non-native
  * device, learns whether the account has a native app, keeps the auto-download settings of this
@@ -164,7 +165,7 @@ export function chatKnown(chat: Conversation): boolean {
   if (chat.request) return false;
   if (isGroup(chat) || !chat.link) return true;
   const id = chat.personIds[0];
-  return demo.people.some((person) => person.id === id && person.connected);
+  return chat.met === true || askedToMeet(id) || demo.people.some((person) => person.id === id && person.connected);
 }
 
 const itemKey = (chat: string, message: string, index: number) => `${chat}/${message}/${index}`;

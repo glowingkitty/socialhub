@@ -6,6 +6,7 @@
  * SecuritySheets.swift (copy in SecurityCopy, apple/SocialHubKit/Sources/SocialHubKit/LiveSecurity.swift).
  */
 import { useEffect, useState, type FormEvent } from "react";
+import PasswordStrength, { passwordProblem } from "./PasswordStrength";
 import Modal from "#lib/Modal";
 import { notify } from "#lib/demo";
 import { useStore } from "#lib/store";
@@ -80,6 +81,7 @@ export function securityError(error: unknown): string {
   if (text.includes("passkey_cancelled")) return t("settings.errorPasskeyCancelled");
   if (text.includes("too_many_attempts")) return t("settings.errorTooManyAttempts");
   if (text.includes("reauthentication_required")) return t("settings.errorConfirmFirst");
+  if (text.includes("password_too_common")) return t("onboarding.passwordStrengthCommon");
   if (text.includes("password_too_short")) return COPY.passwordTooShort;
   if (text.includes("current_device")) return t("settings.errorCurrentDevice");
   if (text.includes("invalid_pin")) return t("settings.errorPin");
@@ -330,13 +332,16 @@ function PasswordDialog({ onSave, onClose }: { onSave: (password: string) => voi
       <h2>{COPY.changePassword}</h2>
       <form noValidate onSubmit={(event) => {
         event.preventDefault();
-        if (password.length < 12) return setError(COPY.passwordTooShort);
         if (password !== repeat) return setError(COPY.passwordsDiffer);
-        onSave(password);
+        void passwordProblem(password).then((problem) => {
+          if (problem) setError(problem);
+          else onSave(password);
+        }, () => setError(t("errors.serverUnreachable")));
       }}>
         <label className="privacy-field"><span>{COPY.newPassword}</span>
           <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.currentTarget.value)} /></label>
-        <label className="privacy-field"><span>{COPY.repeatPassword}</span>
+        <PasswordStrength password={password} />
+        <label className="privacy-field"><span>{t("onboarding.confirmPassword")}</span>
           <input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.currentTarget.value)} /></label>
         {error ? <p className="privacy-error" role="alert">{error}</p> : null}
         <div className="privacy-actions">

@@ -87,7 +87,8 @@ export async function startSignUp(page: Page, a: Account) {
   const code = await requestCode(page, form, a.email);
   await form.getByLabel('Code from the email').fill(code);
   await form.getByLabel('Username').fill(a.username);
-  await form.getByLabel('Password').fill(a.password);
+  await form.getByLabel('Password', { exact: true }).fill(a.password);
+  await form.getByLabel('Confirm password', { exact: true }).fill(a.password);
   await form.getByRole('button', { name: 'Create account' }).click();
   await signedIn(page, a);
 }

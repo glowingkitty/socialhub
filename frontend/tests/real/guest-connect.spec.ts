@@ -33,7 +33,8 @@ test("signup checks the chosen username globally and suggests free ones @phone",
   await suggestions.first().click();
   await expect(username).toHaveValue(suggestion);
   await expect(form.getByText(`${suggestion} is available.`)).toBeVisible({ timeout: 15000 });
-  await form.getByLabel("Password").fill(PASSWORD);
+  await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await form.getByLabel('Confirm password', { exact: true }).fill(PASSWORD);
   await form.getByRole("button", { name: "Create account" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-signed-in", suggestion, { timeout: 30000 });
   // The name from the guest phase is kept in step 1.

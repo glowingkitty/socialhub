@@ -2178,6 +2178,9 @@ async fn attachment_upload(
     body: Body,
 ) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
     opaque_id(&id)?;
     let mut tx = s.pool.begin().await?;
     let o: Attachment = sqlx::query_as("SELECT * FROM attachments WHERE id=$1 AND owner_id=$2")
