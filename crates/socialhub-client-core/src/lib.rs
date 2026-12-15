@@ -495,7 +495,9 @@ impl<T: Transport> Client<T> {
                 if let Some(chat) = value.as_array_mut() {
                     let before = chat.len();
                     chat.retain(|message| !message_summaries::is_retired_summary(message));
-                    if chat.len() != before { c.history_indexes.remove(id); }
+                    if chat.len() != before {
+                        c.history_indexes.remove(id);
+                    }
                 }
             }
         }

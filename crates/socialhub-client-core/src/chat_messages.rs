@@ -558,6 +558,9 @@ impl<T: Transport> Client<T> {
                     return Ok(None);
                 }
                 let original = event(offset)?;
+                if crate::message_summaries::is_retired_summary(&original) {
+                    return Ok(None);
+                }
                 let id = original["id"].as_str().context("invalid_message")?;
                 if pinned && !index.pin_targets.contains(id) {
                     return Ok(None);

@@ -150,3 +150,16 @@ opens the same choices:
   messages and photo previews (thumb and feed sizes). Full-size photos, videos, voice messages and
   files open transiently: a browser can be cleared, so it never holds the only copy. Settings says
   so and recommends the app or a backup.
+
+
+For long conversations, journal v3 seals event pages of up to 40 records. The authenticated
+directory maps message IDs and sequences to their positions and indexes controls and call
+and summary companions. The browser stores each ciphertext slot in IndexedDB. Apple stores
+it as a SQLite row under its integer primary key. Both publish the directory and all slots
+atomically. Existing v1 and v2 journals open normally and move to v3 on a successful write
+when a conversation exceeds 80 events. App versions lacking v3 support cannot reopen a v3 journal.
+
+Chat readers open the directory independently of the network worker, request ciphertext slots
+as needed and retain up to four decoded event pages. Full device restore, backup and sync use
+the writer. The browser also caches eligible display pages under the device key and invalidates
+them on journal revision or account changes.
