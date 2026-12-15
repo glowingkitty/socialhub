@@ -1,3 +1,4 @@
+import { measureChatOpen } from "../fixtures/chat-open-metrics";
 import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { seedLongChat } from "../fixtures/long-chat.mjs";
@@ -21,27 +22,7 @@ test("10k cached fixture messages open promptly and older pages preserve the rea
   }
   // Measure from the actual click through the first painted frame containing the newest message.
   // Both timestamps use the page clock, excluding the Playwright transport and locator wait.
-  const measurement = await opener.evaluate(async button => {
-    const start = performance.now();
-    (button as HTMLElement).click();
-    let row: HTMLElement | null;
-    do {
-      await new Promise(requestAnimationFrame);
-      row = document.querySelector<HTMLElement>('[data-message-id="long-9999"]');
-      const list = row?.closest('[role="log"]');
-      if (row && list) {
-        const bounds = list.getBoundingClientRect();
-        const rect = row.getBoundingClientRect();
-        if (rect.height && rect.top < bounds.bottom && rect.bottom > bounds.top) break;
-      }
-    } while (performance.now() - start < 120_000);
-    if (!row) throw new Error("Newest message did not mount");
-    const rect = row.getBoundingClientRect();
-    const bounds = row.closest('[role="log"]')!.getBoundingClientRect();
-    if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) throw new Error("Newest message outside chat viewport");
-    await new Promise(requestAnimationFrame);
-    return { firstVisibleMs: performance.now() - start, mountedRows: document.querySelectorAll("[data-message-id]").length };
-  });
+  const measurement = await measureChatOpen(opener);
   if (profilePath) {
     const { profile } = await cdp.send("Profiler.stop");
     await writeFile(profilePath, JSON.stringify(profile));
@@ -50,7 +31,7 @@ test("10k cached fixture messages open promptly and older pages preserve the rea
   const after = await cdp.send("Runtime.getHeapUsage");
   console.log("10k chat open", JSON.stringify({ ...measurement, jsHeapBeforeMiB: before.usedSize / 1048576,
     jsHeapOpenMiB: after.usedSize / 1048576, jsHeapDeltaMiB: (after.usedSize - before.usedSize) / 1048576 }));
-  if (process.env.SOCIALHUB_EXPORT_PROOF) await page.screenshot({ path: info.outputPath("long-chat-bottom.png") });
+  if (process.env.SOCIALHUB_EXPORT_PROOF) await page.screenshot({ animations: "disabled", path: info.outputPath("long-chat-bottom.png") });
   expect(measurement.mountedRows).toBeLessThanOrEqual(64);
   expect.soft(measurement.firstVisibleMs).toBeLessThan(200);
 

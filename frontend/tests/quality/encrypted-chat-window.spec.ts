@@ -1,3 +1,4 @@
+import { measureChatOpen } from "../fixtures/chat-open-metrics";
 import { expect, test, type Browser } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -85,24 +86,11 @@ test("opens a 10k mixed encrypted device journal with the API offline", async ({
   await expect(opener).toBeVisible({ timeout: 45_000 });
   await expect(page.locator("html[data-signed-in]")).toHaveCount(1, { timeout: 45_000 });
   const memoryBefore = await rendererMiB(browser);
-  const measured = await opener.evaluate(async button => {
-    const start = performance.now();
-    (button as HTMLElement).click();
-    for (;;) {
-      await new Promise(requestAnimationFrame);
-      const row = document.querySelector<HTMLElement>('[data-message-id="long-9999"]');
-      const list = row?.closest('[role="log"]')?.getBoundingClientRect();
-      const bounds = row?.getBoundingClientRect();
-      if (list && bounds?.height && bounds.top < list.bottom && bounds.bottom > list.top) break;
-      if (performance.now() - start > 100_000) throw new Error("Newest encrypted message did not reach the viewport");
-    }
-    await new Promise(requestAnimationFrame);
-    return { firstVisibleMs: performance.now() - start, mountedRows: document.querySelectorAll("[data-message-id]").length };
-  });
+  const measured = await measureChatOpen(opener);
   const memoryOpen = await rendererMiB(browser);
   console.log("10k encrypted journal", JSON.stringify({ ...measured, rendererPssBeforeMiB: memoryBefore,
     rendererPssOpenMiB: memoryOpen, rendererPssDeltaMiB: memoryOpen - memoryBefore }));
-  await page.screenshot({ path: info.outputPath("encrypted-chat-bottom.png") });
+  await page.screenshot({ animations: "disabled", path: info.outputPath("encrypted-chat-bottom.png") });
   expect(measured.mountedRows).toBeLessThanOrEqual(64);
   expect(measured.firstVisibleMs).toBeLessThan(200);
 });
