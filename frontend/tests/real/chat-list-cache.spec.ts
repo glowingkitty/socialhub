@@ -187,6 +187,7 @@ test('the recovery key recommendation appears once after three sent messages @ph
   try {
     await page.addInitScript(() => localStorage.setItem("socialhub-test-protect-card", "1"));
     await signUp(desktop, a);
+    await logIn(page, a);
     await connectByQr(desktop, friend, friendName);
     await friend.goto('/#chats');
     await friend.getByRole('button', { name: 'Start a new chat' }).click();
@@ -194,9 +195,11 @@ test('the recovery key recommendation appears once after three sent messages @ph
     await friend.getByRole('textbox', { name: 'Message', exact: true }).fill('Hello there');
     await friend.getByRole('button', { name: 'Send', exact: true }).click();
 
-    await logIn(page, a);
     await reloadChats(page, a);
     await row(page, friendName).click();
+    const conversation = page.getByRole('log', { name: 'Messages' });
+    await expect(conversation.getByText('Hello there', { exact: true })).toBeVisible();
+    await expect(conversation.getByText(/^This device is being added/)).toHaveCount(0);
     const card = page.getByRole('region', { name: 'Protect your chat history' });
     const composer = page.getByRole('textbox', { name: 'Message', exact: true });
     const send = page.getByRole('button', { name: 'Send', exact: true });
@@ -205,7 +208,7 @@ test('the recovery key recommendation appears once after three sent messages @ph
       await expect(card).toHaveCount(0);
       await composer.fill(text);
       await send.click();
-      await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
+      await expect(friend.getByRole("log", { name: "Messages" }).getByText(text, { exact: true })).toBeVisible();
     }
     await expect(card).toBeVisible();
     captions.endStep('After three sent messages, SocialHub recommends a recovery key in the chat.');
