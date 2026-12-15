@@ -8,6 +8,8 @@ import sys
 
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
+        "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
+        "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
         "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
         "ImageCropGestureUITests/testPinchInsideProfileSheetChangesZoomWithoutMovingTheStage",
         "PostComposerUITests/testOpeningPostsFromChatsRendersTheComposerToolbar",
@@ -54,6 +56,8 @@ EARLY_UI_TESTS = {
         "ChatMediaUITests/testMessageActionsReplyPinAndScreenshot",
     ],
     "SocialHubMacUITests": [
+        "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
+        "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
         "WideShellControlsUITests/testReselectingTabClosesItsPaneAndPreservesTheBorrowedChat",
         "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
         "SpotlightSettingsUITests/testSpotlightSettingOnMac",

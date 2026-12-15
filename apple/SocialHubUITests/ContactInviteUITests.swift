@@ -1,0 +1,84 @@
+// Imported-contact invite chooser and recipient consent on iPhone, iPad and Mac.
+// Web counterparts: frontend/tests/real/contact-invites.spec.ts and frontend/scripts/apple-reference.mjs.
+import XCTest
+#if os(iOS)
+import UIKit
+#endif
+
+final class ContactInviteUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private var device: String {
+        #if os(macOS)
+        "mac"
+        #else
+        UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+        #endif
+    }
+
+    private func launch(extra: [String]) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light",
+                               "-SHSection", "people", "-SHSeed", "apple-reference", "-SHNoLocation"] + extra
+        app.launch()
+        return app
+    }
+
+    private func waitFor(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "Missing \(element)", file: file, line: line)
+    }
+
+    private func press(_ element: XCUIElement) {
+        waitFor(element)
+        #if os(macOS)
+        element.click()
+        #else
+        element.tap()
+        #endif
+    }
+
+    private func snapshot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func testImportedContactOffersWhatsAppSignalSMSAndShare() {
+        let app = launch(extra: ["-SHDeviceContactsFixture"])
+        press(app.buttons["add-fab"])
+        let entry = app.buttons["signal-open"]
+        press(entry)
+        press(app.buttons["Contacts"])
+        press(app.buttons["Read contacts"])
+        let contact = app.buttons["signal-contact-fixture-juniper"]
+        press(contact)
+        press(app.buttons["signal-save"])
+        waitFor(app.staticTexts["1 contact imported."])
+        press(app.buttons["Done"])
+        let card = app.buttons["View Juniper Vale's profile"].firstMatch
+        press(card)
+        let invite = app.buttons["profile-invite"]
+        press(invite)
+        for channel in ["whatsapp", "signal", "sms", "share"] {
+            waitFor(app.buttons["contact-invite-" + channel])
+        }
+        snapshot(app, "\(device)-light-contact-invite-chooser")
+    }
+
+    func testContactInviteConsentAndConnectedStates() {
+        let app = launch(extra: ["-SHContactInvitePreview", "consent"])
+        let connect = app.buttons["invite-connect"]
+        waitFor(connect)
+        waitFor(app.staticTexts["Marco invited you to SocialHub"])
+        XCTAssertTrue(app.buttons["invite-cancel"].isEnabled)
+        snapshot(app, "\(device)-light-contact-invite-consent")
+        press(connect)
+        waitFor(app.staticTexts["You’re connected"])
+        snapshot(app, "\(device)-light-contact-invite-connected")
+        press(app.buttons["invite-done"])
+        XCTAssertTrue(app.descendants(matching: .any)["invite-sheet"].firstMatch.waitForNonExistence(timeout: 3))
+    }
+}
