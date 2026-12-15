@@ -22,7 +22,7 @@ test("co-located events open in chronological order while the map stays mounted"
   for (let i = 0; i < 3; i++) {
     const zoom = page.getByRole("button", { name: "Zoom in", exact: true });
     if (await zoom.getAttribute("aria-disabled") === "true") break;
-    await zoom.click();
+    await zoom.click({ timeout: 8000 });
   }
   await expect(page.locator(".community-stacked-pin")).toBeVisible();
   await cluster.click();

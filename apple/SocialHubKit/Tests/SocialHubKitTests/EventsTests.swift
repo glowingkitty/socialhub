@@ -80,6 +80,9 @@ final class EventsTests: XCTestCase {
         ]
         let zoomedOut = MapClustering.viewport(center: point, zoom: 12, width: 402, height: 874)
         let closest = MapClustering.viewport(center: point, zoom: 19, width: 402, height: 874)
+        let fit = MapClustering.fit([point, point], width: 390, height: 844,
+                                    padding: ClusterPadding(top: 150, left: 60, bottom: 170, right: 130))
+        XCTAssertEqual(fit.center, point)
         let clusters = MapClustering.clusters(points, viewport: zoomedOut)
         XCTAssertEqual(clusters.count, 1)
         XCTAssertEqual(clusters.first?.count, 3)

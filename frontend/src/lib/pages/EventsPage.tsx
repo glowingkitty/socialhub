@@ -227,6 +227,9 @@ export default function EventsPage({
             <article
               className={["sc-eventspage", "detail"].filter(Boolean).join(" ")}
             >
+              {!selected.parentEventId && <div className="sc-eventspage compact-location">
+                <CommunityMap kind="event" items={[selected]} selectedId={selected.id} onSelect={select} />
+              </div>}
               <button
                 onClick={() => select("")}
                 aria-label={t("events.backTo", { label: backLabel })}
