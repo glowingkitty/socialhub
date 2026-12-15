@@ -58,33 +58,19 @@ test("shared Space pins filter the regular Spaces list", async ({ page }) => {
 
 test("shared People pins filter the regular People cards", async ({ page }) => {
   await page.route("https://tile.openstreetmap.org/**", route => route.abort());
-  await page.goto("/#events");
-  await page.evaluate(async () => {
-    const storePath = "/src/lib/demo.ts";
-    const { demo, saveDemo } = await import(storePath);
-    const contact = (id: string, name: string, meetingPlace: object) => ({
-      id, name, meetingPlace, email: "", phone: "", notes: "",
-    });
-    const studio = { name: "Repair Studio", city: "Berlin", latitude: 52.5132, longitude: 13.4537, source: "search" };
-    demo.people = [];
-    demo.contacts = [
-      contact("local-ada", "Ada", studio),
-      contact("local-robin", "Robin", studio),
-      contact("far-lee", "Lee", { name: "Hamburg Workshop", city: "Hamburg", latitude: 53.55, longitude: 9.99, source: "search" }),
-    ];
+  await page.addInitScript(() => {
     localStorage.setItem("socialhub.peopleMapLayers", JSON.stringify({ home: false, met: true, current: false }));
-    saveDemo();
   });
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "People", exact: true }).click();
+  await page.goto("/#people");
   await page.getByRole("button", { name: "Show map", exact: true }).click();
   await page.getByRole("button", { name: "2 people here. View people", exact: true }).click();
   const list = page.locator(".section-body[data-section=people]");
-  const clear = list.getByRole("button", { name: "Remove location filter: Repair Studio" });
+  const clear = list.getByRole("button", { name: "Remove location filter: xHain Hack & Makespace" });
   await expect(clear).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(list.locator("[data-person-id]")).toHaveCount(2);
-  await expect(list).toContainText("Ada");
-  await expect(list).toContainText("Robin");
+  await expect(list.locator('[data-person-id="marco"]')).toBeVisible();
+  await expect(list.locator('[data-person-id="christopher"]')).toBeVisible();
   await clear.click();
-  await expect(list.locator('[data-person-id="contact:far-lee"]')).toBeVisible();
+  await expect(list.locator('[data-person-id="lena"]')).toBeVisible();
 });
