@@ -269,23 +269,24 @@ pub unsafe extern "C" fn sh_share_stage_file(args: *const c_char) -> *mut c_char
         client.device_id = socialhub_client_core::text(&args["identity"]["device_id"])?.to_owned();
         let source = Path::new(socialhub_client_core::text(&args["source"])?);
         let directory = Path::new(socialhub_client_core::text(&args["directory"])?);
-        let mut input = std::fs::File::open(source)?;
+        let stage = socialhub_client_core::media::ShareFileStage {
+            chat: socialhub_client_core::text(&args["chat"])?,
+            filename: socialhub_client_core::text(&args["filename"])?,
+            mime: socialhub_client_core::text(&args["mime"])?,
+            directory,
+            expiry: args["identity"]["expiry"][socialhub_client_core::text(&args["chat"])?]
+                .as_u64(),
+        };
+        let input = std::fs::File::open(source)?;
         let limit = socialhub_client_core::media_meta::files::MAX_DOCUMENT_BYTES;
-        anyhow::ensure!(input.metadata()?.len() <= limit, "share_file_requires_app");
+        if input.metadata()?.len() > limit {
+            let mut reader = socialhub_client_core::native::FileSource::open(source)?;
+            return client.stage_large_share_file(&stage, &mut reader);
+        }
         use std::io::Read as _;
         let mut bytes = Vec::new();
-        input.by_ref().take(limit + 1).read_to_end(&mut bytes)?;
-        let chat = socialhub_client_core::text(&args["chat"])?;
-        let filename = socialhub_client_core::text(&args["filename"])?;
-        let mime = socialhub_client_core::text(&args["mime"])?;
-        let result = client.stage_share_file(
-            chat,
-            filename,
-            mime,
-            &bytes,
-            directory,
-            args["identity"]["expiry"][chat].as_u64(),
-        );
+        input.take(limit + 1).read_to_end(&mut bytes)?;
+        let result = client.stage_share_file(&stage, &bytes);
         bytes.fill(0);
         result
     })

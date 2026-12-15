@@ -123,6 +123,12 @@ pub fn is_document(filename: &str, mime: &str, bytes: &[u8]) -> bool {
 
 pub const MAX_DOCUMENT_BYTES: u64 = 10 * 1024 * 1024;
 
+/// A short prefix is enough to rule out most opaque files. ZIP files may carry an office
+/// document whose identifying entries are near the end, so always defer them to the cleaner.
+pub fn may_have_file_metadata(head: &[u8]) -> bool {
+    head.starts_with(b"PK\x03\x04") || clean_known(head).1.is_some()
+}
+
 fn clean_known(b: &[u8]) -> (&'static str, Option<Result<Vec<u8>>>) {
     if let Some(k) = kind(b) {
         // Only the ISO and QuickTime brands of video and sound: other `ftyp` files (camera raw

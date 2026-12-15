@@ -143,7 +143,8 @@ struct ShareComposer: View {
         guard let link = share.url else { return }
         let zone = TimeZone.current
         let cleanAddress = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        let place = online ? nil : point ?? EventPlace(address: cleanAddress, visibility: eventAudience == .everyone ? .attendees : nil)
+        var place = online ? nil : point ?? EventPlace(address: cleanAddress)
+        place?.visibility = eventAudience == .everyone ? .attendees : nil
         let body = EventBody(title: title.trimmingCharacters(in: .whitespacesAndNewlines), text: details,
                              startsAt: ItemDates.rfc3339(start, timeZone: zone), endsAt: ItemDates.rfc3339(end, timeZone: zone),
                              timezone: zone.identifier, place: place, online: online ? ItemLink(url: link.absoluteString) : nil,

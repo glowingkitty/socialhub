@@ -146,6 +146,9 @@ enum ShareItemLoader {
         let target = folder.appendingPathComponent(path)
         try? FileManager.default.removeItem(at: target)
         try FileManager.default.copyItem(at: url, to: target)
+        #if os(iOS)
+        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: target.path)
+        #endif
         return .file(name: name, typeIdentifiers: identifiers, byteCount: size, path: path)
     }
 }

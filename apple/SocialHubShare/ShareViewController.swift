@@ -140,7 +140,7 @@ final class ShareViewController: PlatformViewController {
         var uploads: [JSONValue] = []
         if let identity, case let .chats(ids, _, _) = destination,
            !request.share.files.isEmpty,
-           request.share.files.allSatisfy({ $0.kind != .image && $0.kind != .video && $0.byteCount <= ChatFilesLogic.maxDocumentBytes }) {
+           request.share.files.allSatisfy({ $0.kind != .image && $0.kind != .video && $0.byteCount <= ChatFilesLogic.maxBytes }) {
             var staged: [String: [JSONValue]] = [:]
             do {
                 for recipient in ids {

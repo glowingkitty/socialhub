@@ -14,6 +14,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Largest plaintext file (matches the server's `MAX_PLAINTEXT`).
 pub const MAX_SIZE: u64 = 2 * 1024 * 1024 * 1024;
+#[cfg(all(unix, not(target_arch = "wasm32"), not(target_os = "watchos")))]
+pub struct ShareFileStage<'a> {
+    pub chat: &'a str,
+    pub filename: &'a str,
+    pub mime: &'a str,
+    pub directory: &'a std::path::Path,
+    pub expiry: Option<u64>,
+}
+
 /// Previews/thumbnails are a single chunk so they arrive first and fast.
 pub const MAX_PREVIEW: u64 = CHUNK_SIZE as u64;
 /// Feed-size photo variant (≈1280 px).
@@ -578,23 +587,46 @@ impl<T: Transport> Client<T> {
     /// One extension-sized file is cleaned and sealed on disk before handing file-backed
     /// HTTP uploads to the platform. This client has no MLS state and never sends messages.
     #[cfg(all(unix, not(target_arch = "wasm32"), not(target_os = "watchos")))]
-    pub fn stage_share_file(
-        &mut self,
-        chat: &str,
-        filename: &str,
-        mime: &str,
-        bytes: &[u8],
-        directory: &std::path::Path,
-        expiry: Option<u64>,
-    ) -> Result<Value> {
-        use std::{fs::OpenOptions, io::Write as _, os::unix::fs::OpenOptionsExt as _};
+    pub fn stage_share_file(&mut self, stage: &ShareFileStage<'_>, bytes: &[u8]) -> Result<Value> {
         ensure!(
             !bytes.is_empty() && bytes.len() as u64 <= crate::media_meta::files::MAX_DOCUMENT_BYTES,
             "share_file_requires_app"
         );
-        let clean = crate::media_meta::clean_file(bytes);
-        let mut source = MemorySource(&clean.bytes);
-        let manifest = self.prepare_media(&mut source, "chat_file", Some(chat), Some(filename))?;
+        let clean = Zeroizing::new(crate::media_meta::clean_file(bytes).bytes);
+        self.stage_share_source(stage, &mut MemorySource(&clean))
+    }
+
+    /// Larger opaque files stream directly from disk. Formats whose metadata may need a
+    /// whole-file rewrite use the containing app's existing preparation and upload queue.
+    #[cfg(all(unix, not(target_arch = "wasm32"), not(target_os = "watchos")))]
+    pub fn stage_large_share_file(
+        &mut self,
+        stage: &ShareFileStage<'_>,
+        source: &mut dyn ChunkSource,
+    ) -> Result<Value> {
+        ensure!(
+            source.size() <= crate::MAX_CHAT_FILE,
+            "share_file_requires_app"
+        );
+        let mut head = Vec::new();
+        source.read_chunk(0, &mut head)?;
+        ensure!(
+            !crate::media_meta::files::is_document(stage.filename, stage.mime, &head)
+                && !crate::media_meta::files::may_have_file_metadata(&head[..head.len().min(64)]),
+            "share_file_requires_app"
+        );
+        self.stage_share_source(stage, source)
+    }
+
+    #[cfg(all(unix, not(target_arch = "wasm32"), not(target_os = "watchos")))]
+    fn stage_share_source(
+        &mut self,
+        stage: &ShareFileStage<'_>,
+        source: &mut dyn ChunkSource,
+    ) -> Result<Value> {
+        use std::{fs::OpenOptions, io::Write as _, os::unix::fs::OpenOptionsExt as _};
+        let manifest =
+            self.prepare_media(source, "chat_file", Some(stage.chat), Some(stage.filename))?;
         let size = source.size();
         let chunks = stream::chunk_count(size);
         let id = text(&manifest["object_id"])?;
@@ -609,16 +641,18 @@ impl<T: Transport> Client<T> {
                 .write(true)
                 .create_new(true)
                 .mode(0o600)
-                .open(directory.join(&name))?;
+                .open(stage.directory.join(&name))?;
             handle.write_all(&chunk)?;
             uploads.push(json!({"name":name,"path":format!("/media/{id}/chunks/{index}")}));
         }
         let mut registration = self.media_create_body(&manifest, id, size, chunks);
-        if let Some(seconds) = expiry {
+        if let Some(seconds) = stage.expiry {
             registration["expires_in"] = json!(seconds);
         }
         self.post_json("/media", registration)?;
-        Ok(json!({"manifest":manifest,"filename":filename,"mime":mime,"uploads":uploads}))
+        Ok(
+            json!({"manifest":manifest,"filename":stage.filename,"mime":stage.mime,"uploads":uploads}),
+        )
     }
 
     /// The app's live core completes or resumes the encrypted upload before advancing MLS.
@@ -1205,27 +1239,32 @@ mod tests {
         }
 
         let bytes = vec![b'x'; CHUNK_SIZE + 12];
-        let folder = tempfile::tempdir().unwrap();
+        struct TempFolder(std::path::PathBuf);
+        impl Drop for TempFolder {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let folder = TempFolder(std::env::temp_dir().join(crate::uid()));
+        std::fs::create_dir(&folder.0).unwrap();
         let relay = Relay {
             calls: vec![],
             received: vec![],
         };
         let mut client = Client::new("https://example.test/api", relay).unwrap();
-        let staged = client
-            .stage_share_file(
-                "chat",
-                "sample.txt",
-                "text/plain",
-                &bytes,
-                folder.path(),
-                None,
-            )
-            .unwrap();
+        let stage = ShareFileStage {
+            chat: "chat",
+            filename: "sample.txt",
+            mime: "text/plain",
+            directory: &folder.0,
+            expiry: None,
+        };
+        let staged = client.stage_share_file(&stage, &bytes).unwrap();
         let manifest = &staged["manifest"];
         let id = manifest["object_id"].as_str().unwrap();
         let key = stream_key(manifest).unwrap();
-        let first = std::fs::read(folder.path().join(format!("{id}-0.sealed"))).unwrap();
-        let last = std::fs::read(folder.path().join(format!("{id}-1.sealed"))).unwrap();
+        let first = std::fs::read(folder.0.join(format!("{id}-0.sealed"))).unwrap();
+        let last = std::fs::read(folder.0.join(format!("{id}-1.sealed"))).unwrap();
         assert_ne!(&first[..32], &bytes[..32]);
         assert_eq!(
             key.open(0, false, &first).unwrap().as_slice(),
@@ -1236,7 +1275,7 @@ mod tests {
             &bytes[CHUNK_SIZE..]
         );
         client.transport.received = vec![0];
-        client.finish_share_file(manifest, folder.path()).unwrap();
+        client.finish_share_file(manifest, &folder.0).unwrap();
         let requests = &client.transport.calls;
         assert_eq!(requests.len(), 4);
         assert_eq!(requests[0].path, "/media");
