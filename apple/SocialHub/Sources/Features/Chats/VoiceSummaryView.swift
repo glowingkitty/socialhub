@@ -131,6 +131,7 @@ struct SummaryParagraph: View {
 /// A genuine loading phase followed by progress through the transcript.
 struct SummaryProgressView: View {
     @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reducedMotion
     let phase: OnDeviceSummary.Phase
     let cancel: () -> Void
 
@@ -169,7 +170,7 @@ struct SummaryProgressView: View {
             if let fraction {
                 ProgressView(value: fraction).accessibilityLabel(label)
             } else {
-                ProgressView().progressViewStyle(.linear).accessibilityLabel(label)
+                indeterminateBar
             }
         }
         .foregroundStyle(theme.ink)
@@ -177,6 +178,25 @@ struct SummaryProgressView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("summary-progress")
     }
+
+    private var indeterminateBar: some View {
+        TimelineView(.animation(minimumInterval: 0.05, paused: reducedMotion)) { timeline in
+            GeometryReader { geometry in
+                let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4
+                let position = reducedMotion ? 0.5 : 1 - abs(2 * phase - 1)
+                let segment = geometry.size.width * 0.3
+                Capsule()
+                    .fill(theme.accent.opacity(0.2))
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(theme.accent).frame(width: segment)
+                            .offset(x: (geometry.size.width - segment) * position)
+                    }
+            }
+        }
+        .frame(height: 4)
+        .accessibilityHidden(true)
+    }
+
 }
 
 struct SummaryFailureNote: View {
