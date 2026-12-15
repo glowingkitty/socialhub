@@ -23,6 +23,7 @@ export default async function steps(page, { caption, checkpoint }) {
   expect(points.slice(1).every(([x, y], i) => x === points[i][0] || y === points[i][1])).toBe(true);
   caption("The slightly tilted stroke snaps to an axis-aligned rectangle.");
   await checkpoint("snapped");
+  await page.waitForTimeout(700);
 
   const box = await canvas.boundingBox();
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
@@ -30,12 +31,15 @@ export default async function steps(page, { caption, checkpoint }) {
   const pair = (radius, dx = 0, dy = 0) => [
     { x: x + dx - radius, y: y + dy, id: 1 }, { x: x + dx + radius, y: y + dy, id: 2 },
   ];
+  caption("Pinching enlarges the paper across the stage. Two fingers pan the drawing.");
   await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pair(30) });
   for (let radius = 35; radius <= 90; radius += 5) {
     await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pair(radius) });
+    await page.waitForTimeout(45);
   }
   for (let offset = 5; offset <= 35; offset += 5) {
     await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pair(90, offset, offset / 2) });
+    await page.waitForTimeout(45);
   }
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await session.detach();
@@ -43,8 +47,8 @@ export default async function steps(page, { caption, checkpoint }) {
   const zoom = page.getByRole("button", { name: "300%" });
   await expect(zoom).toBeVisible();
   await expect(outline).toHaveCount(1);
-  caption("Pinching enlarges the paper across the stage. Two fingers pan the drawing.");
   await checkpoint("zoomed");
+  await page.waitForTimeout(400);
 
   await zoom.click();
   await expect(canvas).toHaveAttribute("data-zoom", "1.00");
@@ -54,9 +58,11 @@ export default async function steps(page, { caption, checkpoint }) {
   await expect(page.locator(".drawing-zoom-level")).toHaveCSS("opacity", "0");
   if (!isPreview) {
     await page.getByRole("button", { name: "Add sketch", exact: true }).click();
-    const attachment = form.getByAltText("Photo preview");
-    await expect(attachment).toHaveCount(1);
-    expect(await attachment.evaluate((image) => [image.naturalWidth, image.naturalHeight])).toEqual([1440, 1080]);
-    caption("The attached PNG keeps its original 1440 × 1080 size.");
+    await form.getByRole("button", { name: "Open photo preview" }).click();
+    const attachment = page.getByRole("dialog", { name: "Attachment preview" }).getByAltText("Photo shared with the post", { exact: true });
+    await expect(attachment).toBeVisible();
+    await expect.poll(() => attachment.evaluate((image) => [image.naturalWidth, image.naturalHeight])).toEqual([1440, 1080]);
+    caption("The attached sketch keeps its original 1440 × 1080 size.");
+    await checkpoint("attachment");
   }
 }
