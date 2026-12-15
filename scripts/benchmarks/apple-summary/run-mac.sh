@@ -62,6 +62,25 @@ fi
 run_device() {
     local label="$1" device="$2" fixture run_id output launch_log recorded attempt limit status=0
     local container=(--device "$device" --domain-type appDataContainer --domain-identifier "$bundle")
+    if [[ -n "${SUMMARY_BENCH_PREFETCHED_WEIGHTS:-}" ]]; then
+        local digest expected actual seed
+        read -r expected digest < <(awk -F '\t' -v id="$candidate" '$1==id { print $4, $5 }' candidates.tsv)
+        actual="$(shasum -a 256 "$SUMMARY_BENCH_PREFETCHED_WEIGHTS" | awk '{ print $1 }')"
+        if [[ "$actual" != "$digest" || "$(stat -f %z "$SUMMARY_BENCH_PREFETCHED_WEIGHTS")" != "$expected" ]]; then
+            printf 'Prefetched benchmark file differs from its manifest.\n' >&2
+            return 1
+        fi
+        seed="$(mktemp -d "$PWD/results/seed.XXXXXX")"
+        ln "$SUMMARY_BENCH_PREFETCHED_WEIGHTS" "$seed/$digest.gguf.partial"
+        if ! xcrun devicectl device copy to --timeout 360 --quiet "${container[@]}" \
+            --source "$seed" --destination Library/Caches/BenchmarkWeights; then
+            rm -f "$seed/$digest.gguf.partial"
+            rmdir "$seed"
+            return 1
+        fi
+        rm -f "$seed/$digest.gguf.partial"
+        rmdir "$seed"
+    fi
     for fixture in en-short de-short en-long de-long en-call de-call; do
         run_id="$(uuidgen)"
         output="results/$label-$candidate-$fixture.json"
