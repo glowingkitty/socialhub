@@ -226,7 +226,15 @@ async fn inspect_contact_invite(
         .map(str::trim)
         .filter(|name| !name.is_empty());
     let name = name.map(|name| name.chars().take(80).collect::<String>());
-    Ok(Json(json!({"peer":public(&peer),"name":name})))
+    let photo_version: Option<i64> = sqlx::query_scalar(
+        "SELECT version FROM profile_images WHERE account_id=$1 AND kind='public'",
+    )
+    .bind(&owner)
+    .fetch_optional(&mut *conn)
+    .await?;
+    Ok(Json(
+        json!({"peer":public(&peer),"name":name,"photo_version":photo_version}),
+    ))
 }
 
 async fn redeem_contact_invite(

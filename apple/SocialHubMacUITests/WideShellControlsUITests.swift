@@ -53,15 +53,27 @@ final class WideShellControlsUITests: XCTestCase {
 
     func testReselectingTabClosesItsPaneAndPreservesTheBorrowedChat() {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
-                               "-SHAppearance", "light", "-SHSection", "chats",
-                               "-ApplePersistenceIgnoreState", "YES"]
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion",
+                               "-SHSeed", "apple-reference", "-SHAppearance", "light"]
         app.launch()
 
-        let row = app.buttons["chat-makers"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
         let window = app.windows.firstMatch
+        guard window.waitForExistence(timeout: 20) else {
+            XCTFail("Missing the app window: \(app.debugDescription)")
+            return
+        }
         XCTAssertGreaterThanOrEqual(window.frame.width, 900)
+
+        let chats = app.buttons["tab-chats"]
+        XCTAssertTrue(chats.waitForExistence(timeout: 10), app.debugDescription)
+        chats.click()
+        let row = app.descendants(matching: .any)["chat-makers"].firstMatch
+        guard row.waitForExistence(timeout: 15) else {
+            snapshot(window, "mac-light-active-tab-chat-startup")
+            XCTFail("Missing the Friday Makers row after selecting Chats: \(app.debugDescription)")
+            return
+        }
+        XCTAssertTrue(row.isHittable)
         row.click()
         let messages = app.descendants(matching: .any)["chat-messages"].firstMatch
         XCTAssertTrue(messages.waitForExistence(timeout: 5))
@@ -73,7 +85,6 @@ final class WideShellControlsUITests: XCTestCase {
         posts.click()
         XCTAssertTrue(messages.waitForNonExistence(timeout: 5))
 
-        let chats = app.buttons["tab-chats"]
         chats.click()
         XCTAssertTrue(messages.waitForExistence(timeout: 5), "The original tab still owns the conversation")
         chats.click()

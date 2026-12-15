@@ -109,8 +109,6 @@ final class PrivateMessengersTests: XCTestCase {
         next = try ok(PrivateMessengers.with(next, .whatsapp, "+49 151 5550102"))
         XCTAssertEqual(ContactInvite.messageTarget(contact(next))?.kind, .whatsapp)
         XCTAssertEqual(ContactInvite.messageTarget(contact(next))?.href, "https://wa.me/491515550102")
-        XCTAssertEqual(ContactInvite.target(contact(next)).kind, .whatsapp)
-        XCTAssertTrue(ContactInvite.target(contact(next)).prefilled)
         next = try ok(PrivateMessengers.with(next, .signal, "+49 151 5550101"))
         XCTAssertEqual(ContactInvite.messageTarget(contact(next))?.kind, .signal)
         XCTAssertEqual(ContactInvite.messageTarget(contact(next))?.href, "https://signal.me/#p/+491515550101")

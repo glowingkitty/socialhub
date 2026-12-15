@@ -54,16 +54,32 @@ const turn = (a: InkPoint, b: InkPoint, c: InkPoint) => {
   return Math.atan2(u.x * v.y - u.y * v.x, dot(u, v));
 };
 
+const snapTolerance = Math.PI / 18; // 10°
+const compass = [
+  { x: 1, y: 0 }, { x: Math.SQRT1_2, y: Math.SQRT1_2 },
+  { x: 0, y: 1 }, { x: -Math.SQRT1_2, y: Math.SQRT1_2 },
+  { x: -1, y: 0 }, { x: -Math.SQRT1_2, y: -Math.SQRT1_2 },
+  { x: 0, y: -1 }, { x: Math.SQRT1_2, y: -Math.SQRT1_2 },
+];
+
+function snappedDirection(angle: number, diagonals = false): InkPoint | undefined {
+  const step = diagonals ? Math.PI / 4 : Math.PI / 2;
+  const nearest = Math.round(angle / step);
+  if (Math.abs(angle - nearest * step) > snapTolerance) return;
+  return compass[(nearest * (diagonals ? 1 : 2) + 8) % 8];
+}
+
 function line(samples: InkPoint[], gap: number, length: number): InkPoint[] | undefined {
   if (gap / length < 0.76) return;
   const start = samples[0], end = samples[samples.length - 1];
   const errors = samples.map((p) => segmentDistance(p, start, end));
   if (Math.max(...errors) > Math.max(3, gap * 0.067) ||
       errors.reduce((a, b) => a + b, 0) / errors.length > Math.max(1.6, gap * 0.036)) return;
+  const direction = snappedDirection(Math.atan2(end.y - start.y, end.x - start.x), true);
+  if (!direction) return [start, end];
   const middle = mix(start, end, 0.5);
-  if (Math.abs(end.x - start.x) < gap * 0.09) return [{ x: middle.x, y: start.y }, { x: middle.x, y: end.y }];
-  if (Math.abs(end.y - start.y) < gap * 0.09) return [{ x: start.x, y: middle.y }, { x: end.x, y: middle.y }];
-  return [start, end];
+  const dx = direction.x * gap / 2, dy = direction.y * gap / 2;
+  return [{ x: middle.x - dx, y: middle.y - dy }, { x: middle.x + dx, y: middle.y + dy }];
 }
 
 function polygon(ring: InkPoint[], size: number): InkPoint[] | undefined {
@@ -96,7 +112,16 @@ function polygon(ring: InkPoint[], size: number): InkPoint[] | undefined {
   const angles = corners.map((p, i) => turn(corners[(i + corners.length - 1) % corners.length], p, corners[(i + 1) % corners.length]));
   if (corners.some((p, i) => distance(p, corners[(i + 1) % corners.length]) < size * 0.18) ||
       !angles.every((angle) => Math.sign(angle) === Math.sign(angles[0]) && Math.abs(angle) > 0.52 && Math.abs(angle) < 2.85)) return;
-  if (corners.length === 3) return [...corners, corners[0]];
+  if (corners.length === 3) {
+    const fitted = corners.map((p) => ({ ...p }));
+    corners.forEach((start, i) => {
+      const j = (i + 1) % corners.length, end = corners[j];
+      const direction = snappedDirection(Math.atan2(end.y - start.y, end.x - start.x));
+      if (direction?.x === 0) fitted[i].x = fitted[j].x = (start.x + end.x) / 2;
+      if (direction?.y === 0) fitted[i].y = fitted[j].y = (start.y + end.y) / 2;
+    });
+    return [...fitted, fitted[0]];
+  }
   if (angles.some((angle) => Math.abs(Math.abs(angle) - Math.PI / 2) > 0.43)) return;
 
   // Average opposite edges, then use perpendicular axes for all four fitted corners.
@@ -104,7 +129,7 @@ function polygon(ring: InkPoint[], size: number): InkPoint[] | undefined {
   const u = mix(minus(b, a), minus(c, d), 0.5), v = mix(minus(d, a), minus(c, b), 0.5);
   const handedness = Math.sign(angles[0]);
   const theta = Math.atan2(u.y - handedness * v.x, u.x + handedness * v.y);
-  const x = { x: Math.cos(theta), y: Math.sin(theta) };
+  const x = snappedDirection(theta) ?? { x: Math.cos(theta), y: Math.sin(theta) };
   const y = { x: -handedness * x.y, y: handedness * x.x };
   let halfWidth = dot(u, x) / 2, halfHeight = dot(v, y) / 2;
   if (Math.min(halfWidth, halfHeight) / Math.max(halfWidth, halfHeight) > 0.88) {
@@ -158,8 +183,16 @@ function arrow(samples: InkPoint[], size: number): InkPoint[] | undefined {
   if (!wings.every(({ back, side }) => back > shaft * 0.06 && back < shaft * 0.48 &&
     Math.abs(side) > shaft * 0.06 && Math.abs(side) < shaft * 0.42) || wings[0].side * wings[1].side >= 0) return;
   const back = (wings[0].back + wings[1].back) / 2, side = (Math.abs(wings[0].side) + Math.abs(wings[1].side)) / 2;
-  const wing = (sign: number) => ({ x: tip.x - back * dx - sign * side * dy, y: tip.y - back * dy + sign * side * dx });
-  return [start, tip, wing(1), tip, wing(-1)];
+  const axis = snappedDirection(Math.atan2(dy, dx));
+  const direction = axis ?? { x: dx, y: dy };
+  const middle = mix(start, tip, 0.5);
+  const tail = axis ? { x: middle.x - axis.x * shaft / 2, y: middle.y - axis.y * shaft / 2 } : start;
+  const head = axis ? { x: middle.x + axis.x * shaft / 2, y: middle.y + axis.y * shaft / 2 } : tip;
+  const wing = (sign: number) => ({
+    x: head.x - back * direction.x - sign * side * direction.y,
+    y: head.y - back * direction.y + sign * side * direction.x,
+  });
+  return [tail, head, wing(1), head, wing(-1)];
 }
 
 /** Fit one stroke in display coordinates. Return the original ink when no fit is close. */

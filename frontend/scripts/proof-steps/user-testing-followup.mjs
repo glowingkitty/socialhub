@@ -15,7 +15,7 @@ export default async function (page, { caption, checkpoint }) {
     await board.evaluate((element) => Promise.allSettled(
       (element.closest("dialog")?.getAnimations() ?? []).map((animation) => animation.finished)
     ));
-    const box = await board.boundingBox();
+    const box = await board.locator(".drawing-paper").boundingBox();
     const left = box.x + box.width * 0.1;
     const top = box.y + box.height * 0.2;
     await page.mouse.move(left, top);

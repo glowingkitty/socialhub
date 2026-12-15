@@ -1,10 +1,11 @@
+import { useState } from "react";
 import Modal from "#lib/Modal";
 import { generatedAvatarSrc } from "#lib/generated-avatar";
 import { t } from "#lib/i18n";
 import PersonIcon from "./PersonIcon";
 import "./InviteSheet.css";
 
-export type InvitePromptState = { step: "loading" } | { step: "consent"; name?: string } | { step: "connected" } | { step: "error"; message: string };
+export type InvitePromptState = { step: "loading" } | { step: "consent"; name?: string; photo?: string } | { step: "connected" } | { step: "error"; message: string };
 
 interface Props {
   fingerprint: string;
@@ -17,11 +18,14 @@ interface Props {
 }
 
 export default function InvitePrompt({ fingerprint, signedIn, state, connecting, close, connect, openAccount }: Props) {
+  const photo = state.step === "consent" ? state.photo : undefined;
+  const [failedPhoto, setFailedPhoto] = useState<string>();
   return (
     <Modal className="modal invite-sheet" aria-labelledby="invite-sheet-title" onClose={close} data-component="InviteSheet">
       <button type="button" className="close" aria-label={t("invites.a11yClose")} disabled={connecting} onClick={close} data-component="InviteSheet">×</button>
       <span className="invite-avatar" aria-hidden="true" data-component="InviteSheet">
-        {fingerprint ? <img src={generatedAvatarSrc(fingerprint)} alt="" /> : <PersonIcon />}
+        {photo && photo !== failedPhoto ? <img src={photo} alt="" onError={() => setFailedPhoto(photo)} />
+          : fingerprint ? <img src={generatedAvatarSrc(fingerprint)} alt="" /> : <PersonIcon />}
       </span>
       {!signedIn ? (
         <>
@@ -45,9 +49,9 @@ export default function InvitePrompt({ fingerprint, signedIn, state, connecting,
       ) : state.step === "consent" ? (
         <>
           <h2 id="invite-sheet-title" data-component="InviteSheet">{state.name ? t("invites.namedConsent", { name: state.name }) : t("invites.invited")}</h2>
-          <p data-component="InviteSheet">{t("invites.consent")}</p>
+          <p data-component="InviteSheet">{state.name ? t("invites.consentNamed", { name: state.name }) : t("invites.consent")}</p>
           <button type="button" className="button primary" disabled={connecting} onClick={connect} data-component="InviteSheet">{t("invites.connect")}</button>
-          <button type="button" className="button outline" disabled={connecting} onClick={close} data-component="InviteSheet">{t("common.cancel")}</button>
+          <button type="button" className="button outline" disabled={connecting} onClick={close} data-component="InviteSheet">{t("invites.decline")}</button>
         </>
       ) : state.step === "loading" ? (
         <>

@@ -119,8 +119,9 @@ public struct PostQuota: Equatable, Sendable {
         .profileChecks: (4, 2),
     ]
 
-    /// The demo's quota: the Free plan, counting the posts made on this device (`isLocal`).
-    public static func fixture(posts: [Post], meId: String, now: Date = Date(), isLocal: (Post) -> Bool) -> PostQuota {
+    /// The demo's quota, counting posts made on this device (`isLocal`).
+    public static func fixture(posts: [Post], meId: String, now: Date = Date(),
+                               billingPlan: CatalogPlan? = nil, isLocal: (Post) -> Bool) -> PostQuota {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(identifier: "UTC")!
         let dayStart = utc.startOfDay(for: now)
@@ -143,12 +144,13 @@ public struct PostQuota: Equatable, Sendable {
         ]
         var quotas: [QuotaName: QuotaMetric] = [:]
         for name in QuotaName.allCases {
-            let (month, day) = free[name] ?? (nil, nil)
+            let (month, day) = billingPlan.map { ($0.limits[name]?.month, $0.limits[name]?.day) } ?? free[name] ?? (nil, nil)
             let (m, d) = used[name] ?? (0, 0)
             quotas[name] = QuotaMetric(month: month.map { QuotaPeriod(kind: .month, limit: $0, used: m, resetsAt: monthEnd) },
                                        day: day.map { QuotaPeriod(kind: .day, limit: $0, used: d, resetsAt: dayEnd) })
         }
-        return PostQuota(quotas: quotas)
+        guard let billingPlan else { return PostQuota(quotas: quotas) }
+        return PostQuota(plan: billingPlan.id, quotas: quotas, publishes: billingPlan.publishes, eventDays: billingPlan.eventDays)
     }
 }
 

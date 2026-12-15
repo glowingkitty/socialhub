@@ -6,17 +6,6 @@ import { useGuestAccount } from "#lib/backend/guest";
 import { clearInvite, invite } from "#lib/invite-link";
 import InvitePrompt, { type InvitePromptState } from "./InvitePrompt";
 import { t } from "#lib/i18n";
-import type { InviteWords } from "#lib/invite";
-
-/** The invite a person sends (lib/invite.ts) in the UI language: pass to `inviteTarget` and `sendInvite`. */
-export function inviteWords(): InviteWords {
-  return {
-    message: (firstName) => firstName ? t("invites.message", { name: firstName }) : t("invites.messageNoName"),
-    copied: t("invites.copied"),
-    shareTitle: t("invites.shareTitle"),
-  };
-}
-
 /** What a failed contact invite means for the visitor. */
 function inviteError(error: unknown) {
   const code = error instanceof Error ? error.message : "";
@@ -50,7 +39,7 @@ export default function InviteSheet() {
     let active = true;
     setState({ step: "loading" });
     void invites.inspectContact(link).then(
-      ({ name }) => { if (active) setState({ step: "consent", name }); },
+      ({ name, photo }) => { if (active) setState({ step: "consent", name, photo }); },
       (error) => { if (active) setState({ step: "error", message: inviteError(error) }); },
     );
     return () => { active = false; };

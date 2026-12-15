@@ -122,18 +122,24 @@ struct DrawingCanvas<Background: View>: View {
     var zoomable = false
     var showsFit = false
     var penWidth = SketchPenWidth.medium.width
+    var canvasAspectRatio: CGFloat?
     @ViewBuilder var background: () -> Background
+    @Environment(\.reducedMotion) private var reduceMotion
     @State private var draft: [InkPoint] = []
     @State private var erased: Set<Int> = []
     @State private var draftWidth = SketchPenWidth.medium.width
     @State private var viewport = DrawingViewport()
     @State private var pinchStart: DrawingViewport?
+    @State private var acceptsStroke = false
+    @State private var showsZoomLevel = false
+    @State private var zoomFeedback = 0
 
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            let offset = viewport.pixelOffset(in: size)
-            ZStack(alignment: .topLeading) {
+            let canvasSize = fittedCanvas(in: size)
+            let bounds = viewport.canvasBounds(in: size, canvas: canvasSize)
+            ZStack(alignment: .top) {
                 ZStack {
                     background()
                     Canvas { context, canvasSize in
@@ -144,42 +150,57 @@ struct DrawingCanvas<Background: View>: View {
                         }
                     }
                 }
-                .frame(width: size.width, height: size.height)
-                .scaleEffect(viewport.scale, anchor: .topLeading)
-                .offset(x: offset.x, y: offset.y)
+                .frame(width: canvasSize.width, height: canvasSize.height)
+                .clipped()
+                .scaleEffect(viewport.scale)
+                .position(x: bounds.midX, y: bounds.midY)
                 .allowsHitTesting(false)
                 #if os(iOS)
                 DrawingTouchSurface(
-                    point: { add($0, size: size) },
-                    end: { finish(save: $0, size: size) },
+                    point: { add($0, begins: $1, size: size, canvas: canvasSize) },
+                    end: { finish(save: $0, size: canvasSize) },
                     pinch: zoomable ? { phase, center, start, ratio in
                         switch phase {
-                        case .began: pinchStart = viewport
+                        case .began:
+                            pinchStart = viewport
+                            if showsZoomLevel { zoomFeedback += 1 }
                         case .changed:
                             if let pinchStart {
-                                viewport = pinchStart.transformed(by: ratio, from: start, to: center, in: size)
+                                setViewport(pinchStart.transformed(by: ratio, from: start, to: center, in: size, canvas: canvasSize))
                             }
-                        default: pinchStart = nil
+                        default:
+                            pinchStart = nil
+                            if showsZoomLevel { zoomFeedback += 1 }
                         }
                     } : nil)
                 #else
-                DrawingPointerSurface(point: { add($0, size: size) }, end: { finish(save: true, size: size) },
-                                      zoom: zoomable ? { zoomBy($0, at: $1, size: size) } : nil,
+                DrawingPointerSurface(point: { add($0, begins: $1, size: size, canvas: canvasSize) }, end: { finish(save: true, size: canvasSize) },
+                                      zoom: zoomable ? { zoomBy($0, at: $1, size: size, canvas: canvasSize) } : nil,
                                       pan: showsFit ? { delta in
-                                          viewport = viewport.transformed(by: 1, from: .zero, to: delta, in: size)
+                                          viewport = viewport.transformed(by: 1, from: .zero, to: delta, in: size, canvas: canvasSize)
                                       } : nil)
                 #endif
+                if showsZoomLevel {
+                    zoomLevelButton.padding(.top, 8).transition(.opacity)
+                }
                 if showsFit, viewport.scale > 1 {
                     fitButton
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                         .padding(8)
                 }
             }
+            .frame(width: size.width, height: size.height)
+            .background(canvasAspectRatio != nil && viewport.scale > 1 ? Color(white: 0.898) : .clear)
             .clipped()
+            .task(id: zoomFeedback) {
+                guard showsZoomLevel, pinchStart == nil else { return }
+                do { try await Task.sleep(for: .milliseconds(1200)) } catch { return }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { showsZoomLevel = false }
+            }
             .onKeyPress(keys: ["+", "-", "0"]) { press in
                 guard zoomable else { return .ignored }
-                if press.key == "0" { viewport = DrawingViewport() }
-                else { zoomBy(press.key == "+" ? 1.25 : 0.8, at: CGPoint(x: size.width / 2, y: size.height / 2), size: size) }
+                if press.key == "0" { setViewport(DrawingViewport()) }
+                else { zoomBy(press.key == "+" ? 1.25 : 0.8, at: CGPoint(x: size.width / 2, y: size.height / 2), size: size, canvas: canvasSize) }
                 return .handled
             }
         }
@@ -192,7 +213,7 @@ struct DrawingCanvas<Background: View>: View {
     }
 
     private var fitButton: some View {
-        Button { viewport = DrawingViewport() } label: {
+        Button { setViewport(DrawingViewport()) } label: {
             Image(systemName: "viewfinder")
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(Color(white: 0.08))
@@ -206,17 +227,49 @@ struct DrawingCanvas<Background: View>: View {
         .help(L10n.Drawing.fitCanvas)
     }
 
-    private func zoomBy(_ ratio: CGFloat, at anchor: CGPoint, size: CGSize) {
-        viewport = viewport.transformed(by: ratio, from: anchor, to: anchor, in: size)
+    private var zoomLevelButton: some View {
+        Button { setViewport(DrawingViewport()) } label: {
+            Text(L10nFormat.percent(Double(viewport.scale)))
+                .font(.lexend(14, .semibold)).monospacedDigit()
+                .padding(.horizontal, 12)
+                .frame(minWidth: 64, minHeight: 44)
+                .foregroundStyle(.white)
+                .background(Color(white: 0.094), in: Capsule())
+                .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityIdentifier("drawing-zoom-level")
+        .accessibilityHint(L10n.Drawing.fitCanvas)
+        .help(L10n.Drawing.fitCanvas)
     }
 
-    private func add(_ location: CGPoint, size: CGSize) {
-        guard let point = viewport.canvasPoint(at: location, in: size) else { return }
+    private func fittedCanvas(in size: CGSize) -> CGSize {
+        guard let ratio = canvasAspectRatio else { return size }
+        let width = min(size.width, size.height * ratio)
+        return CGSize(width: width, height: width / ratio)
+    }
+
+    private func setViewport(_ next: DrawingViewport) {
+        if showsFit, next.scale != viewport.scale {
+            showsZoomLevel = true
+            if pinchStart == nil { zoomFeedback += 1 }
+        }
+        viewport = next
+    }
+
+    private func zoomBy(_ ratio: CGFloat, at anchor: CGPoint, size: CGSize, canvas: CGSize) {
+        setViewport(viewport.transformed(by: ratio, from: anchor, to: anchor, in: size, canvas: canvas))
+    }
+
+    private func add(_ location: CGPoint, begins: Bool, size: CGSize, canvas: CGSize) {
+        let point = viewport.canvasPoint(at: location, in: size, canvas: canvas, clamp: !begins || canvasAspectRatio == nil)
+        if begins { acceptsStroke = point != nil }
+        guard acceptsStroke, let point else { return }
         if tools.eraser {
-            func pixel(_ p: InkPoint) -> InkPoint { InkPoint(x: p.x * size.width, y: p.y * size.height) }
+            func pixel(_ p: InkPoint) -> InkPoint { InkPoint(x: p.x * canvas.width, y: p.y * canvas.height) }
             let hit = pixel(point)
             for (index, stroke) in strokes.enumerated() where !erased.contains(index) {
-                let radius = min(size.width, size.height) * (stroke.width / 2 + 0.025 / viewport.scale)
+                let radius = min(canvas.width, canvas.height) * (stroke.width / 2 + 0.025 / viewport.scale)
                 if stroke.points.indices.contains(where: {
                     hit.distance(toSegment: pixel(stroke.points[max(0, $0 - 1)]), pixel(stroke.points[$0])) < radius
                 }) { erased.insert(index) }
@@ -228,7 +281,7 @@ struct DrawingCanvas<Background: View>: View {
     }
 
     private func finish(save: Bool, size: CGSize) {
-        defer { draft.removeAll(); erased.removeAll() }
+        defer { draft.removeAll(); erased.removeAll(); acceptsStroke = false }
         guard save else { return }
         if tools.eraser, !erased.isEmpty {
             tools.record(strokes)
@@ -244,7 +297,7 @@ struct DrawingCanvas<Background: View>: View {
 
 #if os(iOS)
 private struct DrawingTouchSurface: UIViewRepresentable {
-    let point: (CGPoint) -> Void
+    let point: (CGPoint, Bool) -> Void
     let end: (Bool) -> Void
     let pinch: ((UIGestureRecognizer.State, CGPoint, CGPoint, CGFloat) -> Void)?
 
@@ -259,7 +312,7 @@ private struct DrawingTouchSurface: UIViewRepresentable {
     }
 
     final class InputView: UIView {
-        var point: ((CGPoint) -> Void)?
+        var point: ((CGPoint, Bool) -> Void)?
         var end: ((Bool) -> Void)?
         var pinch: ((UIGestureRecognizer.State, CGPoint, CGPoint, CGFloat) -> Void)?
         private var tracked: UITouch?
@@ -295,12 +348,12 @@ private struct DrawingTouchSurface: UIViewRepresentable {
             if let pencil = touches.first(where: { $0.type == .pencil }), tracked?.type != .pencil {
                 if tracked != nil { end?(false) }
                 tracked = pencil
-                point?(pencil.location(in: self))
+                point?(pencil.location(in: self), true)
             } else if tracked == nil, pinchOrigin == nil, let touch = touches.first(where: {
                 pinch == nil || $0.type != .direct || fingers.contains($0)
             }) {
                 tracked = touch
-                point?(touch.location(in: self))
+                point?(touch.location(in: self), true)
             }
         }
 
@@ -310,7 +363,7 @@ private struct DrawingTouchSurface: UIViewRepresentable {
                 pinch?(.changed, current.center, origin.center, current.distance / origin.distance)
             }
             guard let touch = tracked, touches.contains(touch) else { return }
-            for sample in event?.coalescedTouches(for: touch) ?? [touch] { point?(sample.location(in: self)) }
+            for sample in event?.coalescedTouches(for: touch) ?? [touch] { point?(sample.location(in: self), false) }
         }
 
         private func finish(_ touches: Set<UITouch>, save: Bool) {
@@ -321,7 +374,7 @@ private struct DrawingTouchSurface: UIViewRepresentable {
             }
             guard let touch = tracked, touches.contains(touch) else { return }
             tracked = nil
-            if save { point?(touch.location(in: self)) }
+            if save { point?(touch.location(in: self), false) }
             end?(save)
         }
 
@@ -332,7 +385,7 @@ private struct DrawingTouchSurface: UIViewRepresentable {
 
 #else
 private struct DrawingPointerSurface: NSViewRepresentable {
-    let point: (CGPoint) -> Void
+    let point: (CGPoint, Bool) -> Void
     let end: () -> Void
     let zoom: ((CGFloat, CGPoint) -> Void)?
     let pan: ((CGPoint) -> Void)?
@@ -345,15 +398,15 @@ private struct DrawingPointerSurface: NSViewRepresentable {
         view.pan = pan
     }
     final class InputView: NSView {
-        var point: ((CGPoint) -> Void)?
+        var point: ((CGPoint, Bool) -> Void)?
         var end: (() -> Void)?
         var zoom: ((CGFloat, CGPoint) -> Void)?
         var pan: ((CGPoint) -> Void)?
         override var isFlipped: Bool { true }
         private func location(_ event: NSEvent) -> CGPoint { convert(event.locationInWindow, from: nil) }
-        override func mouseDown(with event: NSEvent) { point?(location(event)) }
-        override func mouseDragged(with event: NSEvent) { point?(location(event)) }
-        override func mouseUp(with event: NSEvent) { point?(location(event)); end?() }
+        override func mouseDown(with event: NSEvent) { point?(location(event), true) }
+        override func mouseDragged(with event: NSEvent) { point?(location(event), false) }
+        override func mouseUp(with event: NSEvent) { point?(location(event), false); end?() }
         override func magnify(with event: NSEvent) {
             guard let zoom else { super.magnify(with: event); return }
             zoom(1 + event.magnification, location(event))
@@ -444,8 +497,7 @@ struct SketchEditorView: View {
                     } catch { self.error = L10n.Drawing.saveFailed }
                 }.disabled(strokes.isEmpty)
             }
-            DrawingCanvas(strokes: $strokes, tools: $tools, zoomable: true, showsFit: true, penWidth: penWidth.width) { Color.white }
-                .aspectRatio(4.0 / 3.0, contentMode: .fit)
+            DrawingCanvas(strokes: $strokes, tools: $tools, zoomable: true, showsFit: true, penWidth: penWidth.width, canvasAspectRatio: 4.0 / 3.0) { Color.white }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             DrawingToolbar(tools: $tools, strokes: $strokes, penWidth: $penWidth)
             if let error { Text(error).font(.lexend(13)) }

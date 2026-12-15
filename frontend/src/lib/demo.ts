@@ -488,7 +488,7 @@ export interface ContactDraft {
   email?: string;
   notes?: string;
   closeFriend?: boolean;
-  importSource?: "signal" | "telegram" | "screenshot";
+  importSource?: "signal" | "telegram" | "screenshot" | "addressBook";
   homeCities: string[];
   meetingPlace: MeetingPlace | null;
   /** Optional street-level home address (sensitive: browser storage only). */

@@ -1,7 +1,7 @@
 // A saved contact's profile (`.contact(id)`): the same unified profile as SocialHub people.
 // Curved header with the contact photo (or initials), name, "Lives in …" (home cities),
-// "You met at …" (switches to About me and scrolls to the We met here card), then Invite |
-// Message | Met ▾ (Message opens their preferred messenger, Invite sends the SocialHub
+// "You met at …" (switches to About me and scrolls to the We met here card), then
+// Message | Met ▾ (Message opens their preferred messenger; the About icons copy the SocialHub
 // invite, the menu switches Met ↔ Close friend), then the tab bar with About me first
 // (the contact cards, Edit / Delete) and the invite state on the other tabs. Opened from
 // People cards, map pins and search, and right after saving a new contact. Works full screen
@@ -123,14 +123,9 @@ struct ContactDetailScreen: View {
         let messenger = ContactInvite.messageTarget(contact)
         let hint = messenger.map { L10n.People.messageOn(name: first, platform: $0.label) } ?? L10n.People.noMessenger
         return HStack(alignment: .center, spacing: 10) {
-            ProfileSideAction(label: L10n.People.inviteToSocialHub, glyph: .invite, identifier: "profile-invite",
-                              accessibility: L10n.People.a11yInviteName(name: first)) {
-                Haptics.tap()
-                model.contactInvite(contact.id)
-            }
             ProfilePrimaryAction(accessibility: "Message") {
                 Haptics.tap()
-                model.contactMessage(contact.id)
+                model.contactMessage(contact.id, reduced: reduced)
             }
             .accessibilityHint(hint)
             if !ContactBook.importedWithoutMeeting(contact) {
@@ -153,10 +148,7 @@ struct ContactDetailScreen: View {
                 .frame(width: max(0, min(width - 30, 400)))
                 .frame(maxWidth: .infinity)
         } else {
-            ContactInviteState(firstName: ProfileInfo.firstName(ContactBook.displayName(contact)), tab: tab) {
-                Haptics.tap()
-                model.contactInvite(contact.id)
-            }
+            ContactInviteState(firstName: ProfileInfo.firstName(ContactBook.displayName(contact)), tab: tab)
         }
     }
 

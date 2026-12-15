@@ -197,6 +197,15 @@ final class ChatMessageMenuUITests: XCTestCase {
 
     private func openMenu(_ row: XCUIElement, _ app: XCUIApplication, ownText: Bool = false) {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
+        // A just-sent message still scrolls into place above the keyboard; a hold on moving content
+        // is cancelled (as for a finger), so press once it has settled.
+        var frame = row.frame
+        for _ in 0..<15 {
+            Thread.sleep(forTimeInterval: 0.2)
+            let now = row.frame
+            if now == frame { break }
+            frame = now
+        }
         let point = ownText ? row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             : row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 32, dy: 0))
         #if os(macOS)

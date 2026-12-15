@@ -33,3 +33,42 @@ test("corrects at least 95% of uneven stroke traces and preserves unrelated ink"
   console.log(`Shape correction: ${labeled - failures.length}/${labeled} fitted, ${strokes.length - labeled}/${strokes.length - labeled} freehand preserved`);
   expect(failures.length, failures.join("\n")).toBeLessThanOrEqual(Math.floor(labeled * 0.05));
 });
+
+function rotated(points: InkPoint[], degrees: number) {
+  const angle = degrees * Math.PI / 180;
+  return points.map(({ x, y }) => ({ x: x * Math.cos(angle) - y * Math.sin(angle), y: x * Math.sin(angle) + y * Math.cos(angle) }));
+}
+
+const heading = ([a, b]: InkPoint[]) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+
+test("straight lines snap to horizontal, diagonal and vertical in either direction", () => {
+  const line = [{ x: 0, y: 0 }, { x: 100, y: 0 }];
+  for (const [angle, expected] of [[-8, 0], [38, 45], [-52, -45], [97, 90], [173, 180], [13, 13], [32, 32], [76, 76]]) {
+    const fitted = correctShape(rotated(line, angle));
+    expect(Math.abs(heading(fitted)), `angle ${angle}`).toBeCloseTo(Math.abs(expected), 8);
+    expect(Math.hypot(fitted[1].x - fitted[0].x, fitted[1].y - fitted[0].y)).toBeCloseTo(100, 8);
+  }
+});
+
+test("recognized rectangles snap near the axes and stay rotated beyond the tolerance", () => {
+  const rectangle = [{ x: 0, y: 0 }, { x: 120, y: 0 }, { x: 120, y: 75 }, { x: 0, y: 75 }, { x: 0, y: 0 }];
+  for (const angle of [-8, 8, 98, 18]) {
+    const fitted = correctShape(rotated(rectangle, angle));
+    expect(fitted).toHaveLength(5);
+    expect(fitted[0]).toEqual(fitted[4]);
+    for (let i = 0; i < 4; i++) {
+      const { x, y } = fitted[i];
+      const next = fitted[i + 1];
+      if (angle === 18) expect(Math.min(Math.abs(next.x - x), Math.abs(next.y - y))).toBeGreaterThan(10);
+      else expect(x === next.x || y === next.y).toBe(true);
+    }
+  }
+});
+
+test("recognized triangles align their near-horizontal and near-vertical edges", () => {
+  const triangle = [{ x: 0, y: 0 }, { x: 110, y: 0 }, { x: 0, y: 95 }, { x: 0, y: 0 }];
+  const fitted = correctShape(rotated(triangle, -7));
+  expect(fitted).toHaveLength(4);
+  expect(fitted.slice(1).some((p, i) => p.x === fitted[i].x)).toBe(true);
+  expect(fitted.slice(1).some((p, i) => p.y === fitted[i].y)).toBe(true);
+});

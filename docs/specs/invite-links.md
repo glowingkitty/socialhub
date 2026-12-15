@@ -35,10 +35,9 @@ your invite link") and can be accepted or rejected. Contact invites remain separ
 
 ## Inviting a saved contact
 
-- Invite opens a channel chooser for a saved or imported contact. With an international number,
-  WhatsApp opens the specific chat with the invite prefilled. Signal uses the saved Signal link
-  or international number. Signal and SMS copy the message before opening the chat. The system
-  share sheet is also available, with clipboard fallback in browsers that lack it.
+- On an imported contact’s About tab, the WhatsApp, Signal and SMS icons open the saved
+  chat. For an unlinked contact, the same tap also copies a short message with the invite link.
+  For a profile that’s already connected, these icons open the chat directly.
 - New links use `/i#f=<fingerprint>&a=1&t=<token>`. The random, 256-bit token stays in the fragment
   on the initial web request. The URL and message carry no names, account IDs or phone numbers.
   Older `/i/<token>#f=<fingerprint>&a=1` contact links continue to open.
@@ -46,11 +45,12 @@ your invite link") and can be accepted or rejected. Contact invites remain separ
   claim. The originating device persists the token and contact association in its encrypted
   journal before sharing. New invites never upload the association. Older encrypted sync records
   remain readable so previously sent links can still be matched.
-- A link is single-use and expires after 30 days. Reopening the chooser on the same device reuses
-  its outstanding link and offers **Revoke invite link**. Revocation and redemption are serialized
+- A link is single-use and expires after 30 days. Messenger taps for the same contact reuse
+  the outstanding link. The contact’s options menu offers **Revoke invite**. Revocation and redemption are serialized
   by the server, so a connection already made survives revocation.
 - A guest signs up or signs in. Signed-in recipients see a confirmation with the inviter’s public
-  name or username when available. They must choose **Connect**, and the shared Rust core verifies
+  name or username and public picture when available. **Connect** gives consent to tell the
+  inviter who joined and exchange connection keys. The shared Rust core verifies
   the inviter's fingerprint before submitting the signed acceptance. Simply opening or cancelling
   leaves the invite usable. A forwarded link can only be claimed by an account that explicitly
   accepts. On sync the originating device links the original saved entry to the claimant’s profile.

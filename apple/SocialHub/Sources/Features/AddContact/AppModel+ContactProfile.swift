@@ -1,11 +1,4 @@
-// Saved-contact profile actions: Message (their preferred messenger: Signal → WhatsApp →
-// Telegram → Instagram → other link → SMS), Invite to SocialHub (prefilled link, or copy +
-// toast + open, or the share sheet) and Met ↔ Close friend. Links open in the system
-// (UIApplication on iOS, NSWorkspace on macOS); the share sheet is OS-owned UI.
-//
-// Web counterparts: frontend/src/lib/pages/ProfilePage.tsx (message, invite, setRelation for
-// `contact`), frontend/src/lib/invite.ts (messageTarget, inviteTarget, sendInvite,
-// browserInviteEnvironment, INVITE_COPIED)
+// Saved-contact profile actions. Web counterparts: ProfilePage.tsx, PrivateMessengers.tsx and invite.ts.
 import SwiftUI
 import SocialHubKit
 #if os(iOS)
@@ -22,8 +15,16 @@ extension AppModel {
     }
 
     /// "Message": opens the contact's preferred messenger directly (web `messageTarget`).
-    func contactMessage(_ id: String) {
+    func contactMessage(_ id: String, reduced: Bool) {
         guard let contact = savedContact(id) else { return }
+        if let peer = contact.accounts?.first(where: { $0.kind == "socialhub-profile" || $0.kind == "socialhub-peer" })?.raw {
+            if let person = state.people.first(where: { $0.id == peer && $0.connected }) {
+                messagePerson(person, reduced: reduced)
+            } else {
+                notify(L10n.Profile.chatAfterAccept)
+            }
+            return
+        }
         if let target = ContactInvite.messageTarget(contact) {
             ContactLinkOpener.open(target.href)
         } else {
@@ -31,15 +32,32 @@ extension AppModel {
         }
     }
 
-    /// Open the channel chooser for this saved contact.
-    func contactInvite(_ id: String) {
-        guard savedContact(id) != nil else { return }
-        if let live = guest.live, !live.isSignedIn {
-            guest.signupTab = "Sign up" // i18n-ignore: tab id
-            guest.signupOpen = true
-            return
+    func openContactMessenger(_ href: String, contact: SavedContact?) async {
+        if let contact, ContactInvite.canCopyInvite(for: contact), !guest.isLive || invitesAvailable {
+            do {
+                let link = try await guest.live?.contactInviteLink(contact.id) ?? ContactInvite.demoLink
+                let copied = Pasteboard.copy(ContactInvite.copiedMessage(link: link))
+                notify(copied ? L10n.Invites.copied : L10n.Invites.copyFailed)
+            } catch {
+                notify(CoreErrors.message(error, fallback: L10n.Invites.linkFailed))
+            }
         }
-        contactInviteID = id
+        if !isContactInviteUITest { ContactLinkOpener.open(href) }
+    }
+
+    func revokeImportedContactInvite(_ id: String) async {
+        guard let live = guest.live else { return }
+        do {
+            try await live.revokeContactInvites(forContact: id)
+            notify(L10n.Invites.revoked)
+        } catch {
+            notify(CoreErrors.message(error, fallback: L10n.Invites.revokeFailed))
+        }
+    }
+
+    private var isContactInviteUITest: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.contains("-SHUITest") && arguments.contains("-SHContactInviteMessenger")
     }
 }
 

@@ -101,3 +101,63 @@ extension DrawingTests {
         XCTAssertEqual(corrected[1].first, corrected[1].last)
     }
 }
+
+extension DrawingTests {
+    private func rotated(_ points: [InkPoint], by degrees: Double) -> [InkPoint] {
+        let angle = degrees * .pi / 180
+        return points.map { InkPoint(x: $0.x * cos(angle) - $0.y * sin(angle), y: $0.x * sin(angle) + $0.y * cos(angle)) }
+    }
+
+    func testLinesSnapToCompassAnglesOnlyWithinTolerance() {
+        let line = [InkPoint(x: 0, y: 0), InkPoint(x: 100, y: 0)]
+        let cases: [(Double, Double)] = [(-8, 0), (38, 45), (-52, -45), (97, 90), (173, 180), (13, 13), (32, 32), (76, 76)]
+        for (angle, expected) in cases {
+            let fitted = ShapeCorrection.correct(rotated(line, by: angle))
+            let dx = fitted[1].x - fitted[0].x, dy = fitted[1].y - fitted[0].y
+            XCTAssertEqual(abs(atan2(dy, dx) * 180 / .pi), abs(expected), accuracy: 1e-8, "input angle \(angle)")
+            XCTAssertEqual(hypot(dx, dy), 100, accuracy: 1e-8)
+        }
+    }
+
+    func testNearAxisRectanglesAreExactlyAlignedAndLargerRotationsRemain() {
+        let rectangle = [InkPoint(x: 0, y: 0), InkPoint(x: 120, y: 0), InkPoint(x: 120, y: 75),
+                         InkPoint(x: 0, y: 75), InkPoint(x: 0, y: 0)]
+        for angle in [-8.0, 8, 98, 18] {
+            let fitted = ShapeCorrection.correct(rotated(rectangle, by: angle))
+            XCTAssertEqual(fitted.count, 5)
+            XCTAssertEqual(fitted.first, fitted.last)
+            for (p, next) in zip(fitted, fitted.dropFirst()) {
+                if angle == 18 { XCTAssertGreaterThan(min(abs(next.x - p.x), abs(next.y - p.y)), 10) }
+                else { XCTAssertTrue(p.x == next.x || p.y == next.y, "input angle \(angle)") }
+            }
+        }
+    }
+
+    func testTriangleSnapsRecognizedNearAxisEdges() {
+        let triangle = [InkPoint(x: 0, y: 0), InkPoint(x: 110, y: 0), InkPoint(x: 0, y: 95), InkPoint(x: 0, y: 0)]
+        let fitted = ShapeCorrection.correct(rotated(triangle, by: -7))
+        XCTAssertEqual(fitted.count, 4)
+        let edges = Array(zip(fitted, fitted.dropFirst()))
+        XCTAssertTrue(edges.contains { $0.0.x == $0.1.x })
+        XCTAssertTrue(edges.contains { $0.0.y == $0.1.y })
+    }
+
+    func testSketchViewportRevealsEnlargedPaperBeyondItsFitBounds() throws {
+        let stage = CGSize(width: 360, height: 600)
+        let paper = CGSize(width: 360, height: 270)
+        let center = CGPoint(x: 180, y: 300)
+        let fit = DrawingViewport()
+        XCTAssertEqual(fit.canvasBounds(in: stage, canvas: paper), CGRect(x: 0, y: 165, width: 360, height: 270))
+        XCTAssertNil(fit.canvasPoint(at: CGPoint(x: 180, y: 30), in: stage, canvas: paper, clamp: false))
+        let moved = CGPoint(x: 210, y: 340)
+        let zoomed = fit.transformed(by: 3, from: center, to: moved, in: stage, canvas: paper)
+        let bounds = zoomed.canvasBounds(in: stage, canvas: paper)
+        XCTAssertLessThan(bounds.minY, 0)
+        XCTAssertGreaterThan(bounds.maxY, stage.height)
+        XCTAssertEqual(bounds.width / bounds.height, 4.0 / 3.0, accuracy: 1e-8)
+        let point = try XCTUnwrap(zoomed.canvasPoint(at: moved, in: stage, canvas: paper, clamp: false))
+        XCTAssertEqual(point.x, 0.5, accuracy: 1e-8)
+        XCTAssertEqual(point.y, 0.5, accuracy: 1e-8)
+        XCTAssertEqual(zoomed.transformed(by: 1.0 / 3, from: moved, to: center, in: stage, canvas: paper), fit)
+    }
+}

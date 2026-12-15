@@ -50,6 +50,10 @@ public enum L10nFormat {
         value.formatted(FloatingPointFormatStyle<Double>().precision(.fractionLength(0...fractionDigits)).locale(L10n.locale))
     }
 
+    public static func percent(_ value: Double) -> String {
+        value.formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale))
+    }
+
     /// "a, b and c" in the UI language.
     public static func list(_ items: [String]) -> String {
         items.formatted(ListFormatStyle<StringStyle, [String]>(memberStyle: StringStyle()).locale(L10n.locale))

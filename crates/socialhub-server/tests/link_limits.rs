@@ -149,6 +149,10 @@ fn contact_invites_only_connect_after_redemption_and_are_revocable_and_single_us
     let contact = inviter.contact_edit(None, edit, None, false).unwrap();
     let first = inviter.create_contact_invite(&contact).unwrap();
     assert_eq!(inviter.create_contact_invite(&contact).unwrap(), first);
+    let separate = inviter
+        .contact_import_form(None, &json!({"name":"Other contact"}), None)
+        .unwrap();
+    let separate_invite = inviter.create_contact_invite(&separate).unwrap();
     let token = field(&first, "token");
     let fingerprint = field(&first, "fingerprint");
     let expires = chrono::DateTime::parse_from_rfc3339(&field(&first, "expires_at"))
@@ -170,15 +174,24 @@ fn contact_invites_only_connect_after_redemption_and_are_revocable_and_single_us
         invitee
             .inspect_contact_invite(&token, &fingerprint)
             .unwrap(),
-        json!({"name":"Marco"})
+        json!({"name":"Marco","photo":null})
     );
     forwarded.revoke_contact_invite(&token).unwrap();
     forwarded
         .inspect_contact_invite(&token, &fingerprint)
         .unwrap();
     assert_eq!(s.count("SELECT count(*) FROM connections"), 0);
+    assert_eq!(
+        inviter.get("/connections/acceptance-notices").unwrap()["requests"],
+        json!([])
+    );
 
-    inviter.revoke_contact_invite(&token).unwrap();
+    inviter
+        .revoke_contact_invites_for_contact(&contact)
+        .unwrap();
+    forwarded
+        .inspect_contact_invite(&field(&separate_invite, "token"), &fingerprint)
+        .unwrap();
     fail(
         invitee.inspect_contact_invite(&token, &fingerprint),
         "invite_link_unavailable",
@@ -191,6 +204,10 @@ fn contact_invites_only_connect_after_redemption_and_are_revocable_and_single_us
         .unwrap();
     invitee.redeem_contact_invite(&token, &fingerprint).unwrap();
     assert_eq!(s.count("SELECT count(*) FROM connections"), 2);
+    assert_eq!(
+        inviter.get("/connections/acceptance-notices").unwrap()["requests"][0]["sender_id"],
+        invitee.account["id"]
+    );
     fail(
         forwarded.redeem_contact_invite(&token, &fingerprint),
         "invite_link_unavailable",

@@ -52737,19 +52737,70 @@
         }
       }
     },
+    "invites.consentNamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let %1$@ know you joined and connect with them?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soll %1$@ erfahren, dass du jetzt dabei bist, und sich mit dir verbinden?"
+          }
+        }
+      }
+    },
     "invites.copied": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invite copied, paste it"
+            "value": "Invite copied – paste it in the chat"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einladung kopiert, füg sie ein"
+            "value": "Einladung kopiert – füge sie im Chat ein"
+          }
+        }
+      }
+    },
+    "invites.copyFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t copy the invite."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Einladung konnte nicht kopiert werden."
+          }
+        }
+      }
+    },
+    "invites.decline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt nicht"
           }
         }
       }
@@ -52881,13 +52932,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hi! I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:"
+            "value": "Hi! Join me on SocialHub:"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hi! Ich bleibe über SocialHub in Kontakt, eine kleine App für die Leute, die man getroffen hat. Komm dazu:"
+            "value": "Hi! Komm zu mir auf SocialHub:"
           }
         }
       }
@@ -52926,6 +52977,23 @@
         }
       }
     },
+    "invites.options": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact options"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontaktoptionen"
+          }
+        }
+      }
+    },
     "invites.preparing": {
       "extractionState": "manual",
       "localizations": {
@@ -52949,13 +53017,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Revoke invite link"
+            "value": "Revoke invite"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einladungslink widerrufen"
+            "value": "Einladung widerrufen"
           }
         }
       }

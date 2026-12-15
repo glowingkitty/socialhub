@@ -101,11 +101,9 @@ final class ProfileTests: XCTestCase {
         XCTAssertEqual(chats.count, 1)
     }
 
-    func testInviteFallsBackToSMSAndShare() {
+    func testMessageFallsBackToSMS() {
         let withPhone = SavedContact(id: "c", name: "Mia Lux", phone: "+49 170 1")
-        XCTAssertEqual(ContactInvite.target(withPhone).kind, .sms)
         XCTAssertEqual(ContactInvite.messageTarget(withPhone)?.href, "sms:+491701")
-        XCTAssertEqual(ContactInvite.target(SavedContact(id: "d", name: "")).kind, .share)
-        XCTAssertTrue(ContactInvite.message(firstName: "Mia").hasPrefix("Hi Mia!"))
+        XCTAssertNil(ContactInvite.messageTarget(SavedContact(id: "d", name: "")))
     }
 }

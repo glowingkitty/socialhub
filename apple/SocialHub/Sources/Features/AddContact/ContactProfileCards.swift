@@ -2,7 +2,7 @@
 // is yours alone, so each has the lock; what they shared by QR has none; plus adds, Edit changes
 // or removes), simple rows for Home cities, Home address and "We met here" (tappable to Maps;
 // the "You met at …" scroll target), notes, Edit / Delete (with confirmation) and the storage
-// note. Plus the invite state the other tabs show ("Invite Robin to SocialHub to see …" + Invite).
+// note. Plus the invite state the other tabs show ("Invite Robin to SocialHub to see …").
 //
 // Web counterparts: frontend/src/lib/components/ProfileCards.tsx, ProfileCards.css,
 // frontend/src/lib/components/PrivateMessengers.tsx,
@@ -118,7 +118,6 @@ struct ContactInviteState: View {
     @Environment(\.theme) private var theme
     let firstName: String
     let tab: ProfileTab
-    let invite: () -> Void
 
     var body: some View {
         VStack(spacing: 16) {
@@ -128,16 +127,6 @@ struct ContactInviteState: View {
                 .multilineTextAlignment(.center)
                 .lineSpacing(5)
                 .frame(maxWidth: 300)
-            Button(action: invite) {
-                Text(L10n.People.invite)
-                    .font(.lexend(14.4, .medium))
-                    .foregroundStyle(theme.inverse)
-                    .padding(.vertical, 11).padding(.horizontal, 19)
-                    .frame(minWidth: 140, minHeight: 44)
-                    .background(Capsule().fill(theme.accent))
-            }
-            .buttonStyle(.pressable)
-            .accessibilityIdentifier("contact-invite-state")
         }
         .padding(24)
         .frame(maxWidth: .infinity)

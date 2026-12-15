@@ -69,7 +69,6 @@ interface Props {
   /** Ends the connection (after its confirmation step). SocialHub people only. */
   onRemoveConnection?: () => void;
   /** Saved contacts: invite them to SocialHub. */
-  onInvite?: () => void;
   /** Signed-up users with a public profile: share its link and QR code (lib/profile-share.ts), left of Message. */
   onShare?: () => void;
   /** Own profile: the name is edited in place (About me); tapping it goes there. */
@@ -105,12 +104,6 @@ const icons = {
     <>
       <path d="M12 14.5V4m0 0L8 8m4-4 4 4" />
       <path d="M7.5 11H6.5A2 2 0 0 0 4.5 13v5.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V13a2 2 0 0 0-2-2h-1" />
-    </>,
-  ),
-  invite: icon(
-    <>
-      <path d="M4 7.5 12 13l8-5.5" />
-      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
     </>,
   ),
   met: icon(
@@ -342,7 +335,7 @@ export function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, 
 
 export default function ProfileHeader(props: Props) {
   useStore();
-  const { person, contact, own = false, readOnly = false, pending = false, pendingMessage = false, messageLabel, hideMeet = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onShare, onEditName, onMetAt, onEditPicture, onEditBackground } = props;
+  const { person, contact, own = false, readOnly = false, pending = false, pendingMessage = false, messageLabel, hideMeet = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onShare, onEditName, onMetAt, onEditPicture, onEditBackground } = props;
   // Own profile (owner request, 5 Dec 2026): small camera badges show the picture and the
   // background can be replaced. Never on other people's profiles.
   const badges = props.mediaEditable === true;
@@ -487,9 +480,6 @@ export default function ProfileHeader(props: Props) {
       {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : "", share && !met ? "with-share" : "", centered ? "with-call" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
         {own ? null : contact ? (
           <>
-            <SideAction label={t("people.inviteToSocialHub")} onClick={onInvite} title={t("people.a11yInviteName", { name: first })}>
-              {icons.invite}
-            </SideAction>
             <button type="button" onClick={onMessage} title={messageTitle} className="primary-action" data-component="ProfileHeader">
               {icons.message}
               <span data-component="ProfileHeader">{t("profile.message")}</span>

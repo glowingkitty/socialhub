@@ -100,8 +100,7 @@ import PhotoConfirmation from "#lib/components/PhotoConfirmation";
 import type { PhotoConfirmation as Confirmation } from "#lib/backend/types";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
-import { browserInviteEnvironment, messageTarget } from "#lib/invite";
-import ContactInviteChooser from "#lib/components/ContactInviteChooser";
+import { openContactChat, messageTarget } from "#lib/invite";
 import type { HomeAddress, Post, SavedContact } from "#lib/types";
 interface Props {
   personId?: string;
@@ -158,7 +157,6 @@ export default function ProfilePage({
   const state = useMutableState(() => ({
     /** Block and report from the profile (owner, 6 Dec 2026). */
     blockAsk: false,
-    inviting: false,
     reporting: false,
     /** The message request sheet is open (docs/specs/message-requests.md). */
     tab: "Posts",
@@ -412,7 +410,7 @@ export default function ProfilePage({
     // A saved contact without SocialHub: open their messenger directly (Signal →
     // WhatsApp → Telegram → Instagram, then other links, then SMS).
     if (contact) {
-      const peer = contact.accounts?.find(({ kind }) => kind === "socialhub-peer")?.raw;
+      const peer = contact.accounts?.find(({ kind }) => kind === "socialhub-peer" || kind === "socialhub-profile")?.raw;
       const chats = backend().chats;
       if (peer && chats) {
         void backend().refreshPeople?.().then(() => {
@@ -425,7 +423,7 @@ export default function ProfilePage({
         return;
       }
       const target = messageTarget(contact);
-      if (target) browserInviteEnvironment(notify).open(target.href);
+      if (target) openContactChat(target.href);
       else notify(t("profile.noMessenger"));
       return;
     }
@@ -537,15 +535,6 @@ export default function ProfilePage({
     notify(t("profile.requestWithdrawn"));
   }
 
-  function invite() {
-    if (!contact) return;
-    if (REAL_BACKEND && !backend().invites?.available()) {
-      guestAccount?.("signup");
-      return;
-    }
-    state.inviting = true;
-  }
-
   const backName = backLabel ?? t("common.people");
   function renderSection(section: string, active: boolean) {
     return (
@@ -558,9 +547,6 @@ export default function ProfilePage({
               <p className="sc-profilepage">
                 {t("profile.inviteToSee", { name: contactDisplayName(contact).split(" ")[0] })}
               </p>
-              <button type="button" onClick={invite} className="sc-profilepage button primary">
-                {t("profile.invite")}
-              </button>
             </section>
           )
         ) : section === "Posts" ? (
@@ -807,7 +793,6 @@ export default function ProfilePage({
           } : undefined}
           onRelation={setRelation}
           onRemoveConnection={removeConnection}
-          onInvite={invite}
           onShare={!contact && !guestSample && !own && !guestPerson && canShareProfile(displayPerson, !!guestAccount) ? () => (state.sharing = true) : undefined}
           onEditName={ownEditable ? () => {
             // The name is edited in place in About me.
@@ -827,11 +812,6 @@ export default function ProfilePage({
             ? () => { pictureOrigin.current = null; state.mediaSheet = "background"; } : undefined}
           mediaEditable={!!(mediaContact || ownMediaEditable)}
         ></ProfileHeader>
-        {contact && state.inviting ? (
-          <ContactInviteChooser key={contact.id} contact={contact}
-            prepare={backend().invites?.contactLink} revoke={backend().invites?.revokeContact}
-            notify={notify} onClose={() => { state.inviting = false; }} />
-        ) : null}
         {mediaContact && !mediaContact.photoId ? <ImageFileInput hidden ref={contactPhotoInput} label={t("profile.a11yUploadContactPicture")} onChoose={setContactPhotoFile} /> : null}
         {mediaContact && contactPhotoFile ? <ContactImageCrop file={contactPhotoFile} shape="picture"
           onCancel={() => setContactPhotoFile(undefined)}

@@ -116,7 +116,7 @@ async function save(contacts: ImportContact[], countryCode: number): Promise<Imp
       const saved = await local.contacts.importLocal({
         ...emptyDraft(),
         name: contact.name,
-        importSource: signal ? "signal" : telegram ? "telegram" : undefined,
+        importSource: signal ? "signal" : telegram ? "telegram" : "addressBook",
         phone: contact.phones[0],
         notes: date ? t("addContact.importNote", { date }) : "",
         accounts: accountsFor(signal ? contact.signalLinks : telegram ? contact.telegramLinks : []),

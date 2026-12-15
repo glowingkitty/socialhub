@@ -13,11 +13,17 @@ final class BillingMacUITests: XCTestCase {
     func testGiftAndBillingInBothAppearances() {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
+            continueAfterFailure = false
             app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance",
                                    appearance, "-SHBillingWelcome", "-SHBillingStoreUnavailable"]
             app.launch()
+            app.activate()
+            if !app.windows.firstMatch.exists {
+                app.typeKey("n", modifierFlags: .command)
+            }
+            XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
             let plans = app.buttons["billing-welcome-plans"]
-            XCTAssertTrue(plans.waitForExistence(timeout: 10))
+            XCTAssertTrue(plans.waitForExistence(timeout: 20))
             let price = app.staticTexts["billing-welcome-price"]
             let priceText = price.label + " " + ((price.value as? String) ?? "")
             XCTAssertTrue(priceText.contains("€2.99"))

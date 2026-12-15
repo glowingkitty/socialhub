@@ -32,12 +32,11 @@ BILLING_PHONE_MODELS = {
 
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
-        *BILLING_PHONE_TESTS,
         "LongChatUITests/testOpeningTenThousandMixedMessages",
         "LongChatUITests/testOpeningAtAnOlderUnreadMessageShowsTheDivider",
         "LongChatUITests/testPrependingKeepsTheVisibleMessageInPlace",
         "LongChatUITests/testReadAloudContinuesAcrossAnEntirePageOfSkippedMessages",
-        "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
+        "ContactInviteUITests/testImportedContactCopiesInviteFromMessenger",
         "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
         "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
         "ImageCropGestureUITests/testPinchInsideProfileSheetChangesZoomWithoutMovingTheStage",
@@ -80,15 +79,20 @@ EARLY_UI_TESTS = {
         "EventsUITests/testAddSpaceLocationAndInterestsStartEmptyAndCompact",
         "EventsUITests/testSignedOutCreationShowsAccountPrompt",
         "AddContactUITests/testPeopleAddButtonOpensTheScannerWithTheNoCameraState",
+        "GuestSocialUITests/testVoiceRecordingIsLockedForGuests",
+        "GuestSocialUITests/testAttachButtonOpensSignupForGuests",
+        "ProfileImagesUITests/testSignupPhotoStepsPrivateThenPublic",
+        "ProfileLinksUITests/testTheOwnerSeesTwoActionsAndMetNeedsTheCode",
+        "SecuritySettingsUITests/testChangePasswordChecksBothFields",
+        "TranscriptionUITests/testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically",
         "TranscriptionUITests/testTouchMessageMenuEnablesNativeSelectionForOneMessage",
         "TranscriptionUITests/testTouchMessageMenuEnablesNativeSelectionForOneTranscript",
         "ChatMediaUITests/testMessageActionsReplyPinAndScreenshot",
     ],
     "SocialHubMacUITests": [
-        "BillingMacUITests/testGiftAndBillingInBothAppearances",
         "LongChatUITests/testOpeningTenThousandMixedMessages",
         "LongChatUITests/testOpeningAtAnOlderUnreadMessageShowsTheDivider",
-        "ContactInviteUITests/testImportedContactOffersWhatsAppSignalSMSAndShare",
+        "ContactInviteUITests/testImportedContactCopiesInviteFromMessenger",
         "ContactInviteUITests/testContactInviteConsentAndConnectedStates",
         "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
         "SpotlightSettingsUITests/testSpotlightSettingOnMac",
@@ -170,6 +174,7 @@ def main():
     builds = {}
     suites = []
     other_early_checks = []
+    additional_billing_phones = None
     release_launch = None
     if mode in {"apple-unit", "apple-ui"} and package and run(["swift", "test", "--package-path", package]):
         failures.append("Swift package unit tests")
@@ -217,6 +222,19 @@ def main():
         if target and derived and mode != "apple-build":
             selection = [f"-only-testing:{target}"]
             if mode == "apple-ui":
+                billing = {
+                    "SocialHubUITests": BILLING_PHONE_TESTS,
+                    "SocialHubMacUITests": ["BillingMacUITests/testGiftAndBillingInBothAppearances"],
+                }.get(target, [])
+                if billing:
+                    cases = [f"{target}/{case}" for case in billing]
+                    print(f"{name}: running the launch gift and Billing checks", flush=True)
+                    if run_tests(common, derived, [f"-only-testing:{case}" for case in cases],
+                                 output / f"{name}-billing.xcresult", settings):
+                        failures.append(f"{name}: Billing UI checks")
+                    selection.extend(f"-skip-testing:{case}" for case in cases)
+                    if name == "iphone":
+                        additional_billing_phones = (common, derived, target, settings)
                 tab_checks = [f"{target}/{case}" for case in TAB_NAVIGATION_UI_TESTS.get(target, [])]
                 if tab_checks:
                     print(f"{name}: running tab navigation checks", flush=True)
@@ -226,35 +244,41 @@ def main():
                     selection.extend(f"-skip-testing:{case}" for case in tab_checks)
             early = [f"{target}/{case}" for case in EARLY_UI_TESTS.get(target, [])] if mode == "apple-ui" else []
             if early:
+                profile_checks = [case for case in early if case in (
+                    "SocialHubUITests/ProfileSectionsUITests/testContentPagingAndSwitcherScrub",
+                    "SocialHubUITests/DetailNavigationUITests/testEdgeSwipeBackFromAProfileToItsSection",
+                )]
+                if udid and profile_checks:
+                    # Read the trace while the simulator is still running.
+                    run(["xcrun", "simctl", "bootstatus", udid, "-b"])
+                    print(f"{name}: running profile paging checks", flush=True)
+                    if run_tests(common, derived, [f"-only-testing:{case}" for case in profile_checks],
+                                 output / f"{name}-profile-paging.xcresult", settings):
+                        failures.append(f"{name}: profile paging UI checks")
+                    run(["xcrun", "simctl", "spawn", udid, "log", "show", "--last", "15m",
+                         "--style", "compact", "--predicate",
+                         'subsystem == "dev.socialhub.app" AND category == "profile-pan"'])
+                    run(["xcrun", "simctl", "shutdown", udid])
                 chat_checks = [case for case in early if case.startswith(f"{target}/LongChatUITests/")]
                 if chat_checks:
                     print(f"{name}: checking long-chat opening and history navigation", flush=True)
                     if run_tests(common, derived, [f"-only-testing:{case}" for case in chat_checks],
                                  output / f"{name}-chat-opening.xcresult", settings):
                         failures.append(f"{name}: long-chat UI checks")
-                remaining = [case for case in early if case not in chat_checks]
+                remaining = [case for case in early if case not in chat_checks and case not in profile_checks]
                 if remaining:
-                    other_early_checks.append((name, common, derived, remaining, settings, udid))
+                    other_early_checks.append((name, common, derived, remaining, settings))
                 selection.extend(f"-skip-testing:{case}" for case in early)
             suites.append((name, common, derived, target, selection, settings))
-    # Run desktop early checks before the simulator checks and extra billing destinations.
+    if additional_billing_phones:
+        failures.extend(check_billing_phones(*additional_billing_phones, sims, output))
+    # Run desktop early checks before the remaining simulator checks.
     other_early_checks.sort(key=lambda check: check[0] != "macos")
-    for name, common, derived, cases, settings, udid in other_early_checks:
-        trace_profile = udid and "SocialHubUITests/ProfileSectionsUITests/testContentPagingAndSwitcherScrub" in cases
-        if trace_profile:
-            # XCTest shuts down simulators it boots itself, before we can read their logs.
-            run(["xcrun", "simctl", "bootstatus", udid, "-b"])
+    for name, common, derived, cases, settings in other_early_checks:
         print(f"{name}: running {', '.join(cases)}", flush=True)
         if run_tests(common, derived, [f"-only-testing:{case}" for case in cases],
                      output / f"{name}-early-ui.xcresult", settings):
             failures.append(f"{name}: early UI checks")
-        if trace_profile:
-            run(["xcrun", "simctl", "spawn", udid, "log", "show", "--last", "60m",
-                 "--style", "compact", "--predicate",
-                 'subsystem == "dev.socialhub.app" AND category == "profile-pan"'])
-            run(["xcrun", "simctl", "shutdown", udid])
-        if name == "iphone" and mode == "apple-ui":
-            failures.extend(check_billing_phones(common, derived, "SocialHubUITests", settings, sims, output))
     if release_launch and run(release_launch):
         failures.append("iphone: Release launch, Posts and message menu")
     for name, common, derived, target, selection, settings in suites:

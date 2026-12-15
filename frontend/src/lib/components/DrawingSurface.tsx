@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent, type React
 import { correctShape, INK_COLORS, INK_WIDTH, SKETCH_WIDTHS, segmentDistance, type InkPoint, type InkStroke } from "#lib/drawing";
 import { EditorIconSvg, type EditorIcon } from "./PhotoEditorIcons";
 import { t } from "#lib/i18n";
+import { formatNumber } from "#lib/i18n/format";
 import "./DrawingSurface.css";
 
 type View = { x: number; y: number; scale: number };
@@ -90,29 +91,49 @@ interface Props {
 /** Points are normalized to the image. Zoom and pan affect only gesture mapping and display. */
 export default function DrawingSurface({ strokes, tools, width, height, zoomable, children }: Props) {
   const stage = useRef<HTMLDivElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
   const viewRef = useRef(identity);
   const [view, setView] = useState(identity);
-  const touches = useRef(new Map<number, InkPoint>());
   const pinch = useRef<{ view: View; distance: number; center: InkPoint } | null>(null);
+  const [zoomVisible, setZoomVisible] = useState(false);
+  const zoomTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const showZoom = useCallback(() => {
+    clearTimeout(zoomTimer.current);
+    setZoomVisible(true);
+    if (!pinch.current) zoomTimer.current = setTimeout(() => setZoomVisible(false), 1200);
+  }, []);
+  useEffect(() => () => clearTimeout(zoomTimer.current), []);
+  const touches = useRef(new Map<number, InkPoint>());
   const active = useRef<{ id: number; type: string; width: number; points: InkPoint[]; erased: Set<number> } | null>(null);
   const [draft, setDraft] = useState<InkPoint[]>([]);
   const [erased, setErased] = useState<Set<number>>(new Set());
 
-  // Keep the offset in fractions of the fitted canvas so a resize preserves the viewport.
+  // Store translation relative to the fitted paper, around the stage center.
   const zoom = useCallback((next: number, anchor: InkPoint, center = anchor, from = viewRef.current) => {
     const box = stage.current!.getBoundingClientRect();
+    const base = paper.current!.getBoundingClientRect();
     const scale = Math.max(1, Math.min(5, next));
-    const offset = (a: number, c: number, old: number, length: number) =>
-      length > 0 ? Math.max(1 - scale, Math.min(0, c / length - (a / length - old) * scale / from.scale)) : 0;
-    const current = { scale, x: offset(anchor.x, center.x, from.x, box.width), y: offset(anchor.y, center.y, from.y, box.height) };
+    const offset = (a: number, c: number, old: number, available: number, length: number) => {
+      if (!length) return 0;
+      const limit = Math.max(0, (scale - available / length) / 2);
+      const origin = available / 2;
+      const translated = (c - origin) / length - ((a - origin) / length - old) * scale / from.scale;
+      return Math.max(-limit, Math.min(limit, translated));
+    };
+    const current = {
+      scale, x: offset(anchor.x, center.x, from.x, box.width, base.width),
+      y: offset(anchor.y, center.y, from.y, box.height, base.height),
+    };
+    if (tools.sketch && scale !== viewRef.current.scale) showZoom();
     viewRef.current = current;
     setView(current);
-  }, []);
+  }, [showZoom, tools.sketch]);
   const position = useCallback((event: { clientX: number; clientY: number }) => {
     const box = stage.current!.getBoundingClientRect();
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   }, []);
   function fit() {
+    if (tools.sketch && viewRef.current.scale !== 1) showZoom();
     viewRef.current = identity;
     setView(identity);
   }
@@ -133,10 +154,22 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
   }, [zoomable, tools.sketch, position, zoom]);
-  function normalized(point: InkPoint) {
-    const box = stage.current!.getBoundingClientRect(), v = viewRef.current;
+  useEffect(() => {
+    if (!tools.sketch || !stage.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.target.getBoundingClientRect();
+      zoom(viewRef.current.scale, { x: width / 2, y: height / 2 });
+    });
+    observer.observe(stage.current);
+    return () => observer.disconnect();
+  }, [tools.sketch, zoom]);
+  function normalized(point: InkPoint, allowOutside = false) {
+    const box = stage.current!.getBoundingClientRect(), base = paper.current!.getBoundingClientRect(), v = viewRef.current;
+    const x = ((point.x - box.width / 2) / base.width - v.x) / v.scale + 0.5;
+    const y = ((point.y - box.height / 2) / base.height - v.y) / v.scale + 0.5;
+    if (!allowOutside && (x < 0 || x > 1 || y < 0 || y > 1)) return;
     const clamp = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 100000) / 100000;
-    return { x: clamp((point.x / box.width - v.x) / v.scale), y: clamp((point.y / box.height - v.y) / v.scale) };
+    return { x: clamp(x), y: clamp(y) };
   }
   function touchGeometry() {
     const [a, b] = touches.current.values();
@@ -145,7 +178,8 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
   function add(raw: InkPoint) {
     const current = active.current;
     if (!current) return;
-    const point = normalized(raw);
+    const point = normalized(raw, true);
+    if (!point) return;
     if (tools.eraser) {
       const px = (p: InkPoint) => ({ x: p.x * width, y: p.y * height });
       strokes.forEach((s, i) => {
@@ -179,6 +213,7 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
     }
     if (active.current && !(event.pointerType === "pen" && active.current.type === "touch")) return;
     if (event.pointerType === "touch" && pinch.current) return;
+    if (tools.sketch && !normalized(point)) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     clearDraft();
@@ -201,7 +236,11 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
   }
   function end(event: PointerEvent<HTMLDivElement>, save: boolean) {
     const trackedTouch = touches.current.delete(event.pointerId);
-    if (trackedTouch && touches.current.size < 2) pinch.current = null;
+    if (trackedTouch && pinch.current && touches.current.size < 2) {
+      const changed = viewRef.current.scale !== pinch.current.view.scale;
+      pinch.current = null;
+      if (tools.sketch && (changed || zoomVisible)) showZoom();
+    }
     const current = active.current;
     if (!trackedTouch && current?.id !== event.pointerId) return;
     event.stopPropagation();
@@ -209,7 +248,7 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
     if (save) add(position(event));
     if (save && tools.eraser && current.erased.size) tools.commit(strokes.filter((_, i) => !current.erased.has(i)));
     if (save && !tools.eraser && current.points.length) {
-      const box = stage.current!.getBoundingClientRect();
+      const box = paper.current!.getBoundingClientRect();
       const w = box.width * viewRef.current.scale, h = box.height * viewRef.current.scale;
       const points = tools.correction
         ? correctShape(current.points.map((p) => ({ x: p.x * w, y: p.y * h }))).map((p) => ({ x: p.x / w, y: p.y / h }))
@@ -219,7 +258,7 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
     clearDraft();
   }
   const visible = [...strokes.filter((_, i) => !erased.has(i)), ...(draft.length ? [{ color: tools.color, width: active.current?.width ?? tools.width, points: draft }] : [])];
-  return <><div ref={stage} className="drawing-surface" role="group" aria-label={t("drawing.canvas")} tabIndex={0} data-zoom={view.scale.toFixed(2)}
+  return <><div ref={stage} className="drawing-surface" data-sketch-zoomed={tools.sketch && view.scale > 1 ? "" : undefined} role="group" aria-label={t("drawing.canvas")} tabIndex={0} data-zoom={view.scale.toFixed(2)}
     onPointerDown={down} onPointerMove={move} onPointerUp={(event) => end(event, true)}
     onPointerCancel={(event) => end(event, false)} onLostPointerCapture={(event) => end(event, false)}
     onKeyDown={zoomable ? (event) => {
@@ -229,11 +268,15 @@ export default function DrawingSurface({ strokes, tools, width, height, zoomable
       if (event.key === "0") fit();
       else zoom(viewRef.current.scale * (event.key === "+" ? 1.25 : 0.8), { x: box.width / 2, y: box.height / 2 });
     } : undefined}>
-    <div className="drawing-layer" style={{ transform: `translate(${view.x * 100}%, ${view.y * 100}%) scale(${view.scale})` }}>
+    <div ref={paper} className="drawing-paper"><div className="drawing-layer" style={{ transform: `translate(${view.x * 100}%, ${view.y * 100}%) scale(${view.scale})` }}>
       {children}
       <DrawingInk strokes={visible} width={width} height={height} />
-    </div>
+    </div></div>
   </div>
+  {tools.sketch && <button type="button" className="drawing-zoom-level" data-visible={zoomVisible}
+    inert={!zoomVisible} aria-hidden={!zoomVisible} title={t("drawing.fitCanvas")} onClick={() => { fit(); stage.current?.focus({ preventScroll: true }); }}>
+    {formatNumber(view.scale, { style: "percent" })}
+  </button>}
   {tools.sketch && view.scale > 1 && <button type="button" className="drawing-fit" aria-label={t("drawing.fitCanvas")}
     title={t("drawing.fitCanvas")} onClick={() => { fit(); stage.current?.focus({ preventScroll: true }); }}>
     <EditorIconSvg name="fit" size={20} />

@@ -53,7 +53,6 @@ struct PlansView: View {
         .manageSubscriptionsSheet(isPresented: $managing)
         .onChange(of: managing) { _, open in if !open { Task { await store.refreshQuietly() } } }
         #endif
-        .accessibilityIdentifier("plans")
     }
 
     private func load() async {
@@ -71,7 +70,10 @@ struct PlansView: View {
         if model.livePostsActive, let live = model.guest.live {
             quota = (try? await live.postQuota()) ?? nil
         } else {
-            quota = PostQuota.fixture(posts: model.state.posts, meId: model.state.me.id) { UUID(uuidString: $0.id) != nil }
+            let plan = status.flatMap { $0.catalogPlan($0.plan) }
+            quota = PostQuota.fixture(posts: model.state.posts, meId: model.state.me.id, billingPlan: plan) {
+                UUID(uuidString: $0.id) != nil
+            }
         }
     }
 

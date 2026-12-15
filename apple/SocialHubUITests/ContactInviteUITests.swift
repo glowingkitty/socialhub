@@ -1,4 +1,4 @@
-// Imported-contact invite chooser and recipient consent on iPhone, iPad and Mac.
+// Imported-contact invite through messenger icons and recipient consent on iPhone, iPad and Mac.
 // Web counterparts: frontend/tests/real/contact-invites.spec.ts and frontend/scripts/apple-reference.mjs.
 import XCTest
 #if os(iOS)
@@ -46,8 +46,8 @@ final class ContactInviteUITests: XCTestCase {
         add(attachment)
     }
 
-    func testImportedContactOffersWhatsAppSignalSMSAndShare() {
-        let app = launch(extra: ["-SHDeviceContactsFixture"])
+    func testImportedContactCopiesInviteFromMessenger() {
+        let app = launch(extra: ["-SHDeviceContactsFixture", "-SHContactInviteMessenger"])
         press(app.buttons["add-fab"])
         let entry = app.buttons["signal-open"]
         press(entry)
@@ -63,12 +63,13 @@ final class ContactInviteUITests: XCTestCase {
         waitFor(cards.firstMatch)
         XCTAssertEqual(cards.count, 1)
         press(cards.firstMatch)
-        let invite = app.buttons["profile-invite"]
-        press(invite)
-        for channel in ["whatsapp", "signal", "sms", "share"] {
-            waitFor(app.buttons["contact-invite-" + channel])
+        XCTAssertFalse(app.buttons["profile-invite"].exists)
+        for channel in ["whatsapp", "signal", "sms"] {
+            waitFor(app.buttons["messenger-" + channel])
         }
-        snapshot(app, "\(device)-light-contact-invite-chooser")
+        press(app.buttons["messenger-whatsapp"])
+        waitFor(app.staticTexts["Invite copied – paste it in the chat"])
+        snapshot(app, "\(device)-light-contact-invite-messengers")
     }
 
     func testContactInviteConsentAndConnectedStates() {
@@ -76,7 +77,8 @@ final class ContactInviteUITests: XCTestCase {
         let connect = app.buttons["invite-connect"]
         waitFor(connect)
         waitFor(app.staticTexts["Marco invited you to SocialHub"])
-        XCTAssertTrue(app.buttons["invite-cancel"].isEnabled)
+        waitFor(app.staticTexts["Let Marco know you joined and connect with them?"])
+        XCTAssertEqual(app.buttons["invite-cancel"].label, "Not now")
         snapshot(app, "\(device)-light-contact-invite-consent")
         press(connect)
         waitFor(app.staticTexts["You’re connected"])

@@ -114,6 +114,7 @@ public enum LiveContactMap {
                             homeAddress: home, homeCityPoints: points.isEmpty ? nil : points,
                             closeFriend: c["relationship"].string == "close_friend", backgroundId: backgroundId(c))
         saved.notMet = c["relationship"].string == "contact"
+        saved.imported = c["imported"].bool
         return saved
     }
 }
