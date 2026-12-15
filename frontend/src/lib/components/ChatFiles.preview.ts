@@ -56,7 +56,7 @@ export const variants = {
     [160, 0, 0, 0, 0, 0, 0, 180, 0, 200])]), onOpen },
   summary: {
     chat, message: message("v-summary", [voice(12, long)]), onOpen,
-    voiceSummaries: { 0: ["Friday’s workshop moves to the big room.", "Bring the lamp and soldering station.", "Setup starts at five."] },
+    voiceSummaries: { 0: ["Bring the lamp and soldering station for Friday’s workshop in the big room.", "Setup starts at five."] },
   },
   long: { chat, message: message("v-long", [voice(12, long)]), onOpen },
   untranscribed: { chat, message: message("v-none", [voice(6)]), onOpen },
