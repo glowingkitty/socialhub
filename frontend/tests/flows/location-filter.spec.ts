@@ -62,25 +62,29 @@ test("shared People pins filter the regular People cards", async ({ page }) => {
   await page.evaluate(async () => {
     const storePath = "/src/lib/demo.ts";
     const { demo, saveDemo } = await import(storePath);
-    const person = (id: string, name: string, currentCity: string) => ({
-      id, name, handle: id, currentCity, connected: true, location: currentCity,
-      filterProfile: { city: currentCity }, avatar: "", tagline: "", about: "", mutual: 0,
+    const contact = (id: string, name: string, meetingPlace: object) => ({
+      id, name, meetingPlace, email: "", phone: "", notes: "",
     });
-    demo.people = [person("local-ada", "Ada", "Berlin"), person("local-robin", "Robin", "Berlin"), person("far-lee", "Lee", "Hamburg")];
-    demo.contacts = [];
-    localStorage.setItem("socialhub.peopleMapLayers", JSON.stringify({ home: false, met: false, current: true }));
+    const studio = { name: "Repair Studio", city: "Berlin", latitude: 52.5132, longitude: 13.4537, source: "search" };
+    demo.people = [];
+    demo.contacts = [
+      contact("local-ada", "Ada", studio),
+      contact("local-robin", "Robin", studio),
+      contact("far-lee", "Lee", { name: "Hamburg Workshop", city: "Hamburg", latitude: 53.55, longitude: 9.99, source: "search" }),
+    ];
+    localStorage.setItem("socialhub.peopleMapLayers", JSON.stringify({ home: false, met: true, current: false }));
     saveDemo();
   });
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "People", exact: true }).click();
   await page.getByRole("button", { name: "Show map", exact: true }).click();
   await page.getByRole("button", { name: "2 people here. View people", exact: true }).click();
   const list = page.locator(".section-body[data-section=people]");
-  const clear = list.getByRole("button", { name: "Remove location filter: Berlin" });
+  const clear = list.getByRole("button", { name: "Remove location filter: Repair Studio" });
   await expect(clear).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(list.locator("[data-person-id]")).toHaveCount(2);
   await expect(list).toContainText("Ada");
   await expect(list).toContainText("Robin");
   await clear.click();
-  await expect(list.locator('[data-person-id="far-lee"]')).toBeVisible();
+  await expect(list.locator('[data-person-id="contact:far-lee"]')).toBeVisible();
 });
