@@ -342,6 +342,11 @@ struct ChatScreen: View {
         // (docs/specs/voice-transcription.md "Summaries"; web: the first capable app that opens it).
         .task(id: model.guest.live?.openChatId) {
             guard let live = model.guest.live, live.openChatId == conversationId else { return }
+            if notificationMessage == nil, live.openingReadThrough == nil,
+               let unread = try? await live.historyPage(conversationId, unreadFromDevice: true, limit: 1),
+               !Task.isCancelled, live.openChatId == conversationId, live.openingReadThrough == nil {
+                firstUnread = unread.first?.id
+            }
             _ = try? await live.historyPage(conversationId, pinned: true)
         }
         .task(id: model.conversation(conversationId)?.messages.count) { await model.summarizeMissingCalls(conversationId) }

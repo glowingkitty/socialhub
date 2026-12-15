@@ -3502,6 +3502,7 @@ mod tests {
     #[test]
     fn encrypted_chat_pages_reopen_and_verify_only_referenced_pages_on_read() {
         let mut c = unlocked();
+        c.state["receipts_read"]["long"] = json!(120);
         c.state["history"]["long"] = Value::Array(
             (1..=201)
                 .map(|id| {
@@ -3544,6 +3545,12 @@ mod tests {
         assert_eq!(
             reader
                 .chat_page("long", &json!({"limit":1,"unreadAfter":120}))
+                .unwrap()[0]["sequence"],
+            121
+        );
+        assert_eq!(
+            reader
+                .chat_page("long", &json!({"limit":1,"unreadFromDevice":true}))
                 .unwrap()[0]["sequence"],
             121
         );

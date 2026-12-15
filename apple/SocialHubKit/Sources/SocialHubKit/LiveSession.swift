@@ -309,6 +309,8 @@ public final class LiveSession {
         }
     }
     public internal(set) var openingReadThrough: Int?
+    /// Supplied by the platform network path monitor. Journal queries work without a path.
+    @ObservationIgnored public var networkAvailable: () -> Bool = { true }
     public private(set) var isAppActive = true
     /// Rough last seen (docs/specs/last-seen.md; LastSeen.swift): this account's switch, mutual,
     /// on by default, and when the app last reported use (at most every 5 minutes).
@@ -835,7 +837,7 @@ public final class LiveSession {
 
     /// One poll (web `pollSocial`): names, requests (+ banners), chat activity (+ banners).
     public func poll() async {
-        guard online, !polling else { return }
+        guard online, networkAvailable(), !polling else { return }
         polling = true
         defer { polling = false }
         do {
@@ -1522,9 +1524,9 @@ public final class LiveSession {
     /// Read and remember rows visited in the currently open conversation. The regular poll
     /// keeps refreshing its tail while a reader is looking at earlier pages.
     public func historyPage(_ id: String, before: String? = nil, after: String? = nil,
-                            around: String? = nil, pinned: Bool = false, unreadAfter: Int? = nil, limit: Int = 40) async throws -> [Message] {
+                            around: String? = nil, pinned: Bool = false, unreadAfter: Int? = nil, unreadFromDevice: Bool = false, limit: Int = 40) async throws -> [Message] {
         guard let account = status?.accountId, let opened = chat(id), id == openChatId else { return [] }
-        let rows = try await client.cachedChatMessages(id, account: account, before: before, after: after, around: around, pinned: pinned, unreadAfter: unreadAfter, limit: limit)
+        let rows = try await client.cachedChatMessages(id, account: account, before: before, after: after, around: around, pinned: pinned, unreadAfter: unreadAfter, unreadFromDevice: unreadFromDevice, limit: limit)
         let page = await decodeMessages(rows, fallback: opened.personIds.first ?? "")
         guard !Task.isCancelled, account == status?.accountId, id == openChatId,
               let index = chats.firstIndex(where: { $0.id == id }) else { return [] }
@@ -1612,7 +1614,7 @@ public final class LiveSession {
     }
 
     private func refreshNotificationChat(_ id: String, account: String, needsInfo: Bool) async throws {
-        guard online, openChatId == id, status?.accountId == account else { return }
+        guard online, networkAvailable(), openChatId == id, status?.accountId == account else { return }
         if needsInfo {
             let info = try await call("group_info", ["id": .string(id)])
             guard status?.accountId == account, online, openChatId == id, !info.isNull else { return }
@@ -1645,7 +1647,7 @@ public final class LiveSession {
                 }
             }
         }
-        guard status?.accountId == account, online else { return }
+        guard status?.accountId == account, online, networkAvailable() else { return }
         if Date().timeIntervalSince(chatMaintenance[id] ?? .distantPast) >= 30 {
             chatMaintenance[id] = Date()
             _ = try? await call("group_maintain", ["id": .string(id), "limit": 40])

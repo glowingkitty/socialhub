@@ -162,6 +162,10 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             if op == "chat_messages", args["local"] == true {
                 var rows = localMessages[args["id"].string ?? ""] ?? []
                 let limit = args["limit"].int ?? rows.count
+                if args["unreadFromDevice"] == true {
+                    let through = receipts[args["id"].string ?? ""]?["device_read_through"].int ?? 0
+                    return .array(Array(rows.filter { ($0["sequence"].int ?? 0) > through && $0["sender_id"].string != "me1" }.prefix(limit)))
+                }
                 if let before = args["before"].text, let i = rows.firstIndex(where: { $0["id"].string == before }) {
                     rows = Array(rows[..<i].suffix(limit))
                 } else if let after = args["after"].text, let i = rows.firstIndex(where: { $0["id"].string == after }) {
@@ -1075,6 +1079,31 @@ final class LiveSessionTests: XCTestCase {
         await session.sendQueued(in: "c1")
         XCTAssertFalse(bridge.ops().contains("chat_send"))
         XCTAssertFalse(session.chat("c1")?.messages.contains { $0.id == id } ?? true)
+    }
+
+    func testOfflineChatOpensFromDeviceAndFindsUnreadBeforeTheTailWithoutPollingTransport() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.logIn(email: "ari@example.org", password: "example-phrase", code: "123456")
+        bridge.chatList = [["id": "c1", "sequence": 140]]
+        bridge.chatInfo["c1"] = ["members": [["id": "me1"], ["id": "p2"]]]
+        try await session.refreshChats()
+        bridge.localMessages["c1"] = (1...140).map { seq in
+            ["id": .string("m\(seq)"), "sequence": .number(Double(seq)), "sender_id": "p2", "text": "row",
+             "created_at": "2026-11-27T10:00:00Z"]
+        }
+        bridge.receipts["c1"] = ["device_read_through": 20]
+        session.networkAvailable = { false }
+        session.openChatId = "c1"
+        let before = bridge.lock.withLock { bridge.calls.count }
+        try await session.readChat("c1")
+        let marker = try await session.historyPage("c1", unreadFromDevice: true, limit: 1)
+        XCTAssertEqual(marker.first?.id, "m21")
+        XCTAssertEqual(session.chat("c1")?.messages.last?.id, "m140")
+        await session.poll()
+        await session.poll()
+        let calls = bridge.lock.withLock { Array(bridge.calls.dropFirst(before)) }
+        XCTAssertFalse(calls.contains { $0.op == "group_maintain" || $0.op == "chat_messages" && $0.args["local"] != true })
+        XCTAssertFalse(calls.contains { $0.op == "requests" || $0.op == "chat_mark_read" })
     }
 
     func testLongChatPagesKeepTheAnchorAndDoNotRequestAnArchive() async throws {

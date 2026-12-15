@@ -46,6 +46,7 @@ extension AppModel {
         ? MemoryChatListVault() : SealedChatListVault.feed()
 
     func startConnectivity() {
+        guest.live?.networkAvailable = { [weak self] in self?.connectivity.offline != true }
         connectivity.onReconnect = { [weak self] in self?.refreshAfterReconnect() }
         connectivity.start()
     }

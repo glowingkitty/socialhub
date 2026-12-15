@@ -548,7 +548,10 @@ impl<T: Transport> Client<T> {
                 }
             }
         }
-        let unread = args["unreadAfter"].as_u64();
+        let unread = args["unreadAfter"].as_u64().or_else(|| {
+            (args["unreadFromDevice"] == true)
+                .then(|| self.state["receipts_read"][chat].as_u64().unwrap_or(0))
+        });
         let mut row = |position: usize| -> Result<Option<Value>> {
             let value = if position < shift {
                 first.clone()

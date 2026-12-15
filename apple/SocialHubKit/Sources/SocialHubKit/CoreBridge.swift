@@ -373,9 +373,10 @@ public actor CoreClient {
     /// an HTTP call, so the native app supplies a separate handle with its own queue.
     func cachedChatMessages(_ id: String, account: String, before: String? = nil,
                             after: String? = nil, around: String? = nil, pinned: Bool = false,
-                            unreadAfter: Int? = nil, related: [String]? = nil, limit: Int = 40) async throws -> [JSONValue] {
+                            unreadAfter: Int? = nil, unreadFromDevice: Bool = false, related: [String]? = nil, limit: Int = 40) async throws -> [JSONValue] {
         var fields: [String: JSONValue] = ["id": .string(id), "local": true, "limit": .number(Double(limit))]
         if let related { fields["related"] = .array(related.map(JSONValue.string)) }
+        if unreadFromDevice { fields["unreadFromDevice"] = true }
         if let unreadAfter { fields["unreadAfter"] = .number(Double(unreadAfter)) }
         if let before { fields["before"] = .string(before) }
         if let after { fields["after"] = .string(after) }
