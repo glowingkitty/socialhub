@@ -92,7 +92,9 @@ test('a summary made on one device shows on the other participant and on a secon
     await expect(row.locator('.message-summary-text')).toHaveText(REPLACEMENT, { timeout: 30_000 });
     await bobRow.getByRole('button', { name: 'Show summary' }).click();
     await expect(bobRow.locator('.message-summary-text')).toHaveText(REPLACEMENT, { timeout: 60_000 });
-    await expect(bob.locator(".chat-item .excerpt").filter({ hasText: /The workshop moves to Friday because/ })).toHaveCount(1);
+    const previews = bob.getByRole('button', { name: new RegExp(`^Open conversation with ${a.username}`) }).locator('.excerpt');
+    await expect(previews.first()).toContainText('The workshop moves to Friday because');
+    for (const preview of await previews.all()) await expect(preview).not.toContainText('AI summary');
 
     // A's second device (history sync).
     const second = await secondContext.newPage();
