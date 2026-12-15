@@ -42,6 +42,7 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
   const measured = useRef(false);
   const suppressClick = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [barFits, setBarFits] = useState(false);
   const [centres, setCentres] = useState<number[]>([]);
   const [motion, setMotion] = useState<{ page: number; from: number; height: number; dragging: boolean } | null>(null);
   const active = Math.max(0, tabs.indexOf(selected));
@@ -52,22 +53,27 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
 
   useLayoutEffect(() => {
     const node = track.current;
-    if (!node) return;
-    const measure = () => setCentres(Array.from(node.children, (node) => {
-      const button = node as HTMLElement;
-      return button.offsetLeft + button.offsetWidth / 2;
-    }));
+    const strip = bar.current;
+    if (!node || !strip) return;
+    const measure = () => {
+      const buttons = Array.from(node.children, button => button as HTMLElement);
+      setCentres(buttons.map(button => button.offsetLeft + button.offsetWidth / 2));
+      const gap = Number.parseFloat(getComputedStyle(node).columnGap) || 0;
+      const total = buttons.reduce((width, button) => width + button.offsetWidth, 0) +
+        gap * Math.max(0, buttons.length - 1);
+      setBarFits(!!fitTabs && total <= strip.clientWidth);
+    };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(node);
+    observer.observe(strip);
     for (const button of node.children) observer.observe(button);
     return () => observer.disconnect();
-  }, [tabs.join("|")]);
+  }, [fitTabs, tabs.join("|")]);
 
   useLayoutEffect(() => {
     const strip = bar.current;
     if (!strip) return;
-    if (fitTabs && track.current && track.current.offsetWidth <= strip.clientWidth) {
+    if (barFits) {
       strip.scrollLeft = 0;
       return;
     }
@@ -86,7 +92,7 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
       if (progress < 1) frame = requestAnimationFrame(advance);
     }
     return () => cancelAnimationFrame(frame);
-  }, [centre, centres.length, fitTabs, motion?.dragging]);
+  }, [barFits, centre, centres.length, motion?.dragging]);
 
   useLayoutEffect(() => () => clearTimeout(timer.current), []);
 
@@ -207,7 +213,7 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
 
   return (
     <>
-      <div ref={bar} className="profile-sections-bar tabs" role="tablist" data-fit-tabs={fitTabs || undefined} aria-label={label} {...handlers("bar")}>
+      <div ref={bar} className="profile-sections-bar tabs" role="tablist" data-fit-tabs={barFits || undefined} aria-label={label} {...handlers("bar")}>
         <div ref={track} className="profile-sections-track" data-dragging={motion?.dragging || undefined}>
           {tabs.map((tab, index) => (
             <button type="button" role="tab" data-tab={tab} key={tab} aria-selected={index === active}
