@@ -1092,6 +1092,7 @@ export default function ChatsPage({
     };
   }, [chatId, panel, timeline.rows[0]?.id, timeline.rows.at(-1)?.id, timeline.newer, timeline.older, state.chatInfo]);
   const positionedUnread = useRef<typeof unread>(undefined);
+  const requestedUnread = useRef<typeof unread>(undefined);
   const resumedChat = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     const list = refs.messagesElement;
@@ -1119,8 +1120,10 @@ export default function ChatsPage({
         positionedUnread.current = unread;
         return;
       }
-      positionedUnread.current = unread;
-      void timeline.reveal(firstUnread, 12).catch(() => {});
+      if (requestedUnread.current !== unread) {
+        requestedUnread.current = unread;
+        void timeline.reveal(firstUnread, 12).catch(() => {});
+      }
       return;
     }
     if (playingMessage || targetMessage) return;
@@ -1130,7 +1133,8 @@ export default function ChatsPage({
       const { id, offset } = stick.current.anchor;
       void timeline.reveal(id, offset).catch(() => {});
     }
-  }, [chatId, panel, selected?.messages.length, selected?.messages.at(-1)?.id, firstUnread, state.chatInfo]);
+  }, [chatId, panel, selected?.messages.length, selected?.messages.at(-1)?.id, firstUnread,
+    timeline.rows[0]?.id, timeline.rows.at(-1)?.id, state.chatInfo]);
 
   useLayoutEffect(() => {
     if (!playingMessage || state.chatInfo) return;

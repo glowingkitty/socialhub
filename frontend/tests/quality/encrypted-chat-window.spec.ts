@@ -139,15 +139,15 @@ test("an offline cached chat opens at an older unread message without a sync err
   const log = page.getByRole("log", { name: "Messages" });
   const divider = log.locator(".chat-unread-divider");
   const unread = log.locator('[data-message-id="long-225"]');
-  await expect(divider).toBeInViewport();
-  await expect(unread).toBeInViewport();
+  await expect(divider).toBeInViewport({ ratio: 1 });
+  await expect(unread).toBeInViewport({ ratio: 1 });
   // Background refresh runs every two seconds. A failed poll must leave the transcript readable.
   const failed = page.locator(".toast").filter({ hasText: /transport_failed|server can.t be reached/i });
   await expect(failed).toHaveCount(0);
   await page.waitForTimeout(2200);
   await expect(failed).toHaveCount(0);
   await dismissNotificationPrompt(page);
-  await expect(divider).toBeInViewport();
-  await expect(unread).toBeInViewport();
+  await expect(divider).toBeInViewport({ ratio: 1 });
+  await expect(unread).toBeInViewport({ ratio: 1 });
   await page.screenshot({ animations: "disabled", path: info.outputPath("encrypted-chat-unread.png") });
 });
