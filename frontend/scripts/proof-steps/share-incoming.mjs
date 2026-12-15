@@ -49,7 +49,7 @@ export default async function (page, { caption, checkpoint }) {
   await expect(sheet).toBeHidden();
 
   for (const [index, name] of ["Christopher", secondName].entries()) {
-    if (index) await page.goto(new URL("/#chats", page.url()).href);
+    if (index) await page.getByRole("button", { name: "Back to chats", exact: true }).click();
     await page.getByRole("button", { name: `Open conversation with ${name}`, exact: false }).first().click();
     const log = page.getByRole("log", { name: "Messages" });
     const file = log.getByText("Workshop plan.pdf", { exact: true });
@@ -62,6 +62,7 @@ export default async function (page, { caption, checkpoint }) {
     await page.waitForTimeout(1500);
   }
 
+  caption("Share a web page to create an event.");
   const event = await share(page, { title: "Winter makers meetup", text: "https://lu.ma/winter-makers" });
   await event.getByRole("button", { name: "New event" }).click();
   const composer = page.locator('[data-component="EventComposer"]');
