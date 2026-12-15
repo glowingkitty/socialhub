@@ -226,9 +226,18 @@ for (const linked of [false, true]) {
     const ways = page.getByRole('region', { name: 'Ways to reach Robin' });
     await expect(ways.getByRole('link', { name: 'SMS' })).toHaveAttribute('href', /^sms:\+/);
     for (const [platform, href] of [['signal', sampleSignal.href], ['whatsapp', sampleWhatsApp.href]]) {
-      await ways.locator(`[data-field="${platform}"] a`).click();
-      if (!linked) await expect(page.getByText('Invite copied – paste it in the chat')).toBeVisible();
-      await expect.poll(() => inviteCalls(page)).toContain(`open ${href}`);
+      const icon = ways.locator(`[data-field="${platform}"] a`);
+      await expect(icon).toHaveAttribute('href', href!);
+      if (linked) {
+        await page.context().route(new URL(href!).origin + '/**', (route) => route.fulfill({ body: 'Messenger' }));
+        const [chat] = await Promise.all([page.waitForEvent('popup'), icon.click()]);
+        await chat.waitForURL(href!);
+        await chat.close();
+      } else {
+        await icon.click();
+        await expect(page.getByText('Invite copied – paste it in the chat')).toBeVisible();
+        await expect.poll(() => inviteCalls(page)).toContain(`open ${href}`);
+      }
     }
     const copies = (await inviteCalls(page)).filter((call) => call.startsWith('copy '));
     expect(copies).toEqual(linked ? [] : Array(2).fill('copy Hi! Join me on SocialHub: https://socialhub.example/invite/demo'));
