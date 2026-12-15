@@ -15,6 +15,7 @@ import { recordHandsFree } from "./proof-steps/voice-hold.mjs";
 import { seedLocationEvents } from "./proof-steps/discovery-location-filter.mjs";
 import { generatedPostPhoto } from "./proof-steps/posts-discovery.mjs";
 
+import { seedLongChat } from "../tests/fixtures/long-chat.mjs";
 import { documentFiles, svgFile } from "../tests/fixtures/document-attachments.mjs";
 
 const args = process.argv.slice(2);
@@ -645,6 +646,15 @@ export const STATES = [
     measure: ["dialog.group-join-sheet", ".gj-backdrop", ".gj-photo", ".local-profile-actions .button"] },
   { id: "chat-profile-header", hash: "chats", click: '.chat-item[aria-label*="Christopher"]', measure: [".chat-header", ".chat-header .partner", ".chat-header .chat-call"] },
   { id: "chat-header-profile", hash: "chats", click: ['.chat-item[aria-label*="Christopher"]', ".chat-header .partner img"], measure: [".profile-page", ".met-at-line"] },
+  { id: "long-chat-bottom", hash: "chats", fresh: true, explicit: true, devices: composerDevices,
+    prepare: async page => {
+      await seedLongChat(page, false, base.replace(/\/$/, ""), async tab => {
+        await tab.evaluate(() => sessionStorage.setItem("apple-reference-keep-storage", "1"));
+      });
+      await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
+      await page.getByText("Workshop note 10000: meet at the front entrance.", { exact: true }).waitFor();
+    },
+    measure: ['[role="log"]', '[data-message-id="long-9999"]'] },
   { id: "chat-open", hash: "chats", click: ".chat-item", measure: [".conversation header, .conversation .chat-header", ".conversation [class*=breadcrumb], .conversation .back-chat", ".message-bubble, [data-component=MessageBubble]", "[data-component=MessageComposer]"] },
   { id: "chat-message-actions", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',

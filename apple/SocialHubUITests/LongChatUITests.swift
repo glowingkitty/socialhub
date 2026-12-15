@@ -4,7 +4,7 @@ final class LongChatUITests: SocialHubUITestCase {
     func testPrependingKeepsTheVisibleMessageInPlace() throws {
         let app = launch(section: "chats", extra: ["-SHLongChatBenchmark", "-SHLongChatPrepend"])
         app.buttons["chat-benchmark-10k"].tap()
-        let newest = app.staticTexts["Benchmark message 9999"].firstMatch
+        let newest = app.staticTexts["Workshop note 10000: meet at the front entrance."].firstMatch
         waitFor(newest)
         let before = newest.frame.minY
         let prepend = app.buttons["benchmark-prepend"]

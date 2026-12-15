@@ -26,6 +26,20 @@ final class CallCardsTests: XCTestCase {
         return m
     }
 
+    func testCompletedCallUsesItsStartAcrossAPageBoundary() throws {
+        let started = Self.message(["id": "start", "at": 1, "call": ["outcome": "started"]])
+        let ended = Self.message(["id": "end", "at": 2, "call": ["outcome": "completed", "seconds": 12]])
+        let page = [ended]
+        let companions = ChatPageProjection.companions(of: page, in: [started, ended])
+        let rendered = ChatPageProjection.ordered(page, companions: companions)
+        XCTAssertEqual(rendered.map(\.id), ["start", "end"])
+        guard case let .call(card) = try XCTUnwrap(CallCards.entries(rendered).first) else {
+            return XCTFail("Expected a grouped call")
+        }
+        XCTAssertEqual(card.started?.id, "start")
+        XCTAssertEqual(card.seconds, 12)
+    }
+
     func testSharedVectors() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

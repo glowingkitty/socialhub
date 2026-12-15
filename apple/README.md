@@ -202,6 +202,17 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Long chat history on iPhone, iPad and Mac. The native and web opening window is 40
+  messages. Native uses stable SwiftUI row IDs and a lazy stack. Both clients fetch
+  earlier pages near the top and preserve the visible message while prepending. Apple
+  local reads run through its independent Rust journal reader. The named web and
+  native reference state is `long-chat-bottom`. The mixed-media benchmark uses
+  synthetic data, records time to visibility and process physical footprint, and
+  checks a 200 ms opening budget. The iOS scroll test checks the visible message's
+  frame to within one point. Native XCUITest measurements, recordings, and the
+  rendered side-by-side comparison are pending an Apple run on the integrated revision.
+
+
 - Space event links and catalog removal requests (15 Dec 2026). `CatalogVenueTests` checks the
   shared event view and the image request without contact email. `CatalogRemovalUITests` covers
   the event card on a space page and the removal menu, with reference states

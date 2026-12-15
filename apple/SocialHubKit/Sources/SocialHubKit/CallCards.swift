@@ -67,6 +67,35 @@ public enum ChatEntry: Hashable, Sendable, Identifiable {
     }
 }
 
+/// Page cursors always refer to real messages, including the ones folded into a card.
+/// Companions can come from outside the middle of the visible page.
+public enum ChatPageProjection {
+    public static func ordered(_ page: [Message], companions: [Message]) -> [Message] {
+        let presented = Set(page.map(\.id))
+        guard companions.contains(where: { !presented.contains($0.id) }) else { return page }
+        return (page + companions.filter { !presented.contains($0.id) }).sorted {
+            if let a = $0.details?.sequence, let b = $1.details?.sequence, a != b { return a < b }
+            if $0.sentAt != $1.sentAt { return ($0.sentAt ?? .distantPast) < ($1.sentAt ?? .distantPast) }
+            return $0.id < $1.id
+        }
+    }
+
+    public static func companions(of page: [Message], in history: [Message]) -> [Message] {
+        guard history.count > page.count else { return [] }
+        let visible = Set(page.map(\.id))
+        var matches = history.filter { $0.messageSummary.map { visible.contains($0.target) } == true }
+        guard page.contains(where: { $0.call != nil || $0.callSummary != nil || $0.callTranscript != nil }) else { return matches }
+        let calls = history.filter { $0.call != nil || $0.callSummary != nil || $0.callTranscript != nil }
+        for case let .call(card) in CallCards.entries(calls) {
+            let parts = [card.started, card.ended, card.transcript, card.summary].compactMap { $0 }
+            if parts.contains(where: { visible.contains($0.id) }) {
+                matches.append(contentsOf: parts.filter { !visible.contains($0.id) })
+            }
+        }
+        return matches
+    }
+}
+
 public enum CallCards {
     /// The chat's entries: messages, with each connected call's messages folded into one card.
     public static func entries(_ messages: [Message]) -> [ChatEntry] {

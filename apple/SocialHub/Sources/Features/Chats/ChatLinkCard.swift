@@ -7,15 +7,24 @@ struct ChatLinkCard: View {
     let url: URL
     let preview: ChatLinkPreview?
     var draft = false
+    @State private var thumbnail: CGImage?
 
     var body: some View {
-        if draft {
-            label
-        } else {
-            Link(destination: url) { label }
-                .buttonStyle(.pressable)
-                .accessibilityLabel([preview?.title, preview?.description, url.host].compactMap { $0 }.joined(separator: " "))
-                .accessibilityIdentifier("chat-link-card")
+        Group {
+            if draft {
+                label
+            } else {
+                Link(destination: url) { label }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel([preview?.title, preview?.description, url.host].compactMap { $0 }.joined(separator: " "))
+                    .accessibilityIdentifier("chat-link-card")
+            }
+        }
+        .task(id: preview?.thumbnail) {
+            thumbnail = nil
+            guard let preview, let encoded = preview.thumbnail, encoded.utf8.count <= 10_924 else { return }
+            let image = await ChatThumbnails.shared.image(key: "link/\(encoded)", pixels: 192) { preview.thumbnailData }
+            if !Task.isCancelled { thumbnail = image }
         }
     }
 
@@ -23,8 +32,11 @@ struct ChatLinkCard: View {
         // A description makes the card taller: the picture grows with it (web `.chat-link-card:has(...)`).
         let side: CGFloat = preview?.description == nil ? 41.6 : 57.6
         return HStack(spacing: 9.6) {
-            if let data = preview?.thumbnailData, let image = PlatformImage.image(data) {
-                image.resizable().scaledToFill().frame(width: side, height: side)
+            if preview?.thumbnail != nil {
+                ZStack {
+                    Color.clear
+                    if let thumbnail { Image(decorative: thumbnail, scale: 1).resizable().scaledToFill() }
+                }.frame(width: side, height: side)
                     .clipShape(RoundedRectangle(cornerRadius: 5.6))
                     .accessibilityHidden(true)
             }

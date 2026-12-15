@@ -26,7 +26,20 @@ private let chatSendLog = Logger(subsystem: "dev.socialhub.app", category: "chat
 @Observable
 final class ChatMediaCache {
     static let shared = ChatMediaCache()
-    var data: [String: Data] = [:]
+    private(set) var data: [String: Data] = [:]
+    @ObservationIgnored private var recentParts: [String] = []
+
+    func store(_ bytes: Data, key: String) {
+        let budget = 24 * 1024 * 1024
+        guard bytes.count <= budget else { return }
+        data[key] = bytes
+        recentParts.removeAll { $0 == key || data[$0] == nil }
+        recentParts.append(key)
+        var used = data.values.reduce(0) { $0 + $1.count }
+        while used > budget || recentParts.count > 128 {
+            used -= data.removeValue(forKey: recentParts.removeFirst())?.count ?? 0
+        }
+    }
     var expired: Set<String> = []
     var failed: Set<String> = []
     /// Not on this device and the server copy is gone: "Not available on this device".
@@ -41,6 +54,8 @@ final class ChatMediaCache {
     func bump(_ item: String) { revisions[item, default: 0] += 1 }
     /// Signed out or deleted: nothing of the account's media stays in memory.
     func forgetAll() {
+        ChatThumbnails.shared.clear()
+        recentParts = []
         data = [:]; expired = []; failed = []; unavailable = []; requested = []; tapped = []
         revisions = revisions.mapValues { $0 + 1 }
         for task in uploadTasks.values { task.cancel() }
@@ -56,6 +71,7 @@ final class ChatMediaCache {
     }
     /// Deleted on this device (Storage & data).
     func removed(_ item: String) {
+        ChatThumbnails.shared.clear()
         data = data.filter { !$0.key.hasPrefix(item + "/") }
         unavailable.insert(item)
         bump(item)
@@ -66,6 +82,7 @@ final class ChatMediaCache {
     var uploadTasks: [String: Task<Void, Never>] = [:]
     func forget(_ chat: String, _ message: String) {
         let prefix = "\(chat)/\(message)/"
+        ChatThumbnails.shared.clear()
         data = data.filter { !$0.key.hasPrefix(prefix) }
         expired = expired.filter { !$0.hasPrefix(prefix) }
         failed = failed.filter { !$0.hasPrefix(prefix) }
@@ -73,6 +90,7 @@ final class ChatMediaCache {
     /// Drops the decrypted sizes of messages no longer in their chat (cleared for everyone on
     /// another device, expired, deleted; web `pruneChatMedia`).
     func prune(_ conversations: [Conversation]) {
+        guard !data.isEmpty || !expired.isEmpty else { return }
         let kept = Set(conversations.flatMap { chat in chat.messages.map { "\(chat.id)/\($0.id)" } })
         // Chats still sending keep everything: their new message may not be listed yet.
         let busy = Set(sending.values.map(\.chatId))
@@ -80,7 +98,7 @@ final class ChatMediaCache {
             let parts = key.split(separator: "/")
             return !busy.contains(String(parts.first ?? "")) && !kept.contains(parts.prefix(2).joined(separator: "/"))
         }
-        if data.keys.contains(where: stale) { data = data.filter { !stale($0.key) } }
+        if data.keys.contains(where: stale) { ChatThumbnails.shared.clear(); data = data.filter { !stale($0.key) } }
         if expired.contains(where: stale) { expired = expired.filter { !stale($0) } }
     }
     static func key(_ chat: String, _ message: String, _ index: Int, _ part: ChatMediaLogic.Part) -> String {
@@ -365,7 +383,7 @@ extension AppModel {
             if let data = await Task.detached(priority: .userInitiated, operation: {
                 store.read(chat.id, message.id, index, part, kind: kind)
             }).value {
-                if part != .full { ChatMediaCache.shared.data[key] = data }
+                if part != .full { ChatMediaCache.shared.store(data, key: key) }
                 return data
             }
         }
@@ -381,7 +399,7 @@ extension AppModel {
                 data = try await demoMediaFetch(chat.id, message.id, index, part)
             }
             if keeps {
-                if part != .full { ChatMediaCache.shared.data[key] = data }
+                if part != .full { ChatMediaCache.shared.store(data, key: key) }
                 await storeMediaPart(data, chat: chat.id, message: message.id, index: index, part: part,
                                      kind: item.kind, at: message.sentAt ?? Date(), thumbnail: item.thumbnail == true)
             }

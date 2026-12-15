@@ -434,6 +434,7 @@ struct FileRowView: View {
     @State private var documentShown = false
     @State private var document: PDFDocument?
     @State private var thumbnail: Data?
+    @State private var thumbnailImage: CGImage?
     @State private var opening = false
     /// Media sync: "unavailable" or "requested".
     @State private var syncState: String?
@@ -452,7 +453,8 @@ struct FileRowView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if !requiresExplicitOpen, isPdf, let image = PlatformImage.image(thumbnail) {
+            if !requiresExplicitOpen, isPdf, let thumbnailImage {
+                let image = Image(decorative: thumbnailImage, scale: 1)
                 Button(action: openDocument) {
                     image.resizable().scaledToFit()
                         .frame(maxWidth: .infinity, maxHeight: 448)
@@ -511,7 +513,8 @@ struct FileRowView: View {
         HStack(spacing: 10) {
             Button(action: openDocument) {
                 HStack(spacing: 10) {
-                    if !requiresExplicitOpen, !isPdf, let image = PlatformImage.image(thumbnail) {
+                    if !requiresExplicitOpen, !isPdf, let thumbnailImage {
+                        let image = Image(decorative: thumbnailImage, scale: 1)
                         image.resizable().scaledToFit().frame(width: 52, height: 60)
                             .background(.white, in: RoundedRectangle(cornerRadius: 5))
                             .accessibilityHidden(true)
@@ -563,7 +566,12 @@ struct FileRowView: View {
     }
 
     private func loadThumbnail() async {
-        thumbnail = try? await model.chatMediaData(chat, message, index: index, part: .thumb)
+        let data = try? await model.chatMediaData(chat, message, index: index, part: .thumb)
+        guard !Task.isCancelled else { return }
+        thumbnail = data
+        let key = message.details?.expiry == nil ? "\(itemKey)/document/\(ChatMediaCache.shared.revisions[itemKey] ?? 0)" : nil
+        let image = await ChatThumbnails.shared.image(key: key, pixels: 768) { data }
+        if !Task.isCancelled { thumbnailImage = image }
     }
 
     private func openDocument() {

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview.ts";
 
 /** A repeatable, browser-local conversation. Every 40 messages include all five rich row types. */
-export async function seedLongChat(page, withTargets = false, base = "") {
+export async function seedLongChat(page, withTargets = false, base = "", beforeReload) {
   await page.goto(`${base}/#chats`);
   // Populate the demo's ordinary saved record through its own send action. A reload will now
   // hydrate the same long conversation in both the Vite test server and the production bundle.
@@ -58,5 +58,6 @@ export async function seedLongChat(page, withTargets = false, base = "") {
       const offset = Math.min(voice.length - 2, 78 + 2 * Math.floor((voice.length - 80) / 2 * (index / 48)));
       return Math.round(Math.abs(voice.readInt16LE(offset)) / 128);
     }) });
+  await beforeReload?.(page);
   await page.reload();
 }

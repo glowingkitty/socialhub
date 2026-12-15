@@ -93,6 +93,37 @@ private struct DecodedChatThumbnail: @unchecked Sendable {
     let image: CGImage?
 }
 
+/// Bounded, decoded display sizes. Expiring files skip the cache. Revocation and account
+/// changes invalidate in-flight decodes along with the already displayed sizes.
+@MainActor
+final class ChatThumbnails {
+    static let shared = ChatThumbnails()
+    private let images = NSCache<NSString, CGImage>()
+    private var revision: UInt64 = 0
+
+    private init() {
+        images.countLimit = 96
+        images.totalCostLimit = 32 * 1024 * 1024
+    }
+
+    func clear() {
+        revision &+= 1
+        images.removeAllObjects()
+    }
+
+    func image(key: String?, pixels: Int, bytes: @escaping @Sendable () -> Data?) async -> CGImage? {
+        let cacheKey = key.map { "\(pixels)/\($0)" as NSString }
+        if let cacheKey, let image = images.object(forKey: cacheKey) { return image }
+        let current = revision
+        let decoded = await Task.detached(priority: .userInitiated) {
+            DecodedChatThumbnail(image: ContactPhotoImaging.thumbnail(bytes(), maxPixels: pixels))
+        }.value
+        guard current == revision, !Task.isCancelled, let image = decoded.image else { return nil }
+        if let cacheKey { images.setObject(image, forKey: cacheKey, cost: image.height * image.bytesPerRow) }
+        return image
+    }
+}
+
 struct ChatMediaTile: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
@@ -320,11 +351,10 @@ struct ChatMediaTile: View {
             let cropped = (message.media?.count ?? 1) > 1
             let rasterRatio = Double(max(item.width, item.height)) / Double(max(1, min(item.width, item.height)))
             let pixels = min(2048, Int(Double(size) * (cropped ? rasterRatio : 1)))
-            let decoded = await Task.detached(priority: .userInitiated) {
-                DecodedChatThumbnail(image: ContactPhotoImaging.thumbnail(data, maxPixels: pixels))
-            }.value
+            let key = message.details?.expiry == nil ? "\(itemKey)/\(preferred.rawValue)/\(cache.revisions[itemKey] ?? 0)" : nil
+            let image = await ChatThumbnails.shared.image(key: key, pixels: pixels) { data }
             guard !Task.isCancelled else { return }
-            withAnimation(reduced ? nil : .easeOut(duration: 0.25)) { thumb = decoded.image; state = "ready" }
+            withAnimation(reduced ? nil : .easeOut(duration: 0.25)) { thumb = image; state = "ready" }
         } catch {
             guard !Task.isCancelled else { return }
             state = await Self.state(for: error, chat: chat, message: message, index: index, model: model)

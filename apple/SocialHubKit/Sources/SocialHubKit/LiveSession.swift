@@ -1537,6 +1537,14 @@ public final class LiveSession {
         return page.map { $0.asMessage() }
     }
 
+    public func companions(for ids: [String], in id: String) async throws -> [Message] {
+        guard !ids.isEmpty, let account = status?.accountId, let opened = chat(id) else { return [] }
+        let rows = try await client.cachedChatMessages(id, account: account, related: ids, limit: 200)
+        let page = await decodeMessages(rows, fallback: opened.personIds.first ?? "")
+        guard account == status?.accountId, !Task.isCancelled else { return [] }
+        return page.map { $0.asMessage() }
+    }
+
     public func retainHistory(_ ids: Set<String>, in chatID: String) {
         guard let extra = extraHistory[chatID], let index = chats.firstIndex(where: { $0.id == chatID }) else { return }
         let removed = Set(extra.keys.filter { !ids.contains($0) && extra[$0]?.details?.pinnedAt == nil })

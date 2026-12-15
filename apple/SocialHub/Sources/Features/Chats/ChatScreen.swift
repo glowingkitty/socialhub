@@ -881,6 +881,8 @@ struct ChatMessageLog: View {
 
     // A nil selection follows the newest page as new messages arrive. A reader elsewhere
     // retains stable message IDs across polls, edits and changes in measured row heights.
+    @State private var companions: [Message] = []
+    @State private var companionIDs: [String] = []
     @State private var pageIDs: [String]?
     @State private var exhaustedBefore: String?
     @State private var exhaustedAfter: String?
@@ -1003,7 +1005,9 @@ struct ChatMessageLog: View {
 
     var body: some View {
         let visibleRows = page
-        let unreadRow = firstUnread.map { rowID(for: $0, in: visibleRows) }
+        let visibleIDs = visibleRows.map(\.id)
+        let entries = ChatPageProjection.ordered(visibleRows, companions: companionIDs == visibleIDs ? companions : [])
+        let unreadRow = firstUnread.map { rowID(for: $0, in: entries) }
         let senderColors = chatSenderColors(conversation)
         ScrollViewReader { reader in
             ScrollView {
@@ -1078,7 +1082,7 @@ struct ChatMessageLog: View {
                         visibleRows.first(where: { ($0.sentAt ?? .distantPast) >= date })?.id
                     }
                     // One card per connected call (Marco, 13 Dec 2026; SocialHubKit `CallCards`).
-                    ForEach(CallCards.entries(visibleRows)) { entry in
+                    ForEach(CallCards.entries(entries)) { entry in
                       VStack(spacing: 0) {
                       if entry.id == unreadRow { unreadDivider.id(Self.unreadDivider) }
                       switch entry {
@@ -1155,7 +1159,7 @@ struct ChatMessageLog: View {
                 .padding(.horizontal, sidePadding)
                 .padding(.vertical, 16)
                 // AI summaries shared by anyone in the chat show on their message (MessageSummaries.swift).
-                .environment(\.sharedSummaries, MessageSummaries.shared(visibleRows))
+                .environment(\.sharedSummaries, MessageSummaries.shared(entries))
                 .environment(\.summaryChatId, conversation.id)
             }
             // No scroll-hide in a chat (AppRoute.allowsScrollChrome); movement still restarts the
@@ -1163,6 +1167,21 @@ struct ChatMessageLog: View {
             .scrollPosition($scrollPosition)
             .defaultScrollAnchor(.top, for: .alignment)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
+            .task(id: visibleIDs) {
+                guard !visibleRows.isEmpty else { return }
+                let related: [Message]
+                if let live = model.guest.live {
+                    related = (try? await live.companions(for: visibleIDs, in: conversation.id)) ?? []
+                } else {
+                    let source = conversation.messages
+                    related = await Task.detached(priority: .utility) {
+                        ChatPageProjection.companions(of: visibleRows, in: source)
+                    }.value
+                }
+                guard !Task.isCancelled else { return }
+                companions = related
+                companionIDs = visibleIDs
+            }
             .task(id: loadingPage) {
                 showPageWait = false
                 guard loadingPage else { return }
