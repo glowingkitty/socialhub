@@ -33,6 +33,8 @@ test("pushing a People profile removes the People controls and keeps every profi
   await expect(profile.getByRole("button", { name: "Call", exact: true }).locator(".call-icon")).toHaveCount(1);
   await expect(peopleMap).toHaveCount(0);
   await expect(peopleFilter).toHaveCount(0);
+  const postControls = profile.locator(".inline-profile-controls").first();
+  await expect(postControls.getByRole("button").first()).toHaveCSS("position", "relative");
   const tabs = profile.getByRole("tablist", { name: "Profile sections" });
   await expect(tabs).toBeVisible();
   if (await tabs.getAttribute("data-fit-tabs") === null) {

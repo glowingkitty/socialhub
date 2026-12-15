@@ -56,7 +56,7 @@ interface Props {
   onClose?: () => void;
   backLabel?: string;
   /** A profile's Events tab; `empty` is its text when there's nothing at all (no search). */
-  profile?: { personId: string; items: EventItem[]; empty?: string };
+  profile?: { personId: string; items: EventItem[]; empty?: string; inlineControls?: boolean };
 }
 
 export default function EventsPage({
@@ -477,8 +477,8 @@ export default function EventsPage({
         ) : (
           <>
             {profileView && allItems.length > 0 ? (
-              <div className="profile-view-controls" role="group" aria-label={t("events.profileViews")}>
-                <ViewControls filterId={filterId} search={query} mapOn={mapExpanded}
+              <div className={`profile-view-controls${profile?.inlineControls ? " inline-profile-controls" : ""}`} role="group" aria-label={t("events.profileViews")}>
+                <ViewControls inline={profile?.inlineControls} filterId={filterId} search={query} mapOn={mapExpanded}
                   onMap={() => expandMap(!mapExpanded)} />
               </div>
             ) : null}

@@ -673,7 +673,7 @@ export default function ProfilePage({
                   <>
                     {section === "Events" ? (
                       <>
-                        <EventsPage profile={{ personId: person.id, items: personEvents,
+                        <EventsPage profile={{ personId: person.id, items: personEvents, inlineControls: !own,
                           empty: ownEditable ? t("profile.eventsEmptyOwn") : t("profile.eventsEmpty") }} />
                         {own && !guestSample && !publicProfile ? <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateEvent")} onClick={() => setComposingEvent(true)}><AddGlyph /></button> : null}
                         {active && composingEvent ? <EventComposer onClose={() => setComposingEvent(false)}
