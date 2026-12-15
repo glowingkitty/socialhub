@@ -419,7 +419,7 @@ extension AppModel {
 
     /// The sender's prepared sizes and attachments into the store (or, for view-once and timed
     /// media, deleted as before), then acknowledged.
-    private func keepSentMedia(_ chatId: String, message id: String, items: [PreparedPostMedia],
+    func keepSentMedia(_ chatId: String, message id: String, items: [PreparedPostMedia],
                                attachments: [ChatFileUpload], keep: Bool) async {
         let files = chatMediaDrafts
         let store = mediaStore

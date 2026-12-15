@@ -555,6 +555,123 @@ impl<T: Transport> Client<T> {
         self.persist()?;
         Ok(sent)
     }
+    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "watchos")))]
+    pub fn share_upload_identity(&mut self, chat_ids: &[Value]) -> Result<Value> {
+        ensure!(!self.is_anonymous(), "account_required");
+        let token = text(&self.token)?.to_owned();
+        let mut headers = BTreeMap::new();
+        self.device_headers(&mut headers);
+        headers.insert("Authorization".into(), format!("Bearer {token}"));
+        let expiry: BTreeMap<_, _> = chat_ids
+            .iter()
+            .filter_map(Value::as_str)
+            .filter_map(|id| {
+                self.attachment_expiry(Some(id), "chat_file")
+                    .map(|seconds| (id, seconds))
+            })
+            .collect();
+        Ok(
+            json!({"api_url":self.api_url,"device_id":self.device_id,"headers":headers,"expiry":expiry,"account":self.account["id"]}),
+        )
+    }
+
+    /// One extension-sized file is cleaned and sealed on disk before handing file-backed
+    /// HTTP uploads to the platform. This client has no MLS state and never sends messages.
+    #[cfg(all(unix, not(target_arch = "wasm32"), not(target_os = "watchos")))]
+    pub fn stage_share_file(
+        &mut self,
+        chat: &str,
+        filename: &str,
+        mime: &str,
+        bytes: &[u8],
+        directory: &std::path::Path,
+        expiry: Option<u64>,
+    ) -> Result<Value> {
+        use std::{fs::OpenOptions, io::Write as _, os::unix::fs::OpenOptionsExt as _};
+        ensure!(
+            !bytes.is_empty() && bytes.len() as u64 <= crate::media_meta::files::MAX_DOCUMENT_BYTES,
+            "share_file_requires_app"
+        );
+        let clean = crate::media_meta::clean_file(bytes);
+        let mut source = MemorySource(&clean.bytes);
+        let manifest = self.prepare_media(&mut source, "chat_file", Some(chat), Some(filename))?;
+        let size = source.size();
+        let chunks = stream::chunk_count(size);
+        let id = text(&manifest["object_id"])?;
+        let key = stream_key(&manifest)?;
+        let mut buf = Vec::with_capacity(CHUNK_SIZE);
+        let mut uploads = Vec::new();
+        for index in 0..chunks {
+            source.read_chunk(index, &mut buf)?;
+            let chunk = key.seal(index, index + 1 == chunks, &buf)?;
+            let name = format!("{id}-{index}.sealed");
+            let mut handle = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(directory.join(&name))?;
+            handle.write_all(&chunk)?;
+            uploads.push(json!({"name":name,"path":format!("/media/{id}/chunks/{index}")}));
+        }
+        let mut registration = self.media_create_body(&manifest, id, size, chunks);
+        if let Some(seconds) = expiry {
+            registration["expires_in"] = json!(seconds);
+        }
+        self.post_json("/media", registration)?;
+        Ok(json!({"manifest":manifest,"filename":filename,"mime":mime,"uploads":uploads}))
+    }
+
+    /// The app's live core completes or resumes the encrypted upload before advancing MLS.
+    /// The same chunk is safe to submit again if the OS finished during this pass.
+    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "watchos")))]
+    pub fn finish_share_file(
+        &mut self,
+        manifest: &Value,
+        directory: &std::path::Path,
+    ) -> Result<()> {
+        validate_manifest(manifest)?;
+        ensure!(manifest["scope"] == "chat_file", "invalid_media_scope");
+        let object_id = text(&manifest["object_id"])?;
+        uuid::Uuid::parse_str(object_id)?;
+        let status = self.get(&format!("/media/{object_id}"))?;
+        if status["status"] == "ready" {
+            return Ok(());
+        }
+        let received: BTreeSet<u64> = status["received"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_u64)
+            .collect();
+        let chunks = crate::number(&manifest["chunk_count"])?;
+        let size = crate::number(&manifest["size"])?;
+        for index in 0..chunks {
+            if received.contains(&index) {
+                continue;
+            }
+            let file = directory.join(format!("{object_id}-{index}.sealed"));
+            let expected = stream::ciphertext_size(size)
+                .saturating_sub(index * (CHUNK_SIZE as u64 + stream::TAG as u64))
+                .min(CHUNK_SIZE as u64 + stream::TAG as u64);
+            ensure!(
+                std::fs::metadata(&file)?.len() == expected,
+                "invalid_share_chunk"
+            );
+            self.request(Request {
+                method: "PUT".into(),
+                path: format!("/media/{object_id}/chunks/{index}"),
+                body: Some(std::fs::read(file)?),
+                headers: BTreeMap::from([(
+                    "Content-Type".into(),
+                    "application/octet-stream".into(),
+                )]),
+                ..Default::default()
+            })?;
+        }
+        self.post_json(&format!("/media/{object_id}/complete"), json!({}))?;
+        Ok(())
+    }
+
     /// Upload chunks `first..first+count` of `manifest` (registering the object on the first
     /// call, skipping chunks the server already has) and complete it after the last chunk, so a
     /// platform can show progress between calls: `(chunks done, total, completed)`.
@@ -1066,6 +1183,61 @@ impl<T: Transport> Client<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(all(unix, not(target_arch = "wasm32"), not(target_os = "watchos")))]
+    #[test]
+    fn background_share_stages_ciphertext_and_finishes_after_a_partial_transfer() {
+        use crate::Response;
+        struct Relay {
+            calls: Vec<Request>,
+            received: Vec<u64>,
+        }
+        impl Transport for Relay {
+            fn request(&mut self, request: Request) -> Result<Response> {
+                let response = if request.method == "GET" {
+                    json!({"status":"uploading","received":self.received})
+                } else {
+                    json!({})
+                };
+                self.calls.push(request);
+                Ok(Response::json(200, response))
+            }
+        }
+
+        let bytes = vec![b'x'; CHUNK_SIZE + 12];
+        let folder = tempfile::tempdir().unwrap();
+        let relay = Relay {
+            calls: vec![],
+            received: vec![],
+        };
+        let mut client = Client::new("https://example.test/api", relay).unwrap();
+        let staged = client
+            .stage_share_file(
+                "chat",
+                "sample.txt",
+                "text/plain",
+                &bytes,
+                folder.path(),
+                None,
+            )
+            .unwrap();
+        let manifest = &staged["manifest"];
+        let id = manifest["object_id"].as_str().unwrap();
+        let key = stream_key(manifest).unwrap();
+        let first = std::fs::read(folder.path().join(format!("{id}-0.sealed"))).unwrap();
+        let last = std::fs::read(folder.path().join(format!("{id}-1.sealed"))).unwrap();
+        assert_ne!(&first[..32], &bytes[..32]);
+        assert_eq!(key.open(0, false, &first).unwrap(), bytes[..CHUNK_SIZE]);
+        assert_eq!(key.open(1, true, &last).unwrap(), bytes[CHUNK_SIZE..]);
+        client.transport.received = vec![0];
+        client.finish_share_file(manifest, folder.path()).unwrap();
+        let requests = &client.transport.calls;
+        assert_eq!(requests.len(), 4);
+        assert_eq!(requests[0].path, "/media");
+        assert_eq!(requests[2].path, format!("/media/{id}/chunks/1"));
+        assert_eq!(requests[2].body.as_deref(), Some(last.as_slice()));
+        assert_eq!(requests[3].path, format!("/media/{id}/complete"));
+    }
 
     #[test]
     fn audio_is_never_sent_to_the_image_check() {

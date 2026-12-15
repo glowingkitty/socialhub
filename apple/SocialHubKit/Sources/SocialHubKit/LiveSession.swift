@@ -1779,6 +1779,23 @@ public final class LiveSession {
         return id
     }
 
+    /// The extension can upload encrypted chunks without opening this device's chat journal.
+    public func shareUploadIdentity(chats: [String]) async throws -> JSONValue {
+        guard phase == .signedIn else { throw CoreError.accountRequired }
+        return try await call("share_upload_identity", ["chats": .array(chats.map(JSONValue.string))])
+    }
+
+    public func sendStagedShare(_ chat: String, text: String, files: [JSONValue], directory: URL, messageId: String) async throws -> String {
+        guard phase == .signedIn else { throw CoreError.accountRequired }
+        let result = try await call("share_send_staged", [
+            "id": .string(chat), "text": .string(text), "files": .array(files),
+            "directory": .string(directory.path), "message_id": .string(messageId),
+        ])
+        try? await readChat(chat)
+        onChange?()
+        return result["id"].text ?? ""
+    }
+
     // MARK: Chat photos and videos (docs/specs/chat-media.md; web real.ts `sendMedia`, `media`)
 
     /// Upload every size of the prepared items in this chat's scope (progress per chunk), then

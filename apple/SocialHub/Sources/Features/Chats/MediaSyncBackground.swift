@@ -28,6 +28,12 @@ final class MediaSyncBackground {
                 MediaSyncBackground.shared.run(refresh)
             }
         }
+        _ = BGTaskScheduler.shared.register(forTaskWithIdentifier: ShareContainer.deliveryIdentifier, using: .main) { task in
+            MainActor.assumeIsolated {
+                guard let processing = task as? BGProcessingTask else { return task.setTaskCompleted(success: false) }
+                MediaSyncBackground.shared.runShareDelivery(processing)
+            }
+        }
         #endif
     }
 
@@ -65,6 +71,19 @@ final class MediaSyncBackground {
             await model.runMediaPass(full: true)
             MediaSyncBackground.shared.complete(success: !Task.isCancelled)
         }
+    }
+
+    private func runShareDelivery(_ task: BGProcessingTask) {
+        guard let model else {
+            ShareContainer.requestDelivery()
+            task.setTaskCompleted(success: false)
+            return
+        }
+        let work = Task { @MainActor in
+            await model.deliverPendingShares()
+            task.setTaskCompleted(success: !Task.isCancelled)
+        }
+        task.expirationHandler = { work.cancel() }
     }
 
     private func complete(success: Bool) {

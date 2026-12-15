@@ -4,6 +4,9 @@
 // Used by the Share Extension (SocialHubShare) and by the app, which finishes every share.
 // Web counterpart: frontend/src/lib/share-intake.ts (the PWA share target).
 import Foundation
+#if canImport(UniformTypeIdentifiers)
+import UniformTypeIdentifiers
+#endif
 
 /// One shared item's kind.
 public enum SharedItemKind: String, Codable, Sendable, CaseIterable {
@@ -62,10 +65,17 @@ public struct IncomingShare: Codable, Equatable, Sendable {
     public var itemCount: Int { (url == nil ? 0 : 1) + ((text ?? "").isEmpty ? 0 : 1) + files.count }
 
     /// Events are made from links only.
-    public var allowsEvent: Bool { url != nil }
+    public var allowsEvent: Bool {
+        guard files.isEmpty, let url else { return false }
+        let name = url.lastPathComponent
+        return ShareIntake.kind(typeIdentifiers: [], name: name) == .file
+            && !ChatFilesLogic.isDocument(name)
+            && !["svg", "avif", "ico", "mp3", "m4a", "wav", "flac", "ogg", "aac", "zip", "gz", "7z"]
+                .contains(url.pathExtension.lowercased())
+    }
 
     /// The link looks like a page on a known event platform (the event choice is offered first).
-    public var isEventPage: Bool { url.map(EventLinks.isEventPage) ?? false }
+    public var isEventPage: Bool { allowsEvent && (url.map(EventLinks.isEventPage) ?? false) }
 
     /// The text a new post or chat message starts with: the text, then the link (once).
     public var composedText: String {
@@ -80,7 +90,8 @@ public struct IncomingShare: Codable, Equatable, Sendable {
     /// the link goes in their caption instead.
     public func chatParts(message: String?, hasFiles: Bool) -> (text: String, link: URL?) {
         let message = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard let url, !hasFiles else {
+        if hasFiles || !files.isEmpty { return (message, nil) }
+        guard let url else {
             return ([message, composedText].filter { !$0.isEmpty }.joined(separator: "\n"), nil)
         }
         // Hosts often repeat the link in the text: it goes once, as the card's message.
@@ -100,15 +111,20 @@ public enum ShareDestination: Codable, Equatable, Sendable {
     /// A chat (1:1, group or community channel), with an optional message and a voice message
     /// recorded in the sheet (the file's name in the share's folder).
     case chat(id: String, message: String?, voice: String? = nil)
+    case chats(ids: [String], message: String?, voice: String? = nil)
     /// The post composer, prefilled; the audience is chosen there.
     case post
+    case publishPost(text: String, audience: String)
     /// The event composer, prefilled from the link (title, date and place read on this device).
     case event
+    case publishEvent(body: EventBody, audience: ItemAudience)
 
     /// The voice message's file name in the share's folder, if one was recorded.
     public var voice: String? {
-        if case let .chat(_, _, voice) = self { return voice }
-        return nil
+        switch self {
+        case let .chat(_, _, voice), let .chats(_, _, voice): voice
+        case .post, .event, .publishPost, .publishEvent: nil
+        }
     }
 }
 
@@ -118,12 +134,15 @@ public struct ShareRequest: Codable, Equatable, Sendable, Identifiable {
     public let createdAt: Date
     public var share: IncomingShare
     public var destination: ShareDestination
+    /// Per-recipient message ids and confirmations for shares submitted by the system extension.
+    public var delivery: ShareDeliveryState?
 
-    public init(id: UUID = UUID(), createdAt: Date = Date(), share: IncomingShare, destination: ShareDestination) {
+    public init(id: UUID = UUID(), createdAt: Date = Date(), share: IncomingShare, destination: ShareDestination, delivery: ShareDeliveryState? = nil) {
         self.id = id
         self.createdAt = createdAt
         self.share = share
         self.destination = destination
+        self.delivery = delivery
     }
 
     /// Shares older than a day are dropped instead of sent by surprise.
@@ -143,6 +162,32 @@ public struct ShareRequest: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
+/// A share can be interrupted between recipients or between the text, link, and voice
+/// messages of one recipient. Record the id before sending so a retry uses the same core id.
+public struct ShareDeliveryState: Codable, Equatable, Sendable {
+    public struct Part: Codable, Equatable, Sendable {
+        public let id: String
+        public var sent: Bool
+    }
+
+    public var parts: [String: [String: Part]] = [:]
+    public var needsRetry = false
+    public var staged: [String: [JSONValue]]?
+    public var accountID: String?
+    public init() {}
+
+    public mutating func prepare(recipient: String, part: String) -> Part {
+        if let pending = parts[recipient]?[part] { return pending }
+        let pending = Part(id: UUID().uuidString.lowercased(), sent: false)
+        parts[recipient, default: [:]][part] = pending
+        return pending
+    }
+
+    public mutating func acknowledge(recipient: String, part: String) {
+        parts[recipient]?[part]?.sent = true
+    }
+}
+
 /// What a share provider offered for one attachment, before it is read.
 public enum RawSharedItem: Equatable, Sendable {
     /// A web (or other non-file) URL.
@@ -156,11 +201,24 @@ public enum RawSharedItem: Equatable, Sendable {
 public enum ShareIntake {
     /// At most this many files per share (the share sheet's activation rule says the same).
     public static let maxFiles = 10
-    /// Larger files are refused in the extension (the app's upload queue sends the rest).
-    public static let maxFileBytes = Int(clamping: Int64(2) * 1024 * 1024 * 1024) // 32-bit (watchOS) safe
+    /// The same source limits as the chat composer.
+    public static func fileSizeLimit(name: String, kind: SharedItemKind) -> Int {
+        switch kind {
+        case .image: PostMediaLimits.maxFileBytes
+        case .video: Int(clamping: PostMediaLimits.maxVideoSourceBytes)
+        case .pdf: ChatFilesLogic.maxDocumentBytes
+        default: ChatFilesLogic.isDocument(name) ? ChatFilesLogic.maxDocumentBytes : ChatFilesLogic.maxBytes
+        }
+    }
 
     /// The kind of a file from the type identifiers it was offered as, else its extension.
     public static func kind(typeIdentifiers: [String], name: String) -> SharedItemKind {
+        #if canImport(UniformTypeIdentifiers)
+        let types = typeIdentifiers.compactMap { UTType($0) }
+        if types.contains(where: { $0.conforms(to: .pdf) }) { return .pdf }
+        if types.contains(where: { $0.conforms(to: .image) }) { return .image }
+        if types.contains(where: { $0.conforms(to: .movie) || $0.conforms(to: .video) }) { return .video }
+        #endif
         let ids = typeIdentifiers.map { $0.lowercased() }
         if ids.contains("com.adobe.pdf") { return .pdf }
         if ids.contains(where: imageTypes.contains) { return .image }
@@ -211,6 +269,7 @@ public enum ShareIntake {
                                                      byteCount: byteCount, path: path))
             }
         }
+        if !share.files.isEmpty { return IncomingShare(files: share.files) }
         if share.url == nil, let text = texts.first, let found = firstLink(in: text) { share.url = found }
         let cleanTitle = title?.trimmingCharacters(in: .whitespacesAndNewlines)
         // Some apps pass the text itself as the title: keep the text, drop the title.

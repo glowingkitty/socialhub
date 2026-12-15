@@ -150,11 +150,13 @@ targets:
           # Media sync: background app refresh keeps new chat media on this device
           # (Features/Chats/MediaSyncBackground.swift, docs/specs/media-sync.md).
           - fetch
+          - processing
         # Posting continues in the background on iOS 26+ (BGContinuedProcessingTask, wildcard
         # identifier; Posts/PostingBackground.swift). Media sync's background app refresh.
         BGTaskSchedulerPermittedIdentifiers:
           - dev.socialhub.app.posting.*
           - dev.socialhub.app.media-sync
+          - dev.socialhub.app.share-delivery
         UIAppFonts:
           - LexendDeca-Regular.ttf
           - LexendDeca-Medium.ttf
@@ -598,9 +600,12 @@ targets:
       - path: SocialHubShare
         excludes: ["Info*.plist", "*.entitlements"]
       - path: SocialHub/Sources/Features/Share/ShareSheetView.swift
+      - path: SocialHub/Sources/Features/Share/ShareComposer.swift
+      - path: SocialHub/Sources/Features/Share/EventPageLookup.swift
       - path: SocialHub/Sources/Features/Share/ShareVoiceRecorder.swift
       - path: SocialHub/Sources/Features/Share/LinkThumbnail.swift
       - path: SocialHub/Sources/Core/ShareKeychain.swift
+      - path: SocialHub/Sources/Features/Share/ShareBackgroundTransfer.swift
       - path: SocialHub/Sources/Core/NotificationKeychain.swift
       - path: SocialHub/Sources/Design/Theme.swift
       - path: SocialHub/Sources/Design/Typography.swift
@@ -620,6 +625,8 @@ targets:
         buildPhase: resources
     dependencies:
       - package: SocialHubKit
+      - framework: build/core/SocialHubCore.xcframework
+        embed: false
       - sdk: Intents.framework
     info:
       path: SocialHubShare/Info.plist
@@ -629,8 +636,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         SocialHubShareAppGroup: $(SOCIALHUB_NOTIFICATION_APP_GROUP)
         SocialHubKeychainGroup: $(AppIdentifierPrefix)dev.socialhub.shared
-        # The share sheet's microphone: a voice message to the chosen chat.
-        NSMicrophoneUsageDescription: SocialHub records a voice message to send with what you share. It is end-to-end encrypted when sent.
         UIAppFonts: [LexendDeca-Regular.ttf, LexendDeca-Medium.ttf, LexendDeca-SemiBold.ttf, LexendDeca-Bold.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
@@ -666,6 +671,8 @@ targets:
     sources: *shareSources
     dependencies:
       - package: SocialHubKit
+      - framework: build/core/SocialHubCore.xcframework
+        embed: false
     info:
       path: SocialHubShare/Info-macOS.plist
       properties:
@@ -674,7 +681,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         SocialHubShareAppGroup: $(TeamIdentifierPrefix)dev.socialhub.share
         SocialHubKeychainGroup: $(AppIdentifierPrefix)dev.socialhub.shared
-        NSMicrophoneUsageDescription: SocialHub records a voice message to send with what you share. It is end-to-end encrypted when sent.
         ATSApplicationFontsPath: "."
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
@@ -693,7 +699,6 @@ targets:
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
-        com.apple.security.device.audio-input: true
         com.apple.security.application-groups: ["$(TeamIdentifierPrefix)dev.socialhub.share"]
         keychain-access-groups: ["$(AppIdentifierPrefix)dev.socialhub.shared"]
     settings:

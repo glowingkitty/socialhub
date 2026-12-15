@@ -21,6 +21,8 @@ public struct ShareInbox {
 
     private static let manifest = "request.sealed"
     private static let targets = "targets.sealed"
+    private static let publishing = "publishing.sealed"
+    private static let transferIdentity = "transfer-identity.sealed"
 
     /// The folder of one share (its manifest and its files).
     public func folder(_ id: UUID) -> URL {
@@ -101,6 +103,34 @@ public struct ShareInbox {
     public func readTargets() -> [ShareTarget] {
         guard let plain = open(directory.appendingPathComponent(Self.targets), context: "targets") else { return [] }
         return (try? JSONDecoder().decode([ShareTarget].self, from: plain)) ?? []
+    }
+
+    public func writePublishingAllowed(_ allowed: Bool) throws {
+        try ensure(directory)
+        try seal(JSONEncoder().encode(allowed), to: directory.appendingPathComponent(Self.publishing), context: "publishing")
+    }
+
+    public func readPublishingAllowed() -> Bool? {
+        guard let plain = open(directory.appendingPathComponent(Self.publishing), context: "publishing") else { return nil }
+        return try? JSONDecoder().decode(Bool.self, from: plain)
+    }
+
+    public func writeTransferIdentity(_ identity: JSONValue?) throws {
+        let file = directory.appendingPathComponent(Self.transferIdentity)
+        guard let identity else {
+            if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+            return
+        }
+        try ensure(directory)
+        let record: JSONValue = ["identity": identity, "expires": .number(Date().addingTimeInterval(30 * 60).timeIntervalSince1970)]
+        try seal(JSONEncoder().encode(record), to: file, context: Self.transferIdentity)
+    }
+
+    public func readTransferIdentity() -> JSONValue? {
+        guard let plain = open(directory.appendingPathComponent(Self.transferIdentity), context: Self.transferIdentity),
+              let record = try? JSONDecoder().decode(JSONValue.self, from: plain),
+              let expires = record["expires"].double, expires > Date().timeIntervalSince1970 else { return nil }
+        return record["identity"]
     }
 
     // MARK: Files

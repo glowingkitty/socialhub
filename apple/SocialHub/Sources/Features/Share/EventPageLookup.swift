@@ -11,7 +11,7 @@ import SocialHubKit
 enum EventPageLookup {
     static func read(_ url: URL) async -> EventPageMetadata? {
         if ProcessInfo.processInfo.arguments.contains("-SHUITest") {
-            return EventPageMetadata.parse(html: ShareFixtures.eventPage)
+            return EventPageMetadata.parse(html: Self.fixturePage)
         }
         guard ShareIntake.webLink(url) != nil else { return nil }
         let configuration = URLSessionConfiguration.ephemeral
@@ -40,11 +40,9 @@ enum EventPageLookup {
             return nil
         }
     }
-}
 
-extension ShareFixtures {
     /// A synthetic event page for UI tests (schema.org JSON-LD, like the event platforms').
-    static let eventPage = [
+    private static let fixturePage = [
         #"<html><head><title>Sample meetup</title>"#, // i18n-ignore: fixture page
         #"<script type="application/ld+json">{"@type":"Event","name":"Sample meetup","#, // i18n-ignore: fixture page
         #""startDate":"2027-05-14T19:00:00+02:00","endDate":"2027-05-14T22:00:00+02:00","#,

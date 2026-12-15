@@ -1,8 +1,6 @@
 // SocialHub Share Extension (docs/specs/share-extension.md): the system share sheet's "SocialHub"
 // entry on iPhone, iPad and Mac. It reads what is shared, shows "Share to SocialHub"
-// (ShareSheetView), and hands the choice to the app through the App Group (ShareInbox, sealed with
-// the share key), then opens the app, which encrypts and sends it, or opens the post or event
-// composer prefilled. The extension never talks to the server.
+// (ShareSheetView), and queues the finished share in the App Group for the app's shared core.
 //
 // Web counterpart: the PWA share target (frontend/static/reminder-sw.js, ShareIncomingSheet.tsx).
 import SwiftUI
@@ -10,7 +8,6 @@ import SocialHubKit
 #if os(iOS)
 import Intents
 import UIKit
-import UserNotifications
 typealias PlatformViewController = UIViewController
 #else
 import AppKit
@@ -23,6 +20,7 @@ final class ShareExtensionModel {
     var share = IncomingShare()
     var targets: [ShareTarget] = []
     var suggestedChat: String?
+    var publishingAllowed: Bool?
     var blocked: String?
     var busy = true
     var status: String?
@@ -43,7 +41,7 @@ struct ShareExtensionRoot: View {
         Group {
             if model.loaded {
                 ShareSheetView(share: model.share, targets: model.targets, suggestedChat: model.suggestedChat,
-                               voiceFolder: model.folder, blocked: model.blocked, busy: model.busy, status: model.status, finish: finish, close: close)
+                               fileFolder: model.folder, compactComposers: true, publishingAllowed: model.publishingAllowed, blocked: model.blocked, busy: model.busy, status: model.status, finish: finish, close: close)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -98,6 +96,7 @@ final class ShareViewController: PlatformViewController {
         model.inbox = inbox
         inbox.purge()
         model.targets = inbox.readTargets()
+        model.publishingAllowed = inbox.readPublishingAllowed()
         #if os(iOS)
         // Picked from the share sheet's people row (the app's INSendMessageIntent donations).
         model.suggestedChat = (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier
@@ -119,7 +118,34 @@ final class ShareViewController: PlatformViewController {
     private func finish(_ destination: ShareDestination) {
         guard let inbox = model.inbox, !model.busy else { return }
         model.busy = true
-        let request = ShareRequest(id: model.id, share: model.share, destination: destination)
+        Task { await enqueue(destination, inbox: inbox) }
+    }
+
+    private func enqueue(_ destination: ShareDestination, inbox: ShareInbox) async {
+        var request = ShareRequest(id: model.id, share: model.share, destination: destination, delivery: ShareDeliveryState())
+        let identity = inbox.readTransferIdentity()
+        request.delivery?.accountID = identity?["account"].string
+        let folder = inbox.folder(request.id)
+        var uploads: [JSONValue] = []
+        if let identity, case let .chats(ids, _, _) = destination,
+           !request.share.files.isEmpty,
+           request.share.files.allSatisfy({ $0.kind != .image && $0.kind != .video && $0.byteCount <= ChatFilesLogic.maxDocumentBytes }) {
+            var staged: [String: [JSONValue]] = [:]
+            do {
+                for recipient in ids {
+                    var prepared: [JSONValue] = []
+                    for file in request.share.files {
+                        let descriptor = try await ShareBackgroundTransfer.prepare(file, for: recipient, identity: identity, in: folder)
+                        prepared.append(descriptor)
+                    }
+                    staged[recipient] = prepared
+                    uploads += prepared.flatMap { $0["uploads"].array ?? [] }
+                }
+            } catch {
+                // A stale session or offline extension still has a durable share for the app.
+            }
+            request.delivery?.staged = staged.isEmpty ? nil : staged
+        }
         do {
             try inbox.write(request)
         } catch {
@@ -127,15 +153,9 @@ final class ShareViewController: PlatformViewController {
             model.status = L10n.ShareIn.readFailed
             return
         }
-        model.status = L10n.ShareIn.opening
-        let opened = openApp(request.appURL)
-        #if os(iOS)
-        if !opened { remindToFinish(request) }
-        #endif
-        Task {
-            try? await Task.sleep(for: .milliseconds(opened ? 300 : 900))
-            extensionContext?.completeRequest(returningItems: nil)
-        }
+        if let identity { ShareBackgroundTransfer.enqueue(uploads, identity: identity, share: request.id, folder: folder) }
+        ShareContainer.requestDelivery()
+        extensionContext?.completeRequest(returningItems: nil)
     }
 
     private func cancel() {
@@ -143,37 +163,4 @@ final class ShareViewController: PlatformViewController {
         extensionContext?.cancelRequest(withError: NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError))
     }
 
-    /// Opens `socialhub://share/<id>`. iOS has no public API for this in a share extension: the
-    /// app's UIApplication is found on the responder chain (as share extensions commonly do); when
-    /// that fails, a local notification lets the person finish, and the app also takes pending
-    /// shares whenever it becomes active.
-    private func openApp(_ url: URL) -> Bool {
-        #if os(iOS)
-        let selector = NSSelectorFromString("openURL:options:completionHandler:")
-        var responder: UIResponder? = self
-        while let current = responder {
-            if current is UIApplication, current.responds(to: selector) {
-                typealias Open = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, AnyObject?) -> Void
-                let open = unsafeBitCast(current.method(for: selector), to: Open.self)
-                open(current, selector, url as NSURL, NSDictionary(), nil)
-                return true
-            }
-            responder = current.next
-        }
-        return false
-        #else
-        return NSWorkspace.shared.open(url)
-        #endif
-    }
-
-    #if os(iOS)
-    private func remindToFinish(_ request: ShareRequest) {
-        let content = UNMutableNotificationContent()
-        content.title = L10n.ShareIn.title
-        content.body = L10n.ShareIn.finishInApp
-        content.userInfo = ["kind": "share", "share": request.id.uuidString.lowercased()]
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "share-\(request.id.uuidString.lowercased())",
-                                                                     content: content, trigger: nil))
-    }
-    #endif
 }

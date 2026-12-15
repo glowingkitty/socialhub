@@ -113,6 +113,9 @@ final class AlertPushes: NSObject {
                 UNNotificationAction(identifier: NotificationPayload.answerAction, title: L10n.Notifications.callAnswer, options: [.foreground]),
                 UNNotificationAction(identifier: NotificationPayload.declineAction, title: L10n.Notifications.callDecline, options: [.destructive]),
             ], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: ShareDeliveryRunner.retryCategory, actions: [
+                UNNotificationAction(identifier: ShareDeliveryRunner.retryCategory, title: L10n.Common.retry, options: [.foreground]),
+            ], intentIdentifiers: [], options: []),
             UNNotificationCategory(identifier: MessageNotificationActions.category, actions: [
                 UNTextInputNotificationAction(identifier: MessageNotificationActions.reply, title: L10n.Chats.actionReply,
                                               options: [.authenticationRequired], textInputButtonTitle: L10n.Common.send,
@@ -263,6 +266,10 @@ final class AlertPushes: NSObject {
 
     fileprivate func route(_ payload: NotificationPayload, action: String = UNNotificationDefaultActionIdentifier) {
         guard let model else { pendingTap = (payload, action); return }
+        if payload.kind == ShareDeliveryRunner.retryKind, let raw = payload.messageId, let id = UUID(uuidString: raw) {
+            model.takePendingShares(retry: id)
+            return
+        }
         if payload.kind == "profile_photo_confirmation", let person = payload.person, UUID(uuidString: person) != nil {
             if model.section != .people { model.select(.people) }
             let profile = Route.person(LiveMirror.personPrefix + person)
@@ -429,6 +436,14 @@ extension AlertPushes {
 
 #if canImport(UIKit)
 /// Receives the APNs device token (SwiftUI has no scene-level callback for it).
+/// UIKit's completion is invoked on the main actor after the app has handled the events.
+@MainActor
+private final class ShareUploadCompletion {
+    private let completion: () -> Void
+    init(_ completion: @escaping () -> Void) { self.completion = completion }
+    func finish() { completion() }
+}
+
 final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Become the delegate before a launch-by-tap response is delivered.
@@ -443,6 +458,23 @@ final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
         guard userInfo["kind"] as? String == "scheduled_messages" else { return .noData }
         do { return try await AlertPushes.shared.resumeSchedules() > 0 ? .newData : .noData }
         catch { return .failed }
+    }
+
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        let runner = ShareDeliveryRunner.shared
+        let completion = ShareUploadCompletion(completionHandler)
+        guard let session = ShareBackgroundTransfer.reconnect(identifier, completion: {
+            Task { @MainActor in
+                await MediaSyncBackground.shared.model?.deliverPendingShares()
+                runner.sessions.removeValue(forKey: identifier)?.finishTasksAndInvalidate()
+                completion.finish()
+            }
+        }) else {
+            completion.finish()
+            return
+        }
+        runner.sessions[identifier] = session
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {

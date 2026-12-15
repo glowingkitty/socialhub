@@ -6,6 +6,7 @@
 // Web counterpart: frontend/src/lib/share-intake.ts and ShareIncomingSheet.tsx.
 import Foundation
 import SocialHubKit
+import CoreGraphics
 import UserNotifications
 #if canImport(UIKit)
 import UIKit
@@ -36,6 +37,19 @@ struct InAppShare: Identifiable {
     var suggestedChat: String?
 }
 
+@MainActor
+final class ShareDeliveryRunner {
+    static let shared = ShareDeliveryRunner()
+    static let retryCategory = "socialhub-share-retry"
+    static let retryKind = "share_delivery_failed"
+    var running = false
+    var deferredRetries: Set<UUID> = []
+    var refreshingIdentity = false
+    #if os(iOS)
+    var sessions: [String: URLSession] = [:]
+    #endif
+}
+
 extension AppModel {
     // MARK: Share key and chats for the extension
 
@@ -45,7 +59,23 @@ extension AppModel {
         guard !ProcessInfo.processInfo.arguments.contains("-SHUITest"),
               guest.isLive, guest.live?.isSignedIn == true,
               let inbox = ShareContainer.inbox(creatingKey: true) else { return }
-        try? inbox.writeTargets(appLock.settings.enabled ? [] : shareTargets)
+        let targets = appLock.settings.enabled ? [] : shareTargets
+        try? inbox.writeTargets(targets)
+        if let plan = PlanStore.shared.status { try? inbox.writePublishingAllowed(plan.publishes) }
+        if appLock.settings.enabled {
+            try? inbox.writeTransferIdentity(nil)
+            return
+        }
+        let runner = ShareDeliveryRunner.shared
+        guard let live = guest.live, let account = live.status?.accountId, !runner.refreshingIdentity else { return }
+        runner.refreshingIdentity = true
+        Task {
+            defer { runner.refreshingIdentity = false }
+            guard let identity = try? await live.shareUploadIdentity(chats: targets.map(\.id)),
+                  live.isSignedIn, live.status?.accountId == account, !appLock.settings.enabled,
+                  ShareContainer.inbox() != nil else { return }
+            try? inbox.writeTransferIdentity(identity)
+        }
     }
 
     /// Sign-out and device wipe: the key, the chat list and every unfinished share.
@@ -57,28 +87,232 @@ extension AppModel {
 
     // MARK: Shares from the extension
 
-    /// `socialhub://share/<id>` and every return to the app: finishes the waiting shares.
-    func takePendingShares() {
+    func takePendingShares(retry id: UUID? = nil) {
+        Task { await deliverPendingShares(retry: id) }
+    }
+
+    /// The app is the single writer for MLS state. Background launches and ordinary foreground
+    /// resumes use the same queue, and only the explicit retry action restarts a failed share.
+    func deliverPendingShares(retry id: UUID? = nil) async {
+        let runner = ShareDeliveryRunner.shared
+        if runner.running {
+            if let id { runner.deferredRetries.insert(id) }
+            return
+        }
         guard let inbox = ShareContainer.inbox() else { return }
-        let expired = inbox.purge()
-        if !expired.isEmpty { notify(L10n.ShareIn.expired) }
-        let pending = inbox.pending()
-        guard !pending.isEmpty else { return }
-        Task { @MainActor in
-            if let live = guest.live {
-                await live.start()
-                guard live.isSignedIn else {
-                    notify(L10n.ShareIn.signedOut)
-                    return
+        runner.running = true
+        defer {
+            runner.running = false
+            if !runner.deferredRetries.isEmpty {
+                Task {
+                    while let retryID = runner.deferredRetries.popFirst() {
+                        await deliverPendingShares(retry: retryID)
+                    }
                 }
             }
-            for request in pending {
-                guard inbox.read(request.id) != nil else { continue } // taken by an earlier pass
-                let files = loadSharedFiles(request.share, folder: inbox.folder(request.id), voice: request.destination.voice)
+        }
+        let expired = inbox.purge()
+        if !expired.isEmpty { notify(L10n.ShareIn.expired) }
+        guard !inbox.pending().isEmpty, let live = guest.live else { return }
+        await live.start()
+        guard live.isSignedIn else { return }
+        for var request in inbox.pending() {
+            if Task.isCancelled { break }
+            if let id, id != request.id { continue }
+            if request.delivery?.needsRetry == true, id == nil { continue }
+            if let account = request.delivery?.accountID, account != live.status?.accountId {
+                inbox.remove(request.id)
+                withdrawShareNotice(request.id)
+                continue
+            }
+            let folder = inbox.folder(request.id)
+            if request.delivery == nil {
+                // Older extensions handed off unfinished post/event composers.
+                let files = loadSharedFiles(request.share, folder: folder, voice: request.destination.voice)
                 inbox.remove(request.id)
                 withdrawShareNotice(request.id)
                 await finishShare(request.share, destination: request.destination, files: files)
+                continue
             }
+            do {
+                try await deliverShare(&request, inbox: inbox, live: live)
+                inbox.remove(request.id)
+                withdrawShareNotice(request.id)
+            } catch is CancellationError {
+                ShareContainer.requestDelivery()
+                break
+            } catch {
+                guard live.isSignedIn, inbox.read(request.id) != nil else { break }
+                request.delivery?.needsRetry = true
+                try? inbox.write(request)
+                await notifyShareFailure(request.id)
+            }
+        }
+    }
+
+    private func notifyShareFailure(_ id: UUID) async {
+        let content = UNMutableNotificationContent()
+        content.title = L10n.ShareIn.title
+        content.body = L10n.ShareIn.readFailed
+        content.categoryIdentifier = ShareDeliveryRunner.retryCategory
+        content.userInfo = ["kind": ShareDeliveryRunner.retryKind, "message_id": id.uuidString.lowercased()]
+        try? await UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: "share-\(id.uuidString.lowercased())", content: content, trigger: nil)
+        )
+    }
+
+    private func deliverShare(_ request: inout ShareRequest, inbox: ShareInbox, live: LiveSession) async throws {
+        switch request.destination {
+        case let .chat(id, message, _):
+            try await deliverToChats(&request, inbox: inbox, live: live, ids: [id], message: message)
+        case let .chats(ids, message, _):
+            try await deliverToChats(&request, inbox: inbox, live: live, ids: ids, message: message)
+        case let .publishPost(text, audience):
+            let sources = postSources(loadSharedFiles(request.share, folder: inbox.folder(request.id)))
+            guard sources.count == request.share.files.count else { throw CocoaError(.fileReadUnknown) }
+            try await publishSharedPost(text, audience: audience, sources: sources)
+        case let .publishEvent(body, audience):
+            let outcome = try await saveEvent(body, audience: audience, invitees: [], media: [], id: nil) { _ in }
+            if outcome.blocked { throw CoreError("event_share_blocked") }
+        case .post, .event:
+            throw CocoaError(.coderInvalidValue)
+        }
+    }
+
+    private func deliverToChats(_ request: inout ShareRequest, inbox: ShareInbox, live: LiveSession, ids: [String], message: String?) async throws {
+        let share = request.share
+        let parts = share.chatParts(message: message, hasFiles: !share.files.isEmpty)
+        let shareID = request.id
+        let folder = inbox.folder(shareID)
+        let voiceName = request.destination.voice
+        let mediaFiles = chatMediaDrafts
+        let staged = request.delivery?.staged ?? [:]
+        let preview: ChatLinkPreview?
+        if let link = parts.link { preview = await LinkCardBuilder.card(for: link, shared: share.sharedLinkPreview) }
+        else { preview = nil }
+        var seen = Set<String>()
+        var firstFailure: Error?
+        for id in ids where seen.insert(id).inserted {
+            do {
+                guard live.isSignedIn else { throw CoreError.accountRequired }
+                try Task.checkCancellation()
+                if !parts.text.isEmpty || !share.files.isEmpty {
+                    try await deliverSharePart("content", to: id, request: &request, inbox: inbox) { messageId in
+                        if share.files.isEmpty {
+                            try await live.send(parts.text, in: id, messageId: messageId)
+                            return
+                        }
+                        if let prepared = staged[id], prepared.count == share.files.count {
+                            do {
+                                let sent = try await live.sendStagedShare(id, text: parts.text, files: prepared, directory: folder, messageId: messageId)
+                                if !sent.isEmpty {
+                                    for (index, file) in share.files.enumerated() {
+                                        if let url = inbox.url(of: file, in: shareID),
+                                           let bytes = try? Data(contentsOf: url, options: .mappedIfSafe) {
+                                            await storeMediaPart(bytes, chat: id, message: sent, index: index,
+                                                                 part: .full, kind: .file, at: Date(), thumbnail: false)
+                                        }
+                                    }
+                                }
+                                return
+                            } catch where CoreError.code(error) == "media_not_found" {
+                                // A server-side transfer may expire before an explicit retry. The
+                                // original is still in the queue, so use the same message id.
+                            }
+                        }
+                        let files = loadSharedFiles(share, folder: folder)
+                        guard files.count == share.files.count else { throw CocoaError(.fileReadUnknown) }
+                        var visual: [(PreparedPostMedia, blur: String?, filename: String?)] = []
+                        var documents: [ChatFileUpload] = []
+                        defer { visual.forEach { mediaFiles.remove($0.0.id) } }
+                        for file in files {
+                            if file.file.kind == .image, let bytes = file.data {
+                                let item = try await prepareSharedMedia(.photo(bytes), files: mediaFiles)
+                                let name = ChatMediaLogic.sendName(file.file.name, kind: .image, fileExtension: item.fileExtension)
+                                visual.append((item, nil, name))
+                            } else if let url = file.videoURL {
+                                let item = try await prepareSharedMedia(.videoFile(url), files: mediaFiles)
+                                let name = ChatMediaLogic.sendName(file.file.name, kind: .video, fileExtension: item.fileExtension)
+                                visual.append((item, nil, name))
+                            } else if let data = file.data {
+                                let upload = ChatFileUpload(kind: .file, data: data, filename: ChatFilesLogic.cleanName(file.file.name),
+                                                            mime: file.file.mimeType)
+                                try ChatFilesLogic.check(upload)
+                                documents.append(await DocumentAttachment.prepare(upload))
+                            } else { throw CocoaError(.fileReadUnknown) }
+                        }
+                        let sent = try await live.sendMedia(id, text: parts.text, items: visual, files: mediaFiles,
+                                                            attachments: documents, messageId: messageId) { _, _ in }
+                        if !sent.isEmpty {
+                            await keepSentMedia(id, message: sent, items: visual.map(\.0), attachments: documents, keep: true)
+                        }
+                    }
+                }
+                if let link = parts.link {
+                    try await deliverSharePart("link", to: id, request: &request, inbox: inbox) { messageId in
+                        try await live.send(link.absoluteString, in: id, linkPreview: preview, messageId: messageId)
+                    }
+                }
+                if let voiceName {
+                    try await deliverSharePart("voice", to: id, request: &request, inbox: inbox) { messageId in
+                        guard let upload = loadSharedFiles(IncomingShare(), folder: folder, voice: voiceName).first?.voice else {
+                            throw CocoaError(.fileReadUnknown)
+                        }
+                        _ = try await live.sendMedia(id, text: "", items: [], files: mediaFiles,
+                                                     attachments: [upload], messageId: messageId) { _, _ in }
+                    }
+                }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                if firstFailure == nil { firstFailure = error }
+            }
+        }
+        if let firstFailure { throw firstFailure }
+    }
+
+    private func deliverSharePart(_ part: String, to recipient: String, request: inout ShareRequest, inbox: ShareInbox,
+                                  send: (String) async throws -> Void) async throws {
+        guard let entry = request.delivery?.prepare(recipient: recipient, part: part), !entry.sent else { return }
+        try inbox.write(request)
+        try await send(entry.id)
+        guard inbox.read(request.id) != nil else { throw CancellationError() }
+        request.delivery?.acknowledge(recipient: recipient, part: part)
+        try inbox.write(request)
+    }
+
+    private func prepareSharedMedia(_ source: PostAttachSource, files: PostDraftFiles) async throws -> PreparedPostMedia {
+        let id = UUID().uuidString
+        do {
+            return try await Task.detached {
+                try await PostComposerModel.process(source, id: id, files: files) { _ in }
+            }.value
+        } catch {
+            files.remove(id)
+            throw error
+        }
+    }
+
+    private func postSources(_ files: [LoadedSharedFile]) -> [PostAttachSource] {
+        files.compactMap { item in
+            switch item.file.kind {
+            case .image: item.data.map { .photo($0) }
+            case .video: item.videoURL.map { .videoFile($0) }
+            default: item.data.map { .document($0, filename: item.file.name) }
+            }
+        }
+    }
+
+    private func publishSharedPost(_ text: String, audience: String, sources: [PostAttachSource]) async throws {
+        let files = postDraft.files
+        var media: [PreparedPostMedia] = []
+        defer { media.forEach { files.remove($0.id) } }
+        for source in sources { media.append(try await prepareSharedMedia(source, files: files)) }
+        if guest.live == nil {
+            _ = try publishPost(text: text, audience: audience, location: nil, media: media)
+        } else {
+            let outcome = try await publishLivePost(text: text, audience: audience, location: nil, media: media) { _ in }
+            if outcome.blocked || outcome.needsPaidAnswer { throw CoreError("post_share_review_required") }
         }
     }
 
@@ -117,7 +351,7 @@ extension AppModel {
                 guard (try? FileManager.default.copyItem(at: url, to: copy)) != nil else { return nil }
                 return LoadedSharedFile(file: file, videoURL: copy)
             }
-            guard let data = try? Data(contentsOf: url) else { return nil }
+            guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
             return LoadedSharedFile(file: file, data: data)
         }
     }
@@ -129,28 +363,39 @@ extension AppModel {
         case let .chat(id, message, _):
             await sendShare(share, message: message, files: files.filter { $0.voice == nil },
                             voice: files.lazy.compactMap(\.voice).first, to: id)
-        case .post:
-            var sources: [PostAttachSource] = []
-            for item in files {
-                switch item.file.kind {
-                case .image: if let data = item.data { sources.append(.photo(data)) }
-                case .video: if let url = item.videoURL { sources.append(.videoFile(url)) }
-                default: if let data = item.data { sources.append(.document(data, filename: item.file.name)) }
-                }
+        case let .chats(ids, message, _):
+            var sent = Set<String>()
+            for id in ids where sent.insert(id).inserted {
+                await sendShare(share, message: message, files: files.filter { $0.voice == nil },
+                                voice: files.lazy.compactMap(\.voice).first, to: id)
             }
-            sharedPostDraft = SharedPostDraft(text: share.composedText, sources: sources)
+        case .post:
+            sharedPostDraft = SharedPostDraft(text: share.composedText, sources: postSources(files))
             if section != .posts { select(.posts) }
             pendingAdd = .posts
         case .event:
-            guard let link = share.url else { return }
+            guard share.allowsEvent, let link = share.url else { return }
             sharedEventDraft = SharedEventDraft(link: link, title: share.title, text: share.text)
             if section != .events { select(.events) }
             requestAdd(in: .events)
+        case let .publishPost(text, audience):
+            do { try await publishSharedPost(text, audience: audience, sources: postSources(files)) }
+            catch { notify(CoreError.message(error)) }
+        case let .publishEvent(body, audience):
+            do {
+                let outcome = try await saveEvent(body, audience: audience, invitees: [], media: [], id: nil) { _ in }
+                if outcome.blocked { notify(ItemCopy.blocked(outcome.reason, project: false)) }
+                else { notify(ItemCopy.saved(status: outcome.status, editing: false, project: false)) }
+            } catch { notify(ItemCopy.error(error)) }
         }
     }
 
     private func sendShare(_ share: IncomingShare, message: String?, files: [LoadedSharedFile], voice: ChatFileUpload?,
                            to chatId: String) async {
+        if let live = guest.live, !live.isSignedIn, !files.isEmpty || voice != nil {
+            notify(L10n.Chats.attachLockedGuest)
+            return
+        }
         guard let chat = state.conversations.first(where: { $0.id == chatId }) else {
             notify(L10n.Common.errorGeneric)
             return
@@ -174,7 +419,7 @@ extension AppModel {
                 attachments.append(await DocumentAttachment.prepare(upload))
             }
         }
-        let parts = share.chatParts(message: message, hasFiles: !sources.isEmpty || !attachments.isEmpty)
+        let parts = share.chatParts(message: message, hasFiles: !share.files.isEmpty)
         // Built on this device before anything is sent: the sharing app's title and picture, then
         // the page as this device reads it (LinkPresentation, then the core's reader).
         var preview: ChatLinkPreview?
@@ -241,6 +486,23 @@ extension AppModel {
             }
         case "text":
             raw = [.text("A thought worth sharing")] // i18n-ignore: fixture text
+        case "pdf":
+            let name = "Workshop plan.pdf"
+            let path = "0-Workshop plan.pdf"
+            let url = folder.appendingPathComponent(path)
+            var bounds = CGRect(x: 0, y: 0, width: 360, height: 480)
+            if let context = CGContext(url as CFURL, mediaBox: &bounds, nil) {
+                for width in [260.0, 170.0] {
+                    context.beginPDFPage(nil)
+                    context.setFillColor(red: 0.14, green: 0.30, blue: 0.54, alpha: 1)
+                    context.fill(CGRect(x: 32, y: 330, width: width, height: 60))
+                    context.endPDFPage()
+                }
+                context.closePDF()
+                let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                raw = [.url(URL(string: "https://example.org/workshop.pdf")!),
+                       .file(name: name, typeIdentifiers: ["com.adobe.pdf"], byteCount: bytes, path: path)]
+            }
         case "file":
             let data = Data("Sample notes".utf8) // i18n-ignore: fixture file
             if (try? data.write(to: folder.appendingPathComponent("0-notes.txt"))) != nil {

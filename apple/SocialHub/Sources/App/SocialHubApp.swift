@@ -282,7 +282,7 @@ struct RootView: View {
             .overlay {
                 if let incoming = model.inAppShare {
                     ShareSheetView(share: incoming.share, targets: model.shareTargets, suggestedChat: incoming.suggestedChat,
-                                   voiceFolder: incoming.folder, finish: { model.completeInAppShare($0) }, close: { model.inAppShare = nil })
+                                   voiceFolder: incoming.folder, guest: model.guest.live.map { !$0.isSignedIn } ?? false, finish: { model.completeInAppShare($0) }, close: { model.inAppShare = nil })
                         .id(incoming.id)
                         .transition(.opacity)
                 }
@@ -407,6 +407,11 @@ struct RootView: View {
                 // Widgets (docs/specs/widgets.md): the newest record when the app comes and goes.
                 if phase == .active || phase == .background { model.scheduleWidgetRefresh(immediately: true) }
             }
+            #if os(macOS)
+            .onReceive(DistributedNotificationCenter.default().publisher(for: Notification.Name(ShareContainer.deliveryIdentifier))) { _ in
+                model.takePendingShares()
+            }
+            #endif
             #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
                 model.retryLiveMediaAfterUnlock()

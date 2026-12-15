@@ -22,27 +22,29 @@ enum ShareItemLoader {
     static func load(_ items: [NSExtensionItem], into folder: URL) async throws -> IncomingShare {
         var raw: [RawSharedItem] = []
         var title: String?
-        var linkThumbnail: String?
+        var linkProvider: NSItemProvider?
         var index = 0
+        var files = 0
         for item in items {
             if title == nil {
                 title = (item.attributedTitle?.string ?? item.attributedContentText?.string)?
                     .trimmingCharacters(in: .whitespacesAndNewlines)
             }
-            for provider in item.attachments ?? [] {
+            for provider in item.attachments ?? [] where files < ShareIntake.maxFiles {
                 if let value = try await read(provider, index: index, into: folder) {
                     raw.append(value)
+                    if case .file = value { files += 1 }
                     index += 1
                     // A web link's page picture as the sharing app shows it (Safari): the card's
                     // thumbnail, made here so nothing is fetched for it.
-                    if case .url = value, linkThumbnail == nil { linkThumbnail = await previewThumbnail(provider) }
+                    if case .url = value, linkProvider == nil { linkProvider = provider }
                 }
             }
         }
         // A text item that equals the title (some hosts send both) is dropped by the parser.
         var share = ShareIntake.parse(raw, title: title)
         guard !share.isEmpty else { throw ShareLoadError.unreadable }
-        if share.url != nil { share.linkThumbnail = linkThumbnail }
+        if share.url != nil, let linkProvider { share.linkThumbnail = await previewThumbnail(linkProvider) }
         return share
     }
 
@@ -68,19 +70,18 @@ enum ShareItemLoader {
     private static func read(_ provider: NSItemProvider, index: Int, into folder: URL) async throws -> RawSharedItem? {
         let types = provider.registeredTypeIdentifiers
         let conforms = { (type: UTType) in types.contains { UTType($0)?.conforms(to: type) == true } }
-        if conforms(.url), !conforms(.fileURL) {
-            if let url = try await loadURL(provider) { return url.isFileURL ? try copy(url, provider: provider, types: types, index: index, into: folder) : .url(url) }
-            return nil
+        if conforms(.fileURL), let url = try await loadURL(provider), url.isFileURL {
+            return try copy(url, provider: provider, types: types, index: index, into: folder)
         }
-        if let fileType = [UTType.image, .movie, .audiovisualContent, .pdf].first(where: conforms) {
+        if let fileType = [UTType.pdf, .image, .movie, .video, .audio, .archive, .spreadsheet, .presentation]
+            .first(where: conforms) {
             return try await loadFile(provider, type: fileType, types: types, index: index, into: folder)
         }
-        if conforms(.plainText) || conforms(.text), !conforms(.fileURL) {
-            if let text = try await loadText(provider) { return .text(text) }
-            return nil
+        if conforms(.url), let url = try await loadURL(provider) {
+            return url.isFileURL ? try copy(url, provider: provider, types: types, index: index, into: folder) : .url(url)
         }
-        if conforms(.fileURL), let url = try await loadURL(provider) {
-            return try copy(url, provider: provider, types: types, index: index, into: folder)
+        if conforms(.plainText) || conforms(.text) {
+            if let text = try await loadText(provider) { return .text(text) }
         }
         if conforms(.data) {
             return try await loadFile(provider, type: .data, types: types, index: index, into: folder)
@@ -136,13 +137,16 @@ enum ShareItemLoader {
                 ? "\(suggested).\(url.pathExtension)" : suggested
         }
         name = name.replacingOccurrences(of: "/", with: "-")
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-        guard size <= ShareIntake.maxFileBytes else { throw ShareLoadError.tooLarge(name) }
+        let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .contentTypeKey])
+        guard values.isRegularFile == true, let size = values.fileSize, size > 0 else { throw ShareLoadError.unreadable }
+        let identifiers = types + [values.contentType?.identifier].compactMap { $0 }
+        let kind = ShareIntake.kind(typeIdentifiers: identifiers, name: name)
+        guard size <= ShareIntake.fileSizeLimit(name: name, kind: kind) else { throw ShareLoadError.tooLarge(name) }
         let path = "\(index)-\(name)"
         let target = folder.appendingPathComponent(path)
         try? FileManager.default.removeItem(at: target)
         try FileManager.default.copyItem(at: url, to: target)
-        return .file(name: name, typeIdentifiers: types, byteCount: size, path: path)
+        return .file(name: name, typeIdentifiers: identifiers, byteCount: size, path: path)
     }
 }
 

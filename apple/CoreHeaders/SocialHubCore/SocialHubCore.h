@@ -23,6 +23,7 @@ char *sh_core_call(SHCore *core, const char *op, const char *args_json, const ui
 uint8_t sh_core_image_provenance(const uint8_t *bytes, size_t len);
 uint8_t sh_core_video_provenance(const char *path);
 char *sh_core_link_preview(const char *address);
+char *sh_share_stage_file(const char *args_json);
 char *sh_core_take_journal(SHCore *core);
 char *sh_core_master(SHCore *core);
 uint8_t *sh_core_contact_photo(SHCore *core, const char *id, size_t *len, char **error);

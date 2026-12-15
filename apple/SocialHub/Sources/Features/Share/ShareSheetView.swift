@@ -11,6 +11,8 @@
 // Web counterparts: frontend/src/lib/components/ShareIncomingSheet.tsx and ShareIncomingSheet.css.
 import SwiftUI
 import SocialHubKit
+import ImageIO
+import PDFKit
 #if canImport(UIKit)
 import UIKit
 #else
@@ -48,6 +50,10 @@ struct ShareSheetView: View {
     var suggestedChat: String? = nil
     /// Where a voice message recorded here goes (the share's folder). Nil: no microphone.
     var voiceFolder: URL? = nil
+    var fileFolder: URL? = nil
+    var guest = false
+    var compactComposers = false
+    var publishingAllowed: Bool? = nil
     /// Nil: ready. Otherwise a message instead of the choices (signed out, unreadable, …).
     var blocked: String? = nil
     var busy = false
@@ -57,7 +63,7 @@ struct ShareSheetView: View {
 
     @State private var choice: ShareSheetChoice = .chat
     @State private var query = ""
-    @State private var selected: String?
+    @State private var selected: Set<String> = []
     @State private var message = ""
     @State private var visible = false
     @State private var configured = false
@@ -86,9 +92,8 @@ struct ShareSheetView: View {
         .onAppear {
             if !configured {
                 configured = true
-                choice = share.isEventPage ? .event : .chat
-                selected = suggestedChat.flatMap { id in targets.contains { $0.id == id } ? id : nil }
-                voice = voiceFolder.map(ShareVoiceRecorder.init(folder:))
+                if let suggestedChat, targets.contains(where: { $0.id == suggestedChat }) { selected.insert(suggestedChat) }
+                if !guest { voice = voiceFolder.map(ShareVoiceRecorder.init(folder:)) }
             }
             withAnimation(reduced ? .easeOut(duration: 0.14) : .timingCurve(0.215, 0.61, 0.355, 1, duration: 0.26)) { visible = true }
         }
@@ -103,6 +108,10 @@ struct ShareSheetView: View {
     private func dismiss() {
         voice?.cancel()
         close()
+    }
+
+    private var blockedMessage: String? {
+        blocked ?? (guest && !share.files.isEmpty ? L10n.Chats.attachLockedGuest : nil)
     }
 
     private var sheet: some View {
@@ -127,18 +136,17 @@ struct ShareSheetView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     preview
-                    if let blocked {
+                    if let blocked = blockedMessage {
                         Text(blocked).font(.lexend(15.2)).foregroundStyle(theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("share-blocked")
                     } else {
                         choices
-                        switch choice {
-                        case .chat: chatPane
-                        case .post: hintPane(L10n.ShareIn.postHint, enabled: true, destination: .post)
-                        case .event:
-                            hintPane(share.allowsEvent ? L10n.ShareIn.eventHint : L10n.ShareIn.eventOnlyLinks,
-                                     enabled: share.allowsEvent, destination: .event)
+                        if choice == .chat {
+                            chatPane
+                        } else {
+                            ShareComposer(choice: choice, share: share, publishingAllowed: publishingAllowed, busy: busy, finish: finish)
+                                .id(choice)
                         }
                     }
                     if let status, !status.isEmpty {
@@ -151,7 +159,7 @@ struct ShareSheetView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
-            if blocked == nil, choice == .chat, selected != nil {
+            if blockedMessage == nil, choice == .chat, !selected.isEmpty {
                 Divider()
                 composeBar
             }
@@ -163,41 +171,47 @@ struct ShareSheetView: View {
 
     // MARK: What is shared
 
-    private var preview: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol(share.kinds.first ?? .file))
-                .font(.system(size: 20, weight: .semibold)).foregroundStyle(theme.accent)
-                .frame(width: 44, height: 44)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.accentSoft))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(previewTitle).font(.lexend(15.2, .semibold)).foregroundStyle(theme.ink).lineLimit(2)
-                if let detail = previewDetail {
-                    Text(detail).font(.lexend(13.6)).foregroundStyle(theme.muted).lineLimit(2)
+    @ViewBuilder private var preview: some View {
+        if share.files.isEmpty {
+            HStack(alignment: .top, spacing: 12) {
+                previewIcon(share.kinds.first ?? .text)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(share.title ?? share.url?.host ?? share.text ?? L10n.ShareIn.title)
+                        .font(.lexend(15.2, .semibold)).foregroundStyle(theme.ink).lineLimit(2)
+                    if let host = share.url?.host, share.title != nil {
+                        Text(host).font(.lexend(13.6)).foregroundStyle(theme.muted).lineLimit(1)
+                    }
+                    Text(L10n.ShareIn.items(count: share.itemCount))
+                        .font(.lexend(12.8)).foregroundStyle(theme.muted)
+                    if share.isEventPage && !guest {
+                        Text(L10n.ShareIn.eventPage).font(.lexend(12.8, .semibold)).foregroundStyle(theme.accent)
+                            .accessibilityIdentifier("share-event-page")
+                    }
                 }
-                Text(share.kinds.map(label).joined(separator: " · ") + " · " + L10n.ShareIn.items(count: share.itemCount))
-                    .font(.lexend(12.8)).foregroundStyle(theme.muted)
-                if share.isEventPage {
-                    Text(L10n.ShareIn.eventPage).font(.lexend(12.8, .semibold)).foregroundStyle(theme.accent)
-                        .accessibilityIdentifier("share-event-page")
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: 16))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("share-preview")
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.ShareIn.items(count: share.itemCount)).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                ForEach(share.files, id: \.path) { file in
+                    ShareFilePreview(file: file, folder: fileFolder ?? voiceFolder, icon: previewIcon(file.kind), label: label(file.kind))
                 }
             }
-            Spacer(minLength: 0)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("share-preview")
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surface))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("share-preview")
     }
 
-    private var previewTitle: String {
-        share.title ?? share.url?.host ?? share.text.map { String($0.prefix(120)) } ?? share.files.first?.name ?? L10n.ShareIn.title
-    }
-
-    private var previewDetail: String? {
-        if share.title != nil, let url = share.url { return url.absoluteString }
-        if share.files.count > 1 || (share.files.count == 1 && share.url != nil) { return share.files.map(\.name).joined(separator: ", ") }
-        return nil
+    private func previewIcon(_ kind: SharedItemKind) -> some View {
+        Image(systemName: symbol(kind))
+            .font(.system(size: 20, weight: .semibold)).foregroundStyle(theme.accent)
+            .frame(width: 44, height: 44)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.accentSoft))
+            .accessibilityHidden(true)
     }
 
     private func symbol(_ kind: SharedItemKind) -> String {
@@ -225,11 +239,19 @@ struct ShareSheetView: View {
     // MARK: Choices
 
     private var choices: some View {
-        HStack(spacing: 8) {
-            ForEach(ShareSheetChoice.allCases) { option in
+        let options: [ShareSheetChoice] = guest ? [.chat] : share.allowsEvent ? [.chat, .post, .event] : [.chat, .post]
+        return HStack(spacing: 8) {
+            ForEach(options) { option in
                 let active = option == choice
                 Button {
-                    withAnimation(reduced ? Motion.fade : Motion.small) { choice = option }
+                    if compactComposers || option == .chat {
+                        voice?.cancel()
+                        choice = option
+                    } else if option == .post {
+                        finish(.post)
+                    } else {
+                        finish(.event)
+                    }
                 } label: {
                     VStack(spacing: 6) {
                         Image(option.asset).renderingMode(.template).resizable().aspectRatio(contentMode: .fit)
@@ -285,6 +307,9 @@ struct ShareSheetView: View {
     private var composeBar: some View {
         let recording = voice?.recording == true
         return VStack(alignment: .leading, spacing: 6) {
+            if selected.count > 1 {
+                Text(L10n.ShareIn.sentSeparately).font(.lexend(12.8)).foregroundStyle(theme.muted)
+            }
             if let problem = voice?.problem {
                 Text(problem).font(.lexend(12.8)).foregroundStyle(theme.muted).accessibilityIdentifier("share-voice-problem")
             }
@@ -319,11 +344,12 @@ struct ShareSheetView: View {
                         }
                     }
                 }
-                primary(busy ? L10n.ShareIn.sending : L10n.Common.send, identifier: "share-send", enabled: selected != nil && !busy) {
-                    guard let selected else { return }
+                let send = selected.count == 1 ? L10n.Common.send : L10n.ShareIn.sendToCount(count: String(selected.count))
+                primary(busy ? L10n.ShareIn.sending : send, identifier: "share-send", enabled: !selected.isEmpty && !busy) {
+                    let recipients = targets.map(\.id).filter(selected.contains)
                     let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
                     let recorded = voice?.finish()
-                    finish(.chat(id: selected, message: text.isEmpty ? nil : text, voice: recorded))
+                    finish(.chats(ids: recipients, message: text.isEmpty ? nil : text, voice: recorded))
                 }
             }
         }
@@ -342,9 +368,9 @@ struct ShareSheetView: View {
         .accessibilityIdentifier(identifier)
     }
 
-    private func choose(_ id: String?) {
+    private func choose(_ id: String) {
         voice?.cancel()
-        selected = id
+        if selected.remove(id) == nil { selected.insert(id) }
     }
 
     private func kindLabel(_ target: ShareTarget) -> String {
@@ -356,8 +382,8 @@ struct ShareSheetView: View {
     }
 
     private func row(_ target: ShareTarget) -> some View {
-        let active = selected == target.id
-        return Button { choose(active ? nil : target.id) } label: {
+        let active = selected.contains(target.id)
+        return Button { choose(target.id) } label: {
             HStack(spacing: 12) {
                 avatar(target, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
@@ -408,17 +434,6 @@ struct ShareSheetView: View {
 
     // MARK: Post and event
 
-    private func hintPane(_ text: String, enabled: Bool, destination: ShareDestination) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(text).font(.lexend(14.4)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("share-hint")
-            HStack {
-                Spacer()
-                primary(L10n.ShareIn.openComposer, identifier: "share-continue", enabled: enabled && !busy) { finish(destination) }
-            }
-        }
-    }
-
     private func primary(_ title: String, identifier: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.lexend(16, .semibold)).foregroundStyle(theme.inverse)
@@ -428,6 +443,60 @@ struct ShareSheetView: View {
         .buttonStyle(ShareSheetPress())
         .disabled(!enabled)
         .accessibilityIdentifier(identifier)
+    }
+}
+
+/// Decode at thumbnail size so the extension never constructs a full-resolution image.
+private struct ShareFilePreview<Icon: View>: View {
+    @Environment(\.theme) private var theme
+    let file: IncomingShareFile
+    let folder: URL?
+    let icon: Icon
+    let label: String
+    @State private var thumb: Image?
+    @State private var pages: Int?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let thumb {
+                thumb.resizable().scaledToFit()
+                    .frame(width: file.kind == .pdf ? 48 : 40, height: file.kind == .pdf ? 64 : 40)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .accessibilityHidden(true)
+            } else { icon }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(file.name).font(.lexend(15.2, .semibold)).foregroundStyle(theme.ink)
+                    .lineLimit(1).truncationMode(.middle)
+                Text([label, ChatFilesLogic.format(file.byteCount), pages.map { L10n.Chats.pageCount(count: $0) }]
+                    .compactMap { $0 }.joined(separator: " · "))
+                    .font(.lexend(12.8)).foregroundStyle(theme.muted)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .task(id: file.path) { loadPreview() }
+    }
+
+    private func loadPreview() {
+        guard let folder, !file.path.contains("/"), file.path != ".", file.path != ".." else { return }
+        let url = folder.appendingPathComponent(file.path)
+        if file.kind == .pdf, let pdf = PDFDocument(url: url), !pdf.isLocked, let page = pdf.page(at: 0) {
+            pages = pdf.pageCount
+            let rendered = page.thumbnail(of: CGSize(width: 192, height: 256), for: .cropBox)
+            #if canImport(UIKit)
+            thumb = Image(uiImage: rendered)
+            #else
+            thumb = Image(nsImage: rendered)
+            #endif
+        } else if file.kind == .image, let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 160,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                  ] as CFDictionary) {
+            thumb = Image(decorative: image, scale: 1)
+        }
     }
 }
 

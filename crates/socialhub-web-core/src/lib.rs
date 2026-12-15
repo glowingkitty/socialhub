@@ -355,6 +355,43 @@ impl<T: Transport + Clone> Session<T> {
         result
     }
 
+    /// Native-only share transfer support. The extension gets short-lived session credentials,
+    /// never the MLS state or its journal key.
+    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "watchos")))]
+    pub fn share_upload_identity(&mut self, args: &Value) -> Result<Value> {
+        let ids = args["chats"].as_array().context("missing_share_chats")?;
+        self.authed(|client| client.share_upload_identity(ids))
+    }
+
+    /// The app is the only sender. Import the extension's sealed upload descriptors, finish
+    /// any missing chunks under the live credentials, and use the normal chat send operation.
+    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "watchos")))]
+    pub fn send_staged_share(&mut self, args: &Value) -> Result<Value> {
+        let chat = arg(args, "id")?;
+        let directory = std::path::Path::new(arg(args, "directory")?);
+        let files = args["files"].as_array().context("missing_share_files")?;
+        ensure!(
+            !files.is_empty() && files.len() <= 10,
+            "invalid_share_files"
+        );
+        let mut entries = Vec::new();
+        for file in files {
+            let manifest = &file["manifest"];
+            ensure!(manifest["conversation_id"] == chat, "invalid_media_scope");
+            let filename = arg(file, "filename")?;
+            self.authed(|c| c.finish_share_file(manifest, directory))?;
+            entries.push(json!({"kind":"file","filename":filename,"mime":file["mime"],"size":manifest["size"],"pages":file["pages"],"file":manifest}));
+        }
+        let text = args["text"].as_str().unwrap_or_default();
+        let id = args["message_id"].as_str().context("missing_message_id")?;
+        let sent = self.authed(|c| {
+            c.set_next_message_id(Some(id))?;
+            c.send_chat_media_options(chat, text, entries.clone(), None, None)
+        });
+        let _ = self.client.set_next_message_id(None);
+        sent
+    }
+
     pub fn call(&mut self, op: &str, args: &Value, bytes: Option<&[u8]>) -> Result<Value> {
         if op == "chat_reader_restore" {
             let record = &args["record"];

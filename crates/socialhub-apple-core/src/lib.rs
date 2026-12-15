@@ -60,6 +60,12 @@ impl AppleCore {
         self.0.restore(record, &Value::String(master_b64.into()))
     }
     pub fn call(&mut self, op: &str, args: &Value, bytes: Option<&[u8]>) -> Result<Value> {
+        #[cfg(not(target_os = "watchos"))]
+        match op {
+            "share_upload_identity" => return self.0.share_upload_identity(args),
+            "share_send_staged" => return self.0.send_staged_share(args),
+            _ => {}
+        }
         self.0.call(op, args, bytes)
     }
     pub fn take_journal(&self) -> Option<Value> {
@@ -222,6 +228,67 @@ pub unsafe extern "C" fn sh_core_new(api_url: *const c_char) -> *mut SHCore {
     .ok()
     .flatten()
     .unwrap_or(ptr::null_mut())
+}
+
+/// Register a file and stage file-backed, encrypted requests for an Apple background session.
+///
+/// # Safety
+/// `args` must be a NUL-terminated JSON string. The source and destination must be
+/// owned by the extension in its shared application group.
+#[cfg(all(unix, not(target_os = "watchos")))]
+#[no_mangle]
+pub unsafe extern "C" fn sh_share_stage_file(args: *const c_char) -> *mut c_char {
+    guarded(|| {
+        use socialhub_client_core::{Client, Request, Response, Transport};
+        use std::{collections::BTreeMap, path::Path};
+
+        struct ShareTransport {
+            native: PlatformTransport,
+            headers: BTreeMap<String, String>,
+        }
+        impl Transport for ShareTransport {
+            fn request(&mut self, mut request: Request) -> Result<Response> {
+                anyhow::ensure!(
+                    request.method == "POST" && request.path == "/media",
+                    "invalid_share_request"
+                );
+                request.headers.extend(self.headers.clone());
+                self.native.request(request)
+            }
+        }
+
+        let args: Value = serde_json::from_str(text(args, "share_args")?)?;
+        let api = socialhub_client_core::text(&args["identity"]["api_url"])?;
+        anyhow::ensure!(api.starts_with("https://"), "invalid_share_origin");
+        let headers = serde_json::from_value(args["identity"]["headers"].clone())?;
+        let transport = ShareTransport {
+            native: PlatformTransport::new(api)?,
+            headers,
+        };
+        let mut client = Client::new(api, transport)?;
+        client.device_id = socialhub_client_core::text(&args["identity"]["device_id"])?.to_owned();
+        let source = Path::new(socialhub_client_core::text(&args["source"])?);
+        let directory = Path::new(socialhub_client_core::text(&args["directory"])?);
+        let mut input = std::fs::File::open(source)?;
+        let limit = socialhub_client_core::media_meta::files::MAX_DOCUMENT_BYTES;
+        anyhow::ensure!(input.metadata()?.len() <= limit, "share_file_requires_app");
+        use std::io::Read as _;
+        let mut bytes = Vec::new();
+        input.by_ref().take(limit + 1).read_to_end(&mut bytes)?;
+        let chat = socialhub_client_core::text(&args["chat"])?;
+        let filename = socialhub_client_core::text(&args["filename"])?;
+        let mime = socialhub_client_core::text(&args["mime"])?;
+        let result = client.stage_share_file(
+            chat,
+            filename,
+            mime,
+            &bytes,
+            directory,
+            args["identity"]["expiry"][chat].as_u64(),
+        );
+        bytes.fill(0);
+        result
+    })
 }
 
 /// Create a watchOS core using the application's URLSession callback.

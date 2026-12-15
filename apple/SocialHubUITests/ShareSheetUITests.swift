@@ -84,11 +84,7 @@ final class ShareSheetUITests: XCTestCase {
     func testSearchWithoutMatches() {
         let app = launch("text")
         defer { app.terminate() }
-        // Text has no link: events can't be made from it.
-        activate(app.buttons["share-dest-event"])
-        XCTAssertTrue(element(app, "share-hint").label.contains("Events need a link"))
-        XCTAssertFalse(app.buttons["share-continue"].isEnabled)
-        activate(app.buttons["share-dest-chat"])
+        XCTAssertFalse(app.buttons["share-dest-event"].exists)
         let search = element(app, "share-search")
         activate(search)
         search.typeText("zzzz")
@@ -99,28 +95,20 @@ final class ShareSheetUITests: XCTestCase {
     func testPhotoToNewPost() {
         let app = launch("photo", section: "posts")
         defer { app.terminate() }
-        activate(app.buttons["share-dest-post"])
         snapshot(app, "share-sheet-post")
-        activate(app.buttons["share-continue"])
+        activate(app.buttons["share-dest-post"])
         XCTAssertTrue(element(app, "post-create-sheet").waitForExistence(timeout: 10))
         XCTAssertTrue(element(app, "post-text-input").waitForExistence(timeout: 5))
-        // The shared photo is attached; the field's accessibility value is not its text, so the
-        // prefilled caption is checked in the feed after posting.
         XCTAssertTrue(element(app, "post-media-preview").waitForExistence(timeout: 5))
         snapshot(app, "share-post-composer")
-        app.buttons["share-post"].firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Shared photo'"))
-            .firstMatch.waitForExistence(timeout: 10))
     }
 
     func testEventLinkOpensPrefilledEvent() {
         let app = launch("event", section: "events")
         defer { app.terminate() }
-        // An event platform's link: the event choice comes first.
         XCTAssertTrue(element(app, "share-event-page").exists)
-        XCTAssertTrue(app.buttons["share-dest-event"].isSelected)
         snapshot(app, "share-sheet-event")
-        activate(app.buttons["share-continue"])
+        activate(app.buttons["share-dest-event"])
         XCTAssertTrue(element(app, "event-composer").waitForExistence(timeout: 10))
         let title = app.textFields["event-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
@@ -131,6 +119,26 @@ final class ShareSheetUITests: XCTestCase {
         let done = expectation(for: NSPredicate(format: "label CONTAINS %@", "read on this device"), evaluatedWith: lookup)
         wait(for: [done], timeout: 10)
         snapshot(app, "share-event-composer")
+    }
+
+    func testFilePreviewAndMultipleRecipients() {
+        let app = launch("pdf")
+        defer { app.terminate() }
+        let preview = element(app, "share-preview")
+        XCTAssertTrue(preview.label.contains("Workshop plan.pdf"))
+        XCTAssertTrue(preview.label.contains("1 item"))
+        XCTAssertTrue(preview.label.contains("2 pages"))
+        XCTAssertFalse(preview.label.contains("example.org"))
+        XCTAssertFalse(app.buttons["share-dest-event"].exists)
+        snapshot(app, "share-sheet-pdf")
+        activate(app.buttons["share-chat-christopher"])
+        let search = element(app, "share-search")
+        activate(search)
+        search.typeText("Friday Makers")
+        activate(app.buttons["share-chat-makers"])
+        XCTAssertTrue(app.staticTexts["Sent separately to each – no group is created."].exists)
+        XCTAssertEqual(app.buttons["share-send"].label, "Send to 2")
+        snapshot(app, "share-sheet-pdf-multiple")
     }
 
     func testCloseLeavesTheApp() {

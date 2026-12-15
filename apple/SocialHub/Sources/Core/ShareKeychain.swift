@@ -10,6 +10,9 @@
 import Foundation
 import Security
 import SocialHubKit
+#if os(iOS)
+import BackgroundTasks
+#endif
 
 enum ShareKeychain {
     static let service = "dev.socialhub.share-key"
@@ -57,6 +60,20 @@ enum ShareKeychain {
 }
 
 enum ShareContainer {
+    static let deliveryIdentifier = "dev.socialhub.app.share-delivery"
+
+    /// The system may launch the app in the background. The sealed request also survives
+    /// until the next regular launch or an explicit retry.
+    static func requestDelivery() {
+        #if os(iOS)
+        let request = BGProcessingTaskRequest(identifier: deliveryIdentifier)
+        request.requiresNetworkConnectivity = true
+        try? BGTaskScheduler.shared.submit(request)
+        #elseif os(macOS)
+        DistributedNotificationCenter.default().post(name: Notification.Name(deliveryIdentifier), object: nil)
+        #endif
+    }
+
     /// The App Group, or nil when the build has none.
     static var appGroup: String? {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "SocialHubShareAppGroup") as? String,

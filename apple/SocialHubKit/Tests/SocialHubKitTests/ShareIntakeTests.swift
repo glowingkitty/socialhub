@@ -76,13 +76,43 @@ final class ShareIntakeTests: XCTestCase {
         XCTAssertEqual(ShareIntake.parse(items).files.count, ShareIntake.maxFiles)
     }
 
-    func testPhotoWithCaptionAndLink() {
+    func testFileSuppressesSourceURLAndCaption() {
         let share = ShareIntake.parse([
             .file(name: "a.jpg", typeIdentifiers: ["public.jpeg"], byteCount: 1, path: "a.jpg"),
             .text("Look at this"), .url(URL(string: "https://example.org/p")!),
         ])
-        XCTAssertEqual(share.kinds, [.link, .text, .image])
-        XCTAssertEqual(share.composedText, "Look at this\nhttps://example.org/p")
+        XCTAssertEqual(share.kinds, [.image])
+        XCTAssertEqual(share.itemCount, 1)
+        XCTAssertEqual(share.composedText, "")
+        XCTAssertNil(share.url)
+        XCTAssertFalse(share.allowsEvent)
+    }
+
+    func testDirectFileLinksCannotCreateEvents() {
+        for address in ["https://example.org/paper%2Epdf?token=sample", "https://example.org/photo.PNG", "https://example.org/clip.mp4"] {
+            XCTAssertFalse(ShareIntake.parse([.url(URL(string: address)!)]).allowsEvent, address)
+        }
+    }
+
+    func testMultipleRecipientsRoundTrip() throws {
+        let selection = ShareDestination.chats(ids: ["one", "group", "channel"], message: "hi", voice: "voice.m4a")
+        XCTAssertEqual(try JSONDecoder().decode(ShareDestination.self, from: JSONEncoder().encode(selection)), selection)
+        XCTAssertEqual(selection.voice, "voice.m4a")
+    }
+
+    func testInterruptedDeliveryKeepsAcknowledgedRecipientsAndStableRetryIDs() throws {
+        var delivery = ShareDeliveryState()
+        let first = delivery.prepare(recipient: "one", part: "content")
+        let second = delivery.prepare(recipient: "group", part: "content")
+        XCTAssertNotEqual(first.id, second.id)
+        delivery.acknowledge(recipient: "one", part: "content")
+        delivery.needsRetry = true
+        let saved = try JSONEncoder().encode(delivery)
+        var resumed = try JSONDecoder().decode(ShareDeliveryState.self, from: saved)
+        XCTAssertTrue(resumed.needsRetry)
+        XCTAssertTrue(resumed.prepare(recipient: "one", part: "content").sent)
+        XCTAssertEqual(resumed.prepare(recipient: "group", part: "content"), second)
+        XCTAssertFalse(resumed.prepare(recipient: "one", part: "link").sent)
     }
 
     func testShareRequestRoundTripAndAppURL() throws {
@@ -160,7 +190,7 @@ final class ShareIntakeTests: XCTestCase {
         XCTAssertEqual(share.sharedLinkPreview?.title, "A talk")
         XCTAssertNil(IncomingShare(url: url).sharedLinkPreview)
         let withFiles = IncomingShare(title: "T", url: url).chatParts(message: "Hi", hasFiles: true)
-        XCTAssertEqual(withFiles.text, "Hi\n\(url.absoluteString)")
+        XCTAssertEqual(withFiles.text, "Hi")
         XCTAssertNil(withFiles.link)
     }
 

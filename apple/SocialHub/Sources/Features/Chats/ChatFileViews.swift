@@ -441,6 +441,12 @@ struct FileRowView: View {
 
     private var itemKey: String { MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index) }
     private var name: String { item.filename ?? ChatMediaLogic.filename(message, index: index, mime: item.mime) }
+    private var hasLocalFile: Bool {
+        if let local = ChatMediaLogic.localURL(item, .full, storedIn: model.chatMediaFolder),
+           FileManager.default.fileExists(atPath: local.path) { return true }
+        return model.mediaStore.parts(chat.id, message.id, index).contains(.full)
+            || ChatMediaCache.shared.data[ChatMediaCache.key(chat.id, message.id, index, .full)] != nil
+    }
     private var isPdf: Bool { ChatFilesLogic.isPdf(item) }
     private var canPreview: Bool { isPdf || item.thumbnail == true }
     private var fileDetails: String {
@@ -547,14 +553,14 @@ struct FileRowView: View {
                 } label: {
                     ZStack {
                         Circle().fill(theme.ink.opacity(0.08))
-                        if busy { ProgressView() } else { Image(systemName: "arrow.down").font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.ink) }
+                        if busy { ProgressView() } else { Image(systemName: hasLocalFile ? "square.and.arrow.up" : "arrow.down").font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.ink) }
                     }
                     .frame(width: 36, height: 36)
                 }
                 .buttonStyle(.pressable)
                 .disabled(busy)
-                .accessibilityLabel(L10n.Chats.download(file: name))
-                .accessibilityIdentifier("chat-file-download-\(index)")
+                .accessibilityLabel(hasLocalFile ? L10n.Chats.mediaSaveShareFile(file: name) : L10n.Chats.download(file: name))
+                .accessibilityIdentifier(hasLocalFile ? "chat-file-export-\(index)" : "chat-file-download-\(index)")
             }
         }
         .alert(L10n.Chats.riskyTitle, isPresented: $warning) {
