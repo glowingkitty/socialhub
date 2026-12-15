@@ -207,9 +207,13 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   earlier pages near the top and preserve the visible message while prepending. Apple
   local reads run through its independent Rust journal reader. The named web and
   native reference state is `long-chat-bottom`. The mixed-media benchmark uses
-  synthetic data, records time to visibility and process physical footprint, and
+  synthetic in-memory data, records time to visibility and process physical footprint, and
   checks a 200 ms opening budget. The iOS scroll test checks the visible message's
-  frame to within one point. Native XCUITest measurements, recordings, and the
+  frame to within one point. The hosted `CoreSmoke/ChatPageBenchmarkTests` separately
+  times the real offline SQLite and Rust FFI path using a sealed 10,000-message
+  journal. It records process footprint before and after each query and compares an
+  uncapped projection with opening 40 rows after account restore, in fresh processes.
+  Native XCUITest measurements, recordings, and the
   rendered side-by-side comparison are pending an Apple run on the integrated revision.
 
 

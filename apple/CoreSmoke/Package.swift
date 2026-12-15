@@ -23,6 +23,9 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v5), .unsafeFlags(["-strict-concurrency=complete"])],
             linkerSettings: [
                 .unsafeFlags(["-L", Context.packageDirectory + "/../../target/debug"]),
+                .unsafeFlags(["-L", Context.packageDirectory + "/../build/core/macos"], .when(platforms: [.macOS])),
+                .linkedFramework("Security", .when(platforms: [.macOS])),
+                .linkedFramework("SystemConfiguration", .when(platforms: [.macOS])),
                 .linkedLibrary("m"), .linkedLibrary("dl"), .linkedLibrary("pthread"),
             ]
         ),

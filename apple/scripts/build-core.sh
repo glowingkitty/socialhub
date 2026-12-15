@@ -67,6 +67,10 @@ for target in "${targets[@]}"; do
   else
     cargo build --locked --release -p socialhub-apple-core --lib --target "$target"
   fi
+  if (( hosted )) && [[ "$target" == aarch64-apple-darwin && "${APPLE_CI_MODE:-}" == apple-ui ]]; then
+    cargo build --locked --release -p socialhub-client-core --example long_chat_journal --target "$target"
+    (umask 077; "$CARGO_TARGET_DIR/$target/release/examples/long_chat_journal" > "${RUNNER_TEMP:?}/long-chat-journal.json")
+  fi
   cp "$CARGO_TARGET_DIR/$target/release/$name" "$slices/$target.a"
   strip -S "$slices/$target.a" 2>/dev/null || true
   [[ "${SOCIALHUB_KEEP_RUST_CACHE:-0}" == 1 ]] || rm -rf "${CARGO_TARGET_DIR:?}/$target"

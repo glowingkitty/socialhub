@@ -120,6 +120,11 @@ def main():
     release_launch = None
     if mode in {"apple-unit", "apple-ui"} and package and run(["swift", "test", "--package-path", package]):
         failures.append("Swift package unit tests")
+    if mode == "apple-ui":
+        os.environ["SOCIALHUB_CHAT_BENCH_JOURNAL"] = str(Path(os.environ["RUNNER_TEMP"]) / "long-chat-journal.json")
+        for check in ("testIndexedPage", "testFullProjection"):
+            if run(["swift", "test", "--package-path", "apple/CoreSmoke", "--filter", f"ChatPageBenchmarkTests/{check}"]):
+                failures.append(f"offline encrypted chat {check}")
     sims = destination_ids()
     for device in devices:
         name, scheme, dest = (device[key] for key in ("name", "scheme", "destination"))
