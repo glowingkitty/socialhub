@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from "react";
+import GatheringAction from "./GatheringAction";
+import BottomSheet from "./BottomSheet";
 import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import Modal from "#lib/Modal";
 import { backend } from "#lib/backend";
@@ -30,8 +32,9 @@ const RSVP_NOTICE: Record<RsvpStatus | "leave", PlainKey> = {
  * with a sign-up form opens it first; with approval, joining asks the host ("Waiting for the
  * host" until they decide). Apple: EventDetailView.swift (EventRsvpBar, SignupSheet).
  */
-export function EventRsvp({ event, disabled }: { event: EventItem; disabled?: boolean }) {
+export function EventRsvp({ event, disabled, round = false }: { event: EventItem; disabled?: boolean; round?: boolean }) {
   const [busy, setBusy] = useState(false);
+  const [options, setOptions] = useState(false);
   const [form, setForm] = useState(false);
   const mine = mineOf(event);
   const approval = event.rsvp?.approval ?? null;
@@ -66,7 +69,7 @@ export function EventRsvp({ event, disabled }: { event: EventItem; disabled?: bo
   }
   const off = disabled || busy || over;
   const going = mine === "going" && !pending && !declined;
-  return (
+  const controls = (
     <div className="event-rsvp" role="group" aria-label={t("events.yourAnswer")} data-component="EventDetailParts">
       <button aria-pressed={going || pending} disabled={off || declined}
         onClick={() => (going || pending ? void answer(null) : join())}
@@ -84,6 +87,16 @@ export function EventRsvp({ event, disabled }: { event: EventItem; disabled?: bo
       {over ? <small className="event-muted">{t("events.eventOver")}</small> : null}
     </div>
   );
+  if (!round) return controls;
+  return <>
+    <GatheringAction icon="select" label={t("events.yourAnswer")} onClick={() => setOptions(true)} />
+    {options && <BottomSheet heading={t("events.yourAnswer")} onClose={() => setOptions(false)}>{controls}</BottomSheet>}
+  </>;
+}
+
+export function EventCalendar({ event, disabled }: { event: EventItem; disabled?: boolean }) {
+  return <GatheringAction icon="calendar" label={t("events.addToCalendar")} disabled={disabled}
+    onClick={() => void backend().events!.ics(event.id).then(downloadIcs).catch(error => notify(itemError(error)))} />;
 }
 
 /** The sign-up form: the host's questions (required ones marked), answers sealed to the host. */
@@ -204,8 +217,6 @@ export function EventActions({ event, disabled, onDeleted }: { event: EventItem;
   return (
     <div className="event-actions" data-component="EventDetailParts">
       <div className="event-action-row">
-        <button className="button outline" disabled={disabled}
-          onClick={() => void events.ics(event.id).then(downloadIcs).catch((error) => notify(itemError(error)))}>{t("events.addToCalendar")}</button>
         {own ? (
           <>
             <button className="button outline" disabled={disabled} onClick={() => setEditing(true)}>{t("events.editEvent")}</button>

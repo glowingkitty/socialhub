@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import BottomSheet from "./BottomSheet";
 import { publishes, upgradeFromError } from "#lib/upgrade";
 import { LiveUpgradeSheet } from "./UpgradeSheet";
@@ -7,12 +7,17 @@ import type { CommunityDraft, GroupPhoto } from "#lib/backend/types";
 import { prepareProfilePhoto } from "#lib/demo-post-media";
 import { t, useLanguage } from "#lib/i18n";
 import ContactImageCrop from "./ContactImageCrop";
+import { circleContext } from "#lib/circles";
+import { demo } from "#lib/demo";
+import { distanceMetres, knownCity } from "#lib/places";
+import type { GeoPoint } from "#lib/types";
+import ActionIcon from "./ActionIcon";
 import Icon from "./Icon";
 import ImageUpload from "./ImageUpload";
 import "./CommunityCreateSheet.css";
 
 interface Props {
-  spaces: { id: string; title: string }[];
+  spaces: ({ id: string; title: string } & Partial<GeoPoint>)[];
   initialSpace?: string;
   onCreate: (draft: CommunityDraft, photo?: GroupPhoto) => Promise<{ id: string; channelId: string }>;
   onCreated: (result: { id: string; channelId: string }) => void;
@@ -31,7 +36,7 @@ export default function CommunityCreateSheet(props: Props) {
 
 function CommunityCreateForm({ spaces, initialSpace, onCreate, onCreated, onClose }: Props) {
   useLanguage();
-  const heading = useId();
+  const form = useRef<HTMLFormElement>(null);
   const [id] = useState(() => crypto.randomUUID());
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -53,11 +58,36 @@ function CommunityCreateForm({ spaces, initialSpace, onCreate, onCreated, onClos
     return () => URL.revokeObjectURL(url);
   }, [photo]);
 
-  const shown = [
-    ...spaces.filter(space => linked.includes(space.id)),
-    ...spaces.filter(space => !linked.includes(space.id) &&
-      space.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).slice(0, 12),
-  ];
+  useEffect(() => {
+    const sheet = form.current?.closest("dialog");
+    const viewport = window.visualViewport;
+    if (!sheet || !viewport) return;
+    function resize() {
+      if (!sheet || !viewport) return;
+      sheet.style.setProperty("--community-viewport-height", `${viewport.height}px`);
+      sheet.style.bottom = `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`;
+    }
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
+  }, []);
+
+  const anchor = spaces.find(space => space.id === initialSpace);
+  const city = knownCity(circleContext(demo.me).city);
+  const center = anchor?.latitude !== undefined && anchor.longitude !== undefined
+    ? { latitude: anchor.latitude, longitude: anchor.longitude } : city;
+  const distance = (space: Props["spaces"][number]) =>
+    center && space.latitude !== undefined && space.longitude !== undefined
+      ? distanceMetres(center, { latitude: space.latitude, longitude: space.longitude }) : Number.MAX_VALUE;
+  const term = query.trim().toLocaleLowerCase();
+  const matches = spaces.filter(space => !term || space.title.toLocaleLowerCase().includes(term))
+    .sort((a, b) => Number(linked.includes(b.id)) - Number(linked.includes(a.id)) ||
+      distance(a) - distance(b) || a.title.localeCompare(b.title));
+  const shown = term ? matches : matches.slice(0, Math.max(5, linked.length));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -78,14 +108,9 @@ function CommunityCreateForm({ spaces, initialSpace, onCreate, onCreated, onClos
   }
 
   return (
-    <BottomSheet className="community-create-sheet" aria-labelledby={heading} onClose={() => { if (!busy) onClose(); }}>
-      <header>
-        <h2 id={heading}>{t("groups.newCommunity")}</h2>
-        <button type="button" className="utility-circle" aria-label={t("groups.a11yCloseNewGroup")} disabled={busy} onClick={onClose}>
-          <Icon name="close" width={18} height={18} />
-        </button>
-      </header>
-      <form onSubmit={submit}>
+    <BottomSheet className="community-create-sheet" heading={t("groups.newCommunity")}
+      dragToDismiss closeDisabled={busy} onClose={onClose}>
+      <form ref={form} onSubmit={submit}>
         <label>{t("groups.communityName")}<input autoComplete="off" required maxLength={60} value={title} onChange={event => setTitle(event.target.value)} /></label>
         <div className="community-create-photo">
           {preview ? <img src={preview} alt={t("groups.a11yPhoto")} /> :
@@ -104,10 +129,14 @@ function CommunityCreateForm({ spaces, initialSpace, onCreate, onCreated, onClos
         <fieldset>
           <legend>{t("groups.communitySpaces")}</legend>
           <input type="search" aria-label={t("groups.communityFindSpace")} placeholder={t("groups.communityFindSpace")} value={query} onChange={event => setQuery(event.target.value)} />
-          {shown.map(space => <label key={space.id}><input type="checkbox" checked={linked.includes(space.id)} onChange={event => {
-            const checked = event.target.checked;
-            setLinked(list => checked ? [...list, space.id] : list.filter(id => id !== space.id));
-          }} />{space.title}</label>)}
+          <div className="community-space-results">
+            {shown.map(space => <button key={space.id} type="button" className="community-space-option"
+              aria-pressed={linked.includes(space.id)} onClick={() => setLinked(list => list.includes(space.id)
+                ? list.filter(id => id !== space.id) : [...list, space.id])}>
+              <span>{space.title}</span>
+              {linked.includes(space.id) && <ActionIcon name="select" size={18} />}
+            </button>)}
+          </div>
           {!shown.length && <p>{t("groups.communityNoSpaces")}</p>}
         </fieldset>
         {error && <p role="alert">{error}</p>}

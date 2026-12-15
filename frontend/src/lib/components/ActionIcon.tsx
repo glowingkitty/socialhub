@@ -24,6 +24,8 @@ const paths = {
   more: <path d="M4.5 12h1m6 0h1m6 0h1" />,
   photo: <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5-9 8" /></>,
   video: <><rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3" /></>,
+  navigate: <path d="m3 10 18-7-7 18-3-8-8-3z" />,
+  bookmark: <path d="M6 4h12v17l-6-4-6 4z" />,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4m8-4v4" /></>,
   "calendar-year": <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4m8-4v4M7 14h10M7 17h10" /></>,
   shield: <path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zM9 12l2 2 4-4" />,

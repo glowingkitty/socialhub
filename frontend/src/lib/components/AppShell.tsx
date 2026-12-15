@@ -723,7 +723,7 @@ export default function AppShell({
               .join(" ")}
             data-own-profile={ownProfile || undefined}
           >
-            <button
+            {panel?.kind !== "space" && panel?.kind !== "event" && <button
               aria-label={t("a11y.shareProfile")}
               aria-expanded={panel?.kind === "share"}
               aria-hidden={(ownProfile && state.desktop) || undefined}
@@ -738,7 +738,7 @@ export default function AppShell({
               <span className="sc-appshell share-label" aria-hidden="true">
                 {t("common.share")}
               </span>
-            </button>
+            </button>}
             <button
               aria-label={demo.me.avatarAi ? t("a11y.ownProfileAi") : t("a11y.ownProfile")}
               aria-expanded={ownProfile}

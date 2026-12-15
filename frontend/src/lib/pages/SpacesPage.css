@@ -565,3 +565,5 @@
   gap: .5rem;
 }
 .space-linked-communities article p { flex-basis: 100%; margin: 0; }
+
+.gathering-sections { min-width: 0; grid-column: 1 / -1; }

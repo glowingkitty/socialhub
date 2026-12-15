@@ -7,11 +7,12 @@ type Props = Omit<ComponentProps<typeof Modal>, "animateOpening" | "onClose"> & 
   onClose: () => void;
   heading?: string;
   detents?: boolean;
+  dragToDismiss?: boolean;
   closeDisabled?: boolean;
   footer?: ReactNode;
 };
 
-export default function BottomSheet({ className, heading, detents, closeDisabled, footer, children, onClose, onClick, ...props }: Props) {
+export default function BottomSheet({ className, heading, detents, dragToDismiss, closeDisabled, footer, children, onClose, onClick, ...props }: Props) {
   const headingId = useId();
   const [large, setLarge] = useState(false);
   const drag = useRef<number | null>(null);
@@ -34,15 +35,20 @@ export default function BottomSheet({ className, heading, detents, closeDisabled
         onClose();
     }}>
     {heading && <header className="bottom-sheet-header">
-      {detents && <button ref={handle} className="bottom-sheet-handle" type="button"
-        aria-label={t(large ? "a11y.collapseSheet" : "a11y.expandSheet")} aria-pressed={large}
-        onClick={(event) => { if (event.detail === 0) setLarge(!large); }}
+      {(detents || dragToDismiss) && <button ref={handle} className="bottom-sheet-handle" type="button"
+        aria-label={t(!detents ? "common.close" : large ? "a11y.collapseSheet" : "a11y.expandSheet")} aria-pressed={detents ? large : undefined}
+        onClick={(event) => { if (event.detail === 0) {
+          if (detents) setLarge(!large);
+          else if (!closeDisabled) onClose();
+        } }}
         onPointerDown={(event) => {
           drag.current = event.clientY;
           event.currentTarget.setPointerCapture(event.pointerId);
         }} onPointerUp={(event) => {
-          if (drag.current !== null && Math.abs(event.clientY - drag.current) > 40) setLarge(event.clientY < drag.current);
-          else if (drag.current !== null) setLarge(!large);
+          if (drag.current === null) return;
+          const distance = event.clientY - drag.current;
+          if (dragToDismiss && distance > 40 && !large && !closeDisabled) onClose();
+          else if (detents) setLarge(Math.abs(distance) > 40 ? distance < 0 : !large);
           drag.current = null;
         }} onPointerCancel={() => { drag.current = null; }}
       />}
