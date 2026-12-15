@@ -3030,9 +3030,8 @@ pub const MAX_CHAT_FILE: u64 = 100 * 1024 * 1024;
 pub const MAX_WAVEFORM: usize = 128;
 /// Longest transcript sent with a voice message (made on the sender's device, encrypted with it).
 pub const MAX_TRANSCRIPT_CHARS: usize = 20_000;
-/// A voice message's optional transcript: `{text, lang?}`, made on the sender's device
-/// (docs/specs/voice-transcription.md "Voice messages"); it travels only inside the encrypted
-/// message, like the waveform.
+/// A voice message's optional transcript. It can arrive with the audio or be attached
+/// during projection from an encrypted companion. Browser transcripts carry a rough flag.
 fn transcript_ok(v: &Value) -> bool {
     v.is_null()
         || (v["text"]
@@ -3041,8 +3040,13 @@ fn transcript_ok(v: &Value) -> bool {
             && v["lang"].as_str().map_or(v["lang"].is_null(), |l| {
                 l.len() <= 16 && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
             })
-            && v.as_object()
-                .is_some_and(|o| o.keys().all(|k| k == "text" || k == "lang")))
+            && v.as_object().is_some_and(|o| {
+                o.iter().all(|(key, value)| match key.as_str() {
+                    "text" | "lang" => true,
+                    "rough" => value.is_boolean(),
+                    _ => false,
+                })
+            }))
 }
 /// A chat media item names this conversation's media and gives a plausible size. Photos and
 /// videos (`chat` objects with sizes) or a voice message / any file (`chat_file`, one object).
@@ -3201,11 +3205,13 @@ mod tests {
         assert!(transcript_ok(&Value::Null));
         assert!(transcript_ok(&json!({"text": "Bis gleich!", "lang": "de"})));
         assert!(transcript_ok(&json!({"text": "Hi"})));
+        assert!(transcript_ok(&json!({"text": "Hi", "rough": true})));
         assert!(!transcript_ok(
             &json!({"text": "x".repeat(MAX_TRANSCRIPT_CHARS + 1)})
         ));
         assert!(!transcript_ok(&json!({"text": "Hi", "lang": "de; drop"})));
         assert!(!transcript_ok(&json!({"text": "Hi", "audio": "…"})));
+        assert!(!transcript_ok(&json!({"text": "Hi", "rough": "yes"})));
         assert!(!transcript_ok(&json!({"lang": "de"})));
     }
     #[derive(Default)]

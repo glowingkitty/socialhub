@@ -222,6 +222,7 @@ fn voice_messages_files_limits_guests_and_transcripts() {
             json!({"text":"Bring the drill on Friday.","lang":"en","rough":true})
         );
         assert_eq!(messages.as_array().unwrap().len(), 2);
+        assert_eq!(client.chat_media(&chat, &id_, 0, "full").unwrap(), audio);
     }
     let packets = s
         .json("SELECT json_agg(packet) FROM chat_messages")
@@ -257,5 +258,9 @@ fn voice_messages_files_limits_guests_and_transcripts() {
     assert_eq!(
         last(&mut alice, &direct)["body"]["media"][0]["transcript"]["text"],
         "The guest's transcript"
+    );
+    assert_eq!(
+        guest.chat_media(&direct, &message, 0, "full").unwrap(),
+        audio
     );
 }
