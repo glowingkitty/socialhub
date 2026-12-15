@@ -361,6 +361,12 @@ fn valid_reaction(emoji: &str) -> bool {
 pub(crate) struct HistoryIndex {
     rows: Vec<usize>,
     sequences: Vec<u64>,
+    #[serde(default)]
+    summaries: BTreeMap<String, Vec<usize>>,
+    #[serde(default)]
+    call_members: BTreeMap<String, Vec<usize>>,
+    #[serde(default)]
+    message_calls: BTreeMap<String, String>,
     pin_targets: std::collections::BTreeSet<String>,
     ids: BTreeMap<String, usize>,
     controls: BTreeMap<String, Vec<usize>>,
@@ -398,6 +404,25 @@ impl HistoryIndex {
             !control.is_null() && disappearing::expires_at_ms(event).is_some();
         if control.is_null() {
             if let Some(id) = event["id"].as_str() {
+                let position = self.rows.len();
+                let body = &event["body"];
+                if let Some(target) = body["message_summary"]["target"].as_str() {
+                    self.summaries
+                        .entry(target.to_owned())
+                        .or_default()
+                        .push(position);
+                }
+                let call = body["call"]["id"]
+                    .as_str()
+                    .or_else(|| body["call_transcript"]["call"].as_str())
+                    .or_else(|| body["call_summary"]["call"].as_str());
+                if let Some(call) = call {
+                    self.call_members
+                        .entry(call.to_owned())
+                        .or_default()
+                        .push(position);
+                    self.message_calls.insert(id.to_owned(), call.to_owned());
+                }
                 self.ids.insert(id.to_owned(), self.rows.len());
                 self.rows.push(offset);
                 self.sequences.push(event["sequence"].as_u64().unwrap_or(0));
@@ -574,7 +599,24 @@ impl<T: Transport> Client<T> {
                     .take(count)
                     .collect()
             };
-        let rows = if pinned
+        let rows = if let Some(ids) = args["related"].as_array() {
+            ensure!(ids.len() <= 200, "invalid_related_page");
+            let mut related = std::collections::BTreeSet::new();
+            for id in ids {
+                let id = id.as_str().context("invalid_message_id")?;
+                if let Some(positions) = index.summaries.get(id) {
+                    related.extend(positions.iter().map(|pos| pos + shift));
+                }
+                if let Some(positions) = index
+                    .message_calls
+                    .get(id)
+                    .and_then(|call| index.call_members.get(call))
+                {
+                    related.extend(positions.iter().map(|pos| pos + shift));
+                }
+            }
+            collect(&mut related.into_iter(), limit)?
+        } else if pinned
             && args["before"].is_null()
             && args["after"].is_null()
             && args["around"].is_null()
