@@ -32,7 +32,7 @@ extension AppModel {
     func gatheringCard(_ event: EventItem) -> GatheringCardModel {
         // Your connections going (real events) or the sample's familiar faces.
         let familiar = event.rsvp.map { $0.connectionsGoing.map(\.id) } ?? event.attendees
-        let photo = DemoMediaMode.off ? nil : event.photos?.first
+        let photo = DemoMediaMode.catalogPhotosOff ? nil : event.photos?.first
         let shown = event.rsvp.map { $0.connectionsGoing.map { person($0.id)?.name ?? $0.name } } ?? names(event.attendees)
         return GatheringCardModel(id: event.id, kind: .event, title: event.title, image: event.image.isEmpty ? photo?.url(api: publicAPI)?.absoluteString ?? "" : event.image, line1: event.date, line2: event.time,
                                   status: event.going ? L10n.Events.statusGoing : nil,
@@ -46,7 +46,7 @@ extension AppModel {
     }
 
     func gatheringCard(_ space: SpaceItem) -> GatheringCardModel {
-        let photo = DemoMediaMode.off ? nil : space.photos?.first
+        let photo = DemoMediaMode.catalogPhotosOff ? nil : space.photos?.first
         return GatheringCardModel(id: space.id, kind: .space, title: space.title,
                            image: space.image.isEmpty ? photo?.url(api: publicAPI)?.absoluteString ?? "" : space.image, line1: space.distance, line2: space.rating,
                            status: space.saved ? L10n.Spaces.saved : nil,

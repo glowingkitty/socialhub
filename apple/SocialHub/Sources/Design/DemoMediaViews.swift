@@ -4,15 +4,17 @@ import SwiftUI
 import SocialHubKit
 
 enum DemoMediaMode {
-    static let off: Bool = {
+    static let catalogPhotosOff: Bool = {
         let process = ProcessInfo.processInfo
         var choice = process.environment["SOCIALHUB_MEDIA"]
         if let flag = process.arguments.firstIndex(of: "-SHMedia"), process.arguments.indices.contains(flag + 1),
            ["none", "full"].contains(process.arguments[flag + 1]) {
             choice = process.arguments[flag + 1]
         }
-        return choice == "none" || !PlatformImage.hasAsset("photo-marco")
+        return choice == "none"
     }()
+
+    static let off = catalogPhotosOff || !PlatformImage.hasAsset("photo-marco")
 
     static func replaces(_ path: String?) -> Bool {
         guard let path else { return false }

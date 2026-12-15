@@ -13,7 +13,7 @@ struct SpacePhotoGallery<Fallback: View>: View {
     @State private var credits = false
 
     var body: some View {
-        if DemoMediaMode.off || photos.isEmpty || !photos.indices.contains(selected) {
+        if DemoMediaMode.catalogPhotosOff || photos.isEmpty || !photos.indices.contains(selected) {
             fallback()
         } else {
             let photo = photos[selected]
