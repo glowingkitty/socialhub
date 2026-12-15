@@ -19,7 +19,7 @@ import UIKit
 import AppKit
 #endif
 
-enum ShareSheetChoice: String, CaseIterable, Identifiable {
+enum ShareSheetChoice: String, Identifiable {
     case chat, post, event
     var id: String { rawValue }
 

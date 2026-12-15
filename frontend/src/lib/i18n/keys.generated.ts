@@ -5317,6 +5317,7 @@ export interface MessageParams {
   "settings.wrongPin": undefined;
   "shareIn.a11yChat": { "title": string | number; "kind": string | number };
   "shareIn.a11yDestinations": undefined;
+  "shareIn.deliveryFailed": undefined;
   "shareIn.eventHint": undefined;
   "shareIn.eventOnlyLinks": undefined;
   "shareIn.eventPage": undefined;

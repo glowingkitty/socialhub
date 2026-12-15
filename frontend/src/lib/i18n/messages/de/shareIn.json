@@ -40,5 +40,6 @@
   "lookupFailed": "Konnte keine Details von dieser Seite lesen. Trag sie selbst ein.",
   "sharedFromApp": "In SocialHub geteilt",
   "sentSeparately": "Wird einzeln an alle gesendet. Es wird keine Gruppe erstellt.",
-  "sendToCount": "An {count} senden"
+  "sendToCount": "An {count} senden",
+  "deliveryFailed": "Dieser Inhalt konnte nicht geteilt werden. Tippe, um es erneut zu versuchen."
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { mediaClock } from "#lib/chat-media";
 import { chatFileSizeError, formatBytes, type PreparedChatFile } from "#lib/chat-files";
+import { MAX_POST_FILE_BYTES, MAX_POST_VIDEO_SOURCE_BYTES } from "#lib/post-media-limits";
 import { makeDocumentPreview } from "#lib/document-preview";
 import { avatarSrc } from "#lib/media";
 import { personById } from "#lib/demo";
@@ -39,6 +40,13 @@ function hostOf(link: string) {
   try { return new URL(link).hostname.replace(/^www\./, ""); } catch { return link; }
 }
 
+function shareFileError(entry: IncomingShare["files"][number]) {
+  const { file, kind, name } = entry;
+  if (kind === "image") return file.size > MAX_POST_FILE_BYTES ? t("shareIn.tooLarge", { name }) : undefined;
+  if (kind === "video") return file.size > MAX_POST_VIDEO_SOURCE_BYTES ? t("shareIn.tooLarge", { name }) : undefined;
+  return chatFileSizeError(file);
+}
+
 function ShareFilePreview({ entry }: { entry: IncomingShare["files"][number] }) {
   const [preview, setPreview] = useState<{ url: string; pages?: number }>();
   useEffect(() => {
@@ -49,7 +57,7 @@ function ShareFilePreview({ entry }: { entry: IncomingShare["files"][number] }) 
       url = URL.createObjectURL(blob);
       setPreview({ url, pages });
     };
-    if (!chatFileSizeError(entry.file)) {
+    if (!shareFileError(entry)) {
       if (entry.kind === "image") show(entry.file);
       else if (entry.kind === "pdf") {
         void makeDocumentPreview(entry.file, entry.name, entry.mimeType).then((result) => {
@@ -90,7 +98,7 @@ export default function ShareIncomingSheet({ share, targets, suggestedChat, onCl
   const [retryVoice, setRetryVoice] = useState<PreparedChatFile>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const blocked = share.files.map(({ file }) => chatFileSizeError(file)).find(Boolean)
+  const blocked = share.files.map(shareFileError).find(Boolean)
     ?? (guest && share.files.length ? t("chats.attachLockedGuest") : undefined);
   const list = shareList(targets, query);
   const voices = useVoice();

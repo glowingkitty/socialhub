@@ -40,5 +40,6 @@
   "lookupFailed": "Couldn’t read details from this page. Fill them in yourself.",
   "sharedFromApp": "Shared to SocialHub",
   "sentSeparately": "Sent separately to each – no group is created.",
-  "sendToCount": "Send to {count}"
+  "sendToCount": "Send to {count}",
+  "deliveryFailed": "This share couldn’t be sent. Tap to try again."
 }

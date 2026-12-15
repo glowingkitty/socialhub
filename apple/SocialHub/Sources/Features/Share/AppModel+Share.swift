@@ -56,18 +56,25 @@ extension AppModel {
     /// Signed in on this device: the extension may offer these chats (none while app lock is on,
     /// so the share sheet never shows chat names the lock hides).
     func refreshShareTargets() {
-        guard !ProcessInfo.processInfo.arguments.contains("-SHUITest"),
-              guest.isLive, guest.live?.isSignedIn == true,
+        guard !ProcessInfo.processInfo.arguments.contains("-SHUITest"), let live = guest.live,
+              live.isSignedIn || live.status?.guestOnline == true, let account = live.status?.accountId,
               let inbox = ShareContainer.inbox(creatingKey: true) else { return }
-        let targets = appLock.settings.enabled ? [] : shareTargets
-        try? inbox.writeTargets(targets)
-        if let plan = PlanStore.shared.status { try? inbox.writePublishingAllowed(plan.publishes) }
         if appLock.settings.enabled {
+            try? inbox.writeAccess(nil)
+            try? inbox.writeTransferIdentity(nil)
+            try? inbox.writeTargets([])
+            return
+        }
+        let targets = shareTargets
+        try? inbox.writeTargets(targets)
+        try? inbox.writeAccess(ShareAccess(accountID: account, guest: !live.isSignedIn,
+                                           publishingAllowed: PlanStore.shared.status?.publishes))
+        if !live.isSignedIn {
             try? inbox.writeTransferIdentity(nil)
             return
         }
         let runner = ShareDeliveryRunner.shared
-        guard let live = guest.live, let account = live.status?.accountId, !runner.refreshingIdentity else { return }
+        guard !runner.refreshingIdentity else { return }
         runner.refreshingIdentity = true
         Task {
             defer { runner.refreshingIdentity = false }
@@ -115,7 +122,7 @@ extension AppModel {
         if !expired.isEmpty { notify(L10n.ShareIn.expired) }
         guard !inbox.pending().isEmpty, let live = guest.live else { return }
         await live.start()
-        guard live.isSignedIn else { return }
+        guard live.isSignedIn || live.status?.guestOnline == true else { return }
         for var request in inbox.pending() {
             if Task.isCancelled { break }
             if let id, id != request.id { continue }
@@ -142,7 +149,7 @@ extension AppModel {
                 ShareContainer.requestDelivery()
                 break
             } catch {
-                guard live.isSignedIn, inbox.read(request.id) != nil else { break }
+                guard (live.isSignedIn || live.status?.guestOnline == true), inbox.read(request.id) != nil else { break }
                 request.delivery?.needsRetry = true
                 try? inbox.write(request)
                 await notifyShareFailure(request.id)
@@ -153,7 +160,7 @@ extension AppModel {
     private func notifyShareFailure(_ id: UUID) async {
         let content = UNMutableNotificationContent()
         content.title = L10n.ShareIn.title
-        content.body = L10n.ShareIn.readFailed
+        content.body = L10n.ShareIn.deliveryFailed
         content.categoryIdentifier = ShareDeliveryRunner.retryCategory
         content.userInfo = ["kind": ShareDeliveryRunner.retryKind, "message_id": id.uuidString.lowercased()]
         try? await UNUserNotificationCenter.current().add(
@@ -168,10 +175,12 @@ extension AppModel {
         case let .chats(ids, message, _):
             try await deliverToChats(&request, inbox: inbox, live: live, ids: ids, message: message)
         case let .publishPost(text, audience):
+            guard live.isSignedIn else { throw CoreError.accountRequired }
             let sources = postSources(loadSharedFiles(request.share, folder: inbox.folder(request.id)))
             guard sources.count == request.share.files.count else { throw CocoaError(.fileReadUnknown) }
             try await publishSharedPost(text, audience: audience, sources: sources)
         case let .publishEvent(body, audience):
+            guard live.isSignedIn else { throw CoreError.accountRequired }
             let outcome = try await saveEvent(body, audience: audience, invitees: [], media: [], id: nil) { _ in }
             if outcome.blocked { throw CoreError("event_share_blocked") }
         case .post, .event:
@@ -194,7 +203,9 @@ extension AppModel {
         var firstFailure: Error?
         for id in ids where seen.insert(id).inserted {
             do {
-                guard live.isSignedIn else { throw CoreError.accountRequired }
+                if !live.isSignedIn {
+                    guard live.status?.guestOnline == true, share.files.isEmpty, voiceName == nil else { throw CoreError.accountRequired }
+                }
                 try Task.checkCancellation()
                 if !parts.text.isEmpty || !share.files.isEmpty {
                     try await deliverSharePart("content", to: id, request: &request, inbox: inbox) { messageId in
@@ -487,8 +498,8 @@ extension AppModel {
         case "text":
             raw = [.text("A thought worth sharing")] // i18n-ignore: fixture text
         case "pdf":
-            let name = "Workshop plan.pdf"
-            let path = "0-Workshop plan.pdf"
+            let name = "Workshop plan.pdf" // i18n-ignore: synthetic share fixture
+            let path = "0-Workshop plan.pdf" // i18n-ignore: synthetic share fixture
             let url = folder.appendingPathComponent(path)
             var bounds = CGRect(x: 0, y: 0, width: 360, height: 480)
             if let context = CGContext(url as CFURL, mediaBox: &bounds, nil) {

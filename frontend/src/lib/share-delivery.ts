@@ -33,12 +33,13 @@ export function createShareDelivery(share: IncomingShare) {
       }
       const { text, link } = chatShareParts(share, message, prepared.length > 0);
       parts = [];
-      if (text || prepared.length) parts.push({ id: crypto.randomUUID(), text, items: prepared.length ? prepared : undefined });
+      const attachments = prepared.map((item) => ({ ...item, id: crypto.randomUUID() }));
+      if (text || attachments.length) parts.push({ id: crypto.randomUUID(), text, items: attachments.length ? attachments : undefined });
       if (link) {
         const preview = link.preview ?? await shareLinkPreview(link.url);
         parts.push({ id: crypto.randomUUID(), text: link.url, preview });
       }
-      if (voice) parts.push({ id: crypto.randomUUID(), text: "", items: [voice] });
+      if (voice) parts.push({ id: crypto.randomUUID(), text: "", items: [{ ...voice, id: crypto.randomUUID() }] });
       remaining.set(chat.id, parts);
     }
 

@@ -92126,6 +92126,23 @@
         }
       }
     },
+    "shareIn.deliveryFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This share couldn’t be sent. Tap to try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Inhalt konnte nicht geteilt werden. Tippe, um es erneut zu versuchen."
+          }
+        }
+      }
+    },
     "shareIn.eventHint": {
       "extractionState": "manual",
       "localizations": {

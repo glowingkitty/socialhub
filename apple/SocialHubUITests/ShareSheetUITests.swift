@@ -141,6 +141,36 @@ final class ShareSheetUITests: XCTestCase {
         snapshot(app, "share-sheet-pdf-multiple")
     }
 
+    func testCompactPostAndSubscriptionMessage() {
+        let app = launch("pdf", extra: ["-SHShareExtensionSheet"])
+        activate(app.buttons["share-dest-post"])
+        XCTAssertTrue(element(app, "share-post-text").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["share-post-submit"].exists)
+        snapshot(app, "share-sheet-compact-post")
+        app.terminate()
+
+        let free = launch("pdf", extra: ["-SHShareExtensionSheet", "-SHShareFreePlan"])
+        defer { free.terminate() }
+        activate(free.buttons["share-dest-post"])
+        XCTAssertTrue(free.staticTexts["Posting needs a subscription"].exists)
+        XCTAssertFalse(free.buttons["share-post-submit"].exists)
+        snapshot(free, "share-sheet-compact-post-free")
+    }
+
+    func testCompactEventUsesMetadataAndDatePickers() {
+        let app = launch("event", extra: ["-SHShareExtensionSheet"])
+        defer { app.terminate() }
+        activate(app.buttons["share-dest-event"])
+        let title = element(app, "share-event-title")
+        let prefilled = expectation(for: NSPredicate(format: "value == %@", "Sample meetup"), evaluatedWith: title)
+        wait(for: [prefilled], timeout: 10)
+        XCTAssertTrue(element(app, "share-event-start").exists)
+        XCTAssertTrue(element(app, "share-event-end").exists)
+        XCTAssertTrue(element(app, "share-event-search").exists)
+        XCTAssertFalse(app.buttons["share-voice"].exists)
+        snapshot(app, "share-sheet-compact-event")
+    }
+
     func testCloseLeavesTheApp() {
         let app = launch("file")
         defer { app.terminate() }

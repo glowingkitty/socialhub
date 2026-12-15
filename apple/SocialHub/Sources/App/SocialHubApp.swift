@@ -281,8 +281,12 @@ struct RootView: View {
             // "Share to SocialHub" inside the app (UI tests: -SHShareFixture).
             .overlay {
                 if let incoming = model.inAppShare {
+                    let compact = ProcessInfo.processInfo.arguments.contains("-SHShareExtensionSheet")
                     ShareSheetView(share: incoming.share, targets: model.shareTargets, suggestedChat: incoming.suggestedChat,
-                                   voiceFolder: incoming.folder, guest: model.guest.live.map { !$0.isSignedIn } ?? false, finish: { model.completeInAppShare($0) }, close: { model.inAppShare = nil })
+                                   voiceFolder: compact ? nil : incoming.folder, fileFolder: incoming.folder,
+                                   guest: model.guest.live.map { !$0.isSignedIn } ?? false, compactComposers: compact,
+                                   publishingAllowed: compact && ProcessInfo.processInfo.arguments.contains("-SHShareFreePlan") ? false : nil,
+                                   finish: { model.completeInAppShare($0) }, close: { model.inAppShare = nil })
                         .id(incoming.id)
                         .transition(.opacity)
                 }

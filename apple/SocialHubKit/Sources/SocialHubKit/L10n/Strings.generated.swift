@@ -10478,6 +10478,8 @@ extension L10n {
         public static func a11yChat(title: String, kind: String) -> String { L10n.format("shareIn.a11yChat", "%1$@, %2$@", [L10n.Arg.string(title), L10n.Arg.string(kind)]) }
         /// Where to share
         public static var a11yDestinations: String { L10n.string("shareIn.a11yDestinations", "Where to share") }
+        /// This share couldn’t be sent. Tap to try again.
+        public static var deliveryFailed: String { L10n.string("shareIn.deliveryFailed", "This share couldn’t be sent. Tap to try again.") }
         /// Creates an event with this link. Check the title, date and place before saving.
         public static var eventHint: String { L10n.string("shareIn.eventHint", "Creates an event with this link. Check the title, date and place before saving.") }
         /// Events need a link.

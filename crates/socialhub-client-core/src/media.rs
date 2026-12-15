@@ -1227,8 +1227,14 @@ mod tests {
         let first = std::fs::read(folder.path().join(format!("{id}-0.sealed"))).unwrap();
         let last = std::fs::read(folder.path().join(format!("{id}-1.sealed"))).unwrap();
         assert_ne!(&first[..32], &bytes[..32]);
-        assert_eq!(key.open(0, false, &first).unwrap(), bytes[..CHUNK_SIZE]);
-        assert_eq!(key.open(1, true, &last).unwrap(), bytes[CHUNK_SIZE..]);
+        assert_eq!(
+            key.open(0, false, &first).unwrap().as_slice(),
+            &bytes[..CHUNK_SIZE]
+        );
+        assert_eq!(
+            key.open(1, true, &last).unwrap().as_slice(),
+            &bytes[CHUNK_SIZE..]
+        );
         client.transport.received = vec![0];
         client.finish_share_file(manifest, folder.path()).unwrap();
         let requests = &client.transport.calls;

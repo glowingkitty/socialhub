@@ -20,7 +20,7 @@ final class ShareExtensionModel {
     var share = IncomingShare()
     var targets: [ShareTarget] = []
     var suggestedChat: String?
-    var publishingAllowed: Bool?
+    var access: ShareAccess?
     var blocked: String?
     var busy = true
     var status: String?
@@ -41,7 +41,8 @@ struct ShareExtensionRoot: View {
         Group {
             if model.loaded {
                 ShareSheetView(share: model.share, targets: model.targets, suggestedChat: model.suggestedChat,
-                               fileFolder: model.folder, compactComposers: true, publishingAllowed: model.publishingAllowed, blocked: model.blocked, busy: model.busy, status: model.status, finish: finish, close: close)
+                               fileFolder: model.folder, guest: model.access?.guest == true,
+                               compactComposers: true, publishingAllowed: model.access?.publishingAllowed, blocked: model.blocked, busy: model.busy, status: model.status, finish: finish, close: close)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -95,8 +96,12 @@ final class ShareViewController: PlatformViewController {
         }
         model.inbox = inbox
         inbox.purge()
+        guard let access = inbox.readAccess() else {
+            model.blocked = L10n.ShareIn.signedOut
+            return
+        }
+        model.access = access
         model.targets = inbox.readTargets()
-        model.publishingAllowed = inbox.readPublishingAllowed()
         #if os(iOS)
         // Picked from the share sheet's people row (the app's INSendMessageIntent donations).
         model.suggestedChat = (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier
@@ -123,8 +128,14 @@ final class ShareViewController: PlatformViewController {
 
     private func enqueue(_ destination: ShareDestination, inbox: ShareInbox) async {
         var request = ShareRequest(id: model.id, share: model.share, destination: destination, delivery: ShareDeliveryState())
-        let identity = inbox.readTransferIdentity()
-        request.delivery?.accountID = identity?["account"].string
+        guard let access = model.access, inbox.readAccess() == access else {
+            model.busy = false
+            model.status = L10n.ShareIn.signedOut
+            return
+        }
+        let snapshot = inbox.readTransferIdentity()
+        let identity = snapshot?["account"].string == access.accountID ? snapshot : nil
+        request.delivery?.accountID = access.accountID
         let folder = inbox.folder(request.id)
         var uploads: [JSONValue] = []
         if let identity, case let .chats(ids, _, _) = destination,
@@ -147,6 +158,7 @@ final class ShareViewController: PlatformViewController {
             request.delivery?.staged = staged.isEmpty ? nil : staged
         }
         do {
+            guard inbox.readAccess()?.accountID == access.accountID else { throw CoreError.accountRequired }
             try inbox.write(request)
         } catch {
             model.busy = false

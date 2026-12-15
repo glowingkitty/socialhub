@@ -9,6 +9,18 @@ import Foundation
 #if canImport(CryptoKit)
 import CryptoKit
 
+public struct ShareAccess: Codable, Equatable, Sendable {
+    public var accountID: String
+    public var guest: Bool
+    public var publishingAllowed: Bool?
+
+    public init(accountID: String, guest: Bool, publishingAllowed: Bool?) {
+        self.accountID = accountID
+        self.guest = guest
+        self.publishingAllowed = publishingAllowed
+    }
+}
+
 public struct ShareInbox {
     public let directory: URL
     private let key: SymmetricKey
@@ -21,7 +33,7 @@ public struct ShareInbox {
 
     private static let manifest = "request.sealed"
     private static let targets = "targets.sealed"
-    private static let publishing = "publishing.sealed"
+    private static let access = "access.sealed"
     private static let transferIdentity = "transfer-identity.sealed"
 
     /// The folder of one share (its manifest and its files).
@@ -105,14 +117,19 @@ public struct ShareInbox {
         return (try? JSONDecoder().decode([ShareTarget].self, from: plain)) ?? []
     }
 
-    public func writePublishingAllowed(_ allowed: Bool) throws {
+    public func writeAccess(_ access: ShareAccess?) throws {
+        let file = directory.appendingPathComponent(Self.access)
+        guard let access else {
+            if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+            return
+        }
         try ensure(directory)
-        try seal(JSONEncoder().encode(allowed), to: directory.appendingPathComponent(Self.publishing), context: "publishing")
+        try seal(JSONEncoder().encode(access), to: file, context: Self.access)
     }
 
-    public func readPublishingAllowed() -> Bool? {
-        guard let plain = open(directory.appendingPathComponent(Self.publishing), context: "publishing") else { return nil }
-        return try? JSONDecoder().decode(Bool.self, from: plain)
+    public func readAccess() -> ShareAccess? {
+        guard let plain = open(directory.appendingPathComponent(Self.access), context: Self.access) else { return nil }
+        return try? JSONDecoder().decode(ShareAccess.self, from: plain)
     }
 
     public func writeTransferIdentity(_ identity: JSONValue?) throws {
