@@ -289,6 +289,8 @@ final class AppModel: DemoStateHolder {
     /// A contact invite link the app opened (docs/specs/invite-links.md): kept in memory only,
     /// never logged; the invite sheet shows while it is set (Features/Guest/InviteSheet.swift).
     var inviteLink: InviteLink?
+    var contactInviteID: String?
+    var contactInvitePreview: String?
     /// A profile link the app opened (docs/specs/profile-links.md): its code stays in memory only,
     /// never logged; the profile opens and Message starts a chat at once
     /// (Features/Profile/AppModel+ProfileLinks.swift).
@@ -715,7 +717,7 @@ final class AppModel: DemoStateHolder {
             openProfileLinkURL(link)
             return
         }
-        // `/i/<token>#f=<fingerprint>&n=<name>&a=1`: a contact invite (docs/specs/invite-links.md);
+        // `/i#f=<fingerprint>&a=1&t=<token>`: a contact invite (docs/specs/invite-links.md);
         // the invite sheet opens over People (web captureInviteLink → `/#people`).
         if let link = InviteLinks.parse(url) {
             inviteLink = link

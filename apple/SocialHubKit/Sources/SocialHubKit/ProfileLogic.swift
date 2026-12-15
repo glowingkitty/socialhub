@@ -315,6 +315,42 @@ public enum ContactInvite {
         return nil
     }
 
+    /// Destinations available from a saved contact. A number used for WhatsApp or Signal must
+    /// be international. Prefer saved messenger details over the contact's general number.
+    public static func choices(_ contact: SavedContact, link: String) -> [Target] {
+        let text = L10n.Invites.messageNoName
+        let copy = "\(text) \(link)" // i18n-ignore: message and link
+        let phone = internationalNumber(contact.phone)
+        let whatsapp = (contact.accounts ?? []).lazy
+            .filter { $0.platform == .whatsapp }
+            .compactMap { internationalNumber($0.phone ?? "") }
+            .first ?? phone
+        let signal = (contact.accounts ?? []).first {
+            $0.platform == .signal && ContactLinks.isCoreSignalLink($0.href ?? "")
+        }?.href ?? phone.map { "https://signal.me/#p/+\($0)" }
+        let sms = dialable(contact.phone)
+        var targets: [Target] = []
+        if let whatsapp {
+            targets.append(Target(kind: .whatsapp, href: "https://wa.me/\(whatsapp)?text=\(component(copy))",
+                                  prefilled: true, copyText: copy, message: text))
+        }
+        if let signal {
+            targets.append(Target(kind: .signal, href: signal, prefilled: false, copyText: copy, message: text))
+        }
+        if !digits(sms).isEmpty {
+            targets.append(Target(kind: .sms, href: "sms:\(sms)", prefilled: false, copyText: copy, message: text))
+        }
+        targets.append(Target(kind: .share, href: nil, prefilled: false, copyText: copy, message: text))
+        return targets
+    }
+
+    private static func internationalNumber(_ raw: String) -> String? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.range(of: #"^(?:\+|00)[0-9 ().-]+$"#, options: .regularExpression) != nil else { return nil }
+        let number = digits(value.hasPrefix("00") ? String(value.dropFirst(2)) : value)
+        return number.range(of: #"^[1-9][0-9]{6,14}$"#, options: .regularExpression) == nil ? nil : number
+    }
+
     public static func target(_ contact: SavedContact, firstName: String? = nil, link: String = demoLink) -> Target {
         let first = firstName ?? ProfileInfo.firstName(contact.name.trimmingCharacters(in: .whitespaces))
         let text = message(firstName: first)

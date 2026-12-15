@@ -603,6 +603,14 @@ export const STATES = [
     { click: 'role=button[name="Accept Anna"]', waitFor: 'role=button[name="Open Anna’s profile"]' },
     { click: 'role=button[name="Open Anna’s profile"]', waitFor: "[data-guest-card]" },
   ], measure: [".profile-header h1", "[data-profile-tag]", "[data-guest-card]", ".profile-safety"] },
+  { id: "contact-invite-chooser", path: "/dev/preview/ContactInviteChooser", query: { chrome: "0" },
+    measure: ["dialog.invite-sheet", ".invite-channel"] },
+  { id: "contact-invite-consent", path: "/dev/preview/InvitePrompt", query: { chrome: "0" },
+    measure: ["dialog.invite-sheet", ".invite-avatar", "dialog.invite-sheet .button"] },
+  { id: "contact-invite-connected", path: "/dev/preview/InvitePrompt", query: { chrome: "0", variant: "connected" },
+    measure: ["dialog.invite-sheet", ".invite-avatar", "dialog.invite-sheet .button"] },
+  { id: "invite-sheet-signed-out", path: "/dev/preview/InvitePrompt", query: { chrome: "0", variant: "signup" },
+    measure: ["dialog.invite-sheet", ".invite-avatar", "dialog.invite-sheet .button"] },
   // Group invite links (docs/specs/group-invite-links.md; GroupInviteLinksUITests): "Invite via
   // link" in group info (link, QR, choices) and turned off; the join sheet over the blurred chat
   // for a guest (name and terms), signed in, waiting, and an expired link.

@@ -416,11 +416,12 @@ struct AppShell: View {
             .animation(Motion.fade, value: model.guest.prompt)
             .animation(Motion.fade, value: model.guest.legalDoc)
             .animation(Motion.fade, value: model.inviteLink)
+            .animation(Motion.fade, value: model.contactInviteID)
             .animation(Motion.page(reduced: reduced), value: model.profileLinkSheet)
             .animation(Motion.fade, value: model.groupInvite)
             .animation(Motion.fade, value: model.postDialog)
             .animation(Motion.fade, value: model.itemSheet)
-            .holdsShellControls(when: model.guest.prompt != nil || model.inviteLink != nil || model.profileLinkSheet != nil || model.groupInvite != nil
+            .holdsShellControls(when: model.guest.prompt != nil || model.inviteLink != nil || model.contactInviteID != nil || model.contactInvitePreview != nil || model.profileLinkSheet != nil || model.groupInvite != nil
                                 || model.guest.live?.signupPhotoStep != nil
                                 || model.contactMedia != nil || model.visibleProfileMedia != nil || model.connectionScan != nil || model.guest.profileMediaSheet != nil || model.guest.live?.signupBackgroundStep == true
                                 || model.guest.live?.signupInterestsStep == true || model.signupInterestsOpen
@@ -815,10 +816,17 @@ private struct ShellLinkLayers: View {
                 ProfileLinkSheet(personId: personId, close: { withAnimation(Motion.fade) { model.profileLinkSheet = nil } })
                     .zIndex(28)
             }
+            if let id = model.contactInviteID, let contact = model.savedContact(id) {
+                ContactInviteChooser(contact: contact, close: { model.contactInviteID = nil })
+                    .id(id).zIndex(28)
+            }
+            if let variant = model.contactInvitePreview {
+                InvitePromptPreviewState(variant: variant).zIndex(28)
+            }
             // A contact invite opened in the app (docs/specs/invite-links.md).
             if let link = model.inviteLink {
                 InviteSheet(link: link, close: { withAnimation(Motion.fade) { model.inviteLink = nil } })
-                    .zIndex(28)
+                    .id(link).zIndex(28)
             }
             // A group invite link opened in the app (docs/specs/group-invite-links.md).
             if let variant = model.groupJoinPreview {

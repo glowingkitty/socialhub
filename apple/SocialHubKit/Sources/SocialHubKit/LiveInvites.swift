@@ -20,6 +20,16 @@ extension LiveSession {
         return InviteLinks.url(link, origin: ShareLinks.liveOrigin)
     }
 
+    public func inspectContactInvite(_ link: InviteLink) async throws -> String? {
+        let result = try await call("contact_invite_inspect", ["token": .string(link.token), "fingerprint": .string(link.fingerprint)])
+        return result["name"].text
+    }
+
+    public func revokeContactInvite(_ url: String) async throws {
+        guard let link = InviteLinks.parse(url) else { throw CoreError("invalid_invite_link") }
+        try await call("contact_invite_revoke", ["token": .string(link.token)])
+    }
+
     public func redeemContactInvite(_ link: InviteLink) async throws {
         try await call("contact_invite_redeem", ["token": .string(link.token), "fingerprint": .string(link.fingerprint)])
         try? await refreshConnections()

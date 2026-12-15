@@ -18,7 +18,7 @@ final class InviteLinksTests: XCTestCase {
         let link = InviteLink(token: token, fingerprint: fingerprint, forContact: true)
         let url = InviteLinks.url(link, origin: "https://socialhub.glowingkitty.com/")
         // No private name in the link (owner, 6 Dec 2026).
-        XCTAssertEqual(url, "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&a=1")
+        XCTAssertEqual(url, "https://socialhub.glowingkitty.com/i#f=\(fingerprint)&a=1&t=\(token)")
         XCTAssertEqual(InviteLinks.parse(url), link)
         // A name in an older link is ignored.
         XCTAssertEqual(InviteLinks.parse("https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari&a=1"), link)
@@ -43,10 +43,32 @@ final class InviteLinksTests: XCTestCase {
         XCTAssertEqual(InviteLinks.signUp, "Create an account to connect with the person who sent you this invite.")
         XCTAssertEqual(InviteLinks.connected, "Their name and photo are in People now.")
         XCTAssertEqual(InviteLinks.errorMessage(code: "404: invite_link_unavailable"),
-                       "This invite has been used or has expired. Ask for a new one, or scan their code when you meet.")
+                       "This invite has been used, revoked, or has expired. Ask for a new one.")
         XCTAssertEqual(InviteLinks.errorMessage(code: "verification_failed"),
                        "This invite doesn’t match the person it names. Ask them to send it again.")
         XCTAssertNil(InviteLinks.errorMessage(code: "transport_failed"))
+    }
+
+    func testImportedContactInviteChoicesKeepContactDataOutOfTheMessage() throws {
+        let signal = try XCTUnwrap(ContactLinks.parse("https://signal.me/#p/+12025550129"))
+        let account = LinkedAccount(id: "signal", platform: .signal, kind: signal.kind, raw: signal.raw,
+                                    href: signal.href, label: signal.label, phone: signal.phone, addedAt: "", via: "typed")
+        let contact = SavedContact(id: "imported", name: "Robin Imported", phone: "+49 151 5550101",
+                                   accounts: [account])
+        let choices = ContactInvite.choices(contact, link: ContactInvite.demoLink)
+        XCTAssertEqual(choices.map(\.kind), [.whatsapp, .signal, .sms, .share])
+        XCTAssertTrue(choices[0].prefilled)
+        XCTAssertEqual(choices[0].href?.components(separatedBy: "?").first, "https://wa.me/491515550101")
+        XCTAssertTrue(choices[0].href?.contains("?text=") == true)
+        XCTAssertEqual(choices[1].href, "https://signal.me/#p/+12025550129")
+        XCTAssertFalse(choices[1].prefilled)
+        XCTAssertEqual(choices[2].href, "sms:+491515550101")
+        XCTAssertFalse(choices[2].prefilled)
+        for choice in choices {
+            XCTAssertFalse(choice.copyText.contains("Robin Imported"))
+            XCTAssertFalse(choice.copyText.contains("5550101"))
+        }
+        XCTAssertEqual(ContactInvite.choices(SavedContact(id: "blank", name: ""), link: ContactInvite.demoLink).map(\.kind), [.share])
     }
 
     // MARK: Request cards

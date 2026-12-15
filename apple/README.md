@@ -202,6 +202,13 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Contact invites use the shared Rust core and the same API as web. `InviteLinksTests`,
+  `LiveSessionTests`, and `InviteLinksUITests` cover fragment links, channel addresses, separate
+  inspection and redemption, the imported-contact chooser, and the consent and connected screens.
+  Named references are `contact-invite-chooser`, `contact-invite-consent`, and
+  `contact-invite-connected`. The share button opens the OS share sheet on iPhone, iPad and Mac.
+  Browsers without a system share sheet copy the invite. This is the share-sheet platform exception.
+
 - Voice messages and read-aloud keep playing app-wide (Marco, 15 Dec 2026): `ChatScreen` no longer
   stops `VoicePlaybackModel.shared` or `ReadAloudPlayer.shared` when it disappears (tab switch,
   another chat, chat info). `VoiceMiniPlayer` sits above `BottomNav` outside the playing chat

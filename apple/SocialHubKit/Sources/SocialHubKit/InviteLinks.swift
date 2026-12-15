@@ -1,5 +1,5 @@
 // Contact invite links and connection requests (docs/specs/invite-links.md): the contact invite
-// format `<web>/i/<token>#f=<fingerprint>&a=1` (build and parse; no name; personal links
+// format `<web>/i#f=<fingerprint>&a=1&t=<token>` (build and parse; no name; personal links
 // are profile links now, ProfileLinks.swift), what a failed link means, the "These people say you've met" cards (swipe decision, tilt, lean,
 // wording), the demo's requesters, and the share screen's height-driven sizes. Pure logic; the
 // app draws it (Features/People/RequestCardsView.swift, Features/Profile/ShareProfileScreen.swift,
@@ -11,9 +11,7 @@
 // frontend/src/lib/demo-requests.ts
 import Foundation
 
-/// A received invite link: the token names the invite (the server knows only its hash); the
-/// fingerprint pins the owner's identity. No name (owner, 6 Dec 2026): a forwarded link shows
-/// nobody's name, and the invitee sees it only after connecting. `n=` in older links is ignored.
+/// A received contact invite. The token is opaque and the fingerprint pins the inviter's identity.
 public struct InviteLink: Equatable, Hashable, Sendable {
     public var token: String
     public var fingerprint: String
@@ -23,8 +21,7 @@ public struct InviteLink: Equatable, Hashable, Sendable {
     }
 }
 
-/// Contact invites (`/i/<token>#f=<fingerprint>&a=1`; docs/specs/invite-links.md): a
-/// link made for one saved contact; opening it while signed in connects you. Personal links
+/// Contact invites require explicit consent after sign-in. Personal links
 /// without `a=1` are profile links now (ProfileLinks.swift). Web: frontend/src/lib/invite-link.ts.
 public enum InviteLinks {
     static let tokenCharacters = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")
@@ -36,11 +33,13 @@ public enum InviteLinks {
     public static func parse(path: String, fragment: String?) -> InviteLink? {
         var parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         if parts.count == 4, parts.last == "" { parts.removeLast() }
-        guard parts.count == 3, parts[0].isEmpty, parts[1] == "i", isToken(parts[2]),
+        guard (2...3).contains(parts.count), parts[0].isEmpty, parts[1] == "i",
               value("a", in: fragment) == "1" else { return nil }
+        let token = parts.count == 3 && !parts[2].isEmpty ? parts[2] : value("t", in: fragment) ?? ""
+        guard isToken(token) else { return nil }
         let fingerprint = value("f", in: fragment) ?? ""
         guard isFingerprint(fingerprint) else { return nil }
-        return InviteLink(token: parts[2], fingerprint: fingerprint, forContact: true)
+        return InviteLink(token: token, fingerprint: fingerprint, forContact: true)
     }
 
     public static func parse(_ url: URL) -> InviteLink? {
@@ -78,8 +77,10 @@ public enum InviteLinks {
 
     public static func url(_ link: InviteLink, origin: String) -> String {
         let base = origin.hasSuffix("/") ? String(origin.dropLast()) : origin
-        var fragment = "f=" + formEncode(link.fingerprint)
-        if link.forContact { fragment += "&a=1" }
+        let fragment = "f=" + formEncode(link.fingerprint)
+        if link.forContact {
+            return "\(base)/i#\(fragment)&a=1&t=\(formEncode(link.token))" // i18n-ignore: URL
+        }
         return "\(base)/i/\(link.token)#\(fragment)" // i18n-ignore: URL
     }
 

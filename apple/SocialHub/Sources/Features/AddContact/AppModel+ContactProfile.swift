@@ -31,45 +31,19 @@ extension AppModel {
         }
     }
 
-    /// "Invite": the same messenger priority (web `sendInvite(inviteTarget(…))`).
+    /// Open the channel chooser for this saved contact.
     func contactInvite(_ id: String) {
-        guard let contact = savedContact(id) else { return }
-        if let live = guest.live {
-            guard live.isSignedIn else {
-                guest.signupTab = "Sign up" // i18n-ignore: tab id
-                guest.signupOpen = true
-                return
-            }
-            Task {
-                do { sendContactInvite(contact, link: try await live.contactInviteLink(id)) }
-                catch { notify(CoreErrors.message(error, fallback: L10n.Invites.linkFailed)) }
-            }
-        } else {
-            sendContactInvite(contact, link: ContactInvite.demoLink)
-        }
-    }
-
-    private func sendContactInvite(_ contact: SavedContact, link: String) {
-        let first = ProfileInfo.firstName(ContactBook.displayName(contact))
-        let target = ContactInvite.target(contact, firstName: first, link: link)
-        if target.prefilled, let href = target.href {
-            ContactLinkOpener.open(href)
+        guard savedContact(id) != nil else { return }
+        if let live = guest.live, !live.isSignedIn {
+            guest.signupTab = "Sign up" // i18n-ignore: tab id
+            guest.signupOpen = true
             return
         }
-        if let href = target.href {
-            // Copy first, then open the chat/profile link.
-            Pasteboard.copy(target.copyText)
-            notify(ContactInvite.copiedToast)
-            ContactLinkOpener.open(href)
-            return
-        }
-        if ContactLinkOpener.share(text: target.message, link: link) { return }
-        Pasteboard.copy(target.copyText)
-        notify(ContactInvite.copiedToast)
+        contactInviteID = id
     }
 }
 
-/// Opens links in the system app that owns them, and the system share sheet.
+/// Opens links in the system app that owns them.
 @MainActor
 enum ContactLinkOpener {
     static func open(_ href: String) {
@@ -81,27 +55,4 @@ enum ContactLinkOpener {
         #endif
     }
 
-    /// The share sheet with the invite text and link (web `navigator.share`); false where
-    /// none can be shown, so the caller copies instead.
-    static func share(text: String, link: String) -> Bool {
-        #if os(iOS)
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
-        let window = scene?.windows.first(where: { $0.isKeyWindow }) ?? scene?.windows.first
-        guard var top = window?.rootViewController else { return false }
-        while let presented = top.presentedViewController { top = presented }
-        var items: [Any] = [text]
-        if let url = URL(string: link) { items.append(url) }
-        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        if let popover = sheet.popoverPresentationController {
-            popover.sourceView = top.view
-            popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
-            popover.permittedArrowDirections = []
-        }
-        top.present(sheet, animated: true)
-        return true
-        #else
-        return false
-        #endif
-    }
 }
