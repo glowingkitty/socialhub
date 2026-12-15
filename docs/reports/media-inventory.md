@@ -359,3 +359,9 @@ Reviewed Wikimedia Commons images are stored in the project's object store. The 
 author, licence URL and required attribution. The apps show this credit and link to the original
 source. Media-off mode skips the catalog photos. The operator import accepts bytes on standard
 input and keeps the attribution and object reference in Postgres.
+
+## Round two mascot studies
+
+The ten SVG studies in [mascot-round2-art](mascot-round2-art/) and the drawings in
+[the concept book](mascot-ideas-round2.pdf) are original project-authored vector paths.
+The PDF embeds the project's Lexend Deca fonts and uses its Terracotta tokens.
