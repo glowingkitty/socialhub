@@ -14,7 +14,7 @@ interface Props {
   onProfile?: (event: React.MouseEvent) => void;
   meeting?: ChatStartMeeting | null;
   /** Demo chats have no encryption to report. */
-  encryption?: { postQuantum?: boolean; hint?: string } | null;
+  encryption?: { postQuantum?: boolean; hint?: React.ReactNode } | null;
   demoNote?: string;
   /** Absent for message requests: there is nothing to set yet. */
   settings?: { disappearing?: number; muted: boolean; onOpen: () => void };
