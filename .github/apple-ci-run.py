@@ -32,6 +32,10 @@ BILLING_PHONE_MODELS = {
 
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
+        "ChatsUITests/testNotificationTapOpensExactChatOnColdLaunch",
+        "ChatsUITests/testNotificationTapOpensExactChatWhenAppIsAlreadyRunning",
+        "ChatsUITests/testNotificationTapClosesAnOpenSheet",
+        "ChatsUITests/testNotificationTapLeavesAnotherChatAndRepeatsOnTheSameChat",
         "LongChatUITests/testOpeningTenThousandMixedMessages",
         "LongChatUITests/testOpeningAtAnOlderUnreadMessageShowsTheDivider",
         "LongChatUITests/testPrependingKeepsTheVisibleMessageInPlace",
@@ -41,8 +45,6 @@ EARLY_UI_TESTS = {
         "ImageCropGestureUITests/testDoubleTapAndDragMoveTheImageInsideTheFixedFrame",
         "ImageCropGestureUITests/testPinchInsideProfileSheetChangesZoomWithoutMovingTheStage",
         "PostComposerUITests/testOpeningPostsFromChatsRendersTheComposerToolbar",
-        "ChatsUITests/testNotificationTapOpensExactChatOnColdLaunch",
-        "ChatsUITests/testNotificationTapOpensExactChatWhenAppIsAlreadyRunning",
         "ChatMessageMenuUITests/testHeartTogglesAndTheMenuCanBeDismissedRepeatedly",
         "ChatMessageMenuUITests/testMessageMenuActionsAndSelection",
         "ComposerSurfaceUITests/testChatAndPostFieldSurfacesInLightAndDark",
