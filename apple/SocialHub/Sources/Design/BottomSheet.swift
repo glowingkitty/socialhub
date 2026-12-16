@@ -46,6 +46,7 @@ struct BottomSheet<Content: View>: View {
     var detents = false
     var dragToDismiss = false
     var closeDisabled = false
+    var closeIdentifier = "bottom-sheet-close"
     var closeLabel = L10n.Common.close
     /// Multi-step sheets: a back button before the title.
     var back: (() -> Void)? = nil
@@ -55,7 +56,6 @@ struct BottomSheet<Content: View>: View {
     var identifier: String? = nil
     /// False when the content brings its own scrolling list.
     var scrolls = true
-    var closeIdentifier = "bottom-sheet-close"
     var titleIdentifier = "bottom-sheet-title"
     var footer: AnyView? = nil
     let close: () -> Void

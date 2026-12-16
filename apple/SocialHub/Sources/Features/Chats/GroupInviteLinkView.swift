@@ -218,7 +218,7 @@ struct GroupInviteLinkView: View {
         }
     }
 
-    private func row(_ symbol: String, @ViewBuilder content: () -> some View) -> some View {
+    private func row<Content: View>(_ symbol: String, @ViewBuilder content: () -> Content) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.system(size: 17)).frame(width: 26)
             content()
