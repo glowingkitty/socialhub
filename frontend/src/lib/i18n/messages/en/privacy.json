@@ -139,5 +139,7 @@
   "lastSeenHelp": "On by default. Only people you’ve met in person see a rough “Active today” or “Active this week” in your chat and on your profile, never an exact time; never strangers or groups. If you turn it off, you won’t see theirs either. It’s end-to-end encrypted: the server can’t read it.",
   "recoveryPromptTitle": "Protect your chat history",
   "recoveryPromptBody": "A recovery key can unlock your encrypted chats if you forget your password. You can set one up any time in Security settings.",
-  "recoveryPromptAction": "Set up recovery key"
+  "recoveryPromptAction": "Set up recovery key",
+  "chatStartPq": "Post-quantum end-to-end encrypted",
+  "chatStartClassic": "End-to-end encrypted"
 }

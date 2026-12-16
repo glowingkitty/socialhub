@@ -52,3 +52,18 @@ test('on narrow screens the place truncates to one line and the name stays whole
   await expect(header.getByRole('link', { name: 'Lena', exact: true })).toBeVisible();
   expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });
+
+test('a chat starts with the person, how you met, encryption and the chat settings', async ({ page }) => {
+  await page.goto('/#chats');
+  await row(page, /^Open conversation with Christopher/).click();
+  const start = page.getByRole('log', { name: 'Messages' }).getByTestId('chat-start');
+  await expect(start.getByRole('link', { name: 'Christopher' })).toBeVisible();
+  await expect(start.getByRole('heading', { name: 'How you met' })).toBeVisible();
+  await expect(start).toContainText('You met at xHain Hack & Makespace');
+  await expect(start.locator('.map-preview')).toBeVisible();
+  await expect(start.locator('.navigate-map')).toHaveAccessibleName('Navigate');
+  await expect(start.getByTestId('disappearing-top')).toContainText('Off');
+  await start.getByTestId('chat-start-notifications').click();
+  await expect(page.getByTestId('chat-disappearing')).toBeVisible();
+});
+

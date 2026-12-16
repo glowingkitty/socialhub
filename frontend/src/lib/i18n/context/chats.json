@@ -120,5 +120,10 @@
   "newBadge": "Shown in place of the time for a chat with no messages",
   "transcribedOnDevice": "Small grey label above a voice message's automatic transcript; ends with a colon, the text follows",
   "transcribedOnDeviceHint": "Tooltip of that label: the transcript was made automatically and can be wrong",
-  "voiceShortening": "Brief composer status while the recording is processed and long pauses are shortened."
+  "voiceShortening": "Brief composer status while the recording is processed and long pauses are shortened.",
+  "howYouMet": "Heading above the meeting place at the start of a chat",
+  "loadingOlder": "Row at the top of a chat while older messages load",
+  "startNotifications": "Chat start settings row",
+  "startOn": "Notifications are on",
+  "startMuted": "Notifications are muted"
 }

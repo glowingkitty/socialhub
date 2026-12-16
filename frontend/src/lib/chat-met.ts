@@ -8,13 +8,11 @@
  * shown to the other person. One-to-one chats only: groups never show a member's place.
  * Apple: SocialHubKit `ChatMet`.
  */
-import { meetingDetail } from "./meeting-date";
 import { demo } from "./demo";
 import { isGroup } from "./group-chats";
 import { privateRecordFor } from "./private-messengers";
 import { relationOf } from "./circle-order";
 import type { Conversation } from "./types";
-import { t } from "./i18n";
 
 /** The venue's name, else its city; trimmed, nothing when neither is saved. */
 export function metLabel(place: { name?: string; city?: string } | null | undefined): string | null {
@@ -22,7 +20,7 @@ export function metLabel(place: { name?: string; city?: string } | null | undefi
 }
 
 /** Where you met the person of a one-to-one chat, or null (groups, nothing saved). */
-function chatMeetingPlace(chat: Conversation) {
+export function chatMeetingPlace(chat: Conversation) {
   if (isGroup(chat) || chat.personIds.length !== 1) return null;
   const id = chat.personIds[0];
   const record = privateRecordFor(id, demo.contacts);
@@ -33,13 +31,4 @@ function chatMeetingPlace(chat: Conversation) {
 
 export function chatMetAt(chat: Conversation): string | null {
   return metLabel(chatMeetingPlace(chat));
-}
-
-export function chatMeetingLine(chat: Conversation): string | null {
-  const place = chatMeetingPlace(chat);
-  const label = metLabel(place);
-  if (!label) return null;
-  const date = place?.date;
-  const when = date && date.length > 10 ? meetingDetail(date) : "";
-  return when ? t("chats.youMetAtWhen", { place: label, when }) : t("chats.youMetAt", { place: label });
 }

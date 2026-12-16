@@ -3,7 +3,7 @@ import { messageTime } from "#lib/message-presentation";
 import { demoSchedules } from "#lib/scheduled-messages";
 import { appendFixtureMessage } from "#lib/fixture-messages";
 import { matchesSearch } from "#lib/search-text";
-import { chatMeetingLine, chatMetAt } from "#lib/chat-met";
+import { chatMeetingPlace, chatMetAt } from "#lib/chat-met";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import { setChatMute } from "#lib/notification-settings";
@@ -106,6 +106,7 @@ import { transcribeHere } from "#lib/voice-transcripts";
 import ChatFiles from "#lib/components/ChatFiles";
 import ChatCallButton from "#lib/components/ChatCallButton";
 import ChatInfo from "#lib/components/ChatInfo";
+import ChatStart from "#lib/components/ChatStart";
 import DisappearingPicker from "#lib/components/DisappearingPicker";
 import { canChangeDisappearing, disappearingTopLine, disappearingAdminsOnly, pruneExpired, setDemoDisappearing, stampDemoChat } from "#lib/disappearing";
 import { blockFromChat, isBlocked, unblockPerson } from "#lib/blocks";
@@ -288,7 +289,7 @@ export default function ChatsPage({
   const presentation = useChatPresentation(selected, timeline.rows, remoteChats);
   // No rows yet and no sync confirmed the list: skeleton rows, never "no chats".
   const listLoading = chatListLoading(demo.conversations.filter((chat) => !chat.request).length);
-  const meetingLine = selected && chatMeetingLine(selected);
+  const meetingPlace = selected && chatMeetingPlace(selected);
   // Real connections only (no demo filler), the newest not-yet-chatted first (lib/chat-candidates.ts).
   const people = state.chooserOpen
     ? chatCandidates(demo.people, demo.conversations, { search: state.peopleSearch, live: !!remoteChats })
@@ -1115,6 +1116,17 @@ export default function ChatsPage({
       list.removeEventListener("scroll", onScroll);
     };
   }, [chatId, panel, timeline.rows[0]?.id, timeline.rows.at(-1)?.id, timeline.newer, timeline.older, state.chatInfo]);
+  // Scroll events alone miss a reader already at the top (wheel, scrollbar, a failed page):
+  // the loading row asks for the next page for as long as it is on screen.
+  const [olderRow, setOlderRow] = useState<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!olderRow || !refs.messagesElement) return;
+    const seen = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) void timeline.advance("older").catch(error => notify(friendlyError(error, t("chats.messageUpdateError"))));
+    }, { root: refs.messagesElement });
+    const frame = requestAnimationFrame(() => seen.observe(olderRow));
+    return () => { cancelAnimationFrame(frame); seen.disconnect(); };
+  }, [olderRow, timeline.rows[0]?.id, timeline.rows.at(-1)?.id]);
   const positionedUnread = useRef<typeof unread>(undefined);
   const requestedUnread = useRef<typeof unread>(undefined);
   const resumedChat = useRef<string | undefined>(undefined);
@@ -1591,8 +1603,19 @@ export default function ChatsPage({
                   .join(" ")}
                 ref={setMessageList}
               >
+                {timeline.older ? <button type="button" className="older-row" data-testid="older-messages" ref={setOlderRow}
+                  onClick={() => void timeline.advance("older").catch(error => notify(friendlyError(error, t("chats.messageUpdateError"))))}>
+                  <i aria-hidden="true" />{t("chats.loadingOlder")}
+                </button> : null}
                 {!timeline.older && <>
-                {selected.community?.moderation?.tier !== "cloud_review" && <p
+                {!isGroup(selected) && selected.personIds[0] ? <ChatStart name={selected.title} avatar={chatAvatar(selected)}
+                  profileHref={sectionHref("people", { query: { person: selected.personIds[0], panel: `profile:${selected.personIds[0]}` } })}
+                  onProfile={panel ? event => { event.preventDefault(); openPanel({ kind: "profile", id: selected!.personIds[0] }); } : undefined}
+                  meeting={meetingPlace}
+                  encryption={remoteChats && selected.community?.moderation?.tier !== "cloud_review" ? { postQuantum: selected.postQuantum, hint: !selected.postQuantum && !selected.request ? UPGRADE_HINT : undefined } : null}
+                  demoNote={remoteChats ? undefined : t("chats.demoNote")}
+                  settings={selected.request ? undefined : { disappearing: selected.disappearing, muted: isMuted(selected, now), onOpen: () => (state.chatInfo = true) }} />
+                : selected.community?.moderation?.tier !== "cloud_review" && <p
                   className={["sc-chatspage", "device-note"]
                     .filter(Boolean)
                     .join(" ")}
@@ -1604,7 +1627,6 @@ export default function ChatsPage({
                     </span>
                   ) : t("chats.demoNote")}
                 </p>}
-                {meetingLine && <p className="sc-chatspage system-line" data-system="meeting">{meetingLine}</p>}
                 {/* A chat that started through a profile link (docs/specs/profile-links.md). */}
                 {!isGroup(selected) && selected.link && selected.personIds[0] && !demo.people.some((person) => person.id === selected.personIds[0] && person.connected) ? (() => {
                   const peer = selected.personIds[0];
@@ -1639,7 +1661,7 @@ export default function ChatsPage({
                     {t("chats.enrolling", { name: selected.title })}
                   </p>
                 ) : null}
-                {!selected.request ? (
+                {!selected.request && isGroup(selected) ? (
                   canChangeDisappearing(selected) ? (
                     <button type="button" className="sc-chatspage disappearing-top" data-testid="disappearing-top"
                       data-on={selected.disappearing ? "" : undefined} onClick={() => (state.disappearingPicker = true)}>

@@ -1871,6 +1871,8 @@ extension L10n {
         public static var guestTitle: String { L10n.string("chats.guestTitle", "This is SocialHub") }
         /// Tap to record, hold to talk
         public static var holdToRecord: String { L10n.string("chats.holdToRecord", "Tap to record, hold to talk") }
+        /// How you met
+        public static var howYouMet: String { L10n.string("chats.howYouMet", "How you met") }
         /// Documents and other files from this chat show up here.
         public static var infoEmptyFilesBody: String { L10n.string("chats.infoEmptyFilesBody", "Documents and other files from this chat show up here.") }
         /// No files yet
@@ -1919,6 +1921,8 @@ extension L10n {
         public static var listHeading: String { L10n.string("chats.listHeading", "Recent chats from\nthe past week") }
         /// Loading your chats…
         public static var loadingChats: String { L10n.string("chats.loadingChats", "Loading your chats…") }
+        /// Loading earlier messages…
+        public static var loadingOlder: String { L10n.string("chats.loadingOlder", "Loading earlier messages…") }
         /// Local attachment: {file}
         public static func localAttachmentFile(file: String) -> String { L10n.format("chats.localAttachmentFile", "Local attachment: %1$@", [L10n.Arg.string(file)]) }
         /// Local attachment: {file} (file contents are not uploaded)
@@ -2299,6 +2303,12 @@ extension L10n {
         public static var startConversation: String { L10n.string("chats.startConversation", "Start a conversation") }
         /// Start a conversation. Say hello!
         public static var startHello: String { L10n.string("chats.startHello", "Start a conversation. Say hello!") }
+        /// Muted
+        public static var startMuted: String { L10n.string("chats.startMuted", "Muted") }
+        /// Notifications
+        public static var startNotifications: String { L10n.string("chats.startNotifications", "Notifications") }
+        /// On
+        public static var startOn: String { L10n.string("chats.startOn", "On") }
         /// Delivered
         public static var statusDelivered: String { L10n.string("chats.statusDelivered", "Delivered") }
         /// Read
@@ -8437,6 +8447,10 @@ extension L10n {
         public static var accountDeletedNotice: String { L10n.string("privacy.accountDeletedNotice", "This account was deleted. This device has been cleared.") }
         /// Code from your authenticator app
         public static var authenticatorAppCode: String { L10n.string("privacy.authenticatorAppCode", "Code from your authenticator app") }
+        /// End-to-end encrypted
+        public static var chatStartClassic: String { L10n.string("privacy.chatStartClassic", "End-to-end encrypted") }
+        /// Post-quantum end-to-end encrypted
+        public static var chatStartPq: String { L10n.string("privacy.chatStartPq", "Post-quantum end-to-end encrypted") }
         /// Confirm it’s you.
         public static var confirmItsYou: String { L10n.string("privacy.confirmItsYou", "Confirm it’s you.") }
         /// Your account, email address, username, passkeys and sign-ins are deleted from our server.

@@ -11,5 +11,7 @@
   "protectionPasswordsAccount": "Account name of the password-manager entry that holds the recovery key.",
   "protectionPasswordsName": "Display name of the password-manager entry (web).",
   "lastSeenTitle": "Settings section title for the rough last-seen indicator.",
-  "lastSeenToggle": "Switch label."
+  "lastSeenToggle": "Switch label.",
+  "chatStartPq": "Small line with a lock at the start of a chat",
+  "chatStartClassic": "Small line with a lock at the start of a chat"
 }

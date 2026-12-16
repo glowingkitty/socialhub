@@ -16421,6 +16421,24 @@
         }
       }
     },
+    "chats.howYouMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So habt ihr euch kennengelernt"
+          }
+        }
+      },
+      "comment": "Heading above the meeting place at the start of a chat"
+    },
     "chats.infoEmptyFilesBody": {
       "extractionState": "manual",
       "localizations": {
@@ -16833,6 +16851,24 @@
           }
         }
       }
+    },
+    "chats.loadingOlder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading earlier messages…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ältere Nachrichten werden geladen…"
+          }
+        }
+      },
+      "comment": "Row at the top of a chat while older messages load"
     },
     "chats.localAttachmentFile": {
       "extractionState": "manual",
@@ -20263,6 +20299,60 @@
           }
         }
       }
+    },
+    "chats.startMuted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muted"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stumm"
+          }
+        }
+      },
+      "comment": "Notifications are muted"
+    },
+    "chats.startNotifications": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen"
+          }
+        }
+      },
+      "comment": "Chat start settings row"
+    },
+    "chats.startOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An"
+          }
+        }
+      },
+      "comment": "Notifications are on"
     },
     "chats.statusDelivered": {
       "extractionState": "manual",
@@ -74572,6 +74662,42 @@
           }
         }
       }
+    },
+    "privacy.chatStartClassic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End-to-end encrypted"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ende-zu-Ende-verschlüsselt"
+          }
+        }
+      },
+      "comment": "Small line with a lock at the start of a chat"
+    },
+    "privacy.chatStartPq": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post-quantum end-to-end encrypted"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post-Quanten-Ende-zu-Ende-verschlüsselt"
+          }
+        }
+      },
+      "comment": "Small line with a lock at the start of a chat"
     },
     "privacy.confirmItsYou": {
       "extractionState": "manual",

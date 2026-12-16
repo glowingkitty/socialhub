@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview.ts";
 
 /** A repeatable, browser-local conversation. Every 40 messages include all five rich row types. */
-export async function seedLongChat(page, withTargets = false, base = "", beforeReload, unreadFrom) {
+export async function seedLongChat(page, withTargets = false, base = "", beforeReload, unreadFrom, length = 10_000) {
   await page.goto(`${base}/#chats`);
   // Populate the demo's ordinary saved record through its own send action. A reload will now
   // hydrate the same long conversation in both the Vite test server and the production bundle.
@@ -17,7 +17,7 @@ export async function seedLongChat(page, withTargets = false, base = "", beforeR
   await page.route("**/__chat_fixture__/plan.pdf", route => route.fulfill({ contentType: "application/pdf", body: samplePdf() }));
   await beforeReload?.(page);
   await page.goto(`${base}/#chats`);
-  await page.addInitScript(({ withTargets, bars, duration, unreadFrom }) => {
+  await page.addInitScript(({ withTargets, bars, duration, unreadFrom, length }) => {
     const key = "socialhub-ui-demo-v1";
     const saved = JSON.parse(localStorage.getItem(key));
     const canvas = Object.assign(document.createElement("canvas"), { width: 96, height: 64 });
@@ -29,7 +29,7 @@ export async function seedLongChat(page, withTargets = false, base = "", beforeR
     const pdf = "/__chat_fixture__/plan.pdf";
     const chat = saved.conversations.find(chat => chat.id === "christopher");
     chat.unread = 0;
-    chat.messages = Array.from({ length: 10_000 }, (_, index) => {
+    chat.messages = Array.from({ length }, (_, index) => {
       const row = {
         id: `long-${index}`, sequence: index + 1, authorId: index % 2 ? "christopher" : "me",
         text: `Workshop note ${index + 1}: meet at the front entrance.`, time: "09:30",
@@ -77,7 +77,7 @@ export async function seedLongChat(page, withTargets = false, base = "", beforeR
     }
     saved.selectedChat = "";
     localStorage.setItem(key, JSON.stringify(saved));
-  }, { withTargets, unreadFrom, duration: voice.byteLength / 32_000,
+  }, { withTargets, unreadFrom, length, duration: voice.byteLength / 32_000,
     bars: Array.from({ length: 48 }, (_, index) => {
       const offset = Math.min(voice.length - 2, 78 + 2 * Math.floor((voice.length - 80) / 2 * (index / 48)));
       return Math.round(Math.abs(voice.readInt16LE(offset)) / 128);

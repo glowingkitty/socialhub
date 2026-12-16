@@ -137,3 +137,19 @@ test("consecutive voice clips continue into an initially unmounted page and stop
   await expect.poll(() => page.locator("audio[data-voice-player]").evaluate((el: HTMLAudioElement) => el.ended)).toBe(true);
   expect(await started.jsonValue()).toEqual(Array.from({ length: 14 }, (_, i) => `long-${315 + i}`));
 });
+
+test("scrolling up a long history always reaches the first message and the chat start", async ({ page }) => {
+  test.setTimeout(120_000);
+  await seedLongChat(page, false, "", undefined, undefined, 400);
+  await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
+  const log = page.getByRole("log", { name: "Messages" });
+  await expect(log.locator('[data-message-id="long-399"]')).toBeAttached();
+  await expect(log.getByTestId("chat-start")).toHaveCount(0);
+  // Only ever jump to the very top, as a scrollbar drag does: every page must still follow.
+  await expect.poll(async () => {
+    await log.evaluate(list => { list.scrollTop = 0; });
+    return log.getByTestId("chat-start").count();
+  }, { timeout: 90_000, intervals: [100] }).toBe(1);
+  await expect(log.locator('[data-message-id="long-0"]')).toBeAttached();
+  await expect(log.getByTestId("older-messages")).toHaveCount(0);
+});

@@ -46,7 +46,7 @@ test('top line and chat info set the timer; each change adds a system line', asy
   await expect(row).toContainText('Off');
   await page.getByRole('button', { name: /^Back to the chat/ }).click();
   await expect(log(page).getByText('You turned off disappearing messages')).toBeVisible();
-  await expect(top).toHaveText('Disappearing messages are off. Tap to change.');
+  await expect(top).toContainText('Off');
 });
 
 test('a message sent with a 30 s timer shows the timer and vanishes; older ones stay', async ({ page }) => {
@@ -54,7 +54,9 @@ test('a message sent with a 30 s timer shows the timer and vanishes; older ones 
   await openChat(page, 'Christopher');
   await sendText(page, 'Before the timer');
   await log(page).getByTestId('disappearing-top').click();
+  await page.getByTestId('chat-disappearing').click();
   await choose(page, '30 seconds');
+  await page.getByRole('button', { name: /^Back to the chat/ }).click();
   await sendText(page, 'Gone soon');
   const bubble = log(page).locator('.message-row', { hasText: 'Gone soon' });
   await expect(bubble.getByTestId('message-timer')).toHaveAttribute('aria-label', /^Disappears in \d+ s$/);

@@ -928,6 +928,7 @@ export interface MessageParams {
   "chats.guestBody2": undefined;
   "chats.guestTitle": undefined;
   "chats.holdToRecord": undefined;
+  "chats.howYouMet": undefined;
   "chats.infoEmptyFilesBody": undefined;
   "chats.infoEmptyFilesTitle": undefined;
   "chats.infoEmptyLinksBody": undefined;
@@ -952,6 +953,7 @@ export interface MessageParams {
   "chats.linkWrote": { "name": string | number; "b": RichTag };
   "chats.listHeading": undefined;
   "chats.loadingChats": undefined;
+  "chats.loadingOlder": undefined;
   "chats.localAttachmentFile": { "file": string | number };
   "chats.localAttachmentText": { "file": string | number };
   "chats.markRead": undefined;
@@ -1142,6 +1144,9 @@ export interface MessageParams {
   "chats.soundOn": undefined;
   "chats.startConversation": undefined;
   "chats.startHello": undefined;
+  "chats.startMuted": undefined;
+  "chats.startNotifications": undefined;
+  "chats.startOn": undefined;
   "chats.statusDelivered": undefined;
   "chats.statusRead": undefined;
   "chats.statusReadBy": { "read": number; "total": number };
@@ -4209,6 +4214,8 @@ export interface MessageParams {
   "privacy.accountDeleted": undefined;
   "privacy.accountDeletedNotice": undefined;
   "privacy.authenticatorAppCode": undefined;
+  "privacy.chatStartClassic": undefined;
+  "privacy.chatStartPq": undefined;
   "privacy.confirmItsYou": undefined;
   "privacy.consequenceAccount": undefined;
   "privacy.consequenceAccountContent": undefined;

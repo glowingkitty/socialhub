@@ -545,5 +545,10 @@
   "transcribedOnDevice": "Auf dem Gerät transkribiert:",
   "transcribedOnDeviceHint": "Automatisch auf dem Gerät erstellt. Kann Fehler enthalten.",
   "voiceShortening": "Pausen werden entfernt…",
-  "unreadMessages": "{count, plural, one {# neue Nachricht} other {# neue Nachrichten}}"
+  "unreadMessages": "{count, plural, one {# neue Nachricht} other {# neue Nachrichten}}",
+  "howYouMet": "So habt ihr euch kennengelernt",
+  "loadingOlder": "Ältere Nachrichten werden geladen…",
+  "startNotifications": "Mitteilungen",
+  "startOn": "An",
+  "startMuted": "Stumm"
 }

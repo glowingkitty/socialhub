@@ -71,20 +71,22 @@ test('a 30 s timer: system line on both, a new message vanishes on both, the ser
     await bobPage.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();
     await expect(log(bobPage).getByText('Before the timer')).toBeVisible({ timeout: 30_000 });
     const bobTop = log(bobPage).getByTestId('disappearing-top');
-    await expect(bobTop).toHaveText('Disappearing messages are off. Tap to change.');
+    await expect(bobTop).toContainText('Off');
 
     // Alice sets 30 seconds from the line at the top of the chat.
     const top = log(page).getByTestId('disappearing-top');
-    await expect(top).toHaveText('Disappearing messages are off. Tap to change.');
+    await expect(top).toContainText('Off');
     await top.click();
+    await page.getByTestId('chat-disappearing').click();
     const picker = page.getByRole('dialog', { name: 'Disappearing messages' });
     await picker.getByRole('radio', { name: '30 seconds', exact: true }).click();
     await expect(picker).toHaveCount(0);
+    await page.getByRole('button', { name: /^Back to the chat/ }).click();
     await expect(log(page).getByText('You set disappearing messages to 30 seconds')).toBeVisible({ timeout: 30_000 });
-    await expect(top).toHaveText('Messages disappear 30 seconds after they’re sent. Tap to change.');
+    await expect(top).toContainText('30 seconds');
     // Bob (one-to-one: both may change it) gets the line and the setting.
     await expect(log(bobPage).getByText(/ set disappearing messages to 30 seconds/)).toBeVisible({ timeout: 30_000 });
-    await expect(bobTop).toHaveText('Messages disappear 30 seconds after they’re sent. Tap to change.', { timeout: 30_000 });
+    await expect(bobTop).toContainText('30 seconds', { timeout: 30_000 });
     captions.endStep('Alice sets disappearing messages to 30 seconds; both see the line and the setting.');
 
     await sendText(page, 'Gone in thirty');
