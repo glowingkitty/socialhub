@@ -166,7 +166,8 @@ extension AppModel {
               unreadEnd.map({ $0.includes(first) }) ?? ReadAloud.canStart(first) else { return }
         let live = guest.live
         let account = live?.status?.accountId
-        ReadAloudPlayer.shared.request(.init(chat: chat, first: id, unreadEnd: unreadEnd, messages: { [weak self] in
+        let recordingsOnly = unreadEnd?.isRecordingsOnly(from: id, in: conversation.messages, paged: live != nil) ?? false
+        ReadAloudPlayer.shared.request(.init(chat: chat, first: id, unreadEnd: unreadEnd, recordingsOnly: recordingsOnly, messages: { [weak self] in
             guard live?.status?.accountId == account else { return [] }
             return self?.conversation(chat)?.messages ?? []
         }, confirmMessage: { [weak self] id in

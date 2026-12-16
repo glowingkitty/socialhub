@@ -12,6 +12,7 @@ final class ReadAloudPlayer {
         let chat: String
         let first: String
         let unreadEnd: ReadAloud.UnreadEnd?
+        let recordingsOnly: Bool
         let messages: () -> [Message]
         let confirmMessage: (String) async -> Message?
         let following: (String) async throws -> [Message]
@@ -133,7 +134,8 @@ final class ReadAloudPlayer {
         queued = request
         switch state {
         case .ready: startQueued()
-        case .missing: askToDownload()
+        case .missing:
+            if request.recordingsOnly { startQueued() } else { askToDownload() }
         case .downloading: break
         case .removing: queued = nil
         }
@@ -298,7 +300,9 @@ final class ReadAloudPlayer {
     }
 
     private func startQueued() {
-        guard let request = queued, let directory = installedDirectory else { return }
+        guard let request = queued else { return }
+        let directory = installedDirectory
+        guard directory != nil || request.recordingsOnly else { return }
         queued = nil
         error = nil
         errorTarget = nil
@@ -347,7 +351,7 @@ final class ReadAloudPlayer {
         playbackMessage(clip.messageID).map { clip.matches($0) } == true
     }
 
-    private func prepare(_ clip: ReadAloud.Clip, directory: URL, request: Request) -> Task<Data?, Error> {
+    private func prepare(_ clip: ReadAloud.Clip, directory: URL?, request: Request) -> Task<Data?, Error> {
         let voice = voices[clip.authorID] ?? .fallback
         return Task {
             try Task.checkCancellation()
@@ -361,6 +365,7 @@ final class ReadAloudPlayer {
                     return data
                 }
                 #endif
+                guard let directory else { throw ReadAloudModel.ModelError.unavailable }
                 data = try await runtime.synthesize(text, voice: voice, from: directory)
                 return data
             case .voice(let attachment):
@@ -371,11 +376,11 @@ final class ReadAloudPlayer {
         }
     }
 
-    private func play(from start: Int, directory: URL) {
+    private func play(from start: Int, directory: URL?) {
         guard let request else { return }
         cancelPlayback()
         index = start
-        currentMessage = clips.indices.contains(start) ? clips[start].messageID : nil
+        if clips.indices.contains(start) { currentMessage = clips[start].messageID }
         updateNowPlaying()
         let id = generation
         beginPreparation()
@@ -618,8 +623,8 @@ final class ReadAloudPlayer {
     }
 
     func skip(_ forward: Bool) {
-        guard canSkip(forward), let directory = installedDirectory else { return }
-        play(from: adjacent(forward) ?? clips.count, directory: directory)
+        guard canSkip(forward) else { return }
+        play(from: adjacent(forward) ?? clips.count, directory: installedDirectory)
     }
 
     private func attachRemoteCommands() {

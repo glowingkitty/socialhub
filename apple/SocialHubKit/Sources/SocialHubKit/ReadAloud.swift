@@ -48,6 +48,22 @@ public enum ReadAloud {
             return position <= sequence
         }
 
+        /// A fully visible range of recordings can play before any speech model is installed.
+        public func isRecordingsOnly(from first: String, in history: [Message], paged: Bool) -> Bool {
+            guard let start = history.firstIndex(where: { $0.id == first }),
+                  let end = history.lastIndex(where: { $0.id == id }), start <= end else { return false }
+            let rows = history[start...end]
+            if paged {
+                let sequences = rows.compactMap { $0.details?.sequence }
+                guard sequences.count == rows.count,
+                      zip(sequences, sequences.dropFirst()).allSatisfy({ $0.1 - $0.0 == 1 }) else { return false }
+            }
+            return rows.contains { row in
+                guard row.authorId != "me", case .voice = ReadAloud.content(row) else { return false }
+                return true
+            } && rows.allSatisfy { $0.authorId == "me" || ReadAloud.text($0) == nil }
+        }
+
         public func clips(in page: [Message]) -> (clips: [Clip], reachedEnd: Bool) {
             var result: [Clip] = []
             for message in page {
