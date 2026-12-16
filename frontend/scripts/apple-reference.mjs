@@ -15,6 +15,7 @@ import { recordHandsFree } from "./proof-steps/voice-hold.mjs";
 import { seedLocationEvents } from "./proof-steps/discovery-location-filter.mjs";
 import { generatedPostPhoto } from "./proof-steps/posts-discovery.mjs";
 import { openCachedShare } from "./proof-steps/share-incoming.mjs";
+import { installSpeechFixture } from "./proof-steps/chat-spoken-progress.mjs";
 
 import { seedLongChat } from "../tests/fixtures/long-chat.mjs";
 import { documentFiles, svgFile } from "../tests/fixtures/document-attachments.mjs";
@@ -331,8 +332,19 @@ export const STATES = [
   // A rough transcript from the web's in-browser model, marked (docs/specs/voice-transcription.md "Web").
   { id: "post-spoken-subtitles", path: "/dev/preview/PostMediaViewer", query: { chrome: "0", variant: "video" },
     explicit: true, devices: ["iphone", "ipad"], measure: [".viewer-audio-captions", ".viewer-playback"] },
-  { id: "chat-read-aloud-progress", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "older" },
-    devices: composerDevices, explicit: true, steps: [{ click: ".read-aloud-app-play", waitFor: ".speech-progress [data-spoken]" }],
+  { id: "chat-speak-new-messages", hash: "chats", fresh: true, devices: composerDevices, explicit: true,
+    click: '.chat-item[aria-label*="Christopher"]', measure: [".chat-unread-divider", ".speak-new-messages button"] },
+  { id: "chat-speak-message-menu", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "unreadPlayback" },
+    devices: composerDevices, explicit: true, steps: [{ press: '[data-message-id="voice-boundary"]', key: "Shift+F10" }],
+    measure: [".chat-message-menu", '[data-action="speak"]'] },
+  { id: "chat-read-aloud-progress", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "unreadPlayback" },
+    devices: composerDevices, explicit: true, steps: [async (page) => {
+      await installSpeechFixture(page, ["That’s everything for the workshop."]);
+      await page.reload();
+      await page.locator('[data-message-id="voice-boundary"]').press("Shift+F10");
+      await page.getByRole("button", { name: "Speak message", exact: true }).click();
+      await page.locator(".speech-progress [data-spoken]").first().waitFor();
+    }],
     measure: [".bubble", ".speech-progress [data-spoken]"] },
   { id: "chat-read-aloud-complete", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "older" },
     devices: composerDevices, explicit: true, measure: [".bubble", ".bubble p"] },

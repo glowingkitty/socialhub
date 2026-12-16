@@ -813,6 +813,9 @@ private struct ShellLinkLayers: View {
             }
             // The current call: full screen, the incoming sheet or the floating tile (Features/Calls).
             CallLayer()
+                .onChange(of: model.calls?.current?.phase, initial: true) { _, phase in
+                    ReadAloudPlayer.shared.setCallActive(phase != nil && phase != .ended)
+                }
                 .zIndex(model.calls?.current != nil && model.calls?.minimized == false ? 40 : 24)
             // Message on a profile opened through its link, without an identity on this device:
             // the name sheet slides up over the blurred profile (docs/specs/profile-links.md).

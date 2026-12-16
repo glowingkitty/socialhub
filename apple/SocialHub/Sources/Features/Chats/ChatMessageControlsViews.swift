@@ -413,6 +413,13 @@ struct ChatMessageControlSheet: View {
                     && !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 actionRow(L10n.Chats.actionSelectText, icon: .selectText) { selectText(message); close() }
                     .disabled(!visible || (!hasBody && !canSelectVoiceTranscript(in: message)))
+                if chat.request == nil, ReadAloud.canStart(message) {
+                    actionRow(L10n.Voice.speakMessage, icon: .speak) {
+                        close()
+                        model.speak(startingAt: message.id, in: chat.id)
+                    }
+                    .disabled(ReadAloudPlayer.shared.blocked)
+                }
                 if let summarize = summarizeRow(message) { summarize }
                 actionRow(L10n.Chats.actionSelectMessages, icon: .select) { select(message); close() }
             }

@@ -1,11 +1,10 @@
 import { spawnSync } from "node:child_process";
 
-const sentence = "That’s everything for the workshop.";
 const rate = 16_000;
 
 // Headless Chromium has no installed speech voice on the proof host. Supply spoken fixture audio
 // and report its boundaries from the same audio element that plays it.
-function speechFixture() {
+function speechFixture(sentence) {
   const pcm = [];
   const boundaries = [];
   let bytes = 0;
@@ -26,60 +25,89 @@ function speechFixture() {
   return { audio: `data:audio/wav;base64,${Buffer.concat([wav, ...pcm]).toString("base64")}`, boundaries };
 }
 
-const fixture = speechFixture();
-
-export default async function (page, { caption, checkpoint, armAudio }) {
-  const current = new URL(page.url());
-  const theme = current.searchParams.get("theme") ?? "light";
-  const url = (path) => {
-    const value = new URL(path, current);
-    value.searchParams.set("theme", theme);
-    return value.href;
-  };
-
-  await page.addInitScript(({ audio, boundaries }) => {
+export async function installSpeechFixture(page, sentences) {
+  const fixtures = Object.fromEntries(sentences.map((sentence) => [sentence, speechFixture(sentence)]));
+  await page.addInitScript((fixtures) => {
     const synth = window.speechSynthesis;
     Object.defineProperty(SpeechSynthesisUtterance.prototype, "voice", { writable: true, configurable: true });
-    synth.getVoices = () => [{ localService: true, default: true, lang: "en-US" }];
+    synth.getVoices = () => [{ voiceURI: "fixture", localService: true, default: true, lang: "en-US" }];
+    let active;
+    synth.pause = () => active?.pause();
+    synth.resume = () => { if (active && !active.ended) void active.play(); };
+    synth.cancel = () => { active?.pause(); active?.remove(); active = undefined; };
     synth.speak = (utterance) => {
+      const { audio, boundaries } = fixtures[utterance.text];
       const element = document.createElement("audio");
       element.dataset.proofSpeech = "";
       element.src = audio;
+      active = element;
       document.body.append(element);
       let word = 0;
       function frame() {
         while (word < boundaries.length && element.currentTime >= boundaries[word].time) {
           utterance.onboundary?.({ charIndex: boundaries[word++].offset });
         }
-        if (!element.ended) requestAnimationFrame(frame);
+        if (!element.ended && active === element) requestAnimationFrame(frame);
       }
       element.addEventListener("playing", frame, { once: true });
       element.addEventListener("ended", () => utterance.onend?.());
       void element.play();
     };
-  }, fixture);
-  await page.goto(url("/dev/preview/pages/ChatsPage?chrome=0&variant=unreadPlayback"));
-  const text = page.locator('[data-message-id="voice-boundary"]');
-  const speak = text.getByRole("button", { name: "Read aloud", exact: true });
-  await speak.scrollIntoViewIfNeeded();
-  await checkpoint("normal-bubble");
-  const speech = await armAudio("audio[data-proof-speech]");
-  caption("Read-aloud starts with muted text. The message bubble keeps its usual background.");
-  await speak.click();
-  await text.locator("[data-spoken]").first().waitFor();
-  await checkpoint("speech-progress");
-  await speak.waitFor();
-  await checkpoint("speech-complete");
-  await speech();
+  }, fixtures);
+}
 
-  await page.goto(url("/dev/preview/ChatFiles?chrome=0"));
-  const voice = await armAudio(".cf-voice audio");
-  caption("A voice transcript uses the same text-only fade as its recording plays.");
-  await page.getByRole("button", { name: "Play voice message" }).click();
-  const transcript = page.getByLabel("Transcript");
-  await transcript.locator("[data-spoken]").first().waitFor();
-  await checkpoint("voice-progress");
-  await transcript.locator("[data-spoken]").filter({ hasText: "mit" }).waitFor();
-  await checkpoint("voice-complete");
-  await voice();
+export default async function (page, { device, caption, checkpoint, armWebAudio }) {
+  const current = new URL(page.url());
+  const url = new URL("/dev/preview/pages/ChatsPage?chrome=0&variant=readAloud", current);
+  url.searchParams.set("theme", current.searchParams.get("theme") ?? "light");
+  await installSpeechFixture(page, ["Bring the soldering iron.", "I’ll set up the tables."]);
+  await page.goto(url.href);
+  const pill = page.getByRole("button", { name: "Speak new messages" });
+  await pill.waitFor();
+  await checkpoint("unread-pill");
+  const first = page.locator('[data-message-id="speak-first"]');
+  const speak = page.getByRole("button", { name: "Speak message", exact: true });
+  if (device === "phone") {
+    const hit = await first.locator(".bubble").boundingBox();
+    const client = await page.context().newCDPSession(page);
+    const point = { x: hit.x + hit.width / 2, y: hit.y + hit.height / 2 };
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await speak.waitFor();
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await client.detach();
+  } else {
+    await first.locator(".bubble").click({ button: "right" });
+  }
+  await speak.waitFor();
+  await checkpoint("message-menu");
+  await page.keyboard.press("Escape");
+  await speak.waitFor({ state: "hidden" });
+
+  const finishAudio = await armWebAudio();
+  await page.evaluate(() => {
+    let context;
+    const routed = new WeakSet();
+    document.addEventListener("playing", (event) => {
+      const element = event.target;
+      if (!(element instanceof HTMLAudioElement) || !element.matches("[data-proof-speech], [data-voice-player]") || routed.has(element)) return;
+      context ??= new AudioContext();
+      void context.resume();
+      context.createMediaElementSource(element).connect(context.destination);
+      routed.add(element);
+    }, true);
+  });
+  caption("Speak new messages starts the unread queue.");
+  await pill.click();
+  await first.locator("[data-spoken]").first().waitFor();
+  await checkpoint("speech-highlight");
+  await page.locator('[data-message-id="speak-audio"][aria-current="true"]').waitFor();
+  caption("The queue plays the original voice message between the two spoken texts.");
+  await checkpoint("original-voice");
+  const last = page.locator('[data-message-id="speak-last"][aria-current="true"]');
+  await last.locator("[data-spoken]").first().waitFor();
+  await last.waitFor({ state: "hidden" });
+  await pill.waitFor({ state: "hidden" });
+  caption("Playback ends after the last unread message.");
+  await checkpoint("queue-complete");
+  await finishAudio();
 }

@@ -9,7 +9,7 @@ public enum ReadAloud {
 
     public static func content(_ message: Message, now: Date = Date()) -> Content? {
         guard message.system == nil, message.call == nil, message.callTranscript == nil, message.callSummary == nil, message.messageSummary == nil,
-              message.details?.deleted != true, message.chatPlace == nil,
+              message.details?.deleted != true, !message.isUnsent, message.chatPlace == nil, message.sticker == nil,
               message.details?.expiry.map({ $0.status == .opened && !$0.expired(at: now) }) ?? true,
               message.expiresAt.map({ $0 > now }) ?? true else { return nil }
         let audio = (message.media ?? []).indices.filter { message.media?[$0].kind == .audio }
@@ -24,12 +24,39 @@ public enum ReadAloud {
     }
 
     public static func canStart(_ message: Message, now: Date = Date()) -> Bool {
-        message.authorId != "me" && text(message, now: now) != nil
+        text(message, now: now) != nil
     }
 
     public static func messageIDs(in chat: Conversation, startingAt id: String) -> [String] {
         guard let start = chat.messages.firstIndex(where: { $0.id == id }), canStart(chat.messages[start]) else { return [] }
         return chat.messages[start...].map(\.id)
+    }
+
+    /// The inclusive end of the opening unread snapshot. Sequence protects the cutoff if
+    /// that last row is subsequently deleted from the local history.
+    public struct UnreadEnd: Sendable {
+        public let id: String
+        private let sequence: Int?
+
+        public init(_ message: Message) {
+            id = message.id
+            sequence = message.details?.sequence
+        }
+
+        public func includes(_ message: Message) -> Bool {
+            guard let sequence, let position = message.details?.sequence else { return true }
+            return position <= sequence
+        }
+
+        public func clips(in page: [Message]) -> (clips: [Clip], reachedEnd: Bool) {
+            var result: [Clip] = []
+            for message in page {
+                if !includes(message) { return (result, true) }
+                if message.authorId != "me" { result.append(contentsOf: ReadAloud.clips(for: message)) }
+                if message.id == id { return (result, true) }
+            }
+            return (result, false)
+        }
     }
 
     public enum Voice: String, Sendable {
@@ -86,11 +113,6 @@ public enum ReadAloud {
             self.source = source
             if case .voice(let index) = source { attachment = message.media?[index] }
             else { attachment = nil }
-        }
-
-        /// While own audio is current, the received message that started the chain keeps Stop.
-        public func controlMessage(startingAt id: String) -> String {
-            authorID == "me" ? id : messageID
         }
 
         public func matches(_ message: Message) -> Bool {

@@ -71,6 +71,11 @@ export function useAnyChatSpeech() {
   return useSyncExternalStore(subscribe, () => playback, () => undefined);
 }
 
+export function useSpeakingMessage(chatId: string | undefined) {
+  return useSyncExternalStore(subscribe,
+    () => playback?.chatId === chatId ? playback?.message.id : undefined, () => undefined);
+}
+
 export function useChatSpeech(owner: string) {
   return useSyncExternalStore(subscribe,
     () => playback?.owner === owner && playback.audio === undefined ? playback : undefined, () => undefined);

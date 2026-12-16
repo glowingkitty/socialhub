@@ -20,7 +20,8 @@ export default async function (page, { checkpoint, caption, armAudio }) {
   await page.goto(new URL("/dev/preview/pages/ChatsPage?chrome=0&variant=unreadPlayback", base).href);
   const voice = page.locator('[data-message-id="first-unread-voice"]');
   const incoming = page.locator('[data-message-id="voice-boundary"]');
-  await incoming.getByRole("button", { name: "Read aloud", exact: true }).click();
+  await incoming.locator(".bubble").click({ button: "right" });
+  await page.getByRole("button", { name: "Speak message", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Read aloud", exact: true });
   await expect(sheet).toContainText("iPhone, iPad and Mac");
   await expect(sheet.getByRole("link", { name: "Get the app" }))

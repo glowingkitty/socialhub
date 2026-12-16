@@ -39,11 +39,11 @@ struct VoiceMiniPlayer: View {
         return nil
     }
 
-    /// Shown only outside the playing chat.
+    /// Individual recordings already have controls in their chat.
     static func visible() -> Bool {
         let voice = VoicePlaybackModel.shared
         if let slot = voice.active { return !voice.shownChats.contains(slot.chatId) }
-        if let chat = ReadAloudPlayer.shared.currentChat { return !voice.shownChats.contains(chat) }
+        if ReadAloudPlayer.shared.currentMessage != nil { return true }
         return false
     }
 
@@ -75,6 +75,8 @@ struct VoiceMiniPlayer: View {
             .accessibilityLabel(L10n.Voice.a11yMiniOpen(name: target.name))
             .accessibilityIdentifier("voice-mini-open")
 
+            if target.kind == .readAloud { skipButton(forward: false) }
+
             Button {
                 if target.kind == .voice { voice.togglePlayback() } else { readAloud.togglePause() }
             } label: {
@@ -84,6 +86,8 @@ struct VoiceMiniPlayer: View {
             .buttonStyle(.pressableFlat)
             .accessibilityLabel(playing ? L10n.Voice.miniPause : L10n.Voice.miniPlay)
             .accessibilityIdentifier("voice-mini-toggle")
+
+            if target.kind == .readAloud { skipButton(forward: true) }
 
             Button {
                 if target.kind == .voice { voice.stopHeld() } else { readAloud.stop() }
@@ -106,6 +110,21 @@ struct VoiceMiniPlayer: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.Voice.miniPlayer(name: target.name))
         .accessibilityIdentifier("voice-mini-player")
+    }
+
+    private func skipButton(forward: Bool) -> some View {
+        Button { readAloud.skip(forward) } label: {
+            Image(systemName: forward ? "forward.end.fill" : "backward.end.fill")
+                .font(.system(size: 15))
+                .foregroundStyle(theme.accent)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.pressableFlat)
+        .disabled(!readAloud.canSkip(forward))
+        .opacity(readAloud.canSkip(forward) ? 1 : 0.4)
+        .accessibilityLabel(forward ? L10n.Voice.miniNext : L10n.Voice.miniPrevious)
+        .accessibilityIdentifier(forward ? "voice-mini-next" : "voice-mini-previous")
     }
 
     private func progress(_ target: Target) -> some View {

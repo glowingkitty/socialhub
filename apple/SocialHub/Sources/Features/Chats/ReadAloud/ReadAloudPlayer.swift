@@ -10,7 +10,8 @@ import SocialHubKit
 final class ReadAloudPlayer {
     struct Request {
         let chat: String
-        let ids: [String]
+        let first: String
+        let unreadEnd: ReadAloud.UnreadEnd?
         let messages: () -> [Message]
         let confirmMessage: (String) async -> Message?
         let following: (String) async throws -> [Message]
@@ -94,6 +95,8 @@ final class ReadAloudPlayer {
         voiceTimes.removeValue(forKey: slot)
     }
 
+    private var callActive = false
+    private var pausedForCall = false
     private(set) var details = false
     private(set) var currentChat: String?
     private(set) var currentMessage: String?
@@ -102,13 +105,11 @@ final class ReadAloudPlayer {
               case .voice(let attachment) = clips[index].source else { return nil }
         return VoiceSlot(chatId: currentChat, messageId: clips[index].messageID, index: attachment)
     }
-    private(set) var controlMessage: String?
     private(set) var confirmation = false
     private(set) var state: ModelState
     private(set) var error: String?
     var isPaused: Bool { transport.paused }
     var requestingChat: String? { queued?.chat }
-    var requestingMessage: String? { queued?.ids.first }
     var download: Download? {
         guard case .downloading(let progress) = state else { return nil }
         return progress
@@ -127,7 +128,7 @@ final class ReadAloudPlayer {
     }
 
     func request(_ request: Request) {
-        guard !request.ids.isEmpty, !blocked else { return }
+        guard !blocked else { return }
         stop()
         queued = request
         switch state {
@@ -272,9 +273,9 @@ final class ReadAloudPlayer {
         pageCursor = nil
         voices.removeAll()
         transport = .init()
+        pausedForCall = false
         currentChat = nil
         currentMessage = nil
-        controlMessage = nil
         if download == nil { queued = nil }
     }
 
@@ -302,13 +303,14 @@ final class ReadAloudPlayer {
         error = nil
         errorTarget = nil
         if VoicePlaybackModel.shared.active != nil { VoicePlaybackModel.shared.stopAll() }
-        let requestedIDs = Set(request.ids)
-        let first = request.messages().filter { requestedIDs.contains($0.id) }
-        spokenPage = Dictionary(uniqueKeysWithValues: first.map { ($0.id, $0) })
-        pageCursor = first.last?.id
-        clips = first.flatMap { ReadAloud.clips(for: $0) }
-        guard !clips.isEmpty else { return }
+        guard let first = request.message(request.first) else { return }
+        spokenPage = [first.id: first]
+        append([first], for: request)
         self.request = request
+        if callActive {
+            pausedForCall = true
+            transport.pause()
+        }
         voices = request.voices()
         progressChat = request.chat
         spoken.removeAll()
@@ -316,6 +318,17 @@ final class ReadAloudPlayer {
         currentChat = request.chat
         attachRemoteCommands()
         play(from: 0, directory: directory)
+    }
+
+    private func append(_ page: [Message], for request: Request) {
+        if let end = request.unreadEnd {
+            let batch = end.clips(in: page)
+            clips.append(contentsOf: batch.clips)
+            pageCursor = batch.reachedEnd ? nil : page.last?.id
+        } else {
+            clips.append(contentsOf: page.flatMap(ReadAloud.clips))
+            pageCursor = page.last?.id
+        }
     }
 
     private func playbackMessage(_ id: String) -> Message? {
@@ -362,8 +375,7 @@ final class ReadAloudPlayer {
         guard let request else { return }
         cancelPlayback()
         index = start
-        currentMessage = clips[start].messageID
-        controlMessage = request.ids.first.map { clips[start].controlMessage(startingAt: $0) }
+        currentMessage = clips.indices.contains(start) ? clips[start].messageID : nil
         updateNowPlaying()
         let id = generation
         beginPreparation()
@@ -380,8 +392,7 @@ final class ReadAloudPlayer {
                         try Task.checkCancellation()
                         guard let last = page.last?.id, last != cursor else { break }
                         spokenPage = Dictionary(uniqueKeysWithValues: page.map { ($0.id, $0) })
-                        pageCursor = last
-                        clips.append(contentsOf: page.flatMap { ReadAloud.clips(for: $0) })
+                        append(page, for: request)
                         continue
                     }
                     let position = next
@@ -389,7 +400,6 @@ final class ReadAloudPlayer {
                     index = position
                     let clip = clips[position]
                     currentMessage = clip.messageID
-                    controlMessage = request.ids.first.map { clip.controlMessage(startingAt: $0) }
                     if position == start || clips[position - 1].messageID != clip.messageID {
                         switch clip.content {
                         case .speech(let text):
@@ -556,16 +566,33 @@ final class ReadAloudPlayer {
     func pauseFromMiniPlayer() { pause() }
     func togglePause() { if transport.paused { resume() } else { pause() } }
 
+    func setCallActive(_ active: Bool) {
+        callActive = active
+        if active, request != nil, !transport.paused {
+            pausedForCall = true
+            transport.pause()
+            suspendAudio()
+        } else if !active, pausedForCall {
+            resume()
+        }
+    }
+
     private func pause() {
         guard request != nil else { return }
+        pausedForCall = false
         transport.pause()
+        suspendAudio()
+    }
+
+    private func suspendAudio() {
         if player != nil { endPreparation() }
         player?.pause()
         updateNowPlaying()
     }
 
     func resume() {
-        guard request != nil, transport.paused else { return }
+        guard request != nil, transport.paused, !callActive else { return }
+        pausedForCall = false
         transport.resume()
         updateNowPlaying()
         guard let player else { return }
@@ -586,9 +613,13 @@ final class ReadAloudPlayer {
         ReadAloud.adjacentMessage(in: clips, at: index, forward: forward, available: available)
     }
 
-    private func skip(_ forward: Bool) {
-        guard let next = adjacent(forward), let directory = installedDirectory else { return }
-        play(from: next, directory: directory)
+    func canSkip(_ forward: Bool) -> Bool {
+        !callActive && (adjacent(forward) != nil || (forward && pageCursor != nil))
+    }
+
+    func skip(_ forward: Bool) {
+        guard canSkip(forward), let directory = installedDirectory else { return }
+        play(from: adjacent(forward) ?? clips.count, directory: directory)
     }
 
     private func attachRemoteCommands() {

@@ -41,7 +41,7 @@ import { messageSummaryPart, SharedSummaries, summaryKey } from "#lib/summaries"
 
 import ReadAloudApp from "#lib/components/ReadAloudApp";
 import SpeakNewMessages from "#lib/components/SpeakNewMessages";
-import { canSpeakMessage, speakChatMessages, useAnyChatSpeech } from "#lib/chat-speech";
+import { canSpeakMessage, speakChatMessages, useSpeakingMessage } from "#lib/chat-speech";
 import { callInChat, callRunningIn, calls, joinCall, joinableCall, startCall } from "#lib/calls/state";
 import { callLockedReason } from "#lib/calls/met";
 import JoinCallButton from "#lib/components/JoinCallButton";
@@ -684,10 +684,10 @@ export default function ChatsPage({
   const firstUnread = unread?.chatId === chatId ? unread?.first : undefined;
   const [unreadSpoken, setUnreadSpoken] = useState<typeof unread>();
   const [speechUnavailable, setSpeechUnavailable] = useState(false);
-  const speech = useAnyChatSpeech();
+  const spokenMessage = useSpeakingMessage(chatId);
   const playback = useVoicePlayback();
-  const playingMessage = speech?.chatId === chatId ? speech?.message.id
-    : playback.current?.chatId === chatId ? playback.current?.messageId : undefined;
+  const playingMessage = spokenMessage
+    ?? (playback.current?.chatId === chatId ? playback.current?.messageId : undefined);
 
   function speak(chat: Conversation, first: Message, through?: Pick<Message, "id" | "sequence">) {
     const page = !chat.request && remoteChats?.page;

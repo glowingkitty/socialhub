@@ -1,6 +1,8 @@
 # Background read-aloud
 
-In the Apple app, read-aloud starts with a message from someone else and continues through the conversation in chat order, including your own messages. The read-aloud button appears on received text. The audio button on a recorded voice message starts only the consecutive run of that sender’s voice messages, stopping at text, another sender, or the end of the chat. The received message that started the chain keeps its Stop control while your own message plays. Voice messages use their original audio. Text is synthesized on device with the downloaded speech model. The player checks that each message is still available before playing it. The system media controls receive the current sender’s display name. Message text, transcripts and generated audio stay on the device and are never sent to diagnostics. Voice attachments still follow the existing encrypted media download and local availability rules.
+Open a text message’s long-press or right-click menu and choose **Speak message** to play from that message in chat order. Choose **Speak new messages** under the unread divider to play the incoming messages in the opening unread snapshot. That queue stops at the snapshot’s last unread message, even if a newer message arrives. Both queues play voice messages as recordings. The regular play button on a recorded voice message still starts only the consecutive run of that sender’s recordings.
+
+The mini-player offers play, pause, skip and stop while reading aloud and stays available across screens. The chat follows the current message. Calls pause read-aloud. Message text, transcripts and synthesized audio stay on the device. Voice attachments follow the existing encrypted media and local availability rules.
 
 ## Apple
 
@@ -17,12 +19,12 @@ both queues running across app switches and lock. The players prepare one clip a
 Control Center and the lock screen show the sender’s name with play/pause,
 next and previous. An interruption pauses the current clip. It resumes only
 when iOS recommends resuming and the user has not paused in the meantime.
-Stop in the chat, Pause in system controls, or disconnecting a wired or wireless output ends the queue. Press Play again in the chat to start a new one.
+Stop in the mini-player or disconnecting a wired or wireless output ends the queue.
 The same message transport is available through macOS Now Playing.
 
 ## Web and installed PWA
 
-Received text messages have a read-aloud button. The browser uses a device voice when one is available and follows the voice's word-boundary events. If it cannot start local speech, the button opens the TestFlight link for iPhone, iPad and Mac. Voice messages use their recorded audio player. The app does not download the Apple speech model on web. Web models are capped at 30 MB.
+The browser assigns installed local voices to senders as available and uses their word-boundary events. If it cannot start local speech, the app offers the Apple TestFlight link. Apple uses Supertonic. The web has no Supertonic download and uses the existing 30 MB browser model cap.
 
 ## Playback text
 
