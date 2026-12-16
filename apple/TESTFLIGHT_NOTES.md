@@ -33,7 +33,4 @@ New group: Next, Skip and Create stay at the bottom of the sheet, above the tab 
 - Private background and group photos: checked for nudity on your device only, uploaded encrypted, no AI label. Saving them or a private picture should work.
 - Swipe back (new): swipe from the left edge on a chat, profile, post, event, community or project; past halfway goes back.
 - Hold Send or Post to schedule. Open Scheduled messages or Scheduled posts to edit or cancel.
-- Chat history stays on your devices. Settings > Backups: encrypted backup file or cloud backup (up to 1 GB). New device: Bring your chat history, approve on the other device if the codes match.
-- Chat media: Settings > Storage & data sets auto-download and a 10 GB cap; oldest files leave first. Unknown senders' media waits for Tap to download.
-- Group calls (new): call a group (hold: video), others Join; 3 with video, 6 per call; same emoji for all.
 <!-- what-to-test:end -->
