@@ -4,7 +4,7 @@
   display: grid;
   justify-items: start;
   gap: 10px;
-  width: min(100% - 28px, 640px);
+  width: min(100% - 28px, var(--posts-list-max-width, 720px));
   margin: 0 auto 14px;
   padding: 18px;
   border: 1px solid var(--line);
@@ -23,6 +23,8 @@
   border-radius: 50%;
   background: var(--accent-soft, var(--surface-soft));
 }
+.connect-accounts-card li .crosspost-platform-icon { width: 18px; height: 18px; }
+.app-shell.context-open .shell-stage .connect-accounts-card { width: min(calc(100% - 48px), var(--posts-list-max-width, 720px)); }
 .connect-accounts-close {
   position: absolute;
   top: 8px;
