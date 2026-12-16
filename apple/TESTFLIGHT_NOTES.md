@@ -30,8 +30,4 @@ New group: Next, Skip and Create stay at the bottom of the sheet, above the tab 
 - Ways to reach me stays at the top of About me. Add Signal by link, username or number, or choose another messenger, phone, email or link. Invalid values say why.
 - Profile links: Share > Share profile link (reset in Settings > Privacy) opens your public profile, no sign-up wall; Message asks only a name. In the chat, We've met in person unlocks private profiles once confirmed.
 - Notifications (two devices): sender and text, decrypted on-device; calls show who's ringing; likes group by post; tap opens it. Settings > Notifications sends a test. Muting applies across devices.
-- Camera in chats: a camera button between the emoji button and the microphone (hidden while you type). iPhone and iPad: the system camera (photo or video, front/back, flash), then caption and send. Mac: an in-app camera (click for a photo, hold or choose Video). Denied access says where to turn it on.
-- Mention spaces and events in chats: type @ and pick one (yours first: saved, going, been there); typing filters. The message shows a card; tap it to open the page. A private event you can't see says "not available". Watch: tap the chip.
-- Disappearing messages: chat info or the line at the top of a chat, Off to 4 weeks. New messages show a timer and vanish everywhere on time. Groups: admins only.
-- Read aloud: hold or right-click a text message and choose Speak message, or tap Speak new messages below the unread divider. Approve the 401 MB speech download on first use.
 <!-- what-to-test:end -->
