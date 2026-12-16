@@ -466,7 +466,7 @@ struct AppShell: View {
             // which flag hid it.
             .onChange(of: !wide && chatOwnsTop && (model.sectionModalOpen || hideNavForKeyboard)) { _, gone in
                 if gone {
-                    tabBarLog.notice("tab bar hidden in chat: dialog=\(model.sectionModalOpen) keyboard=\(keyboardOpen)")
+                    tabBarLog.notice("tab bar hidden in chat: dialog=\(model.sectionModalOpen) keyboard=\(keyboardOpen)") // i18n-ignore: diagnostics log
                 }
             }
         }
